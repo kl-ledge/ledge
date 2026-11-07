@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import type { DaemonClient, MachineState } from '@ledge/fleet';
 import type { Project, Session } from '@ledge/protocol';
-import { Bot } from '@ledge/ui/bots/Bot';
+import { LogoBot } from '@ledge/ui/bots/LogoBot';
 import { Button } from '@ledge/ui/ui/Button';
 import { Kbd } from '@ledge/ui/ui/Kbd';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
@@ -120,7 +120,7 @@ export function LaunchComposer(p: {
             return (
               <label key={id} className={`tool-tile ${form.tool === id ? 'selected' : ''}`}>
                 <input type="radio" name="tool" value={id} checked={form.tool === id} onChange={() => setForm(f => withTool(f, id))} />
-                <span className="composer-bot" aria-hidden="true"><Bot tool={id} state={form.tool === id ? 'working' : 'idle'} pose={1} size={46} theme={theme} seed={'pick-' + id} paused={p.paused} reducedMotion={reduced} /></span>
+                <span className="composer-bot" aria-hidden="true"><LogoBot tool={id} state={form.tool === id ? 'working' : 'idle'} size={46} theme={theme} seed={'pick-' + id} paused={p.paused} reducedMotion={reduced} /></span>
                 <span><strong>{label}</strong><small>{hint}</small></span>
               </label>
             );
@@ -189,7 +189,7 @@ export function LaunchComposer(p: {
 
       <footer className="composer-footer">
         <div className="composer-preview" aria-live="polite">
-          {form.tool ? <span className="composer-bot" aria-hidden="true"><Bot tool={form.tool} state="starting" pose={1} size={30} theme={theme} seed={'preview-' + form.tool} paused={p.paused} reducedMotion={reduced} /></span> : <span className="preview-empty" aria-hidden="true" />}
+          {form.tool ? <span className="composer-bot" aria-hidden="true"><LogoBot tool={form.tool} state="starting" size={30} theme={theme} seed={'preview-' + form.tool} paused={p.paused} reducedMotion={reduced} /></span> : <span className="preview-empty" aria-hidden="true" />}
           {project && (
             <span>
               <span className="preview-line">{emphasized(t.launch.joins, form.tool ? name : t.launch.newAgent, project.name)}</span>

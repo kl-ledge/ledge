@@ -5,6 +5,7 @@ import { Icon, ICONS } from '../ui/icons';
 import { LogoBot } from './LogoBot';
 import '../styles/tokens.css';
 import '../bots/bots.css';
+import '../bots/logo.css';
 import './mascots-logos.css';
 import './launch-harness.css';
 

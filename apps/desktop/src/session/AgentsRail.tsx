@@ -76,12 +76,12 @@ export function AgentsRail({ session, helper, order, projects, projectIdOf, nav,
           return (
             <Fragment key={s.id}>
               {row(s.id, s, botState(s), { name: s.name, task: taskOf(s) }, s.id === session.id && helper === null, { type: 'open', id: s.id },
-                <SessionBot session={s} size={26} paused={nav.paused} />)}
+                <SessionBot session={s} size={26} paused={nav.paused} mark="logo" />)}
               {kids.length > 0 && (
                 <div className="rail-kids" role="group" aria-label={r.kidsOf(s.name)} data-parent={s.id}>
                   <div className="rail-kids-label"><Icon d={SHELL_ICONS.subagents} size={11} />{r.kids(kids.length)}</div>
                   {kids.map(h => row(h.id, s, helperState(h), { name: h.kind, task: h.task }, s.id === session.id && helper?.id === h.id, { type: 'open', id: s.id, helper: h.id },
-                    <HelperBot helper={h} parent={s} size={20} paused={nav.paused} />, true))}
+                    <HelperBot helper={h} parent={s} size={20} paused={nav.paused} mark="logo" />, true))}
                 </div>
               )}
             </Fragment>

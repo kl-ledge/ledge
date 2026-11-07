@@ -87,7 +87,7 @@ export function Archives(p: {
             const selected = p.current === s.id;
             return (
               <div key={s.id} role="listitem" className={cls('st-row st-agent st-arch', selected && 'sel')} style={{ '--d': 0 } as CSSProperties}>
-                <span className="st-bot"><SessionBot session={{ ...s, state: 'exited' }} size={16} paused={p.paused} /></span>
+                <span className="st-bot"><SessionBot session={{ ...s, state: 'exited' }} size={16} paused={p.paused} mark="logo" /></span>
                 <button type="button" className="st-main" data-arch-key={s.id} aria-current={selected ? 'page' : undefined}
                   aria-label={t.side.read(s.name, name, task, when)} onClick={() => p.onRead(s.id)}>
                   <strong><ProjectSwatch project={p.project(s)} />{s.name}</strong>{task && <span>{task}</span>}

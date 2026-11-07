@@ -7,6 +7,7 @@ import { LogoBot } from './LogoBot';
 import { LedgeSketch, type LedgePalette } from './LedgeSketch';
 import '../styles/tokens.css';
 import '../bots/bots.css';
+import '../bots/logo.css';
 import './mascots.css';
 import './mascots-logos.css';
 import './ledge-sketch.css';
