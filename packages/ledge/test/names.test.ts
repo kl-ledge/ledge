@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { NAMES, pickName } from '../src/names.js';
+import { NAMES, namesInUse, openName, pickName } from '../src/names.js';
 
 describe('names', () => {
   it('has 64 unique short names', () => {
@@ -22,5 +22,20 @@ describe('names', () => {
   });
   it('suffixes when all 64 are taken', () => {
     expect(pickName(NAMES)).toBe(NAMES[0] + '-2');
+  });
+  it('a numbered session holds the base name, so the next automatic name is the next free one', () => {
+    expect(pickName(['Otto-2', 'Otto-3'])).toBe('Pim');
+    expect(pickName(['Otto', 'Otto-2'], 'otto')).toBe('Otto-3');
+    // The exact name stays available for the session that already has it. A fresh launch drops the suggestion.
+    expect(pickName(['Otto-2'], 'Otto')).toBe('Otto');
+    expect(openName(['Otto-2'], 'Otto')).toBeUndefined();
+    expect(openName(['Otto'], 'otto')).toBe('otto');
+  });
+  it('holds a name while the session is running and releases it once archived or ended', () => {
+    expect(namesInUse([
+      { name: 'Otto', state: 'working' },
+      { name: 'Pim', state: 'exited' },
+      { name: 'Nova', state: 'idle', archivedAt: '2026-11-07T00:00:00.000Z' }
+    ])).toEqual(['Otto']);
   });
 });

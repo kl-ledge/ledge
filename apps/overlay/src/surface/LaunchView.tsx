@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import type { FolderListing } from '../daemon/store';
 import { FolderBrowser, type FolderRequest } from './FolderBrowser';
-import { NAMES, pickName, type Recent, type Session, type Tool } from '@ledge/protocol';
+import { NAMES, nameTaken, namesInUse, pickName, type Recent, type Session, type Tool } from '@ledge/protocol';
 import { loadDefaultTool, TOOLS } from '../defaultTool';
 import { Bot } from '../bots/Bot';
 import { poseFor } from '../bots/poseFor';
@@ -28,7 +28,7 @@ export const projectOf = (cwd: string) => cwd.trim().replace(/\/+$/, '').split('
 /** Another free name, never the current one: the dice of the Companion field. */
 export function rollName(taken: Iterable<string>, current: string, random = Math.random): string {
   const used = new Set(taken); used.add(current);
-  const free = NAMES.filter(n => !used.has(n));
+  const free = NAMES.filter(n => !nameTaken(used, n));
   if (free.length === 0) return pickName(used);
   return free[Math.floor(random() * free.length)]!;
 }
@@ -81,7 +81,7 @@ export interface LaunchViewProps {
 export function LaunchView(p: LaunchViewProps) {
   const { t } = useI18n();
   const live = p.sessions.filter(s => s.state !== 'exited');
-  const taken = live.map(s => s.name);
+  const taken = namesInUse(p.sessions);
   const [cwd, setCwd] = useState(() => p.recents[0]?.cwd ?? '');
   const [tool, setTool] = useState<Tool>(loadDefaultTool);
   const [name, setName] = useState(() => pickName(taken));

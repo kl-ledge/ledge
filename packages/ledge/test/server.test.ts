@@ -317,9 +317,9 @@ describe('server', () => {
     c.send({ type: 'session.register', session: mk('b', { name: 'Otto', title: 'Otto · harness-assistant' }) });
     const upd = await c.next('session.updated');
     expect(upd.session.id).toBe('b');
-    expect(upd.session.name).toBe('Nova');
-    expect(upd.session.title).toBe('Nova · harness-assistant');
-    expect(store.get('b')?.name).toBe('Nova');
+    expect(upd.session.name).toBe('Pim');
+    expect(upd.session.title).toBe('Pim · harness-assistant');
+    expect(store.get('b')?.name).toBe('Pim');
     c.close();
   });
 
@@ -1311,6 +1311,16 @@ describe('server', () => {
       expect(tmux.created[0]!.command).toEqual(['codex', '-c', `shell_environment_policy.set.LEDGE_CODEX_HOOK_SESSION="${first.id}"`]);
       expect(tmux.created[0]!.env).toMatchObject({ LEDGE_SESSION: first.id, LEDGE_CODEX_SESSION: first.id });
       expect(tmux.created[1]!.env.LEDGE_CODEX_SESSION).toBeUndefined();
+      c.close();
+    });
+    it('skips a base name a numbered session holds, and reuses a name once that session is archived', async () => {
+      mkdirSync(join(home(), 'q'));
+      store.upsert(mk('a', { name: 'Otto-2' }));
+      store.upsert(mk('old', { name: 'Pim', state: 'idle', archivedAt: T0 }));
+      const c = await connect({ port: srv.port }); await c.next('snapshot');
+      c.send({ type: 'session.launch', tool: 'cursor', cwd: join(home(), 'q'), name: 'Otto' });
+      const launched = await c.next('session.launched');
+      expect(store.get(launched.id)!.name).toBe('Pim');
       c.close();
     });
     it('expands ~ and refuses a missing folder or a file with an error for the requester', async () => {

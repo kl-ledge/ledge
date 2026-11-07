@@ -1,5 +1,5 @@
 import { splitId, type MachineState } from '@ledge/fleet';
-import { pickName, type ClientMessage, type Project, type Repo, type RepoInfo, type Session } from '@ledge/protocol';
+import { namesInUse, pickName, type ClientMessage, type Project, type Repo, type RepoInfo, type Session } from '@ledge/protocol';
 
 export type Tool = Session['tool'];
 /** Harnesses that take several folders (Claude Code: `--add-dir`); the others get one repository at a time. */
@@ -59,7 +59,7 @@ export function missingOf(f: LaunchForm, machines: readonly MachineState[]): Mis
 /** The free name on the machine (its unfinished sessions) and the seat: the table's main agents, as the Atelier seats them (all states), plus one. */
 export function previewOf(f: LaunchForm, sessions: readonly Session[], projectIdOf: (s: Session) => string | null): { name: string; seat: number } {
   const machineOf = (s: Session) => splitId(s.id)?.machine ?? s.machineId ?? 'local';
-  const taken = sessions.filter(s => s.state !== 'exited' && machineOf(s) === f.machine).map(s => s.name);
+  const taken = namesInUse(sessions.filter(s => machineOf(s) === f.machine));
   const seated = f.project === null ? 0 : sessions.filter(s => projectIdOf(s) === f.project).length;
   return { name: pickName(taken), seat: seated + 1 };
 }

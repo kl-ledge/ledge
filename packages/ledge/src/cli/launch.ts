@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFile, rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import type { Session, Tool } from '@ledge/protocol';
-import { PROTOCOL_PORT } from '@ledge/protocol';
+import { namesInUse, openName, PROTOCOL_PORT } from '@ledge/protocol';
 import { connect, type Client } from '../client.js';
 import { realTmux, type Tmux } from '../tmux.js';
 import { ensureLedgeDir } from '../paths.js';
@@ -90,9 +90,10 @@ export async function createSession(opts: { tool: Tool; args: string[]; command?
     let snap;
     try { opts.client.send({ type: 'snapshot.request' }); snap = await opts.client.next('snapshot'); }
     catch (e) { throw new DaemonError(`daemon did not answer: ${(e as Error).message}`); }
-    for (const s of snap.sessions) { names.push(s.name); ids.push(s.id); }
+    names.push(...namesInUse(snap.sessions));
+    for (const s of snap.sessions) ids.push(s.id);
   }
-  const session = await spawnSession({ ...opts, taken: { names, ids } });
+  const session = await spawnSession({ ...opts, name: openName(names, opts.name), taken: { names, ids } });
   // The agent already runs: a lost register only means an untracked session, never a failed launch.
   try { opts.client?.send({ type: 'session.register', session }); }
   catch (e) { log(`register failed for ${session.id}: ${(e as Error).message}`); }

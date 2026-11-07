@@ -61,6 +61,11 @@ describe('launch model', () => {
     expect(previewOf(f, sessions, idOf)).toEqual({ name: 'Pim', seat: 4 });
     expect(previewOf({ ...f, machine: 'nas' }, sessions, idOf)).toEqual({ name: 'Otto', seat: 4 });
     expect(previewOf({ ...f, project: 'payment' }, sessions, idOf)).toEqual({ name: 'Pim', seat: 2 });
+    const numbered = [
+      fakeSession('local:o2', { name: 'Otto-2', cwd: '/w/ledge/app' }),
+      fakeSession('local:old', { name: 'Pim', cwd: '/w/ledge/app', state: 'idle', archivedAt: '2026-11-01T00:00:00.000Z' })
+    ];
+    expect(previewOf(f, numbered, idOf).name).toBe('Pim');
   });
   it('the message: first repo as cwd, the others as dirs for Claude only, the prompt trimmed', () => {
     expect(launchMessage({ tool: 'claude', prompt: ' Relis ', project: 'ledge', machine: 'local', repos: ['/w/ledge/app', '/w/ledge/docs'] }, 'Pim'))

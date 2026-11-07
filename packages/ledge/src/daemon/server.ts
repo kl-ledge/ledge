@@ -10,7 +10,7 @@ import { adapterFor, type KeyPlan } from '../adapters/index.js';
 import { STALE, dialogMismatch } from '../adapters/types.js';
 import { verifyGone } from '../adapters/verify.js';
 import { DETECT_LINES } from './poller.js';
-import { pickName } from '../names.js';
+import { nameTaken, namesInUse, openName, pickName } from '../names.js';
 import { spawnSession } from '../spawn.js';
 import { inspectRepos } from './repos.js';
 import { extraRoots, scanRepos } from './scan.js';
@@ -317,8 +317,9 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
     const cwd = await resolveFolder(req.cwd, opts.home);
     const dirs = req.dirs?.length ? await Promise.all(req.dirs.map(d => resolveFolder(d, opts.home))) : undefined;
     const live = store.all();
+    const names = namesInUse(live);
     const env = await agentEnv();
-    const session = await spawnSession({ tool: req.tool, args: launchArgs({ ...req, dirs }), name: req.name, cwd, tmux, now, env, taken: { names: live.filter(s => s.state !== 'exited').map(s => s.name), ids: live.map(s => s.id) } });
+    const session = await spawnSession({ tool: req.tool, args: launchArgs({ ...req, dirs }), name: openName(names, req.name), cwd, tmux, now, env, taken: { names, ids: live.map(s => s.id) } });
     store.upsert(session);
     store.touchRecent(session.cwd, session.project, session.startedAt);
     log(`launched ${session.name} (${session.tool}) in ${session.cwd} as ${session.id}`);
@@ -370,9 +371,10 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
         const existing = store.get(incoming.id);
         // Two launchers can pick the same name from the same snapshot: the first to register keeps it.
         const others = store.all().filter(o => o.id !== incoming.id);
-        if (others.some(o => o.state !== 'exited' && o.name === incoming.name)) {
+        const held = namesInUse(others);
+        if (nameTaken(held, incoming.name)) {
           const old = incoming.name;
-          const name = pickName(others.map(o => o.name));
+          const name = pickName(held);
           const title = incoming.title.startsWith(`${old} ·`) ? `${name}${incoming.title.slice(old.length)}` : incoming.title;
           incoming = { ...incoming, name, title };
         }
@@ -427,7 +429,7 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
         const before = store.get(msg.id);
         if (!before && terminal) return; // never a new session from its end
         if (!before) {
-          const taken = store.all().map(s => s.name);
+          const taken = namesInUse(store.all());
           const cwd = msg.cwd ?? '';
           const base: Session = { id: msg.id, name: pickName(taken), tool: msg.agent ?? 'claude', cwd, project: basename(cwd) || 'unknown', title: 'untracked session', tmuxSession: null, state: 'working', helpers: [], startedAt: msg.event.at, lastActivityAt: msg.event.at, source: 'hook_only' };
           store.upsert(base);
@@ -512,7 +514,7 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
         try {
           const cwd = await resolveFolder(s.cwd, opts.home);
           const env = await agentEnv();
-          const spawned = await spawnSession({ tool: s.tool, id: s.id, name: s.name, args: RESUME_ARGS[s.tool](key), cwd, tmux, now, env, taken: { names: store.all().filter(o => o.id !== s.id && o.state !== 'exited').map(o => o.name), ids: [] } });
+          const spawned = await spawnSession({ tool: s.tool, id: s.id, name: s.name, args: RESUME_ARGS[s.tool](key), cwd, tmux, now, env, taken: { names: namesInUse(store.all().filter(o => o.id !== s.id)), ids: [] } });
           // Deleted or archived while it spawned: that request wins, the agent just started is stopped and not recorded.
           const cur = store.get(s.id);
           if (!cur || cur.archivedAt !== undefined) {

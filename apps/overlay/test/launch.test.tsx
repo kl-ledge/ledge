@@ -204,6 +204,7 @@ describe('projectOf and rollName', () => {
   });
   it('rolls a free name other than the current one, deterministic under a fixed random', () => {
     expect(rollName(['Otto'], 'Pim', () => 0)).toBe('Nova');
+    expect(rollName(['Otto-2'], 'Pim', () => 0)).toBe('Nova');
     expect(rollName(NAMES.slice(0, 63), NAMES[63]!, () => 0.5)).toBe('Otto-2');
   });
 });
