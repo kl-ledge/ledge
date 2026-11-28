@@ -19,8 +19,8 @@ export const fr = {
     lead: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.',
     seeMore: 'Voir ce qu\'il fait',
     agentsLabel: 'Agents pris en charge',
-    notchLabel: 'L\'encoche de Ledge : au repos elle montre l\'activité des agents, puis s\'étire en bulle quand Otto attend votre accord, et quand Ledge fait le point',
-    desktopVideoLabel: 'L\'atelier de Ledge Desktop en vidéo : les agents travaillent, Otto demande un accord et passe au rouge, on l\'approuve dans À toi, il repart, puis il écrit à Nova et Bix termine',
+    notchLabel: 'L\'encoche de Ledge : au repos elle montre l\'activité des agents, puis s\'étire en bulle quand Otto attend votre accord, et quand un agent a terminé',
+    desktopVideoLabel: 'L\'atelier de Ledge Desktop en vidéo : les agents travaillent, Otto demande un accord et passe au rouge, on ouvre sa page et on autorise, il repart, puis il écrit à Nova et Bix termine',
     phoneVideoLabel: 'Ledge sur le téléphone, en vidéo : une question reçoit sa réponse, une commande est autorisée, puis les sessions et le point de Ledge où l\'on règle une demande sur place'
   },
   states: {
@@ -54,7 +54,7 @@ export const fr = {
   openrig: {
     title: 'Une équipe entière, avec OpenRig.',
     lead: 'OpenRig fait travailler plusieurs agents comme une équipe : un pilote, des développeurs, une revue. Ledge en est le poste de pilotage. Vous lancez l\'équipe, vous la voyez s\'organiser, et ses questions vous arrivent comme celles de n\'importe quel agent.',
-    videoLabel: 'OpenRig dans Ledge Desktop, en vidéo : clic sur Lancer, choix de la spec equipe-produit, un siège ajouté, l\'équipe s\'assemble siège par siège dans la topologie, puis une question du pilote arrive dans À toi et reçoit sa réponse',
+    videoLabel: 'OpenRig dans Ledge Desktop, en vidéo : clic sur Lancer, choix de la spec equipe-produit, un siège ajouté, l\'équipe s\'assemble siège par siège dans la topologie, puis une question du pilote arrive dans le bloc Demandes de la vue Rigs et reçoit sa réponse',
     phoneAlt: 'Le même rig sur le téléphone : ses cinq sièges, ses permissions, sa topologie et sa file',
     launch: { term: 'Lancer', text: 'Depuis une spec enregistrée, un rig arrêté, ou en décrivant le besoin : l\'operator propose l\'équipe.' },
     tune: { term: 'Régler', text: 'Le nombre de sièges par rôle, leur agent, leur modèle et leurs permissions, même quand le rig tourne.' },
@@ -111,7 +111,7 @@ export const fr = {
     terminal: {
       title: 'Dans un terminal',
       text: '{tui} ouvre le même Ledge dans un onglet WSL, sur un serveur en SSH ou dans un volet tmux. Une touche suffit pour répondre.',
-      spriteAlt: 'Ledge dans un terminal, en treize images : la vue d\'ensemble avec deux demandes, « y » autorise Otto, un chiffre répond à la question de Luna, le terminal d\'Iris avance, son fil s\'ouvre, puis Demander à Ledge et Nouvelle session',
+      spriteAlt: 'Ledge dans un terminal, en onze images : la vue d\'ensemble avec deux demandes, « y » autorise Otto, un chiffre répond à la question de Luna, le terminal d\'Iris avance, son fil s\'ouvre, puis Nouvelle session',
       play: 'Lire la démonstration',
       pause: 'Mettre la démonstration en pause',
       frames: {
@@ -124,8 +124,6 @@ export const fr = {
         green: 'Lighthouse repasse au vert.',
         thread: 'Entrée ouvre le fil de la session.',
         back: 'Retour à la vue d’ensemble.',
-        ask: 'Demander à Ledge : une question sur toutes les sessions.',
-        summary: 'Ledge lit les sessions et résume où en est chacune.',
         newSession: 'Nouvelle session : une consigne, un agent, un projet.',
         allWorking: 'Tout le monde travaille.'
       }
@@ -133,7 +131,7 @@ export const fr = {
     notch: {
       title: 'En haut de l\'écran',
       text: 'L\'encoche, sur Windows. Une demande d\'accord y arrive tout de suite, avec ses deux réponses. Le reste y passe une carte à la fois : un avis se ferme seul, une question attend votre réponse. Vous continuez à taper là où vous étiez.',
-      videoLabel: 'L\'encoche en vidéo : une demande d\'accord arrive tout de suite et on clique Autoriser, puis Ledge annonce en une fois que Bix et Pim ont fini et qu\'une décision attend, puis la question urgente d\'un rig reçoit sa réponse sur place'
+      videoLabel: 'L\'encoche en vidéo : une demande d\'accord arrive tout de suite et on clique Autoriser, puis une carte dit que Bix a terminé et se ferme seule, puis la question urgente d\'un rig reçoit sa réponse sur place'
     },
     phone: {
       title: 'Dans la poche',

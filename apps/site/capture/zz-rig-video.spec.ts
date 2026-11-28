@@ -153,17 +153,13 @@ test('rig', async ({ page }) => {
   }
   await expect(page.locator('.ide-rig .ide-rig-node')).toHaveCount(NEW_SEATS.length);
   await wait(page, 800);
-  // The lead asks for a decision: « À toi » lights up.
+  // The lead asks for a decision: it lands in the « Demandes » block at the top of the Rigs view (#40 D1, v0.69).
   asks.asks = [ASK];
   daemon.push({ type: 'openrig.asksChanged', channel: READY, asks: asks.asks });
-  const atoi = page.getByRole('navigation', { name: L('Barre d’activité', 'Activity bar') }).getByRole('button', { name: L('À toi', 'For you'), exact: true });
+  const rigsView = page.getByRole('navigation', { name: L('Barre d’activité', 'Activity bar') }).getByRole('button', { name: 'Rigs', exact: true });
   await wait(page, 900);
-  await pointer.click(atoi, 900);
-  const see = page.locator('.ide-explorer').getByRole('button', { name: /^(Voir|View|See)$/ }).first();
-  await expect(see).toBeVisible();
-  await wait(page, 500);
-  await pointer.click(see, 800);
-  const line = page.getByRole('tabpanel', { name: /^(À toi|For you)/ }).locator(`.atoi-ask[data-ask="${ASK_ID}"]`);
+  await pointer.click(rigsView, 900);
+  const line = page.getByRole('region', { name: L('Demandes', 'Requests'), exact: true }).locator(`[data-ask="${ASK_ID}"]`);
   await expect(line).toBeVisible();
   await wait(page, 600);
   const open = line.getByRole('button', { name: L('Ouvrir', 'Open'), exact: true });

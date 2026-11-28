@@ -21,8 +21,8 @@ export const en: Catalogue = {
     lead: 'A workshop for all your coding agents, on your PC and your servers. You see what each one is doing, and you answer its requests without opening its terminal.',
     seeMore: 'See what it does',
     agentsLabel: 'Supported agents',
-    notchLabel: 'The Ledge notch: at rest it shows what the agents are doing, then it stretches into a bubble when Otto is waiting for your approval, and when Ledge gives its update',
-    desktopVideoLabel: 'The Ledge Desktop workshop on video: the agents work, Otto asks for approval and turns red, it is approved in "For you", it goes back to work, then it writes to Nova and Bix finishes',
+    notchLabel: 'The Ledge notch: at rest it shows what the agents are doing, then it stretches into a bubble when Otto is waiting for your approval, and when an agent has finished',
+    desktopVideoLabel: 'The Ledge Desktop workshop on video: the agents work, Otto asks for approval and turns red, his page is opened and the request allowed, he goes back to work, then it writes to Nova and Bix finishes',
     phoneVideoLabel: 'Ledge on the phone, on video: a question gets its answer, a command is allowed, then the sessions and The point, where a request is settled on the spot'
   },
   states: {
@@ -56,7 +56,7 @@ export const en: Catalogue = {
   openrig: {
     title: 'A whole team, with OpenRig.',
     lead: 'OpenRig makes several agents work as a team: a lead, developers, a reviewer. Ledge is its cockpit. You launch the team, you watch it get organised, and its questions reach you like those of any other agent.',
-    videoLabel: 'OpenRig in Ledge Desktop, on video: a click on "Launch", the product-team spec is chosen, a seat is added, the team comes together seat by seat in the topology, then a question from the lead arrives in "For you" and gets its answer',
+    videoLabel: 'OpenRig in Ledge Desktop, on video: a click on "Launch", the product-team spec is chosen, a seat is added, the team comes together seat by seat in the topology, then a question from the lead arrives in the Requests block of the Rigs view and gets its answer',
     phoneAlt: 'The same rig on the phone: its five seats, its permissions, its topology and its queue',
     launch: { term: 'Launch', text: 'From a saved spec, a stopped rig, or by describing what you need: the operator suggests the team.' },
     tune: { term: 'Adjust', text: 'The number of seats per role, their agent, their model and their permissions, even while the rig is running.' },
@@ -113,7 +113,7 @@ export const en: Catalogue = {
     terminal: {
       title: 'In a terminal',
       text: '{tui} opens the same Ledge in a WSL tab, on a server over SSH or in a tmux pane. One key is enough to answer.',
-      spriteAlt: 'Ledge in a terminal, in thirteen frames: the overview with two requests, "y" allows Otto, a digit answers Luna\'s question, Iris\'s terminal moves forward, its thread opens, then « Demander à Ledge » (Ask Ledge) and « Nouvelle session » (New session)',
+      spriteAlt: 'Ledge in a terminal, in eleven frames: the overview with two requests, "y" allows Otto, a digit answers Luna\'s question, Iris\'s terminal moves forward, its thread opens, then « Nouvelle session » (New session)',
       play: 'Play the demo',
       pause: 'Pause the demo',
       frames: {
@@ -126,8 +126,6 @@ export const en: Catalogue = {
         green: 'Lighthouse is green again.',
         thread: 'Enter opens the session\'s thread.',
         back: 'Back to the overview.',
-        ask: 'Ask Ledge: one question about all the sessions.',
-        summary: 'Ledge reads the sessions and sums up where each one stands.',
         newSession: 'New session: an instruction, an agent, a project.',
         allWorking: 'Everyone is working.'
       }
@@ -135,7 +133,7 @@ export const en: Catalogue = {
     notch: {
       title: 'At the top of the screen',
       text: 'The notch, on Windows. An approval request arrives there right away, with its two answers. The rest passes there one card at a time: a notice closes by itself, a question waits for your answer. You keep typing where you were.',
-      videoLabel: 'The notch on video: an approval request arrives right away and "Allow" is clicked, then Ledge announces in one go that Bix and Pim have finished and that a decision is waiting, then a rig\'s urgent question gets its answer on the spot'
+      videoLabel: 'The notch on video: an approval request arrives right away and "Allow" is clicked, then a card says Bix has finished and closes by itself, then a rig\'s urgent question gets its answer on the spot'
     },
     phone: {
       title: 'In your pocket',

@@ -55,7 +55,7 @@ describe('site video', () => {
       await until(() => sent(tui.daemon.received, 'session.decide').length === 1);
       tui.daemon.upsert({ ...byId('otto'), state: 'working', pending: undefined, lastActivityAt: ago(0) });
       tui.daemon.preview('otto', ['● La liste suit maintenant le store du daemon.', '', '● Bash(npm test)', '  ⎿  Running…', '', '  ✓ test/tui-overview.test.tsx (12)', '  ✓ test/tui-screens.test.tsx (48)']);
-      await until(() => has('✓ Otto : autorisé') && has('À TOI · 1'));
+      await until(() => has('✓ Otto : autorisé'));
       await shot('y', 'Otto est autorisé à lancer npm test : il repart au travail.');
 
       await until(() => !has('✓ Otto : autorisé'), 15000);
@@ -89,24 +89,6 @@ describe('site video', () => {
       await until(() => has('PROJETS'));
       await shot('esc', 'Retour à la vue d’ensemble.');
 
-      await tui.press('/');
-      await until(() => has('LEDGE · OPÉRATEUR'));
-      await tui.press('Où en sont les autres ?');
-      await shot('/', 'Demander à Ledge : une question sur toute la flotte.');
-      await tui.press('\r');
-      await until(() => sent(tui.daemon.received, 'chat.ask').length === 1);
-      const { qid } = sent(tui.daemon.received, 'chat.ask')[0]!;
-      tui.daemon.push({ type: 'chat.step', qid, step: { kind: 'sessions' } });
-      const answer = 'Tout le monde travaille :\n- **Otto** lance `npm test` sur la liste des sessions.\n- **Nova** a reconnecté le fleet en ssh.\n- **Milo** diffuse un message à la flotte.\n- **Luna** démarre le serveur de dev sur 5173.\n- **Iris** a passé Lighthouse à 96.\n\nBix est disponible.';
-      tui.daemon.push({ type: 'chat.delta', qid, text: answer });
-      tui.daemon.push({ type: 'chat.done', qid, text: answer, at: new Date().toISOString(), proposals: [] });
-      await until(() => has('Bix est disponible'));
-      await shot('↵', 'Ledge lit les sessions et résume où en est chacune.');
-
-      await tui.press('\x1b');
-      await new Promise(r => setTimeout(r, 300));
-      if (!has('PROJETS')) await tui.press('\x1b');
-      await until(() => has('PROJETS'));
       await tui.press('+');
       await until(() => has('NOUVELLE SESSION'));
       await until(() => sent(tui.daemon.received, 'models.list').length >= 1);
