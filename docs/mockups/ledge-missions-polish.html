@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Missions, finition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;650&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Suite de kl-ledge/ledge#54 : finition de la carte « Missions » du fil de l'opérateur. État actuel reproduit depuis
+   apps/desktop/src/session/OperatorCards.tsx et styles/operator-cards.css (main 35b13485, v0.69.0), données réelles de la file
+   OpenRig le 28/11 vers 13:00. Habillage Atelier, palette « Établi ». */
+:root{ --at-base:#221f1b; --at-coral:#f27a63; --at-b:oklch(from var(--at-base) l min(c, .04) h);
+  --at-pane:var(--at-b); --at-side:oklch(from var(--at-b) calc(l - .018) c h); --at-well:oklch(from var(--at-b) calc(l - .04) c h);
+  --at-bench:oklch(from var(--at-b) calc(l - .068) calc(c * .9) h); --at-card:oklch(from var(--at-b) calc(l + .04) c h); --at-raise:oklch(from var(--at-b) calc(l + .075) c h);
+  --at-ink:oklch(from var(--at-b) .95 calc(c * .9 + .004) h); --at-ink2:oklch(from var(--at-b) .69 calc(c + .004) h);
+  --at-line:oklch(from var(--at-ink) l c h / .09); --at-line2:oklch(from var(--at-ink) l c h / .17);
+  --note:#a78bfa; --amber:#e0b04f; --ok:#5fb98b; --blue:#6aa7e8; --red:#f08a7a; color-scheme:dark }
+:root[data-theme="light"]{ --at-base:#fbf7f1; --at-coral:#d6543d; --at-b:oklch(from var(--at-base) l min(c, .028) h);
+  --at-side:oklch(from var(--at-b) calc(l - .025) c h); --at-well:oklch(from var(--at-b) calc(l - .035) c h); --at-bench:oklch(from var(--at-b) calc(l - .08) calc(c * 1.1) h);
+  --at-card:oklch(from var(--at-b) min(1, l + .02) calc(c * .5) h); --at-raise:oklch(from var(--at-b) calc(l - .055) c h);
+  --at-ink:oklch(from var(--at-b) .24 calc(c + .012) h); --at-ink2:oklch(from var(--at-b) .52 calc(c + .012) h);
+  --at-line:oklch(from var(--at-ink) l c h / .11); --at-line2:oklch(from var(--at-ink) l c h / .2);
+  --note:#7c3aed; --amber:#a8730f; --ok:#2f8f5f; --blue:#2f6fb8; --red:#b9382a; color-scheme:light }
+*{box-sizing:border-box}
+body{margin:0;font-family:'Geist','Segoe UI',system-ui,sans-serif;background:var(--at-bench);color:var(--at-ink);font-size:13px;line-height:18px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0}
+code{font-family:'Geist Mono',monospace;font-size:11px}
+header.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 20px;background:var(--at-side);border-bottom:1px solid var(--at-line)}
+header.bar h1{font-size:14px;font-weight:600;margin:0}
+header.bar .sub{color:var(--at-ink2);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--at-line2);border-radius:7px;overflow:hidden}
+.seg button{padding:3px 10px;font-size:12px;color:var(--at-ink2);cursor:pointer}
+.seg button.on{background:var(--at-raise);color:var(--at-ink)}
+main{padding:20px;display:flex;flex-direction:column;gap:18px;max-width:1380px;margin:0 auto}
+h2.dec{margin:8px 0 0;font-size:16px;font-weight:650}
+.card{background:var(--at-pane);border:1px solid var(--at-line);border-radius:12px;overflow:hidden}
+.card>h3{font-size:13px;font-weight:600;margin:0;padding:10px 14px 0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card>h3 .n{font-family:'Geist Mono',monospace;font-size:11px;color:var(--at-ink2)}
+.card .why{padding:4px 14px 8px;color:var(--at-ink2);font-size:12px}
+.card .why b{color:var(--at-ink);font-weight:500}
+.card .keys{padding:0 14px 10px;font-size:11px;color:var(--at-ink2)}
+.tag{font-size:10.5px;border-radius:8px;padding:0 6px;border:1px solid;color:var(--note);border-color:color-mix(in srgb,var(--note) 45%,transparent)}
+.scene{border-top:1px solid var(--at-line);background:var(--at-bench);padding:16px;display:flex;gap:18px;justify-content:center;align-items:flex-start;flex-wrap:wrap;overflow-x:auto}
+.cap{font-size:11px;color:var(--at-ink2);text-align:center;margin-top:6px;max-width:420px}
+/* Desktop. */
+.ide{width:900px;height:520px;display:flex;gap:6px;padding:6px;background:var(--at-bench);border:1px solid var(--at-line);border-radius:12px;flex-shrink:0}
+.ide.short{height:400px}
+.act{width:38px;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:4px}
+.act i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--at-ink2);font-style:normal;font-size:13px;position:relative}
+.act i.on{background:color-mix(in srgb,var(--at-coral) 18%,transparent);color:var(--at-coral)}
+.act i b{position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;border-radius:8px;font:600 9px 'Geist Mono',monospace;display:grid;place-items:center;padding:0 3px;color:#1a1a1a;box-shadow:0 0 0 2px var(--at-bench)}
+.act i b.am{background:var(--amber)}.act i b.rd{background:var(--at-coral)}
+.tipr{position:absolute;left:34px;top:2px;z-index:5;background:#2a2826;color:#f6f2ec;font:400 11px 'Geist',sans-serif;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.side{width:300px;background:var(--at-side);border:1px solid var(--at-line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.side h4{margin:0 0 2px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.side h4 small{margin-left:auto;font-weight:400;color:var(--at-ink2)}
+.ed{flex:1;min-width:0;background:var(--at-pane);border:1px solid var(--at-line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.tabs{height:32px;background:var(--at-side);display:flex;align-items:flex-end;gap:2px;padding:0 6px}
+.tab{height:26px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px 8px 0 0;font-size:11.5px;color:var(--at-ink2)}
+.tab.on{background:var(--at-card);color:var(--at-ink)}
+.ebody{flex:1;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.ln{height:7px;border-radius:4px;background:var(--at-raise)}
+.row{display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 6px;border-radius:7px}
+.row .lg{width:12px;height:12px;border-radius:3px;flex:none}
+.row small{margin-left:auto;font:10.5px 'Geist Mono',monospace;color:var(--at-ink2)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.sec{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--at-ink2);font-weight:500;padding:4px 4px 0;display:flex;gap:6px;align-items:center}
+.sec .n{font-family:'Geist Mono',monospace;letter-spacing:0;color:var(--amber)}
+.sec .fold{margin-left:auto;letter-spacing:0;text-transform:none;font-weight:400}
+/* La carte de demande (AskCard). */
+.ask{border:1px solid color-mix(in srgb,var(--at-coral) 40%,var(--at-line));background:color-mix(in srgb,var(--at-coral) 8%,var(--at-pane));border-radius:10px;padding:8px 9px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;line-height:16px}
+.ask.flash{box-shadow:0 0 0 2px var(--note)}
+.ask.plain{border-color:var(--at-line);background:var(--at-card)}
+.ask .who{display:flex;gap:5px;align-items:center;color:var(--at-ink2);font-size:11px;flex-wrap:wrap}
+.ask .who b{color:var(--at-ink);font-weight:500}
+.ask .who .sp{flex:1}
+.ask .q{font-weight:600;font-size:12px;line-height:16px}
+.ask .p{color:var(--at-ink2)}
+.ask .acts{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.ask .src{font:10px 'Geist Mono',monospace;color:var(--at-ink2);border:1px dashed var(--at-line2);border-radius:5px;padding:0 5px}
+.ask textarea,.ask .fld{border:1px solid var(--at-line2);border-radius:7px;background:var(--at-well);padding:6px 8px;color:var(--at-ink2);min-height:44px;font-size:11.5px}
+.b{height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--at-line2);font-size:11px;display:inline-flex;align-items:center;background:var(--at-card);white-space:nowrap}
+.b.pri{background:var(--at-coral);color:#1a1a1a;border-color:transparent}
+.b.gh{border-color:transparent;background:none;color:var(--at-ink2)}
+.pill{font-size:9.5px;border-radius:7px;padding:0 5px;border:1px solid var(--at-line2);color:var(--at-ink2);white-space:nowrap}
+.pill.u{color:var(--at-coral);border-color:color-mix(in srgb,var(--at-coral) 50%,transparent)}
+.pill.pk{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,transparent)}
+.banner{border:1px solid color-mix(in srgb,var(--amber) 50%,var(--at-line));background:color-mix(in srgb,var(--amber) 8%,transparent);border-radius:9px;padding:7px 9px;font-size:11.5px;display:flex;gap:7px}
+.banner p{margin:2px 0 0;color:var(--at-ink2)}
+.partial{font-size:11px;color:var(--at-ink2)}
+.ok{color:var(--ok)}
+/* Tâches. */
+.flt{display:flex;gap:5px}
+.sel{height:22px;border:1px solid var(--at-line2);border-radius:6px;padding:0 7px;font-size:11px;display:inline-flex;align-items:center;gap:5px;background:var(--at-card)}
+.sel::after{content:"▾";font-size:8px;color:var(--at-ink2)}
+.task{display:grid;grid-template-columns:12px 1fr;gap:1px 6px;font-size:11.5px;padding:5px 6px;border-radius:7px}
+.task.sel2{background:var(--at-raise)}
+.task .mk{grid-row:1/3;font-size:11px;color:var(--at-ink2)}
+.task .mk.q{color:var(--amber);font-weight:700}.task .mk.d{color:var(--ok)}
+.task small{color:var(--at-ink2);font-size:10.5px}
+.detail{display:flex;flex-direction:column;gap:6px;font-size:11.5px}
+.detail h5{margin:0;font-size:12px;font-weight:600}
+.detail .txt{background:var(--at-well);border:1px solid var(--at-line);border-radius:7px;padding:6px 8px}
+/* Île. */
+.island{width:340px;background:#0b0b0c;color:#f4f4f5;border-radius:18px;padding:9px 13px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;border:1px solid #ffffff1a;flex-shrink:0}
+.island .r{display:flex;gap:7px;align-items:center}
+.island .m{color:#a1a1aa}
+.island .b{background:#1c1c1f;border-color:#ffffff26;color:#f4f4f5}
+.island .b.pri{background:#f27a63;color:#1a1a1a}
+/* Téléphone et tablette. */
+.phone{width:270px;height:540px;border-radius:28px;border:1px solid var(--at-line2);background:var(--at-pane);padding:12px 10px 8px;display:flex;flex-direction:column;gap:7px;flex-shrink:0;overflow:hidden}
+.phone .top{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:650}
+.phone .top small{margin-left:auto;font-size:10.5px;font-weight:400;color:var(--at-ink2)}
+.phone .top .gear{font-size:14px;color:var(--at-ink2);position:relative}
+.phone .top .gear b{position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--at-coral)}
+.pfr{border:1px solid var(--at-line);border-radius:12px;background:var(--at-card);display:flex;flex-direction:column}
+.pfr .row{padding:8px 9px;border-bottom:1px solid var(--at-line);border-radius:0}
+.pfr .row:last-child{border-bottom:0}
+.pfr .row span{display:flex;flex-direction:column}
+.pfr .row span i{font-style:normal;font-size:11px;color:var(--at-ink2)}
+.atoi{margin-left:auto;font-size:9.5px;font-weight:600;color:#1a1a1a;border-radius:6px;padding:0 5px}
+.ptabs{margin-top:auto;display:flex;justify-content:space-around;font-size:10.5px;color:var(--at-ink2);border-top:1px solid var(--at-line);padding-top:6px}
+.ptabs span{position:relative}
+.ptabs .on{color:var(--at-ink);font-weight:600}
+.ptabs b{position:absolute;right:-13px;top:-7px;min-width:14px;height:14px;border-radius:7px;color:#1a1a1a;font:600 9px 'Geist Mono',monospace;display:grid;place-items:center;padding:0 3px}
+.ptabs b.am{background:var(--amber)}.ptabs b.rd{background:var(--at-coral)}
+.tablet{width:820px;height:500px;border-radius:22px;border:1px solid var(--at-line2);background:var(--at-pane);display:flex;overflow:hidden;flex-shrink:0}
+.rail{width:64px;border-right:1px solid var(--at-line);display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:14px;font-size:9.5px;color:var(--at-ink2)}
+.rail span{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.rail span i{font-style:normal;font-size:15px}
+.rail span.on{color:var(--at-ink);font-weight:600}
+.rail span b{position:absolute;right:-6px;top:-4px;min-width:13px;height:13px;border-radius:7px;font:600 8.5px 'Geist Mono',monospace;display:grid;place-items:center;color:#1a1a1a;padding:0 3px}
+.splitL{width:300px;border-right:1px solid var(--at-line);padding:12px;display:flex;flex-direction:column;gap:7px}
+.splitR{flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.desk{width:380px;height:240px;border-radius:16px;border:1px solid var(--at-line);background:repeating-linear-gradient(45deg,var(--at-side) 0 12px,var(--at-pane) 12px 24px);position:relative;flex-shrink:0}
+.desk .ledge{position:absolute;left:40px;top:60px;width:92px;height:78px;border-radius:14px;background:var(--at-card);border:1px solid var(--at-line2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px}
+.desk .ledge i{width:30px;height:30px;border-radius:9px;background:radial-gradient(circle at 50% 40%,var(--at-coral),color-mix(in srgb,var(--at-coral) 40%,var(--at-side)))}
+.desk .bubble{position:absolute;left:118px;top:36px;background:var(--at-card);border:1px solid var(--at-line2);border-radius:10px 10px 10px 2px;padding:4px 8px;font-size:11px}
+.desk .tbl{position:absolute;width:76px;height:60px;border-radius:12px;background:var(--at-card);border:1px solid var(--at-line);font-size:10.5px;display:grid;place-items:center}
+table.flow{border-collapse:collapse;font-size:12px;width:760px}
+table.flow td,table.flow th{border-top:1px solid var(--at-line);padding:5px 8px;text-align:left;vertical-align:top}
+table.flow th{color:var(--at-ink2);font-weight:500}
+table.flow td.new{color:var(--at-ink);font-weight:500}
+section.fiche{background:var(--at-pane);border:1px solid var(--at-line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+section.fiche h2{font-size:13px;margin:0 0 6px}
+section.fiche table{border-collapse:collapse;width:100%;font-size:12px}
+section.fiche td,section.fiche th{border-top:1px solid var(--at-line);padding:5px 8px;text-align:left;vertical-align:top}
+section.fiche th{color:var(--at-ink2);font-weight:500}
+section.fiche ol{margin:6px 0 0;padding-left:20px}section.fiche li{margin:7px 0}
+@media (max-width:640px){main{padding:12px}.scene{justify-content:flex-start}}
+.tui{width:640px;background:#0c0c0c;color:#d4d4d8;border-radius:8px;padding:10px 12px;font:11.5px/17px 'Geist Mono',monospace;white-space:pre;border:1px solid #ffffff1a;overflow:hidden;flex-shrink:0}
+.tui .b{color:#6aa7e8}.tui .r{color:#f08a7a}.tui .a{color:#e0b04f}.tui .g{color:#5fb98b}.tui .d{color:#71717a}.tui .inv{background:#d4d4d8;color:#0c0c0c}.tui .on{background:#2a2826;color:#f4f4f5}
+.foot{border-top:1px solid var(--at-line);margin:6px -10px 0;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:var(--at-card)}
+.foot .opts{display:flex;flex-direction:column;gap:5px}
+.foot .o{border:1px solid var(--at-line2);border-radius:10px;padding:8px 10px;font-size:12px;background:var(--at-pane)}
+.foot .o.rec{border-color:color-mix(in srgb,var(--at-coral) 55%,var(--at-line))}
+.pbtn{height:40px;border-radius:12px;background:var(--at-coral);color:#1a1a1a;display:grid;place-items:center;font-weight:600;font-size:12.5px}
+.bub{align-self:flex-end;background:color-mix(in srgb,var(--at-coral) 15%,var(--at-pane));border-radius:5px 14px 14px 14px;padding:6px 9px;font-size:11.5px;max-width:85%}
+.msg{font-size:11.5px;color:var(--at-ink2)}
+.rcpt{border:1px solid color-mix(in srgb,var(--ok) 45%,var(--at-line));border-radius:10px;padding:7px 9px;font-size:11.5px;display:flex;gap:6px}
+.setcard{border:1px solid var(--at-line2);border-radius:12px;background:var(--at-card);padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.setrow{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--at-line);font-size:12.5px}
+.setrow small{margin-left:auto;color:var(--at-ink2);font-size:11px}
+.warnrow{display:flex;gap:7px;align-items:center;border:1px solid color-mix(in srgb,var(--amber) 50%,var(--at-line));background:color-mix(in srgb,var(--amber) 8%,transparent);border-radius:9px;padding:7px 9px;font-size:11.5px}
+.notice{display:flex;gap:7px;align-items:center;border:1px solid color-mix(in srgb,var(--red) 45%,var(--at-line));background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:9px;padding:7px 9px;font-size:11.5px}
+.tbl{border-collapse:collapse;font-size:12px;width:820px}.tbl td,.tbl td.new{font-weight:500}.tbl th{border-top:1px solid var(--at-line);padding:5px 8px;text-align:left;vertical-align:top}.tbl td.new{font-weight:500}.tbl th{color:var(--at-ink2);font-weight:500}
+
+/* operator-cards.css (main 35b13485), copié tel quel pour l'état actuel */
+/* #54, the operator's thread: « Missions » and « Échanges » (docs/mockups/ledge-operator-rigs-panel.html, the .sc / .mis / .ev
+   cards of the overview), in the Atelier's tokens. */
+.oc-body { display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; color: var(--at-ink2); }
+.oc-note { margin: 0; padding: 2px 4px; color: var(--at-ink2); }
+.oc-warn { margin: 0; padding: 2px 4px; color: var(--warning); }
+
+.oc-pill { font-size: 10px; border-radius: 7px; padding: 0 5px; border: 1px solid var(--at-line2); color: var(--at-ink2); white-space: nowrap; line-height: 15px; margin-left: 4px; }
+.oc-mm > .oc-pill:first-child { margin-left: 0; }
+.oc-pill.oc-run { color: var(--success); border-color: color-mix(in srgb, var(--success) 50%, transparent); }
+.oc-pill.oc-blk { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 50%, transparent); }
+.oc-pill.oc-u { color: var(--danger-text); border-color: color-mix(in srgb, var(--danger-text) 50%, transparent); }
+.oc-rt { font: 10px 'Geist Mono', ui-monospace, monospace; color: var(--at-ink2); border: 1px solid var(--at-line2); border-radius: 5px; padding: 0 4px; margin-left: 4px; }
+.oc-mm > .oc-rt { margin-left: 0; }
+
+/* Missions. */
+.oc-mis { border: 1px solid var(--at-line2); background: var(--at-pane); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.oc-mt { font-weight: 600; font-size: 12.5px; line-height: 17px; color: var(--at-ink); }
+.oc-partial { margin-left: 6px; color: var(--warning); font-weight: 400; }
+.oc-mm { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--at-ink2); flex-wrap: wrap; min-width: 0; }
+.oc-mm b { color: var(--at-ink); font-weight: 500; }
+.oc-last { border-left: 2px solid var(--at-line2); padding-left: 8px; }
+.oc-steps { display: flex; flex-direction: column; font-size: 11.5px; }
+.oc-stp { display: grid; grid-template-columns: 14px 1fr auto; gap: 0 8px; align-items: start; position: relative; padding-bottom: 6px; }
+.oc-stp::before { content: ""; position: absolute; left: 6px; top: 13px; bottom: -1px; width: 1.5px; background: var(--at-line2); }
+.oc-stp:last-child::before { display: none; }
+.oc-stp:last-child { padding-bottom: 0; }
+.oc-m { width: 13px; height: 13px; border-radius: 50%; margin-top: 2px; background: var(--at-pane); box-shadow: inset 0 0 0 1.5px var(--at-ink2); display: grid; place-items: center; font-size: 8px; color: var(--at-pane); }
+.oc-stp.oc-d .oc-m { background: var(--success); box-shadow: none; }
+.oc-stp.oc-r .oc-m { background: var(--info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--info) 25%, transparent); }
+.oc-stp.oc-b .oc-m { background: var(--warning); box-shadow: none; }
+.oc-s { color: var(--at-ink2); min-width: 0; }
+.oc-s b { color: var(--at-ink); font-weight: 500; }
+.oc-tm { font: 10.5px 'Geist Mono', ui-monospace, monospace; color: var(--at-ink2); white-space: nowrap; }
+
+/* Échanges. */
+.oc-filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.oc-chip { height: 21px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--at-line2); background: none; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; color: var(--at-ink2); white-space: nowrap; cursor: pointer; }
+.oc-chip.oc-on { background: var(--at-raise); color: var(--at-ink); border-color: transparent; }
+select.oc-chip { appearance: auto; font: inherit; font-size: 11px; }
+.oc-ev { display: grid; grid-template-columns: 16px 1fr auto; gap: 1px 7px; align-items: start; padding: 3px 0; font-size: 11.5px; }
+.oc-gl { width: 16px; height: 16px; margin-top: 2px; color: var(--at-ink2); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.oc-ev.oc-hand .oc-gl { color: var(--ide-link-violet, #a78bfa); }
+.oc-ev.oc-warn-ev .oc-gl { color: var(--warning); }
+.oc-ev.oc-fail .oc-gl, .oc-ev.oc-fail .oc-w { color: var(--danger-text); }
+.oc-w { color: var(--at-ink2); min-width: 0; }
+.oc-w b { color: var(--at-ink); font-weight: 500; }
+.oc-x { grid-column: 2 / 4; color: var(--at-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.oc-x.oc-with-dl { grid-column: 2 / 3; }
+.oc-x.oc-q { color: var(--at-ink2); }
+.oc-dl { font-size: 10.5px; white-space: nowrap; color: var(--at-ink2); }
+.oc-dl.oc-dl-delivered { color: var(--success); }
+.oc-dl.oc-dl-indeterminate { color: var(--warning); }
+.oc-dl.oc-dl-failed { color: var(--danger-text); }
+.oc-older { align-self: center; background: none; border: none; color: var(--at-ink2); font-size: 11.5px; padding: 1px 5px; cursor: pointer; }
+.oc-older:hover { color: var(--at-ink); }
+
+:root{--success:var(--ok);--warning:var(--amber);--info:var(--blue);--danger-text:var(--red)}
+.card .why{padding:6px 14px 0;color:var(--at-ink2);font-size:12.5px;line-height:19px}.card .why ol{margin:6px 0;padding-left:20px}.card .why li{margin:3px 0}
+.card .why b{color:var(--at-ink);font-weight:600}
+.scene{display:flex;flex-wrap:wrap;gap:22px;padding:16px 14px 16px;align-items:flex-start;justify-content:center;background:var(--at-bench);margin-top:10px}
+.cap{font-size:11.5px;color:var(--at-ink2);text-align:center;margin-top:6px;max-width:300px}
+.card>h3 .n{font:600 11px 'Geist Mono',monospace;color:var(--at-ink2)}
+.col{width:300px;background:var(--at-pane);border:1px solid var(--at-line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.cw{border:1px solid var(--at-line);border-radius:12px;background:var(--at-side)}
+.cwh{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 14px;font-size:12.5px;font-weight:600}
+.cwh .chev{margin-left:auto;color:var(--at-ink2)}
+.cnt{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 5px;border-radius:8px;background:var(--at-line2);color:var(--at-ink2);font-size:10px;font-weight:600}
+.cwb{padding:0 8px 8px}
+.mono{font:10.5px 'Geist Mono',monospace;color:var(--at-ink2);white-space:nowrap}
+.note{margin:0;padding:2px 4px;font-size:11.5px;color:var(--at-ink2)}.warn{margin:0 0 6px;padding:2px 4px;font-size:11.5px;color:var(--amber)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}.dot.blue{background:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.dot.amber{background:var(--amber)}
+.grow{flex:1}.sep{color:var(--at-ink2)}.amb{color:var(--amber)}
+/* A */
+.a-list{display:flex;flex-direction:column}
+.a-row{padding:7px 6px;border-radius:8px;display:flex;flex-direction:column;gap:3px}
+.a-row+.a-row{border-top:1px solid var(--at-line)}
+.a-row.open{background:var(--at-pane)}
+.a-l1{display:flex;align-items:center;gap:7px;min-width:0}
+.a-t{font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.a-chev{color:var(--at-ink2);font-size:12px}
+.a-l2{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--at-ink2);padding-left:15px}.a-l2 b{color:var(--at-ink);font-weight:500}
+.a-prog{width:44px;height:4px;border-radius:2px;background:var(--at-line2);overflow:hidden}.a-prog i{display:block;height:100%;background:var(--ok)}
+.a-det{padding:6px 0 2px 15px;display:flex;flex-direction:column;gap:5px}
+.st{display:grid;grid-template-columns:13px 1fr auto;gap:0 7px;align-items:start;font-size:11.5px}
+.st .m{width:11px;height:11px;border-radius:50%;margin-top:3px;box-shadow:inset 0 0 0 1.5px var(--at-ink2);display:grid;place-items:center;font-size:7px;color:var(--at-pane)}
+.st.r .m{background:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.st.d .m{background:var(--ok);box-shadow:none}
+.st small{display:block;color:var(--at-ink2);font-size:10.5px}
+.st .mut{color:var(--at-ink2)}
+.a-note{border-left:2px solid var(--at-line2);padding-left:8px;font-size:11px;color:var(--at-ink2)}
+.a-meta{font:10.5px 'Geist Mono',monospace;color:var(--at-ink2)}
+/* B */
+.b-list{display:flex;flex-direction:column}
+.b-mis{padding:8px 6px;display:flex;flex-direction:column;gap:7px}.b-mis+.b-mis{border-top:1px solid var(--at-line)}
+.b-h{display:flex;gap:6px;align-items:flex-start}.b-t{font-size:12px;font-weight:600;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.b-steps{display:flex;flex-direction:column;gap:6px;border-left:1.5px solid var(--at-line2);margin-left:5px;padding-left:0}
+.b-steps .st{margin-left:-6px}
+.b-note{font-size:11px;color:var(--at-ink2);border-left:2px solid var(--at-line2);padding-left:8px}
+/* C */
+.c-list{display:flex;flex-direction:column;gap:2px}
+.c-mis{padding:8px 6px;display:flex;flex-direction:column;gap:6px}.c-mis+.c-mis{border-top:1px solid var(--at-line)}
+.c-t{font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-bar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--at-line)}.c-bar i{display:block}.c-bar .g{background:var(--ok)}.c-bar .b{background:var(--blue)}
+.c-l{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--at-ink2)}
+.av{width:18px;height:18px;border-radius:50%;background:var(--at-raise);font:600 8.5px 'Geist Mono',monospace;display:grid;place-items:center;color:var(--at-ink)}
+section.fiche{background:var(--at-pane);border:1px solid var(--at-line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+section.fiche h2{font-size:13px;margin:0 0 6px}section.fiche table{border-collapse:collapse;width:100%;font-size:12px}
+section.fiche td,section.fiche th{border-top:1px solid var(--at-line);padding:5px 8px;text-align:left;vertical-align:top}section.fiche th{color:var(--at-ink2);font-weight:500}
+section.fiche ol{margin:6px 0 0;padding-left:20px}section.fiche li{margin:7px 0}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1 id="h1"></h1><span class="sub" id="hsub"></span><span style="flex:1"></span>
+  <span class="seg" id="theme"><button data-v="dark">Sombre</button><button data-v="light">Clair</button></span>
+  <span class="seg" id="lang"><button data-v="fr">FR</button><button data-v="en">EN</button></span>
+</header>
+<main id="main"></main>
+<script>
+let L='fr'; const F=()=>L==='fr'; const tr=(f,e)=>F()?f:e;
+/* Real data, read from the OpenRig queue on 2026-11-28 ~13:00 (rig queue list --source operator-agent@kernel). */
+const M1 = {
+  rig:'ledge-dev', since:'12:55', from:'operator', to:'pilot-lead',
+  title:()=>tr('Commencer #40 (supprimer le chat Ledge et « À toi ») : phase 1 = décisions D1-D12, maquettes et plan, sans code','Start #40 (remove the Ledge chat and “For you”): phase 1 = decisions D1-D12, mockups and plan, no code'),
+  waits:()=>tr('#40 dernière étape : refaire les médias du site sur v0.69.0 (Desktop, TUI, encoche ; téléphone avec dev-front2), Closes #40','#40 last step: redo the site media on v0.69.0 (Desktop, TUI, notch; phone with dev-front2), Closes #40'), waitsHolder:'dev-back',
+  note:()=>tr('12:55 · « v0.69.0 publiée (35b13485). Reste : médias du site (Closes #40), confiés à dev-back. »','12:55 · “v0.69.0 published (35b13485). Left: site media (Closes #40), given to dev-back.”'),
+  children:[{t:()=>tr('#40 dernière étape : refaire les médias du site sur v0.69.0','#40 last step: redo the site media on v0.69.0'), h:'dev-back', age:'5 min', st:'r'}],
+  closed:36,
+  closedTitles:()=>tr('Release 0.69.0 : vérifier #63 + #60 + #61, Stuck sweep: stalled-after-claim on qitem-20261127192425…, Stuck sweep: stalled-after-claim on qitem-20261127185630…, Revues téléphone #40 réaffectées, main 612bc5bc : aucune régression, #54 étape 1, PR 3 téléphone à 1a1904d6, Stuck sweep…, Custody not checked: no successor…, #40 PR 4, partie clients Desktop…','Release 0.69.0: check #63 + #60 + #61, Stuck sweep: stalled-after-claim on qitem-20261127192425…, Stuck sweep: stalled-after-claim on qitem-20261127185630…, Phone #40 reviews reassigned, main 612bc5bc: no regression, #54 step 1, Phone PR 3 at 1a1904d6, Stuck sweep…, Custody not checked: no successor…, #40 PR 4, Desktop clients part…'),
+  closedClean:()=>tr('Release 0.69.0, revues téléphone, PR 4, #54 étape 1…','Release 0.69.0, phone reviews, PR 4, #54 step 1…'),
+};
+const M2 = {
+  rig:'ledge-dev', since:'12:58', from:'operator', to:'pilot-lead',
+  title:()=>tr('Supprimer la carte « Échanges » (et sa fonctionnalité) ; proposer une meilleure finition pour « Missions » (maquette d’abord)','Remove the “Exchanges” card (and its feature); propose a better finish for “Missions” (mockup first)'),
+  waits:()=>tr('Missions (fil de l’opérateur) : état actuel + 2-3 directions de finition, maquette d’abord','Missions (operator’s thread): current state + 2-3 finishing directions, mockup first'), waitsHolder:'design-ux',
+  note:null,
+  children:[{t:()=>tr('#65 : retirer la carte « Échanges » et sa lecture des messages','#65: remove the “Exchanges” card and its message reading'), h:'dev-front', age:'2 min', st:'r'},{t:()=>tr('Missions : état actuel + 2-3 directions de finition','Missions: current state + 2-3 finishing directions'), h:'design-ux', age:'2 min', st:'r'}],
+  closed:0,
+};
+const card=(title,count,body,open=true)=>`<div class="cw"><div class="cwh"><span>${title}</span>${count!==null?`<span class="cnt">${count}</span>`:''}<span class="chev">${open?'⌄':'›'}</span></div>${open?`<div class="cwb">${body}</div>`:''}</div>`;
+const col=(inner)=>`<div class="col">${card(tr('Progression','Progress'),null,'',false)}${card(tr('Fichiers modifiés','Changed files'),'0','',false)}${inner}</div>`;
+
+/* Today's card, as OperatorCards.tsx renders it on main 0.69.0. */
+const curMis=(m)=>`<div class="oc-mis"><div class="oc-mm"><span class="oc-pill oc-blk">${tr('bloquée','blocked')}</span><span>${tr('depuis','since')} ${m.since}</span><span class="oc-rt">${m.rig}</span></div>
+  <div class="oc-mt">${m.title()}</div>
+  <div class="oc-mm"><span><b>${m.from}</b> → <b>${m.to}</b> · ${tr('attend','waits on')} ${m.waits()} ${tr('de','from')} ${m.waitsHolder}</span></div>
+  ${m.note?`<div class="oc-mm oc-last"><span>${m.note()}</span></div>`:''}
+  <div class="oc-steps">${m.children.map(c=>`<div class="oc-stp oc-r"><span class="oc-m"></span><span class="oc-s"><b>${c.t()}</b> · ${c.h}</span><span class="oc-tm">${c.age}</span></div>`).join('')}
+  ${m.closed?`<div class="oc-stp oc-d"><span class="oc-m">✓</span><span class="oc-s"><b>${m.closed} ${tr('lignes fermées','closed rows')}</b> · ${m.closedTitles()}</span><span class="oc-tm"></span></div>`:''}</div></div>`;
+const current=()=>col(card('Missions','2',`<div class="oc-body">${curMis(M1)}${curMis(M2)}</div>`));
+
+/* A: one line per mission, unfolds into its steps. */
+const aRow=(m,open)=>`<div class="a-row ${open?'open':''}"><div class="a-l1"><span class="dot blue"></span><span class="a-t">${m.title()}</span><span class="a-chev">${open?'⌄':'›'}</span></div>
+  <div class="a-l2"><span>${tr('chez','with')} <b>${m.children.length>1?m.children.map(c=>c.h).join(', '):m.children[0].h}</b></span><span class="sep">·</span><span class="mono">${m.children[0].age}</span><span class="grow"></span>${m.closed?`<span class="a-prog"><i style="width:${Math.round(m.closed/(m.closed+m.children.length)*100)}%"></i></span><span class="mono">${m.closed}/${m.closed+m.children.length}</span>`:`<span class="mono">0/${m.children.length}</span>`}</div>
+  ${open?`<div class="a-det">${m.children.map(c=>`<div class="st r"><span class="m"></span><span>${c.t()}<small>${c.h}</small></span><span class="mono">${c.age}</span></div>`).join('')}${m.closed?`<div class="st d"><span class="m">✓</span><span>${m.closed} ${tr('fermées','closed')}<small>${m.closedClean()}</small></span><span></span></div>`:''}${m.note?`<div class="a-note">${m.note()}</div>`:''}<div class="a-meta">${m.rig} · ${m.from} → ${m.to}</div></div>`:''}</div>`;
+const dirA=(open1=false)=>col(card('Missions','2',`<div class="a-list">${aRow(M1,open1)}${aRow(M2,false)}</div>`));
+
+/* B: steps first, no inner box. */
+const bMis=(m)=>`<div class="b-mis"><div class="b-h"><span class="b-t">${m.title()}</span><span class="oc-rt">${m.rig}</span></div>
+  <div class="b-steps">${m.closed?`<div class="st d"><span class="m">✓</span><span class="mut">${m.closed} ${tr('étapes fermées','steps closed')} ›</span><span></span></div>`:''}
+  ${m.children.map(c=>`<div class="st r now"><span class="m"></span><span>${c.t()}<small>${c.h} · ${tr('en cours','in progress')}</small></span><span class="mono">${c.age}</span></div>`).join('')}</div>
+  ${m.note?`<div class="b-note">${m.note()}</div>`:''}</div>`;
+const dirB=()=>col(card('Missions','2',`<div class="b-list">${bMis(M1)}${bMis(M2)}</div>`));
+
+/* C: a progress bar and who holds it now. */
+const cMis=(m)=>{const tot=m.closed+m.children.length;return `<div class="c-mis"><div class="c-t">${m.title()}</div>
+  <div class="c-bar">${m.closed?`<i class="g" style="flex:${m.closed}"></i>`:''}<i class="b" style="flex:${Math.max(m.children.length, tot*0.08)}"></i></div>
+  <div class="c-l"><span>${m.closed} ${tr('fermées','closed')} · ${m.children.length} ${tr('en cours','in progress')}</span><span class="grow"></span>${m.children.map(c=>`<span class="av" title="${c.h}">${c.h.slice(0,2)}</span>`).join('')}</div></div>`;};
+const dirC=()=>col(card('Missions','2',`<div class="c-list">${cMis(M1)}${cMis(M2)}</div>`));
+
+const states=()=>`<div class="scene">${[[tr('Aucune mission','No mission'),tr('Aucune mission en cours.','No mission in progress.')],[tr('OpenRig arrêté','OpenRig stopped'),tr('OpenRig est arrêté.','OpenRig is stopped.')],[tr('Opérateur absent','No operator'),tr('L’opérateur du kernel ne tourne pas : les missions ne sont pas connues.','The kernel’s operator isn’t running: missions aren’t known.')]].map(([c,t])=>`<div><div class="col">${card('Missions',null,`<p class="note">${t}</p>`)}</div><div class="cap">${c}</div></div>`).join('')}
+  <div><div class="col">${card('Missions','1',`<p class="warn">${tr('Liste peut-être incomplète : OpenRig n’a pas répondu à la dernière lecture.','List may be incomplete: OpenRig didn’t answer the last read.')}</p><div class="a-list">${aRow(M2,false)}</div>`)}</div><div class="cap">${tr('Lecture incomplète','Incomplete read')}</div></div>
+  <div><div class="col">${card('Missions','1',`<div class="a-list"><div class="a-row"><div class="a-l1"><span class="dot amber"></span><span class="a-t">${tr('Publier la 0.70','Publish 0.70')}</span><span class="a-chev">›</span></div><div class="a-l2"><span class="amb">${tr('attend votre réponse','waits for your answer')}</span><span class="sep">·</span><span class="mono">12 min</span><span class="grow"></span><span class="mono">4/5</span></div></div></div>`)}</div><div class="cap">${tr('A : une vraie attente (règle #66) : la mission vous attend (ambre)','A: a mission really waiting on you (amber)')}</div></div></div>`;
+
+function cards(){
+  const C=[];
+  C.push({title:tr('Aujourd’hui (main 0.69.0) : ce qui ne va pas','Today (main 0.69.0): what is wrong'),
+    why:tr(`Reproduction fidèle de <code>OperatorCards.tsx</code> et <code>operator-cards.css</code> (main 35b13485), avec les deux missions réelles de l’opérateur à 13:00. La colonne fait 300 px. Ce qui ne va pas :
+<ol><li><b>Trop long.</b> Une mission occupe toute la hauteur visible : le titre est le résumé brut de la ligne (3 à 4 lignes), « attend … » répète en entier le titre de l’étape en cours, que la liste des étapes redit juste en dessous.</li>
+<li><b>Un état qui alarme à tort.</b> Les deux missions sont « bloquées » en ambre, alors que c’est le cas normal : le pilote a confié une étape et l’attend. <i>Corrigé à part par #66</i> : une mission qui attend une de ses étapes vivantes se lit « en cours », et les directions ci-dessous suivent cette règle.</li>
+<li><b>Le titre ment.</b> La ligne de #40 s’appelle encore « phase 1 = décisions D1-D12… » : on en est aux médias du site, la dernière étape.</li>
+<li><b>Du bruit dans les lignes fermées.</b> Sur les 12 titres affichés, la moitié sont des lignes du système (« Stuck sweep: stalled-after-claim on qitem-… », « Custody not checked… »).</li>
+<li><b>« depuis 12:55 »</b> est l’heure du dernier changement d’état, pas du début : on lit « elle a commencé à 12:55 ».</li>
+<li><b>Une boîte dans une boîte</b>, et <code>operator → pilot-lead</code> répété sur chaque mission : c’est toujours le même couple.</li>
+<li>Rien ne dit <b>où on en est</b> : 36 étapes fermées, une en cours, c’est presque fini, mais il faut le déduire.</li></ol>`,`Faithful copy of <code>OperatorCards.tsx</code> and its CSS (main 35b13485), with the operator’s two real missions at 13:00. Column 300 px. What is wrong: 1. too long (raw summary titles, “waits on” repeats the step); 2. “blocked” in amber for the normal case (fixed separately by #66, applied below); 3. the title lies (#40 still says “phase 1”); 4. half the closed titles are system rows (“Stuck sweep…”); 5. “since 12:55” is the last change, not the start; 6. a box inside a box, “operator → pilot-lead” repeated; 7. nothing says how far along it is.`),
+    scene:`<div>${current()}<div class="cap">${tr('Actuel, à l’échelle 1','Current, at scale 1')}</div></div>`});
+  C.push({title:tr('A · Une ligne par mission, qui se déplie (recommandé)','A · One line per mission, that unfolds (recommended)'),
+    why:tr(`Chaque mission tient en deux lignes : le titre sur une ligne (en entier au survol), puis <b>qui l’a en main</b>, depuis quand, et l’avancement (fermées / total, avec une barre fine). Point bleu : en cours chez quelqu’un. <b>Ambre seulement quand la mission vous attend</b> ou attend quelque chose hors d’OpenRig. Un clic déplie : les étapes ouvertes, les fermées en une ligne sans les lignes du système, la dernière note, le rig et qui l’a confiée. Repliée par défaut, sauf une mission qui vous attend.`,
+      `Each mission fits in two lines: the title on one line (full on hover), then <b>who has it</b>, since when, and progress (closed / total, thin bar). Blue dot: in progress with someone. <b>Amber only when the mission waits on you</b> or on something outside OpenRig. A click unfolds the open steps, the closed ones in one line without system rows, the last note, the rig and who gave it. Folded by default, except a mission waiting on you.`),
+    scene:`<div>${dirA(false)}<div class="cap">${tr('Repliées : deux missions en 4 lignes','Folded: two missions in 4 lines')}</div></div><div>${dirA(true)}<div class="cap">${tr('#40 dépliée','#40 unfolded')}</div></div>`});
+  C.push({title:tr('B · Les étapes d’abord, sans boîte','B · Steps first, no box'),
+    why:tr(`La mission devient un titre (2 lignes au plus) et la frise de ses étapes : les fermées en une ligne qui se déplie, puis les étapes en cours, avec leur porteur. La dernière note ferme la mission. Plus d’état ni d’heure de mission : l’état se lit sur les étapes. Plus de boîte intérieure, un filet entre les missions.`,
+      `The mission becomes a title (2 lines max) and its step timeline: closed ones in one unfolding line, then the steps in progress with their holder. The last note ends the mission. No mission state or time: state reads on the steps. No inner box, a rule between missions.`),
+    scene:`<div>${dirB()}<div class="cap">B</div></div>`});
+  C.push({title:tr('C · Une barre d’avancement','C · A progress bar'),
+    why:tr(`Le plus compact : le titre, une barre (vert fermé, bleu en cours), le compte, et les initiales de qui travaille. Aucun détail : pour en savoir plus, on ouvre le rig. On perd la dernière note et les titres des étapes.`,
+      `The most compact: title, a bar (green closed, blue in progress), the count, and the initials of who works. No detail: open the rig to learn more. Loses the last note and the step titles.`),
+    scene:`<div>${dirC()}<div class="cap">C</div></div>`});
+  C.push({title:tr('A : les états de la carte (textes validés le 27/11, inchangés)','A: the card’s states (texts validated 11/27, unchanged)'),
+    why:tr(`Les états vides et d’erreur gardent les textes validés pour #54. Seule la ligne de mission change.`,`Empty and error states keep the texts validated for #54. Only the mission row changes.`),
+    scene:states()});
+  return C;
+}
+function fiche(){return `<section class="fiche"><h2>${tr('Ce que chaque direction demande','What each direction needs')}</h2><table>
+<tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+<tr><td>${tr('Front seul','Front only')}</td><td>${tr('oui, sauf le filtre des lignes du système','yes, except filtering system rows')}</td><td>${tr('oui','yes')}</td><td>${tr('oui','yes')}</td></tr>
+<tr><td>${tr('Daemon','Daemon')}</td><td>${tr('écarter les lignes du système (« Stuck sweep », « Custody not checked ») de <code>closed</code> et <code>children</code>','drop system rows (“Stuck sweep”, “Custody not checked”) from <code>closed</code> and <code>children</code>')}</td><td>${tr('idem','same')}</td><td>${tr('idem (pour le compte)','same (for the count)')}</td></tr>
+<tr><td>${tr('Textes nouveaux (FR · EN)','New texts (FR · EN)')}</td><td>« chez {n} » · “with {n}” ; « {n} fermées » · “{n} closed” ; « attend votre réponse » · “waits for your answer” ; « attend : {texte} » · “waits on: {text}” ; « étape bloquée / échouée chez {n} » · “step blocked / failed with {n}”</td><td>« {n} étapes fermées » · “{n} steps closed” ; « en cours » ${tr('(existe)','(exists)')}</td><td>« {n} fermées · {m} en cours » · “{n} closed · {m} in progress”</td></tr>
+<tr><td>${tr('Retirés','Removed')}</td><td>${tr('« bloquée » (remplacé par ce qui est attendu) ; « depuis … » ; « operator → pilot-lead » sur la ligne','“blocked” (replaced by what is awaited); “since …”; “operator → pilot-lead” on the row')}</td><td>${tr('l’état et l’heure de la mission','the mission’s state and time')}</td><td>${tr('note, étapes, porteurs nommés','note, steps, named holders')}</td></tr></table>
+<h2 style="margin-top:14px">${tr('Questions pour l’utilisateur (recommandation en premier)','Questions for the user (recommendation first)')}</h2><ol>
+<li><b>${tr('La direction','The direction')}</b> : ${tr('A) une ligne par mission qui se déplie (recommandé : deux missions tiennent en 4 lignes, l’ambre ne sert qu’à ce qui vous attend, le détail reste à un clic) ; B) les étapes d’abord, sans boîte ; C) une barre d’avancement.','A) one line per mission that unfolds (recommended); B) steps first, no box; C) a progress bar.')}</li>
+<li><b>${tr('Les libellés d’une vraie attente (règle de #66)','The labels of a real wait (#66 rule)')}</b> : ${tr('« bloquée » ne dit pas quoi faire. A) dire ce qui est attendu, en ambre (recommandé) : une réponse humaine → « attend votre réponse » ; <code>external:</code> / <code>auth:</code> → « attend : {texte} » ; une étape bloquée ou échouée → « étape bloquée chez {porteur} » / « étape échouée chez {porteur} » (rouge) ; B) garder « bloquée » partout, le détail au dépliage.','“blocked” doesn’t say what to do. A) say what is awaited, amber (recommended): a human answer → “waits for your answer”; external:/auth: → “waits on: {text}”; a blocked or failed step → “step blocked with {holder}” / “step failed with {holder}” (red); B) keep “blocked” everywhere, detail when unfolded.')}</li>
+<li><b>${tr('Les lignes du système (« Stuck sweep », « Custody not checked »)','System rows (“Stuck sweep”, “Custody not checked”)')}</b> : ${tr('A) le daemon les écarte des missions (recommandé) ; B) elles restent comptées.','A) the daemon drops them from missions (recommended); B) they stay counted.')}</li>
+<li><b>${tr('Le titre','The title')}</b> : ${tr('A) le résumé de la ligne, sur une ligne, en entier au survol (recommandé : rien de nouveau à écrire pour personne) ; B) un titre court que l’opérateur donne à la mission (demande une consigne à l’opérateur et un champ au daemon).','A) the row’s summary on one line, full on hover (recommended); B) a short title the operator gives the mission (needs an operator instruction and a daemon field).')}</li></ol></section>`;}
+function render(){
+  document.getElementById('h1').textContent=tr('Missions · une meilleure finition','Missions · a better finish');
+  document.getElementById('hsub').textContent=tr('Suite de kl-ledge/ledge#54 : la carte du fil de l’opérateur, l’état actuel et trois directions. Échanges est retirée (#65). À valider par l’utilisateur.','Follow-up of kl-ledge/ledge#54: the operator thread’s card, today and three directions. Exchanges is removed (#65). For the user to validate.');
+  let i=0; document.getElementById('main').innerHTML=cards().map(c=>`<article class="card" id="s${++i}"><h3><span class="n">${i}</span>${c.title}</h3><div class="why">${c.why}</div><div class="scene">${c.scene}</div></article>`).join('')+fiche();
+}
+function set(k,v){ if(k==='theme') document.documentElement.dataset.theme=v; else {L=v; document.documentElement.lang=v;} document.querySelectorAll(`#${k} button`).forEach(b=>b.classList.toggle('on',b.dataset.v===v)); render(); }
+document.getElementById('theme').addEventListener('click',e=>{if(e.target.dataset.v) set('theme',e.target.dataset.v)});
+document.getElementById('lang').addEventListener('click',e=>{if(e.target.dataset.v) set('lang',e.target.dataset.v)});
+const qs=new URLSearchParams(location.search); set('theme',qs.get('theme')==='light'?'light':'dark'); set('lang',qs.get('lang')==='en'?'en':'fr');
+</script>
+</body>
+</html>
