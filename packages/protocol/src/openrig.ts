@@ -588,39 +588,21 @@ export const MissionSchema = z.object({
 });
 export type Mission = z.infer<typeof MissionSchema>;
 
-/** OpenRig's delivery state of a message (or of the wake of a row given or handed): only `delivered` is a delivery. */
-export const ExchangeDeliverySchema = z.enum(['delivered', 'indeterminate', 'failed', 'pending']);
-export type ExchangeDelivery = z.infer<typeof ExchangeDeliverySchema>;
-
-/** One entry of « Échanges »: a message between members (`rig send`; one entry for a send to several seats), a row given (`given`) or
- *  handed on (`handed`), a block, or an end (`done`, with how it ended). `text` is one line: the message's, else the row's title. */
-export const ExchangeSchema = z.object({
-  id: z.string(), at: z.string(),
-  kind: z.enum(['message', 'given', 'handed', 'blocked', 'done']),
-  /** `blocked`: the seat that blocks, and in `to` the holder of what it waits on (empty when outside OpenRig or not read). */
-  from: z.string(), to: z.array(z.string()),
-  /** The rigs of its seats, for the « par rig » filter. */ rigs: z.array(z.string()),
-  text: z.string(),
-  qitemId: z.string().optional(),
-  delivery: ExchangeDeliverySchema.optional(),
-  urgent: z.boolean().optional(),
-  outcome: z.enum(['done', 'canceled', 'failed', 'denied']).optional()
-});
-export type Exchange = z.infer<typeof ExchangeSchema>;
-
-/** The operator's thread asks for its two cards; the answer is pushed again when they change, to every front that asked.
- *  `exchanges`: how many entries « Échanges » wants (« Voir plus ancien » asks again with more). */
+/** The operator's thread asks for « Missions »; the answer is pushed again when it changes, to every front that asked.
+ *  `exchanges`: what a Desktop 0.69 asked of « Échanges », removed (#65); tolerated and ignored for one version (D12 of #40). */
 export const OpenRigMissionsSchema = z.object({
   type: z.literal('openrig.missions'), requestId: z.string().min(1).max(100), machineId: z.string().optional(),
   exchanges: z.number().int().min(1).max(500).optional()
 });
 /** `openrig`: `ok`, or why nothing could be read (`absent` not installed, `stopped`, `unreachable`); `operator`: the kernel's operator
- *  seat, null when none runs (missions are then not known, the exchanges still are). Empty lists with `ok` and no `partial` are empty.
- *  `exchangesMore`: older entries exist. `partial`: some read failed or was cut; what is shown is what was read. */
+ *  seat, null when none runs (missions are then not known). An empty list with `ok` and no `partial` is empty. `partial`: some read
+ *  failed or was cut; what is shown is what was read. `exchanges` and `exchangesMore`: « Échanges » was removed (#65). For one version
+ *  (D12 of #40) they are tolerated and ignored: the daemon sends them empty, since a Desktop 0.69 requires them, and a 0.69 daemon's are read
+ *  without being shown. */
 export const OpenRigMissionsChangedSchema = z.object({
   type: z.literal('openrig.missionsChanged'), requestId: z.string().optional(), machineId: z.string().optional(),
   openrig: z.enum(['ok', 'absent', 'stopped', 'unreachable']), operator: z.string().nullable(),
-  missions: z.array(MissionSchema), exchanges: z.array(ExchangeSchema), exchangesMore: z.boolean(),
+  missions: z.array(MissionSchema), exchanges: z.array(z.unknown()).optional(), exchangesMore: z.boolean().optional(),
   partial: z.boolean().optional(), error: z.enum(['offline', 'outdated']).optional()
 });
 export type OpenRigMissions = z.infer<typeof OpenRigMissionsSchema>;
