@@ -23,7 +23,7 @@ export const en: Catalogue = {
     agentsLabel: 'Supported agents',
     notchLabel: 'The Ledge notch: at rest it shows what the agents are doing, then it stretches into a bubble when Otto is waiting for your approval, and when Ledge gives its update',
     desktopVideoLabel: 'The Ledge Desktop workshop on video: the agents work, Otto asks for approval and turns red, it is approved in "For you", it goes back to work, then it writes to Nova and Bix finishes',
-    phoneVideoLabel: 'Ledge on the phone, on video: a question gets its answer, a command is allowed, then the sessions and The point, where a request is settled on the spot'
+    phoneVideoLabel: 'Ledge on the phone, on video: a command is allowed from its session\'s thread, then a rig\'s request gets its answer in the Rigs tab'
   },
   states: {
     label: 'The states of an agent',
@@ -141,7 +141,7 @@ export const en: Catalogue = {
       title: 'In your pocket',
       text: 'An app to add to your home screen, end-to-end encrypted. Decide, follow a session, launch one, merge a PR, run your rigs. Anything that commits you asks for Face ID or your fingerprint.',
       sessionsAlt: 'The Sessions tab: the list by project, the filters and the "New" button',
-      videoLabel: 'The app on video: "For you", Sessions, a session\'s thread, then the chat with Ledge',
+      videoLabel: 'The app on video: Sessions, a session\'s thread where a command is allowed, then the rigs\' requests',
       forgeAlt: 'The MRs and PRs tab: three open requests with the state of their pipeline'
     }
   },

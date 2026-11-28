@@ -1,16 +1,19 @@
-// TEMPORARY: a short real video of the phone app for the marketing site. Deleted from the repo after the run.
+// TEMPORARY: a short real video of the phone app for the marketing site, and its stills. A guest of apps/mobile/e2e during the run.
+// The story (#40, the app without « À toi » nor the chat, from 0.69.0): Sessions opens; Nova's command is allowed from its thread;
+// the Rigs tab, its amber badge seen first, where pilot-lead's request gets its recommended answer (Face ID); back to Sessions.
+// LANG_SHOT=fr (default) or LANG_SHOT=en picks the language of the app and of the data; the output goes under `$SITE_CAPTURE_OUT/<lang>`.
 import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import type { ChatPoint, PhoneChatTurn, PhoneClientMessage, PhoneHarnessUsage, PhoneProject, PhoneServerMessage, PhoneSession, PointItem, ThreadItem } from '@ledge/protocol';
-import { copy } from '../src/copy';
+import type { HumanAsk, PhoneClientMessage, PhoneHarnessUsage, PhoneProject, PhoneServerMessage, PhoneSession, ThreadItem } from '@ledge/protocol';
+import { copyFor } from '../src/copy';
 import { forgeState, mr, pr } from '../test/model/forge-fixtures';
 import { goal, kernelGraph, ledgeGraph, openrig, routing } from '../test/model/openrig-fixtures';
 import { createDeviceCheck } from '../test/fakePc';
 import { startHarness, type Harness } from './harness';
 
-// Where the frames and stills land: under `$SITE_CAPTURE_OUT`, a scratch folder outside the repository.
-const SHOTS = process.env.SITE_CAPTURE_OUT ?? '/tmp/ledge-site-capture';
-const OUT = `${SHOTS}/video`;
+const LANG = process.env.LANG_SHOT === 'en' ? 'en' : 'fr';
+const copy = copyFor(LANG);
+const OUT = `${process.env.SITE_CAPTURE_OUT ?? '/tmp/ledge-site-capture'}/${LANG}`;
 const FRAMES = `${OUT}/frames`;
 rmSync(FRAMES, { recursive: true, force: true });
 mkdirSync(FRAMES, { recursive: true });
@@ -22,6 +25,30 @@ const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
 const monday = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0); return d.toISOString(); };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+/** The data's words, in the language of the run. */
+const T = {
+  fr: {
+    otto: 'Préparer la 0.58', nova: 'Reconnexion SSH', luna: 'Page d’accueil', bix: 'Pagination de /invoices', mira: 'Mise en page mobile', pim: 'Documenter le protocole', rio: 'Accessibilité',
+    lunaQ: 'Quel bandeau garder sur la page d’accueil ?', lunaO: ['L’ancien, raccourci', 'Le nouveau, avec la capture', 'Les deux, en test A/B'],
+    novaThread: [
+      'Corrige la reconnexion SSH après une coupure Wi-Fi.',
+      'La reconnexion reprend la session tmux au lieu d’en ouvrir une nouvelle, avec trois essais espacés.\n\nJe lance les tests de Desktop pour vérifier.'
+    ],
+    ask: 'Fusionner #36 avant #37 ?', askBody: '#36 change l’ordre des sessions ; #37 en dépend. review-qa a accepté les deux.',
+    askYes: 'Fusionner #36', askWait: 'Attendre'
+  },
+  en: {
+    otto: 'Prepare 0.58', nova: 'SSH reconnect', luna: 'Homepage', bix: 'Paginate /invoices', mira: 'Mobile layout', pim: 'Document the protocol', rio: 'Accessibility',
+    lunaQ: 'Which banner should the homepage keep?', lunaO: ['The old one, shortened', 'The new one, with the screenshot', 'Both, as an A/B test'],
+    novaThread: [
+      'Fix the SSH reconnect after a Wi-Fi drop.',
+      'The reconnect now resumes the tmux session instead of opening a new one, with three spaced retries.\n\nI am running the Desktop tests to check.'
+    ],
+    ask: 'Merge #36 before #37?', askBody: '#36 changes the order of the sessions; #37 depends on it. review-qa accepted both.',
+    askYes: 'Merge #36', askWait: 'Wait'
+  }
+}[LANG];
+
 const projects: PhoneProject[] = [{ id: 'ledge', name: 'Ledge', color: 'blue' }, { id: 'website', name: 'Website', color: 'green' }];
 const s = (id: string, name: string, extra: Partial<PhoneSession>): PhoneSession => ({
   id, name, tool: 'claude', project: 'ledge', projectId: 'ledge', repo: 'ledge', title: `${name} · ledge`, state: 'working', helpers: [],
@@ -31,30 +58,26 @@ const s = (id: string, name: string, extra: Partial<PhoneSession>): PhoneSession
 const web = { project: 'website', projectId: 'website', repo: 'website' };
 
 const sessions = (): PhoneSession[] => [
-  s('otto', 'Otto', { state: 'waiting_permission', topic: 'Préparer la 0.58', branch: 'release/0.58.0', unread: true, lastActivityAt: at(-2),
+  s('otto', 'Otto', { state: 'waiting_permission', topic: T.otto, branch: 'release/0.58.0', unread: true, lastActivityAt: at(-2),
     pending: { key: 'h1', kind: 'permission', tool: 'Bash', text: 'git push origin main', source: 'hook', risk: 'high', riskReason: 'pushes' } }),
-  s('nova', 'Nova', { state: 'waiting_permission', topic: 'Reconnexion SSH', branch: 'fix/ssh-reconnect', unread: true, lastActivityAt: at(-4), context: { used: 121_000, window: 200_000, at: at(0) },
+  s('nova', 'Nova', { state: 'waiting_permission', topic: T.nova, branch: 'fix/ssh-reconnect', unread: true, lastActivityAt: at(-4), context: { used: 121_000, window: 200_000, at: at(0) },
     pending: { key: 'p1', kind: 'permission', tool: 'Bash', text: 'pnpm --filter @ledge/desktop test', source: 'hook', risk: 'low', riskReason: 'read_only_command' } }),
-  s('luna', 'Luna', { ...web, title: 'Luna · website', state: 'waiting_input', topic: 'Page d’accueil', branch: 'feat/homepage', unread: true, lastActivityAt: at(-6), model: 'fable',
-    pending: { key: 'q1', kind: 'question', text: 'Quel bandeau garder sur la page d’accueil ?', source: 'hook', risk: 'low', riskReason: 'question',
-      options: ['L’ancien, raccourci', 'Le nouveau, avec la capture', 'Les deux, en test A/B'] } }),
-  s('bix', 'Bix', { state: 'working', topic: 'Pagination de /invoices', branch: 'feat/invoices-pagination', lastActivityAt: at(0), context: { used: 92_000, window: 200_000, at: at(0) },
+  s('luna', 'Luna', { ...web, title: 'Luna · website', state: 'waiting_input', topic: T.luna, branch: 'feat/homepage', unread: true, lastActivityAt: at(-6), model: 'fable',
+    pending: { key: 'q1', kind: 'question', text: T.lunaQ, source: 'hook', risk: 'low', riskReason: 'question', options: T.lunaO } }),
+  s('bix', 'Bix', { state: 'working', topic: T.bix, branch: 'feat/invoices-pagination', lastActivityAt: at(0), context: { used: 92_000, window: 200_000, at: at(0) },
     doing: { tool: 'Bash', label: 'pnpm --filter api test', since: at(-1) } }),
-  s('mira', 'Mira', { ...web, title: 'Mira · website', tool: 'codex', state: 'working', topic: 'Mise en page mobile', branch: 'fix/mobile-layout', model: undefined, effort: undefined, context: undefined, lastActivityAt: at(0),
+  s('mira', 'Mira', { ...web, title: 'Mira · website', tool: 'codex', state: 'working', topic: T.mira, branch: 'fix/mobile-layout', model: undefined, effort: undefined, context: undefined, lastActivityAt: at(0),
     doing: { tool: 'Edit', label: 'src/components/Hero.astro', since: at(0) } }),
-  s('pim', 'Pim', { state: 'idle', topic: 'Documenter le protocole', branch: 'docs/protocol', lastActivityAt: at(-18), context: { used: 31_000, window: 200_000, at: at(0) } }),
-  s('rio', 'Rio', { ...web, title: 'Rio · website', state: 'idle', topic: 'Accessibilité', branch: 'feat/accessibility', lastActivityAt: at(-42), model: 'fable' })
+  s('pim', 'Pim', { state: 'idle', topic: T.pim, branch: 'docs/protocol', lastActivityAt: at(-18), context: { used: 31_000, window: 200_000, at: at(0) } }),
+  s('rio', 'Rio', { ...web, title: 'Rio · website', state: 'idle', topic: T.rio, branch: 'feat/accessibility', lastActivityAt: at(-42), model: 'fable' })
 ];
 
 const threads = (): Record<string, ThreadItem[]> => ({
-  pim: [
-    { kind: 'prompt', id: 'p1', at: at(-41), turn: 1, text: 'Documente le protocole du téléphone : les messages, dans l’ordre où ils arrivent.' },
-    { kind: 'tool', id: 'p2', at: at(-40), turn: 1, tool: 'Read', label: 'packages/protocol/src/phone.ts', status: 'success', durationMs: 300, files: [] },
-    { kind: 'tool', id: 'p3', at: at(-36), turn: 1, tool: 'Write', label: 'docs/protocol.md', status: 'success', durationMs: 900, files: [{ path: 'docs/protocol.md', change: 'add' }] },
-    { kind: 'reply', id: 'p4', at: at(-33), turn: 1, text: 'J’ai écrit `docs/protocol.md` : l’appairage, le premier état, puis chaque message avec un exemple.\n\n- 14 messages du téléphone vers le PC\n- 22 messages du PC vers le téléphone\n\nIl manque encore les codes de refus.' },
-    { kind: 'prompt', id: 'p5', at: at(-24), turn: 2, text: 'Ajoute les codes de refus, avec ce que le téléphone affiche pour chacun.' },
-    { kind: 'tool', id: 'p6', at: at(-22), turn: 2, tool: 'Edit', label: 'docs/protocol.md', status: 'success', durationMs: 700, files: [{ path: 'docs/protocol.md', change: 'edit' }] },
-    { kind: 'reply', id: 'p7', at: at(-18), turn: 2, text: 'C’est fait : un tableau des 9 codes de refus, chacun avec son message à l’écran. Tu veux que j’ouvre la PR ?' }
+  nova: [
+    { kind: 'prompt', id: 'n1', at: at(-30), turn: 1, text: T.novaThread[0]! },
+    { kind: 'tool', id: 'n2', at: at(-29), turn: 1, tool: 'Read', label: 'apps/desktop/src/ssh/reconnect.ts', status: 'success', durationMs: 300, files: [] },
+    { kind: 'tool', id: 'n3', at: at(-20), turn: 1, tool: 'Edit', label: 'apps/desktop/src/ssh/reconnect.ts', status: 'success', durationMs: 900, files: [{ path: 'apps/desktop/src/ssh/reconnect.ts', change: 'edit' }] },
+    { kind: 'reply', id: 'n4', at: at(-5), turn: 1, text: T.novaThread[1]! }
   ]
 });
 
@@ -63,94 +86,51 @@ const usage: PhoneHarnessUsage[] = [{
   windows: [{ kind: 'five_hour', pct: 64, resetsAt: at(60) }, { kind: 'seven_day', pct: 58, resetsAt: monday() }, { kind: 'model', model: 'Opus', pct: 41, resetsAt: monday() }, { kind: 'model', model: 'Fable', pct: 20, resetsAt: monday() }]
 }];
 
-const ANSWER = 'Bix termine la pagination de /invoices : les 14 tests passent, il vérifie les types. Rien ne l’attend de ton côté.';
-const POINT_QID = '7c0f3f0e-6f0a-4c56-9d1e-2b7a54c1a001';
-const row = (id: string, event: number, extra: Partial<PointItem> & Pick<PointItem, 'group' | 'tone' | 'who' | 'text'>): PointItem => ({ id, event, at: at(-3), ...extra });
-/** The point Ledge posted on its own a few minutes ago, as the daemon builds it (packages/ledge/src/operator/point.ts). */
-const point = (): ChatPoint => ({
-  since: at(-45), lead: '7 choses depuis 21:10 · 3 t’attendent', leadBy: 'daemon',
-  items: [
-    row('session:luna', 1, { group: 'atoi', tone: 'ask', who: 'Luna', text: 'Quel bandeau garder sur la page d’accueil ?', ref: { kind: 'session.request', session: 'luna', key: 'q1' }, freeText: true,
-      answers: [{ id: '0', label: 'L’ancien, raccourci', style: 'plain' }, { id: '1', label: 'Le nouveau, avec la capture', style: 'plain' }, { id: '2', label: 'Les deux, en test A/B', style: 'plain' }] }),
-    row('session:nova', 2, { group: 'atoi', tone: 'perm', who: 'Nova', text: 'pnpm --filter @ledge/desktop test', ref: { kind: 'session.request', session: 'nova', key: 'p1' },
-      answers: [{ id: 'deny', label: 'Refuser', style: 'plain' }, { id: 'accept', label: 'Autoriser', style: 'primary' }] }),
-    row('session:otto', 3, { group: 'atoi', tone: 'perm', who: 'Otto', text: 'git push origin main', ref: { kind: 'session.request', session: 'otto', key: 'h1' },
-      answers: [{ id: 'deny', label: 'Refuser', style: 'plain' }, { id: 'accept', label: 'Autoriser', style: 'primary' }] }),
-    row('session:pim', 4, { group: 'done', tone: 'idle', who: 'Pim', text: 'a terminé', sub: 'C’est fait : un tableau des 9 codes de refus.' }),
-    row('pr:222', 5, { group: 'done', tone: 'idle', who: 'Terminal de siège', text: 'capture et copie', sub: '#222 fusionnée' }),
-    row('task:t1', 6, { group: 'ongoing', tone: 'work', who: 'Bix', text: 'Pagination de /invoices', sub: 'tâche en cours' }),
-    row('task:t2', 7, { group: 'ongoing', tone: 'work', who: 'Mira', text: 'Mise en page mobile', sub: 'tâche en cours' }),
-    row('rig:ledge-dev', 8, { group: 'rigs', tone: 'ask', who: 'Max', rig: 'ledge-dev', text: 'propose de confier la refonte à ledge-dev' })
-  ]
+/** pilot-lead's urgent request, in the Rigs tab's « Demandes » (#40 D1). */
+const ask = (): HumanAsk => ({
+  id: 'qitem-20261128093000-5a1e7c2d9b4f8e10', kind: 'decision', alert: false, priority: 'urgent', from: { seat: 'pilot-lead@ledge-dev', rig: 'ledge-dev', role: 'pilot.lead' },
+  summary: T.ask, body: T.askBody, bodyTruncated: false, detail: null, evidenceRef: null, createdAt: at(-3), updatedAt: at(-3),
+  questions: [{ id: 'q', question: T.ask, options: [{ id: 'merge', label: T.askYes, recommended: true }, { id: 'wait', label: T.askWait, recommended: false }], answer: null }]
 });
-const pointTurn = (p: ChatPoint): PhoneChatTurn => ({ qid: POINT_QID, question: '', askedAt: at(-3), answeredAt: at(-3), steps: [], by: 'ledge', point: p });
 
 async function world(): Promise<Harness> {
   const h = await startHarness();
   const d = h.daemon;
   d.device = createDeviceCheck(h.url);
-  Object.assign(d, { sessions: sessions(), projects, chat: true, terminal: true, sessionClose: true, usage, threads: threads(), turns: [pointTurn(point())] });
-  const open = pr({ sessions: ['otto'], title: 'Lot 9 : fenêtres détachées', updatedAt: at(-12) });
-  const failed = mr({ sessions: ['luna'], title: 'Page d’accueil : nouveau bandeau', branch: 'feat/homepage', repo: 'team/website', id: 'gitlab.acme.dev/team/website#41', url: 'https://gitlab.acme.dev/team/website/-/merge_requests/41', pipeline: 'run', updatedAt: at(-50) });
+  Object.assign(d, { sessions: sessions(), projects, terminal: true, sessionClose: true, usage, threads: threads(), asks: [ask()], taskAnswer: true });
+  const open = pr({ sessions: ['otto'], title: 'Batch 9: detached windows', updatedAt: at(-12) });
+  const failed = mr({ sessions: ['luna'], title: 'Homepage: new banner', branch: 'feat/homepage', repo: 'team/website', id: 'gitlab.acme.dev/team/website#41', url: 'https://gitlab.acme.dev/team/website/-/merge_requests/41', pipeline: 'run', updatedAt: at(-50) });
   d.forge = { state: forgeState({ prs: [failed, open], followed: [] }), details: {}, logs: {} };
+  d.openrig = {
+    state: openrig(), graphs: { 'ledge-dev': ledgeGraph(), kernel: kernelGraph() },
+    queues: { 'ledge-dev': { rows: [
+      { id: 'qitem-20261111084549-0e470a9b31291e54', state: 'in-progress', summary: 'Paginate /invoices', from: 'pilot-lead@ledge-dev', to: 'dev-front@ledge-dev', createdAt: '2026-11-11 08:45:49', claimedAt: '2026-11-11 08:45:58', updatedAt: '2026-11-11 09:40:00', at: '2026-11-11T10:00:00.000Z' },
+      { id: 'qitem-20261111104745-a24c6c604ba41ec6', state: 'pending', summary: 'Review the banner mockup', from: 'dev-front@ledge-dev', to: 'design-ux@ledge-dev', createdAt: '2026-11-11 10:47:45', updatedAt: '2026-11-11 10:47:45', at: '2026-11-11T10:50:00.000Z' }
+    ], closed: [] } },
+    permissions: { 'ledge-dev': openrig().rigs[1]!.nodes.map(n => ({ logicalId: n.logicalId, session: n.session, policySource: 'member_policy', policy: 'builtin:auto' })) },
+    snapshots: { 'ledge-dev': [{ id: '01JC0000000000000000000001', kind: 'manual', status: 'complete', createdAt: '2026-11-11 10:42:00' }] },
+    routing: routing().entries, goals: [goal()]
+  };
 
   const raw = h.pc.send.bind(h.pc);
   h.pc.send = async (m: PhoneServerMessage) => {
     if (m.type === 'snapshot') return raw({ ...m, daemon: { ...m.daemon, launch: true, models: true, projectFolders: true }, ...(m.device ? { device: { ...m.device, recover: true as const } } : {}) });
-    // The chat as a real PC paces it: a step, a second one, then the text growing, then the card.
-    if (m.type === 'chat.step') { await sleep(450); return raw(m.step.kind === 'pane' ? { ...m, step: { kind: 'pane', id: 'bix', name: 'Bix' } } : m); }
-    if (m.type === 'chat.delta') return;
-    if (m.type === 'chat.done' && m.turn.relay && !m.turn.relay.status) {
-      await sleep(450);
-      const words = ANSWER.split(' ');
-      for (let i = 3; i <= words.length + 2; i += 3) { await raw({ type: 'chat.delta', qid: m.qid, text: words.slice(0, i).join(' ') }); await sleep(110); }
-      const { proposals: _none, ...turn } = m.turn;
-      return raw({ ...m, turn: { ...turn, answer: ANSWER, steps: [{ kind: 'sessions' }, { kind: 'pane', id: 'bix', name: 'Bix' }], relay: { ...m.turn.relay, id: 'bix', name: 'Bix', text: 'Ouvre la PR quand les types passent.' } } });
-    }
     return raw(m);
   };
-  // What the harness's daemon leaves unanswered: a question answered with one of its options, and the point's rows.
-  const settle = async (id: string, answer: string) => {
-    d.turns = d.turns.map(x => (x.qid === POINT_QID && x.point ? { ...x, point: { ...x.point, items: x.point.items.map(i => (i.id === id && !i.settled ? { ...i, settled: { at: new Date().toISOString(), where: 'phone' as const, answer } } : i)) } } : x));
-    await raw({ type: 'chat.history', turns: d.turns });
-  };
-  const back = (id: string): PhoneSession | undefined => {
-    const was = d.sessions.find(x => x.id === id);
-    if (!was) return undefined;
-    const { pending: _answered, ...rest } = was;
-    const after: PhoneSession = { ...rest, state: 'working', unread: false, lastActivityAt: new Date().toISOString() };
-    d.sessions = d.sessions.map(x => (x.id === id ? after : x));
-    return after;
-  };
+  // What the harness's daemon leaves unanswered: an OpenRig answer, taken and settled as the PC would.
   let seen = 0;
   const timer = setInterval(() => {
     while (seen < h.pc.received.length) {
       const m = JSON.parse(h.pc.received[seen++]!) as PhoneClientMessage;
-      if (m.type === 'session.reply') {
-        const after = back(m.id);
-        if (!after) continue;
+      if (m.type === 'openrig.answer') {
         void (async () => {
-          await sleep(350);
+          await sleep(400);
+          d.asks = [];
+          await raw({ type: 'openrig.answered', op: m.op, qitemId: m.qitemId, ok: true, outcome: 'answered' } as PhoneServerMessage);
           await raw({ type: 'operation.result', op: m.op, status: 'applied' });
-          await raw({ type: 'session.updated', session: after });
-          await settle(`session:${m.id}`, 'Le nouveau, avec la capture');
-        })().catch(() => {});
-      }
-      // The harness's own daemon applies the decision; the point's row follows it.
-      if (m.type === 'session.decide') void (async () => { await sleep(400); await settle(`session:${m.id}`, m.decision === 'deny' ? 'Refuser' : 'Autoriser'); })().catch(() => {});
-      if (m.type === 'point.act') {
-        const id = m.item.replace(/^session:/, '');
-        const was = d.sessions.find(x => x.id === id);
-        void (async () => {
-          // As the gateway: an accept of a high-impact request needs the device's assertion over that very request.
-          const refused = was?.pending && d.device ? d.device.assert({ type: 'session.decide', op: m.op, id, decision: 'accept', expect: { key: was.pending.key, kind: was.pending.kind, text: was.pending.text }, assertion: m.assertion } as Extract<PhoneClientMessage, { type: 'session.decide' }>) : 'confirm_required';
-          if (refused) { console.log(`point.act refused: ${refused}`); return raw({ type: 'operation.result', op: m.op, status: 'rejected', reason: refused }); }
-          const after = back(id)!;
-          await sleep(300);
-          await raw({ type: 'operation.result', op: m.op, status: 'applied' });
-          await raw({ type: 'session.updated', session: after });
-          await settle(m.item, 'Autoriser');
-        })().catch((e: unknown) => console.log(`point.act failed: ${String(e)}`));
+          await sleep(1200);
+          await raw({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: [] } as PhoneServerMessage);
+        })().catch((e: unknown) => console.log(`openrig.answer failed: ${String(e)}`));
       }
     }
   }, 20);
@@ -203,8 +183,27 @@ async function tap(page: Page, target: Locator, after = 900) {
   await page.waitForTimeout(after);
 }
 
+/** Signed in, paired, the accepts protected with the virtual authenticator, then « Voir les sessions ». */
+async function pair(page: Page, h: Harness) {
+  await page.addInitScript(l => { try { localStorage.setItem('ledge.theme', 'dark'); localStorage.setItem('mobile.lang', l); } catch { /* ignore */ } }, LANG);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+  await page.goto(h.url, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: copy.login.github }).click();
+  await page.getByRole('button', { name: copy.recover.code }).click();
+  await h.pc.code();
+  await page.getByRole('button', { name: copy.compare.same }).click();
+  h.pc.ok();
+  await page.getByRole('button', { name: copy.enroll.go }).click();
+  await expect(page.getByText(copy.enroll.done)).toBeVisible();
+  await page.getByRole('link', { name: copy.compare.seePending }).click();
+  await expect(page.getByRole('link', { name: /Nova/ }).first()).toBeVisible();
+  return cdp;
+}
+
 const GPU = ['--disable-gpu', '--disable-gpu-compositing', '--disable-software-rasterizer'];
-const base = { ...iPhone13, locale: 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'dark' as const, viewport: { width: 390, height: 844 } };
+const base = { ...iPhone13, locale: LANG === 'en' ? 'en-GB' : 'fr-FR', timezoneId: 'Europe/Paris', colorScheme: 'dark' as const, viewport: { width: 390, height: 844 } };
 const only = process.env.ONLY ?? '';
 test.use({ launchOptions: { args: ['--force-device-scale-factor=2', ...GPU] } });
 
@@ -213,127 +212,81 @@ test.describe('stills', () => {
   test('stills', async ({ page }) => {
     test.skip(only !== '' && only !== 'stills');
     test.setTimeout(180_000);
-    const OUT60 = `${SHOTS}/mobile60`;
-    mkdirSync(OUT60, { recursive: true });
+    const STILLS = `${OUT}/stills`;
+    mkdirSync(STILLS, { recursive: true });
     const h = await world();
     try {
       const d = h.daemon;
-      const open = pr({ sessions: ['otto'], title: 'Lot 9 : fenêtres détachées', updatedAt: at(-12) });
-      const review = pr({ id: 'github.com/acme/ledge#229', number: 229, ref: '#229', url: 'https://github.com/acme/ledge/pull/229', title: 'Reconnexion SSH après une coupure Wi-Fi', branch: 'fix/ssh-reconnect', pipeline: 'run', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 2, sessions: ['nova'], updatedAt: at(-30) });
-      const failed = mr({ sessions: ['luna'], title: 'Page d’accueil : nouveau bandeau', branch: 'feat/homepage', repo: 'team/website', id: 'gitlab.acme.dev/team/website#41', url: 'https://gitlab.acme.dev/team/website/-/merge_requests/41', updatedAt: at(-50) });
-      const merged = pr({ id: 'github.com/acme/ledge#222', number: 222, ref: '#222', title: 'Terminal de siège : capture et copie', state: 'merged', branch: 'feat/seat-term', url: 'https://github.com/acme/ledge/pull/222', sessions: [] });
+      const open = pr({ sessions: ['otto'], title: 'Batch 9: detached windows', updatedAt: at(-12) });
+      const review = pr({ id: 'github.com/acme/ledge#229', number: 229, ref: '#229', url: 'https://github.com/acme/ledge/pull/229', title: 'SSH reconnect after a Wi-Fi drop', branch: 'fix/ssh-reconnect', pipeline: 'run', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 2, sessions: ['nova'], updatedAt: at(-30) });
+      const failed = mr({ sessions: ['luna'], title: 'Homepage: new banner', branch: 'feat/homepage', repo: 'team/website', id: 'gitlab.acme.dev/team/website#41', url: 'https://gitlab.acme.dev/team/website/-/merge_requests/41', updatedAt: at(-50) });
+      const merged = pr({ id: 'github.com/acme/ledge#222', number: 222, ref: '#222', title: 'Seat terminal: capture and copy', state: 'merged', branch: 'feat/seat-term', url: 'https://github.com/acme/ledge/pull/222', sessions: [] });
       d.forge = { state: forgeState({ prs: [failed, open, review, merged], followed: [{ session: 'otto', forge: 'github', host: 'github.com', repo: 'acme/ledge' }, { session: 'luna', forge: 'gitlab', host: 'gitlab.acme.dev', repo: 'team/website' }] }), details: {}, logs: {} };
-      d.usage = [{ ...usage[0]!, windows: usage[0]!.windows.map(w => (w.kind === 'five_hour' ? { ...w, pct: 84 } : w)) }];
-      d.openrig = {
-        state: openrig(), graphs: { 'ledge-dev': ledgeGraph(), kernel: kernelGraph() },
-        queues: { 'ledge-dev': { rows: [
-          { id: 'qitem-20261111084549-0e470a9b31291e54', state: 'in-progress', summary: 'Pagination de /invoices', from: 'pilot-lead@ledge-dev', to: 'dev-front@ledge-dev', createdAt: '2026-11-11 08:45:49', claimedAt: '2026-11-11 08:45:58', updatedAt: '2026-11-11 09:40:00', at: '2026-11-11T10:00:00.000Z' },
-          { id: 'qitem-20261111104745-a24c6c604ba41ec6', state: 'pending', summary: 'Relire la maquette du bandeau', from: 'dev-front@ledge-dev', to: 'design-ux@ledge-dev', createdAt: '2026-11-11 10:47:45', updatedAt: '2026-11-11 10:47:45', at: '2026-11-11T10:50:00.000Z' }
-        ], closed: [] } },
-        permissions: { 'ledge-dev': openrig().rigs[1]!.nodes.map(n => ({ logicalId: n.logicalId, session: n.session, policySource: 'member_policy', policy: 'builtin:auto' })) },
-        snapshots: { 'ledge-dev': [{ id: '01JC0000000000000000000001', kind: 'manual', status: 'complete', createdAt: '2026-11-11 10:42:00' }] },
-        routing: routing().entries, goals: [goal()]
-      };
-      await page.addInitScript(() => { try { localStorage.setItem('ledge.theme', 'dark'); localStorage.setItem('mobile.lang', 'fr'); } catch { /* ignore */ } });
-      await page.goto(h.url, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('link', { name: copy.login.github }).click();
-      await page.getByRole('button', { name: copy.recover.code }).click();
-      await h.pc.code();
-      await page.getByRole('button', { name: copy.compare.same }).click();
-      h.pc.ok();
-      await page.getByRole('link', { name: copy.compare.seePending }).click();
+      await pair(page, h);
       const go = async (hash: string) => { await page.evaluate(x => { location.hash = x; }, hash); };
-      const snap = async (name: string) => { await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))])); await page.waitForTimeout(500); await page.screenshot({ path: `${OUT60}/${name}.png` }); };
-      await expect(page.getByText('git push origin main').first()).toBeVisible();
-      await snap('a-toi');
-      await go('#/sessions');
-      await expect(page.getByRole('link', { name: /Bix/ }).first()).toBeVisible();
-      await snap('sessions');
+      const snap = async (name: string) => { await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))])); await page.waitForTimeout(500); await page.screenshot({ path: `${STILLS}/${name}.png` }); };
+      // Sessions, home: also the video's poster (its first frame).
+      await expect(page.locator('[data-route]')).toHaveAttribute('data-route', 'sessions');
+      await snap('phone-sessions');
       await go('#/prs');
       await expect(page.locator('[data-pr]')).toHaveCount(3);
-      await snap('forge');
-      await go('#/rigs');
-      await expect(page.getByText('ledge-dev').first()).toBeVisible();
-      await snap('rigs');
+      await snap('phone-forge');
       await go('#/rigs/ledge-dev');
       await expect(page.getByRole('button', { name: copy.rigs.seatLabel('dev-front', copy.rigs.seatState.work) })).toBeVisible();
-      await snap('rig-detail');
-      await go('#/chat');
-      await expect(page.locator('[data-point]')).toBeVisible();
-      await snap('ledge-point60');
+      await snap('phone-rig-detail');
     } finally { await h.close(); }
   });
 });
 
 test.describe('video', () => {
-test.use({ ...base, deviceScaleFactor: 2 });
+  test.use({ ...base, deviceScaleFactor: 2 });
 
-test('video', async ({ page }) => {
+  test('video', async ({ page }) => {
     test.skip(only !== '' && only !== 'video');
-  test.setTimeout(180_000);
-  const h = await world();
-  try {
-    await page.addInitScript(() => { try { localStorage.setItem('ledge.theme', 'dark'); localStorage.setItem('mobile.lang', 'fr'); } catch { /* ignore */ } });
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
-    await page.goto(h.url, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('link', { name: copy.login.github }).click();
-    await page.getByRole('button', { name: copy.recover.code }).click();
-    await h.pc.code();
-    await page.getByRole('button', { name: copy.compare.same }).click();
-    h.pc.ok();
-    await page.getByRole('button', { name: copy.enroll.go }).click();
-    await expect(page.getByText(copy.enroll.done)).toBeVisible();
-    await page.getByRole('link', { name: copy.compare.seePending }).click();
-    await expect(page.getByText('git push origin main').first()).toBeVisible();
-    await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]));
-    await finger(page);
-    await page.waitForTimeout(800);
+    test.setTimeout(180_000);
+    const h = await world();
+    try {
+      const cdp = await pair(page, h);
+      const nav = page.getByRole('navigation', { name: copy.nav.label });
+      // The Rigs tab's amber badge is there before the tab is touched (design-ux, 12:56Z).
+      await expect(nav.getByRole('link', { name: new RegExp(`^${copy.nav.rigs}`) }).locator('[data-badge="amber"]')).toBeVisible();
+      await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]));
+      await finger(page);
+      await page.waitForTimeout(800);
 
-    // Record: every frame the compositor makes, with its time.
-    const frames: { file: string; ts: number }[] = [];
-    cdp.on('Page.screencastFrame', (f) => {
-      const file = `f${String(frames.length).padStart(5, '0')}.jpg`;
-      writeFileSync(`${FRAMES}/${file}`, Buffer.from(f.data, 'base64'));
-      frames.push({ file, ts: f.metadata.timestamp ?? Date.now() / 1000 });
-      void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
-    });
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: 780, maxHeight: 1688, everyNthFrame: 1 });
-    const nav = page.getByRole('navigation', { name: copy.nav.label });
+      // Record: every frame the compositor makes, with its time.
+      const frames: { file: string; ts: number }[] = [];
+      cdp.on('Page.screencastFrame', (f) => {
+        const file = `f${String(frames.length).padStart(5, '0')}.jpg`;
+        writeFileSync(`${FRAMES}/${file}`, Buffer.from(f.data, 'base64'));
+        frames.push({ file, ts: f.metadata.timestamp ?? Date.now() / 1000 });
+        void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+      });
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: 780, maxHeight: 1688, everyNthFrame: 1 });
 
-    // 1 · « À toi »: three requests; the question answered, the ordinary permission allowed.
-    await page.waitForTimeout(800);
-    await tap(page, page.getByRole('button', { name: 'Le nouveau, avec la capture' }), 1100);
-    await tap(page, page.getByRole('button', { name: copy.atoi.allow, exact: true }), 1100);
-    // 2 · Sessions, a thread, back.
-    await tap(page, nav.getByRole('link', { name: copy.nav.sessions }), 900);
-    await tap(page, page.getByRole('link', { name: /Pim/ }).first(), 800);
-    await tap(page, page.getByRole('link', { name: copy.nav.backTo.sessions! }), 500);
-    // 3 · Ledge: the point in the thread; its open row answered in place (the passkey), then a question.
-    await tap(page, nav.getByRole('link', { name: copy.nav.chat, exact: true }), 1100);
-    const otto = page.locator('[data-point-item="session:otto"]');
-    await tap(page, otto.getByRole('button', { name: 'Autoriser' }), 200);
-    await expect(otto.locator('[data-point-receipt]')).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(900);
-    const field = page.getByLabel(copy.chat.field);
-    await tap(page, field, 150);
-    await field.pressSequentially('Où en est Bix ?', { delay: 40 });
-    await page.waitForTimeout(250);
-    await tap(page, page.getByRole('button', { name: copy.chat.send }), 300);
-    await expect(page.getByRole('region', { name: copy.chat.relayLabel })).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(1000);
-    // 4 · Back to « À toi », calm.
-    await tap(page, nav.getByRole('link', { name: /À toi/ }), 500);
-    await zz(page, 'show', false);
-    await page.waitForTimeout(900);
+      // 1 · Sessions; Nova's thread, its command allowed at its foot.
+      await page.waitForTimeout(1200);
+      await tap(page, page.getByRole('link', { name: /Nova/ }).first(), 900);
+      await tap(page, page.getByRole('button', { name: copy.decide.allow, exact: true }), 1400);
+      await tap(page, page.getByRole('link', { name: copy.nav.backTo.sessions! }), 700);
+      // 2 · Rigs: pilot-lead's request in « Demandes », answered with its recommended option (Face ID), then its receipt.
+      await tap(page, nav.getByRole('link', { name: new RegExp(`^${copy.nav.rigs}`) }), 1100);
+      const block = page.getByRole('region', { name: copy.rigs.requests });
+      await tap(page, block.getByRole('button', { name: new RegExp(`^${T.askYes}`) }), 300);
+      const confirm = page.getByRole('button', { name: copy.confirm.go });
+      if (await confirm.isVisible().catch(() => false)) await tap(page, confirm, 300);
+      await page.waitForTimeout(2600);
+      // 3 · Back to Sessions.
+      await tap(page, nav.getByRole('link', { name: new RegExp(`^${copy.nav.sessions}`) }), 500);
+      await zz(page, 'show', false);
+      await page.waitForTimeout(900);
 
-    await cdp.send('Page.stopScreencast');
-    await page.waitForTimeout(200);
-    const end = frames.at(-1)!.ts + 0.1;
-    const list = frames.map((f, i) => `file '${FRAMES}/${f.file}'\nduration ${Math.max(0.001, (frames[i + 1]?.ts ?? end) - f.ts).toFixed(4)}`).join('\n') + `\nfile '${FRAMES}/${frames.at(-1)!.file}'\n`;
-    writeFileSync(`${OUT}/frames.txt`, list);
-    console.log(`frames: ${frames.length}, seconds: ${(end - frames[0]!.ts).toFixed(2)}`);
-  } finally { await h.close(); }
-});
+      await cdp.send('Page.stopScreencast');
+      await page.waitForTimeout(200);
+      const end = frames.at(-1)!.ts + 0.1;
+      const list = frames.map((f, i) => `file '${FRAMES}/${f.file}'\nduration ${Math.max(0.001, (frames[i + 1]?.ts ?? end) - f.ts).toFixed(4)}`).join('\n') + `\nfile '${FRAMES}/${frames.at(-1)!.file}'\n`;
+      writeFileSync(`${OUT}/frames.txt`, list);
+      console.log(`frames: ${frames.length}, seconds: ${(end - frames[0]!.ts).toFixed(2)}`);
+    } finally { await h.close(); }
+  });
 });

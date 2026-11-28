@@ -21,7 +21,7 @@ export const fr = {
     agentsLabel: 'Agents pris en charge',
     notchLabel: 'L\'encoche de Ledge : au repos elle montre l\'activité des agents, puis s\'étire en bulle quand Otto attend votre accord, et quand Ledge fait le point',
     desktopVideoLabel: 'L\'atelier de Ledge Desktop en vidéo : les agents travaillent, Otto demande un accord et passe au rouge, on l\'approuve dans À toi, il repart, puis il écrit à Nova et Bix termine',
-    phoneVideoLabel: 'Ledge sur le téléphone, en vidéo : une question reçoit sa réponse, une commande est autorisée, puis les sessions et le point de Ledge où l\'on règle une demande sur place'
+    phoneVideoLabel: 'Ledge sur le téléphone, en vidéo : une commande est autorisée depuis le fil de sa session, puis la demande d\'un rig reçoit sa réponse dans l\'onglet Rigs'
   },
   states: {
     label: 'Les états d\'un agent',
@@ -139,7 +139,7 @@ export const fr = {
       title: 'Dans la poche',
       text: 'Une application à poser sur l\'écran d\'accueil, chiffrée de bout en bout. Décidez, suivez une session, lancez-en une, fusionnez une PR, menez vos rigs. Ce qui engage demande Face ID ou votre empreinte.',
       sessionsAlt: 'L\'onglet Sessions : la liste par projet, les filtres et le bouton Nouvelle',
-      videoLabel: 'L\'application en vidéo : À toi, Sessions, le fil d\'une session, puis le chat avec Ledge',
+      videoLabel: 'L\'application en vidéo : Sessions, le fil d\'une session où une commande est autorisée, puis les demandes des rigs',
       forgeAlt: 'L\'onglet MR et PR : trois demandes ouvertes avec l\'état de leur pipeline'
     }
   },
