@@ -2,9 +2,9 @@
 // as the mockup draws them. Outside Tauri the bridge reads the e2e stand-ins (`__ledgeNative`, `__ledgeNativeDaemon`). Captures,
 // zoomed, light and dark, go to e2e/.results/windows-native-*.png.
 import type { Page } from '@playwright/test';
-import type { AgentStatus, DaemonInfo, InstallableTool, Projects, ThreadItem } from '@ledge/protocol';
+import type { AgentStatus, DaemonInfo, InstallableTool, Machines, Projects, ThreadItem } from '@ledge/protocol';
 import { test, expect } from './fixtures';
-import { fakeDaemon, session } from './daemon';
+import { fakeDaemon, fakeRemote, session } from './daemon';
 
 // Zoomed captures, as the mockup's (2x).
 test.use({ deviceScaleFactor: 2 });
@@ -26,21 +26,23 @@ const sessions = [
 const MISSING: AgentStatus[] = [{ tool: 'claude', found: true, version: '2.1.318' }, { tool: 'codex', found: false }];
 
 /** Rex said where its plan is: a document card and a link in WSL mode, plain text here (mockup §7). */
+// Times relative to the run, so the thread's « ça cogite » timer reads a minute or two, not hours.
+const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 const rexThread = [
-  { kind: 'prompt', id: 'p1', at: '2026-12-22T09:00:00.000Z', turn: 1, text: 'Écris le plan' },
-  { kind: 'message', id: 'm1', at: '2026-12-22T09:01:00.000Z', turn: 1, text: 'Le plan est dans [docs/plan.md](docs/plan.md).' }
+  { kind: 'prompt', id: 'p1', at: ago(120), turn: 1, text: 'Écris le plan' },
+  { kind: 'message', id: 'm1', at: ago(60), turn: 1, text: 'Le plan est dans [docs/plan.md](docs/plan.md).' }
 ] as ThreadItem[];
 
 type Daemon = { state: unknown };
-async function boot(page: Page, o: { theme: 'dark' | 'light'; lang?: 'fr' | 'en'; daemon?: Daemon['state']; agents?: AgentStatus[]; install?: (t: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } }) {
-  await page.addInitScript(([lang, theme, state]) => {
+async function boot(page: Page, o: { theme: 'dark' | 'light'; lang?: 'fr' | 'en'; daemon?: Daemon['state']; gitBash?: boolean; machines?: Machines; agents?: AgentStatus[]; install?: (t: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } }) {
+  await page.addInitScript(([lang, theme, state, gitBash]) => {
     try { localStorage.setItem('desktop.lang', lang); localStorage.setItem('desktop.theme', theme); } catch { /* ignore */ }
     const w = window as unknown as Record<string, unknown>;
     w.__ledgeNative = { mode: 'native', port: 47831 };
     w.__ledgeNativeDaemon = state;
-    w.__ledgeShells = { wsl: null, powershell: true, cmd: true, gitBash: false };
-  }, [o.lang ?? 'fr', o.theme, o.daemon ?? { state: 'running' }] as const);
-  const d = await fakeDaemon(page, sessions, { daemon: WIN, projects, threads: { a1: rexThread }, agents: { status: o.agents ?? MISSING, ...(o.install ? { install: o.install } : {}) } });
+    w.__ledgeShells = { wsl: null, powershell: true, cmd: true, gitBash };
+  }, [o.lang ?? 'fr', o.theme, o.daemon ?? { state: 'running' }, o.gitBash ?? false] as const);
+  const d = await fakeDaemon(page, sessions, { daemon: WIN, projects, ...(o.machines ? { machines: o.machines } : {}), threads: { a1: rexThread }, agents: { status: o.agents ?? MISSING, ...(o.install ? { install: o.install } : {}) } });
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible({ timeout: 20_000 });
   return d;
@@ -150,6 +152,22 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.locator('.machine-entry').first().locator('strong').first()).toHaveText('Ce PC');
     await expect(page.locator('.settings-page, main').first()).not.toContainText(/WSL/);
     await shot(page, `machines-${theme}`);
+  });
+
+  test(`a session, « Nouveau terminal »: PowerShell, Invite de commandes, Git Bash and the EC2 over SSH, no WSL, no « Ledge » (scene 3); ${theme}`, async ({ page }) => {
+    // The EC2 is a Linux machine reached over SSH, as in the mockup.
+    await fakeRemote(page, 'ec2', [], { daemon: { version: '0.83.0', install: 'npm', systemd: true } as DaemonInfo });
+    await boot(page, { theme, gitBash: true, machines: [{ id: 'local', label: 'Local' }, { id: 'ec2', label: 'EC2', ssh: 'ec2' }] });
+    await page.locator('.ide-explorer').getByRole('button', { name: /^Rex/ }).first().dblclick();
+    await expect(page.locator('.cw-say').filter({ hasText: 'Le plan est dans' })).toBeVisible();
+    await page.keyboard.press('Control+j');
+    const panel = page.getByRole('region', { name: 'Panneau du bas' });
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Nouveau terminal' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem')).toHaveText([/PowerShell/, /Invite de commandes/, /Git Bash/, /SSH · EC2/]);
+    await shot(page, `session-terminal-${theme}`);
   });
 
   test(`a session of this PC: no document card, its path is text, no browser pill (mockup §7); ${theme}`, async ({ page }) => {
