@@ -78,6 +78,15 @@ rend ce délai réglable et permet de les retrouver.
 | Vide | Rien aux archives pour l'instant. | Nothing archived yet. |
 | Recherche sans résultat | Aucune tâche archivée ne correspond. | No archived task matches. |
 | Liste (lecteur d'écran) | Tâches archivées | Archived tasks |
+| Sous-titre, lecture partielle (compléments du 2026-12-22, questions de dev-front) | au moins N tâche(s) sortie(s) de Livré | at least N task(s) out of Delivered |
+| Délai refusé ou non enregistré | Délai non enregistré. | Delay not saved. |
+
+Compléments du 2026-12-22 (questions de dev-front, sans nouvelle capture) :
+- Le daemon lit au plus 1 000 lignes finies pour les archives. Au-delà, le total n'est qu'un minimum : le sous-titre dit « au moins
+  N tâches sorties de Livré ». « Plus anciennes » reste proposé tant que le daemon en a d'autres.
+- Si le daemon refuse ou n'enregistre pas le délai (`invalid`, `not_saved`), la liste revient à la valeur de la machine et
+  « Délai non enregistré. » s'affiche en rouge sous la tête des archives, jusqu'au prochain choix. Machine hors ligne : la liste revient
+  aussi à sa valeur, sans ligne, puisque le tableau affiche déjà « hors ligne ».
 
 Repris tels quels : les états des cartes (« ✓ Livré », « Refusée », « Annulée »), « Chargement… », les erreurs du tableau
 (hors ligne, trop ancien), le tiroir.
