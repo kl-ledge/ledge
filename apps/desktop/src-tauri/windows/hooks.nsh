@@ -29,12 +29,16 @@
 ; Uninstalling Ledge Desktop in native mode (no WSL) also ends what it ran from its runtime copies under
 ; $LOCALAPPDATA\${BUNDLEID}\runtime: the agents' hooks go first (they name a node.exe about to vanish, and every agent
 ; event would fail on it), then every node.exe under that folder stops (the daemon, the pane host, and the agents in
-; Ledge with it). Only when uninstalling: an update runs this uninstaller with /UPDATE, if at all, and the agents must
-; outlive it. In WSL mode there is no runtime folder, and nothing here runs. Desktop is closed first: its supervisor
-; would start the daemon again.
+; Ledge with it). Desktop is closed first: its supervisor would start the daemon again.
+; Only when the person uninstalls. Not during an update: Tauri runs this uninstaller with /UPDATE, if at all. Not when
+; an installer of another version runs it (« uninstall before installing », the default for a newer version): that one
+; runs it in place (`_?=` with the install folder, so $EXEDIR is $INSTDIR), while Windows' « Apps » runs a copy NSIS
+; makes in %TEMP%. The new Desktop then moves the daemon to its build and its setup puts the hooks on it, and the agents
+; outlive the install as they outlive an update. In WSL mode there is no runtime folder, and nothing here runs.
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
     IfFileExists "$LOCALAPPDATA\${BUNDLEID}\runtime\core-*" 0 ledge_runtime_done
+    StrCmp $EXEDIR $INSTDIR ledge_runtime_done
       !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
       Push $0
       Push $1

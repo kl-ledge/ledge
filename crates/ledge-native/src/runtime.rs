@@ -12,6 +12,34 @@ use crate::native::Runtime;
 /// The file a finished copy holds: a copy without it was cut short and is made again.
 const COMPLETE: &str = ".complete";
 
+/// The file in a `core-<build>` copy that names the `git-<version>` copy its daemon gives the agents: that Git stays as
+/// long as the core copy does, since agents started under it call its Git Bash for every command.
+const GIT_OF: &str = "GIT";
+
+/// Runs `f` again while Windows answers that another program (an antivirus, the indexer) holds a file: 6 tries, 50 ms
+/// then doubling, as `packages/ledge/src/fs-retry.ts` does. Any other error, or the last one, is returned.
+fn held<T>(mut f: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut delay = std::time::Duration::from_millis(50);
+    for i in 1.. {
+        match f() {
+            Err(e) if i < 6 && is_held(&e) => {
+                std::thread::sleep(delay);
+                delay *= 2;
+            }
+            r => return r,
+        }
+    }
+    unreachable!()
+}
+
+/// Access denied, a sharing or a lock violation (Windows' 5, 32, 33), or a busy resource.
+fn is_held(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
+    ) || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
+}
+
 /// node.exe and the CLI in a `core` folder, as `scripts/windows-runtime/pins.mjs` lays it out.
 pub fn core_runtime(core: &Path) -> Runtime {
     Runtime {
@@ -75,6 +103,7 @@ pub fn stage(bundle: &Path, root: &Path) -> io::Result<Staged> {
             }
             runtime.git_bash = Some(git.join("bin").join("bash.exe"));
             runtime.git_cmd = Some(git.join("cmd"));
+            std::fs::write(core.join(GIT_OF), format!("git-{version}\n"))?;
             Some(git)
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
@@ -100,14 +129,15 @@ fn copy_once(src: &Path, dst: &Path, root: &Path) -> io::Result<bool> {
         .unwrap_or_default();
     let tmp = root.join(format!(".tmp-{name}-{}", std::process::id()));
     if tmp.exists() {
-        std::fs::remove_dir_all(&tmp)?;
+        held(|| std::fs::remove_dir_all(&tmp))?;
     }
     copy_dir(src, &tmp)?;
     std::fs::write(tmp.join(COMPLETE), b"")?;
     if dst.exists() {
-        std::fs::remove_dir_all(dst)?;
+        held(|| std::fs::remove_dir_all(dst))?;
     }
-    std::fs::rename(&tmp, dst)?;
+    // Freshly written programs are what a scanner holds for a moment.
+    held(|| std::fs::rename(&tmp, dst))?;
     Ok(true)
 }
 
@@ -145,27 +175,37 @@ pub fn outdated(image: &Path, root: &Path, current: &Path) -> bool {
 }
 
 /// Removes the copies under `root` other than `keep` that no running program (`images`, their full paths) runs from,
-/// and copies cut short. Returns what it removed, and what it could not with why.
+/// and copies cut short. A `git-<version>` copy also stays while a `core-<build>` copy that stays names it (`GIT`):
+/// the agents of that build call its Git Bash between two running commands. Returns what it removed, and what it could
+/// not with why.
 pub fn prune(root: &Path, keep: &[&Path], images: &[PathBuf]) -> Vec<(String, Option<String>)> {
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(root) else {
         return out;
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().to_string();
-        let ours =
-            name.starts_with("core-") || name.starts_with("git-") || name.starts_with(".tmp-");
-        if !ours || !path.is_dir() || keep.iter().any(|k| under(k, &path) || *k == path) {
+    let ours: Vec<(String, PathBuf)> = entries
+        .flatten()
+        .map(|e| (e.file_name().to_string_lossy().to_string(), e.path()))
+        .filter(|(n, p)| {
+            (n.starts_with("core-") || n.starts_with("git-") || n.starts_with(".tmp-"))
+                && p.is_dir()
+        })
+        .collect();
+    let stays = |path: &Path| {
+        keep.iter().any(|k| under(k, path) || *k == path) || images.iter().any(|i| under(i, path))
+    };
+    let named: Vec<String> = ours
+        .iter()
+        .filter(|(n, p)| n.starts_with("core-") && stays(p))
+        .filter_map(|(_, p)| std::fs::read_to_string(p.join(GIT_OF)).ok())
+        .filter_map(|t| stamp(&t))
+        .collect();
+    for (name, path) in ours {
+        if stays(&path) || (name.starts_with("git-") && named.contains(&name)) {
             continue;
         }
-        if images.iter().any(|i| under(i, &path)) {
-            continue;
-        }
-        out.push((
-            name,
-            std::fs::remove_dir_all(&path).err().map(|e| e.to_string()),
-        ));
+        let err = std::fs::remove_dir_all(&path).err().map(|e| e.to_string());
+        out.push((name, err));
     }
     out
 }
@@ -312,6 +352,11 @@ mod tests {
             Some(root.join("git-2.56").join("bin").join("bash.exe"))
         );
         assert_eq!(s.runtime.git_cmd, Some(root.join("git-2.56").join("cmd")));
+        // The core copy names its Git, which stays as long as it does.
+        assert_eq!(
+            std::fs::read_to_string(s.core.join("GIT")).unwrap(),
+            "git-2.56\n"
+        );
         // The same build again copies nothing.
         assert!(stage(&d.join("bundle"), &root).unwrap().copied.is_empty());
         // A new build with the same Git copies the core alone.
@@ -463,5 +508,61 @@ mod tests {
             ..rt
         };
         assert!(daemon_env(&base, &dev).is_empty());
+    }
+
+    #[test]
+    fn the_git_of_a_kept_build_stays_with_it() {
+        let d = scratch("prune-git");
+        let root = d.join("runtime");
+        for n in ["core-old", "git-2.56", "core-new", "git-2.57"] {
+            std::fs::create_dir_all(root.join(n)).unwrap();
+        }
+        std::fs::write(root.join("core-old").join("GIT"), "git-2.56\n").unwrap();
+        std::fs::write(root.join("core-new").join("GIT"), "git-2.57\n").unwrap();
+        let keep = [root.join("core-new"), root.join("git-2.57")];
+        let keep: Vec<&Path> = keep.iter().map(|p| p.as_path()).collect();
+        // Agents of the old build: their pane host runs from core-old, no bash.exe runs at this instant.
+        let images = vec![root.join("core-old").join("node.exe")];
+        assert!(prune(&root, &keep, &images).is_empty());
+        assert!(root.join("git-2.56").exists());
+        // Once nothing runs from core-old, both go.
+        let mut removed: Vec<String> = prune(&root, &keep, &[])
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        removed.sort();
+        assert_eq!(
+            removed,
+            vec!["core-old".to_string(), "git-2.56".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_held_file_is_tried_again_and_another_error_is_not() {
+        let mut n = 0;
+        let r = held(|| {
+            n += 1;
+            if n < 3 {
+                Err(io::Error::from(io::ErrorKind::PermissionDenied))
+            } else {
+                Ok(n)
+            }
+        });
+        assert_eq!(r.unwrap(), 3);
+        let mut m = 0;
+        let r: io::Result<()> = held(|| {
+            m += 1;
+            Err(io::Error::from(io::ErrorKind::NotFound))
+        });
+        assert!(r.is_err());
+        assert_eq!(m, 1);
+        let mut k = 0;
+        let r: io::Result<()> = held(|| {
+            k += 1;
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+        });
+        assert!(r.is_err());
+        assert_eq!(k, 6);
     }
 }

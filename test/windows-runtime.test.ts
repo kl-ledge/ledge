@@ -137,6 +137,13 @@ describe('the uninstall step of the Windows installer', () => {
     expect(body.indexOf('ledge_runtime_done:')).toBeGreaterThan(body.lastIndexOf('nsExec::Exec'));
   });
 
+  it('does nothing when an installer of another version runs it in place: the agents outlive that install too', () => {
+    const body = macro();
+    const guard = body.indexOf('StrCmp $EXEDIR $INSTDIR ledge_runtime_done');
+    expect(guard).toBeGreaterThan(0);
+    for (const act of ['nsExec::Exec', 'CheckIfAppIsRunning']) expect(body.indexOf(act), act).toBeGreaterThan(guard);
+  });
+
   it('stops only a node.exe whose path lies under the runtime folder', () => {
     const stop = macro().split('\n').find(l => l.includes('Stop-Process'))!;
     expect(stop).toContain("$$r = ($$env:LOCALAPPDATA + '\\${BUNDLEID}\\runtime\\').ToLower()");

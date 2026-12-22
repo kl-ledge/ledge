@@ -45,8 +45,11 @@ pub trait Ops: Send + Sync {
     fn log(&self, line: &str);
     /// The state changed.
     fn emit(&self, state: DaemonState);
-    /// Once, before anything else: makes the runtime ready (its copy, the agents' hooks). May take a while.
-    fn prepare(&self) {}
+    /// Before anything else: makes the runtime ready (its copy, the agents' hooks). May take a while. False when it
+    /// failed in a way worth trying again (a copy a scanner held): it is then called again before each later start.
+    fn prepare(&self) -> bool {
+        true
+    }
     /// Whether the adopted daemon `pid` runs from a build this Desktop replaced (`runtime::outdated`).
     fn outdated(&self, _pid: u32) -> bool {
         false
@@ -150,11 +153,14 @@ impl Supervisor {
         if !ops.answers() {
             self.set(&*ops, DaemonState::Starting);
         }
-        ops.prepare();
+        let mut ready = ops.prepare();
         let mut prev: Option<Duration> = None;
         // Whether the first adopted daemon was checked for a move: once per launch, a later adoption is left as it is.
         let mut checked = false;
         loop {
+            if !ready {
+                ready = ops.prepare();
+            }
             let started = ops.now();
             // A planned move is not a crash: this build's daemon starts at once, and the backoff is not touched.
             if self.once(&*ops, backoff, &mut checked) {
@@ -502,11 +508,12 @@ mod win {
     }
 
     impl Ops for WinOps {
-        fn prepare(&self) {
+        fn prepare(&self) -> bool {
             let ready = match &self.source {
+                // Nothing to try again: Desktop was installed without its runtime.
                 None => {
                     self.log("no runtime: neither LEDGE_DESKTOP_NODE and LEDGE_DESKTOP_CLI nor the installer's");
-                    return;
+                    return true;
                 }
                 Some(RuntimeSource::Override(rt)) => {
                     self.log("runtime: LEDGE_DESKTOP_NODE and LEDGE_DESKTOP_CLI");
@@ -517,7 +524,7 @@ mod win {
                         self.log(
                             "no local app data folder: the installer's runtime cannot be copied",
                         );
-                        return;
+                        return true;
                     };
                     let t = Instant::now();
                     match runtime::stage(bundle, root) {
@@ -549,14 +556,17 @@ mod win {
                             (staged.runtime.clone(), Some(staged.core.clone()))
                         }
                         Err(e) => {
-                            self.log(&format!("the installer's runtime could not be copied: {e}"));
-                            return;
+                            self.log(&format!(
+                                "the installer's runtime could not be copied: {e} (tried again before the next start)"
+                            ));
+                            return false;
                         }
                     }
                 }
             };
             self.setup(&ready.0);
             *self.ready.lock().unwrap() = Some(ready);
+            true
         }
         fn outdated(&self, pid: u32) -> bool {
             let ready = self.ready.lock().unwrap();
@@ -767,6 +777,9 @@ mod tests {
         /// How long `prepare` takes (a first copy), and whether it is done.
         prepare_ms: u64,
         prepared: AtomicBool,
+        /// Prepares that fail before one succeeds.
+        prepare_fails: AtomicU32,
+        prepares: AtomicU32,
     }
     impl Fake {
         fn new() -> Arc<Fake> {
@@ -787,6 +800,8 @@ mod tests {
                 stops: AtomicU32::new(0),
                 prepare_ms: 0,
                 prepared: AtomicBool::new(false),
+                prepare_fails: AtomicU32::new(0),
+                prepares: AtomicU32::new(0),
             })
         }
         fn states(&self) -> Vec<DaemonState> {
@@ -829,9 +844,18 @@ mod tests {
                 }) as Box<dyn Proc>
             })
         }
-        fn prepare(&self) {
+        fn prepare(&self) -> bool {
+            self.prepares.fetch_add(1, Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(self.prepare_ms));
+            if self
+                .prepare_fails
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+            {
+                return false;
+            }
             self.prepared.store(true, Ordering::SeqCst);
+            true
         }
         fn outdated(&self, _pid: u32) -> bool {
             self.outdated.load(Ordering::SeqCst)
@@ -847,10 +871,13 @@ mod tests {
             works
         }
         fn spawn(&self) -> std::io::Result<Box<dyn Proc>> {
-            assert!(
-                self.prepared.load(Ordering::SeqCst),
-                "a daemon started before the runtime was ready"
-            );
+            // As Desktop's: no runtime ready, no daemon.
+            if !self.prepared.load(Ordering::SeqCst) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "no runtime",
+                ));
+            }
             self.spawns.fetch_add(1, Ordering::SeqCst);
             if self.spawn_fails {
                 return Err(std::io::Error::new(
@@ -1223,5 +1250,21 @@ mod tests {
         assert_eq!(s.state(), None);
         until("running", || s.state() == Some(DaemonState::Running));
         assert_eq!(f.states(), vec![DaemonState::Running]);
+    }
+
+    #[test]
+    fn a_copy_that_failed_is_tried_again_before_the_next_start() {
+        let f = Fake::new();
+        f.prepare_fails.store(1, Ordering::SeqCst);
+        let s = Supervisor::start(f.clone(), FAST);
+        until("running", || s.state() == Some(DaemonState::Running));
+        assert_eq!(f.prepares.load(Ordering::SeqCst), 2);
+        assert_eq!(f.spawns.load(Ordering::SeqCst), 1);
+        // Ready once: never prepared again, whatever happens next.
+        f.crash();
+        until("restarted", || {
+            f.spawns.load(Ordering::SeqCst) == 2 && s.state() == Some(DaemonState::Running)
+        });
+        assert_eq!(f.prepares.load(Ordering::SeqCst), 2);
     }
 }
