@@ -95,10 +95,27 @@ fn an_update_moves_the_daemon_to_the_new_build() {
     until("this build's daemon", 60, &|| {
         s.state() == Some(DaemonState::Running) && images_under(&new_core) > 0
     });
-    assert_eq!(
-        images_under(&old_core),
-        0,
-        "nothing runs from the old copy any more"
+    // What still runs from the old copy is the pane host alone: the old daemon started it at its own startup (its first
+    // pane listing), it outlives that daemon by design (lot 1), and this build's daemon uses it instead of starting
+    // another, which is how agents survive the move.
+    let under_old = processes_under(&old_core);
+    assert!(
+        !under_old.is_empty(),
+        "the old daemon's pane host still runs"
+    );
+    for (pid, cmd) in &under_old {
+        assert!(
+            cmd.contains(" panehost"),
+            "only the pane host runs from the old copy, not {pid}: {cmd}"
+        );
+    }
+    let hosts_new: Vec<_> = processes_under(&new_core)
+        .into_iter()
+        .filter(|(_, c)| c.contains(" panehost"))
+        .collect();
+    assert!(
+        hosts_new.is_empty(),
+        "this build's daemon found the pane host, it did not start a second: {hosts_new:?}"
     );
     let log = std::fs::read_to_string(home.join("daemon.log")).unwrap_or_default();
     assert!(log.contains("moving it to this one"), "{log}");
@@ -119,7 +136,18 @@ fn an_update_moves_the_daemon_to_the_new_build() {
         .to_lowercase();
     assert!(claude.to_lowercase().contains(&node), "{claude}");
 
-    // The next launch removes the old copy, which nothing runs from now.
+    // A launch keeps the old copy while the pane host runs from it, and removes it once that ends.
+    let removed = runtime::prune(&root, &[new_core.as_path()], &runtime::running_images());
+    assert!(
+        !removed.iter().any(|(n, _)| n == "core-0.0.0+before"),
+        "{removed:?}"
+    );
+    for (pid, _) in &under_old {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
+            .output();
+    }
+    until("the pane host to end", 30, &|| images_under(&old_core) == 0);
     let removed = runtime::prune(&root, &[new_core.as_path()], &runtime::running_images());
     assert!(
         removed
@@ -128,13 +156,34 @@ fn an_update_moves_the_daemon_to_the_new_build() {
         "{removed:?}"
     );
 
-    // Ends this test's daemon (and only it): its pid file names it.
+    // Ends this test's daemon (and only it): its pid file names it. Its pane host, now from this build's copy if it
+    // started one, ends with its tree or idles out.
     if let Ok(pid) = std::fs::read_to_string(home.join("daemon.pid")) {
         let _ = Command::new("taskkill")
             .args(["/PID", pid.trim(), "/T", "/F"])
             .output();
     }
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+/// The processes whose program lies under `dir`, with their command lines (Windows' own process list).
+#[cfg(windows)]
+fn processes_under(dir: &std::path::Path) -> Vec<(u32, String)> {
+    let prefix = format!("{}\\", dir.to_string_lossy().to_lowercase()).replace('\'', "''");
+    let script = format!(
+        "Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith('{prefix}') }} | ForEach-Object {{ \"$($_.ProcessId)`t$($_.CommandLine)\" }}"
+    );
+    let out = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| {
+            let (pid, cmd) = l.split_once('\t')?;
+            Some((pid.trim().parse().ok()?, cmd.to_string()))
+        })
+        .collect()
 }
 
 #[cfg(not(windows))]
