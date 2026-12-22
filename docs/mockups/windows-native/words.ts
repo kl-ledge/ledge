@@ -3,25 +3,25 @@
 const FR = {
   start: {
     title: 'Ledge démarre sur ce PC',
-    body: 'Au premier lancement, Ledge Desktop prépare Ledge, Node et Git dans votre dossier utilisateur. Cela peut prendre une minute.'
+    body: 'Au premier lancement, Ledge Desktop prépare Ledge, Node et Git dans ton dossier utilisateur. Cela peut prendre une minute.'
   },
   down: {
     title: 'Ledge s’est arrêté sur ce PC',
-    body: (s: number) => `Ledge Desktop le relance dans ${s} s. Vos sessions continuent : elles ne dépendent pas de lui.`,
+    body: (s: number) => `Ledge Desktop le relance dans ${s} s. Tes sessions continuent : elles ne dépendent pas de lui.`,
     now: 'Relancer maintenant',
     log: 'Le détail est dans le journal :'
   },
-  restarted: 'Ledge a redémarré sur ce PC. Vos sessions ont continué.',
+  restarted: 'Ledge a redémarré sur ce PC. Tes sessions ont continué.',
   agents: {
     title: 'Agents',
-    hint: 'Claude Code et Codex sur ce PC, installés pour vous seul, sans droits administrateur.',
+    hint: 'Claude Code et Codex sur ce PC, installés dans ton compte, sans droits administrateur.',
     found: (v: string) => `Installé · ${v}`,
     notInstalled: 'Non installé',
     install: 'Installer',
     installing: 'Installation…',
-    installed: (n: string) => `${n} est installé. Au premier lancement, connectez-vous dans le terminal de la session.`,
+    installed: (n: string) => `${n} est installé. Au premier lancement, connecte-toi dans le terminal de la session.`,
     failed: (n: string, code: number) => `L’installation de ${n} a échoué (code ${code}).`,
-    manual: 'Pour l’installer vous-même, lancez dans PowerShell :',
+    manual: 'Pour l’installer toi-même, lance dans PowerShell :',
     retry: 'Réessayer'
   },
   launch: {
@@ -45,7 +45,7 @@ const EN: typeof FR = {
   restarted: 'Ledge restarted on this PC. Your sessions kept running.',
   agents: {
     title: 'Agents',
-    hint: 'Claude Code and Codex on this PC, installed for you only, without admin rights.',
+    hint: 'Claude Code and Codex on this PC, installed in your account, without admin rights.',
     found: (v: string) => `Installed · ${v}`,
     notInstalled: 'Not installed',
     install: 'Install',

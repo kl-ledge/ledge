@@ -19,6 +19,8 @@ the page are made up.
 Native mode starts when Windows has no WSL distribution. There is no setting. Desktop then starts Ledge itself on this PC (the
 « daemon ») and keeps it running. Everything else is today's Desktop, with Windows paths (`C:\Users\…`).
 
+The new French texts say « tu », as Desktop does.
+
 Unchanged: the sidebar, the projects, the thread, the reply field, the decision cards, the « À toi » requests, the Atelier, the
 routines, the tasks, the dictation, the usage, the notes. dev-back's reading of main says they work once lots 1 and 2 are done.
 
@@ -41,18 +43,18 @@ Desktop starts Ledge at launch, restarts it after a crash (2 s, doubling up to 6
 next launch finds it. A notice sits above the editor, where today's « Ledge Desktop ne trouve pas le démon dans WSL » sits:
 
 - **Starting** (scene 1), with a turning arrow:
-  « **Ledge démarre sur ce PC** · Au premier lancement, Ledge Desktop prépare Ledge, Node et Git dans votre dossier utilisateur.
+  « **Ledge démarre sur ce PC** · Au premier lancement, Ledge Desktop prépare Ledge, Node et Git dans ton dossier utilisateur.
   Cela peut prendre une minute. »
   EN: « **Ledge is starting on this PC** · On first launch, Ledge Desktop sets up Ledge, Node and Git in your user folder. This can
   take a minute. »
   The copy of Ledge, Node and Git comes with the installer (lot 4). Until then the notice shows only for the start itself.
 - **Stopped** (scene 8), amber, with the seconds counting down:
-  « **Ledge s'est arrêté sur ce PC** · Ledge Desktop le relance dans 28 s. Vos sessions continuent : elles ne dépendent pas de lui.
+  « **Ledge s'est arrêté sur ce PC** · Ledge Desktop le relance dans 28 s. Tes sessions continuent : elles ne dépendent pas de lui.
   Le détail est dans le journal : `%USERPROFILE%\.ledge\desktop.log` » and the button « Relancer maintenant ».
   EN: « **Ledge stopped on this PC** · Ledge Desktop restarts it in 28 s. Your sessions keep running: they do not depend on it. The
   details are in the log: … » · « Restart now ».
   The sessions stay in the sidebar as Desktop last saw them, read-only, as when the daemon drops today.
-- **Restarted**: the usual notice at the bottom, « Ledge a redémarré sur ce PC. Vos sessions ont continué. » / « Ledge restarted
+- **Restarted**: the usual notice at the bottom, « Ledge a redémarré sur ce PC. Tes sessions ont continué. » / « Ledge restarted
   on this PC. Your sessions kept running. » An update (lot 4) restarts Ledge the same way, with the same notice.
 
 ## 4. Agents (Réglages › Général, first card)
@@ -62,14 +64,14 @@ Only on this PC in native mode. One row per agent, with its logo:
 - installed: green tag « Installé · 2.4.1 » / « Installed · 2.4.1 »;
 - missing: « Non installé » / « Not installed » and « Installer » / « Install »;
 - installing: « Installation… » / « Installing… », button disabled, turning arrow;
-- installed just now: green tag, and the row's hint « Codex est installé. Au premier lancement, connectez-vous dans le terminal de
+- installed just now: green tag, and the row's hint « Codex est installé. Au premier lancement, connecte-toi dans le terminal de
   la session. » / « Codex is installed. On first launch, sign in from the session's terminal. »;
 - failed: an amber box under the row, « L'installation de Codex a échoué (code 1). » / « Installing Codex failed (code 1). », the
-  last lines of the installer's output, then « Pour l'installer vous-même, lancez dans PowerShell : » / « To install it yourself,
+  last lines of the installer's output, then « Pour l'installer toi-même, lance dans PowerShell : » / « To install it yourself,
   run in PowerShell: » and the command; the button reads « Réessayer » / « Try again ».
 
-Card hint: « Claude Code et Codex sur ce PC, installés pour vous seul, sans droits administrateur. » / « Claude Code and Codex on
-this PC, installed for you only, without admin rights. »
+Card hint: « Claude Code et Codex sur ce PC, installés dans ton compte, sans droits administrateur. » / « Claude Code and Codex on
+this PC, installed in your account, without admin rights. »
 
 ## 5. Launching (scene 5)
 
@@ -77,7 +79,8 @@ On this PC the form offers Claude Code and Codex only. On the EC2 it offers ever
 on this PC: « Codex n'est pas installé sur ce PC. **L'installer** » / « Codex is not installed on this PC. **Install it** » under
 the agents, in the form's alert colour; the link opens Réglages › Général; « Lancer » is disabled.
 
-The default agent (Réglages › Général) still offers all four: it also applies to the EC2.
+The default agent (Réglages › Général) offers Claude Code and Codex only, as the launch form on this PC: no Cursor Agent, OMP or
+Antigravity on Windows this round (dev-back's split). A session on the EC2 still picks any agent in the launch form.
 
 ## 6. Windows wording
 

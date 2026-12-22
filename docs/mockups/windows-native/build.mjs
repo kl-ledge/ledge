@@ -37,7 +37,11 @@ const SWAPS = {
     // No island on Windows without WSL: the footer does not speak of it.
     ['island={island} machines={footMachines}', 'island={undefined} machines={footMachines}']
   ],
-  'settings/General.tsx': [['return (\n    <>\n      <Card>', 'return (\n    <>\n      <__P.AgentsCard />\n      <Card>']],
+  'settings/General.tsx': [
+    ['return (\n    <>\n      <Card>', 'return (\n    <>\n      <__P.AgentsCard />\n      <Card>'],
+    // The default agent: only what launches on this PC (no Cursor Agent, OMP or Antigravity on Windows this round).
+    ["options={TOOLS.filter(id => id !== 'agy' || agySupported).map(id => ({", "options={__P.nativeTools(TOOLS.filter(id => id !== 'agy' || agySupported), 'local').map(id => ({"]
+  ],
   'launch/LaunchModal.tsx': [
     ['{TOOLS.map(tool => (', '{__P.nativeTools(TOOLS, form.machine).map(tool => (', true],
     ['{unavailable !== null && <p className="launch-modal-alert" role="alert">', '{__P.missingAgent(form.tool, form.machine) && <__P.MissingAgent name={__P.missingAgent(form.tool, form.machine)!} onGo={() => {}} />}\n          {unavailable !== null && <p className="launch-modal-alert" role="alert">'],
