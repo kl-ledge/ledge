@@ -122,7 +122,7 @@ describe('#162 requests: the argv each one runs, always as the person', () => {
     ]);
   });
 
-  it('cancel on a card that follows a delegation drops every open row, the deepest first; the first refusal stops it', async () => {
+  it('cancel on a card that follows a delegation drops every open row, the request first; a refusal is said once every row was tried', async () => {
     const f = fakeRig({ rows });
     const posts: { qitemId: string; reason: string }[] = [];
     let refuse = '';
@@ -132,12 +132,14 @@ describe('#162 requests: the argv each one runs, always as the person', () => {
       posts.push({ qitemId: b.qitemId, reason: b.reason });
       return b.qitemId === refuse ? { status: 409, json: { error: 'refused' } } : { status: 200, json: { ok: true } };
     };
-    const svc = createRequests({ state: async () => WITH_COORD, run: fakeRun().run, http, lastRow: () => 'ops', openRows: id => (id === 'req' ? ['ops', 'lead', 'req'] : []) });
+    const svc = createRequests({ state: async () => WITH_COORD, run: fakeRun().run, http, lastRow: () => 'ops', openRows: id => (id === 'req' ? ['req', 'lead', 'ops'] : []) });
     expect(await svc.unblock({ type: 'openrig.unblock', requestId: 'u', qitemId: 'req', gesture: 'cancel', reason: 'plus utile' })).toEqual({ ok: true });
-    expect(posts).toEqual(['ops', 'lead', 'req'].map(qitemId => ({ qitemId, reason: 'plus utile' })));
+    // The request first: when a row below closes, nothing is still blocked on it for OpenRig to release and wake.
+    expect(posts).toEqual(['req', 'lead', 'ops'].map(qitemId => ({ qitemId, reason: 'plus utile' })));
     posts.length = 0; refuse = 'lead';
     expect(await svc.unblock({ type: 'openrig.unblock', requestId: 'u', qitemId: 'req', gesture: 'cancel' })).toEqual({ ok: false, error: 'refused' });
-    expect(posts.map(p => p.qitemId)).toEqual(['ops', 'lead']);
+    // A refusal in the middle does not leave the work running: the row below is still dropped.
+    expect(posts.map(p => p.qitemId)).toEqual(['req', 'lead', 'ops']);
     // The other gestures still act on the row with the work only.
     posts.length = 0; refuse = '';
     expect(await svc.unblock({ type: 'openrig.unblock', requestId: 'u', qitemId: 'req', gesture: 'resume' })).toEqual({ ok: true });

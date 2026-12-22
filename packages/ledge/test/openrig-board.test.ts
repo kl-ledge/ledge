@@ -394,8 +394,8 @@ describe('board: a delegation followed through blockedOn', () => {
     expect(board.lastRow('req')).toBe('ops');
     expect(['req', 'lead', 'ops'].map(x => board.cardOf(x))).toEqual(['req', 'req', 'req']);
     expect(board.merged().get('req')).toEqual(['lead', 'ops']);
-    // « Annuler » stops the whole request: its open rows, the deepest first.
-    expect(board.openRows('req')).toEqual(['ops', 'lead', 'req']);
+    // « Annuler » stops the whole request: its open rows, the request first.
+    expect(board.openRows('req')).toEqual(['req', 'lead', 'ops']);
     // The coordinator no longer « handles » it: the deployer does.
     expect(r.coordinator?.handling).toBe(0);
   });
@@ -456,7 +456,7 @@ describe('board: a delegation followed through blockedOn', () => {
       expect(parseBoardCards(r.cards).map(c => c.id), o.join()).toEqual(['req']);
       expect(card(r.cards, 'req')).toMatchObject({ column: 'running', holder: { seat: LEAD } });
       expect(board.lastRow('req')).toBe('l');
-      expect(board.openRows('req'), o.join()).toEqual(['l', 'f', 'req']);
+      expect(board.openRows('req'), o.join()).toEqual(['req', 'f', 'l']);
     }
   });
 

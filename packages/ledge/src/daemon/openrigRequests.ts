@@ -30,7 +30,7 @@ export interface RequestsDeps {
   /** `rig` as the person: no seat in its environment, so `--source ledge@external` is the source OpenRig records. */ run: RigRun;
   http: RigHttp;
   /** The board's last read: the open row a card's gesture acts on (its chain may have moved on from the root the front names). */ lastRow?: (cardId: string) => string | undefined;
-  /** The board's last read: a delegated card's open rows, the deepest first, the request last (« Annuler » drops them all). */ openRows?: (cardId: string) => string[];
+  /** The board's last read: a delegated card's open rows, the request first, the row with the work last (« Annuler » drops them all). */ openRows?: (cardId: string) => string[];
 }
 type Result<T> = Omit<T, 'type' | 'requestId' | 'machineId'>;
 export interface RequestsService {
@@ -162,15 +162,18 @@ export function createRequests(deps: RequestsDeps): RequestsService {
       // A wait lifted: mission control's `resolve` (blocked on a person or a typed gate → in progress, the decision in the journal).
       case 'resume': return act(at.url, { verb: 'resolve', qitemId: row, decision: reason ? `Ledge : attente levée — ${reason}` : 'Ledge : attente levée' }, `resume ${row}`);
       // Canceled: mission control's `drop` (done, closure reason canceled, the reason recorded).
-      // A card that follows a delegation stops the whole request (Guillaume, « b »): every open row, the deepest first, so no seat is
-      // woken by its delegated row's end to work on a request already cancelled. The first refusal stops it: the rows above stay open.
+      // A card that follows a delegation stops the whole request (Guillaume, « b »): every open row, the request first. OpenRig
+      // releases and wakes every row still blocked on a row that closes (`propagateBlockerCompletion`), so dropping the request
+      // first leaves nothing waiting when the rows below close: each holder only learns its own row was dropped. Every row is
+      // tried, so a refusal in the middle neither leaves the work running nor the request open; the first refusal is the answer.
       case 'cancel': {
         const rows = (deps.openRows?.(m.qitemId) ?? []).filter(r => ROW_ID.test(r));
+        let failed: { ok: boolean; error?: string } | undefined;
         for (const r of rows.length ? rows : [row]) {
           const done = await act(at.url, { verb: 'drop', qitemId: r, reason: reason || 'Ledge : annulée par la personne' }, `cancel ${r}`);
-          if (!done.ok) return done;
+          if (!done.ok) failed ??= done;
         }
-        return { ok: true };
+        return failed ?? { ok: true };
       }
     }
   };

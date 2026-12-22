@@ -58,8 +58,9 @@ export interface BoardService {
   /** The « lâchée » cards of the last read. */ stalledNow(): BoardCard[];
   /** The chain's last open row of a card of the last read (the row a gesture acts on); undefined for a card not read or ended. */ lastRow(cardId: string): string | undefined;
   /** The card of the last read that a row belongs to: one of its chain's rows, or a piece of news that answers one (`replyTo`). */ cardOf(qitemId: string): string | undefined;
-  /** The open rows of a card of the last read that follows a delegation, the deepest first and the request's last: what « Annuler »
-   *  drops, so the whole request stops (Guillaume, 2026-12-22, « b »). Empty for a card not read, ended, or with no delegation. */ openRows(cardId: string): string[];
+  /** The open rows of a card of the last read that follows a delegation, the request's first and the row with the work last: what
+   *  « Annuler » drops, so the whole request stops (Guillaume, 2026-12-22, « b »). Empty for a card not read, ended, or with no
+   *  delegation. */ openRows(cardId: string): string[];
   /** The cards of the last read that took in others' rows (a delegation), with the ids those had as cards: what was said of them
    *  (a stalled episode) is not said again under the card that took them in. */ merged(): ReadonlyMap<string, readonly string[]>;
 }
@@ -371,7 +372,7 @@ export function createBoard(deps: BoardDeps): BoardService {
     rowCards = chainOfRow;
     lastRows = new Map([...cards].flatMap(([id, c]) => (c.last && c.card.column !== 'delivered' ? [[id, c.last] as const] : [])));
     mergedIds = new Map([...cards].flatMap(([id, c]) => (c.roots?.length ? [[id, [...c.roots]] as const] : [])));
-    pathOf = new Map([...cards].flatMap(([id, c]) => (c.card.column !== 'delivered' && (c.path?.length ?? 0) > 1 ? [[id, [...c.path!].reverse()] as const] : [])));
+    pathOf = new Map([...cards].flatMap(([id, c]) => (c.card.column !== 'delivered' && (c.path?.length ?? 0) > 1 ? [[id, [...c.path!]] as const] : [])));
 
     const out = [...cards.values()].map(c => c.card)
       .sort((a, b) => COLUMN_ORDER.indexOf(a.column) - COLUMN_ORDER.indexOf(b.column) || b.since.localeCompare(a.since) || a.id.localeCompare(b.id));
