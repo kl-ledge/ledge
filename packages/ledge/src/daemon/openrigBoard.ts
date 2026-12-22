@@ -156,6 +156,8 @@ export function createBoard(deps: BoardDeps): BoardService {
   /** When each seat was last seen working, so that a seat busy on a row it has not touched is not « lâchée ». */
   const seenWorking = new Map<string, number>();
   let stalled: BoardCard[] = [];
+  /** `liveRows`: the rows of the last read's cards that are not « Livré » (still open), which the archive leaves out. */
+  let liveRows = new Set<string>();
   let lastRows = new Map<string, string>(), rowCards = new Map<string, string>(), mergedIds = new Map<string, string[]>(), pathOf = new Map<string, string[]>();
 
   /** Whether OpenRig can be read, and the givers whose chains are cards: the person, the operator (coordinator), and Max (#163). */
@@ -242,9 +244,11 @@ export function createBoard(deps: BoardDeps): BoardService {
     const rows = await q.list('/api/queue/list?state=done,canceled,denied&sort=updated', ARCHIVE_ROWS);
     if (!rows) return { cards: [], error: 'unreachable' };
     rows.forEach(r => q.keep(r));
-    const old = rows.filter(r => { const at = ms(str(r.tsUpdated)); return at > 0 && at < cut; });
-    // A chain that is a card of the board (still open, or in « Livré ») is not in the archive.
-    const all = [...(await endedCards(q, scopeOf(st, q), old, id => rowCards.has(id))).values()].map(c => c.card).sort(newestFirst);
+    // Every ended chain is built as « Livré » builds it, so one that ended lately still takes in the older rows it delegated; then the
+    // cut alone says « Livré » or archive. It is not the last read's « Livré », which may have been cut at a delay changed since.
+    // A chain still open on the board is left out.
+    const all = [...(await endedCards(q, scopeOf(st, q), rows, id => liveRows.has(id))).values()].map(c => c.card)
+      .filter(c => { const at = ms(c.since); return at > 0 && at < cut; }).sort(newestFirst);
     // The page starts after the cursor's card in that order, so a card that left « Livré » since keeps no page from moving.
     const bar = o.before?.indexOf('|') ?? -1;
     const after = o.before && bar > 0 ? { since: o.before.slice(0, bar), id: o.before.slice(bar + 1) } : undefined;
@@ -426,6 +430,7 @@ export function createBoard(deps: BoardDeps): BoardService {
     }
     for (const [id, { card }] of cards) card.updates = counts.get(id) ?? 0;
     rowCards = chainOfRow;
+    liveRows = new Set([...chainOfRow].flatMap(([row, id]) => (cards.get(id)?.card.column !== 'delivered' ? [row] : [])));
     lastRows = new Map([...cards].flatMap(([id, c]) => (c.last && c.card.column !== 'delivered' ? [[id, c.last] as const] : [])));
     mergedIds = new Map([...cards].flatMap(([id, c]) => (c.roots?.length ? [[id, [...c.roots]] as const] : [])));
     pathOf = new Map([...cards].flatMap(([id, c]) => (c.card.column !== 'delivered' && (c.path?.length ?? 0) > 1 ? [[id, [...c.path!]] as const] : [])));

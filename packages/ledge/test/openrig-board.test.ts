@@ -22,13 +22,13 @@ const env = (deliveryId: string, intent: GateEnvelope['intent'], qitemId?: strin
   ({ deliveryId, intent, outcome: 'notify', summary: 's', body: 'b', replyRef: null, receivedAt: t('19:00'), ...(qitemId ? { qitemId } : {}), ...extra });
 
 function boardOf(o: { rows: Row[]; steps?: Record<string, unknown[]>; asks?: HumanAsk[]; journal?: GateEnvelope[]; state?: OpenRigState;
-  now?: () => number; seen?: (id: string) => string | undefined; fail?: (path: string) => boolean; asksFail?: boolean; background?: (seat: string) => boolean; archiveAfter?: number }) {
+  now?: () => number; seen?: (id: string) => string | undefined; fail?: (path: string) => boolean; asksFail?: boolean; background?: (seat: string) => boolean; archiveAfter?: number | (() => number) }) {
   const f = fakeRig({ rows: o.rows, steps: o.steps, fail: o.fail });
   const board = createBoard({
     state: async () => o.state ?? stateWith(), http: f.http, now: o.now ?? (() => NOW),
     asks: async () => { if (o.asksFail) throw new Error('down'); return o.asks ?? []; },
     journal: async () => o.journal ?? [], seen: o.seen ?? (() => undefined), ...(o.background ? { background: o.background } : {}),
-    ...(o.archiveAfter ? { archiveAfter: () => o.archiveAfter! } : {})
+    ...(o.archiveAfter ? { archiveAfter: typeof o.archiveAfter === 'function' ? o.archiveAfter : () => o.archiveAfter as number } : {})
   });
   return { ...f, board };
 }
@@ -597,6 +597,27 @@ describe('board: the « Livré » delay and the archive', () => {
     const { board } = boardOf({ rows: rws, steps, state: stateWith({ [COORD]: 'running' }) });
     await board.read();
     expect((await board.archive()).cards.map(c => (c as { id: string }).id)).toEqual(['r9']);
+  });
+
+  it('a shorter delay: what just left « Livré » is in the archive at once, before the board is read again (review 2031e592)', async () => {
+    let after = 72 * H;
+    const { board } = boardOf({ rows: rows(), archiveAfter: () => after });
+    expect(livre((await board.read()).cards)).toEqual(['d1', 'd2', 'd3']);
+    after = 12 * H;
+    const before = (await board.archive()).cards.map(c => (c as { id: string }).id);
+    expect(before).toEqual(['d1', 'd2', 'd3', 'x4']);
+    await board.read();
+    expect((await board.archive()).cards.map(c => (c as { id: string }).id)).toEqual(before);
+  });
+
+  it('a request that ended lately keeps the older rows it delegated: in « Livré » with it, not archived alone', async () => {
+    const rws = [
+      done('r8', 5, { sourceSession: PERSON, destinationSession: COORD }),
+      done('l8', 40, { sourceSession: COORD, destinationSession: LEAD })
+    ];
+    const steps = { r8: [step('blocked', '10:00', COORD, 'Confié au lead', { closureTarget: 'l8' })] };
+    const { board } = boardOf({ rows: rws, steps, state: stateWith({ [COORD]: 'running' }) });
+    expect((await board.archive()).cards).toEqual([]);
   });
 
   it('an archived card opens like a « Livré » one; OpenRig unreachable says so', async () => {
