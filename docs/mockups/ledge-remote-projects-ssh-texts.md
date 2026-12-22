@@ -1,6 +1,7 @@
 # Projets d'une autre machine par SSH : les messages qui nomment la bonne machine — complément de texte
 
-**État : à valider par Guillaume.** Complément de `ledge-remote-projects.html` (#185), sans écran ni interaction
+**État : validé par Guillaume le 2026-12-22**, tels qu'écrits (« b », puis « ok pour ce que tu propose », lignes 05fc15b5 et
+9ceac3aa, transmis par pilot-lead). Complément de `ledge-remote-projects.html` (#185), sans écran ni interaction
 nouveaux : seuls des mots changent. Ligne de queue `qitem-20261222074554-17415e88272b4cd5` (dev-back), suite de la ligne
 urgente de Guillaume 5321867b. Correctif : branche `fix/ssh-remote-projects`.
 
