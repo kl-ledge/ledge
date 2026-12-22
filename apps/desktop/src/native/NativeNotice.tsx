@@ -54,7 +54,7 @@ export function NativeNotice({ state }: { state: NativeDaemonState | null }) {
     </div>
   );
   if (state?.state === 'stopped') return (
-    <div className="set-well warn native-down" role="alert" style={{ margin: '12px 16px 0' }}>
+    <div className="set-well warn" role="alert" style={{ margin: '12px 16px 0', flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', textAlign: 'left' }}>
       <Icon d={ICONS.warning.d} size={14} />
       <span><strong>{n.down.title}</strong><br />{n.down.body(seconds)}<br />{n.down.log} <code>{LOG}</code></span>
       <Button size="sm" variant="outline" onClick={restartNativeDaemon}>{n.down.now}</Button>

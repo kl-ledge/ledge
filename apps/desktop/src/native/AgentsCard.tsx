@@ -21,14 +21,14 @@ export function AgentsCard({ agents }: { agents: LocalAgents }): JSX.Element {
     const found = status?.found === true;
     const npm = npmOnly(status);
     return (
-      <Row key={tool} label={AGENT_NAMES[tool]} hint={justDone ? a.installed(AGENT_NAMES[tool]) : npm ? a.npm(AGENT_NAMES[tool]) : undefined} stack={!!failed}>
+      <Row key={tool} label={AGENT_NAMES[tool]} hint={justDone ? a.installed(AGENT_NAMES[tool]) : npm && !failed ? a.npm(AGENT_NAMES[tool]) : undefined} stack={!!failed}>
         <span className="native-agent">
           <span aria-hidden="true" className="set-tool-logo"><ProviderLogo provider={tool === 'claude' ? 'anthropic' : 'openai'} size={16} /></span>
           {found
             ? <span className="set-tag ok"><Icon d={ICONS.check.d} size={12} />{a.found(status?.version ?? '')}</span>
             : <span className="set-tag">{npm ? a.npmTag : a.notInstalled}</span>}
           {!found && agents.status !== null && (running
-            ? <Button size="sm" variant="primary" disabled><span className="ledge-spin"><Icon d={ICONS.refresh.d} size={14} /></span>{a.installing}</Button>
+            ? <Button size="sm" variant="primary" disabled><span className="ledge-spin" style={{ display: 'inline-flex' }}><Icon d={ICONS.refresh.d} size={14} /></span>{a.installing}</Button>
             : <Button size="sm" variant="primary" disabled={agents.installing !== null} onClick={() => agents.install(tool)}>{failed ? a.retry : a.install}</Button>)}
         </span>
         {failed && (
