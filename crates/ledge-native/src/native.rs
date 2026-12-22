@@ -164,21 +164,34 @@ pub fn read_token_file(path: &Path) -> TokenRead {
     }
 }
 
-/// The Node runtime and the Ledge CLI Desktop runs the daemon with.
+/// The Node runtime and the Ledge CLI Desktop runs the daemon with, and the Git Bash the installer brings for Claude Code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Runtime {
     pub node: PathBuf,
     pub cli: PathBuf,
+    /// PortableGit's `bin\bash.exe`, for `CLAUDE_CODE_GIT_BASH_PATH`; none for a developer's runtime.
+    pub git_bash: Option<PathBuf>,
+    /// PortableGit's `cmd` folder, put first on the daemon's `PATH`; none for a developer's runtime.
+    pub git_cmd: Option<PathBuf>,
 }
 
-/// Where the daemon's runtime is: `LEDGE_DESKTOP_NODE` + `LEDGE_DESKTOP_CLI` when both name files (a developer's node.exe
-/// and Ledge's `dist\cli\index.js`), else `<resources>\runtime` (`node.exe`, `ledge\dist\cli\index.js`), which the
-/// installer brings in lot 4. None until one of them exists.
-pub fn runtime(
+/// Where the daemon's runtime comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuntimeSource {
+    /// `LEDGE_DESKTOP_NODE` + `LEDGE_DESKTOP_CLI`, both naming files: a developer's node.exe and Ledge's
+    /// `dist\cli\index.js`, run as they are.
+    Override(Runtime),
+    /// The installer's `<resources>\runtime` folder (`core\node.exe`, `core\ledge\dist\cli\index.js`, `git\`), run
+    /// from its per-build copy (`runtime::stage`).
+    Bundled(PathBuf),
+}
+
+/// The developer's variables first, then the installer's runtime; none until one of them exists.
+pub fn runtime_source(
     env: &dyn Fn(&str) -> Option<String>,
     resource_dir: Option<&Path>,
     exists: &dyn Fn(&Path) -> bool,
-) -> Option<Runtime> {
+) -> Option<RuntimeSource> {
     if let (Some(node), Some(cli)) = (
         non_empty(env, "LEDGE_DESKTOP_NODE"),
         non_empty(env, "LEDGE_DESKTOP_CLI"),
@@ -186,17 +199,16 @@ pub fn runtime(
         let rt = Runtime {
             node: node.into(),
             cli: cli.into(),
+            git_bash: None,
+            git_cmd: None,
         };
         if exists(&rt.node) && exists(&rt.cli) {
-            return Some(rt);
+            return Some(RuntimeSource::Override(rt));
         }
     }
     let dir = resource_dir?.join("runtime");
-    let rt = Runtime {
-        node: dir.join("node.exe"),
-        cli: dir.join("ledge").join("dist").join("cli").join("index.js"),
-    };
-    (exists(&rt.node) && exists(&rt.cli)).then_some(rt)
+    let core = crate::runtime::core_runtime(&dir.join("core"));
+    (exists(&core.node) && exists(&core.cli)).then_some(RuntimeSource::Bundled(dir))
 }
 
 /// The program `name` on a Windows `PATH` (`;`-separated), by the daemon's rule (`resolveCommand` in
@@ -335,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn the_runtime_comes_from_the_developer_s_variables_then_the_resources() {
+    fn the_runtime_comes_from_the_developer_s_variables_then_the_installer_s() {
         let all = |_: &Path| true;
         let none = |_: &Path| false;
         let dev = env(&[
@@ -343,30 +355,34 @@ mod tests {
             ("LEDGE_DESKTOP_CLI", r"C:\l\index.js"),
         ]);
         assert_eq!(
-            runtime(&dev, Some(Path::new(r"C:\app")), &all),
-            Some(Runtime {
+            runtime_source(&dev, Some(Path::new(r"C:\app")), &all),
+            Some(RuntimeSource::Override(Runtime {
                 node: r"C:\n\node.exe".into(),
-                cli: r"C:\l\index.js".into()
-            })
+                cli: r"C:\l\index.js".into(),
+                git_bash: None,
+                git_cmd: None,
+            }))
         );
         let res = Path::new(r"C:\app");
         assert_eq!(
-            runtime(&env(&[]), Some(res), &all),
-            Some(Runtime {
-                node: res.join("runtime").join("node.exe"),
-                cli: res
-                    .join("runtime")
-                    .join("ledge")
-                    .join("dist")
-                    .join("cli")
-                    .join("index.js"),
-            })
+            runtime_source(&env(&[]), Some(res), &all),
+            Some(RuntimeSource::Bundled(res.join("runtime")))
         );
-        // Variables naming missing files fall back to the resources; nothing anywhere is no runtime.
-        assert_eq!(runtime(&dev, Some(res), &none), None);
-        assert_eq!(runtime(&dev, None, &none), None);
+        // The installer's runtime counts once its node.exe and CLI are there.
+        let core = res.join("runtime").join("core");
+        let only = |p: &Path| {
+            p == core.join("node.exe")
+                || p == core.join("ledge").join("dist").join("cli").join("index.js")
+        };
         assert_eq!(
-            runtime(
+            runtime_source(&env(&[]), Some(res), &only),
+            Some(RuntimeSource::Bundled(res.join("runtime")))
+        );
+        // Variables naming missing files fall back to the installer's; nothing anywhere is no runtime.
+        assert_eq!(runtime_source(&dev, Some(res), &none), None);
+        assert_eq!(runtime_source(&dev, None, &none), None);
+        assert_eq!(
+            runtime_source(
                 &env(&[("LEDGE_DESKTOP_NODE", r"C:\n\node.exe")]),
                 None,
                 &all

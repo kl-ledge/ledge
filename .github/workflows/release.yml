@@ -225,11 +225,25 @@ jobs:
         run: |
           pnpm --filter overlay typecheck
           pnpm --filter desktop typecheck
+      # What a PC without WSL runs Ledge with (scripts/windows-runtime/pins.mjs): a pinned Node, this commit's daemon with
+      # node-pty and the xterm modules, and PortableGit, each download checked against its publisher's SHA-256, then
+      # tried on this runner (the CLI, a real ConPTY pane, Git Bash). The dry run builds it too: its installer is the
+      # one a PC can be tested with.
+      - name: Assemble the Windows runtime
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+          BUILD_RUN: ${{ github.run_id }}
+        run: |
+          $started = Get-Date
+          node scripts/windows-runtime/assemble.mjs apps/desktop/src-tauri/runtime
+          if ($LASTEXITCODE -ne 0) { throw "assemble.mjs failed" }
+          $size = (Get-ChildItem apps/desktop/src-tauri/runtime -Recurse -File | Measure-Object Length -Sum).Sum
+          "runtime: {0:N0} MB in {1:N0} s" -f ($size / 1MB), ((Get-Date) - $started).TotalSeconds
       - name: Build Ledge Desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri build
+        run: pnpm tauri build --config src-tauri/tauri.runtime.conf.json
         working-directory: apps/desktop
       # A whisper.cpp compiled for the runner's own CPU (AVX-512) crashes Ledge on PCs without it (.cargo/config.toml).
       - name: Check the dictation engine is not tied to the runner's CPU
@@ -279,6 +293,7 @@ jobs:
           if (-not (Test-Path "$($desktopSrc.FullName).sig")) { throw "No updater signature next to $($desktopSrc.Name)" }
           New-Item -ItemType Directory -Force -Path desktop-out | Out-Null
           Copy-Item $desktopSrc.FullName "desktop-out/Ledge.Desktop_$($env:VERSION)_x64-setup.exe" -Force
+          "installer: {0:N0} MB" -f ($desktopSrc.Length / 1MB)
           Copy-Item "$($desktopSrc.FullName).sig" "desktop-out/Ledge.Desktop_$($env:VERSION)_x64-setup.exe.sig" -Force
       - name: Show the updater manifest of a dry run
         if: env.PUBLISH != 'true'

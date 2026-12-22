@@ -59,10 +59,18 @@ pub fn start(app: &AppHandle) {
     #[cfg(windows)]
     {
         let resources = app.path().resource_dir().ok();
-        let runtime = native::runtime(&env, resources.as_deref(), &|p| p.is_file());
+        let source = native::runtime_source(&env, resources.as_deref(), &|p| p.is_file());
+        // The installer's runtime runs from its copy in Desktop's local app data (`%LOCALAPPDATA%\<identifier>`), which a
+        // roaming profile does not carry.
+        let root = app
+            .path()
+            .app_local_data_dir()
+            .ok()
+            .map(|d| d.join("runtime"));
         let emitter = app.clone();
         let ops = ledge_native::supervisor::windows_ops(
-            runtime,
+            source,
+            root,
             home,
             n.port,
             Box::new(move |s| {

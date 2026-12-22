@@ -25,3 +25,41 @@
   Delete "$APPDATA\${BUNDLEID}\last-version"
   RMDir "$APPDATA\${BUNDLEID}"
 !macroend
+
+; Uninstalling Ledge Desktop in native mode (no WSL) also ends what it ran from its runtime copies under
+; $LOCALAPPDATA\${BUNDLEID}\runtime: the agents' hooks go first (they name a node.exe about to vanish, and every agent
+; event would fail on it), then every node.exe under that folder stops (the daemon, the pane host, and the agents in
+; Ledge with it). Only when uninstalling: an update runs this uninstaller with /UPDATE, if at all, and the agents must
+; outlive it. In WSL mode there is no runtime folder, and nothing here runs. Desktop is closed first: its supervisor
+; would start the daemon again.
+!macro NSIS_HOOK_PREUNINSTALL
+  ${If} $UpdateMode <> 1
+    IfFileExists "$LOCALAPPDATA\${BUNDLEID}\runtime\core-*" 0 ledge_runtime_done
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+      Push $0
+      Push $1
+      ; A finished copy (it holds .complete) runs `ledge uninstall`, which removes Ledge's hooks whatever path they name.
+      FindFirst $0 $1 "$LOCALAPPDATA\${BUNDLEID}\runtime\core-*"
+      ledge_runtime_find:
+        StrCmp $1 "" ledge_runtime_found
+        IfFileExists "$LOCALAPPDATA\${BUNDLEID}\runtime\$1\.complete" ledge_runtime_found
+        FindNext $0 $1
+        Goto ledge_runtime_find
+      ledge_runtime_found:
+      FindClose $0
+      StrCmp $1 "" ledge_runtime_stop
+        nsExec::Exec '"$LOCALAPPDATA\${BUNDLEID}\runtime\$1\node.exe" "$LOCALAPPDATA\${BUNDLEID}\runtime\$1\ledge\dist\cli\index.js" uninstall'
+        Pop $1
+      ledge_runtime_stop:
+      ; Only a node.exe whose own path lies under the runtime folder: never another Node on the PC. The 64-bit PowerShell
+      ; (Sysnative, from this 32-bit uninstaller): a 32-bit one cannot read a 64-bit process's path.
+      StrCpy $0 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+      IfFileExists $0 +2
+        StrCpy $0 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+      nsExec::Exec `"$0" -NoProfile -NonInteractive -Command "$$r = ($$env:LOCALAPPDATA + '\${BUNDLEID}\runtime\').ToLower(); Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.ToLower().StartsWith($$r) } | Stop-Process -Force -ErrorAction SilentlyContinue"`
+      Pop $1
+      Pop $1
+      Pop $0
+    ledge_runtime_done:
+  ${EndIf}
+!macroend
