@@ -85,7 +85,8 @@ jobs:
           TMP: ${{ runner.temp }}
         run: pnpm exec vitest run --reporter=default --reporter=json --outputFile.json=vitest-windows.json
       - name: Skipped tests under the ceiling
-        if: always()
+        # Only once the daemon's suite wrote its report: an earlier failed step already says what went wrong.
+        if: always() && hashFiles('packages/ledge/vitest-windows.json') != ''
         working-directory: packages/ledge
         shell: bash
         run: |
