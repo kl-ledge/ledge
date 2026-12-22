@@ -133,3 +133,26 @@ Answered 2026-12-22: all (a).
 3. **« Ledge » in « Nouveau terminal ».** (a) Absent in lot 3. (b) A PowerShell where `ledge` works (no `rig` on the PC). I
    recommend (a): nobody asked for it on that PC.
 4. **Where the Agents card sits.** (a) First card of Réglages › Général. (b) A section « Agents » of its own. I recommend (a).
+
+## 9. Two installers (lot 4, #221) — complement for Guillaume's approval
+
+Guillaume chose two Windows installers (2026-12-22): the normal one (about 16 MB, needs WSL) and one « sans WSL » that carries Node,
+Ledge and Git (about 121 MB; about 593 MB once unpacked at first launch). Worked out with dev-back (row `33c24672`). Each build
+follows its own update feed, so an update never swaps kinds; installing one kind over the other switches the feed with it.
+
+- **Files** (release assets): `Ledge.Desktop_x.y.z_x64-setup.exe` (unchanged) and `Ledge.Desktop_x.y.z_x64-no-wsl-setup.exe`;
+  latest aliases `Ledge.Desktop_x64-setup.exe` / `Ledge.Desktop_x64-no-wsl-setup.exe`; manifests `latest-desktop.json`
+  (unchanged) / `latest-desktop-no-wsl.json`.
+- **Release page** (English, as today), after the two install steps: « **Windows without WSL**: skip steps 1 and 2 and run
+  `Ledge.Desktop_x.y.z_x64-no-wsl-setup.exe`. It carries Node, Ledge and Git (about 121 MB); its updates come the same way. »
+  and its SHA-256.
+- **Site** (it says « vous », as the rest of the site), under « Télécharger pour Windows », a quieter link: « Pas de WSL sur ce
+  PC ? Version sans WSL (121 Mo) » / « No WSL on this PC? Version without WSL (121 MB) », to the no-wsl latest alias.
+- **Desktop, Réglages › À propos** (scene 10): the app line reads « Ledge Desktop · sans WSL » / « Ledge Desktop · without WSL »
+  in that build only (`native_info.kind`, dev-back); the normal build is unchanged. Captures `ledge-windows-native-a-propos-sans-wsl-*`.
+- **The normal installer on a PC without WSL** (scene 9): today a dead end (« Ledge s'est arrêté » retried forever). Instead, an
+  amber notice above the editor: « **Ce PC n'a pas WSL** · Cette version de Ledge Desktop a besoin de WSL. Sans WSL, installe la
+  version sans WSL : elle apporte Ledge, Node et Git. » and the button « Télécharger la version sans WSL » (opens the no-wsl latest
+  alias). EN: « **This PC has no WSL** · This version of Ledge Desktop needs WSL. Without WSL, install the version without WSL: it
+  brings Ledge, Node and Git. » · « Download the version without WSL ». Captures `ledge-windows-native-sans-wsl-manquant-*`.
+- **The « sans WSL » installer on a PC with WSL**: WSL mode as today, the runtime unused; only À propos says « sans WSL ». No new text.

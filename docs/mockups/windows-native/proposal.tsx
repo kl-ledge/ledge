@@ -27,6 +27,14 @@ export function NativeNotice(): JSX.Element | null {
       <span><strong>{words.start.title}</strong><br />{words.start.body}</span>
     </div>
   );
+  // The normal installer on a PC without WSL: no runtime to start Ledge with (native_info: native mode, no runtime).
+  if (state === 'noruntime') return (
+    <div className="set-well warn" role="alert" style={{ margin: '12px 16px 0', flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', textAlign: 'left' }}>
+      <Icon d={ICONS.warning.d} size={14} />
+      <span><strong>{words.noWsl.title}</strong><br />{words.noWsl.body}</span>
+      <Button size="sm" variant="primary">{words.noWsl.download}</Button>
+    </div>
+  );
   if (state === 'down') return (
     <div className="set-well warn" role="alert" style={{ margin: '12px 16px 0', flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', textAlign: 'left' }}>
       <Icon d={ICONS.warning.d} size={14} />

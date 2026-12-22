@@ -45,10 +45,12 @@ const SCENES = [
   ['lancer-npm', 'scene=launch&agents=codex-npm', { wait: '.launch-modal', clip: '.launch-modal' }],
   ['machines', 'scene=machines', { wait: '.set-card' }],
   ['openrig-ec2', 'scene=rigs', {}],
-  ['ledge-arrete', 'scene=down&daemon=down', { wait: '.set-well' }]
+  ['ledge-arrete', 'scene=down&daemon=down', { wait: '.set-well' }],
+  ['sans-wsl-manquant', 'scene=nowsl&daemon=noruntime', { wait: '.set-well' }],
+  ['a-propos-sans-wsl', 'scene=about&kind=no-wsl', { wait: '.set-card' }]
 ];
 for (const theme of ['dark', 'light']) for (const [name, query, o] of SCENES) await shot(`${name}-${theme}`, `theme=${theme}&${query}`, o);
-for (const [name, query, o] of SCENES.filter(([n]) => ['accueil', 'agents', 'lancer', 'ledge-arrete', 'agents-npm'].includes(n))) await shot(`${name}-dark-en`, `theme=dark&lang=en&${query}`, o);
+for (const [name, query, o] of SCENES.filter(([n]) => ['accueil', 'agents', 'lancer', 'ledge-arrete', 'agents-npm', 'sans-wsl-manquant', 'a-propos-sans-wsl'].includes(n))) await shot(`${name}-dark-en`, `theme=dark&lang=en&${query}`, o);
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('ok');

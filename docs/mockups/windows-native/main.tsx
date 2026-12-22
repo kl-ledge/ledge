@@ -27,13 +27,15 @@ const SCENES: { id: string; fr: string; en: string; p: Record<string, string> }[
   { id: 'launch', fr: '5 · Lancer', en: '5 · Launch', p: { agents: 'codex-missing' } },
   { id: 'machines', fr: '6 · Machines', en: '6 · Machines', p: {} },
   { id: 'rigs', fr: '7 · OpenRig de l’EC2', en: '7 · The EC2’s OpenRig', p: {} },
-  { id: 'down', fr: '8 · Ledge arrêté', en: '8 · Ledge stopped', p: { daemon: 'down' } }
+  { id: 'down', fr: '8 · Ledge arrêté', en: '8 · Ledge stopped', p: { daemon: 'down' } },
+  { id: 'nowsl', fr: '9 · Mauvais installateur', en: '9 · Wrong installer', p: { daemon: 'noruntime' } },
+  { id: 'about', fr: '10 · À propos', en: '10 · About', p: { kind: 'no-wsl' } }
 ];
 
 const side = scene === 'home' || scene === 'session' || scene === 'rigs';
 put('desktop.lang', lang);
 put('ledge.ide.layout', JSON.stringify({ sideOpen: side, sideWidth: 264, sideView: scene === 'rigs' ? 'rigs' : 'projects', bottom: scene === 'session', bottomHeight: 230, right: false }));
-const tabs = scene === 'session' ? [{ kind: 'session', ref: 'local:rex' }] : scene === 'agents' || scene === 'machines' ? [{ kind: 'settings', ref: 'main' }] : [];
+const tabs = scene === 'session' ? [{ kind: 'session', ref: 'local:rex' }] : scene === 'agents' || scene === 'machines' || scene === 'about' ? [{ kind: 'settings', ref: 'main' }] : [];
 // The store keeps the workspace as a JSON string inside its JSON value, hence the two encodings.
 put('ledge.ide.workspace', JSON.stringify(JSON.stringify({ version: 1, windows: ['main'], groups: [{ id: 'g1', window: 'main', tabs, active: 0, link: null }], focus: 'g1', next: 2 })));
 if (scene === 'rigs') put('ledge.ide.rigsMachine', JSON.stringify('ec2'));
@@ -65,6 +67,7 @@ const clickWhen = (find: () => HTMLElement | undefined | null, then?: () => void
   const id = setInterval(() => { const el = find(); if (el) { clearInterval(id); el.click(); then?.(); } }, 100);
 };
 const byText = (sel: string, re: RegExp) => () => [...document.querySelectorAll<HTMLElement>(sel)].find(b => re.test(b.textContent ?? ''));
+if (scene === 'about') clickWhen(byText('.settings-nav button, nav button', /^(À propos|About)/));
 if (scene === 'machines') clickWhen(byText('.settings-nav button, nav button', /^(Machines)/));
 if (scene === 'session') clickWhen(() => document.querySelector<HTMLElement>('.ide-bottom button[aria-haspopup]'));
 if (scene === 'launch') clickWhen(byText('.ide-wl-row', /^(Nouvelle session|New session)/), () => clickWhen(byText('.launch-modal-agent', /^Codex/)));

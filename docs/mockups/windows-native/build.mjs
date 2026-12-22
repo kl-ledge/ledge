@@ -56,7 +56,9 @@ const SWAPS = {
     ["Vérifiez IdentityFile pour cet alias dans ~/.ssh/config de WSL.", "Vérifiez IdentityFile pour cet alias dans %USERPROFILE%\\\\.ssh\\\\config."],
     ["Connectez-vous une fois depuis WSL avec ssh et cet alias.", "Connectez-vous une fois depuis ce PC avec ssh et cet alias."],
     ["local: 'wsl', remote: (host: string)", "local: 'windows', remote: (host: string)"],
-    ["`${host ? `ssh ${host}` : 'wsl'}", "`${host ? `ssh ${host}` : 'windows'}"]
+    ["`${host ? `ssh ${host}` : 'wsl'}", "`${host ? `ssh ${host}` : 'windows'}"],
+    // The installer's kind (native_info `kind`), in Réglages › À propos: `kind=no-wsl` in the address.
+    ["versions: 'Versions', app: 'Ledge Desktop',", "versions: 'Versions', app: new URLSearchParams(location.search).get('kind') === 'no-wsl' ? 'Ledge Desktop · sans WSL' : 'Ledge Desktop',"]
   ],
   'i18n/en.ts': [
     ["noteLead: 'Ledge reaches your servers over SSH, from WSL. '", "noteLead: 'Ledge reaches your servers over SSH, from this PC. '"],
@@ -67,7 +69,8 @@ const SWAPS = {
     ["Check IdentityFile for this alias in ~/.ssh/config in WSL.", "Check IdentityFile for this alias in %USERPROFILE%\\\\.ssh\\\\config."],
     ["Connect once from WSL with ssh and this alias.", "Connect once from this PC with ssh and this alias."],
     ["local: 'wsl', remote: (host)", "local: 'windows', remote: (host)"],
-    ["`${host ? `ssh ${host}` : 'wsl'}", "`${host ? `ssh ${host}` : 'windows'}"]
+    ["`${host ? `ssh ${host}` : 'wsl'}", "`${host ? `ssh ${host}` : 'windows'}"],
+    ["versions: 'Versions', app: 'Ledge Desktop',", "versions: 'Versions', app: new URLSearchParams(location.search).get('kind') === 'no-wsl' ? 'Ledge Desktop · without WSL' : 'Ledge Desktop',"]
   ]
 };
 

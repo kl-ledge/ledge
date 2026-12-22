@@ -12,6 +12,11 @@ const FR = {
     log: 'Le détail est dans le journal :'
   },
   restarted: 'Ledge a redémarré sur ce PC. Tes sessions ont continué.',
+  noWsl: {
+    title: 'Ce PC n’a pas WSL',
+    body: 'Cette version de Ledge Desktop a besoin de WSL. Sans WSL, installe la version sans WSL : elle apporte Ledge, Node et Git.',
+    download: 'Télécharger la version sans WSL'
+  },
   agents: {
     title: 'Agents',
     hint: 'Claude Code et Codex sur ce PC, installés dans ton compte, sans droits administrateur.',
@@ -46,6 +51,11 @@ const EN: typeof FR = {
     log: 'The details are in the log:'
   },
   restarted: 'Ledge restarted on this PC. Your sessions kept running.',
+  noWsl: {
+    title: 'This PC has no WSL',
+    body: 'This version of Ledge Desktop needs WSL. Without WSL, install the version without WSL: it brings Ledge, Node and Git.',
+    download: 'Download the version without WSL'
+  },
   agents: {
     title: 'Agents',
     hint: 'Claude Code and Codex on this PC, installed in your account, without admin rights.',

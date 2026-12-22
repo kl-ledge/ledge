@@ -65,7 +65,7 @@ class FakeSocket {
     const isLocal = /127\.0\.0\.1:47831\/?$/.test(url);
     this.remote = /127\.0\.0\.1:47831\/ssh\/ec2-equipe$/.test(url);
     // `daemon=down` in the address: this PC's daemon never answers (the supervisor's states).
-    const down = q.get('daemon') === 'starting' || (q.get('daemon') === 'down' && dropped);
+    const down = q.get('daemon') === 'starting' || q.get('daemon') === 'noruntime' || (q.get('daemon') === 'down' && dropped);
     setTimeout(() => {
       if ((!isLocal && !this.remote) || (isLocal && down)) { this.readyState = 3; this.onclose?.(); return; }
       this.readyState = 1; this.onopen?.();
