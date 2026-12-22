@@ -18,10 +18,10 @@ function dayOf(iso: string, locale: string, today: string, yesterday: string, no
 /**
  * The archive (docs/mockups/ledge-openrig-board-archive.md §2): in place of the board's grid, the tasks that left « Livré », newest
  * first, by day of delivery. A row opens the card's drawer, as on the board. The delay is set in its head, for the whole machine; the
- * strip's search filters what is loaded. `notSaved`: the daemon refused or failed to keep the last choice. `delay` null: the machine's daemon cannot set it, so the control is not offered.
+ * strip's search filters what is loaded. `total` null: the first page is still being read (« Chargement… »). `notSaved`: the daemon refused or failed to keep the last choice. `delay` null: the machine's daemon cannot set it, so the control is not offered.
  */
 export function Archive({ cards, total, partial, query, titleOf, open, onOpen, delay, onDelay, notSaved, onBack, more, onMore }: {
-  cards: readonly BoardCard[]; total: number; partial: boolean; notSaved: boolean; query: string; titleOf(id: string | null): string; open: string | null; onOpen(id: string): void;
+  cards: readonly BoardCard[]; total: number | null; partial: boolean; notSaved: boolean; query: string; titleOf(id: string | null): string; open: string | null; onOpen(id: string): void;
   delay: number | null; onDelay(ms: number): void; onBack(): void; more: boolean; onMore(): void;
 }): JSX.Element {
   const { t, lang } = useI18n();
@@ -41,7 +41,7 @@ export function Archive({ cards, total, partial, query, titleOf, open, onOpen, d
       <div className="orb-arch-h">
         <button type="button" className="orb-chip" onClick={onBack}>{w.back}</button>
         <b>{w.title}</b>
-        <span className="orb-mut">{partial ? w.subPartial(total) : w.sub(total)}</span>
+        {total !== null && <span className="orb-mut">{partial ? w.subPartial(total) : w.sub(total)}</span>}
         <span className="orb-fill" />
         {chosen !== null && (
           <label className="orb-arch-delay">
@@ -54,7 +54,7 @@ export function Archive({ cards, total, partial, query, titleOf, open, onOpen, d
       </div>
       {notSaved && <p className="orb-err orb-arch-err" role="alert">{w.notSaved}</p>}
       <p className="orb-arch-hint">{w.afterHint}</p>
-      {cards.length === 0 ? <p className="orb-arch-empty" role="status">{query.trim() ? w.noMatch : w.empty}</p> : (
+      {cards.length === 0 ? <p className="orb-arch-empty" role="status">{total === null ? t.ide.openrigPage.missions.loading : query.trim() ? w.noMatch : w.empty}</p> : (
         <div className="orb-arch-list" role="list" aria-label={w.listLabel}>
           {days.map(d => (
             <section key={d.day} className="orb-arch-day">

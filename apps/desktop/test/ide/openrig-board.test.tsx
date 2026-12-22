@@ -378,9 +378,11 @@ describe('the archive (docs/mockups/ledge-openrig-board-archive.md)', () => {
     expect(f.last('openrig.card')!.id).toBe('a1');
   });
 
-  it('an empty archive says so', async () => {
+  it('an empty archive says so, but not before the daemon has answered', async () => {
     const { f } = mount(); f.board([WORKING], { archiveAfterMs: DAY });
     await userEvent.click(archiveButton());
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
+    expect(screen.queryByText(/sorties? de Livré/)).toBeNull();
     f.archived({ cards: [], total: 0 });
     expect(screen.getByRole('status')).toHaveTextContent('Rien aux archives pour l’instant.');
   });
@@ -405,10 +407,11 @@ describe('the archive (docs/mockups/ledge-openrig-board-archive.md)', () => {
     await act(async () => {});
     expect(select).toHaveValue('1d');
     expect(screen.queryByRole('alert')).toBeNull();
-    // Saved: the board comes back with the new delay, and the archive is read again.
+    // Saved: the choice stays while the daemon reads the board again, then the board comes back with it and the archive is read again.
     await userEvent.selectOptions(select, '12h');
     f.emit({ type: 'openrig.archiveAfterSet', requestId: f.last('openrig.archiveAfter')!.requestId, machineId: 'local', ok: true, archiveAfterMs: DAY / 2 } as ServerMessage);
     await act(async () => {});
+    expect(select).toHaveValue('12h');
     f.board([WORKING], { archiveAfterMs: DAY / 2, requestId: undefined as never });
     expect(select).toHaveValue('12h');
     expect(f.of('openrig.archive')).toHaveLength(2);

@@ -53,10 +53,16 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
   const after = read?.archiveAfterMs;
   const { reload } = archive;
   useEffect(() => { if (archiving) reload(); }, [after]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A saved delay stays shown until the board the daemon pushes after it carries it.
+  useEffect(() => { if (choosing !== null && after === choosing) setChoosing(null); }, [after, choosing]);
   const chooseDelay = (ms: number) => {
     setChoosing(ms);
     setNotSaved(false);
-    void setArchiveAfter(client, machine, ms).then(r => { if (!r.ok && (r.error === 'invalid' || r.error === 'not_saved')) setNotSaved(true); }).finally(() => setChoosing(null));
+    void setArchiveAfter(client, machine, ms).then(r => {
+      if (r.ok) return;
+      setChoosing(null);
+      if (r.error === 'invalid' || r.error === 'not_saved') setNotSaved(true);
+    }, () => setChoosing(null));
   };
   const toggleArchive = (on: boolean) => { setArchiving(on); setOpen(null); setNotSaved(false); };
   const archived = useMemo(() => {
@@ -125,7 +131,7 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
       <div className="orb-board">
         {archiving && (archive.error
           ? <p className="ide-orp-note flat" role="status">{archive.error === 'offline' ? t.openrig.offline : archive.error === 'outdated' ? t.openrig.outdated : m.errors.unreachable}</p>
-          : <Archive cards={archived} total={archive.total ?? archive.cards.length} partial={archive.partial} notSaved={notSaved} query={query} titleOf={titleOf} open={open} onOpen={setOpen}
+          : <Archive cards={archived} total={archive.loading && archive.cards.length === 0 ? null : archive.total ?? archive.cards.length} partial={archive.partial} notSaved={notSaved} query={query} titleOf={titleOf} open={open} onOpen={setOpen}
               delay={after === undefined ? null : choosing ?? after} onDelay={chooseDelay} onBack={() => toggleArchive(false)} more={archive.hasMore} onMore={archive.more} />)}
         <div className={`orb-grid${hide ? ' no-delivered' : ''}`} hidden={archiving} role="grid" aria-label={t.ide.openrigPage.sections.missions}>
           <div role="row" className="orb-heads">
