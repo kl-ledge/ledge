@@ -68,3 +68,8 @@ perdue.
 Captures : `ledge-remote-projects-ssh-offline-editor-{dark,light}-{fr,en}.png`. Le vrai Desktop de main avec la fenêtre
 ouverte ; la ligne est ajoutée dans la page (`remote-projects-ssh-texts/offline-editor.spec.ts`). Le pied est montré tel
 que l'app le dispose dans une fenêtre étroite, comme la capture de dev-front (c8) : seule la ligne est la proposition.
+
+**Mise en page du pied (précision du 2026-12-22, question de dev-front) :** quand une ligne d'erreur s'affiche dans le pied
+de la fenêtre d'un projet, l'aperçu (pastille, nom, dépôts) passe sur sa propre rangée, comme sur les captures, à toute
+largeur. Sans ligne, le pied ne change pas. Cela vaut pour tous les refus de cette fenêtre : aujourd'hui, à 1280 px, la
+ligne écrase l'aperçu (« 2 », « : »).
