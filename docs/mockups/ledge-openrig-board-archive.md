@@ -81,7 +81,7 @@ rend ce délai réglable et permet de les retrouver.
 | Sous-titre, lecture partielle (compléments du 2026-12-22, questions de dev-front) | au moins N tâche(s) sortie(s) de Livré | at least N task(s) out of Delivered |
 | Délai refusé ou non enregistré | Délai non enregistré. | Delay not saved. |
 
-Compléments du 2026-12-22 (questions de dev-front, sans nouvelle capture) :
+Compléments du 2026-12-22 (questions de dev-front, sans nouvelle capture), **validés par Guillaume le 2026-12-22** (« ok », transmis par pilot-lead) :
 - Le daemon lit au plus 1 000 lignes finies pour les archives. Au-delà, le total n'est qu'un minimum : le sous-titre dit « au moins
   N tâches sorties de Livré ». « Plus anciennes » reste proposé tant que le daemon en a d'autres.
 - Si le daemon refuse ou n'enregistre pas le délai (`invalid`, `not_saved`), la liste revient à la valeur de la machine et
