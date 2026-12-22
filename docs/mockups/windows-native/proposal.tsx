@@ -39,6 +39,9 @@ export function NativeNotice(): JSX.Element | null {
 
 type Agent = { version: string; path: string } | null;
 const AGENTS = (window as unknown as { __mockAgents: Record<'claude' | 'codex', Agent> }).__mockAgents;
+/** Codex is on PATH only as npm's shim (`agents.status` `shim: 'npm'`). */
+const NPM = (window as unknown as { __mockNpm: boolean }).__mockNpm;
+const npmOnly = (id: string) => NPM && id === 'codex';
 const NAMES = { claude: 'Claude Code', codex: 'Codex' } as const;
 const MANUAL = {
   claude: '& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) stable',
@@ -54,13 +57,13 @@ export function AgentsCard(): JSX.Element {
     // The address's install state applies to the first missing agent.
     const target = !a && (id === 'codex' || !AGENTS.codex) ? install : null;
     const done = target === 'done';
-    const hint = done ? words.agents.installed(NAMES[id]) : undefined;
+    const hint = done ? words.agents.installed(NAMES[id]) : !a && npmOnly(id) && target !== 'failed' ? words.agents.npm(NAMES[id]) : undefined;
     return (
       <Row key={id} label={NAMES[id]} hint={hint} stack={target === 'failed'}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span aria-hidden="true" className="set-tool-logo"><ProviderLogo provider={id === 'claude' ? 'anthropic' : 'openai'} size={16} /></span>
           {a || done ? <span className="set-tag ok"><Icon d={ICONS.check.d} size={12} />{words.agents.found(a?.version ?? '0.166.0')}</span>
-            : <span className="set-tag">{words.agents.notInstalled}</span>}
+            : <span className="set-tag">{npmOnly(id) ? words.agents.npmTag : words.agents.notInstalled}</span>}
           {!a && !done && (target === 'running'
             ? <Button size="sm" variant="primary" disabled><span className="ledge-spin" style={{ display: 'inline-flex' }}><Icon d={ICONS.refresh.d} size={14} /></span>{words.agents.installing}</Button>
             : <Button size="sm" variant="primary">{target === 'failed' ? words.agents.retry : words.agents.install}</Button>)}
@@ -88,5 +91,5 @@ export const missingAgent = (tool: string, machine: string | null | undefined): 
   (machine === 'local' || !machine) && (tool === 'claude' || tool === 'codex') && !AGENTS[tool] ? NAMES[tool] : null;
 
 export function MissingAgent({ name, onGo }: { name: string; onGo(): void }): JSX.Element {
-  return <p className="launch-modal-alert" role="alert">{words.launch.missing(name)} <button type="button" className="link" onClick={onGo} style={{ textDecoration: 'underline' }}>{words.launch.goInstall}</button></p>;
+  return <p className="launch-modal-alert" role="alert">{name === NAMES.codex && NPM ? words.launch.npm(name) : words.launch.missing(name)} <button type="button" className="link" onClick={onGo} style={{ textDecoration: 'underline' }}>{words.launch.goInstall}</button></p>;
 }

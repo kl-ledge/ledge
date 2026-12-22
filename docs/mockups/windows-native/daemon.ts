@@ -33,6 +33,8 @@ const threads: Record<string, ThreadItem[]> = {
 
 const agents = q.get('agents') ?? 'both';
 /** What `agents.status` would answer (lot 4's Agents card). */
+/** `agents=codex-npm`: Codex only as npm's `codex.cmd` shim, which the daemon never runs (no shell): `agents.status` says so (`shim: 'npm'`). */
+(window as unknown as { __mockNpm: boolean }).__mockNpm = agents === 'codex-npm';
 (window as unknown as { __mockAgents: unknown }).__mockAgents = {
   claude: agents === 'none' ? null : { version: '2.4.1', path: `${HOME}\\.local\\bin\\claude.exe` },
   codex: agents === 'both' ? { version: '0.166.0', path: `${HOME}\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe` } : null

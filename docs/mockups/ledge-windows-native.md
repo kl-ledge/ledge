@@ -75,6 +75,21 @@ Only on this PC in native mode. One row per agent, with its logo:
 Card hint: « Claude Code et Codex sur ce PC, installés dans ton compte, sans droits administrateur. » / « Claude Code and Codex on
 this PC, installed in your account, without admin rights. »
 
+### 4 bis. An agent installed with npm (complement, for Guillaume's approval)
+
+Asked by dev-front (row `d8515379`, 2026-12-22) after the approval: someone installed Codex (or Claude Code) with npm. Windows then
+has only a `codex.cmd` shim, which Ledge never runs (no shell), so today's card would read « Non installé » while `codex` works in
+their PowerShell. `agents.status` says so with an optional field (`shim: 'npm'`, protocol first, dev-back).
+
+- Card: the tag reads « Version npm » / « npm version » (grey) instead of « Non installé »; the row's hint: « Ledge ne peut pas
+  lancer le Codex installé avec npm. « Installer » ajoute la version officielle, sans toucher à celle de npm. » / « Ledge cannot
+  launch the Codex installed with npm. « Install » adds the official version, leaving npm's in place. » « Installer » as before.
+- Launch form: « Ledge ne peut pas lancer le Codex installé avec npm. **L'installer** » / « Ledge cannot launch the Codex installed
+  with npm. **Install it** »; « Lancer » disabled, as for a missing agent.
+- After « Installer », the row reads as any installed agent (the official one is found first).
+
+Captures: `ledge-windows-native-agents-npm-*`, `ledge-windows-native-lancer-npm-*`; page: `?scene=agents&agents=codex-npm`.
+
 ## 5. Launching (scene 5)
 
 On this PC the form offers Claude Code and Codex only. On the EC2 it offers every agent, as today. When the chosen agent is missing

@@ -22,11 +22,14 @@ const FR = {
     installed: (n: string) => `${n} est installé. Au premier lancement, connecte-toi dans le terminal de la session.`,
     failed: (n: string, code: number) => `L’installation de ${n} a échoué (code ${code}).`,
     manual: 'Pour l’installer toi-même, lance dans PowerShell :',
-    retry: 'Réessayer'
+    retry: 'Réessayer',
+    npmTag: 'Version npm',
+    npm: (n: string) => `Ledge ne peut pas lancer le ${n} installé avec npm. « Installer » ajoute la version officielle, sans toucher à celle de npm.`
   },
   launch: {
     missing: (n: string) => `${n} n’est pas installé sur ce PC.`,
-    goInstall: 'L’installer'
+    goInstall: 'L’installer',
+    npm: (n: string) => `Ledge ne peut pas lancer le ${n} installé avec npm.`
   },
   machine: 'Ce PC'
 };
@@ -53,11 +56,14 @@ const EN: typeof FR = {
     installed: (n: string) => `${n} is installed. On first launch, sign in from the session’s terminal.`,
     failed: (n: string, code: number) => `Installing ${n} failed (code ${code}).`,
     manual: 'To install it yourself, run in PowerShell:',
-    retry: 'Try again'
+    retry: 'Try again',
+    npmTag: 'npm version',
+    npm: (n: string) => `Ledge cannot launch the ${n} installed with npm. « Install » adds the official version, leaving npm’s in place.`
   },
   launch: {
     missing: (n: string) => `${n} is not installed on this PC.`,
-    goInstall: 'Install it'
+    goInstall: 'Install it',
+    npm: (n: string) => `Ledge cannot launch the ${n} installed with npm.`
   },
   machine: 'This PC'
 };

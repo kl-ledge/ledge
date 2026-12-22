@@ -41,12 +41,14 @@ const SCENES = [
   ['agents-installe', 'scene=agents&agents=codex-missing&install=done', { wait: '.set-card', clip: '.set-card' }],
   ['agents-echec', 'scene=agents&agents=codex-missing&install=failed', { wait: '.set-card', clip: '.set-card' }],
   ['lancer', 'scene=launch&agents=codex-missing', { wait: '.launch-modal' }],
+  ['agents-npm', 'scene=agents&agents=codex-npm', { wait: '.set-card', clip: '.set-card' }],
+  ['lancer-npm', 'scene=launch&agents=codex-npm', { wait: '.launch-modal', clip: '.launch-modal' }],
   ['machines', 'scene=machines', { wait: '.set-card' }],
   ['openrig-ec2', 'scene=rigs', {}],
   ['ledge-arrete', 'scene=down&daemon=down', { wait: '.set-well' }]
 ];
 for (const theme of ['dark', 'light']) for (const [name, query, o] of SCENES) await shot(`${name}-${theme}`, `theme=${theme}&${query}`, o);
-for (const [name, query, o] of SCENES.filter(([n]) => ['accueil', 'agents', 'lancer', 'ledge-arrete'].includes(n))) await shot(`${name}-dark-en`, `theme=dark&lang=en&${query}`, o);
+for (const [name, query, o] of SCENES.filter(([n]) => ['accueil', 'agents', 'lancer', 'ledge-arrete', 'agents-npm'].includes(n))) await shot(`${name}-dark-en`, `theme=dark&lang=en&${query}`, o);
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('ok');
