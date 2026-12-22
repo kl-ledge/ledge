@@ -44,12 +44,18 @@ async function boot(page: Page, extra: Partial<Parameters<typeof fakeDaemon>[2]>
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible();
 }
-async function open(page: Page, name: string, view: 'Projects' | 'OpenRig rigs' = 'Projects'): Promise<void> {
-  // The explorer shows the projects' sessions or the rigs' seats (activity bar).
-  const button = page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: view, exact: true });
-  if (!(await button.getAttribute('class'))?.includes('on')) await button.click();
-  // A double click: a kept tab, so the sessions opened next sit beside it (a single click opens a preview the next one replaces).
-  await page.locator('.ide-explorer').getByRole('button', { name: new RegExp(`^${name}`) }).first().dblclick();
+async function open(page: Page, name: string, via: 'Projects' | 'palette' = 'Projects'): Promise<void> {
+  if (via === 'palette') {
+    // A rig seat is not in the projects' explorer, and the sidebar's OpenRig menu lists no seats (#194): the palette opens it.
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox', { name: 'Palette' }).fill(name);
+    await page.getByRole('dialog', { name: 'Palette' }).getByRole('option', { name: new RegExp(`^${name}\\b`) }).first().click();
+  } else {
+    const button = page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name: via, exact: true });
+    if (!(await button.getAttribute('class'))?.includes('on')) await button.click();
+    // A double click: a kept tab, so the sessions opened next sit beside it (a single click opens a preview the next one replaces).
+    await page.locator('.ide-explorer').getByRole('button', { name: new RegExp(`^${name}`) }).first().dblclick();
+  }
   await expect(tabOf(page, name)).toHaveClass(/dv-active-tab/);
   // The session page's chunk loads on the first visit: under load it can take a while.
   await expect(pane(page, name).locator('.session-page')).toBeVisible({ timeout: 20_000 });
@@ -71,13 +77,13 @@ async function tabMenu(page: Page, name: string, item: string): Promise<void> {
 }
 
 test('a session tab shows its logo, dot and name; approval is underlined red; a seat carries its rig', async ({ page }) => {
-  // The Rigs view lists the rig from OpenRig: ledge-dev, with Ivo's seat.
+  // OpenRig runs ledge-dev, with Ivo's seat.
   await boot(page, { openrig: { installed: true, version: '0.6.14', daemon: { state: 'running', pid: 1, port: 7433 }, kernel: { state: 'ready' }, at: new Date().toISOString(),
     rigs: [{ id: '1', name: 'ledge-dev', status: 'running', lifecycleState: 'running', seats: 1, running: 1, attention: 0, uptime: '1h', snapshot: null,
       nodes: [{ logicalId: 'dev.agent', session: 'dev-agent@ledge-dev', runtime: 'claude-code', model: null, sessionStatus: 'running', lifecycleState: 'running', activity: 'running', stopped: false, work: 1 }] }] } });
   await open(page, 'Otto');
   await open(page, 'Nova');
-  await open(page, 'Ivo', 'OpenRig rigs');
+  await open(page, 'Ivo', 'palette');
   for (const name of ['Otto', 'Nova', 'Ivo']) {
     const t = tabOf(page, name);
     await expect(t.locator('.tab-logo svg')).toBeVisible();
@@ -222,13 +228,17 @@ test('no heading row nor agent footer on Terminal; the bar\'s terminal chip, sub
   const p = pane(page, 'Nova'), b = bar(page, 'Nova');
   await expect(p.locator('.pane-heading')).toHaveCount(0);
   const kids = b.locator('.ide-bar-kids'), browser = b.locator('.ide-bar-browser'), relief = b.locator('.ide-bar-relief'), tm = b.locator('.ide-bar-chip.tm');
-  await expect(kids).toHaveText(/2 subagents/);
+  // On the thread, the live subagents are docked above the reply field (#178), not counted in the bar.
+  await expect(p.locator('.sa-dock')).toBeVisible();
+  await expect(kids).toHaveCount(0);
   await expect(browser.locator('.live-dot')).toBeVisible();
   await expect(relief).toContainText('relief failed');
   await expect(tm).toHaveCount(0);
   await thread(page, 'Nova').focus();
   await page.keyboard.press('Control+Backquote');
   await expect(p.locator('.agent-view')).toBeVisible();
+  // On the agent's screen there is no dock: the bar counts them.
+  await expect(kids).toHaveText(/2 subagents/);
   await expect(p.locator('.pane-heading')).toHaveCount(0);
   await expect(p.locator('.terminal-footer')).toHaveCount(0);
   await expect(tm).toHaveText('wsl');

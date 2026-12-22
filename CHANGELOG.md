@@ -4,6 +4,51 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.83.1 - 2026-12-22
+
+### À lire avant de mettre à jour depuis la 0.82.2 ou avant
+
+- **Si tu as démarré OpenRig depuis Ledge, cette mise à jour arrête son daemon une dernière fois.** Il tournait dans le service de Ledge, et c'est la version déjà installée qui fait la mise à jour. Tes agents restent ouverts dans leurs terminaux, mais les équipes ne reçoivent plus ni messages ni tâches tant qu'OpenRig est arrêté.
+- **Pour le relancer, démarre OpenRig depuis Ledge** (le bouton de démarrage d'OpenRig), ou lance `systemctl --user start openrig-daemon.service`. Il tourne alors dans son propre service, et les mises à jour suivantes ne l'arrêtent plus. Pour choisir le moment de la coupure, arrête OpenRig avant la mise à jour et redémarre-le depuis Ledge juste après.
+
+### Corrections
+
+- **Démarrer OpenRig depuis Ledge ne bute plus sur un daemon déjà lancé.** C'est le cas juste après la mise à jour qui l'installe dans son propre service : Ledge le laisse tourner au lieu d'échouer.
+- **Une seule restauration des équipes au démarrage**, au lieu de deux lancées en même temps.
+- **Le daemon OpenRig garde ton proxy.** Seules les adresses locales passent sans lui.
+
+## 0.83.0 - 2026-12-22
+
+### Nouveautés
+
+- **« Nouvelle demande » sans connaître OpenRig.** Décris ce que tu veux en citant le projet : plus de projet ni de branche à choisir. « Mission » propose par défaut « Ledge choisit : une mission existante ou une nouvelle ». « Confier à » envoie la demande à Ledge, à l'équipe de la mission ou à un agent démarré que tu choisis dans une liste. « Résultat attendu » remplace « Fini quand ».
+- **Un seul menu OpenRig, dans la barre latérale.** L'état du daemon, ses boutons, les sections avec leurs compteurs et « Lancer un rig… » sont dans la barre latérale ; un clic ouvre la fenêtre OpenRig à la bonne section, qui garde toute sa largeur. La section Machines montre les demandes en attente de chaque machine.
+- **OpenRig › Missions garde le tableau court : les tâches livrées partent aux archives.** Cette nouveauté est arrivée dans la 0.82.2 sans y être annoncée ; la voici.
+- **« Masquer les livrées » retire toute la colonne Livré**, et les autres colonnes prennent sa place. Une mission dont toutes les tâches sont livrées ou annulées disparaît du tableau au lieu de laisser une bande vide. Ce choix est gardé pour chaque machine.
+- **Après un jour par défaut, une tâche livrée quitte la colonne Livré.** Le bouton « Archives », dans la barre du tableau, les range par jour (« Hier », « Dimanche 20 décembre »…), 50 à la fois avec « Plus anciennes ». Une ligne ouvre le tiroir de la carte, avec « Commenter » et « Relancer ».
+- **Le délai se règle en tête des archives** : 12 heures, 1 jour, 3 jours ou 1 semaine. Rien n'est effacé dans OpenRig, et une tâche archivée ne compte plus nulle part.
+
+### Améliorations
+
+- Le travail en arrière-plan des agents reste visible : un compteur sur la carte du rig dans OpenRig › Rigs, et un cercle bleu sur l'agent dans l'onglet du rig.
+- L'agent qui reçoit une demande sait si la mission reste à choisir, et ne voit plus de lignes « Projet » ou « Branche » vides.
+
+## 0.82.3 - 2026-12-22
+
+### Corrections
+
+- **Ledge Desktop ne plante plus en boucle quand la dictée est activée.** Le moteur de dictée de la 0.82 était compilé pour des processeurs avec AVX-512 : sur les autres, Ledge se fermait quelques secondes après chaque démarrage. Il fonctionne maintenant sur tout processeur avec AVX2. Si Ledge se ferme avant de se mettre à jour, installe cette version à la main.
+- **Sur un processeur trop ancien pour la dictée, Ledge ne lance plus le moteur.** La dictée est indisponible, le reste marche, et `%LOCALAPPDATA%\Ledge\voice.log` dit ce qui manque au processeur.
+- **Le daemon d'OpenRig ne s'arrête plus avec Ledge.** Il a son propre service : une mise à jour ou un redémarrage de Ledge ne coupe plus tes équipes, et elles reviennent après un redémarrage de WSL.
+
+## 0.82.2 - 2026-12-22
+
+### Corrections
+
+- **La dictée ouvre ton micro au lieu de dire « Aucun micro trouvé ».** Un micro présent mais qui refusait le format attendu (un casque, par exemple) n'était pas ouvert : Ledge essaie maintenant tous les formats qu'il propose. Si le micro choisi a disparu, Ledge prend celui par défaut.
+- **Réglages › Dictée suit le micro que tu choisis.** Changer de micro relance le test et la jauge ; un message d'erreur ne reste plus affiché pour un micro qui marche. « Aucun micro trouvé » ne s'affiche plus que s'il n'y en a vraiment aucun.
+- **Quand un micro ne s'ouvre pas, la raison est notée** dans `%LOCALAPPDATA%\Ledge\voice.log`, avec la liste de tes micros.
+
 ## 0.82.1 - 2026-12-22
 
 ### Corrections
