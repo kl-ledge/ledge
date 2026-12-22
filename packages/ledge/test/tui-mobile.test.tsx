@@ -433,7 +433,8 @@ describe('Accès mobile › the devices box', () => {
     await tui.press('x');
     await until(() => tui!.frame().includes('y / n'));
     fits();
-  });
+    // Its Escape wait alone may take 10 s on a loaded Windows runner (above): the test gets more than vitest's 5 s.
+  }, 20_000);
 });
 
 describe('Accès mobile › where the cursor opens', () => {
