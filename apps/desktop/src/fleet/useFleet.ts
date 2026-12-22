@@ -3,6 +3,7 @@ import { attachClient, createDaemonClient, createFleetClient, daemonStore, loadM
 import type { Session } from '@ledge/protocol';
 import { daemonTokenSource } from '../tauri/bridge';
 import { isNative, localUrl } from '../native/state';
+import { machineLabel } from '../native/machine';
 import { useI18n } from '../i18n/lang';
 
 const LOCAL_URL = LOCAL_MACHINE.url!;
@@ -59,7 +60,7 @@ export function useFleet(client: DaemonClient = defaultClient()): FleetView {
   const listed = useMachines(client);
   // On Windows without WSL the daemon's untouched default name « Local » reads as « Ce PC » (docs/mockups/ledge-windows-native.md).
   const { t } = useI18n();
-  const machines = useMemo(() => (isNative() ? listed.map(m => (m.id === 'local' && m.label === 'Local' ? { ...m, label: t.native.machine } : m)) : listed), [listed, t]);
+  const machines = useMemo(() => (isNative() ? listed.map(m => { const label = machineLabel(m.id, m.label, t.native.machine); return label === m.label ? m : { ...m, label }; }) : listed), [listed, t]);
   // Only a settled failure counts: the first machine starts as 'connecting', which must not flash the notice at boot.
   const localDown = machines[0]?.status === 'unreachable';
   return { sessions: daemon.sessions, archived: daemon.archived, machines, status: daemon.status, fleet: client.fleet!, client, localDown, lastError: daemon.lastError, errors: daemon.errors, lastLaunched: daemon.lastLaunched };

@@ -9,6 +9,8 @@ import { missingOnThisPc, npmOnly, toolsFor, useLocalAgents, type LocalAgents } 
 import { NativeNotice, useNativeDaemon } from '../src/native/NativeNotice';
 import { MESSAGES, onWindows } from '../src/i18n/messages';
 import { daemonOffer } from '../src/update/daemon';
+import { machineLabel } from '../src/native/machine';
+import { documentsOpenFor } from '../src/native/documents';
 import { useEffect } from 'react';
 
 // Windows without WSL (docs/mockups/ledge-windows-native.md, approved 2026-12-22): Desktop's native mode.
@@ -210,5 +212,22 @@ describe('the wording on Windows without WSL (mockup §6)', () => {
     setNativeInfo({ mode: 'native', port: 47831 });
     expect(MESSAGES.fr.settings.machines.localKind).toBe('Local · Windows');
     expect(MESSAGES.en.session.terminal.local).toBe('windows');
+  });
+});
+
+describe('this PC\'s name and documents (review of lot 3)', () => {
+  it('the untouched « Local » reads « Ce PC » in native mode only; a given name stays', () => {
+    expect(machineLabel('local', 'Local', 'Ce PC')).toBe('Local');
+    setNativeInfo({ mode: 'native', port: 47831 });
+    expect(machineLabel('local', 'Local', 'Ce PC')).toBe('Ce PC');
+    expect(machineLabel('local', 'Atelier', 'Ce PC')).toBe('Atelier');
+    expect(machineLabel('ec2', 'Local', 'Ce PC')).toBe('Local');
+  });
+  it('documents open everywhere but on this PC in native mode (mockup §7)', () => {
+    expect(documentsOpenFor(undefined)).toBe(true);
+    setNativeInfo({ mode: 'native', port: 47831 });
+    expect(documentsOpenFor(undefined)).toBe(false);
+    expect(documentsOpenFor('local')).toBe(false);
+    expect(documentsOpenFor('ec2')).toBe(true);
   });
 });

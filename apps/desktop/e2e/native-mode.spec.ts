@@ -2,7 +2,7 @@
 // as the mockup draws them. Outside Tauri the bridge reads the e2e stand-ins (`__ledgeNative`, `__ledgeNativeDaemon`). Captures,
 // zoomed, light and dark, go to e2e/.results/windows-native-*.png.
 import type { Page } from '@playwright/test';
-import type { AgentStatus, DaemonInfo, InstallableTool, Projects } from '@ledge/protocol';
+import type { AgentStatus, DaemonInfo, InstallableTool, Projects, ThreadItem } from '@ledge/protocol';
 import { test, expect } from './fixtures';
 import { fakeDaemon, session } from './daemon';
 
@@ -25,6 +25,12 @@ const sessions = [
 ];
 const MISSING: AgentStatus[] = [{ tool: 'claude', found: true, version: '2.1.318' }, { tool: 'codex', found: false }];
 
+/** Rex said where its plan is: a document card and a link in WSL mode, plain text here (mockup §7). */
+const rexThread = [
+  { kind: 'prompt', id: 'p1', at: '2026-12-22T09:00:00.000Z', turn: 1, text: 'Écris le plan' },
+  { kind: 'message', id: 'm1', at: '2026-12-22T09:01:00.000Z', turn: 1, text: 'Le plan est dans [docs/plan.md](docs/plan.md).' }
+] as ThreadItem[];
+
 type Daemon = { state: unknown };
 async function boot(page: Page, o: { theme: 'dark' | 'light'; lang?: 'fr' | 'en'; daemon?: Daemon['state']; agents?: AgentStatus[]; install?: (t: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } }) {
   await page.addInitScript(([lang, theme, state]) => {
@@ -34,7 +40,7 @@ async function boot(page: Page, o: { theme: 'dark' | 'light'; lang?: 'fr' | 'en'
     w.__ledgeNativeDaemon = state;
     w.__ledgeShells = { wsl: null, powershell: true, cmd: true, gitBash: false };
   }, [o.lang ?? 'fr', o.theme, o.daemon ?? { state: 'running' }] as const);
-  const d = await fakeDaemon(page, sessions, { daemon: WIN, projects, agents: { status: o.agents ?? MISSING, ...(o.install ? { install: o.install } : {}) } });
+  const d = await fakeDaemon(page, sessions, { daemon: WIN, projects, threads: { a1: rexThread }, agents: { status: o.agents ?? MISSING, ...(o.install ? { install: o.install } : {}) } });
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible({ timeout: 20_000 });
   return d;
@@ -140,8 +146,21 @@ for (const theme of ['dark', 'light'] as const) {
     await settingsGeneral(page);
     await page.locator('.settings-nav').getByRole('button', { name: 'Machines', exact: true }).click();
     await expect(page.getByText('Local · Windows')).toBeVisible();
+    // This PC's machine, untouched « Local », reads « Ce PC » as in the mockup's scene 6.
+    await expect(page.locator('.machine-entry').first().locator('strong').first()).toHaveText('Ce PC');
     await expect(page.locator('.settings-page, main').first()).not.toContainText(/WSL/);
     await shot(page, `machines-${theme}`);
+  });
+
+  test(`a session of this PC: no document card, its path is text, no browser pill (mockup §7); ${theme}`, async ({ page }) => {
+    await boot(page, { theme });
+    await page.locator('.ide-explorer').getByRole('button', { name: /^Rex/ }).first().dblclick();
+    const say = page.locator('.cw-say').filter({ hasText: 'Le plan est dans' });
+    await expect(say).toBeVisible();
+    await expect(say.locator('.document-card')).toHaveCount(0);
+    await expect(say.locator('a')).toHaveCount(0);
+    await expect(page.locator('.ide-bar-browser')).toHaveCount(0);
+    await shot(page, `session-${theme}`);
   });
 
   test(`Ledge stopped: the countdown, the log, « Relancer maintenant », then « Ledge a redémarré » (scene 8); ${theme}`, async ({ page }) => {
