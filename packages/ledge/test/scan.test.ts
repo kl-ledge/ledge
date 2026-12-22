@@ -5,6 +5,7 @@ import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SCAN_DEPTH, SCAN_DIRS, SCAN_MS, SCAN_REPOS, SKIP, extraRoots, scanRepos } from '../src/daemon/scan.js';
+import { needsSymlinks } from './platform.js';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'ledge-scan-'));
 const git = (...args: string[]) => execFileSync('git', args, { stdio: 'ignore' });
@@ -123,7 +124,7 @@ describe('scanRepos', () => {
     expect(out.truncated).toBe(true);
   }, 2000);
 
-  it('never follows a symbolic link', async () => {
+  needsSymlinks('never follows a symbolic link', async () => {
     const home = tmp(); const away = tmp();
     repo(join(away, 'r'));
     symlinkSync(away, join(home, 'link'));

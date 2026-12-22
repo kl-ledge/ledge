@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import type { DaemonInfo, ServerMessage } from '@ledge/protocol';
 import { checkCommand, createDaemonUpdater, npmCommand, npmEnv, lastLines, realUpdaterDeps, setupCommand, redactNetwork, errorLine, installedRoot, rootOf, SETUP_COMMAND, shellWord, type UpdaterDeps } from '../src/update/run-update.js';
+import { linuxOnly } from './platform.js';
 
 const NPM_INFO: DaemonInfo = { version: '0.2.2', install: 'npm', systemd: true };
 function deps(over: Partial<UpdaterDeps> = {}): UpdaterDeps & { calls: string[] } {
@@ -57,7 +58,7 @@ function shellHarness() {
 const collect = () => { const sent: ServerMessage[] = []; return { sent, send: (m: ServerMessage) => { sent.push(m); } }; };
 
 describe('npmCommand', () => {
-  it('uses the npm next to the running node, not the one on PATH', () => {
+  linuxOnly('linux-flow')('uses the npm next to the running node, not the one on PATH', () => {
     expect(npmCommand('/home/u/.local/share/nvm/v26.7.0/bin/node', '0.3.0')).toEqual({ file: '/home/u/.local/share/nvm/v26.7.0/bin/npm', args: ['i', '-g', '@paradow/ledge@0.3.0'] });
   });
 });
@@ -412,7 +413,7 @@ describe('createDaemonUpdater', () => {
     expect(sent).toEqual([{ type: 'update.failed', version: '0.3.0', reason: 'git-install', command: 'cd /c && git pull' }]);
     expect(d.calls).toEqual([]);
   });
-  it('refuses without systemd and gives the npm command', async () => {
+  linuxOnly('linux-flow')('refuses without systemd and gives the npm command', async () => {
     const d = deps({ info: () => ({ ...NPM_INFO, systemd: false }) }); const { sent, send } = collect();
     await createDaemonUpdater(d).update('0.3.0', send);
     expect(sent[0]).toMatchObject({ reason: 'no-systemd', command: 'PATH=/home/u/.local/share/nvm/v26.7.0/bin:"$PATH" /home/u/.local/share/nvm/v26.7.0/bin/npm i -g @paradow/ledge@0.3.0' });

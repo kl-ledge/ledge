@@ -4,6 +4,7 @@ import { CAPTURE_RAW_MAX } from '@ledge/protocol';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { imageSourceOf, toolImages } from '../src/cli/toolImages.js';
+import { needsSymlinks } from './platform.js';
 
 const claude = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } };
 const mcp = { type: 'image', data: 'BBBB', mimeType: 'image/jpeg' };
@@ -40,7 +41,7 @@ describe('toolImages', () => {
       const { home, file } = setup();
       expect(toolImages([claude, text(file)], home).images).toEqual([{ mime: 'image/png', data: 'AAAA' }]);
     });
-    it('refuses a path outside <home>/.claude/projects, a symlink out of it, a missing or non-image file', () => {
+    needsSymlinks('refuses a path outside <home>/.claude/projects, a symlink out of it, a missing or non-image file', () => {
       const { home, file } = setup();
       const outside = join(home, 'secret.png'); writeFileSync(outside, png);
       const link = join(home, '.claude', 'projects', 'link.png'); symlinkSync(outside, link);

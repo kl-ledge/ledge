@@ -24,6 +24,7 @@ import { writeMachines } from '../src/daemon/machines.js';
 import { writeProjects } from '../src/daemon/projects.js';
 import { createMobileService } from '../src/mobile/service.js';
 import { mailId } from '../src/daemon/crossSession.js';
+import { linuxOnly } from './platform.js';
 
 const T0 = '2026-10-09T18:00:00.000Z';
 const fx = (n: string) => readFileSync(new URL(`./fixtures/panes/${n}.txt`, import.meta.url), 'utf8');
@@ -217,7 +218,7 @@ describe('server: origin check', () => {
 });
 
 describe('server', () => {
-  it('returns document content and errors only to the requesting socket without touching tmux', async () => {
+  linuxOnly('hidden-in-native')('returns document content and errors only to the requesting socket without touching tmux', async () => {
     const file = join(mkdtempSync(join(tmpdir(), 'ledge-doc-')), 'plan.md');
     writeFileSync(file, '# Plan\n');
     const first = await connect({ port: srv.port }); await first.next('snapshot');
@@ -1076,7 +1077,7 @@ describe('server', () => {
 
   describe('session.message', () => {
     const line = 'Salut';
-    it('task.cmd gives a task and the owner gets its pointer typed', async () => {
+    linuxOnly('hidden-in-native')('task.cmd gives a task and the owner gets its pointer typed', async () => {
       tmux = fakeTmux({ 'ledge-b': [fx('codex-idle-after-turn')] }); await srv.close();
       srv = await startServer({ store, tmux, port: 0 });
       store.upsert(mk('a')); store.upsert(mk('b', { name: 'Pim', tool: 'codex', state: 'idle' }));
@@ -1212,7 +1213,7 @@ describe('server', () => {
       expect(await c.next('message.body', 3000)).toMatchObject({ id, reason: expect.stringContaining("ne t'est pas adressé") });
       c.close();
     });
-    it('to a free Codex is acked accepted and typed', async () => {
+    linuxOnly('hidden-in-native')('to a free Codex is acked accepted and typed', async () => {
       tmux = fakeTmux({ 'ledge-b': [fx('codex-idle-after-turn')] }); await srv.close();
       srv = await startServer({ store, tmux, port: 0 });
       store.upsert(mk('a')); store.upsert(mk('b', { name: 'Pim', tool: 'codex', state: 'idle' }));
@@ -1232,7 +1233,7 @@ describe('server', () => {
       expect(tmux.sent).toEqual([]);
       c.close();
     });
-    it("the card in the sender's thread goes sending → delivered", async () => {
+    linuxOnly('hidden-in-native')("the card in the sender's thread goes sending → delivered", async () => {
       tmux = fakeTmux({ 'ledge-b': [fx('codex-idle-after-turn')] }); await srv.close();
       const history = new History({ dir: tmpDir() }); srv = await startServer({ store, tmux, port: 0, history });
       store.upsert(mk('a')); store.upsert(mk('b', { name: 'Pim', tool: 'codex', state: 'idle' }));

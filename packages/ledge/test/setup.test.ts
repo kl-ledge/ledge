@@ -8,6 +8,7 @@ import { join } from 'node:path';
 const G = (bare: string): string => `${bare} 2>/dev/null || true`;
 const GC = (bare: string): string => `${bare} 2>/dev/null || echo '{}'`;
 import { guardedHook, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, runSetup, CLAUDE_EVENTS, CODEX_EVENTS, CURSOR_EVENTS, systemdUnit, installService, SERVICE, writeBin, checkDesktopView, networkEnv, unitNetworkEnv, DESKTOP_VIEW_ARGS } from '../src/cli/setup.js';
+import { linuxOnlySuite } from './platform.js';
 
 describe('mergeClaudeHooks', () => {
   it('appends a ledge entry to every event, keeping foreign hooks', () => {
@@ -222,7 +223,7 @@ describe('runSetup', () => {
   });
 });
 
-describe('systemd service', () => {
+linuxOnlySuite('linux-flow')('systemd service', () => {
   type Call = [string, string[]];
   const fakeRun = (answers: Record<string, { code: number; stdout?: string }> = {}) => {
     const calls: Call[] = [];
@@ -454,7 +455,7 @@ describe('checkDesktopView', () => {
   });
 });
 
-describe('writeBin', () => {
+linuxOnlySuite('linux-flow')('writeBin', () => {
   const dir = () => mkdtempSync(join(tmpdir(), 'ledge-bin-'));
   /** A CLI that prints its arguments, under a `dist/cli/index.js` like the real one. */
   const cli = (d: string, where: string) => {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { ChunkAssembler, OmpRpc, RpcError, lineReader } from '../src/daemon/omp/rpc.js';
+import { linuxOnlySuite } from './platform.js';
 
 const FAKE = [process.execPath, fileURLToPath(new URL('./fake-omp.mjs', import.meta.url))];
 const start = (args: string[] = [], env: NodeJS.ProcessEnv = {}) => OmpRpc.start({ command: FAKE, args: ['--session-dir', '/tmp/ledge-fake-omp', ...args], cwd: '/tmp', env: { ...process.env, ...env } });
@@ -80,7 +81,7 @@ describe('OmpRpc', () => {
   });
 });
 
-describe('protocol 2: rpc_chunk', () => {
+linuxOnlySuite('hidden-in-native')('protocol 2: rpc_chunk', () => {
   it('negotiates 2 when announced, and a response past 1 MiB comes back whole, multi-byte text split across chunks included', async () => {
     const rpc = await start();
     expect(rpc.protocol).toBe(2);
