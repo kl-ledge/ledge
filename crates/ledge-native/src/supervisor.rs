@@ -54,13 +54,20 @@ pub struct Backoff {
     pub stable: Duration,
     /// How often the port of a starting daemon, or of one adopted without its process, is checked.
     pub poll: Duration,
+    /// How long a live daemon may stay silent on its port before the journal says so (once).
+    pub silent: Duration,
 }
+
+/// Consecutive failed probes that end the adoption of a daemon whose process Desktop could not open. One is not enough: a
+/// daemon whose event loop stalls (resume from sleep, an antivirus scan, a loaded PC) misses a probe and is still there.
+pub const MISSES: u32 = 3;
 
 pub const BACKOFF: Backoff = Backoff {
     min: Duration::from_secs(2),
     max: Duration::from_secs(60),
     stable: Duration::from_secs(60),
     poll: Duration::from_secs(2),
+    silent: Duration::from_secs(60),
 };
 
 impl Backoff {
@@ -157,22 +164,23 @@ impl Supervisor {
         }
     }
 
-    /// One life of a daemon: adopted or started, until it ends or fails to start.
+    /// One life of a daemon: adopted or started, until it ends or fails to start. A daemon whose process lives is never
+    /// given a second one beside it: that one's startup would settle the first one's terminals before failing on the port.
     fn once(&self, ops: &dyn Ops, backoff: Backoff) {
         if ops.answers() {
             self.set(ops, DaemonState::Running);
             match ops.adopt() {
+                // Its process decides: a probe that fails while it lives is a stall, not an end.
                 Some(mut p) => {
                     ops.log(&format!("adopted the running daemon (pid {})", p.pid()));
-                    // Its port too: a pid file left by an earlier daemon may name another Node process.
-                    while !p.ended() && ops.answers() {
-                        ops.sleep(backoff.poll);
-                    }
+                    p.wait();
                 }
                 None => {
                     ops.log("adopted the running daemon (watching its port)");
-                    while ops.answers() {
+                    let mut misses = 0;
+                    while misses < MISSES {
                         ops.sleep(backoff.poll);
+                        misses = if ops.answers() { 0 } else { misses + 1 };
                     }
                 }
             }
@@ -180,14 +188,28 @@ impl Supervisor {
             return;
         }
         self.set(ops, DaemonState::Starting);
-        let mut p = match ops.spawn() {
-            Ok(p) => p,
-            Err(e) => {
-                ops.log(&format!("could not start the daemon: {e}"));
-                return;
+        // A daemon already alive (in its startup, or stalled) is waited for, not doubled: its pid file names it.
+        let mut p = match ops.adopt() {
+            Some(p) => {
+                ops.log(&format!(
+                    "waiting for the running daemon (pid {}) to answer",
+                    p.pid()
+                ));
+                p
             }
+            None => match ops.spawn() {
+                Ok(p) => {
+                    ops.log(&format!("started the daemon (pid {})", p.pid()));
+                    p
+                }
+                Err(e) => {
+                    ops.log(&format!("could not start the daemon: {e}"));
+                    return;
+                }
+            },
         };
-        ops.log(&format!("started the daemon (pid {})", p.pid()));
+        let since = ops.now();
+        let mut said = false;
         loop {
             if ops.answers() {
                 self.set(ops, DaemonState::Running);
@@ -196,6 +218,14 @@ impl Supervisor {
             }
             if p.ended() {
                 break;
+            }
+            if !said && ops.now().saturating_sub(since) >= backoff.silent {
+                said = true;
+                ops.log(&format!(
+                    "the daemon (pid {}) has not answered in {} s",
+                    p.pid(),
+                    backoff.silent.as_secs()
+                ));
             }
             ops.sleep(backoff.poll.min(Duration::from_millis(250)));
         }
@@ -462,6 +492,7 @@ mod tests {
         max: Duration::from_millis(80),
         stable: Duration::from_millis(500),
         poll: Duration::from_millis(5),
+        silent: Duration::from_millis(60),
     };
 
     /// A daemon that ends when the test says so.
@@ -485,6 +516,10 @@ mod tests {
     struct Fake {
         answering: Arc<AtomicBool>,
         ended: Arc<AtomicBool>,
+        /// A daemon process exists (its pid file names it).
+        alive: AtomicBool,
+        /// Probes that fail from now on, whatever the port does.
+        fail_next: AtomicU32,
         adoptable: bool,
         spawn_fails: bool,
         /// Started daemons answer at once.
@@ -499,6 +534,8 @@ mod tests {
             Arc::new(Fake {
                 answering: Arc::new(AtomicBool::new(false)),
                 ended: Arc::new(AtomicBool::new(false)),
+                alive: AtomicBool::new(false),
+                fail_next: AtomicU32::new(0),
                 adoptable: true,
                 spawn_fails: false,
                 answers_when_started: true,
@@ -519,15 +556,30 @@ mod tests {
         /// The daemon ends: its port closes, its process exits.
         fn crash(&self) {
             self.answering.store(false, Ordering::SeqCst);
+            self.alive.store(false, Ordering::SeqCst);
             self.ended.store(true, Ordering::SeqCst);
+        }
+        /// A daemon that runs and answers, started before Desktop.
+        fn running() -> Arc<Fake> {
+            let f = Fake::new();
+            f.alive.store(true, Ordering::SeqCst);
+            f.answering.store(true, Ordering::SeqCst);
+            f
         }
     }
     impl Ops for Fake {
         fn answers(&self) -> bool {
+            if self
+                .fail_next
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+            {
+                return false;
+            }
             self.answering.load(Ordering::SeqCst)
         }
         fn adopt(&self) -> Option<Box<dyn Proc>> {
-            self.adoptable.then(|| {
+            (self.adoptable && self.alive.load(Ordering::SeqCst)).then(|| {
                 Box::new(FakeProc {
                     ended: self.ended.clone(),
                 }) as Box<dyn Proc>
@@ -542,6 +594,7 @@ mod tests {
                 ));
             }
             self.ended.store(false, Ordering::SeqCst);
+            self.alive.store(true, Ordering::SeqCst);
             if self.answers_when_started {
                 self.answering.store(true, Ordering::SeqCst);
             }
@@ -582,8 +635,7 @@ mod tests {
 
     #[test]
     fn a_daemon_that_answers_is_adopted_with_no_starting_state() {
-        let f = Fake::new();
-        f.answering.store(true, Ordering::SeqCst);
+        let f = Fake::running();
         let s = Supervisor::start(f.clone(), FAST);
         until("running", || s.state() == Some(DaemonState::Running));
         assert_eq!(f.states(), vec![DaemonState::Running]);
@@ -598,24 +650,74 @@ mod tests {
     }
 
     #[test]
-    fn an_adopted_daemon_whose_port_closes_has_ended_even_if_its_pid_still_runs() {
-        let f = Fake::new();
-        f.answering.store(true, Ordering::SeqCst);
+    fn an_adopted_daemon_whose_process_lives_is_kept_whatever_its_port_says() {
+        let f = Fake::running();
         let s = Supervisor::start(f.clone(), FAST);
         until("running", || s.state() == Some(DaemonState::Running));
+        // A stall: the port is silent for many polls, the process lives.
         f.answering.store(false, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(s.state(), Some(DaemonState::Running));
+        assert_eq!(f.spawns.load(Ordering::SeqCst), 0);
+        f.crash();
         until("stopped", || {
             matches!(s.state(), Some(DaemonState::Stopped { .. }))
         });
     }
 
     #[test]
+    fn an_adopted_daemon_without_its_process_survives_two_failed_probes_not_three() {
+        let f = Arc::new(Fake {
+            adoptable: false,
+            ..Arc::try_unwrap(Fake::running()).ok().unwrap()
+        });
+        let s = Supervisor::start(f.clone(), FAST);
+        until("running", || s.state() == Some(DaemonState::Running));
+        f.fail_next.store(MISSES - 1, Ordering::SeqCst);
+        until("probes spent", || f.fail_next.load(Ordering::SeqCst) == 0);
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(s.state(), Some(DaemonState::Running));
+        f.fail_next.store(MISSES, Ordering::SeqCst);
+        until("stopped", || {
+            matches!(s.state(), Some(DaemonState::Stopped { .. }))
+        });
+    }
+
+    #[test]
+    fn a_live_daemon_that_does_not_answer_yet_is_waited_for_never_doubled() {
+        let f = Fake::new();
+        // Started by hand or before Desktop, still in its startup: alive, port silent.
+        f.alive.store(true, Ordering::SeqCst);
+        let s = Supervisor::start(f.clone(), FAST);
+        until("starting", || s.state() == Some(DaemonState::Starting));
+        until("said silent", || {
+            f.lines
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|l| l.ends_with("has not answered in 0 s"))
+        });
+        assert_eq!(f.spawns.load(Ordering::SeqCst), 0);
+        f.answering.store(true, Ordering::SeqCst);
+        until("running", || s.state() == Some(DaemonState::Running));
+        assert_eq!(f.spawns.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            f.lines
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|l| l.contains("has not answered"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
     fn an_adopted_daemon_without_its_process_is_watched_by_its_port() {
         let f = Arc::new(Fake {
             adoptable: false,
-            ..Arc::try_unwrap(Fake::new()).ok().unwrap()
+            ..Arc::try_unwrap(Fake::running()).ok().unwrap()
         });
-        f.answering.store(true, Ordering::SeqCst);
         let s = Supervisor::start(f.clone(), FAST);
         until("running", || s.state() == Some(DaemonState::Running));
         f.answering.store(false, Ordering::SeqCst);
