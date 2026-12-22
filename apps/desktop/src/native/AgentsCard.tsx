@@ -5,7 +5,7 @@ import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
 import { ProviderLogo } from '../ide/ProviderLogo';
 import { Card, Row } from '../settings/controls';
-import { AGENT_NAMES, INSTALLABLE, type LocalAgents } from './agents';
+import { AGENT_NAMES, INSTALLABLE, npmOnly, type LocalAgents } from './agents';
 
 /** Réglages › Général, first card on this PC in native mode (docs/mockups/ledge-windows-native.md §4): whether Claude Code and
  *  Codex are there, and their install, with the publisher's own command when it fails. */
@@ -19,13 +19,14 @@ export function AgentsCard({ agents }: { agents: LocalAgents }): JSX.Element {
     const failed = !running && ended && !ended.ok ? ended : undefined;
     const justDone = !running && ended?.ok === true;
     const found = status?.found === true;
+    const npm = npmOnly(status);
     return (
-      <Row key={tool} label={AGENT_NAMES[tool]} hint={justDone ? a.installed(AGENT_NAMES[tool]) : undefined} stack={!!failed}>
+      <Row key={tool} label={AGENT_NAMES[tool]} hint={justDone ? a.installed(AGENT_NAMES[tool]) : npm ? a.npm(AGENT_NAMES[tool]) : undefined} stack={!!failed}>
         <span className="native-agent">
           <span aria-hidden="true" className="set-tool-logo"><ProviderLogo provider={tool === 'claude' ? 'anthropic' : 'openai'} size={16} /></span>
           {found
             ? <span className="set-tag ok"><Icon d={ICONS.check.d} size={12} />{a.found(status?.version ?? '')}</span>
-            : <span className="set-tag">{a.notInstalled}</span>}
+            : <span className="set-tag">{npm ? a.npmTag : a.notInstalled}</span>}
           {!found && agents.status !== null && (running
             ? <Button size="sm" variant="primary" disabled><span className="ledge-spin"><Icon d={ICONS.refresh.d} size={14} /></span>{a.installing}</Button>
             : <Button size="sm" variant="primary" disabled={agents.installing !== null} onClick={() => agents.install(tool)}>{failed ? a.retry : a.install}</Button>)}

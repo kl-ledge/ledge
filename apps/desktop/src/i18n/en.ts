@@ -340,11 +340,14 @@ export const en: Messages = {
       installed: (n: string) => `${n} is installed. On first launch, sign in from the session’s terminal.`,
       failed: (n: string, code: number) => `Installing ${n} failed (code ${code}).`,
       manual: 'To install it yourself, run in PowerShell:',
-      retry: 'Try again'
+      retry: 'Try again',
+      npmTag: 'npm version',
+      npm: (n: string) => `Ledge cannot launch the ${n} installed with npm. « Install » adds the official version, leaving npm’s in place.`
     },
     launch: {
       missing: (n: string) => `${n} is not installed on this PC.`,
-      goInstall: 'Install it'
+      goInstall: 'Install it',
+      npm: (n: string) => `Ledge cannot launch the ${n} installed with npm.`
     },
     machine: 'This PC',
     wording: {

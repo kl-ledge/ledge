@@ -29,7 +29,7 @@ import { DictationNotice } from '../voice/DictationNotice';
 import { DictationTail } from '../voice/DictationTail';
 import { useDictation } from '../voice/useDictation';
 import { openMicPrivacy } from '../tauri/bridge';
-import { AGENT_NAMES, missingOnThisPc, toolsFor, useLocalAgents } from '../native/agents';
+import { AGENT_NAMES, missingOnThisPc, npmOnly, toolsFor, useLocalAgents } from '../native/agents';
 import { isNative } from '../native/state';
 
 export type LaunchWhere = 'active' | 'right';
@@ -260,7 +260,7 @@ export function LaunchModal(p: {
               </button>
             ))}
           </div>
-          {notHere && <p className="launch-modal-alert" role="alert">{t.native.launch.missing(AGENT_NAMES[notHere])} <button type="button" className="launch-modal-install" onClick={() => p.onAgentsSettings?.()}>{t.native.launch.goInstall}</button></p>}
+          {notHere && <p className="launch-modal-alert" role="alert">{(npmOnly(localAgents.status?.[notHere]) ? t.native.launch.npm : t.native.launch.missing)(AGENT_NAMES[notHere])} <button type="button" className="launch-modal-install" onClick={() => p.onAgentsSettings?.()}>{t.native.launch.goInstall}</button></p>}
           {unavailable !== null && <p className="launch-modal-alert" role="alert">{form.tool === 'agy' ? (unavailable === 'outdated' ? t.launch.agyOutdated : t.launch.agyUnavailable(unavailable)) : unavailable === 'outdated' ? t.launch.ompOutdated : t.launch.ompUnavailable(unavailable)}</p>}
         </div>
 

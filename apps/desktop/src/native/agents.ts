@@ -59,6 +59,10 @@ export function useLocalAgents(client: DaemonClient, active: boolean): LocalAgen
   return { status, installing, ended, install };
 }
 
+/** Only npm's `.cmd` shim of that agent is on PATH (`agents.status` shim, sheet §4 bis): it works in PowerShell, but Ledge never
+ *  runs a shell, so it cannot launch it. Read loosely so a daemon without the field reads as before. */
+export const npmOnly = (status: AgentStatus | undefined): boolean => !status?.found && (status as { shim?: unknown } | undefined)?.shim === 'npm';
+
 /** Whether `tool` is one this PC installs and its daemon says it is not there: the launch form says so and disables « Lancer ». */
 export function missingOnThisPc(agents: LocalAgents, tool: string): InstallableTool | null {
   const t = INSTALLABLE.find(x => x === tool);
