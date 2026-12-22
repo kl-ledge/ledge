@@ -163,7 +163,7 @@ describe('the install step of the Windows installer', () => {
 
   it('clears the runtime a previous install left in the install folder, so one kind over the other switches kinds', () => {
     const body = macro();
-    const guard = body.indexOf('IfFileExists "$INSTDIR\\runtime\\*.*" 0 ledge_runtime_cleared');
+    const guard = body.indexOf('IfFileExists "$INSTDIR\\runtime\\core\\BUILD" 0 ledge_runtime_cleared');
     const close = body.indexOf('!insertmacro CheckIfAppIsRunning "$INSTDIR\\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"');
     const clear = body.indexOf('RMDir /r "$INSTDIR\\runtime"');
     expect(body.indexOf('StrCmp $INSTDIR "" ledge_runtime_cleared')).toBeGreaterThan(-1);

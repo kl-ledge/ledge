@@ -18,7 +18,8 @@
   ; read as « sans WSL »), and an update would mix two versions' runtimes. Nothing runs from this folder: Desktop runs
   ; its copies under $LOCALAPPDATA\${BUNDLEID}\runtime, which stay. Desktop is closed first, as it may be copying it.
   StrCmp $INSTDIR "" ledge_runtime_cleared
-  IfFileExists "$INSTDIR\runtime\*.*" 0 ledge_runtime_cleared
+  ; Only a runtime Ledge wrote (its stamp, runtime\core\BUILD): the person may have chosen a folder that holds their own.
+  IfFileExists "$INSTDIR\runtime\core\BUILD" 0 ledge_runtime_cleared
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
     RMDir /r "$INSTDIR\runtime"
   ledge_runtime_cleared:
