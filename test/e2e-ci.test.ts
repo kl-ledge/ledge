@@ -26,6 +26,8 @@ describe('e2e-changes', () => {
     expect(touched('apps/overlay/src/main.tsx')).toEqual({ island: true, desktop: false, phone: false });
     expect(touched('packages/seal/src/box.ts')).toEqual({ island: false, desktop: false, phone: true });
     expect(touched('apps/relay/src/server.ts')).toEqual({ island: false, desktop: false, phone: true });
+    // The phone's fake PC signs and checks with the daemon's mobile code (review-qa).
+    expect(touched('packages/ledge/src/mobile/webauthn.ts')).toEqual({ island: false, desktop: false, phone: true });
     expect(touched('packages/ui/src/bots/useBotMotion.ts')).toEqual({ island: true, desktop: true, phone: true });
     expect(touched('docs/mockups/pasted-text/words.ts')).toEqual({ island: false, desktop: true, phone: true });
   });

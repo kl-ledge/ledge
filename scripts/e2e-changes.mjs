@@ -13,8 +13,10 @@ export const APPS = {
   island: { dir: 'apps/overlay', extra: [] },
   // The pasted-text spec takes its samples from the mockup's words.
   desktop: { dir: 'apps/desktop', extra: ['docs/mockups/pasted-text/'] },
-  // The phone's harness starts the real relay, and types its test relay from the daemon's tests.
-  phone: { dir: 'apps/mobile', extra: ['apps/relay/', 'packages/ledge/test/mobile-relay-harness.ts', 'docs/mockups/pasted-text/'] },
+  // The phone's harness starts the real relay and types its test relay from the daemon's tests; its fake PC (test/fakePc.ts)
+  // checks the device and the forge with the daemon's own mobile code. That code's own imports (the adapters, through
+  // project.ts) are left to the night.
+  phone: { dir: 'apps/mobile', extra: ['apps/relay/', 'packages/ledge/src/mobile/', 'packages/ledge/test/mobile-relay-harness.ts', 'docs/mockups/pasted-text/'] },
 };
 
 /** Files every run installs or reads, and this workflow with its scripts. */
