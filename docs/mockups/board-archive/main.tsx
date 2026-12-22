@@ -29,7 +29,7 @@ function draw() {
   bar.innerHTML = `<b>${lang === 'fr' ? 'Ledge · Missions : masquer et archiver les livrées' : 'Ledge · Missions: hide and archive delivered tasks'}</b>
     <span class="mk-seg"><button data-theme-set="dark" class="${dark ? 'on' : ''}">${lang === 'fr' ? 'Sombre' : 'Dark'}</button><button data-theme-set="light" class="${dark ? '' : 'on'}">${lang === 'fr' ? 'Clair' : 'Light'}</button></span>
     <span class="mk-seg"><button data-lang="fr" class="${lang === 'fr' ? 'on' : ''}">FR</button><button data-lang="en" class="${lang === 'en' ? 'on' : ''}">EN</button></span>
-    <span class="mk-sp"></span><small>${lang === 'fr' ? 'À valider par Guillaume · fiche ledge-openrig-board-archive.md' : 'For Guillaume’s approval · sheet ledge-openrig-board-archive.md'}</small>`;
+    <span class="mk-sp"></span><small>${lang === 'fr' ? 'Validée par Guillaume le 2026-12-22 · fiche ledge-openrig-board-archive.md' : 'Approved by Guillaume on 2026-12-22 · sheet ledge-openrig-board-archive.md'}</small>`;
 }
 bar.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return;

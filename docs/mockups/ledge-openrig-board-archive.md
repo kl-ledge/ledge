@@ -1,6 +1,6 @@
 # Tableau Missions : masquer la colonne Livré, archiver les livrées
 
-**État : à valider par Guillaume** (demande du 2026-12-22, ligne 62d3c7af, transmise par pilot-lead, ligne 9a292d93).
+**État : validée par Guillaume le 2026-12-22**, après avoir vu la page : « Validée, avec les 4 choix proposés ». Transmis par pilot-lead : (a) à chaque point, l'entrée étant le bouton « Archives » (demande du 2026-12-22, ligne 62d3c7af, transmise par pilot-lead, ligne 9a292d93).
 
 Demande, mot pour mot : « Pour ledge j'aimerais changer un peu la facon dont fonctionne le hide delivered dans le tableau des
 missions. Ici pour le moment il cache les card mais il ne cache pas la collone donc on se retrouve avec une colonne tout le temps vide.
@@ -22,7 +22,7 @@ de `board-archive/build.mjs`). Captures `ledge-openrig-board-archive-*.png`, som
   nouvelle demande). La bande « Coordinateur » reste toujours : c'est là qu'arrivent les nouvelles demandes. Dans la maquette, la
   mission « Site · version 0.82 » n'a qu'une tâche livrée : visible dans `tableau-*` (tout en bas), absente de `masque-*`. Ses tâches
   archivées restent dans les archives, avec le nom de la mission.
-- **Point à trancher (1)** : aujourd'hui le choix se perd quand on quitte la page. Je recommande **(a) que Desktop s'en souvienne**,
+- **Point tranché (1), (a)** : aujourd'hui le choix se perd quand on quitte la page. Je recommande **(a) que Desktop s'en souvienne**,
   par machine ; (b) le laisser repartir à chaque ouverture.
 
 ## 2. Les livrées partent aux archives après un délai
@@ -54,7 +54,7 @@ rend ce délai réglable et permet de les retrouver.
 - L'archivage n'est qu'un affichage : les lignes de la queue OpenRig ne sont ni modifiées ni effacées, et le délai compte depuis la
   livraison (la fermeture de la ligne), pas depuis la création.
 
-**Points à trancher, je recommande (a) à chaque fois :**
+**Points tranchés : (a) à chaque fois (validation ci-dessus).**
 2. L'entrée des archives : (a) le bouton « Archives » de la barre ; (b) un lien au pied de la colonne Livré (introuvable quand la
    colonne est masquée).
 3. Remettre une tâche archivée dans Livré : (a) non, « Relancer » suffit ; (b) un bouton « Remettre dans Livré ».
