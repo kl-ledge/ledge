@@ -1,3 +1,4 @@
+import { StringDecoder } from 'node:string_decoder';
 import { createServer, connect, type Socket } from 'node:net';
 import { existsSync, unlinkSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -82,6 +83,9 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
     let attached: { a: PaneAttachment; readOnly: boolean } | null = null;
     /** Once `control` is answered: what comes in is the control client's input, not JSON. */
     let controlled: ControlProcess | null = null;
+    /** From a `control` request's line on, the bytes are the control client's, kept here until its answer is sent. */
+    let taken: Buffer[] | null = null;
+    const decoder = new StringDecoder('utf8');
     const reply = (r: PaneResponse) => { if (!sock.destroyed) sock.write(JSON.stringify(r) + '\n'); };
     const refuse = (id: unknown, error: string) => { reply({ id: typeof id === 'number' ? id : 0, ok: false, error }); sock.end(); };
     const feed = frameLines(line => {
@@ -108,6 +112,8 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
         }
         return refuse(req.id, 'unauthorized');
       }
+      // The lines stop at a `control` request, at once: what follows it in this chunk and the next ones is raw.
+      if (req.op === 'control') taken = [feed.rest()];
       let control: ControlProcess | null = null;
       handle(sock, req, (a, readOnly) => { if (sock.destroyed) a.detach(); else attached = { a, readOnly }; }, c => { control = c; })
         .then(value => {
@@ -117,15 +123,21 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
           // The answer went as a line; everything after it is the control client's stream.
           if (sock.destroyed) { c.kill(); return; }
           controlled = c;
-          // Commands that came in the same chunk as the request, after its line, are the client's first ones.
-          const left = feed.rest();
-          if (left.length) c.write(left.toString('utf8'));
+          // Commands sent after the request, before this answer, are the client's first ones.
+          const left = decoder.write(Buffer.concat(taken ?? []));
+          taken = null;
+          if (left) c.write(left);
           c.onData(b => { if (!sock.destroyed) sock.write(b); });
           c.onExit(() => sock.end());
-        }, (e: Error) => reply({ id: req.id, ok: false, error: e?.message ?? String(e) }));
+        }, (e: Error) => {
+          reply({ id: req.id, ok: false, error: e?.message ?? String(e) });
+          // A refused `control` leaves raw bytes behind it, no more requests: the connection ends.
+          if (taken) sock.end();
+        });
     });
     sock.on('data', chunk => {
-      if (controlled) { controlled.write(chunk.toString('utf8')); return; }
+      if (controlled) { const t = decoder.write(chunk); if (t) controlled.write(t); return; }
+      if (taken) { taken.push(chunk); return; }
       try { feed(chunk); } catch { sock.destroy(); }
     });
     sock.on('error', () => {});

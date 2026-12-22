@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startPaneHost } from '../src/panes/host.js';
 import { paneHostClient } from '../src/panes/client.js';
-import { panehostPath } from '../src/panes/protocol.js';
+import { frameLines, panehostPath, PANEHOST_PROTOCOL, proof } from '../src/panes/protocol.js';
+import { connect } from 'node:net';
 
 // The ConPTY panes (Windows) speak tmux's control mode to Desktop's terminals, the phone's and the asides (panes/control.ts).
 // node-pty has no Linux prebuild, so these run the panes on a fake pseudo-terminal and the real @xterm/headless: what the
@@ -219,5 +220,39 @@ describe('through the pane host (the daemon\'s side on Windows)', () => {
       expect(await client.exitCode('ledge-a')).toBe(3);
       control.kill();
     } finally { client.close(); await host.close(); }
+  });
+});
+
+describe('the pane host\'s control connection, raw', () => {
+  it('commands written with the request, and before its answer, all reach the pane in order (none read as a request line)', async () => {
+    const { panes } = await pane();
+    const TOKEN = 'c'.repeat(64);
+    const path = panehostPath(process.platform, mkdtempSync(join(tmpdir(), 'ledge-host-')), TOKEN);
+    const host = await startPaneHost({ path, token: TOKEN, panes, log: () => {} });
+    const sock = connect(path);
+    try {
+      const frames: Array<Record<string, unknown>> = [];
+      const parser = new ControlParser();
+      const events: ControlEvent[] = [];
+      let raw = false;
+      const feed = frameLines(l => {
+        frames.push(JSON.parse(l) as Record<string, unknown>);
+        if (frames.at(-1)!.id === 3) { raw = true; const rest = feed.rest(); if (rest.length) events.push(...parser.push(rest)); }
+      });
+      sock.on('data', b => { if (raw) events.push(...parser.push(b)); else feed(b); });
+      const nonce = 'n'.repeat(32);
+      sock.write(JSON.stringify({ id: 1, op: 'hello', protocol: PANEHOST_PROTOCOL, nonce }) + '\n');
+      await until(() => frames.length === 1);
+      const hostNonce = (frames[0]!.value as { nonce: string }).nonce;
+      sock.write(JSON.stringify({ id: 2, op: 'auth', proof: proof(TOKEN, 'client', nonce, hostNonce) }) + '\n');
+      await until(() => frames.length === 2);
+      // The request and a first command in one write, a second command right after, before any answer.
+      sock.write(JSON.stringify({ id: 3, op: 'control', name: 'ledge-a' }) + `\ndisplay-message -p -t '=ledge-a:' '#{pane_id}'\n`);
+      sock.write(`display-message -p -t '=ledge-a:' '#{pane_width}'\n`);
+      await until(() => events.filter(e => e.kind === 'reply').length === 3);
+      expect(frames[2]).toMatchObject({ id: 3, ok: true });
+      expect(events.filter(e => e.kind === 'reply').map(e => (e as { lines: string[] }).lines)).toEqual([[], ['%0'], ['40']]);
+      expect(sock.destroyed).toBe(false);
+    } finally { sock.destroy(); await host.close(); }
   });
 });
