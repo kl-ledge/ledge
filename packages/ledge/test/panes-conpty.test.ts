@@ -135,7 +135,7 @@ describe.skipIf(!pty)('conptyPanes', () => {
     await panes.newSession({ name: s, cwd: tmpdir(), env: process.env as Record<string, string>, command: [node, '-e', 'process.exit(3)'] });
     await until(async () => !(await panes.hasSession(s)));
     expect(await panes.listSessions()).not.toContain(s);
-    expect(panes.exitCode(s)).toBe(3);
+    expect(await panes.exitCode(s)).toBe(3);
     expect(await panes.capture(s, 10)).toBeNull();
   });
 

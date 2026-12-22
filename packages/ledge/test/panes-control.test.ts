@@ -43,7 +43,7 @@ function fakeSpawn(): { spawn: typeof PtySpawn; ptys: FakePty[] } {
 async function pane(name = 'ledge-a', opts: { cols?: number; rows?: number } = {}) {
   const { spawn, ptys } = fakeSpawn();
   const panes = conptyPanes({ spawn, cols: opts.cols ?? 40, rows: opts.rows ?? 6, log: () => {} });
-  await panes.newSession({ name, cwd: '.', env: { PATH: '', OPENRIG_SESSION_NAME: 'x', KEEP: 'yes' }, unset: ['OPENRIG_SESSION_NAME'], command: ['agent'] });
+  await panes.newSession({ name, cwd: '.', env: { PATH: '', OPENRIG_SESSION_NAME: 'x', KEEP: 'yes' }, unset: ['OPENRIG_SESSION_NAME'], command: [process.execPath] }); // absolute: Windows looks a bare name up on the PATH
   return { panes, p: ptys[0]! };
 }
 /** A control client's whole conversation: each command's reply lines, and its notifications. */
