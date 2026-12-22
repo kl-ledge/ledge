@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardCard } from '@ledge/protocol';
-import { boardColumns, gesturesOf, lanesOf, replyModes } from '../../src/ide/openrig/missions/model';
+import { boardColumns, gesturesOf, lanesOf, replyModes, shownColumns } from '../../src/ide/openrig/missions/model';
 
 const card = (id: string, o: Partial<BoardCard> = {}): BoardCard => ({ id, column: 'running', kind: 'working', since: '2026-12-21T10:00:00.000Z', title: id, asks: [], updates: 0, ...o });
 
@@ -31,6 +31,10 @@ describe('boardColumns', () => {
     const cols = boardColumns([card('d', { column: 'delivered', kind: 'delivered' }), card('r')], true);
     expect(cols.delivered).toEqual([]);
     expect(cols.running.map(c => c.id)).toEqual(['r']);
+  });
+  it('« Masquer les livrées » takes the « Livré » column away; off, the four are back', () => {
+    expect(shownColumns(true)).toEqual(['mine', 'waiting', 'running']);
+    expect(shownColumns(false)).toEqual(['mine', 'waiting', 'running', 'delivered']);
   });
 });
 

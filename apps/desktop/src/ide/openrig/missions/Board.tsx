@@ -8,7 +8,7 @@ import { sessionOfSeat } from '../../../openrig/model';
 import { Card, useAge } from './Card';
 import { Drawer } from './Drawer';
 import { GateCard } from './GateCard';
-import { boardColumns, COLUMNS, lanesOf, seatName, urgencyFrom } from './model';
+import { boardColumns, COLUMNS, lanesOf, seatName, shownColumns, urgencyFrom } from './model';
 import { NewRequest } from './NewRequest';
 import '../../../styles/openrig-board.css';
 
@@ -50,6 +50,7 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
   const coordinator = read?.coordinator;
   const coordSession = coordinator ? sessionOfSeat(sessions, coordinator.seat, machine) : undefined;
   const counts = boardColumns(cards, false, urgency);
+  const columns = shownColumns(hide);
 
   if (!read) return <p className="ide-orp-note flat" role="status">{board.error ? (board.error === 'offline' ? t.openrig.offline : board.error === 'outdated' ? t.openrig.outdated : m.errors.unreachable) : m.loading}</p>;
 
@@ -94,10 +95,10 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
         <button type="button" className="orb-btn p" onClick={() => setAsking(true)}>{m.newRequest}</button>
       </div>
       <div className="orb-board">
-        <div className="orb-grid" role="grid" aria-label={t.ide.openrigPage.sections.missions}>
+        <div className={`orb-grid${hide ? ' no-delivered' : ''}`} role="grid" aria-label={t.ide.openrigPage.sections.missions}>
           <div role="row" className="orb-heads">
-            {COLUMNS.map(c => (
-              <div key={c} role="columnheader" className={`orb-bh c-${c}`}>{m.columns[c]}<span className="orb-n">{c === 'delivered' && hide ? 0 : counts[c].length}</span><small>{m.columnSub[c]}</small></div>
+            {columns.map(c => (
+              <div key={c} role="columnheader" className={`orb-bh c-${c}`}>{m.columns[c]}<span className="orb-n">{counts[c].length}</span><small>{m.columnSub[c]}</small></div>
             ))}
           </div>
           {lanes.map(l => {
@@ -109,7 +110,7 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
                   {l.id === null && <span className="orb-mut">{m.laneSub}</span>}
                   <span className="orb-right">{n > 0 && <span className="orb-pill mine">{m.mineCount(n)}</span>}</span>
                 </div>
-                {COLUMNS.map(c => cell(l.cards, c))}
+                {columns.map(c => cell(l.cards, c))}
               </div>
             );
           })}

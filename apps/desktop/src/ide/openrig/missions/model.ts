@@ -3,6 +3,11 @@ import type { BoardCard, BoardColumn, BoardKind, HumanAsk } from '@ledge/protoco
 /** The Missions board (docs/mockups/ledge-openrig-gate-board-flow.html) as pure functions: columns, lanes, what a card offers. */
 
 export const COLUMNS: readonly BoardColumn[] = ['mine', 'waiting', 'running', 'delivered'];
+/** The columns on screen: « Masquer les livrées » takes « Livré » away with its cards, and the others share its space (Guillaume,
+ *  2026-12-22: an always empty column was left otherwise). */
+export function shownColumns(hideDelivered: boolean): readonly BoardColumn[] {
+  return hideDelivered ? COLUMNS.filter(c => c !== 'delivered') : COLUMNS;
+}
 
 /** How pressing a card of « À toi » is when no ask says it: a seat stopped on a permission first, then a question, then a team choice. */
 const KIND_RANK: Partial<Record<BoardKind, number>> = { permission: 0, question: 1, team_choice: 2 };

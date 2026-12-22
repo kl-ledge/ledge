@@ -103,8 +103,16 @@ describe('the Missions board', () => {
   it('« Masquer les livrées » hides the delivered cards', async () => {
     const m = mount(); m.f.board([WORKING, DONE]);
     expect(cardOf('Saut de ligne')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent?.split(/\d/)[0])).toContain('Livré');
     await userEvent.click(screen.getByRole('button', { name: 'Masquer les livrées' }));
     expect(screen.queryByRole('button', { name: /Saut de ligne/ })).toBeNull();
+    // The column goes with its cards, and comes back with the button off.
+    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+    expect(screen.queryByRole('columnheader', { name: /^Livré/ })).toBeNull();
+    expect(screen.getByRole('grid')).toHaveClass('no-delivered');
+    await userEvent.click(screen.getByRole('button', { name: 'Masquer les livrées' }));
+    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+    expect(cardOf('Saut de ligne')).toBeInTheDocument();
   });
   it('the machine offline: the last board stays, marked « hors ligne »', () => {
     const m = mount(); m.f.board([WORKING]);

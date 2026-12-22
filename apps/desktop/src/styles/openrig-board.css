@@ -47,6 +47,8 @@
 .orb-main > :not(.orb-board) { flex: none; }
 .orb-board { flex: 1 0 auto; min-height: 280px; height: 0; overflow: auto; background: var(--b-side); border: 1px solid var(--b-line); border-radius: var(--radius-lg, 12px); }
 .orb-grid { display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)) 220px; }
+/* « Masquer les livrées »: no « Livré » column, the three others take its width. */
+.orb-grid.no-delivered { grid-template-columns: repeat(3, minmax(250px, 1fr)); }
 .orb-heads, .orb-lanerow { display: contents; }
 .orb-bh { position: sticky; top: 0; z-index: 1; background: var(--b-side); padding: 10px 12px 8px; font-weight: 600; font-size: 12.5px; display: flex; gap: 7px; align-items: center; border-bottom: 1px solid var(--b-line); }
 .orb-bh.c-mine { color: var(--b-coral); }

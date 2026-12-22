@@ -95,6 +95,16 @@ for (const theme of ['dark', 'light'] as const) {
     }
     await board(page).getByRole('button', { name: 'Masquer les livrées' }).click();
     await expect(cardOf(page, 'Spec du lot 1')).toHaveCount(0);
+    // The « Livré » column goes with its cards; the three others take its width (Guillaume, 2026-12-22).
+    const heads = board(page).getByRole('columnheader');
+    await expect(heads).toHaveCount(3);
+    const grid = (await board(page).getByRole('grid').boundingBox())!;
+    const last = (await heads.last().boundingBox())!;
+    expect(last.x + last.width).toBeGreaterThan(grid.x + grid.width - 2);
+    await shot(page, page.locator('.ide-orp-main'), `board-hidden-${theme}`);
+    await board(page).getByRole('button', { name: 'Masquer les livrées' }).click();
+    await expect(heads).toHaveCount(4);
+    await expect(cardOf(page, 'Spec du lot 1')).toHaveCount(1);
   });
 
   test(`${theme}: the drawer — Fil with the ask, Preuves, Historique, the four reply modes`, async ({ page }) => {
