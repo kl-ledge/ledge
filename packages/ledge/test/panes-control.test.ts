@@ -227,7 +227,7 @@ describe('through the pane host (the daemon\'s side on Windows)', () => {
 
 describe('the pane host\'s control connection, raw', () => {
   it('commands written with the request, and before its answer, all reach the pane in order (none read as a request line)', async () => {
-    const { panes } = await pane();
+    const { panes, p } = await pane();
     // Random: on Windows the pipe is named after the token alone, and other test files run hosts at the same time.
     const TOKEN = randomBytes(32).toString('hex');
     const path = panehostPath(process.platform, mkdtempSync(join(tmpdir(), 'ledge-host-')), TOKEN);
@@ -263,6 +263,11 @@ describe('the pane host\'s control connection, raw', () => {
       expect(frames[2]).toMatchObject({ id: 3, ok: true });
       expect(events.filter(e => e.kind === 'reply').map(e => (e as { lines: string[] }).lines)).toEqual([[], ['%0'], ['40']]);
       expect(sock.destroyed).toBe(false);
-    } finally { sock.destroy(); await host.close(); }
+    } finally {
+      // The fake pane ends first: a host closing kills its live panes, and on Windows that is `taskkill` on a pid that
+      // does not exist, given up on after seconds.
+      p.exit(0);
+      sock.destroy(); await host.close();
+    }
   }, 25_000);
 });
