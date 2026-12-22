@@ -48,7 +48,7 @@ async function otherMachine(): Promise<{ home: string; env: NodeJS.ProcessEnv; p
 /** This PC: its daemon in the test's LEDGE_HOME, listing the other machine as `bx` over SSH, and the front's fleet on it. */
 async function thisPc(remote: { env: NodeJS.ProcessEnv; port: number }, greeting?: string): Promise<{ fleet: Fleet; sessions: () => Session[] }> {
   await ensureLedgeDir();
-  writeFileSync(paths().machines, JSON.stringify([{ id: 'local', label: 'Local' }, { id: 'bx', label: 'bxlvdevx20', ssh: 'bx' }]));
+  writeFileSync(paths().machines, JSON.stringify([{ id: 'local', label: 'Local' }, { id: 'vm', label: 'vm-dev', ssh: 'vm' }]));
   writeFileSync(paths().projects, JSON.stringify(mine));
   const tmux = { setOption: async () => {} } as unknown as Tmux;
   const ssh: typeof serveSsh = (ws, alias, o) => serveSsh(ws, alias, { ...o, spawn: () => node([join(FIXTURES, 'ssh-bridge.ts'), String(remote.port)], { ...remote.env, ...(greeting ? { GREETING: greeting } : {}) }) });
@@ -64,7 +64,7 @@ async function thisPc(remote: { env: NodeJS.ProcessEnv; port: number }, greeting
 }
 
 const remoteFile = (home: string): Projects => JSON.parse(readFileSync(join(home, 'projects.json'), 'utf8')) as Projects;
-const remoteOf = (fleet: Fleet) => fleet.remoteProjects().get('bx');
+const remoteOf = (fleet: Fleet) => fleet.remoteProjects().get('vm');
 
 describe('another machine\'s projects over SSH (#185), two real daemons', () => {
   it('shows them, saves an edit there, reports a refusal, keeps an edit made there, and links them with this PC\'s', async () => {
@@ -78,15 +78,15 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
 
     // Edit: written in the other machine's projects file, and back on the front.
     const seen = remoteOf(fleet)!.projects!;
-    fleet.setRemoteProjects('bx', withProject(seen, { ...seen.projects[0]!, name: 'API v2' }));
+    fleet.setRemoteProjects('vm', withProject(seen, { ...seen.projects[0]!, name: 'API v2' }));
     await until(() => remoteFile(remote.home).projects[0]?.name === 'API v2', 10_000);
     await until(() => remoteOf(fleet)?.projects?.projects[0]?.name === 'API v2');
 
     // Refused there: the refusal reaches the front by name, and nothing was written.
     const errors: Extract<ServerMessage, { type: 'error' }>[] = [];
-    cleanup.push(fleet.onMachineMessage((machine, m) => { if (machine === 'bx' && m.type === 'error') errors.push(m); }));
+    cleanup.push(fleet.onMachineMessage((machine, m) => { if (machine === 'vm' && m.type === 'error') errors.push(m); }));
     const now = remoteOf(fleet)!.projects!;
-    fleet.setRemoteProjects('bx', withProject(now, { ...now.projects[0]!, repos: [] }));
+    fleet.setRemoteProjects('vm', withProject(now, { ...now.projects[0]!, repos: [] }));
     await until(() => errors.length > 0, 10_000);
     expect(errors[0]).toMatchObject({ request: 'projects.set', code: 'last_folder' });
     expect(remoteFile(remote.home).projects[0]?.repos).toHaveLength(1);
@@ -102,25 +102,25 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
     await until(() => !!remoteOf(fleet)?.projects?.projects.some(p => p.id === 'docs'), 10_000);
     // A save built on the set from before that edit (still in flight when the editor saved) is refused `stale`, never undoing it.
     errors.length = 0;
-    fleet.setRemoteProjects('bx', withProject(before, { ...before.projects[0]!, name: 'API stale' }), { from: before });
+    fleet.setRemoteProjects('vm', withProject(before, { ...before.projects[0]!, name: 'API stale' }), { from: before });
     await until(() => errors.length > 0, 10_000);
     expect(errors[0]).toMatchObject({ request: 'projects.set', code: 'stale' });
     expect(remoteFile(remote.home).projects.map(p => p.id).sort()).toEqual(['api', 'docs']);
     // Applied again on the newer set, as the editor does: accepted, and both edits are there.
     const latest = remoteOf(fleet)!.projects!;
-    fleet.setRemoteProjects('bx', withProject(latest, { ...latest.projects.find(p => p.id === 'api')!, name: 'API v3' }), { from: latest });
+    fleet.setRemoteProjects('vm', withProject(latest, { ...latest.projects.find(p => p.id === 'api')!, name: 'API v3' }), { from: latest });
     await until(() => remoteFile(remote.home).projects.some(p => p.name === 'API v3'), 10_000);
     expect(remoteFile(remote.home).projects.map(p => p.id).sort()).toEqual(['api', 'docs']);
 
     // Link: « Réunir » is offered for the same Git origin, and once done the other machine's session is filed in this PC's project.
-    await until(() => sessions().some(s => s.machineId === 'bx'), 10_000);
-    const session = sessions().find(s => s.machineId === 'bx')!;
-    const remotes = () => new Map([['bx', remoteOf(fleet)?.projects ?? null]]);
-    expect(fleetProjectOf(session, fleet.projects(), remotes())).toEqual({ machine: 'bx', project: 'api' });
+    await until(() => sessions().some(s => s.machineId === 'vm'), 10_000);
+    const session = sessions().find(s => s.machineId === 'vm')!;
+    const remotes = () => new Map([['vm', remoteOf(fleet)?.projects ?? null]]);
+    expect(fleetProjectOf(session, fleet.projects(), remotes())).toEqual({ machine: 'vm', project: 'api' });
     const api = remoteOf(fleet)!.projects!.projects.find(p => p.id === 'api')!;
-    const target = sameRepository(fleet.projects(), 'bx', api);
+    const target = sameRepository(fleet.projects(), 'vm', api);
     expect(target).toBe('ledge-api');
-    fleet.setProjects(withRemoteBroughtIn(fleet.projects()!, 'bx', api, target!)!);
+    fleet.setProjects(withRemoteBroughtIn(fleet.projects()!, 'vm', api, target!)!);
     await until(() => fleetProjectOf(session, fleet.projects(), remotes())?.project === 'ledge-api', 10_000);
     expect(fleetProjectOf(session, fleet.projects(), remotes())).toEqual({ machine: 'local', project: 'ledge-api' });
     // « Réunir » writes only this PC's projects: the other machine keeps its own.
@@ -132,6 +132,6 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
     const { fleet } = await thisPc(remote, 'Now using Node v24.20.0');
     await until(() => remoteOf(fleet)?.status !== undefined && remoteOf(fleet)?.status !== 'unknown', 20_000);
     expect(remoteOf(fleet)?.status).toBe('online');
-    expect(fleet.machines().find(m => m.id === 'bx')?.status).toBe('open');
+    expect(fleet.machines().find(m => m.id === 'vm')?.status).toBe('open');
   }, 60_000);
 });
