@@ -13,6 +13,15 @@
     Delete "$LOCALAPPDATA\Ledge\uninstall.exe"
     RMDir "$LOCALAPPDATA\Ledge"
   ledge_old_app_done:
+  ; The runtime a previous install left in the install folder goes before this one writes its files: Tauri's install only
+  ; adds files, so the normal installer over the « sans WSL » one would keep the runtime (and that install would still
+  ; read as « sans WSL »), and an update would mix two versions' runtimes. Nothing runs from this folder: Desktop runs
+  ; its copies under $LOCALAPPDATA\${BUNDLEID}\runtime, which stay. Desktop is closed first, as it may be copying it.
+  StrCmp $INSTDIR "" ledge_runtime_cleared
+  IfFileExists "$INSTDIR\runtime\*.*" 0 ledge_runtime_cleared
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    RMDir /r "$INSTDIR\runtime"
+  ledge_runtime_cleared:
 !macroend
 
 ; Uninstalling Ledge also removes its launch at login: the Run entry tauri-plugin-autostart writes under the product

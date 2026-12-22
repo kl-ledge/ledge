@@ -154,6 +154,29 @@ describe('the Windows release build', () => {
   });
 });
 
+describe('the install step of the Windows installer', () => {
+  const macro = () => {
+    const m = read('apps/desktop/src-tauri/windows/hooks.nsh').match(/!macro NSIS_HOOK_PREINSTALL\n([\s\S]*?)!macroend/);
+    expect(m).toBeTruthy();
+    return m![1]!;
+  };
+
+  it('clears the runtime a previous install left in the install folder, so one kind over the other switches kinds', () => {
+    const body = macro();
+    const guard = body.indexOf('IfFileExists "$INSTDIR\\runtime\\*.*" 0 ledge_runtime_cleared');
+    const close = body.indexOf('!insertmacro CheckIfAppIsRunning "$INSTDIR\\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"');
+    const clear = body.indexOf('RMDir /r "$INSTDIR\\runtime"');
+    expect(body.indexOf('StrCmp $INSTDIR "" ledge_runtime_cleared')).toBeGreaterThan(-1);
+    expect(body.indexOf('StrCmp $INSTDIR "" ledge_runtime_cleared')).toBeLessThan(guard);
+    expect(guard).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(guard);
+    expect(clear).toBeGreaterThan(close);
+    expect(body.indexOf('ledge_runtime_cleared:')).toBeGreaterThan(clear);
+    // Only the install folder's runtime: Desktop's copies under %LOCALAPPDATA% are what running agents use.
+    expect(body).not.toMatch(/RMDir \/r "\$LOCALAPPDATA/);
+  });
+});
+
 describe('the uninstall step of the Windows installer', () => {
   const hooks = () => read('apps/desktop/src-tauri/windows/hooks.nsh');
   const macro = () => {
