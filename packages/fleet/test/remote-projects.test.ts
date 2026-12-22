@@ -60,6 +60,19 @@ describe('the fleet reads and writes the projects of other machines', () => {
     expect(() => api.fleet!.setRemoteProjects('vm', vmState)).toThrow(expect.objectContaining({ name: 'DaemonOutdated', message: expect.stringContaining('local Ledge daemon') }));
     expect(sets(vm)).toEqual([]);
   });
+  it('names the rev of the projects a save was built on as `base` (#185), and sends none when it does not know them', () => {
+    const { api, local, vm } = setup();
+    vm.emit(snap('vm')); vm.emit({ type: 'projects', projects: vmState, rev: 'r1' });
+    const built = api.fleet!.remoteProjects().get('vm')!.projects!;
+    api.fleet!.setRemoteProjects('vm', built, { from: built });
+    api.fleet!.setRemoteProjects('vm', built);
+    api.fleet!.setRemoteProjects('vm', built, { from: { projects: [], rules: [] } });
+    expect(sets(vm).map(m => (m as { base?: string }).base)).toEqual(['r1', undefined, undefined]);
+    local.emit({ type: 'projects', projects: { projects: [], rules: [] }, rev: 'p1' });
+    const mine = api.fleet!.projects()!;
+    api.fleet!.setProjects(mine, { from: mine });
+    expect((sets(local).at(-1) as { base?: string }).base).toBe('p1');
+  });
   it('keeps the last projects of a machine that went down, « offline », and drops a machine removed', () => {
     const { api, local, vm } = setup();
     vm.emit(snap('vm')); vm.emit({ type: 'projects', projects: vmState });

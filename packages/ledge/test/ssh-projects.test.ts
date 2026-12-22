@@ -92,6 +92,7 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
     expect(remoteFile(remote.home).projects[0]?.repos).toHaveLength(1);
 
     // Two editors: a project added on the other machine by its own front reaches this PC, and this PC's next save keeps it.
+    const before = remoteOf(fleet)!.projects!;
     const token = readFileSync(join(remote.home, 'token'), 'utf8').trim();
     const there = new WebSocket(`ws://127.0.0.1:${remote.port}`, { headers: { authorization: `Bearer ${token}` } });
     cleanup.push(() => there.terminate());
@@ -99,8 +100,15 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
     const docs = { id: 'docs', name: 'Docs', color: 'red', description: '', repos: [{ machine: 'local', path: '/work/docs' }] };
     there.send(JSON.stringify({ type: 'projects.set', projects: { ...remoteFile(remote.home), projects: [...remoteFile(remote.home).projects, docs] } }));
     await until(() => !!remoteOf(fleet)?.projects?.projects.some(p => p.id === 'docs'), 10_000);
+    // A save built on the set from before that edit (still in flight when the editor saved) is refused `stale`, never undoing it.
+    errors.length = 0;
+    fleet.setRemoteProjects('bx', withProject(before, { ...before.projects[0]!, name: 'API stale' }), { from: before });
+    await until(() => errors.length > 0, 10_000);
+    expect(errors[0]).toMatchObject({ request: 'projects.set', code: 'stale' });
+    expect(remoteFile(remote.home).projects.map(p => p.id).sort()).toEqual(['api', 'docs']);
+    // Applied again on the newer set, as the editor does: accepted, and both edits are there.
     const latest = remoteOf(fleet)!.projects!;
-    fleet.setRemoteProjects('bx', withProject(latest, { ...latest.projects.find(p => p.id === 'api')!, name: 'API v3' }));
+    fleet.setRemoteProjects('bx', withProject(latest, { ...latest.projects.find(p => p.id === 'api')!, name: 'API v3' }), { from: latest });
     await until(() => remoteFile(remote.home).projects.some(p => p.name === 'API v3'), 10_000);
     expect(remoteFile(remote.home).projects.map(p => p.id).sort()).toEqual(['api', 'docs']);
 
