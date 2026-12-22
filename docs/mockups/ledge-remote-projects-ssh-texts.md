@@ -44,3 +44,25 @@ dans ces écrans (« Masquer sur ce PC », « 1 masqué sur ce PC »).
   la VM.
 - Clés proposées : `side.remote.outdated.bodyLocal` (sans argument) ; pour l'éditeur, une table `refusedRemote` (`offline`, `outdated`,
   `outdatedLocal`) à côté de `refused`.
+
+## 3. La VM se déconnecte pendant qu'on modifie un de ses projets (complément du 2026-12-22, à valider)
+
+Aujourd'hui (depuis #160), la fenêtre « Modifier (sur VM) » se ferme sans un mot quand la VM se déconnecte : la
+modification en cours disparaît et peut sembler enregistrée.
+
+**Proposition (a), recommandée, sans texte nouveau :**
+- La fenêtre reste ouverte et garde ce qui a été tapé.
+- Dès que la VM se déconnecte, la ligne approuvée au §2 s'affiche à la place des refus, près des boutons :
+  « VM est hors ligne : rien n'a changé. » / « VM is offline: nothing changed. »
+- « Enregistrer » reste cliquable : tant que la VM est hors ligne, un clic n'envoie rien et laisse la même ligne.
+- Quand la VM revient, la ligne disparaît et « Enregistrer » enregistre normalement.
+- Un enregistrement déjà parti quand le lien tombe garde le texte actuel « Le daemon n'a pas confirmé ce changement. » :
+  Ledge ne sait pas s'il est arrivé.
+- « Annuler » et × ferment comme aujourd'hui, sans garder la modification.
+
+**(b), écartée :** fermer la fenêtre avec un message « VM est hors ligne : rien n'a changé. ». La modification serait
+perdue.
+
+Captures : `ledge-remote-projects-ssh-offline-editor-{dark,light}-{fr,en}.png`. Le vrai Desktop de main avec la fenêtre
+ouverte ; la ligne est ajoutée dans la page (`remote-projects-ssh-texts/offline-editor.spec.ts`). Le pied est montré tel
+que l'app le dispose dans une fenêtre étroite, comme la capture de dev-front (c8) : seule la ligne est la proposition.
