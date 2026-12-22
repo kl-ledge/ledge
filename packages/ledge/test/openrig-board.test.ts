@@ -461,10 +461,10 @@ describe('board: a delegation followed through blockedOn', () => {
     }
   });
 
-  // Live, 2026-12-22 21:05Z: the coordinator's row to the lead, the lead's row to the back-end developer, that one's row to
-  // the front-end developer at work. The card showed « En attente » instead of « En cours · dev-front ».
-  // Live, 2026-12-22 (#221's two installers): the coordinator's row to the lead, the lead's row to the back-end developer, that one's
-  // row to the front-end developer at work, and the back-end developer's own follow-up waiting on the lead's row too.
+  // The rows as OpenRig wrote them on 2026-12-22 (#221's two installers): the coordinator's row to the lead, the lead's row to the
+  // back-end developer, that one's row to the front-end developer at work, and the back-end developer's own follow-up waiting on the
+  // lead's row too. These lock what the board does with them; they do not reproduce the « En attente » the owner reported then, which
+  // these rows do not give.
   describe('the live chain of three delegations', () => {
     const FRONT = 'dev-front-2@ledge-dev';
     const top = () => row('a', COORD, LEAD, 'blocked', '20:42', { blockedOn: 'b', claimedAt: t('20:42'), summary: 'Deux installeurs', tsUpdated: t('20:43') });
@@ -524,16 +524,17 @@ describe('board: a delegation followed through blockedOn', () => {
       await expect(board.detail('a')).resolves.toBeTruthy();
     });
 
-    it('the end done: the row that waited on it speaks until its wait lifts', async () => {
+    // OpenRig closes the row waited on and releases the waiting row in one step: pending again, no blockedOn, claimedAt kept.
+    it('the end done: the row that waited on it is its holder\'s work again, « En cours » with that seat', async () => {
       const rows = [
         top(),
-        row('b', LEAD, BACK, 'blocked', '20:43', { blockedOn: 'c', claimedAt: t('20:43') }),
+        row('b', LEAD, BACK, 'pending', '20:43', { claimedAt: t('20:43'), tsUpdated: t('21:03'), waiting: { lastMeaningfulChange: { at: t('21:03') } } }),
         row('c', BACK, FRONT, 'done', '20:56', { claimedAt: t('20:56'), tsUpdated: t('21:03'), closureReason: 'no-follow-on' })
       ];
-      const { board } = boardOf({ rows, state: stateWith({ [BACK]: 'running' }), now: at('21:04') });
+      const { board } = boardOf({ rows, state: stateWith({ [BACK]: 'idle' }), now: at('21:04') });
       const r = await board.read();
       expect(parseBoardCards(r.cards).map(c => c.id)).toEqual(['a']);
-      expect(card(r.cards, 'a')).toMatchObject({ column: 'waiting', kind: 'blocked', holder: { seat: BACK }, waitsOn: { kind: 'row', qitemId: 'c' } });
+      expect(card(r.cards, 'a')).toMatchObject({ column: 'running', kind: 'working', holder: { seat: BACK } });
       expect(board.lastRow('a')).toBe('b');
     });
   });
