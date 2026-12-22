@@ -116,12 +116,17 @@ export function paneHostClient(opts: { path: () => string; token: () => string |
     return c;
   }
 
+  /** Whether the connection being opened may start a host: a read's never does. */
+  let connStarts = false;
+  function track(p: Promise<Conn>, starts: boolean): Promise<Conn> {
+    conn = p; connStarts = starts;
+    p.then(c => c.sock.once('close', () => { if (conn === p) conn = null; }), () => { if (conn === p) conn = null; });
+    return p;
+  }
   function ensure(start: boolean): Promise<Conn> {
-    if (!conn) {
-      const p = open(start);
-      conn = p;
-      p.then(c => c.sock.once('close', () => { if (conn === p) conn = null; }), () => { if (conn === p) conn = null; });
-    }
+    if (!conn) return track(open(start), start);
+    // A pane asked for while a read is still looking for a host: if that read finds none, this one starts it.
+    if (start && !connStarts) return track(conn.catch(e => { if (e instanceof NoHost) return open(true); throw e; }), true);
     return conn;
   }
   /** A call that starts a host if none answers. One that reached a host as it closed goes once more, to a new host. */

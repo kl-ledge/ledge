@@ -66,6 +66,17 @@ describe('paneHostClient', () => {
     expect(calls.n).toBe(1);
   });
 
+  // review-qa: the daemon reads every second, so a launch on a PC with no pane can meet a read still looking for a host.
+  it('a pane asked for while a read looks for a host starts the host', async () => {
+    const path = freshPath(); const calls = { n: 0 };
+    const c = make(path, calls, noPanes());
+    const poll = c.listSessions();
+    const made = c.newSession({ name: 'x', cwd: tmpdir(), env: {}, command: [process.execPath] }).then(() => 'ok', (e: Error) => e.message);
+    expect(await poll).toEqual([]);
+    expect(await made).toBe('no ConPTY here');
+    expect(calls.n).toBe(1);
+  });
+
   it('says so when the host never comes', async () => {
     const path = freshPath();
     const c = paneHostClient({ path: () => path, token: () => TOKEN, start: () => {}, connectMs: 300 }); clients.push(c);
