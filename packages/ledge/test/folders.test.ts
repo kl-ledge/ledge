@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, existsSync, statSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
-import { listFolder, createFolder, gitBranchOf } from '../src/daemon/folders.js';
+import { listFolder, createFolder, gitBranchOf, resolveFolder } from '../src/daemon/folders.js';
 import { inspectRepos } from '../src/daemon/repos.js';
 import { readOrigin } from '../src/daemon/scan.js';
 
@@ -183,5 +183,20 @@ describe('readOrigin (#160 review)', () => {
       execFile('git', args, { cwd, env: { ...env, GIT_CONFIG_NOSYSTEM: '', GIT_CONFIG_SYSTEM: sys } }, (err, stdout) =>
         res({ code: err ? (typeof (err as { code?: unknown }).code === 'number' ? (err as unknown as { code: number }).code : null) : 0, stdout: String(stdout) })));
     expect(await readOrigin(repo, trusted)).toBeNull();
+  });
+});
+
+describe('Windows folders (native Windows)', () => {
+  it('~\\ expands like ~/', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'ledge-home-')); mkdirSync(join(home, 'sub'));
+    expect(await resolveFolder('~\\sub', home)).toBe(join(home, 'sub'));
+  });
+  it.skipIf(process.platform !== 'win32')('createFolder refuses a Windows-invalid name', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'ledge-home-'));
+    for (const bad of ['a:b', 'con', 'x.']) expect((await createFolder(home, bad, home)).error).toBe(`invalid folder name: ${bad}`);
+  });
+  it('createFolder keeps taking a name only Windows refuses, elsewhere', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'ledge-home-'));
+    expect((await createFolder(home, process.platform === 'win32' ? 'ok-name' : 'a:b', home)).error).toBeUndefined();
   });
 });

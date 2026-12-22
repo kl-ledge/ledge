@@ -1,4 +1,5 @@
-import { readFile, writeFile, rename, rm, lstat, realpath } from 'node:fs/promises';
+import { readFile, writeFile, rm, lstat, realpath } from 'node:fs/promises';
+import { renameRetry } from '../fs-retry.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { paths } from '../paths.js';
@@ -67,7 +68,7 @@ async function pruneJsonFile(path: string, remove: (current: unknown) => { setti
   if (!removed) return 0;
   const tmp = `${path}.ledge-${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(settings, null, 2) + '\n');
-  await rename(tmp, path);
+  await renameRetry(tmp, path);
   return removed;
 }
 

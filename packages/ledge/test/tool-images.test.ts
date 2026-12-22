@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, truncateSync } from
 import { CAPTURE_RAW_MAX } from '@ledge/protocol';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { toolImages } from '../src/cli/toolImages.js';
+import { imageSourceOf, toolImages } from '../src/cli/toolImages.js';
 
 const claude = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } };
 const mcp = { type: 'image', data: 'BBBB', mimeType: 'image/jpeg' };
@@ -54,5 +54,14 @@ describe('toolImages', () => {
       expect(toolImages([text(big)], home)).toEqual({ images: [], dropped: true });
       expect(toolImages([{ type: 'text', text: `[Image: source: ${big}]\n[Image: source: ${file}]` }], home)).toEqual({ images: [{ mime: 'image/png', data: png.toString('base64') }], dropped: true });
     });
+  });
+});
+
+describe('the source line of an image on Windows', () => {
+  it('reads a Windows path as well as a POSIX one (Claude Code on native Windows)', () => {
+    expect(imageSourceOf('[Image: source: C:\\Users\\po\\.claude\\projects\\p\\a.png]')).toBe('C:\\Users\\po\\.claude\\projects\\p\\a.png');
+    expect(imageSourceOf('[Image: source: c:/u/a.png]')).toBe('c:/u/a.png');
+    expect(imageSourceOf('[Image: source: /home/u/a.png]')).toBe('/home/u/a.png');
+    expect(imageSourceOf('[Image: source: a.png]')).toBeUndefined();
   });
 });

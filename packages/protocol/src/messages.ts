@@ -143,6 +143,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Its `/ssh/<alias>` link carries the other machine's `projects` and `projects.set` (#185). Without it, that machine's projects
    *  never arrive however recent its Ledge: the front then blames this daemon, not the other machine. */ sshProjects: z.boolean().optional(),
   /** Follows Antigravity CLI (`agy`) sessions: a `session.launch` with `tool: 'agy'` is understood (an older daemon refuses it). */ agy: z.boolean().optional(),
+  /** Node's `process.platform`: `win32` is native Windows, where a front hides what that mode does not offer yet (absent from older daemons). */ platform: z.string().optional(),
   /** Its home folder, so a client shows the folders under it as `~` (absent from older daemons). */ home: z.string().optional(), mobile: z.boolean().optional(),
   /** Answers `openrig.status` and `openrig.act`: drives OpenRig on its machine. */ openrig: z.boolean().optional(),
   /** Answers `openrig.roles`, `openrig.role` and `openrig.roleFile`: reads OpenRig's roles (agent specs). */ openrigRoles: z.boolean().optional(),

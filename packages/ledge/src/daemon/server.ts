@@ -1,3 +1,4 @@
+import { ledgePort } from '../port.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
@@ -592,7 +593,7 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
   await new Promise<void>((res, rej) => {
     const onError = (e: Error) => rej(e);
     wss.once('error', onError);
-    httpServer.listen(opts.port ?? PROTOCOL_PORT, opts.host ?? '127.0.0.1', () => { wss.off('error', onError); res(); });
+    httpServer.listen(opts.port ?? ledgePort(), opts.host ?? '127.0.0.1', () => { wss.off('error', onError); res(); });
   });
   wss.on('error', e => log(`daemon server error: ${e.message}`));
   const port = (httpServer.address() as { port: number }).port;

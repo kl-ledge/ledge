@@ -10,6 +10,7 @@ export * from './aside.js';
 export * from './machines.js';
 export * from './island.js';
 export * from './projects.js';
+export * from './paths.js';
 export * from './remoteProjects.js';
 export * from './broadcast.js';
 export * from './external.js';

@@ -1,4 +1,5 @@
-import { readFile, writeFile, mkdir, rename, realpath, rm, stat, lstat, readlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, realpath, rm, stat, lstat, readlink } from 'node:fs/promises';
+import { renameRetry } from '../fs-retry.js';
 import { execFile } from 'node:child_process';
 import { homedir, userInfo } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -167,7 +168,7 @@ async function mergeJsonFile(path: string, merge: (current: unknown) => { settin
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.ledge-${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(settings, null, 2) + '\n');
-  await rename(tmp, path);
+  await renameRetry(tmp, path);
   return true;
 }
 
@@ -233,7 +234,7 @@ async function writeIfChanged(path: string, content: string, mode?: number): Pro
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.ledge-${process.pid}.tmp`;
   await writeFile(tmp, content, mode === undefined ? {} : { mode });
-  await rename(tmp, path);
+  await renameRetry(tmp, path);
   return true;
 }
 
@@ -369,7 +370,7 @@ export async function writeBin(opts: { link: string; node: string; target: strin
   await mkdir(dirname(opts.link), { recursive: true });
   const tmp = `${opts.link}.tmp`;
   await writeFile(tmp, script, { mode: 0o755 });
-  await rename(tmp, opts.link);
+  await renameRetry(tmp, opts.link);
   return `${opts.link} runs ${opts.target} with ${opts.node}${was !== null ? ` (was a link to ${was})` : ''}`;
 }
 
