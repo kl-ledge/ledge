@@ -1,5 +1,5 @@
 import { StringDecoder } from 'node:string_decoder';
-import { createServer, connect, type Socket } from 'node:net';
+import { createServer, connect, type Server, type Socket } from 'node:net';
 import { existsSync, unlinkSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { log as daemonLog } from '../log.js';
@@ -19,6 +19,34 @@ async function clearStaleSocket(path: string): Promise<void> {
   unlinkSync(path);
 }
 
+/** How long a closing host still answers `CLOSING` before it ends its connections. */
+const CLOSING_GRACE_MS = 200;
+
+/** Whether a host answers on `path` within `ms`. On Windows a pipe whose instances are all taken makes a connect wait (up
+ *  to 30 s in libuv), but a live host always has a free one, so a slow answer is no host. */
+const answers = (path: string, ms: number) => new Promise<boolean>(r => {
+  const s = connect(path);
+  const done = (v: boolean) => { clearTimeout(t); s.destroy(); r(v); };
+  const t = setTimeout(() => done(false), ms);
+  s.once('connect', () => done(true)); s.once('error', () => done(false));
+});
+
+/**
+ * Listens on `path`. On Windows the pipe's name stays taken while a host that is leaving still has a connection open
+ * (its last ones end within a second, host.close): with no host answering there, it tries again for a few seconds, so
+ * the host the daemon starts right after another left does not fail. A host that answers keeps the name.
+ */
+async function listenOn(server: Server, path: string, waitMs = 3000): Promise<void> {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    try { await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(path, () => { server.off('error', rej); res(); }); }); return; }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || process.platform !== 'win32' || Date.now() >= end || await answers(path, 300)) throw e;
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+}
+
 /**
  * `ledge panehost`: keeps the agents' ConPTY panes in a process of their own, so they outlive the daemon, and serves
  * them over a local socket (protocol.ts). Every connection proves it holds the daemon token first (handshake, the token
@@ -26,9 +54,6 @@ async function clearStaleSocket(path: string): Promise<void> {
  * daemon connected or not: nothing is left to keep alive, and the build that started it (an older one, after a Desktop
  * update) is let go. A request that comes while it closes is refused (`CLOSING`); the daemon's client starts a new host.
  */
-/** How long a closing host still answers `CLOSING` before it ends its connections. */
-const CLOSING_GRACE_MS = 200;
-
 export async function startPaneHost(opts: { path: string; token: string; panes?: PanesTmux; idleExitMs?: number; helloMs?: number; log?: (line: string) => void }): Promise<PaneHost> {
   const panes = opts.panes ?? conptyPanes();
   const log = opts.log ?? daemonLog;
@@ -152,11 +177,14 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
   });
 
   await clearStaleSocket(opts.path);
-  await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(opts.path, () => { server.off('error', rej); res(); }); });
+  await listenOn(server, opts.path);
   log(`pane host listening on ${opts.path} (pid ${process.pid})`);
 
-  async function close(): Promise<void> {
-    if (closed) return; closed = true;
+  let closing: Promise<void> | null = null;
+  /** Ends the host; a second call waits for the same end (the name is free once it resolves). */
+  function close(): Promise<void> { return closing ??= shut(); }
+  async function shut(): Promise<void> {
+    closed = true;
     clearInterval(idle);
     // No new connection from here: one would reach a host on its way out instead of starting the next.
     const stopped = new Promise<void>(r => server.close(() => r()));

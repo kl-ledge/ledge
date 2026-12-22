@@ -136,6 +136,8 @@ describe('paneHostClient', () => {
     const pending = c.capture('x', 10).then(v => v, (e: Error) => e.message);
     await hosts[0]!.close();
     expect(await pending).toSatisfy((v: unknown) => v === null || /closed|closing/.test(String(v)));
+    // On Windows the client may hear of the end after close() resolved: a read sent in between fails as in flight.
+    await until(async () => (await c.listSessions().catch(() => null)) !== null);
     expect(await c.listSessions()).toEqual([]);
     expect(calls.n).toBe(1);
     await begin(c);
