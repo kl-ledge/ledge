@@ -175,6 +175,47 @@ pub struct Runtime {
     pub git_cmd: Option<PathBuf>,
 }
 
+/// Which installer this Ledge Desktop came from: the normal one, or the one that carries the runtime for Windows
+/// without WSL. Read from what the install holds, not from a build flag, so installing one kind over the other changes
+/// it, and its updates follow (`update_feed`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallKind {
+    Standard,
+    NoWsl,
+}
+
+impl InstallKind {
+    /// As the page reads it (`native_info.kind`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            InstallKind::Standard => "standard",
+            InstallKind::NoWsl => "no-wsl",
+        }
+    }
+}
+
+/// The update feed of the installer that carries the runtime; release.yml publishes it beside `latest-desktop.json`
+/// (approved name, mockup `ledge-windows-native` §9; a rename changes it here and in release.yml's `NO_WSL_FEED`).
+pub const NO_WSL_FEED: &str =
+    "https://github.com/kl-ledge/ledge/releases/latest/download/latest-desktop-no-wsl.json";
+
+/// No-wsl when the installer's runtime is in the resources (`runtime\core\BUILD`, the stamp `assemble.mjs` writes).
+pub fn install_kind(resource_dir: Option<&Path>, exists: &dyn Fn(&Path) -> bool) -> InstallKind {
+    match resource_dir {
+        Some(r) if exists(&r.join("runtime").join("core").join("BUILD")) => InstallKind::NoWsl,
+        _ => InstallKind::Standard,
+    }
+}
+
+/// The feed an install's updates come from: its own kind's, so an update never swaps kinds. None is the endpoint in
+/// tauri.conf.json (`latest-desktop.json`).
+pub fn update_feed(kind: InstallKind) -> Option<&'static str> {
+    match kind {
+        InstallKind::Standard => None,
+        InstallKind::NoWsl => Some(NO_WSL_FEED),
+    }
+}
+
 /// Where the daemon's runtime comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeSource {
@@ -344,6 +385,21 @@ mod tests {
         for bad in [r"C:\x\ssh", "../ssh", "C:ssh", ""] {
             assert_eq!(resolve_program(bad, path, &|_| true), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn an_install_that_carries_the_runtime_follows_the_no_wsl_feed() {
+        let res = Path::new(r"C:\app");
+        let build = res.join("runtime").join("core").join("BUILD");
+        let carries = |p: &Path| p == build;
+        assert_eq!(install_kind(Some(res), &carries), InstallKind::NoWsl);
+        assert_eq!(install_kind(Some(res), &|_| false), InstallKind::Standard);
+        assert_eq!(install_kind(None, &|_| true), InstallKind::Standard);
+        assert_eq!(update_feed(InstallKind::NoWsl), Some(NO_WSL_FEED));
+        assert_eq!(update_feed(InstallKind::Standard), None);
+        assert_eq!(InstallKind::NoWsl.as_str(), "no-wsl");
+        assert_eq!(InstallKind::Standard.as_str(), "standard");
+        assert!(NO_WSL_FEED.starts_with("https://"));
     }
 
     #[test]

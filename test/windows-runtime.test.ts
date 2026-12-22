@@ -96,16 +96,57 @@ describe('the Windows runtime the installer carries', () => {
 describe('the Windows release build', () => {
   const workflow = () => read('.github/workflows/release.yml');
 
-  it('assembles the runtime before building Desktop, and builds Desktop with it, in the dry run as on a tag', () => {
+  const env = (w: string, k: string) => w.match(new RegExp(`^  ${k}: (\\S+)$`, 'm'))?.[1];
+
+  it('builds one Desktop and bundles it twice: the normal installer as before, then the one with the runtime', () => {
     const w = workflow();
     const assemble = w.indexOf('node scripts/windows-runtime/assemble.mjs apps/desktop/src-tauri/runtime');
-    const build = w.indexOf('pnpm tauri build --config src-tauri/tauri.runtime.conf.json');
+    const build = w.indexOf('pnpm tauri build\n');
+    const normal = w.indexOf('Save-Installer desktop-out "Ledge.Desktop_$($env:VERSION)_x64-setup.exe"');
+    const bundle = w.indexOf('pnpm tauri bundle --bundles nsis --config src-tauri/tauri.runtime.conf.json');
+    const noWsl = w.indexOf('Save-Installer desktop-no-wsl-out "Ledge.Desktop_$($env:VERSION)_x64-$($env:NO_WSL_NAME)-setup.exe"');
     expect(assemble).toBeGreaterThan(0);
+    // The normal installer is built without the runtime and set aside before the second bundle writes over its file.
     expect(build).toBeGreaterThan(assemble);
-    expect(w).not.toMatch(/run: pnpm tauri build\s*\n/);
-    // No `if:` on the step: the dry run assembles it too.
-    const step = w.slice(w.lastIndexOf('- name:', assemble), assemble);
-    expect(step).not.toMatch(/^\s+if:/m);
+    expect(normal).toBeGreaterThan(build);
+    expect(bundle).toBeGreaterThan(normal);
+    expect(noWsl).toBeGreaterThan(bundle);
+    expect(w).not.toContain('pnpm tauri build --config');
+    // No `if:` on either step: the dry run builds both.
+    for (const at of [assemble, build]) expect(w.slice(w.lastIndexOf('- name:', at), at)).not.toMatch(/^\s+if:/m);
+  });
+
+  it('keeps both installers of a dry run, each its own artifact', () => {
+    const w = workflow();
+    expect(w).toMatch(/name: ledge-desktop-installer\n\s+path: desktop-out\/\*/);
+    expect(w).toMatch(/name: ledge-desktop-installer-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*/);
+  });
+
+  it('publishes each kind with its own manifest and alias, the normal ones unchanged', () => {
+    const w = workflow();
+    expect(env(w, 'NO_WSL_NAME')).toBe('no-wsl');
+    expect(w).toContain("Set-Content -Path latest-desktop.json");
+    expect(w).toContain("node scripts/latest-json.mjs $env:TAG $noWslExe release-notes.md | Set-Content -Path $env:NO_WSL_FEED");
+    expect(w).toContain("'Ledge.Desktop_x64-setup.exe'");
+    expect(w).toContain('"Ledge.Desktop_x64-$($env:NO_WSL_NAME)-setup.exe"');
+    const assets = w.match(/\$assets = @\(\$desktopExe, "\$desktopExe\.sig", \$desktopLatest[\s\S]*?\)\n/)?.[0] ?? '';
+    for (const a of ["'latest-desktop.json'", '$noWslExe', '"$noWslExe.sig"', '$noWslLatest', '$env:NO_WSL_FEED']) expect(assets, a).toContain(a);
+    // A pre-release carries both installers and no manifest.
+    expect(w).toContain(`$assets = @($desktopExe, "$desktopExe.sig", $noWslExe, "$noWslExe.sig", 'ledge-mobile-build.json')`);
+    expect(w).toContain('for feed in latest-desktop.json "$NO_WSL_FEED"; do');
+  });
+
+  it('names the same feed as the one a no-wsl install reads', () => {
+    const feed = env(workflow(), 'NO_WSL_FEED');
+    expect(feed).toBe('latest-desktop-no-wsl.json');
+    const rust = read('crates/ledge-native/src/native.rs').match(/pub const NO_WSL_FEED: &str =\s*"([^"]+)"/)?.[1];
+    expect(rust).toBe(`https://github.com/kl-ledge/ledge/releases/latest/download/${feed}`);
+    // The normal install keeps tauri.conf.json's endpoint.
+    const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
+    expect(conf.plugins.updater.endpoints).toEqual(['https://github.com/kl-ledge/ledge/releases/latest/download/latest-desktop.json']);
+    // The kind is what the install carries: the stamp assemble.mjs writes in the runtime's core.
+    expect(read('crates/ledge-native/src/native.rs')).toContain('r.join("runtime").join("core").join("BUILD")');
+    expect(layout('runtime').build.replace(/\\/g, '/')).toBe('runtime/core/BUILD');
   });
 
   it('keeps the assembled runtime out of git', () => {
