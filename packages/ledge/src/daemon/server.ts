@@ -442,7 +442,7 @@ export async function startServer(opts: { store: Store; tmux: Tmux; port?: numbe
   /** When the person last opened each card (`openrig.card`): the daemon's, so every front counts the same updates. */
   const boardSeen = readSeen(seenPath);
   const board = opts.board ?? createBoard({ state: () => openrig.state(), http: fetchHttp, asks: async () => askWatch.asks(), journal: () => gate.journal(), seen: id => boardSeen.get(id), background: seat => restingWithWork(store.all(), seat) });
-  const requests = opts.requests ?? createRequests({ state: () => openrig.state(), run: execRun(asLedge), http: fetchHttp, lastRow: id => board.lastRow(id) });
+  const requests = opts.requests ?? createRequests({ state: () => openrig.state(), run: execRun(asLedge), http: fetchHttp, lastRow: id => board.lastRow(id), openRows: id => board.openRows(id) });
   const boardWatch = opts.boardWatch ?? createBoardWatch({ path: join(openrigDir, 'board-notices.json') });
   const GATE_STATUS_MS = 30_000, GATE_SETTLE_MS = opts.gateSettleMs ?? 5_000, GATE_SETTLE_WINDOW_MS = 90_000;
   let gateRead: { at: number; status: Promise<GateStatus> } | undefined;

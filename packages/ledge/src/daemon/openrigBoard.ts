@@ -58,6 +58,8 @@ export interface BoardService {
   /** The « lâchée » cards of the last read. */ stalledNow(): BoardCard[];
   /** The chain's last open row of a card of the last read (the row a gesture acts on); undefined for a card not read or ended. */ lastRow(cardId: string): string | undefined;
   /** The card of the last read that a row belongs to: one of its chain's rows, or a piece of news that answers one (`replyTo`). */ cardOf(qitemId: string): string | undefined;
+  /** The open rows of a card of the last read that follows a delegation, the deepest first and the request's last: what « Annuler »
+   *  drops, so the whole request stops (Guillaume, 2026-12-22, « b »). Empty for a card not read, ended, or with no delegation. */ openRows(cardId: string): string[];
   /** The cards of the last read that took in others' rows (a delegation), with the ids those had as cards: what was said of them
    *  (a stalled episode) is not said again under the card that took them in. */ merged(): ReadonlyMap<string, readonly string[]>;
 }
@@ -97,9 +99,11 @@ const blockedOnOf = (steps: readonly Json[]): string[] => steps.flatMap(s => {
 /** Never followed into: a request to a person (the row waiting on it is « À toi »), or the queue's own sweep. */
 const toPerson = (r: Json): boolean => isPerson(str(r.destinationSession) ?? '') || !!str(r.humanIntent) || isSweep(r);
 async function delegated(q: ReturnType<typeof queueReader>, chain: readonly Json[], stop: (r: Json) => boolean = toPerson):
-  Promise<{ end: Json; rows: Json[]; roots: string[]; partial: boolean }> {
+  Promise<{ end: Json; rows: Json[]; roots: string[]; path: string[]; partial: boolean }> {
   const seen = new Set(chain.map(c => str(c.qitemId)!));
   const rows: Json[] = [], roots: string[] = [];
+  /** The open row of each level followed, from the chain's own down to the one with the work. */
+  const path: string[] = [str(chain.at(-1)!.qitemId)!];
   let partial = false, end = chain.at(-1)!;
   const take = (down: readonly Json[], root: string) => { roots.push(root); for (const c of down) { seen.add(str(c.qitemId)!); rows.push(c); } };
   // Down the delegations still open, to the row that has the work.
@@ -114,7 +118,7 @@ async function delegated(q: ReturnType<typeof queueReader>, chain: readonly Json
     // Its work ended (the wait is about to lift) or it went to someone who is no card's: the waiting row still speaks.
     if (!OPEN.has(str(tail.state) ?? '') || stop(tail)) break;
     if (!whole) partial = true;
-    take(down, on); end = tail;
+    take(down, on); end = tail; path.push(str(tail.qitemId)!);
   }
   // The delegations that ended: their rows are the card's (its news, its updates), never a « Livré » card of their own. Read from the
   // journals of the chain's last row and of the rows delegated to (read for the card anyway): a delegation made by a row before it
@@ -132,7 +136,7 @@ async function delegated(q: ReturnType<typeof queueReader>, chain: readonly Json
       take(down, on);
     }
   }
-  return { end, rows, roots, partial };
+  return { end, rows, roots, path, partial };
 }
 
 export function createBoard(deps: BoardDeps): BoardService {
@@ -143,7 +147,7 @@ export function createBoard(deps: BoardDeps): BoardService {
   /** When each seat was last seen working, so that a seat busy on a row it has not touched is not « lâchée ». */
   const seenWorking = new Map<string, number>();
   let stalled: BoardCard[] = [];
-  let lastRows = new Map<string, string>(), rowCards = new Map<string, string>(), mergedIds = new Map<string, string[]>();
+  let lastRows = new Map<string, string>(), rowCards = new Map<string, string>(), mergedIds = new Map<string, string[]>(), pathOf = new Map<string, string[]>();
 
   /** Whether OpenRig can be read, and the givers whose chains are cards: the person, the operator (coordinator), and Max (#163). */
   const reach = (st: OpenRigState): { url: string } | { openrig: BoardRead['openrig'] } => {
@@ -208,13 +212,13 @@ export function createBoard(deps: BoardDeps): BoardService {
       return isSweep(r) || !!str(r.humanIntent) || (OPERATOR_RIGS.has(rigOf(d)) && d !== operator);
     };
 
-    const cards = new Map<string, { card: BoardCard; ids: Set<string>; updated?: number; last?: string; roots?: string[] }>();
+    const cards = new Map<string, { card: BoardCard; ids: Set<string>; updated?: number; last?: string; roots?: string[]; path?: string[] }>();
     const attached = new Set<string>();
     /** Not followed into: a row nobody sees as a card, or one to the person (the row waiting on it is « À toi », with its holder). */
     const stopAt = (b: Json): boolean => skipped(b) || toPerson(b);
 
     // First the chains and where their delegations lead, so a chain taken in by another's card is not a card of its own.
-    type Seen = { r: Json; chain: Json[]; whole: boolean; end: Json; rows: Json[]; roots: string[]; partial: boolean };
+    type Seen = { r: Json; chain: Json[]; whole: boolean; end: Json; rows: Json[]; roots: string[]; path: string[]; partial: boolean };
     const seenRows: Seen[] = [];
     /** Each chain root taken in by other chains (a chain taken in takes in what it delegated, too), and the roots that took it. */
     const takenBy = new Map<string, Set<string>>();
@@ -237,7 +241,7 @@ export function createBoard(deps: BoardDeps): BoardService {
     // delegated roots are every level below it. Rows waiting on each other with no top above them all stay cards.
     const tops = new Set(seenRows.map(s => str(s.chain[0]!.qitemId)!).filter(id => !takenBy.has(id)));
     const taken = (id: string): boolean => [...(takenBy.get(id) ?? [])].some(by => tops.has(by));
-    for (const { chain, whole, end: last, rows, roots, partial: followPartial } of seenRows) {
+    for (const { chain, whole, end: last, rows, roots, path, partial: followPartial } of seenRows) {
       const root = chain[0]!;
       const id = str(root.qitemId)!;
       // Delegated to by another card's chain: that card shows its work.
@@ -301,7 +305,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       const updated = ms(str(last.tsUpdated)), had = cards.get(id);
       const deeper = !!had && rows.length > 0 && (had.roots?.length ?? 0) < roots.length;
       if (!had || deeper || (updated > (had.updated ?? 0) && (had.roots?.length ?? 0) <= roots.length)) {
-        cards.set(id, { card, ids: new Set([...ids, ...(had?.ids ?? [])]), updated, last: str(last.qitemId) ?? undefined, roots });
+        cards.set(id, { card, ids: new Set([...ids, ...(had?.ids ?? [])]), updated, last: str(last.qitemId) ?? undefined, roots, path });
       } else had.ids = new Set([...had.ids, ...ids]);
     }
 
@@ -367,6 +371,7 @@ export function createBoard(deps: BoardDeps): BoardService {
     rowCards = chainOfRow;
     lastRows = new Map([...cards].flatMap(([id, c]) => (c.last && c.card.column !== 'delivered' ? [[id, c.last] as const] : [])));
     mergedIds = new Map([...cards].flatMap(([id, c]) => (c.roots?.length ? [[id, [...c.roots]] as const] : [])));
+    pathOf = new Map([...cards].flatMap(([id, c]) => (c.card.column !== 'delivered' && (c.path?.length ?? 0) > 1 ? [[id, [...c.path!].reverse()] as const] : [])));
 
     const out = [...cards.values()].map(c => c.card)
       .sort((a, b) => COLUMN_ORDER.indexOf(a.column) - COLUMN_ORDER.indexOf(b.column) || b.since.localeCompare(a.since) || a.id.localeCompare(b.id));
@@ -442,5 +447,5 @@ export function createBoard(deps: BoardDeps): BoardService {
     reading = next.catch(() => undefined);
     return next;
   };
-  return { read: serial, detail, stalledNow: () => stalled, lastRow: id => lastRows.get(id), cardOf: r => rowCards.get(r), merged: () => mergedIds };
+  return { read: serial, detail, stalledNow: () => stalled, lastRow: id => lastRows.get(id), cardOf: r => rowCards.get(r), openRows: id => pathOf.get(id) ?? [], merged: () => mergedIds };
 }

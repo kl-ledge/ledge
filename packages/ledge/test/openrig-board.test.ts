@@ -394,6 +394,8 @@ describe('board: a delegation followed through blockedOn', () => {
     expect(board.lastRow('req')).toBe('ops');
     expect(['req', 'lead', 'ops'].map(x => board.cardOf(x))).toEqual(['req', 'req', 'req']);
     expect(board.merged().get('req')).toEqual(['lead', 'ops']);
+    // « Annuler » stops the whole request: its open rows, the deepest first.
+    expect(board.openRows('req')).toEqual(['ops', 'lead', 'req']);
     // The coordinator no longer « handles » it: the deployer does.
     expect(r.coordinator?.handling).toBe(0);
   });
@@ -454,6 +456,7 @@ describe('board: a delegation followed through blockedOn', () => {
       expect(parseBoardCards(r.cards).map(c => c.id), o.join()).toEqual(['req']);
       expect(card(r.cards, 'req')).toMatchObject({ column: 'running', holder: { seat: LEAD } });
       expect(board.lastRow('req')).toBe('l');
+      expect(board.openRows('req'), o.join()).toEqual(['l', 'f', 'req']);
     }
   });
 
@@ -493,7 +496,10 @@ describe('board: a delegation followed through blockedOn', () => {
 describe('board: a seat resting with work in the background', () => {
   it('is « En cours », not « Lâchée »; without it the same card is « Lâchée »', async () => {
     const rows = [row('w', PERSON, BACK, 'in-progress', '19:00', { claimedAt: t('19:00') })];
-    const bg = await boardOf({ rows, background: s => s === BACK }).board.read();
+    const b = boardOf({ rows, background: s => s === BACK });
+    const bg = await b.board.read();
+    // No delegation: « Annuler » keeps to the card's own row (lastRow), as before.
+    expect(b.board.openRows('w')).toEqual([]);
     expect(card(bg.cards, 'w')).toMatchObject({ column: 'running', kind: 'working', holder: { seat: BACK, activity: 'idle' } });
     const none = await boardOf({ rows, background: () => false }).board.read();
     expect(card(none.cards, 'w')).toMatchObject({ column: 'waiting', kind: 'stalled' });
