@@ -75,7 +75,7 @@ Only on this PC in native mode. One row per agent, with its logo:
 Card hint: « Claude Code et Codex sur ce PC, installés dans ton compte, sans droits administrateur. » / « Claude Code and Codex on
 this PC, installed in your account, without admin rights. »
 
-### 4 bis. An agent installed with npm (complement, for Guillaume's approval)
+### 4 bis. An agent installed with npm (complement, approved by Guillaume on 2026-12-22: « ok », via pilot-lead)
 
 Asked by dev-front (row `d8515379`, 2026-12-22) after the approval: someone installed Codex (or Claude Code) with npm. Windows then
 has only a `codex.cmd` shim, which Ledge never runs (no shell), so today's card would read « Non installé » while `codex` works in
