@@ -35,7 +35,7 @@ import { createOmpSeats, isOmpSeat, type OmpSeats } from './omp/seats.js';
 import { inspectRepos } from './repos.js';
 import { extraRoots, scanRepos } from './scan.js';
 import { createFolder, listFolder, resolveFolder } from './folders.js';
-import { loginShellEnv } from '../shell-path.js';
+import { overlayEnv, userEnv } from '../shell-path.js';
 import { log } from '../log.js';
 import { paths } from '../paths.js';
 import { ensureDaemonToken, hostAllowed, requestAuthorized, selectDaemonProtocol, sessionKey, tokenEquals } from '../auth.js';
@@ -269,8 +269,8 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
   const now = opts.now ?? (() => new Date().toISOString());
   const launcher = opts.launcher ?? [process.execPath, process.argv[1] ?? 'ledge'];
   // Under systemd the daemon has the bare system environment (no PATH to the agents, no proxy): a launched agent gets
-  // the login shell's on top of it, as a terminal would.
-  const agentEnv = opts.agentEnv ?? (async () => ({ ...process.env, ...(await loginShellEnv()) }));
+  // the user's on top of it, as a terminal would (the login shell's, or the registry's on native Windows).
+  const agentEnv = opts.agentEnv ?? (async () => overlayEnv(process.env, await userEnv()));
   const attachments = opts.attachments ?? new AttachmentStore(paths().attachments);
   /** The agents' processes, read from /proc: « Rattacher à Ledge » finds, checks and stops them (spec 2026-12-01 rattacher). */
   const processes = opts.processes ?? realProcesses();
@@ -2024,7 +2024,7 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
         void bornShell({
           session: { id: s.id, cwd: s.cwd, ...(s.workdir ? { workdir: s.workdir } : {}) },
           tag: msg.shell, cols: msg.cols, rows: msg.rows,
-          env: () => loginShellEnv(), newSession: o => opts.tmux.newSession(o),
+          env: () => userEnv(), newSession: o => opts.tmux.newSession(o),
           watch: (session, size) => panes.watch(reply, session, size), reply,
           alive: () => shellReplies.has(reply), gone: () => store.get(s.id) === undefined,
           killSession: name => { void opts.tmux.killSession(name).catch(() => log('shell kill failed')); },
