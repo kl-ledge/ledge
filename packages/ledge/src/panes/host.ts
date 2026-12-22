@@ -5,7 +5,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { log as daemonLog } from '../log.js';
 import { conptyPanes, type PaneAttachment, type PanesTmux } from './conpty.js';
 import type { ControlProcess } from '../mobile/terminal.js';
-import { frameLines, PANEHOST_PROTOCOL, proof, type AttachFrame, type PaneRequest, type PaneResponse } from './protocol.js';
+import { CLOSING, frameLines, PANEHOST_PROTOCOL, proof, type AttachFrame, type PaneRequest, type PaneResponse } from './protocol.js';
 
 export interface PaneHost { path: string; close(): Promise<void>; isClosed(): boolean; closed: Promise<void> }
 
@@ -22,9 +22,13 @@ async function clearStaleSocket(path: string): Promise<void> {
 /**
  * `ledge panehost`: keeps the agents' ConPTY panes in a process of their own, so they outlive the daemon, and serves
  * them over a local socket (protocol.ts). Every connection proves it holds the daemon token first (handshake, the token
- * never sent), within `helloMs` or it is closed. With no pane and no authenticated client for `idleExitMs` it closes:
- * nothing is left to keep alive.
+ * never sent), within `helloMs` or it is closed. With no pane and no request in hand for `idleExitMs` it closes, the
+ * daemon connected or not: nothing is left to keep alive, and the build that started it (an older one, after a Desktop
+ * update) is let go. A request that comes while it closes is refused (`CLOSING`); the daemon's client starts a new host.
  */
+/** How long a closing host still answers `CLOSING` before it ends its connections. */
+const CLOSING_GRACE_MS = 200;
+
 export async function startPaneHost(opts: { path: string; token: string; panes?: PanesTmux; idleExitMs?: number; helloMs?: number; log?: (line: string) => void }): Promise<PaneHost> {
   const panes = opts.panes ?? conptyPanes();
   const log = opts.log ?? daemonLog;
@@ -33,7 +37,7 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
   const sockets = new Set<Socket>();
   /** The connections that passed the handshake: only they keep the host up. */
   const authed = new Set<Socket>();
-  let closed = false, busyAt = Date.now();
+  let closed = false, busyAt = Date.now(), inHand = 0;
   let resolveClosed!: () => void;
   const closedP = new Promise<void>(r => { resolveClosed = r; });
 
@@ -115,7 +119,10 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
       // The lines stop at a `control` request, at once: what follows it in this chunk and the next ones is raw.
       if (req.op === 'control') taken = [feed.rest()];
       let control: ControlProcess | null = null;
+      if (closed) { reply({ id: req.id, ok: false, error: CLOSING }); if (taken) sock.end(); return; }
+      inHand++; busyAt = Date.now();
       handle(sock, req, (a, readOnly) => { if (sock.destroyed) a.detach(); else attached = { a, readOnly }; }, c => { control = c; })
+        .finally(() => { inHand--; busyAt = Date.now(); })
         .then(value => {
           reply({ id: req.id, ok: true, ...(value === undefined ? {} : { value }) });
           const c = control as ControlProcess | null;
@@ -151,14 +158,23 @@ export async function startPaneHost(opts: { path: string; token: string; panes?:
   async function close(): Promise<void> {
     if (closed) return; closed = true;
     clearInterval(idle);
+    // No new connection from here: one would reach a host on its way out instead of starting the next.
+    const stopped = new Promise<void>(r => server.close(() => r()));
     for (const name of await panes.listSessions()) await panes.killSession(name).catch(() => {});
-    for (const s of sockets) s.destroy();
-    await new Promise<void>(r => server.close(() => r()));
+    // A request already on its way gets its refusal before the connection ends: the client then knows the host never ran it,
+    // and gives it to the next host. One written after the client saw the end is never sent (client.ts).
+    if (sockets.size) await new Promise(r => setTimeout(r, CLOSING_GRACE_MS));
+    // Ended, not destroyed: a refusal written just before still reaches its client.
+    for (const s of sockets) s.end();
+    const slow = setTimeout(() => { for (const s of sockets) s.destroy(); }, 1000);
+    slow.unref?.();
+    await stopped;
+    clearTimeout(slow);
     resolveClosed();
   }
   const idle = setInterval(() => {
     void panes.listSessions().then(names => {
-      if (authed.size || names.length) { busyAt = Date.now(); return; }
+      if (names.length || inHand) { busyAt = Date.now(); return; }
       if (Date.now() - busyAt >= idleExitMs) { log(`pane host idle for ${idleExitMs} ms: closing`); void close(); }
     });
   }, Math.max(50, Math.min(idleExitMs / 3, 30_000)));
