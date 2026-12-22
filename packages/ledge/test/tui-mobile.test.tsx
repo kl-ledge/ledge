@@ -428,7 +428,8 @@ describe('Accès mobile › the devices box', () => {
     await until(() => tui!.frame().includes('enregistrer'));
     fits();
     await tui.press('\x1b');
-    await until(() => !tui!.frame().includes('enregistrer'));
+    // A bare Escape is told from a key sequence after a pause: on a loaded Windows runner the field took over 4 s to close.
+    await until(() => !tui!.frame().includes('enregistrer'), 10_000);
     await tui.press('x');
     await until(() => tui!.frame().includes('y / n'));
     fits();
