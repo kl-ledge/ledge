@@ -65,7 +65,7 @@ export async function settleTerminals(tmux: Pick<Tmux, 'killSession' | 'unsetWin
   }
 }
 
-export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket?: string } = {}): Promise<{ stop(): Promise<void>; port: number }> {
+export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket?: string; /** `daemon.stop` ends the process too (the CLI's daemon). */ exitOnStop?: boolean; /** Tests: the platform `daemon.stop` checks. */ platform?: NodeJS.Platform } = {}): Promise<{ stop(): Promise<void>; port: number }> {
   await ensureLedgeDir();
   const store = new Store();
   const loaded = await store.load();
@@ -136,7 +136,8 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
     return { ...process.env, ...(await shellEnv.env) };
   };
   const forge = createForgeService({ store, env: forgeEnv });
-  const server = await startServer({ store, tmux, processes, port: opts.port, daemon, updater, history, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, followRigs: true, remote });
+  let onStop = () => {};
+  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, followRigs: true, remote });
   usage.start();
   forge.start();
   ompLive = () => server.omp.liveCount();
@@ -152,6 +153,7 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
     await rm(paths().pid, { force: true }); log('daemon stopped');
   })();
   const onSignal = () => { stop().finally(() => process.exit(0)); };
+  onStop = () => { void stop().finally(() => { if (opts.exitOnStop) process.exit(0); }); };
   process.once('SIGTERM', onSignal);
   process.once('SIGINT', onSignal);
   return { stop, port: server.port };

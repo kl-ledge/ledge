@@ -38,7 +38,7 @@ export function bridge(opts: { input?: Readable; output?: Writable; port?: numbe
         try { msg = parseClientMessage(raw); } catch (e) { return refuse(raw, e); }
         // The machines list and the island settings are private to their host (spec §5.2): a front's set never reaches this daemon
         // through the bridge. Its projects are not (#185): another machine's front edits them here, through `projects.set`.
-        if (msg.type === 'machines.set' || msg.type === 'island.set') return;
+        if (msg.type === 'machines.set' || msg.type === 'island.set' || msg.type === 'daemon.stop') return;
         // Nor may a peer watch this machine's browsers or change its Playwright config.
         if (isBrowserMessage(msg.type)) return;
         if (ws.bufferedAmount > MAX_FRAME) throw new Error('Ledge bridge is overloaded');

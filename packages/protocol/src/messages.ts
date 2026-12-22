@@ -170,6 +170,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Answers a grouped `routine.cmd` (`others`) all or nothing: a client sends one only to a daemon that says it. */ routineGroups: z.boolean().optional(),
   /** Takes `session.aside` (#41): a Claude Code session's `/btw`, answered as an aside, not a thread item. */ aside: z.boolean().optional(),
   /** Takes `session.label`: a session's nickname, kept with it. A client sends one only to a daemon that says it. */ sessionLabel: z.boolean().optional(),
+  /** Takes `daemon.stop` (native Windows, which has no SIGTERM): Desktop sends it only to a daemon that says it. */ daemonStop: z.boolean().optional(),
   /** Its launcher answers `shell --nonce <N> <dir>` (#299): a free shell started through it gets the shell integration (OSC 633). */ freeShell: z.boolean().optional() });
 export type DaemonInfo = z.infer<typeof DaemonInfoSchema>;
 export const UpdateFailureSchema = z.enum(['git-install', 'no-systemd', 'sessions-at-risk', 'npm-failed', 'busy']);
@@ -459,6 +460,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     .map(type => z.object({ type: z.literal(type) })),
   /** Installs `@paradow/ledge@version` and restarts the service (spec 2026-10-12 auto-update §6). */
   z.object({ type: z.literal('update.daemon'), version: z.string().regex(SEMVER) }),
+  /** Stops the daemon (Windows has no SIGTERM to catch): Desktop on quit or before an update. The agents stay in the pane host. */
+  z.object({ type: z.literal('daemon.stop') }),
   /** Replaces the daemon's machines list (first connected front wins); refused unless valid. */
   z.object({ type: z.literal('machines.set'), machines: MachinesSchema }),
   /** Replaces the local daemon's projects and rules as a whole; refused unless valid. `base`: the `rev` of the set it was built
