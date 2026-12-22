@@ -216,15 +216,16 @@ export function createBoard(deps: BoardDeps): BoardService {
     // First the chains and where their delegations lead, so a chain taken in by another's card is not a card of its own.
     type Seen = { r: Json; chain: Json[]; whole: boolean; end: Json; rows: Json[]; roots: string[]; partial: boolean };
     const seenRows: Seen[] = [];
-    /** Each chain root taken in by another card's chain, and the root of the chain that took it. */
-    const takenBy = new Map<string, string>();
+    /** Each chain root taken in by other chains (a chain taken in takes in what it delegated, too), and the roots that took it. */
+    const takenBy = new Map<string, Set<string>>();
     for (const r of open) {
       if (skipped(r)) continue;
       if (isPerson(str(r.destinationSession) ?? '') && !askById.has(str(r.qitemId) ?? '')) continue;
       const got = await chainOf(r);
       if (!got) continue;
       const d = await delegated(q, got.chain, stopAt);
-      for (const id of d.roots) takenBy.set(id, str(got.chain[0]!.qitemId)!);
+      const root = str(got.chain[0]!.qitemId)!;
+      for (const id of d.roots) takenBy.set(id, new Set([...(takenBy.get(id) ?? []), root]));
       seenRows.push({ r, ...got, ...d });
     }
     const holderOf = (seat: string): BoardCard['holder'] => {
@@ -232,8 +233,10 @@ export function createBoard(deps: BoardDeps): BoardService {
       return { seat, ...(n ? { activity: n.activity, step: roleOf(n.logicalId) } : {}) };
     };
 
-    // Taken in by a chain that is not itself taken in (two rows waiting on each other both stay cards).
-    const taken = (id: string): boolean => { const by = takenBy.get(id); return !!by && !takenBy.has(by); };
+    // A chain is taken in when a chain that nobody took in (a top) took it, whatever the order the rows were listed in: a top's
+    // delegated roots are every level below it. Rows waiting on each other with no top above them all stay cards.
+    const tops = new Set(seenRows.map(s => str(s.chain[0]!.qitemId)!).filter(id => !takenBy.has(id)));
+    const taken = (id: string): boolean => [...(takenBy.get(id) ?? [])].some(by => tops.has(by));
     for (const { chain, whole, end: last, rows, roots, partial: followPartial } of seenRows) {
       const root = chain[0]!;
       const id = str(root.qitemId)!;

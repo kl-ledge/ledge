@@ -439,6 +439,24 @@ describe('board: a delegation followed through blockedOn', () => {
     expect(parseBoardCards(r.cards).map(c => c.id).sort()).toEqual(['follow', 'other', 'req']);
   });
 
+  // review-qa's probe: three levels of givers' rows, in any order the queue lists them (OpenRig's own is newest first).
+  it('nested delegations give one card whatever the order of the open rows', async () => {
+    const nested = (): Row[] => [
+      row('req', PERSON, COORD, 'blocked', '19:30', { blockedOn: 'f', claimedAt: t('19:31'), summary: 'Demande', tsUpdated: t('19:32') }),
+      row('l', COORD, LEAD, 'in-progress', '19:05', { claimedAt: t('19:05'), tsUpdated: t('19:50') }),
+      row('f', COORD, COORD, 'blocked', '19:00', { blockedOn: 'l', claimedAt: t('19:00'), summary: 'Suivi', tsUpdated: t('19:06') })
+    ];
+    const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    for (const o of orders) {
+      const rows = o.map(i => nested()[i]!);
+      const { board } = boardOf({ rows, state: stateWith({ [LEAD]: 'running' }) });
+      const r = await board.read();
+      expect(parseBoardCards(r.cards).map(c => c.id), o.join()).toEqual(['req']);
+      expect(card(r.cards, 'req')).toMatchObject({ column: 'running', holder: { seat: LEAD } });
+      expect(board.lastRow('req')).toBe('l');
+    }
+  });
+
   it('a wait on a row another seat made stays « Bloquée »; two rows waiting on each other both stay cards', async () => {
     const mutual = [row('x1', PERSON, LEAD, 'blocked', '19:00', { blockedOn: 'x2' }), row('x2', PERSON, BACK, 'blocked', '19:00', { blockedOn: 'x1' })];
     const r = await boardOf({ rows: mutual }).board.read();
