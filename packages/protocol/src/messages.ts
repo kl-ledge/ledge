@@ -31,6 +31,7 @@ import { ReportAgentResultSchema, ReportAgentSchema, ReportCreatedSchema, Report
 import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainResultSchema } from './brain.js';
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
+import { AgentsInstallSchema, AgentsInstalledSchema, AgentsListingSchema, AgentsStatusSchema } from './agents.js';
 import { ForgeActReplySchema, ForgeActSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeStateMessageSchema } from './forge.js';
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
 
@@ -171,6 +172,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Takes `session.aside` (#41): a Claude Code session's `/btw`, answered as an aside, not a thread item. */ aside: z.boolean().optional(),
   /** Takes `session.label`: a session's nickname, kept with it. A client sends one only to a daemon that says it. */ sessionLabel: z.boolean().optional(),
   /** Takes `daemon.stop` (native Windows, which has no SIGTERM): Desktop sends it only to a daemon that says it. */ daemonStop: z.boolean().optional(),
+  /** Answers `agents.status` and `agents.install`: native Windows installs Claude Code and Codex per user. */ agents: z.boolean().optional(),
   /** Its launcher answers `shell --nonce <N> <dir>` (#299): a free shell started through it gets the shell integration (OSC 633). */ freeShell: z.boolean().optional() });
 export type DaemonInfo = z.infer<typeof DaemonInfoSchema>;
 export const UpdateFailureSchema = z.enum(['git-install', 'no-systemd', 'sessions-at-risk', 'npm-failed', 'busy']);
@@ -183,6 +185,8 @@ export const SetupFailedSchema = z.literal(true).optional();
 export type UpdateFailure = z.infer<typeof UpdateFailureSchema>;
 
 export const ServerMessageSchema = z.discriminatedUnion('type', [
+  AgentsListingSchema,
+  AgentsInstalledSchema,
   BrowserLiveSchema,
   BrowserFrameSchema,
   BrowserEnabledSchema,
@@ -330,6 +334,8 @@ export const SUMMARY_MAX = 500;
 /** A card's rows to act on (#24), indexes into the turn's list, each once. */
 
 export const ClientMessageSchema = z.discriminatedUnion('type', [
+  AgentsStatusSchema,
+  AgentsInstallSchema,
   BrowserWatchSchema,
   BrowserUnwatchSchema,
   BrowserEnableSchema,
