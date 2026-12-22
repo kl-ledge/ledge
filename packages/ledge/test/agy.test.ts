@@ -498,3 +498,11 @@ describe('agy: the terminal sandbox hides the daemon', () => {
     expect(agy).not.toContain('BypassSandbox');
   });
 });
+
+describe('agyNested on native Windows', () => {
+  it('judges nothing and reads no /proc: the hook goes on', () => {
+    let reads = 0;
+    expect(agyNested(() => { reads++; return ''; }, 4242, 'win32')).toBe(false);
+    expect(reads).toBe(0);
+  });
+});

@@ -150,7 +150,9 @@ export function underCodexDaemon(read: (path: string) => string = p => readFileS
  * An agy in another window of the session's tmux session is told by `AGY_PANE_VAR` instead. An unreadable /proc
  * (another OS, a process gone) judges nothing, so the hook goes on.
  */
-export function agyNested(read: (path: string) => string = p => readFileSync(p, 'utf8'), start: number = process.pid): boolean {
+export function agyNested(read: (path: string) => string = p => readFileSync(p, 'utf8'), start: number = process.pid, platform: NodeJS.Platform = process.platform): boolean {
+  // No /proc on native Windows (and no agy there in Ledge): nothing is judged, the hook goes on.
+  if (platform === 'win32') return false;
   let pid = start, agys = 0;
   for (let depth = 0; depth < 32; depth++) {
     try {

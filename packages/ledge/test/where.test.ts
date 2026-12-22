@@ -54,3 +54,11 @@ describe('agentWhere (spec 2026-12-01 rattacher §2.2)', () => {
     expect(agentWhere('codex', {}, process.pid)).toBeUndefined();
   });
 });
+
+describe('agentWhere on native Windows', () => {
+  it('says nothing and reads no /proc: « Rattacher » is not offered there', () => {
+    let reads = 0;
+    expect(agentWhere('claude', {}, 800, () => { reads++; return ''; }, 'win32')).toBeUndefined();
+    expect(reads).toBe(0);
+  });
+});
