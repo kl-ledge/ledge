@@ -12,6 +12,7 @@ import { startPaneHost } from '../src/panes/host.js';
 import { paneHostClient } from '../src/panes/client.js';
 import { frameLines, panehostPath, PANEHOST_PROTOCOL, proof } from '../src/panes/protocol.js';
 import { connect } from 'node:net';
+import { randomBytes } from 'node:crypto';
 
 // The ConPTY panes (Windows) speak tmux's control mode to Desktop's terminals, the phone's and the asides (panes/control.ts).
 // node-pty has no Linux prebuild, so these run the panes on a fake pseudo-terminal and the real @xterm/headless: what the
@@ -188,7 +189,8 @@ describe('Desktop\'s terminal stream (term/pane.ts) on a ConPTY pane', () => {
 describe('through the pane host (the daemon\'s side on Windows)', () => {
   it('a control client over its own connection, commands sent before the host took it included; today\'s members answer', async () => {
     const { panes, p } = await pane();
-    const TOKEN = 'b'.repeat(64);
+    // Random: on Windows the pipe is named after the token alone, and other test files run hosts at the same time.
+    const TOKEN = randomBytes(32).toString('hex');
     const path = panehostPath(process.platform, mkdtempSync(join(tmpdir(), 'ledge-host-')), TOKEN);
     const host = await startPaneHost({ path, token: TOKEN, panes, log: () => {} });
     const client = paneHostClient({ path: () => path, token: () => TOKEN, start: () => {} });
@@ -226,7 +228,8 @@ describe('through the pane host (the daemon\'s side on Windows)', () => {
 describe('the pane host\'s control connection, raw', () => {
   it('commands written with the request, and before its answer, all reach the pane in order (none read as a request line)', async () => {
     const { panes } = await pane();
-    const TOKEN = 'c'.repeat(64);
+    // Random: on Windows the pipe is named after the token alone, and other test files run hosts at the same time.
+    const TOKEN = randomBytes(32).toString('hex');
     const path = panehostPath(process.platform, mkdtempSync(join(tmpdir(), 'ledge-host-')), TOKEN);
     const host = await startPaneHost({ path, token: TOKEN, panes, log: () => {} });
     const sock = connect(path);
