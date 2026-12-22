@@ -188,7 +188,7 @@ describe('launch', () => {
     expect(only().exitCode).toBe(3);
   });
 
-  it('removes the private agy settings file of a session once its agent has exited', async () => {
+  linuxOnly('tmux')('removes the private agy settings file of a session once its agent has exited', async () => {
     // The agent stands in for agy, whose settings copy is named after its Ledge session.
     const dir = join(process.env.LEDGE_HOME!, 'agy-settings');
     const code = await launch('claude', [], { port: srv.port, tmuxSocket: socket, cwd: '/tmp', attach: ptyAttach,

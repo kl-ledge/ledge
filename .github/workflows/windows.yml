@@ -71,7 +71,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter "@paradow/ledge..."
+      # The relay too: the phone tests start it from its sources (test/mobile-relay-harness.ts).
+      - run: pnpm install --frozen-lockfile --filter "@paradow/ledge..." --filter "@paradow/ledge-relay"
       - name: Protocol
         run: pnpm --filter @ledge/protocol test
       - name: Fleet

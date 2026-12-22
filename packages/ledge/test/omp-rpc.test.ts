@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ChunkAssembler, OmpRpc, RpcError, lineReader } from '../src/daemon/omp/rpc.js';
 import { linuxOnlySuite } from './platform.js';
 
 const FAKE = [process.execPath, fileURLToPath(new URL('./fake-omp.mjs', import.meta.url))];
-const start = (args: string[] = [], env: NodeJS.ProcessEnv = {}) => OmpRpc.start({ command: FAKE, args: ['--session-dir', '/tmp/ledge-fake-omp', ...args], cwd: '/tmp', env: { ...process.env, ...env } });
+const start = (args: string[] = [], env: NodeJS.ProcessEnv = {}) => OmpRpc.start({ command: FAKE, args: ['--session-dir', join(tmpdir(), 'ledge-fake-omp'), ...args], cwd: tmpdir(), env: { ...process.env, ...env } });
 
 describe('lineReader', () => {
   const read = (max: number, chunks: Array<string | Buffer>) => {

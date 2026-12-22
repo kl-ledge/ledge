@@ -503,7 +503,7 @@ describe('OpenRig roles: duplicating one into the library (R7)', () => {
   }
   const left = (d: string) => readdir(d);
 
-  it('copies the folder to a temp dir named after the copy, renames it, makes relative local: refs absolute path: ones, skips symlinks, adds it, removes the temp dir', async () => {
+  linuxOnly('hidden-in-native')('copies the folder to a temp dir named after the copy, renames it, makes relative local: refs absolute path: ones, skips symlinks, adds it, removes the temp dir', async () => {
     const w = await setupDup();
     const r = await w.rig.duplicateRole('f95e', 'mine');
     expect(r).toEqual({ ok: true, roleId: 'abc1', path: '/h/.openrig/specs/mine' });

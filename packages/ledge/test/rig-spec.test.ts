@@ -277,7 +277,7 @@ describe('OpenRig 0.7: rig up --name and rig edge', () => {
     expect(await r.reseat('starter', { 'dev.build': 2 }, 'pairs', { noRemove: true })).toMatchObject({ ok: true, added: ['dev.build-2'] });
     expect((await r.reseat('starter', { 'dev.build': 0 })).removed).toEqual(['dev.build']);
   });
-  it('with noPaths, shows the commands without the PC\'s paths, each argument masked before the join', async () => {
+  linuxOnly('hidden-in-native')('with noPaths, shows the commands without the PC\'s paths, each argument masked before the join', async () => {
     const { rig: r, calls } = rig('0.7.7');
     const res = await r.reseat('starter', { 'dev.build': 2 }, 'pairs', { noPaths: true });
     expect(res.commands[0]).toBe('rig add R1 dev … --rig-root …');

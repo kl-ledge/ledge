@@ -297,7 +297,7 @@ describe('daemon start, seat attention, spec path', () => {
     expect(toSeat({ ...base, needsAttention: 'yes' })).not.toHaveProperty('attention');
   });
 
-  it('specPath: the spec Ledge composed for a rig, else the folder marker of a library spec launched under another name, else nothing', async () => {
+  linuxOnly('hidden-in-native')('specPath: the spec Ledge composed for a rig, else the folder marker of a library spec launched under another name, else nothing', async () => {
     const files: Record<string, string> = {
       '/h/.ledge/rigs/starter/rig.yaml': 'pods: []',
       '/h/.ledge/rigs/epic-split/source.json': JSON.stringify({ path: '/lib/epic/rig.yaml' }),
