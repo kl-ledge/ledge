@@ -159,6 +159,8 @@ describe('Accès mobile › the access box', () => {
     await until(() => tui!.frame().includes('Copié'));
     expect(tui.written()).toContain(`\x1b]52;c;${Buffer.from('WDJB-MJHT').toString('base64')}\x07`);
     await tui.press('\x1b');
+    // Ink holds a bare Escape 20 ms to tell it from a key sequence: on a loaded runner that outlasts press()'s 30 ms.
+    await until(() => tui!.sentMobile().length > 0);
     expect(tui.sentMobile()).toEqual([{ type: 'mobile.signin.cancel' }]);
     expect(tui.frame()).toContain('ACCÈS MOBILE');
   });
