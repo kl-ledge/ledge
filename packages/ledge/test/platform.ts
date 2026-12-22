@@ -13,10 +13,17 @@ import { describe, it } from 'vitest';
  *   symlinks          creating links needs Developer Mode or admin rights on Windows (CI runners have them)
  *   hidden-in-native  a feature outside native Windows' first round (spec §1): its Windows paths wait for its round
  *   linux-flow        the test pins a Linux-only flow (systemd, a login shell) the code takes no platform for
+ *   shebang           a stand-in program is a `#!` script, which Windows starts only through a shell (the code never uses one)
  */
-export type SkipReason = 'tmux' | 'posix-signals' | 'posix-modes' | 'posix-names' | 'symlinks' | 'hidden-in-native' | 'linux-flow';
+export type SkipReason = 'tmux' | 'posix-signals' | 'posix-modes' | 'posix-names' | 'symlinks' | 'hidden-in-native' | 'linux-flow' | 'shebang';
 
 export const isWindows = process.platform === 'win32';
+
+/**
+ * A path the code built with `join` written with `/`: fakes keyed and expectations written in POSIX form then hold on
+ * Windows too, where `join('/h', '.claude')` is `\\h\\.claude`. The code keeps its native separators.
+ */
+export const posixPath = (p: string): string => p.replace(/\\/g, '/');
 
 export const skipName = (name: string, reason: SkipReason): string => `${name} [skipped on Windows: ${reason}]`;
 
