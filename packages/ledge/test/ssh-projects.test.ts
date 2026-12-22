@@ -118,4 +118,12 @@ describe('another machine\'s projects over SSH (#185), two real daemons', () => 
     // « Réunir » writes only this PC's projects: the other machine keeps its own.
     expect(remoteFile(remote.home).projects.map(p => p.id).sort()).toEqual(['api', 'docs']);
   }, 90_000);
+
+  it('adds the machine although its login shell prints a line before `ledge bridge` starts (fish, nvm)', async () => {
+    const remote = await otherMachine();
+    const { fleet } = await thisPc(remote, 'Now using Node v24.20.0');
+    await until(() => remoteOf(fleet)?.status !== undefined && remoteOf(fleet)?.status !== 'unknown', 20_000);
+    expect(remoteOf(fleet)?.status).toBe('online');
+    expect(fleet.machines().find(m => m.id === 'bx')?.status).toBe('open');
+  }, 60_000);
 });

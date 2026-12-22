@@ -5,7 +5,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
 import { bridge } from '../src/cli/bridge.js';
-import { readFrames, MAX_FRAME } from '../src/transport/frames.js';
+import { readFrames, MAX_FRAME, PREAMBLE_MAX_BYTES, PREAMBLE_MAX_LINES } from '../src/transport/frames.js';
 import { serveSsh, sshArgs } from '../src/transport/ssh.js';
 import { startServer } from '../src/daemon/server.js';
 import { Store } from '../src/daemon/store.js';
@@ -176,14 +176,28 @@ describe('SSH application transport', () => {
     expect(logged.filter(l => l.includes('future.thing'))).toHaveLength(1);
     await new Promise(r => setTimeout(r, 40)); expect(ws.readyState).toBe(WebSocket.OPEN);
   });
-  it('serveSsh still stops on anything unparsable before the snapshot, and on a malformed snapshot later', async () => {
-    for (const script of [`out({type:'future.thing'}); out({type:'snapshot',sessions:[]}); keep();`, `console.log('not json'); out({type:'snapshot',sessions:[]}); keep();`, `out({type:'snapshot',sessions:[]}); out({type:'snapshot',sessions:'nope'}); keep();`]) {
+  it('serveSsh passes over what the login shell prints before the snapshot (fish: « Now using Node … »), and relays the snapshot', async () => {
+    const { wss, port } = await wsServer();
+    wss.on('connection', ws => serveSsh(ws, 'server', { log: () => {}, spawn: () => remote(`console.log('Now using Node v24.20.0'); console.log('2026'); console.log(''); out({type:'snapshot',sessions:[]}); keep();`) }));
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`), got: { type: string }[] = [];
+    ws.on('message', b => got.push(JSON.parse(String(b)))); cleanup.push(() => ws.terminate());
+    await until(() => got.length === 1);
+    expect(got[0]).toMatchObject({ type: 'snapshot', sshAlias: 'server' }); expect(ws.readyState).toBe(WebSocket.OPEN);
+  });
+  it('serveSsh still stops on a frame other than the snapshot first, on more shell output than a login shell prints, and on a malformed snapshot later', async () => {
+    const banner = (n: number, width = 10) => `for (let i = 0; i < ${n}; i++) console.log('banner '.padEnd(${width}, 'x'));`;
+    for (const [script, says] of [
+      [`out({type:'future.thing'}); out({type:'snapshot',sessions:[]}); keep();`, 'did not start the Ledge protocol'],
+      [`${banner(PREAMBLE_MAX_LINES + 1)} out({type:'snapshot',sessions:[]}); keep();`, 'did not start the Ledge protocol'],
+      [`${banner(3, PREAMBLE_MAX_BYTES)} out({type:'snapshot',sessions:[]}); keep();`, 'did not start the Ledge protocol'],
+      [`out({type:'snapshot',sessions:[]}); out({type:'snapshot',sessions:'nope'}); keep();`, 'Remote Ledge']
+    ] as const) {
       const { wss, port } = await wsServer();
       wss.on('connection', ws => serveSsh(ws, 'server', { log: () => {}, spawn: () => remote(script) }));
       const ws = new WebSocket(`ws://127.0.0.1:${port}`), got: { type: string; message?: string }[] = [];
       ws.on('message', b => got.push(JSON.parse(String(b)))); cleanup.push(() => ws.terminate());
       const [code] = await once(ws, 'close') as [number];
-      expect(code).toBe(1011); expect(got.at(-1)).toMatchObject({ type: 'error' });
+      expect(code).toBe(1011); expect(got.at(-1)).toMatchObject({ type: 'error' }); expect(got.at(-1)?.message).toContain(says);
     }
   });
   it('serveSsh answers a front frame it does not know with an error, writes nothing to the remote, and stays OPEN', async () => {
