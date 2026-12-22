@@ -117,7 +117,8 @@ fn an_update_moves_the_daemon_to_the_new_build() {
         hosts_new.is_empty(),
         "this build's daemon found the pane host, it did not start a second: {hosts_new:?}"
     );
-    let log = std::fs::read_to_string(home.join("daemon.log")).unwrap_or_default();
+    // Desktop's own journal (append_log), beside the daemon's daemon.log.
+    let log = std::fs::read_to_string(home.join("desktop.log")).unwrap_or_default();
     assert!(log.contains("moving it to this one"), "{log}");
     assert!(!log.contains("could not be sent"), "{log}");
     // A move is no crash: the page never showed « stopped ».
