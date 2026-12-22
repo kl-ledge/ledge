@@ -208,7 +208,7 @@ function fakeBoard() {
     async read(): Promise<BoardRead> { reads.push(1); return { openrig: 'ok', missions: [], cards: cards.map(c => ({ ...c, ...(seenFn?.(c.id) ? { updates: 0 } : {}) })) }; },
     async detail(id) { return { id, thread: [], proofs: [], history: [] }; },
     stalledNow: () => cards.filter(c => c.kind === 'stalled'),
-    lastRow: () => undefined, cardOf: () => undefined
+    lastRow: () => undefined, cardOf: () => undefined, merged: () => new Map()
   };
   return { board, set: (c: BoardCard[]) => { cards = c; }, reads, bindSeen: (f: (id: string) => string | undefined) => { seenFn = f; } };
 }
