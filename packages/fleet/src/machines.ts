@@ -11,7 +11,9 @@ import { parseServerMessage, type ClientMessage, type DaemonInfo, type Projects,
 import { useSyncExternalStore } from 'react';
 import { DAEMON_PROTOCOL_PREFIX, type TokenSource } from './token';
 /** Another machine's projects, as the fleet reads them (remoteProjects). */
-export interface RemoteProjects { status: 'online' | 'offline' | 'outdated' | 'unknown'; projects: Projects | null }
+/** Another machine's projects. `outdated` names the Ledge to update: that machine's (absent), or `local`, this PC's daemon, when
+ *  that machine is reached through its `/ssh/<alias>` and this daemon does not carry projects over SSH (#185). */
+export interface RemoteProjects { status: 'online' | 'offline' | 'outdated' | 'unknown'; projects: Projects | null; outdated?: 'local' }
 
 /** Where a `session.broadcast` goes, and its answer. */
 export type BroadcastTo = Extract<ClientMessage, { type: 'session.broadcast' }>['to'];

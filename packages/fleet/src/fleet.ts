@@ -207,10 +207,13 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     const next = new Map<string, RemoteProjects>();
     for (const [machine, r] of remoteSeen) {
       if (!peers.has(machine)) continue;
-      const status = !available(peers.get(machine)) ? 'offline' : r.outdated ? 'outdated' : r.projects ? 'online' : 'unknown';
-      next.set(machine, { status, projects: r.projects });
+      const p = peers.get(machine);
+      const status = !available(p) ? 'offline' : r.outdated ? 'outdated' : r.projects ? 'online' : 'unknown';
+      // Through this PC's daemon, a machine's projects are dropped by a daemon from before #185, however recent that machine's Ledge.
+      const local = status === 'outdated' && !!p?.config.ssh && peers.get('local')?.snapshot?.daemon?.sshProjects !== true;
+      next.set(machine, { status, projects: r.projects, ...(local ? { outdated: 'local' as const } : {}) });
     }
-    const same = next.size === remoteView.size && [...next].every(([k, v]) => remoteView.get(k)?.status === v.status && remoteView.get(k)?.projects === v.projects);
+    const same = next.size === remoteView.size && [...next].every(([k, v]) => remoteView.get(k)?.status === v.status && remoteView.get(k)?.projects === v.projects && remoteView.get(k)?.outdated === v.outdated);
     if (same) return false;
     remoteView = next;
     return true;
@@ -902,7 +905,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
         const valid = ProjectsSchema.parse(unqualifyRemote(machine, next));
         const p = peers.get(machine);
         if (machine === 'local' || !p || !available(p)) throw Object.assign(new Error(`${machine} is not connected`), { name: 'DaemonOffline' });
-        if (remoteView.get(machine)?.status !== 'online') throw Object.assign(new Error(`Update the Ledge daemon of ${machine}: it does not know projects`), { name: 'DaemonOutdated' });
+        const seen = remoteView.get(machine);
+        if (seen?.status !== 'online') throw Object.assign(new Error(seen?.outdated === 'local' ? `Update the local Ledge daemon: it does not carry ${machine}'s projects over SSH` : `Update the Ledge daemon of ${machine}: it does not know projects`), { name: 'DaemonOutdated' });
         // Only that machine's folders, rules and placements may be added there: another machine's (this PC's `local` above all)
         // would come back to it as its own. What it already held on its own other machines stays.
         const stray = foreignTo(machine, next, remoteSeen.get(machine)?.projects ?? null);

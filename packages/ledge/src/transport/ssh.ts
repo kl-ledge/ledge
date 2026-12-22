@@ -39,8 +39,9 @@ export function serveSsh(ws: WebSocket, alias: string, opts: { spawn?: (args: st
       if (!ready || frameType(raw) === 'snapshot') throw e;
       return dropped(frameType(raw), e);
     }
-    // The remote daemon's machine list, projects and island settings are meaningless to the front (spec §5.2, build spec §5), and an older peer rejects the unknown type (spec §14).
-    if (msg.type === 'machines' || msg.type === 'projects' || msg.type === 'island') return;
+    // The remote daemon's machine list and island settings are meaningless to the front (spec §5.2). Its projects reach the front
+    // (#185), which shows them as that machine's: a front that knows projects takes only its local daemon's as its own.
+    if (msg.type === 'machines' || msg.type === 'island') return;
     // The peer's browsers are not watched from here (lot 1): an older bridge may still send them.
     if (isBrowserMessage(msg.type)) return;
     if (!ready && msg.type !== 'snapshot') throw new Error('Remote command did not start the Ledge protocol');
@@ -61,8 +62,9 @@ export function serveSsh(ws: WebSocket, alias: string, opts: { spawn?: (args: st
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(unknownRequest(raw)));
         return;
       }
-      // The machines list, the projects and the island settings are private to their host (spec §5.2, build spec §5): never written to the remote daemon; the link stays up.
-      if (msg.type === 'machines.set' || msg.type === 'projects.set' || msg.type === 'island.set') return;
+      // The machines list and the island settings are private to their host (spec §5.2): never written to the remote daemon; the link
+      // stays up. Its projects are edited from here (#185): `projects.set` goes, and the remote daemon checks it as any front's.
+      if (msg.type === 'machines.set' || msg.type === 'island.set') return;
       // Nor is the peer's browser watched, or its Playwright config changed, from here.
       if (isBrowserMessage(msg.type)) return;
       child.stdin.write(`${JSON.stringify(msg)}\n`);
