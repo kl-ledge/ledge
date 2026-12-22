@@ -48,7 +48,7 @@ function draw() {
     <span class="mk-seg">${SCENES.map(s => `<button data-scene="${s.id}" class="${s.id === scene ? 'on' : ''}">${fr ? s.fr : s.en}</button>`).join('')}</span>
     <span class="mk-seg"><button data-theme-set="dark" class="${dark ? 'on' : ''}">${fr ? 'Sombre' : 'Dark'}</button><button data-theme-set="light" class="${dark ? '' : 'on'}">${fr ? 'Clair' : 'Light'}</button></span>
     <span class="mk-seg"><button data-lang="fr" class="${fr ? 'on' : ''}">FR</button><button data-lang="en" class="${fr ? '' : 'on'}">EN</button></span>
-    <span class="mk-sp"></span><small>${fr ? 'Proposition · fiche ledge-windows-native.md' : 'Proposal · sheet ledge-windows-native.md'}</small>`;
+    <span class="mk-sp"></span><small>${fr ? 'Validée par Guillaume le 2026-12-22 · fiche ledge-windows-native.md' : 'Approved by Guillaume on 2026-12-22 · sheet ledge-windows-native.md'}</small>`;
 }
 bar.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return;

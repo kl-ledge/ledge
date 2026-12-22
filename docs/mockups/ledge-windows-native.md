@@ -1,6 +1,8 @@
 # Ledge Desktop on Windows without WSL: the native mode (lot 3)
 
-Status: **proposal, for Guillaume's approval** (row `7ebf02e0`, 2026-12-22). Nothing is built.
+Status: **approved by Guillaume on 2026-12-22 at 11:08Z, all (a)** (via pilot-lead, row `7ebf02e0`). His answers: « Tout ce qui
+marche (Atelier, routines, tâches, dictée…) » · « Absentes » · « Absent pour l'instant » · « En premier dans Réglages › Général ».
+Lot 3 is built from it after lots 1 and 2; a scene that changes on the way goes back to him.
 
 Interactive page: `ledge-windows-native.html`. It runs the real Desktop of this branch on two simulated daemons: this PC (Windows,
 no WSL) and an EC2 machine with OpenRig, reached over SSH. The bar on top switches between the 8 scenes, the theme and the language.
@@ -106,7 +108,7 @@ The Rigs view opens on the machine it was last on; scene 7 shows it on the EC2.
 
 ## 8. Questions for Guillaume
 
-« ok » = all (a).
+Answered 2026-12-22: all (a).
 
 1. **What native mode shows.** (a) Everything that works after lots 1 and 2 (Atelier, routines, tasks, dictation…), absent only
    what cannot run yet (§7). (b) Your 2026-11-03 bar: only launching, following and answering Claude Code and Codex, their
