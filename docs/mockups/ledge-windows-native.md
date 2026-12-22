@@ -134,7 +134,9 @@ Answered 2026-12-22: all (a).
    recommend (a): nobody asked for it on that PC.
 4. **Where the Agents card sits.** (a) First card of Réglages › Général. (b) A section « Agents » of its own. I recommend (a).
 
-## 9. Two installers (lot 4, #221) — complement for Guillaume's approval
+## 9. Two installers (lot 4, #221) — approved by Guillaume on 2026-12-22: « ok », all (a), via pilot-lead
+
+His choices: the name « sans WSL » / `no-wsl` everywhere; the site's link waits until he has tried the version on his PC.
 
 Guillaume chose two Windows installers (2026-12-22): the normal one (about 16 MB, needs WSL) and one « sans WSL » that carries Node,
 Ledge and Git (about 121 MB; about 593 MB once unpacked at first launch). Worked out with dev-back (row `33c24672`). Each build
