@@ -2371,6 +2371,7 @@ export const fr = {
         nobody: 'personne n’y travaille', waitsRow: 'Attend', wakeAt: (time: string) => `réveil à ${time}`,
         acts: { waits: 't’attend', works: 'travaille', prompt: 'à l’invite', waiting: 'en attente', silent: 'sans activité', ended: 'terminé' },
         details: 'Détails ›', updates: (n: number) => `${n} ${n > 1 ? 'nouveautés' : 'nouveauté'}`,
+        mockups: (n: number) => `${n} ${n > 1 ? 'maquettes' : 'maquette'}`, mockupsTitle: 'Maquettes',
         drawer: (title: string) => `Carte : ${title}`, close: 'Fermer',
         tabs: { activity: 'Activité', deliverables: 'Livrables', request: 'Demande' }, tabsLabel: 'Détails',
         lead: (who: string) => `Responsable · ${who}`, looseBy: (who: string) => `Sans mission · créée par ${who}`,

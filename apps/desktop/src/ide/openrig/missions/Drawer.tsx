@@ -13,7 +13,7 @@ import { Now, Tasks } from './Tasks';
 import { RelaunchBar, WriteBar } from './WriteBar';
 
 const TABS = ['activity', 'deliverables', 'request'] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 
 /**
  * A card's panel (#217; docs/mockups/ledge-missions-answer.html): its state, title, lead and last word, then what it needs from the person
@@ -22,14 +22,16 @@ type Tab = (typeof TABS)[number];
  * write bar stays below. Opening it asks the card's detail (`openrig.card`), and a push that changes the card asks it again. Keyed by the
  * card: another card starts afresh, a push on the same one keeps the tab, the opened tasks and what was being typed.
  */
-export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, onClose }: {
+export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, show, onClose }: {
   client: DaemonClient; machine: string; card: BoardCard; asks: readonly HumanAsk[];
   answer(qitemId: string, a: HumanAnswer): Promise<OpenRigAnswered>;
   /** The daemon acts on one task and speaks to a chosen agent (`daemon.openrigTasks`); an older one only on the card, to its holder. */ perTask: boolean;
   /** The daemon sees news in OpenRig (`daemon.openrigNews`): opening the panel sends « Vu » for the news it shows. */ news?: boolean;
   sessionOf(seat: string): Session | undefined;
   /** Opens a seat's session, when Ledge follows it. */ openSeat(seat: string): (() => void) | undefined;
-  /** The machine's running seats. */ seats: readonly string[]; onClose(): void;
+  /** The machine's running seats. */ seats: readonly string[];
+  /** A tab to show, asked from the board (« ▣ n » opens Livrables); `n` changes with each ask, the panel staying the same. */ show?: { tab: Tab; n: number } | undefined;
+  onClose(): void;
 }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
@@ -73,7 +75,8 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
     client.send({ type: 'openrig.newsSeen', requestId, machineId: machine, card: card.id, ids });
     return undefined;
   }, [news, detail]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [tab, setTab] = useState<Tab>('activity');
+  const [tab, setTab] = useState<Tab>(show?.tab ?? 'activity');
+  useEffect(() => { if (show) setTab(show.tab); }, [show?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [allTasks, setAllTasks] = useState(false);
   const [openTasks, setOpenTasks] = useState<ReadonlySet<string>>(new Set());
   const ids = useId();

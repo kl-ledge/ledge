@@ -2209,6 +2209,7 @@ export const en: Messages = {
         nobody: 'nobody is working on it', waitsRow: 'Waits for', wakeAt: (time: string) => `wake-up at ${time}`,
         acts: { waits: 'waits for you', works: 'working', prompt: 'at the prompt', waiting: 'waiting', silent: 'no activity', ended: 'finished' },
         details: 'Details ›', updates: (n: number) => `${n} ${n > 1 ? 'updates' : 'update'}`,
+        mockups: (n: number) => `${n} ${n > 1 ? 'mockups' : 'mockup'}`, mockupsTitle: 'Mockups',
         drawer: (title: string) => `Card: ${title}`, close: 'Close',
         tabs: { activity: 'Activity', deliverables: 'Deliverables', request: 'Request' }, tabsLabel: 'Details',
         lead: (who: string) => `Lead · ${who}`, looseBy: (who: string) => `No mission · created by ${who}`,
