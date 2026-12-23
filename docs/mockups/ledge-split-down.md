@@ -60,6 +60,9 @@ Under (a):
 - `Ctrl 1…9` follows reading order: columns left to right, top to bottom inside a column.
 - `Ctrl Alt ← / →` moves the tab to the previous / next column (unchanged meaning).
 - Linked groups follow their colour, not their place: unchanged.
+- `Ctrl Alt ↑ / ↓` mirrors `← / →` (completion asked by dev-front, 2026-12-23, no new text): `↓` on the lowest group of a column
+  opens a new group below it holding the tab, unless the tab is its group's only one (as `→` at the right end today); `↑` on the
+  top group does nothing (as `←` at the left end).
 
 Captures `ledge-split-down-colonnes-*`.
 
