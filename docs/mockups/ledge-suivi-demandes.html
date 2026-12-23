@@ -48,7 +48,7 @@ article.card > h2 .n { font: 600 11px 'Geist Mono', monospace; color: var(--at-i
 article.card > h2 .rec { font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--at-coral); border: 1px solid color-mix(in srgb, var(--at-coral) 50%, transparent); border-radius: 999px; padding: 1px 7px; }
 article.card > p.cap { margin: 0 0 14px; color: var(--at-ink2); max-width: 1000px; }
 article.card > p.cap b { color: var(--at-ink); font-weight: 550; }
-.why { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--note); border: 1px solid var(--at-line); max-width: 1000px; line-height: 1.55; }
+.why { align-self: start; margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--note); border: 1px solid var(--at-line); max-width: 1000px; line-height: 1.55; }
 .why b { font-weight: 600; }
 .why ul { margin: 4px 0 0; padding-left: 18px; }
 .prob { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
@@ -166,7 +166,7 @@ article.card > p.cap b { color: var(--at-ink); font-weight: 550; }
 /* « Nouvelles » on top of the panel's Activity, and its unread mark. */
 .nw { display: grid; grid-template-columns: 12px 42px 1fr; gap: 0 8px; padding: 7px 0; line-height: 18px; align-items: baseline; }
 .nw > i { width: 7px; height: 7px; border-radius: 50%; background: var(--info); align-self: center; }
-.nw.seen > i { background: none; }
+.nw.seen > i { background: none; border: 1.5px solid var(--b-ink2); width: 6px; height: 6px; }
 .nw > time { font: 11px/18px 'Geist Mono', monospace; color: var(--b-ink2); }
 .nw b { font-weight: 600; }
 .nw.seen { color: var(--b-ink2); }
