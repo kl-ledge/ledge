@@ -2218,10 +2218,11 @@ describe('#217 board: the result of a request, sent to the person', () => {
   it('news with the mission\'s tag, or that answers one of its rows, is a report, newest first, and one line of the thread each', async () => {
     const d = await detail([req(), row('sub', BACK, QA, 'done', '17:10', { tags, closureReason: 'no-follow-on' }),
       news('n1', '17:50', { tags, replyTo: 'req' }), news('n2', '18:10', { replyTo: 'sub', sourceSession: QA, state: 'done' }), news('n3', '17:40', { tags })]);
+    // Never opened: all unseen.
     expect(d.reports).toEqual([
-      { id: 'n2', at: t('18:10'), by: QA, title: 'Résultat n2', text: '# Résultat\n\nTexte n2' },
-      { id: 'n1', at: t('17:50'), by: BACK, title: 'Résultat n1', text: '# Résultat\n\nTexte n1' },
-      { id: 'n3', at: t('17:40'), by: BACK, title: 'Résultat n3', text: '# Résultat\n\nTexte n3' }]);
+      { id: 'n2', at: t('18:10'), by: QA, title: 'Résultat n2', text: '# Résultat\n\nTexte n2', unseen: true },
+      { id: 'n1', at: t('17:50'), by: BACK, title: 'Résultat n1', text: '# Résultat\n\nTexte n1', unseen: true },
+      { id: 'n3', at: t('17:40'), by: BACK, title: 'Résultat n3', text: '# Résultat\n\nTexte n3', unseen: true }]);
     expect(d.thread.filter(e => e.text.startsWith('Résultat'))).toEqual([
       { at: t('17:40'), by: BACK, text: 'Résultat n3', kind: 'note' }, { at: t('17:50'), by: BACK, text: 'Résultat n1', kind: 'note' }, { at: t('18:10'), by: QA, text: 'Résultat n2', kind: 'note' }]);
     // The person was given no work.
@@ -2585,5 +2586,36 @@ describe('#196 deniedOf: the refusal a seat\'s last turn stopped on, from its Le
     expect(d?.text).toBe(`cmd ${EARLIER_MAX + 2}`);
     expect(d?.earlier).toHaveLength(EARLIER_MAX);
     expect(d?.earlier?.[0]?.text).toBe('cmd 2');
+  });
+});
+
+describe('Suivi des demandes 1A/2A: news on the card, read or not, and « Vu »', () => {
+  const news = (id: string, at: string, extra: Partial<Row> = {}) => row(id, BACK, PERSON, 'pending', at, { humanIntent: 'update', summary: `Nouvelle ${id}`, body: `Texte ${id}`, replyTo: 'req', ...extra });
+  const open = row('req', PERSON, COORD, 'in-progress', '17:00', { claimedAt: t('17:01') });
+
+  it('the card names its latest news not seen since the card was opened, and none once all are seen', async () => {
+    const rows = [open, news('n1', '19:40'), news('n2', '19:50')];
+    const at = async (seen?: string) => card((await boardOf({ rows, seen: id => (id === 'req' ? seen : undefined) }).board.read()).cards, 'req')!;
+    expect((await at()).news).toEqual({ id: 'n2', by: BACK, title: 'Nouvelle n2', at: t('19:50') });
+    expect((await at(t('19:45'))).news?.id).toBe('n2');
+    expect((await at(t('19:55'))).news).toBeUndefined();
+  });
+
+  it('the panel marks unseen the news since the opening before this one; « Vu » steps are grouped by gesture; newsOf lists the card\'s news', async () => {
+    const seenNote = 'mission-control:approve (seen in Ledge)';
+    const rows = [open, news('n1', '19:00', { state: 'done', closureReason: 'no-follow-on' }), news('n2', '19:01', { state: 'done' }), news('n3', '19:50'), row('x', BACK, PERSON, 'pending', '19:30', { humanIntent: 'update' })];
+    const steps = {
+      n1: [step('pending', '19:00', BACK, 'created'), step('done', '19:20', 'human@host', seenNote, { closureReason: 'no-follow-on' })],
+      n2: [step('pending', '19:01', BACK, 'created'), step('done', '19:20', 'human@host', seenNote)]
+    };
+    const { board } = boardOf({ rows, steps });
+    await board.read();
+    const d = await board.detail('req', { seenBefore: t('19:10') });
+    expect(d.reports?.map(r => [r.id, r.unseen ?? false])).toEqual([['n3', true], ['n2', false], ['n1', false]]);
+    expect(d.seen).toEqual([{ at: t('19:20'), ids: ['n1', 'n2'] }]);
+    expect([...board.newsOf('req')!].sort()).toEqual(['n1', 'n2', 'n3']);
+    expect(board.newsOf('other')).toBeUndefined();
+    // Never opened: every piece of news is unseen.
+    expect((await board.detail('req', { seenBefore: null })).reports?.every(r => r.unseen)).toBe(true);
   });
 });
