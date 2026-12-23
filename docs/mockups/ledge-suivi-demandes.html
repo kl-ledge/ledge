@@ -509,7 +509,8 @@ const rows = [
   [tr('Livré, auteur du résultat', 'Delivered, result author'), 'Résultat · {siège} {rig} (ou « Ledge ») ; sans compte rendu : pas de bloc', 'Result · {seat} {rig} (or “Ledge”); no report: no block'],
   [tr('Aucune nouvelle', 'No news'), 'pas de bloc Nouvelles', 'no News block'],
   [tr('Carte, siège', 'Card, seat'), '{siège} {rig} · travaille', '{seat} {rig} · working'],
-  [tr('Bloquée, attente qui avance', 'Blocked, moving wait'), 'Attend {titre} · en cours chez {siège} {rig}', 'Waits on {title} · running at {seat} {rig}'],
+  [tr('Attente sur la ligne d’un autre siège qui avance (5B)', 'Wait on another seat’s moving row (5B)'), 'carte « En cours » · {tâche attendue} · {siège} {rig} · travaille', '“Running” card · {awaited task} · {seat} {rig} · working'],
+  [tr('Réglages, classe C ou D (8B)', 'Settings, class C or D (8B)'), 'Remise des nouvelles · ● Résumé toutes les 4 h (C) / Résumé quotidien (D) · Recevoir tout de suite (B)', 'News delivery · ● Digest every 4 h (C) / Daily digest (D) · Get it at once (B)'],
 ];
 sections.push(`<article class="card" id="s6">
   <h2><span class="n">6</span>${tr('Les textes (options recommandées)', 'The texts (recommended options)')}</h2>
@@ -581,6 +582,7 @@ document.getElementById('app').innerHTML = `
       'Mission ledge-suivi-demandes. Ce qui revient d’une demande envoyée au coordinateur, une demande qu’il n’a pas prise, et le travail chez une équipe, sur le tableau Missions de Desktop et sur l’île. L’existant est montré à côté ; seul ce qui est marqué change. Les demandes et textes des exemples sont inventés.',
       'Mission ledge-suivi-demandes. What comes back from a request sent to the coordinator, a request it has not taken, and work in a team, on Desktop’s Missions board and on the island. What exists is shown alongside; only what is marked changes. The example requests and texts are made up.')}</p>
   </div><div class="tg">${link('dark', 'fr', 'Sombre FR')}${link('light', 'fr', 'Clair FR')}${link('dark', 'en', 'Dark EN')}${link('light', 'en', 'Light EN')}</div></header>
+  <article class="card" id="s0" style="border-color:var(--success)"><h2><span class="n">✓</span>${tr('Décisions de la personne (23/12)', 'The person’s decisions (23 Dec)')}</h2><p class="cap" style="margin:0">${tr('1A, 2A, 3A, 4A ; <b>5B</b> : une attente sur la ligne d’un autre siège qui avance passe dans « En cours », tenue par le siège qui travaille (carte 5 b · B) ; nom du rig après le siège tel quel (carte 5 a) ; <b>8B</b> : la classe C ou D se signale dans Réglages › OpenRig seulement, en ambre, avec le lien pour passer en B, sans bandeau sur le tableau (carte 8 · B). Les recommandations des cartes ci-dessous sont celles d’avant la décision.', '1A, 2A, 3A, 4A; <b>5B</b>: a wait on another seat’s moving row goes to “Running”, held by the seat at work (card 5 b · B); rig name after the seat as is (card 5 a); <b>8B</b>: class C or D shows in Settings › OpenRig only, amber, with the link to switch to B, no banner on the board (card 8 · B). The recommendations in the cards below predate the decision.')}</p></article>
   ${sections.join('')}`;
 </script>
 </body>
