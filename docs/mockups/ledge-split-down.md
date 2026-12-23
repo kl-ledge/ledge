@@ -1,0 +1,79 @@
+# Ledge Desktop — « Diviser en bas » (a group split downward)
+
+**Status: proposal, for Guillaume's approval.** Nothing is built.
+
+Guillaume, 2026-12-23 13:23Z: « Dans ledge pour le moment quand on split la fenetre on peut faire q'un split vertical mais
+j'aimerais pouvoir faire un split horizonatal ». Today a group splits only **to the right** (side by side). He wants the other
+direction: **the new group below**, stacked. This sheet names directions by where the new group goes (« à droite », « en bas »),
+never « vertical / horizontal », which people read both ways.
+
+- Page: `ledge-split-down.html` (the real Desktop of this checkout, simulated daemon; scenes 1-5, dark/light, FR/EN).
+- Sources: `split-down/` (`build.mjs` swaps the proposal into Desktop; `shots.mjs` makes the captures).
+- What the model can do: dev-front's reading of `workspace/model.ts` and `ide/DockHost.tsx` (rows `78338a25` / `8acff300`).
+
+## 1. Where to choose « en bas »
+
+| Surface | Today | Proposed |
+|---|---|---|
+| Group's tab strip (scene 1) | `+`, then the split button « Diviser à droite (Ctrl+\\) » | a second button right after it, the same icon turned a quarter (its line across), tooltip « Diviser en bas » |
+| Tab menu (scene 2) | « Diviser à droite · Ctrl \\ » | « Diviser en bas » right under it, same icon turned |
+| Palette, `>` (scene 3) | « Diviser le groupe à droite » | « Diviser le groupe en bas » right under it |
+| Shortcut | `Ctrl \` splits right | **none** for « en bas » (see question 2) |
+| Detached window | no split | no split either way (one group there, unchanged) |
+
+Captures: `ledge-split-down-boutons-*` (and `-boutons-zoom-*`), `-menu-*`, `-palette-*`.
+
+## 2. Texts
+
+| | FR | EN |
+|---|---|---|
+| Button tooltip, menu entry | Diviser en bas | Split down |
+| Palette | Diviser le groupe en bas | Split the group down |
+| Shortcut help (« Onglets et groupes »), if question 3 is (a) | Ctrl Alt ↑ / ↓ · Déplacer l'onglet vers le groupe du haut / du bas | Ctrl Alt ↑ / ↓ · Move the tab to the group above / below |
+
+Today's texts do not change (« Diviser à droite », « Diviser le groupe à droite », `Ctrl \`).
+
+## 3. The result
+
+- « Diviser en bas » makes an **empty group below** the focused one, exactly as « Diviser à droite » makes one to its right today: it offers
+  « Démarrer » and the Terminal / Changes of the session left, and takes the focus. Scene 4 shows it after a session was opened in it.
+- The two groups share the column's height half and half; the **handle between them** drags up and down (dockview's own, as the
+  handle between columns today). Sizes are not saved, as today.
+- The bottom panel (Ctrl+J, terminals) stays under all the groups, as today.
+- Closing a group: the one above or below takes its space.
+
+Captures `ledge-split-down-resultat-*`.
+
+## 4. Nesting (what the model allows)
+
+Today a window's groups are **one row**: a flat list, no direction, no tree. dockview can draw any shape; the limit is Ledge's model.
+
+- **Recommended, (a) one level:** each column may be split down. Scene 5: a column of two (Rex above Mila) and Ivo to its right;
+  « Diviser à droite » from a stacked group adds a **column** to the right. What it cannot do: a right split **inside** a stacked
+  group (two groups side by side above, one below them both). About 1-2 days. It keeps the workspace `version: 1`; an older Desktop
+  or an older saved « Disposition » reads it as one row, without migration.
+- **(b) a full grid** (as VS Code: any nesting). A workspace `version: 2`, every « right of » in the code rewritten, sizes worth
+  saving. Several days.
+
+Under (a):
+- `Ctrl 1…9` follows reading order: columns left to right, top to bottom inside a column.
+- `Ctrl Alt ← / →` moves the tab to the previous / next column (unchanged meaning).
+- Linked groups follow their colour, not their place: unchanged.
+
+Captures `ledge-split-down-colonnes-*`.
+
+## 5. Questions for Guillaume (« ok » = all (a))
+
+1. **The entry:** (a) a second button beside today's split, plus the tab menu and the palette; (b) one split button that opens a small
+   menu « à droite / en bas ».
+2. **A shortcut for « en bas »:** (a) none: `Ctrl ⇧ \` cannot be typed sensibly on AZERTY (`\` is AltGr+8 there), and `Ctrl Alt ↓`
+   belongs with question 3; (b) `Ctrl ⇧ \` all the same (the key right of `ù` on AZERTY).
+3. **Moving a tab up / down:** (a) `Ctrl Alt ↑ / ↓` moves the tab to the group above / below, as `← / →` do between columns (some Intel
+   graphics drivers turn the screen on Ctrl Alt arrows, outside Ledge); (b) no such keys.
+4. **Nesting:** (a) one level (columns, each split down), about 1-2 days; (b) a full grid, several days.
+
+## 6. Other surfaces that split one way only (not in scope)
+
+- Desktop's bottom panel: its terminals sit side by side in columns; « stack » puts a terminal as a tab in the same column, not one
+  above the other.
+- Not changed by this proposal; say if you want them too.
