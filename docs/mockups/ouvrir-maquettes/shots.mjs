@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '..');
 const { chromium } = createRequire(import.meta.url)(process.argv[2]);
-const ids = process.argv[3] ? process.argv[3].split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7, 8];
+const ids = process.argv[3] ? process.argv[3].split(',').map(Number) : [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1420, height: 1000 }, deviceScaleFactor: 2 });
 const url = pathToFileURL(resolve(out, 'ledge-ouvrir-maquettes.html')).href;

@@ -591,6 +591,31 @@ sections.push(`<article class="card" id="s8">
   ${Q(4, tr('Une toile .dc.html', 'A .dc.html canvas'), tr('listée, marquée, avec ses captures proposées (carte 5) ;', 'listed, marked, with its screenshots offered (card 5);'), tr('pas listée.', 'not listed.'), 'A')}
   <p class="cap" style="margin-top:10px">${tr('Sans question pour toi : ce qui compte comme maquette (.html et .png de docs/mockups/), les états de la carte 6. À trancher par l’équipe pour la carte de mission : les sièges mettent le chemin de la maquette en preuve de leur ligne (règle d’équipe, rien à deviner), plutôt que Ledge cherche des chemins dans le texte des lignes.', 'No question for you: what counts as a mockup (.html and .png of docs/mockups/), the states of card 6. For the team to settle, for the mission card: seats put the mockup path as their row’s evidence (team rule, nothing to guess), rather than Ledge looking for paths in row texts.')}</p>
 </article>`);
+
+/* s9. In an IDE tab: no right panel */
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .ide-bot { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-top: 1px solid var(--at-line); background: var(--at-side); font-size: 11.5px; }
+  .ide-bot .fill { flex: 1; }
+  .ide-bot .ch { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--at-line2); color: var(--at-ink2); font-family: 'Geist Mono', monospace; }
+  .ide-bot .ch .a { color: var(--success); } .ide-bot .ch .d { color: var(--danger-text); }
+  .ide-bot .ch.on { border-color: color-mix(in srgb, var(--at-coral) 55%, transparent); color: var(--at-ink); }
+  .ide-grp { display: grid; grid-template-columns: 1fr 1fr; min-height: 320px; }
+  .ide-grp > div { display: flex; flex-direction: column; min-width: 0; }
+  .ide-grp > div + div { border-left: 2px solid color-mix(in srgb, var(--at-coral) 40%, transparent); }
+</style>`);
+const ideBot = `<div class="ide-bot"><span class="orb-mut">claude · opus</span><span class="ch">docs/export-historique</span><span class="fill"></span><span class="ch"><span class="a">+412</span> <span class="d">−8</span></span><span class="ch on hl">▣ 3</span></div>`;
+sections.push(`<article class="card" id="s9">
+  <h2><span class="n">9</span>${tr('Complément · Une session dans un onglet de l’IDE', 'Addendum · A session in an IDE tab')}</h2>
+  <p class="cap">${tr(
+    'Dans l’IDE, une session n’a pas de panneau droit : « ± Modifications » s’ouvre à côté, dans un groupe lié, par la pastille « +N −N » de sa barre. Les maquettes suivent le même chemin : une pastille « ▣ n » juste après, seulement s’il y en a ; elle ouvre l’onglet « ▣ Maquettes · {session} » à côté, avec la liste de la carte 2. Hors IDE, rien ne change. Proposé avec dev-front, à valider par la personne (recommandé ; sinon : rien dans l’IDE).',
+    'In the IDE, a session has no right panel: “± Changes” opens beside, in a linked group, from the “+N −N” chip of its bar. Mockups follow the same path: a “▣ n” chip right after, only when there are some; it opens the “▣ Mockups · {session}” tab beside, with card 2’s list. Outside the IDE, nothing changes. Proposed with dev-front, for the person to validate (recommended; otherwise: nothing in the IDE).')}</p>
+  <div class="frame" style="padding:0"><div class="ses">
+    <div class="ses-tabs"><span class="on"><i></i>design-ux <span class="orb-mut">ledge-dev</span></span><span>dev-front</span><span class="on" style="margin-left:auto">▣ ${tr('Maquettes', 'Mockups')} · design-ux<i class="x" style="background:none;width:auto;height:auto">✕</i></span></div>
+    <div class="ide-grp"><div>${thread}<span style="flex:1"></span>${ideBot}</div><div class="rp" style="border-left:0"><div class="rp-in">${mkList({ hov: true })}</div></div></div>
+  </div></div>
+  <p class="nb" style="margin-top:8px">${tr('Infobulle de la pastille : « Maquettes : 3 · à côté, dans un groupe lié ». Elle porte la marque de lien quand l’onglet est ouvert, comme « +N −N ».', 'Chip tooltip: “Mockups: 3 · beside, in a linked group”. It carries the link mark when the tab is open, as “+N −N” does.')}</p>
+</article>`);
+
 const link = (t, l, label) => `<a class="${t === theme && l === lang ? 'on' : ''}" href="?theme=${t}&lang=${l}">${label}</a>`;
 document.getElementById('app').innerHTML = `
   <header class="pg"><div>
