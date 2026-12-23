@@ -527,6 +527,49 @@ sections.push(`<article class="card" id="s7">
   <p class="cap" style="margin-top:10px">${tr('Le nom du rig après le siège (carte 5 a) n’a qu’une forme : à valider avec le reste.', 'The rig’s name after the seat (card 5 a) has one form only: to validate with the rest.')}</p>
 </article>`);
 
+/* s8. Decision 8: a person in delivery class C or D */
+const classBanner = `<div class="orb-need stall" style="margin:0 0 8px"><b>${tr('OpenRig garde tes nouvelles pour un résumé quotidien', 'OpenRig keeps your news for a daily digest')}</b><span class="orb-note">${tr(
+  'Ta personne OpenRig « ledge » est en classe de remise D : les nouvelles et décisions qui ne sont pas urgentes n’arrivent dans Ledge qu’une fois par jour. En classe B, elles arrivent tout de suite.',
+  'Your OpenRig person “ledge” is in delivery class D: news and decisions that are not urgent reach Ledge only once a day. In class B, they come at once.')}</span><div class="orb-do"><button class="p">${tr('Passer en classe B', 'Switch to class B')}</button><button>${tr('Garder le résumé', 'Keep the digest')}</button></div></div>`;
+const settingsRow = (hl) => `<div class="frame" style="gap:0"><div class="orb">
+  <h4 style="margin:0 0 8px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--at-ink2)">${tr('Réglages › OpenRig › Ta personne', 'Settings › OpenRig › Your person')}</h4>
+  <div style="display:grid;grid-template-columns:180px 1fr;gap:8px 14px;align-items:baseline;font-size:12.5px">
+    <span class="orb-mut">${tr('Personne', 'Person')}</span><span>ledge · ${tr('par défaut', 'default')}</span>
+    <span class="orb-mut">${tr('Remise des nouvelles', 'News delivery')}</span><span class="${hl ? 'hl' : ''}"><b style="color:var(--warning)">● ${tr('Résumé quotidien (D)', 'Daily digest (D)')}</b> · <a href="#" style="color:inherit">${tr('Recevoir tout de suite (B)', 'Get it at once (B)')}</a></span>
+    <span class="orb-mut">${tr('Urgent', 'Urgent')}</span><span>${tr('toujours tout de suite', 'always at once')}</span>
+  </div></div></div>`;
+sections.push(`<article class="card" id="s8">
+  <h2><span class="n">8</span>${tr('Décision 8 · Ta personne OpenRig garde les nouvelles', 'Decision 8 · Your OpenRig person holds news back')}</h2>
+  <p class="cap">${tr(
+    'Si ta personne OpenRig est en classe de remise C (résumé toutes les 4 h) ou D (résumé quotidien), OpenRig ne passe à Ledge que l’urgent : le reste attend le résumé, en silence. Ledge le dit au lieu de le taire. La classe B (tout de suite) et A ne déclenchent rien.',
+    'If your OpenRig person is in delivery class C (digest every 4 h) or D (daily digest), OpenRig passes only urgent items to Ledge: the rest waits for the digest, silently. Ledge says so instead of keeping quiet. Class B (at once) and A trigger nothing.')}</p>
+  <div class="shot two">
+    <div class="col-box">
+      ${optH('A', true, tr('Sur le tableau Missions, et dans les Réglages', 'On the Missions board, and in Settings'))}
+      <p class="opt-p">${tr(
+        'Un bandeau ambre en haut du tableau, là où les nouvelles manquent. « Passer en classe B » change la classe dans OpenRig ; « Garder le résumé » masque le bandeau sur cette machine jusqu’à un changement de classe. Les Réglages montrent la classe en permanence.',
+        'An amber banner on top of the board, where news is missing. “Switch to class B” changes the class in OpenRig; “Keep the digest” hides the banner on this machine until the class changes. Settings show the class at all times.')}</p>
+      <div class="frame">
+        <div class="orb hl" style="border-radius:10px">${classBanner}</div>
+        ${board({ mine: [perm], waiting: [], running: [{ ...exportRun, fact: tr('Export Markdown d’une session', 'Markdown export of a session') }], delivered: [delivered] })}
+      </div>
+      <div style="margin-top:12px">${settingsRow(false)}</div>
+    </div>
+    <div class="col-box">
+      ${optH('B', false, tr('Dans les Réglages seulement', 'In Settings only'))}
+      <p class="opt-p">${tr(
+        'La classe se lit dans Réglages › OpenRig, en ambre quand c’est C ou D, avec le lien pour passer en B. Le tableau ne dit rien.',
+        'The class shows in Settings › OpenRig, amber when C or D, with the link to switch to B. The board says nothing.')}</p>
+      ${settingsRow(true)}
+      <div class="why" style="margin-top:12px">${tr(
+        '<b>Pourquoi A.</b> Le silence se voit sur le tableau (une demande qui n’a pas de nouvelles), pas dans les Réglages qu’on n’ouvre pas. C’est ce qui t’est arrivé en classe D. Le bandeau dit la cause là où elle se voit, une fois, et se tait si tu gardes le résumé exprès.',
+        '<b>Why A.</b> The silence shows on the board (a request with no news), not in Settings nobody opens. That is what happened to you in class D. The banner says the cause where it shows, once, and keeps quiet if you keep the digest on purpose.')}</div>
+    </div>
+  </div>
+  ${Q(8, tr('Une personne OpenRig en classe C ou D', 'An OpenRig person in class C or D'), tr('bandeau sur le tableau Missions, avec « Passer en classe B » / « Garder le résumé », et la classe dans les Réglages ;', 'banner on the Missions board, with “Switch to class B” / “Keep the digest”, and the class in Settings;'), tr('dans les Réglages seulement.', 'in Settings only.'), 'A')}
+  <p class="cap" style="margin-top:10px">${tr('À confirmer par dev-back : Ledge peut-il changer la classe dans OpenRig (aujourd’hui dans ~/.openrig/gateway/humans/ledge.yaml) ? Sinon le bouton devient « Ouvrir la page OpenRig ».', 'To confirm with dev-back: can Ledge change the class in OpenRig (today in ~/.openrig/gateway/humans/ledge.yaml)? Otherwise the button becomes “Open the OpenRig page”.')}</p>
+</article>`);
+
 const link = (t, l, label) => `<a class="${t === theme && l === lang ? 'on' : ''}" href="?theme=${t}&lang=${l}">${label}</a>`;
 document.getElementById('app').innerHTML = `
   <header class="pg"><div>
