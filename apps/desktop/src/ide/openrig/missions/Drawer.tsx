@@ -2,6 +2,9 @@ import { memo, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent,
 import type { DaemonClient } from '@ledge/fleet';
 import { useCardDetail, type CardDetail } from '@ledge/fleet/openrigBoard';
 import { CARD_REPORTS_MAX, type BoardCard, type CardReport, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
+import type { Mockup } from '@ledge/protocol';
+import { MockupRow } from '../../../mockups/MockupRow';
+import { mockupBrowser, mockupCopy } from '../../../mockups/actions';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { useI18n } from '../../../i18n/lang';
 import { actOf, useAge, useClock, useFact, useKindLabel } from './Card';
@@ -22,7 +25,7 @@ export type Tab = (typeof TABS)[number];
  * write bar stays below. Opening it asks the card's detail (`openrig.card`), and a push that changes the card asks it again. Keyed by the
  * card: another card starts afresh, a push on the same one keeps the tab, the opened tasks and what was being typed.
  */
-export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, show, onClose }: {
+export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, show, openMockup, onClose }: {
   client: DaemonClient; machine: string; card: BoardCard; asks: readonly HumanAsk[];
   answer(qitemId: string, a: HumanAnswer): Promise<OpenRigAnswered>;
   /** The daemon acts on one task and speaks to a chosen agent (`daemon.openrigTasks`); an older one only on the card, to its holder. */ perTask: boolean;
@@ -31,6 +34,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
   /** Opens a seat's session, when Ledge follows it. */ openSeat(seat: string): (() => void) | undefined;
   /** The machine's running seats. */ seats: readonly string[];
   /** A tab to show, asked from the board (« ▣ n » opens Livrables); `n` changes with each ask, the panel staying the same. */ show?: { tab: Tab; n: number } | undefined;
+  /** Opens a mockup of Livrables in its preview tab (`daemon.mockups`); without it, Livrables lists none. */ openMockup?: ((m: Mockup, list: readonly Mockup[]) => void) | undefined;
   onClose(): void;
 }): JSX.Element {
   const { t } = useI18n();
@@ -117,7 +121,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
           live={live} forms={perTask ? forms : undefined} seats={seats} />
       </>
     ),
-    deliverables: detail && (detail.proofs.length > 0 ? <Deliverables detail={detail} /> : whole && <p>{m.noOuts}</p>),
+    deliverables: detail && (detail.proofs.length > 0 || (openMockup && detail.mockups?.length) ? <Deliverables detail={detail} openMockup={openMockup} /> : whole && <p>{m.noOuts}</p>),
     // A daemon older than the tasks does not say what was asked: that is not « no request ».
     request: detail && (detail.request ? <Request request={detail.request} /> : whole && <><h4>{m.firstRequest}</h4><p>{!detail.tasks ? errorText('outdated') : card.loose ? m.noRequestLoose : m.noRequest}</p></>)
   };
@@ -243,7 +247,7 @@ function Result({ report }: { report: CardReport }): JSX.Element {
 }
 
 /** « Livrables »: the requests, the checks, the branches and the other proofs, each with its state in words when it has one. */
-function Deliverables({ detail }: { detail: CardDetail }): JSX.Element {
+function Deliverables({ detail, openMockup }: { detail: CardDetail; openMockup?: ((m: Mockup, list: readonly Mockup[]) => void) | undefined }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
   const groups = { pr: ['pr'], checks: ['ci', 'review'], branch: ['branch'], evidence: ['evidence'] } as const;
@@ -254,10 +258,23 @@ function Deliverables({ detail }: { detail: CardDetail }): JSX.Element {
     const label = p.kind === 'pr' ? (/^PR\b/i.test(p.label) ? p.label : m.pr(`${/^\d+$/.test(p.label) ? '#' : ''}${p.label}`)) : p.kind === 'ci' || p.kind === 'review' ? `${m.checks[p.kind]} · ${p.label}` : p.label;
     return state ? `${label} · ${m.proofStates[state]}` : label;
   };
+  // Ouvrir les maquettes, card 3 · A: the cited mockups come first, and their proofs leave « Preuves » so as not to show twice.
+  const mockups = openMockup ? detail.mockups ?? [] : [];
+  const cited = new Set(mockups.map(x => x.ref).filter((r): r is string => r !== undefined));
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <>
+      {mockups.length > 0 && openMockup && (
+        <section aria-label={m.mockupsTitle}>
+          <h4>{m.mockupsTitle}</h4>
+          {mockups.map(x => (
+            <MockupRow key={x.ref ?? x.path} mockup={x} selected={picked === x.path} onOpen={() => { setPicked(x.path); openMockup(x, mockups); }}
+              onBrowser={x.url ? () => { void mockupBrowser(x); } : undefined} onCopy={() => mockupCopy(x)} />
+          ))}
+        </section>
+      )}
       {(Object.keys(groups) as Array<keyof typeof groups>).map(g => {
-        const rows = detail.proofs.filter(p => (groups[g] as readonly string[]).includes(p.kind));
+        const rows = detail.proofs.filter(p => (groups[g] as readonly string[]).includes(p.kind) && !(p.kind === 'evidence' && cited.has(p.ref)));
         return rows.length > 0 && (
           <section key={g} aria-label={m.outs[g]}>
             <h4>{m.outs[g]}</h4>

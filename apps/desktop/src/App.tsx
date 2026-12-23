@@ -100,6 +100,7 @@ import { useResumeOnStart, useRigsMachine, useShowUsage, useTabColour } from './
 import { liveTabs, loadLiveTabs, machineOf, nextMemo, saveLiveTabs, toResume } from './workspace/resume';
 import { useOpenSession } from './workspace/openPrefs';
 import { useWebglMax } from './term/webglPrefs';
+import { openMockup } from './mockups/open';
 import { ATELIER_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
@@ -1159,7 +1160,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const o = place.kind === 'openrig' && (place.machine ?? 'local') === tab.ref ? place : null;
         // Another tab has the focus: this one, perhaps beside it, stays on the section it was left on. A link to a role is followed once, never again from there.
         const at = o ?? lastOpenRig.current.get(tab.ref);
-        return <IdeOpenRig client={fleetClient} machines={machines} machine={tab.ref} section={at?.section ?? 'missions'} role={o?.role} seat={o?.seat} card={o?.card} row={o?.row} team={o?.team} sessions={sessions} asks={asks.asks} answer={asks.answer} output={rigEntries} projects={projects} notify={tell} dispatch={dispatch} onTab={onTab} onLaunch={m => dispatch({ type: 'modal', modal: { kind: 'rigLaunch', machine: m } })} />;
+        return <IdeOpenRig client={fleetClient} machines={machines} machine={tab.ref} section={at?.section ?? 'missions'} role={o?.role} seat={o?.seat} card={o?.card} row={o?.row} team={o?.team} sessions={sessions} asks={asks.asks} answer={asks.answer} output={rigEntries} projects={projects} notify={tell} dispatch={dispatch} onTab={onTab} onLaunch={m => dispatch({ type: 'modal', modal: { kind: 'rigLaunch', machine: m } })}
+          openMockup={(card, m, list) => openMockup(wsStore, { kind: 'card', machine: tab.ref, card }, m, list)} />;
       }
       if (tab.kind === 'rig') {
         const r = parseRigRef(tab.ref);

@@ -113,9 +113,9 @@ export function Card({ card, selected, onOpen, onMockups, openSeat, attach }: {
           {denied && <DeniedMark />}
           {/* Above the stretched button for its tooltip's sake, so it opens the card itself; the keyboard has that button. */}
           {card.updates > 0 && <span role="img" className="kc-upd" title={m.updates(card.updates)} aria-label={m.updates(card.updates)} onClick={onOpen}>{card.updates}</span>}
-          {card.mockups !== undefined && card.mockups > 0 && (onMockups
-            ? <button type="button" className="kc-mk" aria-label={m.mockups(card.mockups)} onClick={onMockups}><span aria-hidden="true">▣</span> {card.mockups}</button>
-            : <span className="kc-mk" role="img" aria-label={m.mockups(card.mockups)}><span aria-hidden="true">▣</span> {card.mockups}</span>)}
+          {onMockups && card.mockups !== undefined && card.mockups > 0 && (
+            <button type="button" className="kc-mk" aria-label={m.mockups(card.mockups)} onClick={onMockups}><span aria-hidden="true">▣</span> {card.mockups}</button>
+          )}
           {card.loose && (attach
             ? <button ref={badge} type="button" className="kc-loose" aria-expanded={form !== null} title={m.attach.tip} disabled={attach.busy} onClick={attach.toggle}>{m.attach.badge} <span aria-hidden="true">▾</span></button>
             : <span className="kc-loose">{m.attach.badge}</span>)}
