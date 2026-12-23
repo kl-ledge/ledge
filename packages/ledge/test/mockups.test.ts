@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ThreadItem } from '@ledge/protocol';
-import { cardMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
+import { CARD_MOCKUPS_BYTES, cardMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
 
 const ORIGINS = new Set(['http://tauri.localhost']);
 let dir: string, repo: string, mockups: string, outside: string;
@@ -266,7 +266,7 @@ describe('the dates', () => {
       calls.push(args);
       if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') return `${repo}\n`;
       if (args[0] === 'rev-parse') return 'abc\n';
-      if (args[0] === 'log') return '\x011766400000\n\ndocs/mockups/ledge-x.html\ndocs/mockups/alone.png\n\x011766000000\n\ndocs/mockups/ledge-x.html\n';
+      if (args.includes('log')) return '\x011766400000\n\ndocs/mockups/ledge-x.html\ndocs/mockups/alone.png\n\x011766000000\n\ndocs/mockups/ledge-x.html\n';
       if (args[0] === 'status') return ' M docs/mockups/alone.png\0';
       return null;
     };
@@ -275,6 +275,69 @@ describe('the dates', () => {
     expect(await d.at(join(mockups, 'alone.png'))).toBe('2026-12-22T10:00:00.000Z');
     expect(await d.at(join(mockups, 'ledge-x-y.html'))).toBe('2026-12-23T10:00:00.000Z');
     expect(await d.at(join(mockups, 'none.html'))).toBeUndefined();
-    expect(calls.filter(c => c[0] === 'log')).toHaveLength(1);
+    expect(calls.filter(c => c.includes('log'))).toHaveLength(1);
+    // Paths as written, accents and all.
+    expect(calls.find(c => c.includes('log'))!.slice(0, 2)).toEqual(['-c', 'core.quotePath=false']);
+  });
+
+  it('dates a file with an accented name from its commit', async () => {
+    const top = join(dir, 'accents');
+    mkdirSync(join(top, 'docs', 'mockups'), { recursive: true });
+    const f = join(top, 'docs', 'mockups', 'réglages.html');
+    writeFileSync(f, 'r');
+    const git = async (_cwd: string, args: string[]): Promise<string | null> => {
+      if (args.includes('--show-toplevel')) return `${top}\n`;
+      if (args.includes('HEAD')) return 'abc\n';
+      // What git writes with core.quotePath=false; with the default it would be "docs/mockups/r\303\251glages.html".
+      if (args.includes('log')) return args.includes('core.quotePath=false') ? '\x011766400000\n\ndocs/mockups/réglages.html\n' : '\x011766400000\n\n"docs/mockups/r\\303\\251glages.html"\n';
+      if (args.includes('status')) return '';
+      return null;
+    };
+    expect(await createMockupDates({ git }).at(f)).toBe(new Date(1766400000 * 1000).toISOString());
+  });
+
+  it('asks git once per question for a whole list, and not again while the cache holds', async () => {
+    const top = join(dir, 'counted');
+    for (const sub of ['', 'lot-1']) {
+      mkdirSync(join(top, 'docs', 'mockups', sub), { recursive: true });
+      for (let i = 0; i < 15; i++) writeFileSync(join(top, 'docs', 'mockups', sub, `c${i}.html`), 'c');
+      for (let i = 0; i < 5; i++) writeFileSync(join(top, 'docs', 'mockups', sub, `c${i}-s1.png`), 'p');
+    }
+    const calls: string[] = [];
+    const git = async (_cwd: string, args: string[]): Promise<string | null> => {
+      const kind = args.includes('--show-toplevel') ? 'toplevel' : args.includes('HEAD') ? 'head' : args.includes('log') ? 'log' : args.includes('status') ? 'status' : 'other';
+      calls.push(kind);
+      await new Promise(r => setTimeout(r, 5));
+      if (kind === 'toplevel') return `${top}\n`;
+      if (kind === 'head') return 'abc\n';
+      return '';
+    };
+    const dates = createMockupDates({ git, now: () => now });
+    const count = (k: string) => calls.filter(c => c === k).length;
+    const r = await sessionMockups({ cwd: top }, [], { keys, dates }, { all: true });
+    expect(r.items).toHaveLength(30);
+    // One per folder: the session's (to find its project), docs/mockups and lot-1; then one of each for the repository.
+    expect(count('toplevel')).toBe(3);
+    expect([count('head'), count('log'), count('status'), count('other')]).toEqual([1, 1, 1, 0]);
+    await sessionMockups({ cwd: top }, [], { keys, dates }, { all: true });
+    expect(calls).toHaveLength(count('toplevel') + 3);
+  });
+});
+
+describe('a card’s mockups, in bytes', () => {
+  it('stops before the list outgrows its share of the card’s detail', async () => {
+    const big = join(dir, 'big', 'docs', 'mockups');
+    mkdirSync(big, { recursive: true });
+    const refs: Array<{ ref: string; seat: string }> = [];
+    for (let i = 0; i < 8; i++) {
+      const name = `ledge-a-rather-long-mockup-name-${i}`;
+      writeFileSync(join(big, `${name}.html`), 'h');
+      for (let j = 0; j < 200; j++) writeFileSync(join(big, `${name}-capture-numero-${String(j).padStart(3, '0')}-sombre-fr.png`), 'p');
+      refs.push({ ref: join(big, `${name}.html`), seat: 'design-ux@ledge-dev' });
+    }
+    const list = await cardMockups(refs, () => [], { keys, dates: noGit, home: dir });
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThan(8);
+    expect(Buffer.byteLength(JSON.stringify(list))).toBeLessThanOrEqual(CARD_MOCKUPS_BYTES);
   });
 });

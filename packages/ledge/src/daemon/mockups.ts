@@ -21,8 +21,10 @@ export const MOCKUP_FILE_MAX = 32 * 1024 * 1024;
 /** A project's walk: folder depth below `docs/mockups/`, and entries read. */
 const WALK_DEPTH = 6;
 const WALK_ENTRIES = 5000;
-/** A card's mockups. */
+/** A card's mockups: at most so many, and so many bytes of JSON, which keeps the card's detail under its frame size
+ *  (the rest of the detail has `DETAIL_BYTES`, 512 KiB, and a frame over 4 MiB ends the connection). */
 export const CARD_MOCKUPS_MAX = 50;
+export const CARD_MOCKUPS_BYTES = 256 * 1024;
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -131,6 +133,8 @@ export function createMockupDates(o: { git?: Git; now?: () => number; ttlMs?: nu
   const git = o.git ?? runGit, now = o.now ?? Date.now, ttl = o.ttlMs ?? 60_000;
   const roots = new Map<string, { at: number; root: Promise<string | null> }>();
   const repos = new Map<string, { at: number; head: string; map: Promise<{ commits: Map<string, number>; dirty: Set<string> } | null> }>();
+  /** Every cached answer is a promise, so the many `at()` of one list share one git per question, even while it runs. */
+  const heads = new Map<string, { at: number; head: Promise<string> }>();
   const root = (dir: string): Promise<string | null> => {
     const had = roots.get(dir);
     if (had && now() - had.at < ttl) return had.root;
@@ -138,13 +142,22 @@ export function createMockupDates(o: { git?: Git; now?: () => number; ttlMs?: nu
     roots.set(dir, { at: now(), root: r });
     return r;
   };
+  const headAt = (top: string): Promise<string> => {
+    const had = heads.get(top);
+    if (had && now() - had.at < ttl) return had.head;
+    const h = git(top, ['rev-parse', 'HEAD']).then(out => out?.trim() ?? '');
+    heads.set(top, { at: now(), head: h });
+    return h;
+  };
   const load = async (top: string): Promise<{ commits: Map<string, number>; dirty: Set<string> } | null> => {
-    const head = (await git(top, ['rev-parse', 'HEAD']))?.trim() ?? '';
+    const head = await headAt(top);
+    // The first caller back from the shared HEAD sets the entry before the others run: they reuse its load.
     const had = repos.get(top);
     if (had && had.head === head && now() - had.at < ttl) return had.map;
     const map = (async () => {
       const [log, status] = await Promise.all([
-        git(top, ['log', '--format=%x01%ct', '--name-only', '--no-renames', '--', 'docs/mockups']),
+        // Unquoted paths: by default git writes a non-ASCII name as "docs/mockups/r\303\251glages.html", which would never match.
+        git(top, ['-c', 'core.quotePath=false', 'log', '--format=%x01%ct', '--name-only', '--no-renames', '--', 'docs/mockups']),
         git(top, ['status', '--porcelain', '-z', '-uall', '--', 'docs/mockups'])
       ]);
       if (log === null) return null;
@@ -319,6 +332,7 @@ export function evidenceCount(refs: Iterable<string | null | undefined>): number
 export async function cardMockups(evidence: ReadonlyArray<{ ref: string; seat: string }>, dirsOf: (seat: string) => readonly string[], deps: MockupsDeps & { home: string }): Promise<Mockup[]> {
   const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true };
   const out: Mockup[] = [], met = new Set<string>();
+  let bytes = 0;
   for (const { ref, seat } of evidence) {
     if (out.length >= CARD_MOCKUPS_MAX) break;
     const p = evidencePath(ref);
@@ -330,7 +344,10 @@ export async function cardMockups(evidence: ReadonlyArray<{ ref: string; seat: s
     const key = found ?? `?${p}`;
     if (met.has(key)) continue;
     met.add(key);
-    out.push(await mockupOf(b, found ?? p, { source: 'evidence', seat, ref }, !!found));
+    const m = await mockupOf(b, found ?? p, { source: 'evidence', seat, ref }, !!found);
+    bytes += Buffer.byteLength(JSON.stringify(m));
+    if (bytes > CARD_MOCKUPS_BYTES) break;
+    out.push(m);
   }
   return out;
 }
