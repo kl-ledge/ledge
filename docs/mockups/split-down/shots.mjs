@@ -13,7 +13,8 @@ const browser = await chromium.launch(process.env.CHROME ? { executablePath: pro
 const errors = [];
 
 /** `wait`: what must be drawn; `hover`: the element hovered (its tooltip); `zoom`: a clip around `clip` at 2×. */
-async function shot(name, query, { wait = '.ide-tab', hover, clip, zoom = false } = {}) {
+/** `drag`: the n-th group (0-based) whose bottom part the tab « Mila » is dragged over; the capture is taken mid-drag. */
+async function shot(name, query, { wait = '.ide-tab', hover, clip, zoom = false, drag } = {}) {
   if (only && !name.includes(only)) return;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: zoom ? 2 : 1 });
   const page = await context.newPage();
@@ -23,6 +24,16 @@ async function shot(name, query, { wait = '.ide-tab', hover, clip, zoom = false 
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1200);
   if (hover) { await page.locator(hover).first().hover(); await page.waitForTimeout(900); }
+  if (drag !== undefined) {
+    const from = await page.locator('.dv-tab', { hasText: 'Mila' }).first().boundingBox();
+    const to = await page.locator('.dv-groupview').nth(drag).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 60, { steps: 5 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.8, { steps: 8 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height * 0.94, { steps: 6 });
+    await page.waitForTimeout(500);
+  }
   const path = resolve(out, `ledge-split-down-${name}.png`);
   if (clip) {
     const box = await page.locator(clip).first().boundingBox();
@@ -38,6 +49,10 @@ for (const theme of ['dark', 'light']) {
   await shot(`palette-${theme}`, `theme=${theme}&scene=palette`, { wait: '[role="listbox"], .ide-pal' });
   await shot(`resultat-${theme}`, `theme=${theme}&scene=down&layout=down`);
   await shot(`colonnes-${theme}`, `theme=${theme}&scene=cols&layout=cols`);
+  await shot(`glisser-${theme}`, `theme=${theme}&scene=drag`, { drag: 0 });
+  await shot(`glisser-pose-${theme}`, `theme=${theme}&scene=dropped&layout=down`);
+  await shot(`glisser-bas-${theme}`, `theme=${theme}&scene=drag2&layout=down`, { drag: 1 });
+  await shot(`glisser-bas-pose-${theme}`, `theme=${theme}&scene=dropped2&layout=down`);
 }
 await shot('boutons-zoom-dark', 'theme=dark&scene=strip', { zoom: true, clip: '.ide-strip-tools' });
 await shot('boutons-zoom-light', 'theme=light&scene=strip', { zoom: true, clip: '.ide-strip-tools' });

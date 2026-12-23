@@ -24,12 +24,19 @@ const SCENES: { id: string; fr: string; en: string; p: Record<string, string> }[
   { id: 'menu', fr: '2 · Menu de l’onglet', en: '2 · Tab menu', p: {} },
   { id: 'palette', fr: '3 · Palette', en: '3 · Palette', p: {} },
   { id: 'down', fr: '4 · Résultat', en: '4 · Result', p: { layout: 'down' } },
-  { id: 'cols', fr: '5 · Colonnes', en: '5 · Columns', p: { layout: 'cols' } }
+  { id: 'cols', fr: '5 · Colonnes', en: '5 · Columns', p: { layout: 'cols' } },
+  { id: 'drag', fr: '6 · Glisser en bas', en: '6 · Drag down', p: {} },
+  { id: 'drag2', fr: '7 · Glisser sous un groupe du bas', en: '7 · Drag under a lower group', p: { layout: 'down' } }
 ];
 
 const tab = (ref: string) => ({ kind: 'session', ref: `local:${ref}` });
 const group = (id: string, ref: string) => ({ id, window: 'main', tabs: [tab(ref)], active: 0, link: null });
+const two = (id: string, a: string, b: string) => ({ ...group(id, a), tabs: [tab(a), tab(b)], active: 1 });
 const groups = scene === 'down' ? [group('g1', 'rex'), group('g2', 'ivo')]
+  : scene === 'drag' ? [two('g1', 'rex', 'mila')]
+  : scene === 'dropped' ? [group('g1', 'rex'), group('g2', 'mila')]
+  : scene === 'drag2' ? [two('g1', 'rex', 'mila'), group('g2', 'ivo')]
+  : scene === 'dropped2' ? [group('g1', 'rex'), group('g2', 'ivo'), group('g3', 'mila')]
   : scene === 'cols' ? [group('g1', 'rex'), group('g2', 'mila'), group('g3', 'ivo')]
   : [group('g1', 'rex')];
 put('desktop.lang', lang);
@@ -43,10 +50,10 @@ const bar = document.getElementById('mk-bar')!;
 function draw() {
   const dark = themeNow() === 'dark';
   bar.innerHTML = `<b>${fr ? 'Ledge · Diviser en bas' : 'Ledge · Split down'}</b>
-    <span class="mk-seg">${SCENES.map(s => `<button data-scene="${s.id}" class="${s.id === scene ? 'on' : ''}">${fr ? s.fr : s.en}</button>`).join('')}</span>
+    <span class="mk-seg">${SCENES.map(s => `<button data-scene="${s.id}" class="${s.id === scene || (scene.startsWith('dropped') && s.id === scene.replace('dropped', 'drag').replace(/^drag$/, 'drag')) ? 'on' : ''}">${fr ? s.fr : s.en}</button>`).join('')}</span>
     <span class="mk-seg"><button data-theme-set="dark" class="${dark ? 'on' : ''}">${fr ? 'Sombre' : 'Dark'}</button><button data-theme-set="light" class="${dark ? '' : 'on'}">${fr ? 'Clair' : 'Light'}</button></span>
     <span class="mk-seg"><button data-lang="fr" class="${fr ? 'on' : ''}">FR</button><button data-lang="en" class="${fr ? '' : 'on'}">EN</button></span>
-    <span class="mk-sp"></span><small>${fr ? 'Proposition · fiche ledge-split-down.md' : 'Proposal · sheet ledge-split-down.md'}</small>`;
+    <span class="mk-sp"></span><small>${fr ? 'Validée par Guillaume le 2026-12-23 · fiche ledge-split-down.md' : 'Approved by Guillaume on 2026-12-23 · sheet ledge-split-down.md'}</small>`;
 }
 bar.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return;

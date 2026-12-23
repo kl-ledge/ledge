@@ -28,5 +28,12 @@ export function place(api: DockviewApi, left: DockviewGroupPanel, gi: number, fi
   return api.addGroup({ referenceGroup: left, direction: 'right' });
 }
 
+/** A tab dropped on a group's bottom part, in the mockup: the scene's result (`drag` → `dropped`, `drag2` → `dropped2`). */
+export const dropDown = () => {
+  const p = new URLSearchParams(location.search);
+  p.set('scene', p.get('scene') === 'drag2' ? 'dropped2' : 'dropped'); p.set('layout', 'down');
+  location.search = p.toString();
+};
+
 /** A click on « Diviser en bas » in the mockup: the same page, the focused group's split drawn below it. */
 export const splitDown = () => { const p = new URLSearchParams(location.search); p.set('scene', 'down'); p.set('layout', 'down'); location.search = p.toString(); };

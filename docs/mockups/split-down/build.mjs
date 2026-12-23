@@ -23,7 +23,11 @@ const SWAPS = {
     ['<Icon d={SHELL_ICONS.split} size={14} />\n        </button>\n      )}',
       '<Icon d={SHELL_ICONS.split} size={14} />\n        </button>\n      )}\n      {g?.window === MAIN && (\n        <button type="button" title={__P.W.downTip} aria-label={__P.W.down} onClick={__P.splitDown}>\n          <__P.DownIcon />\n        </button>\n      )}'],
     // The groups' places: below, or in a column, as the address says (the model keeps one level, dev-front's (b)).
-    ["dg = left ? api.addGroup({ referenceGroup: left, direction: 'right' })", 'dg = left ? __P.place(api, left, gi, undefined)']
+    ["dg = left ? api.addGroup({ referenceGroup: left, direction: 'right' })", 'dg = left ? __P.place(api, left, gi, undefined)'],
+    // A tab dropped on a group's bottom part: a new group below it (same rules as the right edge).
+    ["if (e.position === 'right') return popout || (own && g.tabs.length === 1) ? null : { key, to: { rightOf: g.id } };",
+      "if (e.position === 'right') return popout || (own && g.tabs.length === 1) ? null : { key, to: { rightOf: g.id } };\n      if (e.position === 'bottom') return popout || (own && g.tabs.length === 1) ? null : ({ key, to: { rightOf: g.id }, down: true } as Arrival);"],
+    ['if (hit) latest.current.update(w => moveTo(w, hit.key, hit.to));', 'if (hit && (hit as { down?: boolean }).down) { __P.dropDown(); return; }\n        if (hit) latest.current.update(w => moveTo(w, hit.key, hit.to));']
   ],
   'ide/TabMenu.tsx': [['<small aria-hidden="true"><Kbd>{t.ide.splitKey}</Kbd></small>\n        </MenuItem>\n      )}',
     '<small aria-hidden="true"><Kbd>{t.ide.splitKey}</Kbd></small>\n        </MenuItem>\n      )}\n      {p.onSplit && (\n        <MenuItem onSelect={__P.splitDown}>\n          <span><__P.DownIcon />{__P.W.down}</span>\n        </MenuItem>\n      )}']],
