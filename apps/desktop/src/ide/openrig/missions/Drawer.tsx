@@ -6,7 +6,7 @@ import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { useI18n } from '../../../i18n/lang';
 import { actOf, useAge, useClock, useFact, useKindLabel } from './Card';
 import { useErrorText } from './errorText';
-import { cardMoved, eventsOf, gesturesOf, PERSON, recipientsOf, seatName, type CardEvent } from './model';
+import { cardMoved, eventsOf, gesturesOf, PERSON, recipientsOf, seatName, seatShown, type CardEvent } from './model';
 import { asksYou, Need } from './Need';
 import { CardActs, useTaskForms } from './TaskActs';
 import { Now, Tasks } from './Tasks';
@@ -17,7 +17,8 @@ type Tab = (typeof TABS)[number];
 
 /**
  * A card's panel (#217; docs/mockups/ledge-missions-answer.html): its state, title, lead and last word, then what it needs from the person
- * (`Need`) in sight above three tabs: « Activité », « Livrables » and « Demande ». Each live task has its gestures in its own row, and the
+ * (`Need`) in sight above three tabs: « Activité » (the news first, docs/mockups/ledge-suivi-demandes.html card 2), « Livrables » and
+ * « Demande ». A delivered request says its result in green on top. Each live task has its gestures in its own row, and the
  * write bar stays below. Opening it asks the card's detail (`openrig.card`), and a push that changes the card asks it again. Keyed by the
  * card: another card starts afresh, a push on the same one keeps the tab, the opened tasks and what was being typed.
  */
@@ -83,18 +84,14 @@ export function Drawer({ client, machine, card, asks, answer, perTask, sessionOf
   const pages: Record<Tab, ReactNode> = {
     activity: detail && (
       <>
+        {!!detail.reports?.length && <News reports={detail.reports} unseen={() => false} />}
         <Now tasks={detail.tasks ?? []} />
         <History detail={detail} root={card.loose || card.id.startsWith('mission:') ? undefined : card.title} empty={whole ? m.noHistory : null} />
         <Tasks tasks={detail.tasks ?? []} all={allTasks} onAll={() => setAllTasks(x => !x)} opened={openTasks} onToggle={toggleTask}
           live={live} forms={perTask ? forms : undefined} seats={seats} />
       </>
     ),
-    deliverables: detail && (
-      <>
-        {tab === 'deliverables' && !!detail.reports?.length && <Reports reports={detail.reports} />}
-        {detail.proofs.length > 0 ? <Deliverables detail={detail} /> : whole && !detail.reports?.length && <p>{m.noOuts}</p>}
-      </>
-    ),
+    deliverables: detail && (detail.proofs.length > 0 ? <Deliverables detail={detail} /> : whole && <p>{m.noOuts}</p>),
     // A daemon older than the tasks does not say what was asked: that is not « no request ».
     request: detail && (detail.request ? <Request request={detail.request} /> : whole && <><h4>{m.firstRequest}</h4><p>{!detail.tasks ? errorText('outdated') : card.loose ? m.noRequestLoose : m.noRequest}</p></>)
   };
@@ -115,6 +112,8 @@ export function Drawer({ client, machine, card, asks, answer, perTask, sessionOf
               <time dateTime={card.since}>{age(card.since)}</time>
             </div>
           )}
+        {/* A delivered request says what its team sent last, in green; with no report, its fact stays the summary's. */}
+        {card.kind === 'delivered' && !!detail?.reports?.length && <Result report={detail.reports[0]!} />}
         {summary && <p className="orb-sum">{summary}</p>}
         <Need client={client} machine={machine} card={card} asks={asks} sessionOf={sessionOf} perTask={perTask} answer={answer} openSeat={openSeat} onSent={reread} />
         {!perTask && ((live && !card.sent && gesturesOf(card).some(g => g !== 'wake')) || !!forms.of(card.id).reason.trim()) && <CardActs card={card} forms={forms} seats={seats} />}
@@ -179,24 +178,42 @@ function History({ detail, root, empty }: { detail: CardDetail; /** The first ro
   );
 }
 
-/** « Compte rendu »: what the agents reported to the person, whole, the newest first, in the Markdown of the session's thread. */
-const Reports = memo(function Reports({ reports }: { reports: readonly CardReport[] }): JSX.Element {
+/** « Nouvelles » (docs/mockups/ledge-suivi-demandes.html, card 2): what the agents reported to the person, the newest first and unfolded,
+ *  each whole in the Markdown of the session's thread. `unseen`: the news that came since the card was last opened (blue dot). */
+const News = memo(function News({ reports, unseen }: { reports: readonly CardReport[]; unseen(r: CardReport): boolean }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
   const clock = useClock();
+  const n = reports.filter(unseen).length;
   return (
-    <section aria-label={m.report}>
-      <h4>{m.report}</h4>
-      {reports.map(r => (
-        <article key={r.id} className="orb-report">
-          <div className="orb-live"><b title={r.by}>{seatName(r.by)}</b><time dateTime={r.at}>{clock(r.at)}</time></div>
-          <ThreadMarkdown text={r.text} copyCode />
-          {r.cut && <span className="orb-note">{m.reportCut}</span>}
-        </article>
+    <section aria-label={m.follow.news} className="orb-news">
+      <h4>{m.follow.news}{n > 0 && <><span className="n-count">{n}</span><span className="n-hint">{m.follow.newsSince}</span></>}</h4>
+      {reports.map((r, i) => (
+        <details key={r.id} className={`nw${unseen(r) ? '' : ' seen'}`} open={i === 0}>
+          <summary><i aria-hidden="true" /><time dateTime={r.at}>{clock(r.at)}</time><span><b title={r.by}>{seatShown(r.by, m.coordinatorName).name}</b> · {r.title}</span></summary>
+          <div className="nw-body">
+            <ThreadMarkdown text={r.text} copyCode />
+            {r.cut && <span className="orb-note">{m.reportCut}</span>}
+          </div>
+        </details>
       ))}
     </section>
   );
 });
+
+/** A delivered request's result (card 2): its last report, whole, in green, with who wrote it (« Résultat · pilot-lead ledge-dev »). */
+function Result({ report }: { report: CardReport }): JSX.Element {
+  const { t } = useI18n();
+  const m = t.ide.openrigPage.missions;
+  const by = seatShown(report.by, m.coordinatorName);
+  return (
+    <section className="orb-result" aria-label={m.follow.result}>
+      <div className="orb-result-h"><span className="ok">{m.follow.result}</span> · <b title={report.by}>{by.name}</b>{by.rig && <> <span className="kc-team">{by.rig}</span></>}</div>
+      <ThreadMarkdown text={report.text} copyCode />
+      {report.cut && <span className="orb-note">{m.reportCut}</span>}
+    </section>
+  );
+}
 
 /** « Livrables »: the requests, the checks, the branches and the other proofs, each with its state in words when it has one. */
 function Deliverables({ detail }: { detail: CardDetail }): JSX.Element {

@@ -235,7 +235,7 @@ for (const theme of ['dark', 'light'] as const) for (const width of [1920, 820])
   });
 }
 
-// #217: « Compte rendu », on top of « Livrables »: one, several, a long one with a table and code.
+// Suivi des demandes (docs/mockups/ledge-suivi-demandes.html, card 2): « Nouvelles », on top of « Activité »: one, several, a long one with a table and code.
 const SHORT: CardReport = { id: 'n1', at: '2026-12-22T09:12:00.000Z', by: 'dev-build@hold-dev', title: 'Miniatures prêtes', text: 'Les miniatures sont générées au premier scan. Reste à **relire** la mémoire sur un gros dossier.' };
 const LONG: CardReport = { id: 'n2', at: '2026-12-22T10:40:00.000Z', by: 'orch-lead@hold-dev', title: 'Résultat', text: [
   '# Résultat', 'Les miniatures sont créées au premier scan, puis relues depuis le cache.', '## Mesures', '| Dossier | Photos | Avant | Après | Mémoire au plus haut |', '|---|---:|---:|---:|---:|', '| Vacances | 1 200 | 41 s | 9 s | 180 Mo |', '| Archives | 10 000 | 6 min 12 s | 1 min 08 s | 412 Mo |', '',
@@ -243,25 +243,24 @@ const LONG: CardReport = { id: 'n2', at: '2026-12-22T10:40:00.000Z', by: 'orch-l
   '- la file garde `4` tâches au plus ;', '- une photo illisible est notée, jamais bloquante.', '', '> La PR attend ta relecture.', '', '<b>brut</b> et un [lien](https://example.com/pr/12).', '', ...Array.from({ length: 12 }, (_, i) => `${i + 1}. Étape ${i + 1} : contrôlée.`)].join('\n') };
 for (const theme of ['dark', 'light'] as const) for (const width of [1920, 820]) {
   for (const [name, reports] of [['one', [SHORT]], ['several', [{ ...SHORT, id: 'n3', by: 'qa@hold-dev', text: 'Relu : rien à redire.' }, { ...SHORT, cut: true as const }]], ['long', [LONG, SHORT]]] as Array<[string, CardReport[]]>) {
-    test(`${theme}, ${width} px: « Compte rendu », ${name}`, async ({ page }) => {
+    test(`${theme}, ${width} px: « Nouvelles », ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 820 ? 900 : 1080 });
       const p = drawer(page);
       await boot(page, { theme, reports });
       await cardOf(page, 'Miniatures au premier scan').getByRole('button', { name: /^Détails/ }).click();
-      await p.getByRole('tab', { name: 'Livrables' }).click();
-      const block = p.getByRole('region', { name: 'Compte rendu' });
-      await expect(block.locator('article')).toHaveCount(reports.length);
-      await expect(p.getByRole('tabpanel').locator('section').first()).toHaveAttribute('aria-label', 'Compte rendu');
+      const block = p.getByRole('region', { name: 'Nouvelles' });
+      await expect(block.locator('details')).toHaveCount(reports.length);
+      await expect(p.getByRole('tabpanel').locator('section').first()).toHaveAttribute('aria-label', 'Nouvelles');
       // Nothing runs past the panel's side: a wide table and a long line of code scroll in their own frame.
       expect(await p.getByRole('tabpanel').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
       await expect(block.locator('b', { hasText: 'brut' })).toHaveCount(0);
-      await shot(page, p, `report-${name}-${width}-${theme}`);
+      await shot(page, p, `news-${name}-${width}-${theme}`);
       if (name !== 'long') return;
       // A word of a table's cell is never cut in two, however narrow the panel.
       const cell = block.locator('td', { hasText: 'Vacances' });
       expect((await cell.boundingBox())!.height).toBeLessThan(30);
-      await block.locator('article').first().locator('li').last().scrollIntoViewIfNeeded();
-      await shot(page, p, `report-long-end-${width}-${theme}`);
+      await block.locator('details').first().locator('li').last().scrollIntoViewIfNeeded();
+      await shot(page, p, `news-long-end-${width}-${theme}`);
     });
   }
 }

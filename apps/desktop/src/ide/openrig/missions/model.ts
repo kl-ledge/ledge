@@ -1,4 +1,4 @@
-import { exactAction, type BoardCard, type BoardColumn, type BoardKind, type CardTask, type HumanAsk, type OpenRigCardDetail, type OpenRigState, type Pending, type Session } from '@ledge/protocol';
+import { COORDINATOR_SEAT, exactAction, type BoardCard, type BoardColumn, type BoardKind, type CardTask, type HumanAsk, type OpenRigCardDetail, type OpenRigState, type Pending, type Session } from '@ledge/protocol';
 
 /** The Missions board (docs/mockups/ledge-openrig-gate-board-flow.html) as pure functions: columns, what a card offers, the attach
  *  choice. */
@@ -151,6 +151,19 @@ const gist = ({ updates: _, holder, ...c }: BoardCard): string => JSON.stringify
 /** Whether a pushed card says more than the one shown before, so that its open panel reads its detail again. Updates that were just seen
  *  (the count goes down) are no news. */
 export const cardMoved = (was: BoardCard, now: BoardCard): boolean => now.updates > was.updates || gist(was) !== gist(now);
+
+/** A seat as a card names it (docs/mockups/ledge-suivi-demandes.html, card 5 a): the coordinator by its shown name (« Ledge »), any
+ *  other seat by its short name with its rig, which the card writes after it in grey. */
+export function seatShown(seat: string, coordinatorName: string): { name: string; rig?: string } {
+  if (seat === COORDINATOR_SEAT) return { name: coordinatorName };
+  const at = seat.indexOf('@');
+  return at < 0 ? { name: seat } : { name: seat.slice(0, at), rig: seat.slice(at + 1).split('@')[0]! };
+}
+/** 4A (card 4): how long the person's request may stay « À prendre » before its card turns amber and says since when. */
+export const LATE_MS = 5 * 60_000;
+/** The person's request (a card with a lead) that nobody has taken for LATE_MS: not one the person just acted on. */
+export const isLate = (c: Pick<BoardCard, 'kind' | 'since' | 'sent' | 'lead' | 'holder'>, now: number = Date.now()): boolean =>
+  c.kind === 'unclaimed' && !c.sent && !!c.lead && !!c.holder && now - ms(c.since) >= LATE_MS;
 
 /** A seat's short name (`dev-2@ledge-dev` → `dev-2`). */
 export const seatName = (seat: string): string => seat.split('@')[0] || seat;
