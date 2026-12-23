@@ -2776,6 +2776,7 @@ export const fr = {
    *  preview's « Page | Captures » and its « Introuvable »). No personal turn: the same words in a session and in Missions. */
   mockups: {
     tab: 'Maquettes',
+    listTitle: (session: string) => `▣ Maquettes · ${session}`, pill: (n: number) => `Maquettes : ${n} · à côté, dans un groupe lié`,
     fromSession: 'De cette session', fromProject: 'Du projet · docs/mockups/', recent: 'les plus récentes', seeAll: 'Voir toutes',
     source: { session: 'écrite dans cette session', project: 'du projet', evidence: (seat: string) => `preuve de ${seat}` },
     kind: { html: 'HTML', png: 'PNG', canvas: 'TOILE' },

@@ -2584,6 +2584,7 @@ export const en: Messages = {
   },
   mockups: {
     tab: 'Mockups',
+    listTitle: (session: string) => `▣ Mockups · ${session}`, pill: (n: number) => `Mockups: ${n} · beside, in a linked group`,
     fromSession: 'From this session', fromProject: 'From the project · docs/mockups/', recent: 'most recent', seeAll: 'See all',
     source: { session: 'written in this session', project: 'from the project', evidence: (seat: string) => `evidence from ${seat}` },
     kind: { html: 'HTML', png: 'PNG', canvas: 'CANVAS' },

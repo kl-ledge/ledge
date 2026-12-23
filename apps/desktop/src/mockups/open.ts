@@ -2,6 +2,7 @@ import type { Mockup } from '@ledge/protocol';
 import { activate, close, find, keyOf, open } from '../workspace/model';
 import type { Tab } from '../workspace/model';
 import type { WorkspaceStore } from '../workspace/store';
+import { openUrlChecked } from '../tauri/bridge';
 import { mockupRef, parseMockupRef, type MockupOrigin } from './model';
 
 /** The lists the preview tabs were opened with, by origin, until the tab reads its own: the page shows at once, ‹ › included. */
@@ -13,9 +14,15 @@ export function keepList(origin: MockupOrigin, list: readonly Mockup[]): void { 
 
 export const mockupTab = (origin: MockupOrigin, path: string): Tab => ({ kind: 'mockup', ref: mockupRef(origin, path) });
 
-/** Opens `mockup`'s preview (card 4, A): one tab per origin, beside the one clicked from. The origin's preview already open moves to
- *  this mockup and comes forward; else a tab opens in the group to the right (a new one when there is none). */
-export function openMockup(store: WorkspaceStore, origin: MockupOrigin, mockup: Mockup, list: readonly Mockup[]): void {
+/** The preview can frame only what Desktop's CSP lets in: the daemon's default address. Another port (a test daemon) goes to the browser. */
+export const PREVIEW_ORIGIN = 'http://127.0.0.1:47831/';
+export const framable = (url: string): boolean => url.startsWith(PREVIEW_ORIGIN);
+
+/** Opens `mockup`'s preview (card 4, A): one tab per origin. The origin's preview already open moves to this mockup and comes forward;
+ *  else it opens in `from`'s group (the IDE's list tab, a linked group), or the group to the right. A page Desktop cannot frame opens
+ *  in the browser instead (« A retombe sur B »). */
+export function openMockup(store: WorkspaceStore, origin: MockupOrigin, mockup: Mockup, list: readonly Mockup[], from?: Tab): void {
+  if (mockup.url && mockup.kind !== 'canvas' && !mockup.missing && !framable(mockup.url)) { void openUrlChecked(mockup.url); return; }
   keepList(origin, list);
   const want = mockupTab(origin, mockup.path);
   const mine = (t: Tab) => t.kind === 'mockup' && originKey(parseMockupRef(t.ref)?.origin ?? { kind: 'session', id: '' }) === originKey(origin);
@@ -23,7 +30,9 @@ export function openMockup(store: WorkspaceStore, origin: MockupOrigin, mockup: 
   if (open1 && keyOf(open1) !== keyOf(want)) moveMockup(store, open1, origin, mockup);
   store.update(w => {
     const hit = find(w, keyOf(want));
-    return hit ? { ...activate(w, hit.group.id, hit.index), focus: hit.group.id } : open(w, want, 'right');
+    if (hit) return { ...activate(w, hit.group.id, hit.index), focus: hit.group.id };
+    const at = from ? find(w, keyOf(from)) : null;
+    return at ? open({ ...w, focus: at.group.id }, want, 'active') : open(w, want, 'right');
   });
 }
 

@@ -10,6 +10,9 @@ import { Changes } from './Changes';
 import { clampTermWidth, type SessionPrefs, type SessionView } from './prefs';
 import { memoKey } from './memory';
 import { openShell, RightPanel, useShellIntro } from './RightPanel';
+import { useMachines } from '@ledge/fleet';
+import { MockupsList } from '../mockups/MockupsList';
+import { useSessionMockups } from '../mockups/useMockups';
 import { SessionPage, type PageApi, type SessionPageProps } from './SessionPage';
 import { subagentOf } from './exchanges';
 import { useThread } from './useThread';
@@ -96,6 +99,12 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
     if (!prefs.terminal) setPrefs(x => ({ ...x, terminal: true }));
   };
   // « Edit · tour 2 »: the page lights the action in the thread (it owns the thread).
+  // « ▣ Maquettes » (card 2): read when the session's daemon serves mockups, again as the agent writes files; no tab without any.
+  const mockupsOn = !!useMachines(client).find(m => m.id === (p.session.machineId ?? 'local'))?.daemon?.mockups;
+  const mk = useSessionMockups(client, sid, mockupsOn && panel, files.length);
+  const mockups = mk.items.length > 0
+    ? { count: mk.items.length + mk.more, list: <MockupsList origin={{ kind: 'session', id: sid }} items={mk.items} more={mk.more} onAll={() => void mk.reload(true)} /> }
+    : undefined;
   const api = useRef<PageApi | null>(null);
   const intro = useShellIntro(client, p.session);
   // OMP's « Ouvrir un shell »: a shell in the right panel, shown, and the keyboard in it; in the IDE, the bottom panel's.
@@ -119,7 +128,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
         onAllChanges={onAllChanges} api={api} onOpenShell={onOpenShell} />
       {panel && !maxed && <TermHandle label={t.session.panel.resize} width={prefs.termWidth} onWidth={v => setPrefs(x => ({ ...x, termWidth: v }))} />}
       {panel && (
-        <RightPanel client={client} session={p.session} changes={changes} count={loaded ? files.length : null}
+        <RightPanel client={client} session={p.session} changes={changes} count={loaded ? files.length : null} mockups={mockups}
           maxed={maxed} onMax={() => setMaxed(m => !m)} onClose={() => setPrefs(x => ({ ...x, terminal: false }))} />
       )}
     </div>

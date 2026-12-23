@@ -68,6 +68,7 @@ import { Modal } from './shell/Modal';
 import { ShortcutsHelp } from './shell/ShortcutsHelp';
 import { Toast, useToast } from './shell/Toast';
 import { MockupsContext } from './mockups/actions';
+import { MockupPreview } from './mockups/MockupPreview';
 import { preloadPlaces } from './shell/preload';
 import { useFiling, type FileResult } from './atelier/filing';
 import { useSessionActions, type SessionActions } from './manage/useSessionActions';
@@ -1145,6 +1146,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           onCreated={made => { closeNow(key); openRoutineRef(routineRef(made)); }}
           onClose={() => closeNow(key)} onAgain={draft => openNewRoutine(draft)} />;
       }
+      if (tab.kind === 'mockup') return <MockupPreview tab={tab} client={fleetClient} />;
       if (tab.kind === 'openrig') {
         const o = place.kind === 'openrig' && (place.machine ?? 'local') === tab.ref ? place : null;
         // Another tab has the focus: this one, perhaps beside it, stays on the section it was left on. A link to a role is followed once, never again from there.
