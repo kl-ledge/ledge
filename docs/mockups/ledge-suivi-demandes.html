@@ -228,6 +228,18 @@ document.documentElement.dataset.theme = theme;
 document.documentElement.lang = lang;
 const tr = (fr, en) => (lang === 'fr' ? fr : en);
 const q = s => (lang === 'fr' ? `« ${s} »` : `“${s}”`);
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .tagx { font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--at-line2); color: var(--at-ink2); }
+  .tagx.new { color: var(--at-coral); border-color: color-mix(in srgb, var(--at-coral) 50%, transparent); }
+  .rep { margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: var(--b-side); border: 1px solid var(--b-line); line-height: 1.5; }
+  .rep h5 { margin: 6px 0 2px; font-size: 13px; }
+  .rep ul { margin: 2px 0 0; padding-left: 18px; }
+  .nw-body { grid-column: 3; margin-top: 4px; padding: 7px 10px; border-radius: 8px; background: var(--b-side); border: 1px solid var(--b-line); color: var(--b-ink); }
+  .nw-body ul { margin: 2px 0 0; padding-left: 18px; }
+  .seenline { font-size: 11.5px; color: var(--b-ink2); margin-top: 6px; }
+  .pair { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+  .nb { margin: 0; color: var(--at-ink2); font-size: 12px; line-height: 1.5; }
+</style>`);
 
 /* ---------- Made-up requests ---------- */
 const R = {
@@ -237,6 +249,11 @@ const R = {
   help: tr('Mettre à jour la page d’aide des routines', 'Update the routines help page'),
   perm: tr('Nettoyer les branches fusionnées', 'Clean up merged branches'),
 };
+const NEWS1 = tr('Confiée à ledge-dev, la maquette arrive demain matin', 'Given to ledge-dev, the mockup comes tomorrow morning');
+const NEWS2 = tr('Bien reçue, je regarde qui peut la prendre', 'Received, I am looking at who can take it');
+const BODY1 = tr(
+  'J’ai confié ta demande à ledge-dev.<ul><li>design-ux dessine l’export (bouton, fichier produit) ;</li><li>la maquette arrive demain matin, pour ton accord.</li></ul>',
+  'I gave your request to ledge-dev.<ul><li>design-ux draws the export (button, file produced);</li><li>the mockup comes tomorrow morning, for your go.</li></ul>');
 
 /* ---------- Pieces ---------- */
 const card = c => `
@@ -244,14 +261,14 @@ const card = c => `
     <span class="kc-sl"><span class="kc-state"><span>${c.label}</span>${c.upd ? `<span class="kc-upd">${c.upd}</span>` : ''}</span><time>${c.age}</time></span>
     <span class="kc-t">${c.title}</span>
     ${c.fact ? `<span class="kc-w ${c.factCls || ''}">${c.fact}</span>` : ''}
-    ${c.who ? `<span class="kc-who"><span class="kc-av">${c.who.charAt(0).toUpperCase()}</span><span class="kc-act act-${c.act || 'i'}"></span><span class="kc-what"><b>${c.who}</b>${c.doing ? ` · ${c.doing}` : ''}</span>${c.plus ? `<span class="kc-plus">${c.plus}</span>` : ''}</span>` : ''}
+    ${c.who ? `<span class="kc-who"><span class="kc-av">${c.who.charAt(0).toUpperCase()}</span><span class="kc-act act-${c.act || 'i'}"></span><span class="kc-what"><b>${c.who}</b>${c.rig ? ` <span class="kc-team${c.rigHl ? ' hl' : ''}">${c.rig}</span>` : ''}${c.doing ? ` · ${c.doing}` : ''}</span></span>` : ''}
   </div>`;
 const COLS = { mine: tr('À toi', 'Yours'), waiting: tr('En attente', 'Waiting'), running: tr('En cours', 'Running'), delivered: tr('Livré', 'Delivered') };
 const board = (cols, opts = {}) => {
   const keys = opts.keys || ['mine', 'waiting', 'running', 'delivered'];
   return `<div class="orb">
     <div class="orb-bar">
-      <span class="orb-coord"><span class="kc-av">L</span><span class="kc-act act-${opts.coordIdle ? 'i' : 'w'}"></span><b>Ledge</b><span class="orb-mut">${tr('coordinateur', 'coordinator')} · ${tr(`répartit ${opts.handling ?? 3} demandes`, `handles ${opts.handling ?? 3} requests`)}</span></span>
+      <span class="orb-coord"><span class="kc-av">L</span><span class="kc-act act-w"></span><b>Ledge</b><span class="orb-mut">${tr('coordinateur', 'coordinator')} · ${tr('répartit 3 demandes', 'handles 3 requests')}</span></span>
       <span class="orb-fill"></span>
       <button class="orb-chip">${tr('Écrire à Ledge', 'Write to Ledge')}</button>
       <button class="orb-btn">${tr('+ Nouvelle demande', '+ New request')}</button>
@@ -262,6 +279,7 @@ const board = (cols, opts = {}) => {
     </div>
   </div>`;
 };
+const TABS = (on = 0) => [[tr('Activité', 'Activity'), on === 0], [tr('Livrables', 'Deliverables'), on === 1], [tr('Demande', 'Request'), on === 2]];
 const drawer = d => `<aside class="orb orb-drawer">
     <button class="orb-x">✕</button>
     <div class="orb-task-h">
@@ -271,320 +289,251 @@ const drawer = d => `<aside class="orb orb-drawer">
       ${d.sum ? `<p class="orb-sum">${d.sum}</p>` : ''}
       ${d.need || ''}
     </div>
-    <div class="orb-dtabs">${(d.tabs || [[tr('Activité', 'Activity'), true], [tr('Livrables', 'Deliverables')], [tr('Demande', 'Request')]]).map(([t, on, n]) => `<button class="${on ? 'on' : ''}">${t}${n ? `<span class="n-count">${n}</span>` : ''}</button>`).join('')}</div>
+    <div class="orb-dtabs">${(d.tabs || TABS()).map(([t, on]) => `<button class="${on ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="orb-page">${d.page}</div>
     <div class="orb-write"><span class="in">${tr('Écrire à l’agent…', 'Write to the agent…')}</span><button>${tr('Envoyer', 'Send')}</button></div>
   </aside>`;
 const lead = who => `<div class="orb-live">${tr('Responsable', 'Lead')} · ${who}</div>`;
 const ev = (t, s) => `<div class="orb-event"><time>${t}</time><span>${s}</span></div>`;
-const nw = (t, who, s, seen) => `<div class="nw${seen ? ' seen' : ''}"><i></i><time>${t}</time><span><b>${who}</b> · ${s}</span></div>`;
+const nw = (t, who, s, seen, body) => `<div class="nw${seen ? ' seen' : ''}"><i></i><time>${t}</time><span><b>${who}</b> · ${s}</span>${body ? `<div class="nw-body">${body}</div>` : ''}</div>`;
 const doing = (seat, what) => `<div class="orb-doing"><i class="kc-act act-w"></i><div><b>${seat}</b><br>${what}</div></div>`;
-const island = i => `<div class="isl-wrap"><div class="desk">${i.pill ? `<div class="di pill"><span class="di-logo">L</span><span>${i.pill}</span>${i.count ? `<span class="di-count">${i.count}</span>` : ''}</div>` : `
+const island = i => `<div class="isl-wrap"><div class="desk">
   <div class="di ${i.tone || ''}">
     <div class="di-head"><span class="di-logo">L</span><div class="di-id">
       <div class="di-line"><span class="di-badge ${i.tone || ''}">${i.badge}</span><span class="di-sentence">${i.sentence}</span></div>
       <div class="di-meta">${i.meta}</div></div></div>
     <div class="di-actions">${i.actions}</div>
-  </div>`}</div>${i.cap ? `<small>${i.cap}</small>` : ''}</div>`;
+  </div></div>${i.cap ? `<small>${i.cap}</small>` : ''}</div>`;
 const btn = (t, p, k) => `<span class="b${p ? ' p' : ''}">${t}${k ? `<span class="kbd">${k}</span>` : ''}</span>`;
 const later = `<span class="di-foot">${tr('Plus tard', 'Later')}</span>`;
+const optH = (tag, rec, title) => `<div class="opt-h"><span class="tag${rec ? ' rec' : ''}">${tag}${rec ? ` · ${tr('recommandée', 'recommended')}` : ''}</span>${title}</div>`;
+const today = t => `<div class="opt-h"><span class="tagx">${tr('aujourd’hui', 'today')}</span>${t}</div>`;
+const isNew = t => `<div class="opt-h"><span class="tagx new">${tr('change', 'changes')}</span>${t}</div>`;
 
-/* ---------- The cards of the board, reused ---------- */
-const delivered = { cls: 'delivered col-delivered', label: tr('Livré', 'Delivered'), age: tr('2 h', '2 h'), title: R.help, fact: tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.') };
-const perm = { cls: 'permission col-mine', label: tr('Autorisation', 'Permission'), age: '1 min', title: R.perm, fact: tr('git branch -d feat/old-notch', 'git branch -d feat/old-notch'), who: 'dev-back', act: 'n', doing: tr('t’attend', 'waits on you') };
+const delivered = { cls: 'delivered col-delivered', label: tr('Livré', 'Delivered'), age: '2 h', title: R.help, fact: tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.') };
+const perm = { cls: 'permission col-mine', label: tr('Autorisation', 'Permission'), age: '1 min', title: R.perm, fact: 'git branch -d feat/old-notch', who: 'dev-back', act: 'n', doing: tr('t’attend', 'waits on you') };
+const exportRun = { cls: 'working', label: tr('En cours', 'Running'), age: '12 min', title: R.export, who: 'design-ux', act: 'w', doing: tr('travaille', 'working') };
 
-/* ---------- Page ---------- */
 const sections = [];
 
 /* s1. Today */
 sections.push(`<article class="card" id="s1">
-  <h2><span class="n">1</span>${tr('Aujourd’hui sur kl/main', 'Today on kl/main')}</h2>
+  <h2><span class="n">1</span>${tr('Aujourd’hui sur kl/main (v0.86.0)', 'Today on kl/main (v0.86.0)')}</h2>
   <p class="cap">${tr(
-    'Trois demandes envoyées au coordinateur, comme le tableau les montre aujourd’hui. Le panneau ouvert est celui de la demande qui a reçu deux nouvelles de Ledge : <b>on ne les voit nulle part comme des nouvelles</b>.',
-    'Three requests sent to the coordinator, as the board shows them today. The open panel is the request that got two pieces of news from Ledge: <b>they show nowhere as news</b>.')}</p>
+    'D’après les états des lieux de dev-back et dev-front. Une bonne part existe déjà : <b>ne change que ce qui est marqué « change »</b> dans les cartes suivantes. La personne a vu un Ledge 0.85.0, d’avant #217.',
+    'From dev-back’s and dev-front’s inventories. Much already exists: <b>only what is marked “changes”</b> in the next cards changes. The person saw a Ledge 0.85.0, before #217.')}</p>
   <div class="shot">
     ${board({
       mine: [perm],
-      waiting: [
-        { cls: 'unclaimed', label: tr('À prendre', 'To take'), age: '7 min', title: R.island, fact: tr('Ledge n’a pas encore commencé.', 'Ledge has not started yet.'), who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting'), hl: true },
-        { cls: 'blocked', label: tr('Bloquée', 'Blocked'), age: '25 min', title: R.follow, fact: `${tr('Attend', 'Waits on')} <b>${tr('Suivi des demandes : maquette', 'Request follow-up: mockup')}</b>`, who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting'), hl: true },
-        { cls: 'blocked', label: tr('Bloquée', 'Blocked'), age: '40 min', title: R.export, upd: 2, fact: `${tr('Attend', 'Waits on')} <b>${tr('Export Markdown d’une session', 'Markdown export of a session')}</b>`, who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting'), sel: true },
-      ],
-      running: [],
+      waiting: [{ cls: 'unclaimed', label: tr('À prendre', 'To take'), age: '7 min', title: R.island, fact: tr('Ledge n’a pas encore commencé.', 'Ledge has not started yet.'), who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting'), hl: true }],
+      running: [{ ...exportRun, sel: true, hl: true, fact: tr('Export Markdown d’une session', 'Markdown export of a session') }],
       delivered: [delivered],
     })}
     ${drawer({
-      crumb: tr('Bloquée', 'Blocked'), title: R.export, live: lead('Ledge'),
-      sum: `${tr('Attend', 'Waits on')} <b>${tr('Export Markdown d’une session', 'Markdown export of a session')}</b>`,
-      page: `<h4>${tr('Historique', 'History')}</h4>
-        <span class="hl" style="display:block">${ev('10:42', tr(`Ledge te demande : ${q('Confiée à ledge-dev. La maquette arrive demain matin.')}`, `Ledge asks you: ${q('Given to ledge-dev. The mockup comes tomorrow morning.')}`))}
-        ${ev('10:31', tr(`Ledge te demande : ${q('J’ai bien reçu ta demande, je regarde qui peut la prendre.')}`, `Ledge asks you: ${q('Got your request, I am looking at who can take it.')}`))}</span>
-        ${ev('10:30', tr('Ledge confie « Export Markdown d’une session » à pilot-lead.', 'Ledge gives “Markdown export of a session” to pilot-lead.'))}
-        ${ev('10:02', tr('Tu confies « Exporter l’historique… » à Ledge.', 'You give “Export a session’s history…” to Ledge.'))}
-        <div class="orb-tasks-all">${tr('Voir toutes les tâches (2)', 'See all tasks (2)')}</div>`
+      crumb: tr('En cours', 'Running'), title: R.export, live: lead('pilot-lead'), tabs: TABS(1),
+      page: `<h4>${tr('Compte rendu', 'Report')}</h4>
+        <div class="orb-live"><b>Ledge</b><time>10:42</time></div><div class="rep hl">${BODY1}</div>
+        <div class="orb-live" style="margin-top:12px"><b>Ledge</b><time>10:31</time></div><div class="rep">${NEWS2}.</div>`
     })}
   </div>
   <div class="prob">
-    <div><span class="k">${tr('POINT 1', 'POINT 1')}</span><b>${tr('Les nouvelles se lisent comme des questions', 'News reads as questions')}</b>${tr(
-      'Une ligne de Ledge vers toi devient « Ledge te demande » dans l’historique, rangée sous l’état, et le seul signe sur la carte est la pastille bleue « 2 » sans dire de quoi. L’île ne montre rien. Le résultat de l’équipe n’est que dans Livrables › Compte rendu.',
-      'A row from Ledge to you becomes “Ledge asks you” in the history, under the state, and the only sign on the card is the blue “2” badge with no words. The island shows nothing. The team’s result is only in Deliverables › Report.')}</div>
-    <div><span class="k">${tr('POINT 2', 'POINT 2')}</span><b>${tr('« À prendre » ne dit pas que c’est anormal', '“To take” does not say it is wrong')}</b>${tr(
-      'Une demande que Ledge n’a pas réclamée depuis 7 min ressemble à une demande qui vient d’arriver : même gris, même phrase. Rien ne dit depuis quand ni quoi faire.',
-      'A request Ledge has not claimed for 7 min looks like one that just came in: same grey, same sentence. Nothing says since when nor what to do.')}</div>
-    <div><span class="k">${tr('POINT 3', 'POINT 3')}</span><b>${tr('Le travail avance mais la carte dit « Bloquée »', 'Work goes on but the card says “Blocked”')}</b>${tr(
-      'La demande attend la ligne de l’équipe, qui est en cours : la carte reste dans « En attente », en ambre, et l’agent affiché est Ledge « en attente ». On ne voit ni l’équipe ni qu’elle travaille.',
-      'The request waits on the team’s row, which is in progress: the card stays in “Waiting”, amber, and the agent shown is Ledge “waiting”. Neither the team nor its work shows.')}</div>
+    <div><span class="k">POINT 1</span><b>${tr('Une nouvelle jamais publiée n’a aucun signe', 'A never-posted piece of news has no sign')}</b>${tr(
+      'Les nouvelles de Ledge arrivent bien dans Livrables › Compte rendu (ci-contre) et dans l’historique, par leur résumé. Mais la pastille « n nouveautés » ne compte que ce que la passerelle publie : avec l’abonnement « urgent-only », elle reste à 0. Rien ne dit qu’il y a du neuf, et le texte est rangé sous « Livrables ». L’île exclut les nouvelles (décision #162).',
+      'Ledge’s news does reach Deliverables › Report (opposite) and the history, by its summary. But the “n updates” badge counts only what the gateway posts: with the “urgent-only” subscription it stays at 0. Nothing says there is news, and the text sits under “Deliverables”. The island leaves news out (decision #162).')}</div>
+    <div><span class="k">POINT 2</span><b>${tr('« À prendre » sans durée', '“To take” with no duration')}</b>${tr(
+      'C’est ce qu’a vu la personne : la demande restait non réclamée, donc « À prendre ». La carte ne dit pas depuis quand. Le rôle du coordinateur est corrigé (réclamer d’abord, branche de dev-back) ; OpenRig ne relance qu’après 60 min, vers l’orchestrateur.',
+      'This is what the person saw: the request stayed unclaimed, so “To take”. The card does not say since when. The coordinator’s role is fixed (claim first, dev-back’s branch); OpenRig only nudges after 60 min, to the orchestrator.')}</div>
+    <div><span class="k">POINT 3</span><b>${tr('Déjà « En cours » pour une délégation', 'Already “Running” for a delegation')}</b>${tr(
+      'Une demande confiée à une équipe passe déjà dans « En cours », tenue par le siège qui travaille (ci-contre : design-ux), avec le responsable dans le panneau. Manquent : le nom de l’équipe sur la carte, et le cas d’une attente sur la ligne d’un autre siège, qui reste « Bloquée » même quand cette ligne avance.',
+      'A request given to a team already goes to “Running”, held by the seat at work (opposite: design-ux), with the lead in the panel. Missing: the team’s name on the card, and a wait on another seat’s row, which stays “Blocked” even when that row moves.')}</div>
   </div>
 </article>`);
 
-/* s2. Point 1, option A */
-const exportSeat = 'pilot-lead';
+/* s2. Point 1 in Missions */
 sections.push(`<article class="card" id="s2">
-  <h2><span class="n">2</span>${tr('Point 1 · Les nouvelles et le résultat, option A', 'Point 1 · News and the result, option A')}<span class="rec">${tr('recommandée', 'recommended')}</span></h2>
+  <h2><span class="n">2</span>${tr('Point 1 · Voir les nouvelles dans Missions', 'Point 1 · Seeing news in Missions')}</h2>
   <p class="cap">${tr(
-    '<b>La carte dit la dernière nouvelle</b>, avec un point bleu tant qu’elle n’est pas lue et la pastille du nombre de nouvelles non lues. <b>Le panneau les met en tête d’Activité</b>, sous « Nouvelles », avant « En ce moment ». Ouvrir le panneau les marque lues : le point devient un cercle vide. Quand l’équipe livre, <b>le résultat passe en tête du panneau</b>, en vert, avec un lien vers le compte rendu entier.',
-    '<b>The card says the latest news</b>, with a blue dot while unread and the badge counting unread news. <b>The panel puts them on top of Activity</b>, under “News”, before “Right now”. Opening the panel marks them read: the dot becomes an empty ring. When the team delivers, <b>the result goes on top of the panel</b>, in green, with a link to the whole report.')}</p>
-  <div class="shot">
-    ${board({
-      mine: [perm],
-      waiting: [],
-      running: [
-        { cls: 'working', label: tr('En cours', 'Running'), age: '12 min', title: R.export, upd: 2, sel: true, factCls: 'news', fact: `<b>Ledge</b> : ${tr('Confiée à ledge-dev. La maquette arrive demain matin.', 'Given to ledge-dev. The mockup comes tomorrow morning.')}`, who: exportSeat, act: 'w', doing: tr('travaille', 'working') },
-      ],
-      delivered: [
-        { ...delivered, factCls: 'news seen', fact: `<span class="ok">${tr('Résultat', 'Result')}</span> · ${tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.')}` },
-      ],
-    })}
-    ${drawer({
-      crumb: tr('En cours', 'Running'), title: R.export, live: lead('Ledge'),
-      page: `<h4>${tr('Nouvelles', 'News')}<span class="n-count">2</span><span class="n-hint">${tr('lues en ouvrant ce panneau', 'read when this panel opens')}</span></h4>
-        ${nw('10:42', 'Ledge', tr('Confiée à ledge-dev. La maquette arrive demain matin.', 'Given to ledge-dev. The mockup comes tomorrow morning.'))}
-        ${nw('10:31', 'Ledge', tr('J’ai bien reçu ta demande, je regarde qui peut la prendre.', 'Got your request, I am looking at who can take it.'))}
-        <h4>${tr('En ce moment', 'Right now')}</h4>
-        ${doing('pilot-lead', tr('Export Markdown d’une session', 'Markdown export of a session'))}
-        <h4>${tr('Historique', 'History')}</h4>
-        ${ev('10:30', tr('Ledge confie « Export Markdown d’une session » à pilot-lead.', 'Ledge gives “Markdown export of a session” to pilot-lead.'))}
-        ${ev('10:02', tr('Tu confies « Exporter l’historique… » à Ledge.', 'You give “Export a session’s history…” to Ledge.'))}`
-    })}
+    'Dans les deux options, <b>le compteur compte aussi les nouvelles jamais publiées</b> (correctif du daemon, sans dessin) : la pastille bleue s’allume. Il n’y a pas de « lu » par nouvelle dans OpenRig : « non lu » veut dire « arrivé depuis la dernière ouverture de la carte », comme la pastille d’aujourd’hui.',
+    'In both options, <b>the counter also counts never-posted news</b> (daemon fix, nothing to draw): the blue badge lights up. OpenRig has no per-news “read”: “unread” means “came since the card was last opened”, as today’s badge.')}</p>
+  <div class="shot two">
+    <div class="col-box">
+      ${optH('A', true, tr('« Nouvelles » en tête d’Activité', '“News” on top of Activity'))}
+      <p class="opt-p">${tr(
+        'La carte dit la dernière nouvelle tant qu’elle n’est pas lue (point bleu). Le panneau s’ouvre sur « Nouvelles » : chacune avec son texte entier, la plus récente dépliée. « Compte rendu » quitte Livrables, qui garde PR, vérifications et branches. Une demande livrée met son dernier compte rendu en tête du panneau, en vert.',
+        'The card says the latest news while unread (blue dot). The panel opens on “News”: each with its whole text, the latest unfolded. “Report” leaves Deliverables, which keeps PRs, checks and branches. A delivered request puts its last report on top of the panel, in green.')}</p>
+      <div class="frame">
+        <div class="pair">
+          <div class="orb">${card({ ...exportRun, upd: 2, factCls: 'news', fact: `<b>Ledge</b> : ${NEWS1}` })}${card({ ...delivered, fact: `<span class="ok">${tr('Résultat', 'Result')}</span> · ${tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.')}` })}</div>
+          ${drawer({
+            crumb: tr('En cours', 'Running'), title: R.export, live: lead('pilot-lead'),
+            page: `<h4>${tr('Nouvelles', 'News')}<span class="n-count">2</span><span class="n-hint">${tr('depuis ta dernière visite', 'since your last visit')}</span></h4>
+              ${nw('10:42', 'Ledge', NEWS1, false, BODY1)}
+              ${nw('10:31', 'Ledge', NEWS2)}
+              <h4>${tr('En ce moment', 'Right now')}</h4>
+              ${doing('design-ux', tr('Export Markdown d’une session', 'Markdown export of a session'))}
+              <h4>${tr('Historique', 'History')}</h4>
+              ${ev('10:30', tr('Ledge confie « Export Markdown d’une session » à pilot-lead.', 'Ledge gives “Markdown export of a session” to pilot-lead.'))}`
+          })}
+        </div>
+      </div>
+    </div>
+    <div class="col-box">
+      ${optH('B', false, tr('Rien d’autre que la pastille', 'Only the badge'))}
+      <p class="opt-p">${tr(
+        'Le tableau reste celui de la carte 1, avec la pastille qui s’allume enfin. Les nouvelles restent dans Livrables › Compte rendu et, par leur résumé, dans l’historique.',
+        'The board stays as in card 1, with the badge that finally lights up. News stays in Deliverables › Report and, by its summary, in the history.')}</p>
+      <div class="frame">
+        <div class="orb" style="max-width:300px">${card({ ...exportRun, upd: 2, fact: tr('Export Markdown d’une session', 'Markdown export of a session') })}</div>
+        <div class="why" style="margin:0">${tr(
+          '<b>Pourquoi A.</b> La personne demande à voir ce qui revient. Avec B, la pastille dit « 2 » sans dire quoi, et le texte est sous un onglet nommé « Livrables », où une nouvelle (« je regarde qui peut la prendre ») n’est pas à sa place. A met le texte là où s’ouvre le panneau, sans rien inventer : ce sont les mêmes lignes.',
+          '<b>Why A.</b> The person asks to see what comes back. With B, the badge says “2” without saying what, and the text sits under a tab named “Deliverables”, where a piece of news (“I am looking at who can take it”) does not belong. A puts the text where the panel opens, inventing nothing: the same rows.')}</div>
+      </div>
+    </div>
   </div>
-  <p class="opt-p" style="margin-top:16px">${tr('Le même panneau quand l’équipe a livré (la demande « page d’aide ») :', 'The same panel once the team delivered (the “help page” request):')}</p>
-  <div class="shot solo" style="grid-template-columns: 470px 1fr; background:none; border:0; padding:0">
-    ${drawer({
-      crumb: tr('Livré', 'Delivered'), title: R.help, live: lead('Ledge'),
-      need: `<div class="res"><b>${tr('Résultat · ledge-dev', 'Result · ledge-dev')}</b><br>${tr(
-        'La page d’aide des routines décrit les trois modes et les captures sont refaites en clair et en sombre. Rien n’est poussé : la branche attend ton accord.',
-        'The routines help page describes the three modes and the screenshots are redone in light and dark. Nothing is pushed: the branch waits for your go.')}<span class="orb-note"><a href="#">${tr('Lire le compte rendu entier', 'Read the whole report')}</a> · ${tr('Livrables', 'Deliverables')}</span></div>`,
-      page: `<h4>${tr('Nouvelles', 'News')}</h4>
-        ${nw('09:12', 'Ledge', tr('C’est livré. Je te laisse relire avant le push.', 'Delivered. I leave it to you to read before the push.'), true)}
-        ${nw('08:40', 'Ledge', tr('Confiée à ledge-dev, design-ux refait les captures.', 'Given to ledge-dev, design-ux redoes the screenshots.'), true)}
-        <h4>${tr('Historique', 'History')}</h4>
-        ${ev('09:10', tr('pilot-lead livre « Page d’aide des routines ».', 'pilot-lead delivers “Routines help page”.'))}
-        ${ev('08:38', tr('Ledge confie « Page d’aide des routines » à pilot-lead.', 'Ledge gives “Routines help page” to pilot-lead.'))}`
-    })}
-    <div class="why">${tr(
-      '<b>Ce que l’option A demande.</b><ul><li>Le daemon lit les lignes vers toi qui portent <span class="mono">--reply-to</span> une demande (nouvelles, <span class="mono">human-intent update</span>) et les range dans la carte de la demande, comme nouvelles et non comme questions.</li><li>« Lu » se garde dans Ledge (comme la pastille d’aujourd’hui). Dire à OpenRig que la ligne est traitée dépend du rapport de dev-back.</li><li>« Résultat » : la résolution de la ligne de l’équipe, ou le dernier compte rendu, selon ce que dev-back trouve.</li></ul>',
-      '<b>What option A needs.</b><ul><li>The daemon reads the rows to you that carry <span class="mono">--reply-to</span> a request (news, <span class="mono">human-intent update</span>) and files them in that request’s card, as news, not as questions.</li><li>“Read” is kept in Ledge (as today’s badge). Telling OpenRig the row is handled depends on dev-back’s report.</li><li>“Result”: the resolution of the team’s row, or the latest report, as dev-back finds.</li></ul>')}</div>
-  </div>
+  <div class="why">${tr(
+    '<b>« Vu » dans OpenRig (question 2).</b> Une nouvelle reste ouverte dans OpenRig tant que personne ne la ferme, et OpenRig redonne une alerte de livraison sur une nouvelle jamais publiée. Le geste « Vu » existe (le téléphone l’a) et ferme la ligne. Proposition : <b>ouvrir le panneau envoie « Vu »</b> pour les nouvelles qu’il montre ; l’historique le dit (« 10:50 Tu as vu 2 nouvelles. »). Autre choix : ne rien fermer, le coordinateur s’en charge.',
+    '<b>“Seen” in OpenRig (question 2).</b> A piece of news stays open in OpenRig until someone closes it, and OpenRig raises a delivery alert again on never-posted news. The “Seen” gesture exists (the phone has it) and closes the row. Proposal: <b>opening the panel sends “Seen”</b> for the news it shows; the history says so (“10:50 You saw 2 pieces of news.”). Other choice: close nothing, the coordinator handles it.')}</div>
 </article>`);
 
-/* s3. Point 1, option B */
+/* s3. Island */
 sections.push(`<article class="card" id="s3">
-  <h2><span class="n">3</span>${tr('Point 1 · Les nouvelles et le résultat, option B', 'Point 1 · News and the result, option B')}</h2>
+  <h2><span class="n">3</span>${tr('Point 1 · Sur l’île', 'Point 1 · On the island')}</h2>
   <p class="cap">${tr(
-    '<b>Un quatrième onglet « Nouvelles »</b>, avec son compteur de non lues. La carte ne change pas : seule la pastille bleue signale qu’il y a du neuf. Le résultat de l’équipe est la première entrée de l’onglet, en vert. Les nouvelles sont lues quand on ouvre l’onglet, pas le panneau.',
-    '<b>A fourth “News” tab</b>, with its unread count. The card does not change: only the blue badge says there is something new. The team’s result is the tab’s first entry, in green. News is read when the tab opens, not the panel.')}</p>
-  <div class="shot">
-    ${board({
-      mine: [perm],
-      waiting: [],
-      running: [
-        { cls: 'working', label: tr('En cours', 'Running'), age: '12 min', title: R.export, upd: 2, sel: true, fact: tr('Export Markdown d’une session', 'Markdown export of a session'), who: exportSeat, act: 'w', doing: tr('travaille', 'working') },
-      ],
-      delivered: [delivered],
-    })}
-    ${drawer({
-      crumb: tr('En cours', 'Running'), title: R.export, live: lead('Ledge'),
-      tabs: [[tr('Activité', 'Activity')], [tr('Nouvelles', 'News'), true, 2], [tr('Livrables', 'Deliverables')], [tr('Demande', 'Request')]],
-      page: `${nw('10:42', 'Ledge', tr('Confiée à ledge-dev. La maquette arrive demain matin.', 'Given to ledge-dev. The mockup comes tomorrow morning.'))}
-        ${nw('10:31', 'Ledge', tr('J’ai bien reçu ta demande, je regarde qui peut la prendre.', 'Got your request, I am looking at who can take it.'))}`
-    })}
+    'Aujourd’hui l’île exclut les nouvelles, par décision (#162 : « une nouvelle n’est pas une question »). Je ne propose pas d’y mettre chaque nouvelle. La seule ouverture proposée est le <b>résultat d’une demande</b>, ce que la personne attend vraiment.',
+    'Today the island leaves news out, by decision (#162: “news is not a question”). I do not propose to put every piece of news there. The only opening proposed is <b>a request’s result</b>, what the person is really waiting for.')}</p>
+  <div class="shot two">
+    <div class="col-box">
+      ${optH('A', true, tr('Le résultat seulement', 'The result only'))}
+      <p class="opt-p">${tr(
+        'Quand une demande passe dans « Livré », l’île le dit une fois. La carte reste jusqu’à « Voir le résultat » (ouvre Missions sur la carte) ou « Plus tard ». Rien pendant « Ne pas déranger ». Les nouvelles en cours de route restent dans Missions.',
+        'When a request goes to “Delivered”, the island says so once. The card stays until “View the result” (opens Missions on the card) or “Later”. Nothing during Do not disturb. News along the way stays in Missions.')}</p>
+      <div class="frame"><div class="islands">
+        ${island({ tone: 'done', badge: tr('Livré', 'Delivered'), sentence: `<b>ledge-dev</b> ${tr('a livré', 'delivered')} ${q(R.help)}`, meta: tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.'), actions: `${btn(tr('Voir le résultat', 'View the result'), true, 'O')}${later}` })}
+      </div></div>
+    </div>
+    <div class="col-box">
+      ${optH('B', false, tr('Rien, comme #162', 'Nothing, as #162'))}
+      <p class="opt-p">${tr('L’île reste aux questions, décisions et routines. Le résultat se voit dans Missions (carte 2).', 'The island stays with questions, decisions and routines. The result shows in Missions (card 2).')}</p>
+      <div class="frame"><div class="none">${tr('L’île ne montre rien pour une demande.', 'The island shows nothing for a request.')}</div></div>
+    </div>
   </div>
-  <div class="why">${tr(
-    '<b>Pourquoi pas B.</b> Les nouvelles restent à un clic de plus, derrière un onglet que rien n’ouvre par défaut : c’est le défaut d’aujourd’hui en plus propre. Sur la carte, la pastille seule ne dit pas ce qui est arrivé.',
-    '<b>Why not B.</b> News stays one click further, behind a tab nothing opens by default: today’s flaw, tidier. On the card, the badge alone does not say what came.')}</div>
 </article>`);
 
-/* s4. Point 1 on the island */
+/* s4. Point 2 */
 sections.push(`<article class="card" id="s4">
-  <h2><span class="n">4</span>${tr('Point 1 · Sur l’île', 'Point 1 · On the island')}</h2>
+  <h2><span class="n">4</span>${tr('Point 2 · Une demande restée « À prendre »', 'Point 2 · A request left “To take”')}</h2>
   <p class="cap">${tr(
-    'Aujourd’hui l’île ne montre que les questions des rigs, les décisions et les routines. Deux options pour ce qui revient d’une demande.',
-    'Today the island shows only rigs’ questions, decisions and routines. Two options for what comes back from a request.')}</p>
+    'Le rôle corrigé rend ce cas rare. S’il arrive, la carte dit depuis quand (la durée se calcule déjà, depuis l’entrée dans l’état). Relancer reste ton geste : Ledge ne tape rien tout seul dans le terminal du coordinateur.',
+    'The fixed role makes this rare. If it happens, the card says since when (the duration is already computed, from entering the state). Nudging stays your gesture: Ledge never types into the coordinator’s terminal by itself.')}</p>
   <div class="shot two">
     <div class="col-box">
-      <div class="opt-h"><span class="tag rec">A · ${tr('recommandée', 'recommended')}</span>${tr('Nouvelles en passant, résultat qui reste', 'News in passing, the result stays')}</div>
+      ${optH('A', true, tr('Après 5 min : ambre et « Réveiller Ledge »', 'After 5 min: amber and “Wake Ledge”'))}
       <p class="opt-p">${tr(
-        'Une nouvelle s’affiche 6 s puis s’en va, sans entrer dans la file de l’île (comme « session terminée »). Le résultat reste dans la file jusqu’à « Voir » ou « Plus tard ». Rien pendant « Ne pas déranger ».',
-        'A piece of news shows for 6 s then goes, without joining the island’s queue (like “session finished”). The result stays in the queue until “View” or “Later”. Nothing during Do not disturb.')}</p>
-      <div class="frame">
-        <div class="islands">
-          ${island({ tone: 'info', badge: tr('Nouvelle', 'News'), sentence: `<b>Ledge</b>${tr(' : ', ': ')}${q(tr('Confiée à ledge-dev. La maquette arrive demain matin.', 'Given to ledge-dev. The mockup comes tomorrow morning.'))}`, meta: `${R.export} · 10:42`, actions: `${btn(tr('Voir', 'View'), true, 'O')}`, cap: tr('6 s, puis l’île se referme', '6 s, then the island closes') })}
-          ${island({ tone: 'done', badge: tr('Livré', 'Delivered'), sentence: `<b>ledge-dev</b> ${tr('a livré', 'delivered')} ${q(R.help)}`, meta: `${tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.')}`, actions: `${btn(tr('Voir le résultat', 'View the result'), true, 'O')}${later}`, cap: tr('reste jusqu’à Voir ou Plus tard', 'stays until View or Later') })}
-        </div>
-      </div>
-    </div>
-    <div class="col-box">
-      <div class="opt-h"><span class="tag">B</span>${tr('Le résultat seulement', 'The result only')}</div>
-      <p class="opt-p">${tr(
-        'L’île ne montre que le résultat (même carte que A). Les nouvelles restent dans Missions ; l’île fermée garde un compteur bleu des nouvelles non lues.',
-        'The island shows only the result (same card as A). News stays in Missions; the closed island keeps a blue count of unread news.')}</p>
-      <div class="frame">
-        <div class="islands">
-          ${island({ pill: tr('2 nouvelles', '2 news'), count: 2, cap: tr('île fermée : le compteur', 'closed island: the count') })}
-          ${island({ tone: 'done', badge: tr('Livré', 'Delivered'), sentence: `<b>ledge-dev</b> ${tr('a livré', 'delivered')} ${q(R.help)}`, meta: `${tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.')}`, actions: `${btn(tr('Voir le résultat', 'View the result'), true, 'O')}${later}` })}
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="why">${tr(
-    '<b>Pourquoi A.</b> Tu as demandé à voir tout ce qui revient, et l’île est l’endroit où Ledge te parle sans que tu ouvres Desktop. Une nouvelle n’attend rien de toi : elle passe et ne bloque pas les questions derrière elle. « Voir » ouvre Missions sur la carte, ce qui la marque lue.',
-    '<b>Why A.</b> You asked to see everything that comes back, and the island is where Ledge speaks to you without opening Desktop. A piece of news asks nothing of you: it passes and never holds the questions behind it. “View” opens Missions on the card, which marks it read.')}</div>
-</article>`);
-
-/* s5. Point 2 */
-sections.push(`<article class="card" id="s5">
-  <h2><span class="n">5</span>${tr('Point 2 · Une demande que Ledge n’a pas prise', 'Point 2 · A request Ledge has not taken')}</h2>
-  <p class="cap">${tr(
-    'Le texte du rôle du coordinateur change pour qu’il réclame la demande dès réception (dev-back, sans effet à l’écran). Si malgré tout elle reste non réclamée, <b>après 5 min</b> :',
-    'The coordinator’s role text changes so it claims the request as soon as it comes (dev-back, nothing on screen). If it still stays unclaimed, <b>after 5 min</b>:')}</p>
-  <div class="shot two">
-    <div class="col-box">
-      <div class="opt-h"><span class="tag rec">A · ${tr('recommandée', 'recommended')}</span>${tr('Ledge le signale, tu réveilles', 'Ledge says so, you wake it')}</div>
-      <p class="opt-p">${tr(
-        'La carte passe en ambre pointillé, « Pas prise », avec depuis quand. Le panneau propose « Réveiller Ledge » (le geste existe déjà pour « À prendre »). L’île ne dit rien : c’est rare, et rien n’est perdu.',
-        'The card turns dashed amber, “Not taken”, with since when. The panel offers “Wake Ledge” (the gesture already exists for “To take”). The island says nothing: it is rare, and nothing is lost.')}</p>
-      <div class="frame">
-        <div class="orb" style="max-width:300px">${card({ cls: 'late', label: tr('Pas prise', 'Not taken'), age: '7 min', title: R.island, fact: tr('Ledge n’a pas encore pris ta demande.', 'Ledge has not taken your request yet.'), who: 'Ledge', act: 'i', doing: tr('à l’invite', 'at the prompt') })}</div>
-        ${drawer({
-          crumb: tr('Pas prise', 'Not taken'), title: R.island, live: lead('Ledge'),
-          need: `<div class="orb-need stall"><b>${tr('Ledge n’a pas encore pris ta demande', 'Ledge has not taken your request yet')}</b><span class="orb-note">${tr('Envoyée il y a 7 min. D’habitude, Ledge la prend en moins d’une minute.', 'Sent 7 min ago. Ledge usually takes it within a minute.')}</span><div class="orb-do"><button class="p">${tr('Réveiller Ledge', 'Wake Ledge')}</button></div></div>`,
-          page: `<h4>${tr('Historique', 'History')}</h4>${ev('10:51', tr('Tu confies « L’île ne s’ouvre plus… » à Ledge.', 'You give “The island no longer opens…” to Ledge.'))}`
-        })}
-      </div>
-    </div>
-    <div class="col-box">
-      <div class="opt-h"><span class="tag">B</span>${tr('Ledge relance tout seul', 'Ledge nudges by itself')}</div>
-      <p class="opt-p">${tr(
-        'Le daemon réveille le coordinateur une fois, à 5 min, et le note dans l’historique. La carte reste « À prendre » ; elle ne passe en ambre (comme A) que si la relance n’a rien donné après 5 min de plus.',
-        'The daemon wakes the coordinator once, at 5 min, and notes it in the history. The card stays “To take”; it turns amber (as A) only if the nudge did nothing after 5 more min.')}</p>
-      <div class="frame">
-        <div class="orb" style="max-width:300px">${card({ cls: 'unclaimed', label: tr('À prendre', 'To take'), age: '7 min', title: R.island, fact: tr('Ledge relancé à 10:56.', 'Ledge nudged at 10:56.'), who: 'Ledge', act: 'i', doing: tr('à l’invite', 'at the prompt') })}</div>
+        'Avant 5 min, rien ne change. Après, la carte passe en ambre pointillé et dit « Ledge n’a pas pris ta demande depuis 7 min. » Le panneau met en tête le geste « Réveiller » qui existe déjà pour « À prendre ».',
+        'Before 5 min, nothing changes. After, the card turns dashed amber and says “Ledge has not taken your request for 7 min.” The panel puts on top the “Wake” gesture that already exists for “To take”.')}</p>
+      <div class="frame"><div class="pair">
+        <div class="orb">${card({ cls: 'late', label: tr('À prendre', 'To take'), age: '7 min', title: R.island, fact: tr('Ledge n’a pas pris ta demande depuis 7 min.', 'Ledge has not taken your request for 7 min.'), who: 'Ledge', act: 'i', doing: tr('à l’invite', 'at the prompt') })}</div>
         ${drawer({
           crumb: tr('À prendre', 'To take'), title: R.island, live: lead('Ledge'),
-          page: `<h4>${tr('Historique', 'History')}</h4>
-            ${ev('10:56', tr('Ledge Desktop relance Ledge : demande non prise depuis 5 min.', 'Ledge Desktop nudges Ledge: request not taken for 5 min.'))}
-            ${ev('10:51', tr('Tu confies « L’île ne s’ouvre plus… » à Ledge.', 'You give “The island no longer opens…” to Ledge.'))}`
+          need: `<div class="orb-need stall"><b>${tr('Ledge n’a pas pris ta demande depuis 7 min', 'Ledge has not taken your request for 7 min')}</b><span class="orb-note">${tr('Il la prend d’habitude en moins d’une minute.', 'It usually takes it within a minute.')}</span><div class="orb-do"><button class="p">${tr('Réveiller Ledge', 'Wake Ledge')}</button></div></div>`,
+          page: `<h4>${tr('Historique', 'History')}</h4>${ev('10:51', tr('Tu confies « L’île ne s’ouvre plus… » à Ledge.', 'You give “The island no longer opens…” to Ledge.'))}`
         })}
+      </div></div>
+    </div>
+    <div class="col-box">
+      ${optH('B', false, tr('La durée seulement', 'The duration only'))}
+      <p class="opt-p">${tr('La carte reste grise et dit depuis quand ; le panneau ne change pas.', 'The card stays grey and says since when; the panel does not change.')}</p>
+      <div class="frame">
+        <div class="orb" style="max-width:300px">${card({ cls: 'unclaimed', label: tr('À prendre', 'To take'), age: '7 min', title: R.island, fact: tr('Ledge n’a pas pris ta demande depuis 7 min.', 'Ledge has not taken your request for 7 min.'), who: 'Ledge', act: 'i', doing: tr('à l’invite', 'at the prompt') })}</div>
+        <div class="why" style="margin:0">${tr(
+          '<b>Pourquoi A.</b> Gris, une demande oubliée ressemble à une demande arrivée à l’instant ; c’est ce qui a trompé la personne. L’ambre dit « anormal » et le bouton dit quoi faire. Le seuil de 5 min est une proposition ; OpenRig, lui, attend 60 min.',
+          '<b>Why A.</b> Grey, a forgotten request looks like one that just came; that is what misled the person. Amber says “wrong” and the button says what to do. The 5 min threshold is a proposal; OpenRig waits 60 min.')}</div>
       </div>
     </div>
   </div>
-  <div class="why">${tr(
-    '<b>Pourquoi A.</b> Une relance automatique tape dans le terminal du coordinateur sans que tu le décides, peut-être au milieu d’un autre travail. Avec le rôle corrigé, ce cas devient rare : le dire clairement et laisser le geste à toi suffit. Le seuil de 5 min est une proposition.',
-    '<b>Why A.</b> An automatic nudge types into the coordinator’s terminal without your say, maybe in the middle of other work. With the role fixed, this case becomes rare: saying it plainly and leaving the gesture to you is enough. The 5 min threshold is a proposal.')}</div>
 </article>`);
 
-/* s6. Point 3 */
-const teamLive = `<div class="team">${tr('Chez', 'With')} <b>ledge-dev</b> · <span class="chipseat"><span class="kc-act act-w"></span>dev-front</span><span class="chipseat"><span class="kc-act act-w"></span>dev-back</span><span class="chipseat"><span class="kc-act act-w"></span>design-ux</span></div>`;
-sections.push(`<article class="card" id="s6">
-  <h2><span class="n">6</span>${tr('Point 3 · Le travail avance chez une équipe', 'Point 3 · The work goes on in a team')}</h2>
+/* s5. Point 3 */
+sections.push(`<article class="card" id="s5">
+  <h2><span class="n">5</span>${tr('Point 3 · Le travail chez une équipe', 'Point 3 · Work in a team')}</h2>
   <p class="cap">${tr(
-    'La demande est « bloquée » sur la ligne de l’équipe, qui est en cours. Ledge la lit comme le travail de cette équipe, pas comme une attente.',
-    'The request is “blocked” on the team’s row, which is in progress. Ledge reads it as that team’s work, not as a wait.')}</p>
+    'Deux manques seulement. <b>a)</b> La carte d’une délégation dit le siège qui travaille, pas son équipe. <b>b)</b> Une demande qui attend la ligne d’un autre siège (pas une délégation) reste « Bloquée » même quand cette ligne avance ; le daemon peut fournir l’état et le titulaire de cette ligne.',
+    'Two gaps only. <b>a)</b> A delegation’s card says the seat at work, not its team. <b>b)</b> A request waiting on another seat’s row (not a delegation) stays “Blocked” even when that row moves; the daemon can give that row’s state and holder.')}</p>
   <div class="shot two">
     <div class="col-box">
-      <div class="opt-h"><span class="tag rec">A · ${tr('recommandée', 'recommended')}</span>${tr('« En cours », avec l’équipe', '“Running”, with the team')}</div>
-      <p class="opt-p">${tr(
-        'La carte passe dans « En cours », en vert. Elle dit la tâche de l’équipe, et en bas le siège qui la porte avec « +2 » pour les autres sièges au travail. Le panneau dit « Chez ledge-dev » et les sièges qui travaillent ; « En ce moment » détaille ce que fait chacun.',
-        'The card goes to “Running”, green. It says the team’s task and, at the bottom, the seat carrying it with “+2” for the other seats at work. The panel says “With ledge-dev” and the working seats; “Right now” details what each does.')}</p>
-      <div class="frame">
-        <div class="orb" style="max-width:300px">${card({ cls: 'working', label: tr('En cours', 'Running'), age: '25 min', title: R.follow, fact: tr('ledge-dev · Suivi des demandes : maquette', 'ledge-dev · Request follow-up: mockup'), who: 'pilot-lead', act: 'w', doing: tr('travaille', 'working'), plus: '+2' })}</div>
-        ${drawer({
-          crumb: tr('En cours', 'Running'), title: R.follow, live: `${lead('Ledge')}${teamLive}`,
-          page: `<h4>${tr('En ce moment', 'Right now')}</h4>
-            ${doing('dev-back', tr('État des lieux : réponses, réclamation, travail en cours', 'Inventory: replies, claim, work in progress'))}
-            ${doing('dev-front', tr('État des lieux : tableau Missions et île', 'Inventory: Missions board and island'))}
-            ${doing('design-ux', tr('Maquette du suivi des demandes', 'Request follow-up mockup'))}
-            <h4>${tr('Historique', 'History')}</h4>
-            ${ev('09:15', tr('pilot-lead confie « Suivi des demandes : maquette » à design-ux.', 'pilot-lead gives “Request follow-up: mockup” to design-ux.'))}
-            ${ev('09:12', tr('Ledge confie « Suivi des demandes » à pilot-lead.', 'Ledge gives “Request follow-up” to pilot-lead.'))}`
-        })}
-      </div>
+      ${today(tr('a) Une délégation, aujourd’hui', 'a) A delegation, today'))}
+      <div class="frame"><div class="orb" style="max-width:300px">${card({ cls: 'working', label: tr('En cours', 'Running'), age: '25 min', title: R.follow, fact: tr('Maquette du suivi des demandes', 'Request follow-up mockup'), who: 'design-ux', act: 'w', doing: tr('travaille', 'working') })}</div>
+      <p class="nb">${tr('Le panneau dit « Responsable · pilot-lead ». Le rig n’apparaît nulle part.', 'The panel says “Lead · pilot-lead”. The rig shows nowhere.')}</p></div>
     </div>
     <div class="col-box">
-      <div class="opt-h"><span class="tag">B</span>${tr('« Confiée », sans changer de colonne', '“Given”, same column')}</div>
+      ${isNew(tr('a) Le nom de l’équipe après le siège', 'a) The team’s name after the seat'))}
+      <div class="frame"><div class="orb" style="max-width:300px">${card({ cls: 'working', label: tr('En cours', 'Running'), age: '25 min', title: R.follow, fact: tr('Maquette du suivi des demandes', 'Request follow-up mockup'), who: 'design-ux', rig: 'ledge-dev', rigHl: true, act: 'w', doing: tr('travaille', 'working') })}</div>
+      <p class="nb">${tr('Le rig en gris, après le nom court du siège. Le responsable reste dans le panneau : sur la carte, il prendrait la place du siège qui travaille. Pas d’option B ici.', 'The rig in grey, after the seat’s short name. The lead stays in the panel: on the card it would take the room of the seat at work. No option B here.')}</p></div>
+    </div>
+  </div>
+  <div class="shot two" style="margin-top:18px">
+    <div class="col-box">
+      ${optH('b · A', true, tr('Reste « Bloquée », dit que l’attente avance', 'Stays “Blocked”, says the wait moves'))}
       <p class="opt-p">${tr(
-        'La carte reste dans « En attente » mais en gris, étiquetée « Confiée », et dit « en cours chez ledge-dev » avec le point vert. Le panneau est celui de A.',
-        'The card stays in “Waiting” but grey, labelled “Given”, and says “running at ledge-dev” with the green dot. The panel is A’s.')}</p>
-      <div class="frame">
-        <div class="orb" style="max-width:300px">${card({ cls: 'given', label: tr('Confiée', 'Given'), age: '25 min', title: R.follow, fact: tr('En cours chez ledge-dev : Suivi des demandes, maquette', 'Running at ledge-dev: Request follow-up, mockup'), who: 'pilot-lead', act: 'w', doing: tr('travaille', 'working'), plus: '+2' })}</div>
+        'La carte reste dans « En attente » : ce n’est pas son travail. Mais elle dit l’état et le titulaire de la ligne attendue, avec le point vert quand elle avance.',
+        'The card stays in “Waiting”: it is not its work. But it says the awaited row’s state and holder, with the green dot when it moves.')}</p>
+      <div class="frame"><div class="pair">
+        <div class="orb">${card({ cls: 'blocked', label: tr('Bloquée', 'Blocked'), age: '40 min', title: R.export, fact: `${tr('Attend', 'Waits on')} <b>${tr('Format d’export commun', 'Shared export format')}</b>`, who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting') })}
+          <p class="nb">${tr('Aujourd’hui ↑', 'Today ↑')}</p>
+          ${card({ cls: 'blocked', label: tr('Bloquée', 'Blocked'), age: '40 min', title: R.export, fact: `${tr('Attend', 'Waits on')} <b>${tr('Format d’export commun', 'Shared export format')}</b> · <span class="hl"><i class="kc-act act-w"></i> ${tr('en cours chez dev-back', 'running at dev-back')} <span class="kc-team">ledge-dev</span></span>`, who: 'Ledge', act: 'i', doing: tr('en attente', 'waiting') })}
+          <p class="nb">${tr('Proposé ↑', 'Proposed ↑')}</p></div>
         <div class="why" style="margin:0">${tr(
-          '<b>Pourquoi pas B.</b> « En attente » veut dire « rien ne bouge » partout ailleurs sur le tableau. Une carte qui travaille dans cette colonne oblige à lire chaque carte pour savoir laquelle avance. Avec A, la colonne suffit. Une demande bloquée sur une ligne elle-même bloquée, sans activité ou à toi reste dans « En attente » ou « À toi », comme aujourd’hui.',
-          '<b>Why not B.</b> “Waiting” means “nothing moves” everywhere else on the board. A working card in that column makes you read each card to know which moves. With A, the column is enough. A request blocked on a row that is itself blocked, silent or yours stays in “Waiting” or “Yours”, as today.')}</div>
-      </div>
+          '<b>Pourquoi A.</b> « En cours » veut dire « on travaille sur cette demande ». Ici, on travaille sur autre chose, dont elle dépend : la mettre en « En cours » mentirait sur ce qui avance. Dire que l’attente bouge, et chez qui, suffit à rassurer.',
+          '<b>Why A.</b> “Running” means “someone works on this request”. Here someone works on something else it depends on: putting it in “Running” would lie about what moves. Saying the wait moves, and where, is enough to reassure.')}</div>
+      </div></div>
+    </div>
+    <div class="col-box">
+      ${optH('b · B', false, tr('Passe dans « En cours »', 'Goes to “Running”'))}
+      <p class="opt-p">${tr('Comme une délégation : la carte passe dans « En cours », tenue par le titulaire de la ligne attendue.', 'As a delegation: the card goes to “Running”, held by the awaited row’s holder.')}</p>
+      <div class="frame"><div class="orb" style="max-width:300px">${card({ cls: 'working', label: tr('En cours', 'Running'), age: '40 min', title: R.export, fact: tr('Format d’export commun', 'Shared export format'), who: 'dev-back', rig: 'ledge-dev', act: 'w', doing: tr('travaille', 'working') })}</div></div>
     </div>
   </div>
 </article>`);
 
-/* s7. Texts */
+/* s6. Texts */
 const rows = [
-  [tr('Carte, nouvelle', 'Card, news'), '<b>Ledge</b> : {texte}', '<b>Ledge</b>: {text}'],
-  [tr('Carte, résultat', 'Card, result'), 'Résultat · {résumé}', 'Result · {summary}'],
-  [tr('Panneau, titre', 'Panel, heading'), 'Nouvelles', 'News'],
-  [tr('Panneau, aide', 'Panel, hint'), 'lues en ouvrant ce panneau', 'read when this panel opens'],
-  [tr('Panneau, résultat', 'Panel, result'), 'Résultat · {équipe} … Lire le compte rendu entier', 'Result · {team} … Read the whole report'],
-  [tr('Île, nouvelle', 'Island, news'), 'Nouvelle · <b>{qui}</b> : « {texte} » · Voir', 'News · <b>{who}</b>: “{text}” · View'],
+  [tr('Carte, nouvelle non lue', 'Card, unread news'), '<b>Ledge</b> : {résumé}', '<b>Ledge</b>: {summary}'],
+  [tr('Carte livrée', 'Delivered card'), 'Résultat · {fait}', 'Result · {fact}'],
+  [tr('Panneau, titre', 'Panel, heading'), 'Nouvelles {n} · depuis ta dernière visite', 'News {n} · since your last visit'],
+  [tr('Historique, « Vu »', 'History, “Seen”'), 'Tu as vu {n} nouvelle(s).', 'You saw {n} piece(s) of news.'],
+  [tr('Panneau, livré', 'Panel, delivered'), 'Résultat · {équipe}', 'Result · {team}'],
   [tr('Île, résultat', 'Island, result'), 'Livré · <b>{équipe}</b> a livré « {demande} » · Voir le résultat · Plus tard', 'Delivered · <b>{team}</b> delivered “{request}” · View the result · Later'],
-  [tr('Non prise, étiquette', 'Not taken, label'), 'Pas prise', 'Not taken'],
-  [tr('Non prise, carte', 'Not taken, card'), 'Ledge n’a pas encore pris ta demande.', 'Ledge has not taken your request yet.'],
-  [tr('Non prise, panneau', 'Not taken, panel'), 'Envoyée il y a {durée}. D’habitude, Ledge la prend en moins d’une minute. · Réveiller Ledge', 'Sent {age} ago. Ledge usually takes it within a minute. · Wake Ledge'],
-  [tr('En cours, carte', 'Running, card'), '{équipe} · {tâche de l’équipe} · {siège} · travaille +{n}', '{team} · {team’s task} · {seat} · working +{n}'],
-  [tr('En cours, panneau', 'Running, panel'), 'Chez {équipe} · {sièges au travail}', 'With {team} · {seats at work}'],
+  [tr('À prendre, carte', 'To take, card'), 'Ledge n’a pas pris ta demande depuis {durée}.', 'Ledge has not taken your request for {age}.'],
+  [tr('À prendre, panneau', 'To take, panel'), 'Il la prend d’habitude en moins d’une minute. · Réveiller Ledge', 'It usually takes it within a minute. · Wake Ledge'],
+  [tr('Carte, siège', 'Card, seat'), '{siège} {rig} · travaille', '{seat} {rig} · working'],
+  [tr('Bloquée, attente qui avance', 'Blocked, moving wait'), 'Attend {titre} · en cours chez {siège} {rig}', 'Waits on {title} · running at {seat} {rig}'],
 ];
-sections.push(`<article class="card" id="s7">
-  <h2><span class="n">7</span>${tr('Les textes (options recommandées)', 'The texts (recommended options)')}</h2>
-  <p class="cap">${tr('Le tableau Missions et l’île tutoient, comme aujourd’hui. « Ledge » est le nom affiché du coordinateur.', 'The Missions board and the island speak informally, as today. “Ledge” is the coordinator’s shown name.')}</p>
+sections.push(`<article class="card" id="s6">
+  <h2><span class="n">6</span>${tr('Les textes (options recommandées)', 'The texts (recommended options)')}</h2>
+  <p class="cap">${tr('Missions et l’île tutoient, comme aujourd’hui. « Ledge » est le nom affiché du coordinateur.', 'Missions and the island speak informally, as today. “Ledge” is the coordinator’s shown name.')}</p>
   <table class="tx"><tr><th>${tr('Où', 'Where')}</th><th>FR</th><th>EN</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>
 </article>`);
 
-/* s8. Questions */
-sections.push(`<article class="card" id="s8">
-  <h2><span class="n">8</span>${tr('Questions', 'Questions')}</h2>
-  <div class="q"><b>1. ${tr('Les nouvelles et le résultat dans Missions', 'News and the result in Missions')}</b><ul>
-    <li><span class="r">A</span> ${tr('la dernière nouvelle sur la carte, « Nouvelles » en tête du panneau, le résultat en vert (carte 2) ;', 'the latest news on the card, “News” on top of the panel, the result in green (card 2);')}</li>
-    <li>B ${tr('un onglet « Nouvelles » (carte 3).', 'a “News” tab (card 3).')}</li></ul>
-    ${tr('Recommandé : <b>A</b>.', 'Recommended: <b>A</b>.')}</div>
-  <div class="q"><b>2. ${tr('Sur l’île', 'On the island')}</b><ul>
-    <li><span class="r">A</span> ${tr('les nouvelles 6 s en passant, le résultat qui reste (carte 4) ;', 'news for 6 s in passing, the result stays (card 4);')}</li>
-    <li>B ${tr('le résultat seulement, un compteur pour les nouvelles.', 'the result only, a count for news.')}</li></ul>
-    ${tr('Recommandé : <b>A</b>.', 'Recommended: <b>A</b>.')}</div>
-  <div class="q"><b>3. ${tr('Une demande non prise après 5 min', 'A request not taken after 5 min')}</b><ul>
-    <li><span class="r">A</span> ${tr('Ledge le signale en ambre, tu réveilles le coordinateur (carte 5) ;', 'Ledge shows it in amber, you wake the coordinator (card 5);')}</li>
-    <li>B ${tr('Ledge Desktop relance seul une fois, puis le signale.', 'Ledge Desktop nudges once by itself, then shows it.')}</li></ul>
-    ${tr('Recommandé : <b>A</b>, avec le texte du rôle corrigé.', 'Recommended: <b>A</b>, with the role text fixed.')}</div>
-  <div class="q"><b>4. ${tr('Le travail en cours chez une équipe', 'Work going on in a team')}</b><ul>
-    <li><span class="r">A</span> ${tr('la carte passe dans « En cours » avec l’équipe et ses sièges (carte 6) ;', 'the card goes to “Running” with the team and its seats (card 6);')}</li>
-    <li>B ${tr('elle reste dans « En attente », étiquetée « Confiée ».', 'it stays in “Waiting”, labelled “Given”.')}</li></ul>
-    ${tr('Recommandé : <b>A</b>.', 'Recommended: <b>A</b>.')}</div>
+/* s7. Questions */
+const Q = (n, title, a, b, rec) => `<div class="q"><b>${n}. ${title}</b><ul><li><span class="r">A</span> ${a}</li><li>B ${b}</li></ul>${tr('Recommandé', 'Recommended')} : <b>${rec}</b>.</div>`;
+sections.push(`<article class="card" id="s7">
+  <h2><span class="n">7</span>${tr('Questions', 'Questions')}</h2>
+  <p class="cap">${tr('Sans question, déjà décidé côté code : le compteur compte les nouvelles jamais publiées ; le rôle du coordinateur réclame d’abord.', 'No question, already settled in code: the counter counts never-posted news; the coordinator’s role claims first.')}</p>
+  ${Q(1, tr('Les nouvelles dans Missions', 'News in Missions'), tr('« Nouvelles » en tête d’Activité, texte entier, dernière nouvelle sur la carte (carte 2) ;', '“News” on top of Activity, whole text, latest news on the card (card 2);'), tr('la pastille seulement, le texte reste dans Livrables.', 'the badge only, the text stays in Deliverables.'), 'A')}
+  ${Q(2, tr('Fermer les nouvelles vues dans OpenRig', 'Closing seen news in OpenRig'), tr('ouvrir le panneau envoie « Vu » pour les nouvelles montrées ;', 'opening the panel sends “Seen” for the news shown;'), tr('Ledge ne ferme rien, le coordinateur s’en charge.', 'Ledge closes nothing, the coordinator does.'), 'A')}
+  ${Q(3, tr('L’île', 'The island'), tr('le résultat d’une demande, une fois (carte 3) ;', 'a request’s result, once (card 3);'), tr('rien, comme #162.', 'nothing, as #162.'), 'A')}
+  ${Q(4, tr('Une demande « À prendre » depuis plus de 5 min', 'A request “To take” for over 5 min'), tr('ambre et « Réveiller Ledge » (carte 4) ;', 'amber and “Wake Ledge” (card 4);'), tr('la durée seulement.', 'the duration only.'), 'A')}
+  ${Q(5, tr('Une attente sur la ligne d’un autre siège qui avance', 'A wait on another seat’s moving row'), tr('reste « Bloquée », dit « en cours chez … » (carte 5 b) ;', 'stays “Blocked”, says “running at …” (card 5 b);'), tr('passe dans « En cours ».', 'goes to “Running”.'), 'A')}
+  <p class="cap" style="margin-top:10px">${tr('Le nom du rig après le siège (carte 5 a) n’a qu’une forme : à valider avec le reste.', 'The rig’s name after the seat (card 5 a) has one form only: to validate with the rest.')}</p>
 </article>`);
 
-const self = location.pathname;
 const link = (t, l, label) => `<a class="${t === theme && l === lang ? 'on' : ''}" href="?theme=${t}&lang=${l}">${label}</a>`;
 document.getElementById('app').innerHTML = `
   <header class="pg"><div>
     <h1>${tr('Ledge · Suivi des demandes', 'Ledge · Following requests')}</h1>
     <p>${tr(
-      'Mission ledge-suivi-demandes. Ce qui revient d’une demande envoyée au coordinateur (nouvelles, résultat), une demande qu’il n’a pas prise, et le travail qui avance dans une équipe, sur le tableau Missions de Desktop et sur l’île. Les demandes, agents et textes des exemples sont inventés.',
-      'Mission ledge-suivi-demandes. What comes back from a request sent to the coordinator (news, result), a request it has not taken, and work going on in a team, on Desktop’s Missions board and on the island. The example requests, agents and texts are made up.')}</p>
+      'Mission ledge-suivi-demandes. Ce qui revient d’une demande envoyée au coordinateur, une demande qu’il n’a pas prise, et le travail chez une équipe, sur le tableau Missions de Desktop et sur l’île. L’existant est montré à côté ; seul ce qui est marqué change. Les demandes et textes des exemples sont inventés.',
+      'Mission ledge-suivi-demandes. What comes back from a request sent to the coordinator, a request it has not taken, and work in a team, on Desktop’s Missions board and on the island. What exists is shown alongside; only what is marked changes. The example requests and texts are made up.')}</p>
   </div><div class="tg">${link('dark', 'fr', 'Sombre FR')}${link('light', 'fr', 'Clair FR')}${link('dark', 'en', 'Dark EN')}${link('light', 'en', 'Light EN')}</div></header>
   ${sections.join('')}`;
 </script>
