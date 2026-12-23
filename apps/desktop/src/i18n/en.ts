@@ -1726,7 +1726,9 @@ export const en: Messages = {
       settings: 'OpenRig settings',
       person: {
         title: 'Your person', who: 'Person', isDefault: 'default', delivery: 'News delivery',
-        classC: 'Digest every 4 h (C)', classD: 'Daily digest (D)', toB: 'Get it at once (B)',
+        classA: 'At once, as an alert (A)', classB: 'At once (B)', classC: 'Digest every 4 h (C)', classD: 'Daily digest (D)',
+        toB: 'Get it at once (B)', sending: 'Sending…',
+        failed: { offline: 'This machine is offline.', uncertain: 'No answer: the class may have changed. Try again.', refused: (message: string) => `OpenRig refused: ${message}`, not_default_person: 'ledge is not your default person in OpenRig.' },
         hint: 'In class C or D, OpenRig keeps news and decisions for the digest: they do not reach Ledge between two digests.'
       },
       nav: 'OpenRig sections', rail: (machine: string) => `OpenRig on ${machine}`,

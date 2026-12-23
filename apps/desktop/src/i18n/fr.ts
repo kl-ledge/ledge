@@ -1856,7 +1856,9 @@ export const fr = {
       /** 8B (docs/mockups/ledge-suivi-demandes.html, card 8 · B): the machine's OpenRig person and when its news reach Ledge. */
       person: {
         title: 'Ta personne', who: 'Personne', isDefault: 'par défaut', delivery: 'Remise des nouvelles',
-        classC: 'Résumé toutes les 4 h (C)', classD: 'Résumé quotidien (D)', toB: 'Recevoir tout de suite (B)',
+        classA: 'Tout de suite, en alerte (A)', classB: 'Tout de suite (B)', classC: 'Résumé toutes les 4 h (C)', classD: 'Résumé quotidien (D)',
+        toB: 'Recevoir tout de suite (B)', sending: 'Envoi…',
+        failed: { offline: 'La machine est hors ligne.', uncertain: 'Pas de réponse : la classe a peut-être changé. Réessaie.', refused: (message: string) => `OpenRig a refusé : ${message}`, not_default_person: 'ledge n’est pas ta personne par défaut dans OpenRig.' },
         hint: 'En classe C ou D, OpenRig garde les nouvelles et les décisions pour le résumé : elles n’arrivent pas dans Ledge entre deux résumés.'
       },
       nav: 'Sections d’OpenRig', rail: (machine: string) => `OpenRig sur ${machine}`,

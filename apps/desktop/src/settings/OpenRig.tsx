@@ -83,9 +83,9 @@ function NotifyRow({ client, machine, shown }: { client: DaemonClient; machine: 
 /** Settings shows no state of OpenRig's: there is none to read again here. */
 const nothing = (): void => {};
 
-/** 8B (docs/mockups/ledge-suivi-demandes.html, card 8 · B): the machine's OpenRig person, read from its gate. In class C or D, OpenRig
- *  holds news back for a digest: said in amber, with « Recevoir tout de suite (B) », which Ledge sets itself (`openrig.personClass`). Only
- *  from a daemon that says `openrigPersonClass` and knows the class. */
+/** 8B (docs/mockups/ledge-suivi-demandes.html, card 8 · B, and design-ux's states): the machine's OpenRig person, read from its gate. In
+ *  class C or D, OpenRig holds news back for a digest: said in amber, with a help line and « Recevoir tout de suite (B) », which Ledge sets
+ *  itself (`openrig.personClass`), for the default person only. Only from a daemon that says `openrigPersonClass` and knows the class. */
 function PersonCard({ client, machine }: { client: DaemonClient; machine: string }): JSX.Element | null {
   const { t } = useI18n();
   const p = t.ide.openrigPage.person;
@@ -93,22 +93,26 @@ function PersonCard({ client, machine }: { client: DaemonClient; machine: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setError(null); }, [machine, person?.deliveryClass]);
-  if (!person || (person.deliveryClass !== 'C' && person.deliveryClass !== 'D')) return null;
+  if (!person) return null;
+  const held = person.deliveryClass === 'C' || person.deliveryClass === 'D';
+  const label = { A: p.classA, B: p.classB, C: p.classC, D: p.classD }[person.deliveryClass];
+  const say = (code: string | undefined, message: string | undefined): string =>
+    code === 'refused' ? p.failed.refused(message ?? '') : code && code in p.failed && code !== 'refused' ? p.failed[code as 'offline' | 'uncertain' | 'not_default_person'] : message ?? code ?? '';
   const toB = async () => {
     setBusy(true); setError(null);
     try {
       const r = await setPersonClassB(client, machine, person.id);
-      if (!r.ok) setError(r.message ?? r.error ?? '');
-    } catch (e) { setError((e as { message?: string }).message ?? String(e)); }
+      if (!r.ok) setError(say(r.error, r.message));
+    } catch (e) { const f = e as { code?: string; error?: string; message?: string }; setError(say(f.code ?? f.error, f.message)); }
     finally { setBusy(false); }
   };
   return (
     <Card title={p.title}>
       <Row label={p.who}><span>{person.default ? `${person.id} · ${p.isDefault}` : person.id}</span></Row>
-      <Row label={p.delivery} hint={p.hint} error={error}>
+      <Row label={p.delivery} hint={held ? p.hint : undefined} error={error}>
         <span className="set-person-class">
-          <b>● {person.deliveryClass === 'C' ? p.classC : p.classD}</b>
-          {person.default && <> · <button type="button" className="set-link" disabled={busy} onClick={() => { void toB(); }}>{p.toB}</button></>}
+          {held ? <b>● {label}</b> : label}
+          {held && person.default && <> · <button type="button" className="set-link" disabled={busy} onClick={() => { void toB(); }}>{busy ? p.sending : p.toB}</button></>}
         </span>
       </Row>
     </Card>
