@@ -2600,6 +2600,7 @@ export const en: Messages = {
     seeShots: 'See the screenshots', openFolder: 'Open the folder', openExport: 'Open the export', exportNext: 'An HTML export sits next to it.',
     folderFailed: (reason: string) => `The folder couldn’t open: ${reason}`,
     missing: 'Not found', missingWhy: 'moved or deleted',
+    on: (machine: string) => `on ${machine}`, elsewhere: (machine: string) => `It is on ${machine}: Ledge can’t show it here.`,
     goneTitle: 'Not found', goneBody: 'This mockup was moved or deleted.',
     browserFailed: (reason: string) => `The browser couldn’t open: ${reason}`,
     windowsSilent: 'Windows isn’t answering.',

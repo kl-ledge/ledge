@@ -6,6 +6,9 @@
 .mk-row:focus-visible { box-shadow: inset 0 0 0 1px var(--ring); }
 .mk-row.gone { opacity: .62; cursor: default; }
 .mk-row.gone .mk-nm { text-decoration: line-through; }
+/* Another machine's mockup (design-ux 20:02Z): a click does nothing, so no hand and no hover; only « Copier le chemin » is a button. */
+.mk-row.away { cursor: default; }
+.mk-row.away:hover { background: transparent; }
 .mk-ic { width: 30px; height: 24px; border-radius: 5px; border: 1px solid var(--border); display: grid; place-items: center; font: 600 8.5px var(--font-mono, ui-monospace, monospace); color: var(--muted-foreground); background: var(--card); }
 .mk-ic.png { background: linear-gradient(135deg, color-mix(in srgb, var(--info) 35%, var(--card)), var(--card)); }
 .mk-ic.canvas { border-style: dashed; }

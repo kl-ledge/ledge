@@ -15,18 +15,20 @@ export interface MockupsListProps {
   from?: Tab;
   /** The mockup the preview shows, lit. */
   current?: string;
+  /** The machine the list comes from, when it is not this PC: its mockups have no URL and say « sur {machine} ». */
+  machine?: string;
 }
 
 /** A session's mockups (card 2): « De cette session », then « Du projet · docs/mockups/ · les plus récentes » with « Voir toutes ». A click
  *  opens the preview; on hover, « Navigateur » and « Copier le chemin ». */
-export function MockupsList({ origin, items, more, onAll, from, current }: MockupsListProps): JSX.Element {
+export function MockupsList({ origin, items, more, onAll, from, current, machine }: MockupsListProps): JSX.Element {
   const c = useI18n().t.mockups;
   const { store } = useContext(MockupsContext);
   const act = useMockupActions();
   const mine = items.filter(m => m.source === 'session'), project = items.filter(m => m.source !== 'session');
   const row = (m: Mockup) => (
     <MockupRow key={m.path} mockup={m} selected={m.path === current} onOpen={() => { if (store) openMockup(store, origin, m, items, from); }}
-      onBrowser={() => void act.browser(m)} onCopy={() => act.copy(m)} />
+      onBrowser={() => void act.browser(m)} onCopy={() => act.copy(m)} {...(machine ? { machine } : {})} />
   );
   return (
     <div className="mk-list" role="list" aria-label={c.tab}>

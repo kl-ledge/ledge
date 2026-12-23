@@ -59,6 +59,9 @@ describe('the preview tab’s ref', () => {
     expect(stepIn([HTML, DC, GONE], HTML.path, 1)).toBe(DC);
     expect(stepIn([HTML, DC, GONE], HTML.path, -1)).toBe(GONE);
     expect(stepIn([HTML], HTML.path, 1)).toBeNull();
+    // From a path no longer listed: › to the first, ‹ to the last (review-qa 6).
+    expect(stepIn([HTML, DC, GONE], '/elsewhere.html', 1)).toBe(HTML);
+    expect(stepIn([HTML, DC, GONE], '/elsewhere.html', -1)).toBe(GONE);
   });
 });
 
@@ -101,6 +104,18 @@ describe('MockupRow', () => {
     expect(el.querySelector('.mk-mt')).toHaveTextContent(/^preuve de dev ledge-dev$/);
     expect(el.querySelector('.mk-dim')).toHaveTextContent('ledge-dev');
     expect(screen.getByTitle('dev@ledge-dev')).toHaveTextContent('preuve de dev ledge-dev');
+  });
+  it('another machine’s page (no URL): « · sur NAS » greyed with its reason, no button role, a click opens nothing, « Copier le chemin » always', () => {
+    const far: Mockup = { ...HTML, url: undefined, shots: undefined, at: undefined, source: 'project' };
+    const { onOpen, el } = row(far, { machine: 'NAS' });
+    expect(el).toHaveClass('away');
+    expect(el).not.toHaveAttribute('role');
+    expect(el.querySelector('.mk-mt')).toHaveTextContent(/^du projet · sur NAS$/);
+    expect(screen.getByTitle('Elle est sur NAS : Ledge ne peut pas l’afficher ici.')).toHaveTextContent('sur NAS');
+    fireEvent.click(el);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Navigateur' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copier le chemin' }).parentElement?.className).toContain('always');
   });
   it('shows no gesture it was not given (a mission card may pass neither)', () => {
     render(<LangProvider lang="en"><MockupRow mockup={HTML} onOpen={() => {}} /></LangProvider>);

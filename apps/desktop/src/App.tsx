@@ -1151,7 +1151,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       }
       if (tab.kind === 'mockup') return <MockupPreview tab={tab} client={fleetClient} />;
       // « ▣ n »'s tab (card 9): the session's mockups; a row opens the preview in this group.
-      if (tab.kind === 'mockups') return <MockupsTab tab={tab} client={fleetClient} />;
+      if (tab.kind === 'mockups') {
+        const at = known.find(x => x.id === tab.ref)?.machineId ?? 'local';
+        return <MockupsTab tab={tab} client={fleetClient} {...(at === 'local' ? {} : { machine: machineLabel(at) })} />;
+      }
       if (tab.kind === 'openrig') {
         const o = place.kind === 'openrig' && (place.machine ?? 'local') === tab.ref ? place : null;
         // Another tab has the focus: this one, perhaps beside it, stays on the section it was left on. A link to a role is followed once, never again from there.

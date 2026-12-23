@@ -23,6 +23,14 @@ pub async fn open_folder(path: String) -> Result<(), String> {
             return Err("distro".to_string());
         }
         let target = unc(&distro, &path).ok_or_else(|| "path".to_string())?;
+        // A folder only: on a file, explorer.exe would run its associated program (a .bat, an .exe).
+        #[cfg(windows)]
+        let is_dir = std::fs::metadata(&target).map(|m| m.is_dir()).unwrap_or(false);
+        #[cfg(not(windows))]
+        let is_dir = std::fs::metadata(&path).map(|m| m.is_dir()).unwrap_or(false);
+        if !is_dir {
+            return Err("path".to_string());
+        }
         #[cfg(windows)]
         let spawned = std::process::Command::new("explorer.exe").arg(&target).spawn();
         #[cfg(not(windows))]

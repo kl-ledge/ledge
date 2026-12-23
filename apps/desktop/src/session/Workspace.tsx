@@ -100,10 +100,12 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
   };
   // « Edit · tour 2 »: the page lights the action in the thread (it owns the thread).
   // « ▣ Maquettes » (card 2): read when the session's daemon serves mockups, again as the agent writes files; no tab without any.
-  const mockupsOn = !!useMachines(client).find(m => m.id === (p.session.machineId ?? 'local'))?.daemon?.mockups;
+  const machineId = p.session.machineId ?? 'local';
+  const machine = useMachines(client).find(m => m.id === machineId);
+  const mockupsOn = !!machine?.daemon?.mockups;
   const mk = useSessionMockups(client, sid, mockupsOn && (panel || !!p.ide), files.length);
   const mockups = mk.items.length > 0
-    ? { count: mk.items.length + mk.more, list: <MockupsList origin={{ kind: 'session', id: sid }} items={mk.items} more={mk.more} onAll={() => void mk.reload(true)} /> }
+    ? { count: mk.items.length + mk.more, list: <MockupsList origin={{ kind: 'session', id: sid }} items={mk.items} more={mk.more} onAll={() => void mk.reload(true)} {...(machineId === 'local' ? {} : { machine: machine?.label ?? machineId })} /> }
     : undefined;
   const api = useRef<PageApi | null>(null);
   const intro = useShellIntro(client, p.session);

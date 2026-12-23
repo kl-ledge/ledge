@@ -21,9 +21,9 @@ let sequence = 0;
 /** A session's mockups (`mockups.list` → `mockups.listing`, contract §4.2), read when `on` (its daemon announces `mockups`), when the
  *  daemon connects again, and on `reload`. `rev` changing (the thread grew) reads it again. An error, a daemon too old or a machine
  *  offline is an empty list: no tab (card 6). */
-export function useSessionMockups(client: DaemonClient, sessionId: string, on: boolean, rev = 0): MockupsState {
+export function useSessionMockups(client: DaemonClient, sessionId: string, on: boolean, rev = 0, wantAll = false): MockupsState {
   const [state, setState] = useState<{ key: string; items: readonly Mockup[]; more: number; ready: boolean }>({ key: '', items: [], more: 0, ready: false });
-  const all = useRef(false);
+  const all = useRef(wantAll);
   const waiting = useRef(new Map<string, (items: readonly Mockup[] | null) => void>());
   const key = `${sessionId}\n${on}`;
 

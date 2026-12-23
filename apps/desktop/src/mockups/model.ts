@@ -24,6 +24,9 @@ export function parseMockupRef(ref: string): { origin: MockupOrigin; path: strin
 /** Whether the preview can show the page itself: a served html or png (a canvas, a missing file, another machine's file cannot). */
 export const showable = (m: Mockup): boolean => !!m.url && !m.missing && m.kind !== 'canvas';
 
+/** A page that exists but has no URL: another machine's (the fleet strips its 127.0.0.1 URLs). Nothing opens it here. */
+export const away = (m: Mockup): boolean => !m.url && !m.missing && m.kind !== 'canvas';
+
 type When = Messages['mockups']['when'];
 const dayStart = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -72,5 +75,7 @@ export function metaParts(m: Mockup, c: Messages['mockups'], lang: 'fr' | 'en', 
 export function stepIn(list: readonly Mockup[], path: string, by: 1 | -1): Mockup | null {
   if (list.length < 2) return null;
   const at = list.findIndex(m => m.path === path);
-  return list[((at < 0 ? 0 : at + by) + list.length) % list.length] ?? null;
+  // From a path not in the list: › goes to the first, ‹ to the last.
+  if (at < 0) return list[by === 1 ? 0 : list.length - 1] ?? null;
+  return list[(at + by + list.length) % list.length] ?? null;
 }

@@ -20,10 +20,10 @@ const PROJ: Mockup = { path: '/w/ledge/docs/mockups/ledge-split-down.html', name
 const chip = () => [...document.querySelectorAll<HTMLButtonElement>('.dchip')].find(b => b.textContent?.startsWith('▣'));
 const lists = (d: Awaited<ReturnType<typeof boot>>['d']) => d.received.filter(m => m.type === 'mockups.list');
 
-async function openOtto(mockups: boolean, items: Mockup[] = [MINE, PROJ], more = 3) {
+async function openOtto(mockups: boolean, items: Mockup[] = [MINE, PROJ], more = 3, all?: (m: { all?: true }) => { items: Mockup[]; more: number }) {
   const booted = await boot({ sessions: [OTTO], daemon: { version: '0.90.0', install: 'npm', systemd: true, ...(mockups ? { mockups: true } : {}) } });
   booted.d.thread('otto', THREAD);
-  booted.d.onMessage(m => { if (m.type === 'mockups.list') booted.d.reply({ type: 'mockups.listing', requestId: m.requestId, id: m.id, items, more }); });
+  booted.d.onMessage(m => { if (m.type === 'mockups.list') booted.d.reply({ type: 'mockups.listing', requestId: m.requestId, id: m.id, ...(all ? all(m) : { items, more }) }); });
   await booted.user.click(booted.side.getByRole('button', { name: /^Otto/ }));
   await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:otto'));
   return booted;
@@ -65,6 +65,35 @@ describe('a session’s mockups in the IDE (card 9, A)', () => {
     await screen.findByText('Not found', { selector: '.mk-pv h4' });
     expect(lists(d).length).toBeGreaterThan(before);
     expect(document.querySelector('.mk-pv iframe')).toBeNull();
+  });
+
+  it('an old project mockup opened from « Voir toutes » shows, and is not « Introuvable » (review-qa 1)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })));
+    const OLD: Mockup = { path: '/w/ledge/docs/mockups/ledge-old.html', name: 'ledge-old.html', kind: 'html', source: 'project', url: 'http://127.0.0.1:47831/mockup/k1/ledge-old.html' };
+    const { user } = await openOtto(true, [], 0, m => (m.all ? { items: [MINE, PROJ, OLD], more: 0 } : { items: [MINE, PROJ], more: 1 }));
+    await waitFor(() => expect(chip()).toBeDefined());
+    await user.click(chip()!);
+    const list = within(await waitFor(() => { const e = document.querySelector<HTMLElement>('.mk-tab'); expect(e).not.toBeNull(); return e!; }));
+    await user.click(list.getByRole('button', { name: /^See all/ }));
+    await user.click(await list.findByText('ledge-old.html'));
+    await waitFor(() => expect(document.querySelector('.mk-pv iframe')).toHaveAttribute('src', OLD.url));
+    await new Promise(r => setTimeout(r, 300));
+    expect(document.querySelector('.mk-pv iframe')).toHaveAttribute('src', OLD.url);
+    expect(document.querySelector('.mk-pv h4')).toBeNull();
+  });
+
+  it('a key lost to a daemon restart: the list read again gives a new URL, which shows (review-qa 2)', async () => {
+    const NEW = 'http://127.0.0.1:47831/mockup/k2/ledge-export-historique.html';
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response(null, { status: u === URL1 ? 404 : 200 })));
+    let asked = 0;
+    const { user } = await openOtto(true, [], 0, () => (++asked <= 2 ? { items: [MINE, PROJ], more: 0 } : { items: [{ ...MINE, url: NEW }, PROJ], more: 0 }));
+    await waitFor(() => expect(chip()).toBeDefined());
+    await user.click(chip()!);
+    const list = within(await waitFor(() => { const e = document.querySelector<HTMLElement>('.mk-tab'); expect(e).not.toBeNull(); return e!; }));
+    await user.click(list.getByText('ledge-export-historique.html'));
+    await waitFor(() => expect(document.querySelector('.mk-pv iframe')).toHaveAttribute('src', NEW));
+    expect(document.querySelector('.mk-pv h4')).toBeNull();
+    expect(document.querySelector('.mk-pv iframe')).toHaveAttribute('sandbox', expect.not.stringContaining('allow-top-navigation'));
   });
 
   it('no chip and no list asked when the daemon does not serve mockups, nor when the list is empty', async () => {

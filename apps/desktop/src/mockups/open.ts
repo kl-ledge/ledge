@@ -3,7 +3,7 @@ import { activate, close, find, keyOf, open } from '../workspace/model';
 import type { Tab } from '../workspace/model';
 import type { WorkspaceStore } from '../workspace/store';
 import { openUrlChecked } from '../tauri/bridge';
-import { mockupRef, parseMockupRef, type MockupOrigin } from './model';
+import { away, mockupRef, parseMockupRef, type MockupOrigin } from './model';
 
 /** The lists the preview tabs were opened with, by origin, until the tab reads its own: the page shows at once, ‹ › included. */
 const lists = new Map<string, readonly Mockup[]>();
@@ -22,6 +22,8 @@ export const framable = (url: string): boolean => url.startsWith(PREVIEW_ORIGIN)
  *  else it opens in `from`'s group (the IDE's list tab, a linked group), or the group to the right. A page Desktop cannot frame opens
  *  in the browser instead (« A retombe sur B »). */
 export function openMockup(store: WorkspaceStore, origin: MockupOrigin, mockup: Mockup, list: readonly Mockup[], from?: Tab): void {
+  // Another machine's page has no URL: nothing can show it here (design-ux 20:02Z), its row says so.
+  if (away(mockup)) return;
   if (mockup.url && mockup.kind !== 'canvas' && !mockup.missing && !framable(mockup.url)) { void openUrlChecked(mockup.url); return; }
   keepList(origin, list);
   const want = mockupTab(origin, mockup.path);

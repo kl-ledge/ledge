@@ -2792,6 +2792,7 @@ export const fr = {
     seeShots: 'Voir les captures', openFolder: 'Ouvrir le dossier', openExport: 'Ouvrir l’export', exportNext: 'Un export HTML est à côté d’elle.',
     folderFailed: (reason: string) => `Le dossier n’a pas pu s’ouvrir : ${reason}`,
     missing: 'Introuvable', missingWhy: 'déplacée ou supprimée',
+    on: (machine: string) => `sur ${machine}`, elsewhere: (machine: string) => `Elle est sur ${machine} : Ledge ne peut pas l’afficher ici.`,
     goneTitle: 'Introuvable', goneBody: 'Cette maquette a été déplacée ou supprimée.',
     browserFailed: (reason: string) => `Le navigateur n’a pas pu s’ouvrir : ${reason}`,
     windowsSilent: 'Windows ne répond pas.',

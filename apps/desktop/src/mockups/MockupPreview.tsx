@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import { useCardDetail } from '@ledge/fleet/openrigBoard';
 import type { Mockup, MockupFile } from '@ledge/protocol';
@@ -21,13 +21,21 @@ export async function probe(url: string): Promise<'ok' | 'gone' | 'unknown'> {
 /** The list of the tab's origin: a session's (`mockups.list`), or a mission card's detail. The list the tab was opened with shows
  *  meanwhile. `again()` reads it once more and resolves with it (the preview's 404). */
 function useOriginList(client: DaemonClient, origin: MockupOrigin): { list: readonly Mockup[]; ready: boolean; again(): Promise<readonly Mockup[] | null> } {
-  const session = useSessionMockups(client, origin.kind === 'session' ? origin.id : '', origin.kind === 'session');
+  // All of the project's mockups (`all`): the tab may show one opened from « Voir toutes », or restored after a restart (review-qa 1).
+  const session = useSessionMockups(client, origin.kind === 'session' ? origin.id : '', origin.kind === 'session', 0, true);
+  const reload = session.reload;
+  const againSession = useCallback(() => reload(), [reload]);
   const known = knownList(origin);
   // A card's detail is asked only when the tab has no list (after a restart) or asks again (a 404): opening a card counts its news seen.
   const [cardRev, setCardRev] = useState(known ? 0 : 1);
   const card = useCardDetail(client, origin.kind === 'card' ? origin.machine : 'local', origin.kind === 'card' && cardRev > 0 ? origin.card : null, cardRev);
   const cardList = card.detail ? card.detail.mockups ?? [] : undefined;
   const waitCard = useRef<((l: readonly Mockup[] | null) => void) | null>(null);
+  // Stable, as the session's: the preview's probe must not start over on each render (review-qa 2).
+  const againCard = useCallback(() => new Promise<readonly Mockup[] | null>(done => {
+    waitCard.current = done; setCardRev(r => r + 1);
+    setTimeout(() => { if (waitCard.current === done) { waitCard.current = null; done(null); } }, 10_000);
+  }), []);
   useEffect(() => {
     if (cardList === undefined) return;
     keepList(origin, cardList);
@@ -36,13 +44,14 @@ function useOriginList(client: DaemonClient, origin: MockupOrigin): { list: read
   }, [cardList, origin]);
   if (origin.kind === 'session') {
     if (session.ready) keepList(origin, session.items);
-    return { list: session.ready ? session.items : known ?? [], ready: session.ready, again: () => session.reload() };
+    return { list: session.ready ? session.items : known ?? [], ready: session.ready, again: againSession };
   }
-  return {
-    list: cardList ?? known ?? [], ready: cardList !== undefined || !!known,
-    again: () => new Promise(done => { waitCard.current = done; setCardRev(r => r + 1); setTimeout(() => { if (waitCard.current === done) { waitCard.current = null; done(null); } }, 10_000); })
-  };
+  return { list: cardList ?? known ?? [], ready: cardList !== undefined || !!known, again: againCard };
 }
+
+/** A page an agent wrote runs its scripts, opens its links and keeps its own origin (127.0.0.1:47831, another origin than Desktop's),
+ *  but cannot navigate Ledge's window (review-qa 7): no `allow-top-navigation`. */
+export const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals';
 
 type View = { kind: 'page' } | { kind: 'export' } | { kind: 'grid' } | { kind: 'shot'; i: number };
 
@@ -54,8 +63,9 @@ export interface MockupPreviewProps { tab: Tab; client: DaemonClient }
 export function MockupPreview({ tab, client }: MockupPreviewProps): JSX.Element {
   const { t, lang } = useI18n();
   const c = t.mockups;
-  const parsed = parseMockupRef(tab.ref);
-  const origin: MockupOrigin = parsed?.origin ?? { kind: 'session', id: '' };
+  // Kept while the tab's ref is the same (review-qa 5): the card's list is waited for by this origin.
+  const parsed = useMemo(() => parseMockupRef(tab.ref), [tab.ref]);
+  const origin = useMemo<MockupOrigin>(() => parsed?.origin ?? { kind: 'session', id: '' }, [parsed]);
   const path = parsed?.path ?? '';
   const { list, ready, again } = useOriginList(client, origin);
   const { store } = useContext(MockupsContext);
@@ -68,19 +78,26 @@ export function MockupPreview({ tab, client }: MockupPreviewProps): JSX.Element 
   // A 404 (a lost key, a file deleted meanwhile): the list once more, then « Introuvable » if the page is still not there.
   const url = listed && showable(listed) ? listed.url! : null;
   const retried = useRef<string | null>(null);
+  const againRef = useRef(again);
+  againRef.current = again;
   useEffect(() => {
+    // A new URL (the list read again after a 404) is tried afresh.
+    setGone(false);
     if (!url) return;
     let off = false;
     void probe(url).then(async p => {
       if (off || p !== 'gone') return;
       if (retried.current === path) { setGone(true); return; }
       retried.current = path;
-      const fresh = await again();
+      const fresh = await againRef.current();
       const m = fresh?.find(x => x.path === path);
-      if (!off && (!m || !showable(m))) setGone(true);
+      if (off) return;
+      if (!m || !showable(m)) { setGone(true); return; }
+      // The same URL again (the file deleted, its key still alive): one more look decides. A new URL reruns this effect.
+      if (m.url === url && (await probe(url)) === 'gone' && !off) setGone(true);
     });
     return () => { off = true; };
-  }, [url, path, again]);
+  }, [url, path]);
 
   const m: Mockup = listed ?? { path, name: path.slice(path.lastIndexOf('/') + 1), kind: 'html', source: origin.kind === 'card' ? 'evidence' : 'project', missing: true };
   const lost = gone || !!m.missing || (ready && !listed);
@@ -120,7 +137,7 @@ export function MockupPreview({ tab, client }: MockupPreviewProps): JSX.Element 
         </div>
       );
     }
-    if (canvas && view.kind === 'export' && m.export?.url) return <div className="mk-pv-view"><iframe title={m.export.name} src={m.export.url} /></div>;
+    if (canvas && view.kind === 'export' && m.export?.url) return <div className="mk-pv-view"><iframe title={m.export.name} src={m.export.url} sandbox={SANDBOX} /></div>;
     if (canvas) return (
       <div className="mk-pv-center"><div className="mk-empty" role="status">
         <h4>{c.canvasTitle}</h4><p>{c.canvasBody}</p>
@@ -138,7 +155,7 @@ export function MockupPreview({ tab, client }: MockupPreviewProps): JSX.Element 
     if (!url) return <div className="mk-pv-center" />;
     return m.kind === 'png'
       ? <div className="mk-pv-img"><img src={url} alt={m.name} /></div>
-      : <div className="mk-pv-view"><iframe title={m.name} src={url} /></div>;
+      : <div className="mk-pv-view"><iframe title={m.name} src={url} sandbox={SANDBOX} /></div>;
   };
 
   return (
