@@ -267,6 +267,9 @@ function fakeGate(initial: GateStatus = READY) {
   let status = initial;
   const gate: GateService = {
     async status() { calls.push('status'); return status; }, async setup(step) { calls.push(`setup:${step}`); return { ok: true }; },
+    async setPersonClass(person, target) { calls.push(`class:${person}:${target}`); if (target !== 'B') return { ok: false, error: 'invalid' };
+      if (status.person) status = { ...status, person: { ...status.person, deliveryClass: 'B' } };
+      return { ok: true }; },
     async pull() { return []; }, async journal() { return []; }, async appToken() { return null; }
   };
   return { gate, calls, setStatus: (s: GateStatus) => { status = s; } };
@@ -403,6 +406,21 @@ describe('#162 the server', () => {
     await until(() => of(c.got, 'openrig.gate.setupDone').length > 0);
     expect(of(c.got, 'openrig.gate.setupDone')[0]).toMatchObject({ requestId: 'g1', ok: true });
     expect(gate.calls).toEqual(['status', 'setup:connect', 'status']);
+  });
+
+  it('openrig.personClass (8B) answers, then pushes the board with the person in class B', async () => {
+    const { c, gate } = await serve({ status: { ...READY, person: { id: 'ledge', deliveryClass: 'D', default: true } } });
+    c.send({ type: 'openrig.board', requestId: 'b1' });
+    await until(() => of(c.got, 'openrig.boardChanged').length > 0);
+    expect(of(c.got, 'openrig.boardChanged')[0]!.gate.person).toEqual({ id: 'ledge', deliveryClass: 'D', default: true });
+    c.send({ type: 'openrig.personClass', requestId: 'p1', person: 'ledge', deliveryClass: 'B' });
+    await until(() => of(c.got, 'openrig.personClassSet').length > 0);
+    expect(of(c.got, 'openrig.personClassSet')[0]).toMatchObject({ requestId: 'p1', ok: true });
+    await until(() => of(c.got, 'openrig.boardChanged').some(m => m.gate.person?.deliveryClass === 'B'));
+    expect(gate.calls).toContain('class:ledge:B');
+    c.send({ type: 'openrig.personClass', requestId: 'p2', person: 'ledge', deliveryClass: 'C' });
+    await until(() => of(c.got, 'openrig.personClassSet').length > 1);
+    expect(of(c.got, 'openrig.personClassSet')[1]).toMatchObject({ requestId: 'p2', ok: false, error: 'invalid' });
   });
 
   it('after « Redémarrer », the gate is read again on the next board reads until it is ready, not cached 30 s as unreachable (M5)', async () => {
