@@ -104,3 +104,19 @@ Captures `ledge-split-down-glisser-*` (mid-drag, the preview) and `-glisser-pose
   above the other.
 - `ledge tui` has no split view at all (one screen at a time).
 - Not changed by this proposal; say if you want them too.
+
+## 8. What's up clip — story (for Guillaume's approval)
+
+Item `split-down`, in the next release's folder. About 20 seconds. Starts on a window with one group (Rex), the screen people know.
+
+| Step | What happens | Caption FR | Caption EN |
+|---|---|---|---|
+| 1 | The pointer goes to the new button after today's split, clicks it; an empty group opens below | Clique « Diviser en bas » : un groupe s'ouvre en dessous | Click « Split down »: a group opens below |
+| 2 | A click on Ivo in the sidebar opens it in the new group | Ouvre une session dedans : les deux se lisent l'une sous l'autre | Open a session in it: the two read one above the other |
+| 3 | The handle between them is dragged up a little | Tire la poignée pour régler leurs hauteurs | Drag the handle to set their heights |
+| 4 | Mila is opened as a tab above, then dragged to the bottom of Ivo's group; its bottom half is outlined | Ou glisse un onglet vers le bas d'un groupe | Or drag a tab to the bottom of a group |
+| 5 | The drop: three groups stacked, Mila at the bottom | Lâche-le : il s'ouvre dans un nouveau groupe en dessous | Let go: it opens in a new group below |
+
+Manifest item:
+- FR: title « Divise un groupe vers le bas »; text « Le bouton à côté de « Diviser à droite », le menu de l'onglet ou la palette ouvrent un groupe en dessous. Tu peux aussi glisser un onglet vers le bas d'un groupe. »
+- EN: title « Split a group down »; text « The button next to « Split right », the tab menu or the palette open a group below. You can also drag a tab to the bottom of a group. »
