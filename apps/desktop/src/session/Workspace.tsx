@@ -31,7 +31,7 @@ export { FreeShellView } from './FreeShellView';
 /** ← / → on the panel's handle move it this much. */
 const TERM_STEP = 0.02;
 
-export interface WorkspaceProps extends Omit<SessionPageProps, 'items' | 'helper' | 'onShowKids' | 'onPanel' | 'split' | 'onSplit' | 'view' | 'onView' | 'files' | 'changes' | 'onAllChanges' | 'api' | 'onOpenShell'> {
+export interface WorkspaceProps extends Omit<SessionPageProps, 'items' | 'helper' | 'onShowKids' | 'onPanel' | 'split' | 'onSplit' | 'view' | 'onView' | 'files' | 'changes' | 'onAllChanges' | 'api' | 'onOpenShell' | 'mockupsCount'> {
   prefs: SessionPrefs; setPrefs(fn: (p: SessionPrefs) => SessionPrefs): void;
   /** « N sous-agents »: the sidebar tree unfolds this session and scrolls to it. */
   onRevealCurrent(): void;
@@ -101,7 +101,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
   // « Edit · tour 2 »: the page lights the action in the thread (it owns the thread).
   // « ▣ Maquettes » (card 2): read when the session's daemon serves mockups, again as the agent writes files; no tab without any.
   const mockupsOn = !!useMachines(client).find(m => m.id === (p.session.machineId ?? 'local'))?.daemon?.mockups;
-  const mk = useSessionMockups(client, sid, mockupsOn && panel, files.length);
+  const mk = useSessionMockups(client, sid, mockupsOn && (panel || !!p.ide), files.length);
   const mockups = mk.items.length > 0
     ? { count: mk.items.length + mk.more, list: <MockupsList origin={{ kind: 'session', id: sid }} items={mk.items} more={mk.more} onAll={() => void mk.reload(true)} /> }
     : undefined;
@@ -125,7 +125,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
       <SessionPage key={key} {...p} items={items} helper={helper} onShowKids={showKids} onPanel={togglePanel}
         client={client} split={prefs.split} onSplit={v => setPrefs(x => ({ ...x, split: v }))} view={view} onView={onView} files={files}
         changes={{ shown: changesShown, listOpen: own.listOpen, closeList: () => setOwn({ listOpen: false }), step: stepFile }}
-        onAllChanges={onAllChanges} api={api} onOpenShell={onOpenShell} />
+        onAllChanges={onAllChanges} api={api} onOpenShell={onOpenShell} mockupsCount={mk.items.length + mk.more} />
       {panel && !maxed && <TermHandle label={t.session.panel.resize} width={prefs.termWidth} onWidth={v => setPrefs(x => ({ ...x, termWidth: v }))} />}
       {panel && (
         <RightPanel client={client} session={p.session} changes={changes} count={loaded ? files.length : null} mockups={mockups}

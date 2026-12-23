@@ -228,11 +228,11 @@ export function closeOthers(w: Workspace, key: string): Workspace {
 
 /** The colour of the linked group whose front tab is the Changes of the session `key` names, null when there is none:
  *  what lights the « +N −N » of a session tab. */
-export function changesBeside(w: Workspace, key: string): Link | null {
+export function changesBeside(w: Workspace, key: string, kind: 'changes' | 'mockups' = 'changes'): Link | null {
   const hit = find(w, key);
   const session = sessionOf(hit?.group.tabs[hit.index]);
   if (!session) return null;
-  const want = keyOf(changesTab(session));
+  const want = keyOf(kind === 'mockups' ? mockupsTab(session) : changesTab(session));
   const peer = w.groups.find(g => g.link && g.tabs[g.active] && keyOf(g.tabs[g.active]!) === want);
   return peer?.link ?? null;
 }
