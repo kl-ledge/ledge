@@ -11,7 +11,7 @@ import { attachedTo, permissionsOf } from './openrigSettled.js';
 import { answerText, reportsOf, requestOf as requestDetail, tasksOf, withinBudget } from './openrigTasks.js';
 import { groupByMission, type ChainCard, type MissionCard } from './openrigMissionCards.js';
 import {
-  CHAIN_MAX, CHANGED_MS, delegates, ENDS, holderNotes, isPerson, isSweep, obj, onRow, OPERATOR_RIGS, oneLine, queueReader, rigOf, saidIn, str, titleOf, toPerson, type Json,
+  CHAIN_MAX, CHANGED_MS, HANDOFF_MAX, delegates, ENDS, holderNotes, isPerson, isSweep, obj, onRow, OPERATOR_RIGS, oneLine, queueReader, rigOf, saidIn, str, titleOf, toPerson, type Json,
   type QueueReader
 } from './openrigMissions.js';
 import { isDrop, REROUTED, rerouteIn } from './openrigWords.js';
@@ -37,7 +37,7 @@ import { isDrop, REROUTED, rerouteIn } from './openrigWords.js';
  * mission it is part of that mission's card, without one it is a card « sans mission » (`loose`) while it is open.
  */
 
-export { CHAIN_MAX, STALLED_MS };
+export { CHAIN_MAX, HANDOFF_MAX, STALLED_MS };
 /** How long a chain that ended stays in « Livré » by default; the machine's own delay is `BoardDeps.archiveAfter`. */
 export const DELIVERED_MS = DEFAULT_ARCHIVE_AFTER_MS;
 /** The ended rows the archive reads, newest first: beyond them it says `partial` (its total is then a lower bound). */
