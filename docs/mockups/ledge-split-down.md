@@ -105,7 +105,7 @@ Captures `ledge-split-down-glisser-*` (mid-drag, the preview) and `-glisser-pose
 - `ledge tui` has no split view at all (one screen at a time).
 - Not changed by this proposal; say if you want them too.
 
-## 8. What's up clip — story (for Guillaume's approval)
+## 8. What's up clip — story, approved by Guillaume on 2026-12-23 (« oui go », via pilot-lead)
 
 Item `split-down`, in the next release's folder. About 20 seconds. Starts on a window with one group (Rex), the screen people know.
 
