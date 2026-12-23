@@ -4,7 +4,7 @@ import { useCardDetail, type CardDetail } from '@ledge/fleet/openrigBoard';
 import { CARD_REPORTS_MAX, type BoardCard, type CardReport, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
 import type { Mockup } from '@ledge/protocol';
 import { MockupRow } from '../../../mockups/MockupRow';
-import { mockupBrowser, mockupCopy } from '../../../mockups/actions';
+import { useMockupActions } from '../../../mockups/actions';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { useI18n } from '../../../i18n/lang';
 import { actOf, useAge, useClock, useFact, useKindLabel } from './Card';
@@ -262,6 +262,7 @@ function Deliverables({ detail, openMockup }: { detail: CardDetail; openMockup?:
   const mockups = openMockup ? detail.mockups ?? [] : [];
   const cited = new Set(mockups.map(x => x.ref).filter((r): r is string => r !== undefined));
   const [picked, setPicked] = useState<string | null>(null);
+  const act = useMockupActions();
   return (
     <>
       {mockups.length > 0 && openMockup && (
@@ -269,7 +270,7 @@ function Deliverables({ detail, openMockup }: { detail: CardDetail; openMockup?:
           <h4>{m.mockupsTitle}</h4>
           {mockups.map(x => (
             <MockupRow key={x.ref ?? x.path} mockup={x} selected={picked === x.path} onOpen={() => { setPicked(x.path); openMockup(x, mockups); }}
-              onBrowser={x.url ? () => { void mockupBrowser(x); } : undefined} onCopy={() => mockupCopy(x)} />
+              onBrowser={() => { void act.browser(x); }} onCopy={() => { void act.copy(x); }} />
           ))}
         </section>
       )}
