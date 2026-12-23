@@ -608,6 +608,25 @@ describe('board: a delegation followed through blockedOn', () => {
     expect(parseBoardCards(r.cards).map(c => [c.mission, c.column, c.kind, c.partial])).toEqual([['M1', 'waiting', 'blocked', true], [undefined, 'delivered', 'delivered', true]]);
   });
 
+  // review-qa2 on 24f94aa4c: the ended delegations used to be looked for only while fewer than CHAIN_MAX * 2 rows were taken, so an open
+  // delegation handed on 16 times hid an earlier one that ended: its row was a « Livré » card of its own, its news not on the request.
+  it('a delegation that ended stays the card\'s beside an open delegation handed on 16 times', async () => {
+    const n = 16;
+    const rows = [
+      row('req', PERSON, COORD, 'blocked', '19:00', { tags: ['mission:M1'], blockedOn: 'd0', claimedAt: t('19:01'), tsUpdated: t('19:45') }),
+      row('e0', COORD, BACK, 'done', '19:10', { closureReason: 'no-follow-on', tsUpdated: t('19:40') }),
+      ...Array.from({ length: n + 1 }, (_, i) => row(`d${i}`, i ? LEAD : COORD, LEAD, i === n ? 'in-progress' : 'handed-off', '19:45',
+        { ...(i ? { handedOffFrom: `d${i - 1}` } : {}), ...(i < n ? { handedOffTo: LEAD } : { claimedAt: t('19:50') }), tsUpdated: t('19:50') }))
+    ];
+    const steps = { req: [step('pending', '19:00', PERSON, 'created'), step('blocked', '19:10', COORD, 'Confié au back', { closureTarget: 'e0' }),
+      step('pending', '19:40', 'queue@system', 'blocker resolved'), step('blocked', '19:45', COORD, 'Confié au lead', { closureTarget: 'd0' })] };
+    const { board } = boardOf({ rows, steps, state: stateWith({ [LEAD]: 'running' }), journal: [env('d1', 'update', 'e0', { receivedAt: t('19:40') })] });
+    const r = await board.read();
+    expect(parseBoardCards(r.cards).map(c => [c.id, c.mission, c.column, c.partial])).toEqual([['req', 'M1', 'running', undefined]]);
+    expect(card(r.cards, 'req')).toMatchObject({ holder: { seat: LEAD }, updates: 1 });
+    expect(board.cardOf('e0')).toBe('req');
+  });
+
   it('the detail follows the work down: the delegated rows\' notes and steps are in the thread and the history', async () => {
     const steps = { ops: [step('in-progress', '19:48', OPS, 'Plan lancé')] };
     const d = await boardOf({ rows: live(), steps, state: withStory() }).board.detail('req');

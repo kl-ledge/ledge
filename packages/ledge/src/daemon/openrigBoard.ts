@@ -178,8 +178,10 @@ async function delegated(q: ReturnType<typeof queueReader>, chain: readonly Json
   // The delegations that ended: their rows are the card's (its news, its updates), never a « Livré » card of their own. Read from the
   // journals of the chain's last row and of the rows delegated to (read for the card anyway): a delegation made by a row before it
   // was handed on is not looked for, so a read costs no journal per handed-on row.
+  // Bounded by the journals read, not by the rows taken: one delegation's chain of handoffs may bring many rows.
+  let journals = 0;
   for (const r of [chain.at(-1)!, ...rows]) {
-    if (rows.length >= CHAIN_MAX * 2) break;
+    if (++journals > CHAIN_MAX * 2) break;
     const steps = await q.journal(r);
     if (!steps) { partial = true; continue; }
     for (const on of blockedOnOf(steps)) {
