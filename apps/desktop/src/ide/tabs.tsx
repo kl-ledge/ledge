@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { labelledName, type Session } from '@ledge/protocol';
 import type { Messages } from '../i18n/messages';
+import { parseMockupRef } from '../mockups/model';
 import { parseRigRef, sessionOf, type Tab } from '../workspace/model';
 
 /** What a tab's content is: given by Shell (SessionPlace with tabNav, Atelier, SettingsPlace, OpenRigView). */
@@ -24,6 +25,8 @@ export function tabTitle(t: Tab, ctx: { session(id: string): Session | undefined
     }
     case 'pr': return ctx.pr?.(t.ref) ?? t.ref;
     case 'routine': return t.ref === 'new' ? ctx.t.routines.newTitle : ctx.routine?.(t.ref) ?? t.ref;
+    // « ▣ ledge-export-historique.html » (card 4): the mockup's file name.
+    case 'mockup': { const p = parseMockupRef(t.ref)?.path; return p ? `▣ ${p.slice(p.lastIndexOf('/') + 1)}` : t.ref; }
     default: return t.ref;
   }
 }

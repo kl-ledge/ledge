@@ -67,6 +67,7 @@ import { offersRigs, setGrouping, useGrouping } from './openrig/grouping';
 import { Modal } from './shell/Modal';
 import { ShortcutsHelp } from './shell/ShortcutsHelp';
 import { Toast, useToast } from './shell/Toast';
+import { MockupsContext } from './mockups/actions';
 import { preloadPlaces } from './shell/preload';
 import { useFiling, type FileResult } from './atelier/filing';
 import { useSessionActions, type SessionActions } from './manage/useSessionActions';
@@ -515,6 +516,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     [sessions, treeProjects, projectIdOf]);
   // Putting an agent away: drag and drop or « Ranger dans… » write a folder rule; the toast says how it went.
   const { notice, action: noticeAction, mark: noticeMark, notify, act: toastAct, undo } = useToast();
+  // The mockup gestures' toast and workspace (ouvrir les maquettes), for the session's tab, the preview and the mission card.
+  const mockupsEnv = useMemo(() => ({ notify, store: wsStore }), [notify, wsStore]);
   // Windows without WSL: the daemon Desktop runs on this PC, its notice above the editor and « Ledge a redémarré » when it is back.
   const nativeDaemon = useNativeDaemon(() => notify(t.native.restarted, undefined, 'ok'));
   // A device back with its passkey, or an attempt refused (docs/mockups/ledge-mobile-passkey, 5): « Voir » opens its row in Settings.
@@ -1234,7 +1237,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     );
   })();
   return (
-    <ScreenKeysContext.Provider value={screenKeys}><TermStoreContext.Provider value={termStore}><TabExtrasContext.Provider value={tabExtras}><MachineNames.Provider value={names}><ProjectMachines.Provider value={projectMachine}>
+    <ScreenKeysContext.Provider value={screenKeys}><MockupsContext.Provider value={mockupsEnv}><TermStoreContext.Provider value={termStore}><TabExtrasContext.Provider value={tabExtras}><MachineNames.Provider value={names}><ProjectMachines.Provider value={projectMachine}>
       {ideShell}
       <VoiceSync sessions={sessions} projects={projects} />
       {tabMenu && (() => {
@@ -1387,7 +1390,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         );
       })()}
       <Toast notice={notice} action={noticeAction} mark={noticeMark} onAction={toastAct} />
-    </ProjectMachines.Provider></MachineNames.Provider></TabExtrasContext.Provider></TermStoreContext.Provider></ScreenKeysContext.Provider>
+    </ProjectMachines.Provider></MachineNames.Provider></TabExtrasContext.Provider></TermStoreContext.Provider></MockupsContext.Provider></ScreenKeysContext.Provider>
   );
 }
 

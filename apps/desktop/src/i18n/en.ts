@@ -2581,5 +2581,30 @@ export const en: Messages = {
       tool: (tool: string) => `Tool not found on this PC: ${tool}.`, model: (tool: string, model: string) => `Unknown model for ${tool}: ${model}.`
     },
     why: { cwd: (dir: string) => `folder not found: ${dir}`, tool: (tool: string) => `tool missing: ${tool}`, timeout: 'not typed within 30 min (session busy)' },
+  },
+  mockups: {
+    tab: 'Mockups',
+    fromSession: 'From this session', fromProject: 'From the project · docs/mockups/', recent: 'most recent', seeAll: 'See all',
+    source: { session: 'written in this session', project: 'from the project', evidence: (seat: string) => `evidence from ${seat}` },
+    kind: { html: 'HTML', png: 'PNG', canvas: 'CANVAS' },
+    browser: 'Browser', copy: 'Copy path', openBrowser: 'Open in the browser',
+    copied: (p: string) => `Path copied: ${p}`,
+    shots: (n: number) => pluralEn(n, '1 screenshot', `${n} screenshots`),
+    page: 'Page', shotsTab: (n: number) => `Screenshots · ${n}`, shotOf: (i: number, n: number) => `${i} / ${n}`,
+    prevMockup: 'Previous mockup', nextMockup: 'Next mockup', prevShot: 'Previous screenshot', nextShot: 'Next screenshot',
+    notAlone: 'does not open alone',
+    canvasTitle: 'This canvas does not open alone',
+    canvasBody: 'It needs its reader, support.js, which is not in the repository. Ledge cannot show it.',
+    canvasShots: (n: number) => pluralEn(n, '1 screenshot next to it:', `${n} screenshots next to it:`),
+    seeShots: 'See the screenshots', openFolder: 'Open the folder', openExport: 'Open the export', exportNext: 'An HTML export sits next to it.',
+    folderFailed: (reason: string) => `The folder couldn’t open: ${reason}`,
+    missing: 'Not found', missingWhy: 'moved or deleted',
+    goneTitle: 'Not found', goneBody: 'This mockup was moved or deleted.',
+    browserFailed: (reason: string) => `The browser couldn’t open: ${reason}`,
+    windowsSilent: 'Windows isn’t answering.',
+    when: {
+      now: 'just now', minutes: (n: number) => `${n} min ago`,
+      today: (time: string) => `today, ${time}`, yesterday: (time: string) => `yesterday, ${time}`, day: (day: string, time: string) => `${day}, ${time}`
+    }
   }
 };
