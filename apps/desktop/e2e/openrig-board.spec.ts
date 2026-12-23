@@ -228,7 +228,7 @@ for (const theme of ['dark', 'light'] as const) for (const width of [1920, 820])
       await cardOf(page, title).getByRole('button', { name: /^Détails/ }).click();
       await expect(p.getByRole('tab', { name: 'Activité' })).toHaveAttribute('aria-selected', 'true');
       // The question's own row is not work given to the person.
-      if (name === 'question-seule') await expect(p.locator('.orb-event span')).toHaveText(['coord-agent te demande : « Lancer l’équipe « starter » sur kl-ledge/hold pour ça ? »']);
+      if (name === 'question-seule') await expect(p.locator('.orb-event span')).toHaveText(['Ledge te demande : « Lancer l’équipe « starter » sur kl-ledge/hold pour ça ? »']);
       await at(name);
       await p.getByRole('button', { name: 'Fermer' }).click();
     }

@@ -170,7 +170,7 @@ function History({ detail, root, empty }: { detail: CardDetail; /** The first ro
   const clock = useClock(), answered = useAnswered();
   const events = eventsOf(detail, root);
   if (events.length === 0) return empty === null ? null : <><h4>{m.history}</h4><p>{empty}</p></>;
-  const name = (seat: string) => (seat === PERSON ? m.you : seatName(seat));
+  const name = (seat: string) => (seat === PERSON ? m.you : seatShown(seat, m.coordinatorName).name);
   const line = (e: CardEvent): string => {
     if (e.kind === 'moved') return w.moved(e.title, name(e.from), name(e.to), e.reason);
     if (e.kind === 'seen') return m.follow.seen(e.n);
@@ -211,11 +211,11 @@ const News = memo(function News({ reports, unseen }: { reports: readonly CardRep
   const n = reports.filter(unseen).length;
   return (
     <section aria-label={m.follow.news} className="orb-news">
-      <h4>{m.follow.news}{n > 0 && <><span className="n-count">{n}</span><span className="n-hint">{m.follow.newsSince}</span></>}</h4>
+      <h4>{m.follow.news}{n > 0 && <><span className="orb-n-count">{n}</span><span className="orb-n-hint">{m.follow.newsSince}</span></>}</h4>
       {reports.map((r, i) => (
-        <details key={r.id} className={`nw${unseen(r) ? '' : ' seen'}`} open={i === 0}>
+        <details key={r.id} className={`orb-nw${unseen(r) ? '' : ' seen'}`} open={i === 0}>
           <summary><i aria-hidden="true" /><time dateTime={r.at}>{clock(r.at)}</time><span><b title={r.by}>{seatShown(r.by, m.coordinatorName).name}</b> · {r.title}</span></summary>
-          <div className="nw-body">
+          <div className="orb-nw-body">
             <ThreadMarkdown text={r.text} copyCode />
             {r.cut && <span className="orb-note">{m.reportCut}</span>}
           </div>
@@ -232,7 +232,7 @@ function Result({ report }: { report: CardReport }): JSX.Element {
   const by = seatShown(report.by, m.coordinatorName);
   return (
     <section className="orb-result" aria-label={m.follow.result}>
-      <div className="orb-result-h"><span className="ok">{m.follow.result}</span> · <b title={report.by}>{by.name}</b>{by.rig && <> <span className="kc-team">{by.rig}</span></>}</div>
+      <div className="orb-result-h"><span className="orb-result-ok">{m.follow.result}</span> · <b title={report.by}>{by.name}</b>{by.rig && <> <span className="kc-team">{by.rig}</span></>}</div>
       <ThreadMarkdown text={report.text} copyCode />
       {report.cut && <span className="orb-note">{m.reportCut}</span>}
     </section>

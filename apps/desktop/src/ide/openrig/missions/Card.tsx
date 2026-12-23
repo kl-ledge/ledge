@@ -86,7 +86,7 @@ export function Card({ card, selected, onOpen, openSeat, attach }: {
   const news = card.news && card.column !== 'mine' && !late && !denied ? card.news : undefined;
   const fact: ReactNode = late && who ? m.follow.late(who, age(card.since))
     : news ? <><b title={news.by}>{seatShown(news.by, m.coordinatorName).name}</b>{m.follow.colon}{news.title}</>
-    : card.column === 'delivered' && card.kind === 'delivered' && card.fact ? <><span className="ok">{m.follow.result}</span> · {card.fact}</>
+    : card.column === 'delivered' && card.kind === 'delivered' && card.fact ? <><span className="orb-result-ok">{m.follow.result}</span> · {card.fact}</>
     : factOf(card);
   const act = actOf(card);
   // No word on a card that moves when OpenRig did not say what the seat does, nor on one refused or canceled.

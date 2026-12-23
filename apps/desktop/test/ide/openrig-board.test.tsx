@@ -2178,8 +2178,8 @@ describe('suivi des demandes on the cards (docs/mockups/ledge-suivi-demandes.htm
     const m = mount();
     m.f.board([card('d1', { column: 'delivered', kind: 'delivered', title: 'Page d’aide', fact: 'Page à jour.' }), card('d2', { column: 'delivered', kind: 'canceled', title: 'Annulée', waitsOn: { kind: 'row', text: 'canceled' } })]);
     expect(cardOf('Page d’aide').querySelector('.kc-w')).toHaveTextContent(/^Résultat · Page à jour\.$/);
-    expect(cardOf('Page d’aide').querySelector('.kc-w .ok')).toHaveTextContent('Résultat');
-    expect(cardOf('Annulée').querySelector('.ok')).toBeNull();
+    expect(cardOf('Page d’aide').querySelector('.kc-w .orb-result-ok')).toHaveTextContent('Résultat');
+    expect(cardOf('Annulée').querySelector('.orb-result-ok')).toBeNull();
   });
   it('its panel puts « Réveiller Ledge » on top with since when, and that the coordinator usually takes one within a minute; another seat, not that', async () => {
     const m = mount();
