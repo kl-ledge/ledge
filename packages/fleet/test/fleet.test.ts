@@ -805,6 +805,24 @@ describe('multi-machine connections', () => {
     client.send({ type: 'openrig.resultSeen', requestId: 'v4', machineId: 'server', card: 'c1' });
     expect(done().at(-1)).toEqual({ type: 'openrig.resultSeenDone', requestId: 'v4', machineId: 'server', ok: false, error: 'offline' });
   });
+  it('routes the switch to class B (8B) to its machine: outdated without openrigPersonClass, uncertain when the machine drops after, answers tagged', () => {
+    const { client, server, got } = setup();
+    const done = () => got.filter(m => m.type === 'openrig.personClassSet');
+    client.send({ type: 'openrig.personClass', requestId: 'p1', machineId: 'server', person: 'ledge', deliveryClass: 'B' });
+    expect(server.sent).toEqual([]);
+    expect(done().at(-1)).toEqual({ type: 'openrig.personClassSet', requestId: 'p1', machineId: 'server', ok: false, error: 'outdated' });
+    const newer = { type: 'snapshot', sessions: [], daemon: { version: '0.87.0', install: 'npm', systemd: true, openrig: true, openrigRig: true, openrigBoard: true, openrigNews: true, openrigPersonClass: true } } as ServerMessage;
+    server.emit({ ...newer, sshAlias: remote.ssh } as ServerMessage); server.sent.length = 0;
+    client.send({ type: 'openrig.personClass', requestId: 'p2', machineId: 'server', person: 'ledge', deliveryClass: 'B' });
+    expect(server.sent).toEqual([{ type: 'openrig.personClass', requestId: 'p2', person: 'ledge', deliveryClass: 'B' }]);
+    server.emit({ type: 'openrig.personClassSet', requestId: 'p2', ok: false, error: 'refused', message: 'registry is read-only' });
+    expect(done().at(-1)).toEqual({ type: 'openrig.personClassSet', requestId: 'p2', machineId: 'server', ok: false, error: 'refused', message: 'registry is read-only' });
+    client.send({ type: 'openrig.personClass', requestId: 'p3', machineId: 'server', person: 'ledge', deliveryClass: 'B' });
+    server.set('unreachable');
+    expect(done().at(-1)).toEqual({ type: 'openrig.personClassSet', requestId: 'p3', machineId: 'server', ok: false, error: 'uncertain' });
+    client.send({ type: 'openrig.personClass', requestId: 'p4', machineId: 'server', person: 'ledge', deliveryClass: 'B' });
+    expect(done().at(-1)).toEqual({ type: 'openrig.personClassSet', requestId: 'p4', machineId: 'server', ok: false, error: 'offline' });
+  });
   it('a write already sent whose machine drops is uncertain, never offline; a read stays offline; a write refused before sending is offline', () => {
     const { client, server, got } = setup();
     client.send({ type: 'openrig.goal.send', requestId: 'w1', machineId: 'server', goalId: 'abcdef12-0000', text: 'x' });

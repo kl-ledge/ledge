@@ -765,7 +765,9 @@ export function parseBoardCards(raw: unknown): BoardCard[] {
 /** Whether OpenRig will take the person's requests through Ledge. */
 export const GateStatusSchema = z.object({
   state: z.enum(['ready', 'not_set_up', 'needs_restart', 'openrig_too_old', 'unreachable']).catch('unreachable'),
-  isDefault: z.boolean(), appAnswers: z.boolean(), lastEventAt: z.string().optional(), message: z.string().optional()
+  isDefault: z.boolean(), appAnswers: z.boolean(), lastEventAt: z.string().optional(), message: z.string().optional(),
+  /** 8B: the gate's person (`ledge`) as `rig gateway human show` reads it; `default`: OpenRig's default person. Absent when unknown. */
+  person: z.object({ id: z.string(), deliveryClass: z.enum(['A', 'B', 'C', 'D']), default: z.boolean() }).optional().catch(undefined)
 });
 export type GateStatus = z.infer<typeof GateStatusSchema>;
 
@@ -945,6 +947,17 @@ export const OpenRigGateSetupDoneSchema = z.object({
   type: z.literal('openrig.gate.setupDone'), requestId: z.string(), machineId: z.string().optional(), ok: z.boolean(),
   failed: z.enum(['env', 'binding', 'default', 'credential', 'restart']).optional().catch(undefined), error: z.string().optional()
 });
+/** 8B: moves the machine's default person to delivery class B (« Recevoir tout de suite »), the only target the person validated.
+ *  `person` must be the gate's person and OpenRig's default; anything else is refused. The board is pushed again after. */
+export const OpenRigPersonClassSchema = z.object({
+  type: z.literal('openrig.personClass'), requestId: ReqIdSchema, machineId: z.string().optional(), person: z.string().min(1).max(100),
+  deliveryClass: z.enum(['A', 'B', 'C', 'D'])
+});
+/** `error`: `invalid` (a target other than B), `not_default_person`, `not_installed`, `unreachable`, or `refused` (`message`: what `rig` said). */
+export const OpenRigPersonClassSetSchema = z.object({
+  type: z.literal('openrig.personClassSet'), requestId: z.string(), machineId: z.string().optional(), ok: z.boolean(),
+  error: z.string().optional(), message: z.string().optional()
+});
 export type OpenRigBoard = z.infer<typeof OpenRigBoardSchema>;
 export type OpenRigBoardChanged = z.infer<typeof OpenRigBoardChangedSchema>;
 export type OpenRigCard = z.infer<typeof OpenRigCardSchema>;
@@ -967,3 +980,5 @@ export type OpenRigAttach = z.infer<typeof OpenRigAttachSchema>;
 export type OpenRigAttached = z.infer<typeof OpenRigAttachedSchema>;
 export type OpenRigGateSetup = z.infer<typeof OpenRigGateSetupSchema>;
 export type OpenRigGateSetupDone = z.infer<typeof OpenRigGateSetupDoneSchema>;
+export type OpenRigPersonClass = z.infer<typeof OpenRigPersonClassSchema>;
+export type OpenRigPersonClassSet = z.infer<typeof OpenRigPersonClassSetSchema>;
