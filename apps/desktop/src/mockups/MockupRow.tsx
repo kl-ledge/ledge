@@ -33,7 +33,7 @@ export function MockupRow({ mockup: m, selected, onOpen, onBrowser, onCopy }: Mo
       <span className="mk-txt">
         <span className="mk-nm">{m.name}</span>
         <span className="mk-mt">{parts.map((p, i) => (
-          <span key={i}>{i > 0 && ' · '}<span className={p.tone ? `mk-${p.tone}` : undefined}>{p.text}</span></span>
+          <span key={i}>{i > 0 && ' · '}<span className={p.tone ? `mk-${p.tone}` : undefined} title={p.title}>{p.text}{p.dim && <> <span className="mk-dim">{p.dim}</span></>}</span></span>
         ))}</span>
       </span>
       {(browser || onCopy) && (

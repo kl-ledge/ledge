@@ -39,6 +39,10 @@ describe('the row’s second line', () => {
     expect(text(DC)).toBe('hier, 17:40 · du projet · ne s’ouvre pas seule');
     expect(metaParts(DC, fr, 'fr', NOW).at(-1)?.tone).toBe('warn');
     expect(text({ ...HTML, source: 'evidence', seat: 'design-ux', shots: undefined, at: undefined })).toBe('preuve de design-ux');
+    // A seat as the board names it (design-ux 19:56Z): its short name, its rig greyed, the full address in the tooltip.
+    const ev = metaParts({ ...HTML, source: 'evidence', seat: 'dev@ledge-dev', shots: undefined, at: undefined }, fr, 'fr', NOW)[0];
+    expect(ev).toEqual({ text: 'preuve de dev', dim: 'ledge-dev', title: 'dev@ledge-dev' });
+    expect(metaParts({ ...HTML, source: 'evidence', seat: 'dev@ledge-dev', shots: undefined, at: undefined }, en, 'en', NOW)[0]?.text).toBe('evidence from dev');
     expect(text(GONE)).toBe('Introuvable · déplacée ou supprimée');
     expect(metaParts(GONE, fr, 'fr', NOW)[0]?.tone).toBe('bad');
   });
@@ -91,6 +95,12 @@ describe('MockupRow', () => {
     expect(onOpen).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Navigateur' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Copier le chemin' }).parentElement?.className).toContain('always');
+  });
+  it('names an evidence’s seat as the board does: « preuve de dev », « ledge-dev » greyed, the full address in its tooltip', () => {
+    const { el } = row({ ...HTML, source: 'evidence', seat: 'dev@ledge-dev', at: undefined, shots: undefined });
+    expect(el.querySelector('.mk-mt')).toHaveTextContent(/^preuve de dev ledge-dev$/);
+    expect(el.querySelector('.mk-dim')).toHaveTextContent('ledge-dev');
+    expect(screen.getByTitle('dev@ledge-dev')).toHaveTextContent('preuve de dev ledge-dev');
   });
   it('shows no gesture it was not given (a mission card may pass neither)', () => {
     render(<LangProvider lang="en"><MockupRow mockup={HTML} onOpen={() => {}} /></LangProvider>);

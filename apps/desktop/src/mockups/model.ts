@@ -46,12 +46,23 @@ export function whenText(iso: string | undefined, c: When, lang: 'fr' | 'en', no
 
 /** The row's second line: « {date} · {origine} », then « · {n} captures », then « · ne s'ouvre pas seule » for a canvas. A missing
  *  file says only « Introuvable · déplacée ou supprimée » (card 6). */
-export function metaParts(m: Mockup, c: Messages['mockups'], lang: 'fr' | 'en', now = Date.now()): { text: string; tone?: 'warn' | 'bad' }[] {
+export interface MetaPart { text: string; tone?: 'warn' | 'bad'; /** Said after the text, greyed: a seat's rig (« preuve de dev ledge-dev »). */ dim?: string; /** The part's tooltip: a seat's full address. */ title?: string }
+
+/** A seat as the board names it (design-ux 19:56Z): its short name, then its rig, greyed; `dev@ledge-dev` → dev, ledge-dev. */
+export function seatParts(seat: string): { name: string; rig: string | null } {
+  const at = seat.indexOf('@');
+  return at > 0 ? { name: seat.slice(0, at), rig: seat.slice(at + 1) || null } : { name: seat, rig: null };
+}
+
+export function metaParts(m: Mockup, c: Messages['mockups'], lang: 'fr' | 'en', now = Date.now()): MetaPart[] {
   if (m.missing) return [{ text: c.missing, tone: 'bad' }, { text: c.missingWhy }];
-  const parts: { text: string; tone?: 'warn' | 'bad' }[] = [];
+  const parts: MetaPart[] = [];
   const when = whenText(m.at, c.when, lang, now);
   if (when) parts.push({ text: when });
-  parts.push({ text: m.source === 'session' ? c.source.session : m.source === 'evidence' ? c.source.evidence(m.seat ?? '?') : c.source.project });
+  if (m.source === 'evidence') {
+    const seat = seatParts(m.seat ?? '?');
+    parts.push({ text: c.source.evidence(seat.name), ...(seat.rig ? { dim: seat.rig, title: m.seat } : {}) });
+  } else parts.push({ text: m.source === 'session' ? c.source.session : c.source.project });
   if (m.shots?.length) parts.push({ text: c.shots(m.shots.length) });
   if (m.kind === 'canvas') parts.push({ text: c.notAlone, tone: 'warn' });
   return parts;

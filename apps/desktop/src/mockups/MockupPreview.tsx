@@ -149,7 +149,7 @@ export function MockupPreview({ tab, client }: MockupPreviewProps): JSX.Element 
           <button type="button" aria-label={c.nextMockup} title={c.nextMockup} disabled={list.length < 2} onClick={() => step(1)}>›</button>
         </span>
         <span className="mk-nm" title={m.path}>{m.name}</span>
-        {parts.length > 0 && <span className="mk-mt">{parts.map(p => p.text).join(' · ')}</span>}
+        {parts.length > 0 && <span className="mk-mt">{parts.map(p => (p.dim ? `${p.text} ${p.dim}` : p.text)).join(' · ')}</span>}
         <span className="mk-fill" />
         {shots.length > 0 && !canvas && (
           <span className="mk-seg" role="group">
