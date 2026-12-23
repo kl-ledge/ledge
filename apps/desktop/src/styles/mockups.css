@@ -36,6 +36,9 @@
 .mk-pv-bar .mk-nm { font-weight: 600; flex: 0 1 auto; }
 .mk-pv-bar .mk-mt { flex: 0 1 auto; min-width: 0; }
 .mk-pv-bar .mk-fill { flex: 1; }
+/* In a narrow group the name and its line shorten, never the controls (« Screenshots · n » was cut to « S »). */
+.mk-pv-bar .mk-nm, .mk-pv-bar .mk-mt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-pv-bar > button, .mk-pv-bar .mk-seg, .mk-nav { flex-shrink: 0; }
 .mk-pv-bar button { font: inherit; padding: 3px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); white-space: nowrap; cursor: pointer; }
 .mk-pv-bar button:hover { background: var(--muted); }
 .mk-pv-bar button.p { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
