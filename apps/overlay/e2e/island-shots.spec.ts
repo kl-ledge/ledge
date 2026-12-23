@@ -10,7 +10,7 @@ import { fakeDaemon, session } from './daemon';
  * ring held at 4 s left, as the mockup's still frames. The shots go to LEDGE_SHOTS (Playwright empties e2e/.results).
  */
 const DIR = process.env.LEDGE_SHOTS ?? join(import.meta.dirname, '.results', 'shots');
-const DAEMON = { version: '0.64.0', install: 'npm', systemd: false, routines: true, routineGroups: true } as DaemonInfo;
+const DAEMON = { version: '0.64.0', install: 'npm', systemd: false, routines: true, routineGroups: true, openrigNews: true } as DaemonInfo;
 const T0 = new Date('2026-11-27T09:00:00.000Z');
 const at = '2026-11-27T08:12:00.000Z';
 const PREFS: IslandPrefs = { visible: true, screen: 'primary', position: 'center', discreet: true, islandScale: 1, panelScale: 1, shows: { quick: true, finished: true, say: true, helpers: true }, shortcut: 'Ctrl Alt L' };
@@ -85,6 +85,9 @@ const SHOTS: Shot[] = [
   { name: 'ledge-routine-group', sessions: [], go: async d => { d.notices([decision('t2', 'Iris', '2026-11-27T01:58:00.000Z')]); } },
   { name: 'ledge-routine-edit', sessions: [], go: async d => { d.notices([decision('t3', 'Iris', '2026-11-27T02:40:00.000Z')]); } },
   { name: 'ledge-routine-failed', sessions: [], go: async d => { d.notices([decision('t4', 'Ledge', '2026-11-27T17:00:00.000Z')]); } },
+  // Suivi des demandes 3A (docs/mockups/ledge-suivi-demandes.html, card 3): a request delivered, said once.
+  { name: 'ledge-result', sessions: [], go: async (d, l) => { d.emit({ type: 'operator.state', notices: [], results: [{ id: 'result:qitem-ledge-req-7', card: 'qitem-ledge-req-7', by: 'dev-front@ledge-dev', at,
+    title: l === 'fr' ? 'Mettre à jour la page d’aide des routines' : 'Update the routines help page', text: l === 'fr' ? 'Page d’aide à jour, captures refaites.' : 'Help page updated, screenshots redone.' }] }); } },
   { name: 'ledge-offline', sessions: [], go: async d => { d.drop(); } }
 ];
 
