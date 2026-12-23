@@ -2248,6 +2248,21 @@ describe('Missions › the mission card’s mockups (ouvrir les maquettes, card 
     expect(within(page).getAllByRole('heading').map(h => h.textContent)).toEqual(['Branche', 'Preuve']);
     expect(page.querySelectorAll('.orb-out')).toHaveLength(4);
   });
+  it('a card of another machine: its mockups say « sur {machine} » and open nothing (design-ux, 20:02Z)', async () => {
+    const f = fake(), openMockup = vi.fn();
+    render(<LangProvider lang="fr"><OpenRigView projects={null} notify={() => {}} client={f.client} machines={[machine({ id: 'pc', label: 'PC du bureau', daemon: caps })]} machine="pc" section="missions"
+      sessions={[]} asks={[]} output={[]} dispatch={vi.fn()} onTab={vi.fn()} onLaunch={vi.fn()} answer={vi.fn() as never} openMockup={openMockup as never} /></LangProvider>);
+    f.emit({ type: 'openrig.boardChanged', requestId: f.last('openrig.board')!.requestId, machineId: 'pc', openrig: 'ok', gate: { state: 'ready', isDefault: true, appAnswers: true, lastEventAt: new Date().toISOString() },
+      coordinator: { seat: 'coord-agent@ledge', state: 'ready', activity: 'running', handling: 0 }, missions: [], cards: [C] } as ServerMessage);
+    await userEvent.click(hitOf('Exporter l’historique'));
+    const { url: _u, ...far } = HTML;
+    f.emit({ type: 'openrig.cardDetail', requestId: f.last('openrig.card')!.requestId, machineId: 'pc', id: 'mk', thread: [], history: [], proofs: [], mockups: [far] } as ServerMessage);
+    await userEvent.click(within(panel()).getByRole('tab', { name: 'Livrables' }));
+    const mk = within(panel()).getByRole('region', { name: 'Maquettes' });
+    expect(mk).toHaveTextContent('sur PC du bureau');
+    for (const b of within(mk).queryAllByRole('button', { name: /ledge-export-historique\.html/ })) await userEvent.click(b);
+    expect(openMockup).not.toHaveBeenCalled();
+  });
   it('a card with no mockups has no « ▣ »', () => {
     const f = fake();
     render(<LangProvider lang="fr"><OpenRigView projects={null} notify={() => {}} client={f.client} machines={[machine({ daemon: caps })]} machine="local" section="missions"

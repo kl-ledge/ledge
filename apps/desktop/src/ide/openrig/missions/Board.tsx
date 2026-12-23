@@ -290,7 +290,7 @@ export function Board({ client, machine, label, board, asks, answer, sessions, s
       </div>
       </div>
       {shown && <Drawer key={panel.current?.key} client={client} machine={machine} card={shown} asks={asks} answer={answer} perTask={canAttach} news={news}
-        sessionOf={seat => sessionOfSeat(sessions, seat, machine)} openSeat={openSeat} seats={runningSeats(state)} show={showTab} openMockup={mockups && ((m, list) => mockups(shown.id, m, list))} onClose={closeCard} />}
+        sessionOf={seat => sessionOfSeat(sessions, seat, machine)} openSeat={openSeat} seats={runningSeats(state)} show={showTab} machineLabel={label} openMockup={mockups && ((m, list) => mockups(shown.id, m, list))} onClose={closeCard} />}
       {asking && <NewRequest client={client} machine={machine} machineLabel={label} coordinator={coordinator?.seat ?? null} missions={missions} seats={runningSeats(state)} onClose={() => setAsking(false)} />}
     </div>
   );

@@ -25,7 +25,7 @@ export type Tab = (typeof TABS)[number];
  * write bar stays below. Opening it asks the card's detail (`openrig.card`), and a push that changes the card asks it again. Keyed by the
  * card: another card starts afresh, a push on the same one keeps the tab, the opened tasks and what was being typed.
  */
-export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, show, openMockup, onClose }: {
+export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, show, openMockup, machineLabel, onClose }: {
   client: DaemonClient; machine: string; card: BoardCard; asks: readonly HumanAsk[];
   answer(qitemId: string, a: HumanAnswer): Promise<OpenRigAnswered>;
   /** The daemon acts on one task and speaks to a chosen agent (`daemon.openrigTasks`); an older one only on the card, to its holder. */ perTask: boolean;
@@ -35,6 +35,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
   /** The machine's running seats. */ seats: readonly string[];
   /** A tab to show, asked from the board (« ▣ n » opens Livrables); `n` changes with each ask, the panel staying the same. */ show?: { tab: Tab; n: number } | undefined;
   /** Opens a mockup of Livrables in its preview tab (`daemon.mockups`); without it, Livrables lists none. */ openMockup?: ((m: Mockup, list: readonly Mockup[]) => void) | undefined;
+  /** The machine's name, for a remote card's mockups. */ machineLabel?: string | undefined;
   onClose(): void;
 }): JSX.Element {
   const { t } = useI18n();
@@ -121,7 +122,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
           live={live} forms={perTask ? forms : undefined} seats={seats} />
       </>
     ),
-    deliverables: detail && (detail.proofs.length > 0 || (openMockup && detail.mockups?.length) ? <Deliverables detail={detail} openMockup={openMockup} /> : whole && <p>{m.noOuts}</p>),
+    deliverables: detail && (detail.proofs.length > 0 || (openMockup && detail.mockups?.length) ? <Deliverables detail={detail} openMockup={openMockup} remote={machine !== 'local' ? machineLabel ?? machine : undefined} /> : whole && <p>{m.noOuts}</p>),
     // A daemon older than the tasks does not say what was asked: that is not « no request ».
     request: detail && (detail.request ? <Request request={detail.request} /> : whole && <><h4>{m.firstRequest}</h4><p>{!detail.tasks ? errorText('outdated') : card.loose ? m.noRequestLoose : m.noRequest}</p></>)
   };
@@ -247,7 +248,8 @@ function Result({ report }: { report: CardReport }): JSX.Element {
 }
 
 /** « Livrables »: the requests, the checks, the branches and the other proofs, each with its state in words when it has one. */
-function Deliverables({ detail, openMockup }: { detail: CardDetail; openMockup?: ((m: Mockup, list: readonly Mockup[]) => void) | undefined }): JSX.Element {
+function Deliverables({ detail, openMockup, remote }: { detail: CardDetail; openMockup?: ((m: Mockup, list: readonly Mockup[]) => void) | undefined;
+  /** The card's machine, when it is not this one: its mockups have no URL here, and the row says « · sur {machine} » (design-ux, 20:02Z). */ remote?: string | undefined }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
   const groups = { pr: ['pr'], checks: ['ci', 'review'], branch: ['branch'], evidence: ['evidence'] } as const;
@@ -269,7 +271,7 @@ function Deliverables({ detail, openMockup }: { detail: CardDetail; openMockup?:
         <section aria-label={m.mockupsTitle}>
           <h4>{m.mockupsTitle}</h4>
           {mockups.map(x => (
-            <MockupRow key={x.ref ?? x.path} mockup={x} selected={picked === x.path} onOpen={() => { setPicked(x.path); openMockup(x, mockups); }}
+            <MockupRow key={x.ref ?? x.path} mockup={x} machine={remote} selected={picked === x.path} onOpen={() => { setPicked(x.path); openMockup(x, mockups); }}
               onBrowser={() => { void act.browser(x); }} onCopy={() => { void act.copy(x); }} />
           ))}
         </section>
