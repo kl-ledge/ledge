@@ -793,6 +793,28 @@ describe('multi-machine connections', () => {
     client.send({ type: 'openrig.missions', requestId: 'k4', machineId: 'server' });
     expect(missions().at(-1)).toEqual({ type: 'openrig.missionsChanged', requestId: 'k4', machineId: 'server', ...none, error: 'offline' });
   });
+  it('routes the news « Vu » and the result seen (suivi des demandes) to their machine: outdated without openrigNews, offline when gone, answers tagged', () => {
+    const { client, server, got } = setup();
+    const done = () => got.filter(m => m.type === 'openrig.newsSeenDone' || m.type === 'openrig.resultSeenDone');
+    // The setup's daemon has no openrigNews: answered here, nothing sent.
+    client.send({ type: 'openrig.newsSeen', requestId: 'v1', machineId: 'server', card: 'c1', ids: ['n1'] });
+    expect(server.sent).toEqual([]);
+    expect(done().at(-1)).toEqual({ type: 'openrig.newsSeenDone', requestId: 'v1', machineId: 'server', card: 'c1', ok: false, seen: [], already: [], refused: [], failed: [], error: 'outdated' });
+    const newer = { type: 'snapshot', sessions: [], daemon: { version: '0.87.0', install: 'npm', systemd: true, openrig: true, openrigRig: true, openrigBoard: true, openrigNews: true } } as ServerMessage;
+    server.emit({ ...newer, sshAlias: remote.ssh } as ServerMessage); server.sent.length = 0;
+    client.send({ type: 'openrig.newsSeen', requestId: 'v2', machineId: 'server', card: 'c1', ids: ['n1'] });
+    client.send({ type: 'openrig.resultSeen', requestId: 'v3', machineId: 'server', card: 'c1' });
+    expect(server.sent).toEqual([{ type: 'openrig.newsSeen', requestId: 'v2', card: 'c1', ids: ['n1'] }, { type: 'openrig.resultSeen', requestId: 'v3', card: 'c1' }]);
+    server.emit({ type: 'openrig.newsSeenDone', requestId: 'v2', card: 'c1', ok: true, seen: ['n1'], already: [], refused: [], failed: [] });
+    server.emit({ type: 'openrig.resultSeenDone', requestId: 'v3', ok: true });
+    expect(done().slice(-2)).toEqual([
+      { type: 'openrig.newsSeenDone', requestId: 'v2', machineId: 'server', card: 'c1', ok: true, seen: ['n1'], already: [], refused: [], failed: [] },
+      { type: 'openrig.resultSeenDone', requestId: 'v3', machineId: 'server', ok: true }
+    ]);
+    server.set('unreachable');
+    client.send({ type: 'openrig.resultSeen', requestId: 'v4', machineId: 'server', card: 'c1' });
+    expect(done().at(-1)).toEqual({ type: 'openrig.resultSeenDone', requestId: 'v4', machineId: 'server', ok: false, error: 'offline' });
+  });
   it('a write already sent whose machine drops is uncertain, never offline; a read stays offline; a write refused before sending is offline', () => {
     const { client, server, got } = setup();
     client.send({ type: 'openrig.goal.send', requestId: 'w1', machineId: 'server', goalId: 'abcdef12-0000', text: 'x' });
