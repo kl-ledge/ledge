@@ -5,8 +5,8 @@ import type { Mockup, ThreadItem } from '@ledge/protocol';
 import { boot, closeDaemons } from './helpers';
 
 /** docs/mockups/ledge-ouvrir-maquettes.html, card 9 (option A) and card 4: in the IDE, « ▣ n » after « +N −N », the list tab beside, the
- *  preview in the same group, and a 404 that a new list does not fix says « Introuvable ». Needs the daemon's and the fleet's side
- *  (feat/maquettes-back): run on the assembled branch. */
+ *  preview in the same group, and a 404 that a new list does not fix says « Introuvable ». The mock daemon answers `mockups.list`;
+ *  the fleet's generic routing of a local session's messages carries it. */
 
 beforeEach(() => { localStorage.clear(); });
 afterEach(async () => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); await closeDaemons(); });
