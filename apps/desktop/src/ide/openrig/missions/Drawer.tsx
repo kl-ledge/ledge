@@ -126,7 +126,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
         <div className="orb-crumb">{t.ide.openrigPage.sections.missions}<span>›</span>{label(card)}</div>
         <h3>{card.title}</h3>
         {card.loose ? <div className="orb-live" title={maker}>{maker ? m.looseBy(seatName(maker)) : m.attach.badge}</div>
-          : card.lead ? <div className="orb-live" title={card.lead}>{m.lead(seatName(card.lead))}</div>
+          : card.lead ? <div className="orb-live" title={card.lead}>{m.lead(seatShown(card.lead, m.coordinatorName).name)}</div>
           // No request of the person's, or an older daemon: no lead is known, so the panel says who holds the card.
           : card.holder && (
             <div className="orb-live">
