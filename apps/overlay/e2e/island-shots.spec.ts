@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { DaemonInfo, IslandPrefs, OperatorNotice, Routine, Session, Task } from '@ledge/protocol';
 import { test, expect, island, ready } from './fixtures';
 import { fakeDaemon, session } from './daemon';
+import { THEME_KEY } from '../src/shared';
 
 /**
  * Zoomed captures of every card, to hold against the mockup (docs/mockups/ledge-dynamic-island.html, its complement's states
@@ -95,7 +96,8 @@ for (const lang of ['fr', 'en'] as const) for (const theme of ['dark', 'light'] 
   test.use({ lang, deviceScaleFactor: 2 });
   for (const s of SHOTS) test(s.name, async ({ page }) => {
     if (s.viewport) await page.setViewportSize(s.viewport);
-    await page.addInitScript(t => { try { localStorage.setItem('ledge.theme', t); } catch { /* ignore */ } }, theme);
+    // The island wears Desktop's theme (src/shared.ts THEME_KEY).
+    await page.addInitScript(([key, t]) => { try { localStorage.setItem(key, t); } catch { /* ignore */ } }, [THEME_KEY, theme] as const);
     await page.clock.install({ time: T0 });
     const d = await fakeDaemon(page, s.sessions, { daemon: DAEMON, island: { ...PREFS, ...s.prefs }, tasks: TASKS, routines: [pointHebdo, briefing, veille, ...group] });
     await ready(page);
