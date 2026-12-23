@@ -314,10 +314,13 @@ export async function sessionMockups(s: { cwd: string; workdir?: string }, items
   return { items: [...mine, ...project], more: dated.length - shown.length };
 }
 
-/** A card's evidence path, as a file to look for; null when it is no mockup (a URL, a Windows path, another kind). */
-export function evidencePath(ref: string): string | null {
+/** A card's evidence path, as a file to look for; null when it is no mockup (a URL, a share, another kind).
+ *  A drive path (`C:\\…`, `C:/…`) is a file for a daemon on Windows; elsewhere it names no file this daemon can read. */
+export function evidencePath(ref: string, windows = process.platform === 'win32'): string | null {
   const p = ref.trim().replace(/[?#].*$/, '');
-  if (!p || /^[a-z][a-z0-9+.-]*:/i.test(p) || /^\\\\/.test(p) || p.includes('\0')) return null;
+  if (!p || p.includes('\0') || /^\\\\/.test(p)) return null;
+  const drive = /^[a-z]:[\\/]/i.test(p);
+  if (drive ? !windows : /^[a-z][a-z0-9+.-]*:/i.test(p)) return null;
   return mockupKind(p) ? p : null;
 }
 

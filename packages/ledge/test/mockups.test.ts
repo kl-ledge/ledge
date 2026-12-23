@@ -225,10 +225,18 @@ describe('a session’s mockups', () => {
 });
 
 describe('a card’s mockups', () => {
-  it('reads a mockup from a row’s evidence, never a URL, another kind or a Windows path', () => {
+  it('reads a mockup from a row’s evidence, never a URL, a share, another kind, nor a drive path off Windows', () => {
     expect(evidencePath('docs/mockups/x.html#s2')).toBe('docs/mockups/x.html');
     expect(evidencePath('/a/b.PNG?x=1')).toBe('/a/b.PNG');
-    for (const no of ['https://github.com/a/b/pull/1', 'file:///a/b.html', 'C:\\a\\b.html', '\\\\wsl\\a.html', 'docs/notes.md', '']) expect(evidencePath(no)).toBeNull();
+    for (const no of ['https://github.com/a/b/pull/1', 'file:///a/b.html', '\\\\wsl\\a.html', 'docs/notes.md', 'C:a.html', '']) {
+      expect(evidencePath(no, false)).toBeNull();
+      expect(evidencePath(no, true)).toBeNull();
+    }
+    // A drive path is a file only for a daemon on Windows.
+    for (const drive of ['C:\\a\\b.html', 'd:/a/b.png']) {
+      expect(evidencePath(drive, false)).toBeNull();
+      expect(evidencePath(`${drive}#s2`, true)).toBe(drive);
+    }
     expect(evidenceCount(['docs/mockups/x.html', 'docs/mockups/x.html#s3', 'https://x/y.html', undefined, null, 'a.png'])).toBe(2);
   });
 
