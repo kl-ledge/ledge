@@ -222,8 +222,10 @@ function stampOf(g: MissionCard, peek: QueueReader['peek'], asks: ReadonlyMap<st
 /** The one fact of a running or a delivered card (`BoardCard.fact`). A row handed on is not asked, as its read took no journal of it; an
  *  ended one that left the reads is read once, so the fact stays the same from one read to the next. */
 async function factOf(g: MissionCard, q: QueueReader): Promise<Pick<BoardCard, 'fact'>> {
-  const { column, kind, title, row } = g.card;
+  const { column, kind, title, row, waitsOn } = g.card;
   if (column !== 'running' && kind !== 'delivered') return {};
+  // 5B: a card « En cours » for the row it waits on says that row, as its own work.
+  if (column === 'running' && waitsOn?.kind === 'row' && waitsOn.text && waitsOn.text !== title) return { fact: waitsOn.text };
   let last: { at: string; text: string } | undefined;
   for (const id of g.ids) {
     const r = await q.row(id);
@@ -636,7 +638,14 @@ export function createBoard(deps: BoardDeps): BoardService {
       const blockedOn = str(last.blockedOn);
       const mine = [...new Set([...openAsks.filter(a => ids.has(a.id) || a.id === blockedOn), ...(permissionsOn.get(str(last.qitemId) ?? '') ?? [])])];
       // A mission's questions are answered one after the other, the oldest first (#217).
-      const { column, kind, since, waitsOn, stalledSince, partial: placePartial } = await placeOf(last, mine, !!mission, places);
+      const placed = await placeOf(last, mine, !!mission, places);
+      const { since, waitsOn, stalledSince, partial: placePartial } = placed;
+      // 5B (docs/mockups/ledge-suivi-demandes.html, card 5 b; the owner's go, 2026-12-23): the person's request waiting on another seat's
+      // row that moves (in progress there) is « En cours », held by that row's holder. Only the request's card says it: a seat's own task
+      // waiting on work that has its own card stays a wait, and a task's or the map's place stays its row's own.
+      const moving = str(root.sourceSession) === PERSON && placed.kind === 'blocked' && waitsOn?.kind === 'row' && waitsOn.state === 'in-progress' && !!waitsOn.holder && !isPerson(waitsOn.holder);
+      const column = moving ? 'running' : placed.column, kind = moving ? 'working' : placed.kind;
+      const holderSeat = moving ? waitsOn.holder! : dest;
       const cardPartial = !whole || followPartial || placePartial, denied = places.denied.get(idOf(last));
       for (const x of mine) {
         attached.add(x.id);
@@ -647,7 +656,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       const card: BoardCard = {
         id, column, kind, since, title: titleOf(root), asks: mine.map(a => a.id), updates: 0,
         ...(mission ? { mission } : {}), ...(waitsOn ? { waitsOn } : {}),
-        ...(isPerson(dest) ? {} : { holder: holderOf(dest, seats.get(dest)) }),
+        ...(isPerson(holderSeat) ? {} : { holder: holderOf(holderSeat, seats.get(holderSeat)) }),
         ...(stalledSince ? { stalledSince } : {}), ...(cardPartial ? { partial: true } : {}),
         ...(loose ? { loose: true as const } : {}), ...(denied ? { denied } : {})
       };
