@@ -353,6 +353,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .mr .mt .warn { color: var(--warning); }
   .mr .mt .bad { color: var(--danger-text); }
   .mr .acts { display: flex; gap: 4px; }
+  .mr .acts:not(:empty) { grid-column: 2 / -1; margin-top: 2px; }
   .mr .acts span { font-size: 11px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--at-line2); background: var(--at-pane); white-space: nowrap; }
   .pv-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--at-line); background: var(--at-side); font-size: 12px; }
   .pv-bar .nm { font-weight: 600; }
@@ -360,7 +361,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .pv-bar .fill { flex: 1; }
   .pv-bar .bt { padding: 3px 9px; border-radius: 7px; border: 1px solid var(--at-line2); background: var(--at-pane); white-space: nowrap; }
   .pv-bar .bt.p { background: var(--at-coral); color: var(--at-coral-ink); border-color: transparent; }
-  .pv-bar .nav { color: var(--at-ink2); letter-spacing: 2px; }
+  .pv-bar .nav { color: var(--at-ink2); letter-spacing: 2px; white-space: nowrap; }
+  .pv-bar .nm, .pv-bar .mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .pv-view { flex: 1; overflow: hidden; background: var(--at-well); padding: 12px; display: grid; place-items: start center; max-height: 330px; }
   .pv-view img { width: 100%; max-width: 760px; border-radius: 6px; box-shadow: 0 2px 12px #0005; }
   .pv-empty { margin: 30px auto; max-width: 470px; padding: 16px 18px; border-radius: 10px; border: 1px dashed var(--at-line2); background: var(--at-pane); line-height: 1.55; }
@@ -414,7 +416,7 @@ const mkList = (o = {}) => `
   ${mrow(M.html, { hov: o.hov })}${mrow(M.png)}
   <div class="rp-h">${tr('Citées dans sa mission', 'Cited in its mission')}</div>
   ${o.gone ? mrow(M.cited, { gone: true, meta: `<span class="bad">${tr('Introuvable', 'Not found')}</span> · ${tr('déplacée ou supprimée', 'moved or deleted')}`, acts: `<span>${tr('Copier le chemin', 'Copy path')}</span>` }) : mrow(M.dc, { meta: `${M.dc.when} · ${M.dc.src} · <span class="warn">${tr('ne s’ouvre pas seule', 'does not open alone')}</span>` })}`;
-const pvBar = (m, extra = '') => `<div class="pv-bar"><span class="nav">‹ ›</span><span class="nm">${m.nm}</span><span class="mt">${m.when} · ${m.src}</span><span class="fill"></span>${extra}<span class="bt">${tr('Copier le chemin', 'Copy path')}</span><span class="bt p">${tr('Ouvrir dans le navigateur', 'Open in the browser')}</span></div>`;
+const pvBar = (m, extra = '', noBrowser = false) => `<div class="pv-bar"><span class="nav">‹ ›</span><span class="nm">${m.nm}</span><span class="mt">${m.when} · ${m.src}</span><span class="fill"></span>${extra}<span class="bt">${tr('Copier le chemin', 'Copy path')}</span>${noBrowser ? '' : `<span class="bt p">${tr('Ouvrir dans le navigateur', 'Open in the browser')}</span>`}</div>`;
 
 const sections = [];
 
@@ -531,7 +533,7 @@ sections.push(`<article class="card" id="s5">
   <div class="shot two">
     <div class="col-box">${optH('A', true, tr('Listée, marquée « ne s’ouvre pas seule », et ses captures proposées', 'Listed, marked “does not open alone”, its screenshots offered'))}
       <p class="opt-p">${tr('L’aperçu dit pourquoi, au lieu d’une page blanche, et propose les PNG du même dossier qui partagent son nom.', 'The preview says why, instead of a blank page, and offers the PNGs from the same folder that share its name.')}</p>
-      <div class="frame" style="padding:0"><div class="ses"><div class="ses-body full"><div style="display:flex;flex-direction:column">${pvBar(M.dc)}<div class="pv-view" style="place-items:center">${dcEmpty(true)}</div></div></div></div></div>
+      <div class="frame" style="padding:0"><div class="ses"><div class="ses-body full"><div style="display:flex;flex-direction:column">${pvBar(M.dc, '', true)}<div class="pv-view" style="place-items:center">${dcEmpty(true)}</div></div></div></div></div>
     </div>
     <div class="col-box">${optH('B', false, tr('Pas listée', 'Not listed'))}
       <p class="opt-p">${tr('Ledge ne montre que ce qu’il sait afficher ; la toile reste un chemin dans la ligne.', 'Ledge shows only what it can display; the canvas stays a path in the row.')}</p>
