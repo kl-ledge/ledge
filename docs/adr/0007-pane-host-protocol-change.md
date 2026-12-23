@@ -36,7 +36,8 @@ still run.
 
 - After an update that changes the protocol, the agents started before stay visible and usable, new ones start in the
   new host, and the user sees nothing of it.
-- An older daemon (Desktop downgraded) knows only the old name and starts its own protocol-2 host there, as today.
+- An older daemon (Desktop downgraded) knows only the old name and starts its own protocol-2 host there, as today; it
+  does not see the agents started in the protocol-3 host until they end.
 - Size: about a day to a day and a half with tests (router, versioned name, the client's protocol as a parameter; tests
   on Linux with `LEDGE_PANES=panehost` and faked panes, plus the Windows `panes` and `runtime` jobs, which can carry a
   protocol-2 host over to a protocol-3 daemon).
