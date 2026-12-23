@@ -1724,6 +1724,11 @@ export const en: Messages = {
     openrigPage: {
       sections: { missions: 'Missions', topology: 'Topology', specs: 'Specs', infrastructure: 'Infrastructure' } as Record<'missions' | 'topology' | 'specs' | 'infrastructure', string>,
       settings: 'OpenRig settings',
+      person: {
+        title: 'Your person', who: 'Person', isDefault: 'default', delivery: 'News delivery',
+        classC: 'Digest every 4 h (C)', classD: 'Daily digest (D)', toB: 'Get it at once (B)',
+        hint: 'In class C or D, OpenRig keeps news and decisions for the digest: they do not reach Ledge between two digests.'
+      },
       nav: 'OpenRig sections', rail: (machine: string) => `OpenRig on ${machine}`,
       unknownMachine: 'Unknown machine: it is no longer one of your machines.',
       running: 'running', stopped: 'stopped', since: (version: string, time: string) => `${version} · since ${time}`,
