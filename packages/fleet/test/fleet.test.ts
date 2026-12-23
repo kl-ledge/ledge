@@ -500,6 +500,16 @@ describe('multi-machine connections', () => {
     client.fleet!.configure([LOCAL_MACHINE]);
     expect([...client.fleet!.operator().keys()]).toEqual(['local']);
   });
+  it('fleet keeps operator results per machine (3A), none from a daemon that sends none, and drops a machine that goes', () => {
+    const { client, local, server } = setup();
+    const result = { id: 'result:qitem-ledge-req-1', card: 'qitem-ledge-req-1', title: 'Page d’aide', by: 'dev-front@ledge-dev', at: '2026-12-23T10:00:00.000Z' };
+    expect(client.fleet!.operatorResults().size).toBe(0);
+    local.emit({ type: 'operator.state', notices: [], results: [result] }); server.emit({ type: 'operator.state', notices: [] });
+    expect(client.fleet!.operatorResults().get('local')).toEqual([result]);
+    expect(client.fleet!.operatorResults().get('server')).toEqual([]);
+    client.fleet!.configure([LOCAL_MACHINE]);
+    expect([...client.fleet!.operatorResults().keys()]).toEqual(['local']);
+  });
   it('keeps each machine\'s usage; the threshold goes to every machine, « Compris » to those that hold the alert', () => {
     const { client, local, server } = setup();
     const alert = { id: 'claude|a1b2c3d4e5f6|five_hour|-|threshold|-', harness: 'claude' as const, account: 'a1b2c3d4e5f6', window: { kind: 'five_hour' as const, pct: 84, resetsAt: null }, level: 'threshold' as const, at: '2026-11-05T14:00:00.000Z' };
