@@ -467,6 +467,8 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 .settings-head.aside{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .settings-head.aside h1{margin:0}
 /* Aligned on the first control, as the mockup does, not in the middle of them. */
+/* Its cards apart, as the other Settings pages' cards in .settings-content (8B added a second one). */
+.set-openrig{display:flex;flex-direction:column;gap:18px}
 .set-openrig .set-row{align-items:flex-start}
 .set-openrig .set-row .set-copy{flex:0 0 230px}
 .set-openrig .set-row .set-control{flex:1 1 260px;max-width:none;justify-content:flex-start}
