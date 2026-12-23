@@ -2390,7 +2390,8 @@ export const fr = {
           news: 'Nouvelles', newsSince: 'depuis ta dernière visite', result: 'Résultat',
           late: (who: string, age: string) => `${who} n’a pas pris ta demande depuis ${age}.`,
           lateHead: (who: string, age: string) => `${who} n’a pas pris ta demande depuis ${age}`,
-          usually: 'Il la prend d’habitude en moins d’une minute.'
+          usually: 'Il la prend d’habitude en moins d’une minute.', colon: ' : ',
+          seen: (n: number) => `Tu as vu ${n} ${n > 1 ? 'nouvelles' : 'nouvelle'}.`
         },
         proofStates: { open: 'Ouverte, pas encore fusionnée', merged: 'Fusionnée', closed: 'Fermée sans fusion', passed: 'Passée', failed: 'Échouée', unverified: 'non vérifié' } as Record<'open' | 'merged' | 'closed' | 'passed' | 'failed' | 'unverified', string>,
         pr: (label: string) => `PR ${label}`, checks: { ci: 'CI', review: 'Revue' } as Record<'ci' | 'review', string>,

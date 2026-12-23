@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import { useCardDetail, type CardDetail } from '@ledge/fleet/openrigBoard';
-import type { BoardCard, CardReport, HumanAnswer, HumanAsk, OpenRigAnswered, Session } from '@ledge/protocol';
+import { CARD_REPORTS_MAX, type BoardCard, type CardReport, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { useI18n } from '../../../i18n/lang';
 import { actOf, useAge, useClock, useFact, useKindLabel } from './Card';
@@ -22,10 +22,11 @@ type Tab = (typeof TABS)[number];
  * write bar stays below. Opening it asks the card's detail (`openrig.card`), and a push that changes the card asks it again. Keyed by the
  * card: another card starts afresh, a push on the same one keeps the tab, the opened tasks and what was being typed.
  */
-export function Drawer({ client, machine, card, asks, answer, perTask, sessionOf, openSeat, seats, onClose }: {
+export function Drawer({ client, machine, card, asks, answer, perTask, news = false, sessionOf, openSeat, seats, onClose }: {
   client: DaemonClient; machine: string; card: BoardCard; asks: readonly HumanAsk[];
   answer(qitemId: string, a: HumanAnswer): Promise<OpenRigAnswered>;
   /** The daemon acts on one task and speaks to a chosen agent (`daemon.openrigTasks`); an older one only on the card, to its holder. */ perTask: boolean;
+  /** The daemon sees news in OpenRig (`daemon.openrigNews`): opening the panel sends « Vu » for the news it shows. */ news?: boolean;
   sessionOf(seat: string): Session | undefined;
   /** Opens a seat's session, when Ledge follows it. */ openSeat(seat: string): (() => void) | undefined;
   /** The machine's running seats. */ seats: readonly string[]; onClose(): void;
@@ -50,6 +51,28 @@ export function Drawer({ client, machine, card, asks, answer, perTask, sessionOf
     return () => document.removeEventListener('visibilitychange', shown);
   }, []);
   const { loading, detail } = useCardDetail(client, machine, card.id, rev);
+  // 1A: what was unseen is told by the first answer of this opening; a later read (after « Vu », or a push) moves the daemon's mark and
+  // would say everything seen.
+  const [unseen, setUnseen] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => { if (detail && !detail.error && unseen === null) setUnseen(new Set((detail.reports ?? []).filter(r => r.unseen).map(r => r.id))); }, [detail, unseen]);
+  // 2A: once this opening's detail came, the news it shows and nobody saw yet are seen in OpenRig; when some were, the detail is read again
+  // for its « Tu as vu » line.
+  const seenSent = useRef(false);
+  useEffect(() => {
+    if (!news || seenSent.current || !detail || detail.error) return;
+    seenSent.current = true;
+    const done = new Set((detail.seen ?? []).flatMap(x => x.ids));
+    const ids = (detail.reports ?? []).map(r => r.id).filter(id => !done.has(id)).slice(0, CARD_REPORTS_MAX);
+    if (!ids.length) return;
+    const requestId = `news-seen-${card.id}-${Date.now().toString(36)}`;
+    const off = client.onMessage(m => {
+      if (m.type !== 'openrig.newsSeenDone' || m.requestId !== requestId) return;
+      off();
+      if (m.seen.length > 0) reread();
+    });
+    client.send({ type: 'openrig.newsSeen', requestId, machineId: machine, card: card.id, ids });
+    return undefined;
+  }, [news, detail]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<Tab>('activity');
   const [allTasks, setAllTasks] = useState(false);
   const [openTasks, setOpenTasks] = useState<ReadonlySet<string>>(new Set());
@@ -84,7 +107,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, sessionOf
   const pages: Record<Tab, ReactNode> = {
     activity: detail && (
       <>
-        {!!detail.reports?.length && <News reports={detail.reports} unseen={() => false} />}
+        {!!detail.reports?.length && <News reports={detail.reports} unseen={r => (unseen ? unseen.has(r.id) : !!r.unseen)} />}
         <Now tasks={detail.tasks ?? []} />
         <History detail={detail} root={card.loose || card.id.startsWith('mission:') ? undefined : card.title} empty={whole ? m.noHistory : null} />
         <Tasks tasks={detail.tasks ?? []} all={allTasks} onAll={() => setAllTasks(x => !x)} opened={openTasks} onToggle={toggleTask}
@@ -150,6 +173,7 @@ function History({ detail, root, empty }: { detail: CardDetail; /** The first ro
   const name = (seat: string) => (seat === PERSON ? m.you : seatName(seat));
   const line = (e: CardEvent): string => {
     if (e.kind === 'moved') return w.moved(e.title, name(e.from), name(e.to), e.reason);
+    if (e.kind === 'seen') return m.follow.seen(e.n);
     if (e.kind === 'attached') return e.as === 'new' ? w.attachedNew : w.attached(e.title);
     const me = e.by === PERSON, who = name(e.by);
     if (e.kind !== 'handoff') {
@@ -167,7 +191,7 @@ function History({ detail, root, empty }: { detail: CardDetail; /** The first ro
         // Counted from the oldest, a line keeps its key when a newer one comes.
         <div key={events.length - i} className="orb-event">
           <time dateTime={e.at}>{clock(e.at)}</time>
-          <span title={e.kind === 'moved' ? `${e.from} → ${e.to}` : e.kind === 'handoff' && e.to ? `${e.by} → ${e.to}` : e.by}>{line(e)}
+          <span title={e.kind === 'moved' ? `${e.from} → ${e.to}` : e.kind === 'handoff' && e.to ? `${e.by} → ${e.to}` : e.kind === 'seen' ? undefined : e.by}>{line(e)}
             {e.kind === 'answer' && e.action && <code className="orb-action">{e.action}</code>}
             {/* With no tasks to say it, the row's own state. */}
             {!detail.tasks && e.kind === 'handoff' && e.state && <span className="orb-mut"> · {e.state}</span>}

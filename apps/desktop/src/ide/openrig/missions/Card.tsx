@@ -82,7 +82,10 @@ export function Card({ card, selected, onOpen, openSeat, attach }: {
   const denied = deniedOnCard(card);
   const shown = card.holder ? seatShown(card.holder.seat, m.coordinatorName) : null, who = shown?.name ?? null;
   const late = isLate(card);
+  // The latest news not seen yet (card 2), with its blue dot: in place of the fact, but never of what waits on the person nor of a late take.
+  const news = card.news && card.column !== 'mine' && !late && !denied ? card.news : undefined;
   const fact: ReactNode = late && who ? m.follow.late(who, age(card.since))
+    : news ? <><b title={news.by}>{seatShown(news.by, m.coordinatorName).name}</b>{m.follow.colon}{news.title}</>
     : card.column === 'delivered' && card.kind === 'delivered' && card.fact ? <><span className="ok">{m.follow.result}</span> · {card.fact}</>
     : factOf(card);
   const act = actOf(card);
@@ -116,7 +119,7 @@ export function Card({ card, selected, onOpen, openSeat, attach }: {
         <time dateTime={since}>{age(since)}</time>
       </span>
       <span className="kc-t">{card.title}</span>
-      {denied ? <DeniedWaits d={denied} /> : fact && <span className="kc-w">{fact}</span>}
+      {denied ? <DeniedWaits d={denied} /> : fact && <span className={`kc-w${news ? ' news' : ''}`}>{fact}</span>}
       {who && (
         <span className="kc-who">
           <span className="kc-av" aria-hidden="true">{who.charAt(0).toUpperCase()}</span>

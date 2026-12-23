@@ -742,6 +742,35 @@ describe('the mission panel (#217; docs/mockups/ledge-missions-answer.html)', ()
       await show({ reports: [report('n1', { by: 'coord-agent@ledge' })] }, MISSION({ column: 'delivered', kind: 'delivered' }));
       expect(within(panel()).getByRole('region', { name: 'Résultat' }).querySelector('.orb-result-h')).toHaveTextContent(/^Résultat · Ledge$/);
     });
+    const NEWS = machine({ daemon: { version: '0.87.0', install: 'npm', systemd: true, openrigBoard: true, openrigTasks: true, openrigNews: true } });
+    it('what came since the last opening: a full blue dot, counted in the heading; kept when a later read says all seen', async () => {
+      const m = await open(MISSION(), { ...DETAIL, reports: [report('n2', { unseen: true }), report('n1')] } as Detail);
+      expect(block().querySelector('h4')).toHaveTextContent(/^Nouvelles1depuis ta dernière visite$/);
+      expect([...block().querySelectorAll('details')].map(e => e.classList.contains('seen'))).toEqual([false, true]);
+      // The detail read again (after « Vu », a push): the daemon's mark moved, the dots stay as this opening found them.
+      m.f.emit({ type: 'openrig.boardChanged', machineId: 'local', openrig: 'ok', gate: { state: 'ready', isDefault: true, appAnswers: true }, missions: [], cards: [MISSION({ stamp: 'b' })] } as ServerMessage);
+      answerDetail(m, 'm1', { ...DETAIL, reports: [report('n2'), report('n1')] } as Detail);
+      expect([...block().querySelectorAll('details')].map(e => e.classList.contains('seen'))).toEqual([false, true]);
+    });
+    it('« Vu »: opening sends the news shown and not yet seen to its machine; once some are seen, the detail is read again for its line', async () => {
+      const m = await open(MISSION(), { ...DETAIL, reports: [report('n3'), report('n2'), report('n1')], seen: [{ at: at(9, 0), ids: ['n1'] }] } as Detail, { machine: NEWS });
+      const sent = m.f.last('openrig.newsSeen')!;
+      expect(sent).toMatchObject({ machineId: 'local', card: 'm1', ids: ['n3', 'n2'] });
+      const reads = m.f.of('openrig.card').length;
+      m.f.emit({ type: 'openrig.newsSeenDone', requestId: sent.requestId, machineId: 'local', card: 'm1', ok: true, seen: ['n3', 'n2'], already: [], refused: [], failed: [] } as ServerMessage);
+      expect(m.f.of('openrig.card').length).toBe(reads + 1);
+      answerDetail(m, 'm1', { ...DETAIL, reports: [report('n3'), report('n2'), report('n1')], seen: [{ at: at(9, 0), ids: ['n1'] }, { at: at(10, 50), ids: ['n3', 'n2'] }] } as Detail);
+      expect(events()).toEqual(expect.arrayContaining(['10:50|Tu as vu 2 nouvelles.', '09:00|Tu as vu 1 nouvelle.']));
+      // Sent once for the opening.
+      expect(m.f.of('openrig.newsSeen')).toHaveLength(1);
+    });
+    it('nothing is sent to a daemon without openrigNews, nor when every news shown was seen already', async () => {
+      const old = await open(MISSION(), { ...DETAIL, reports: [report('n1')] } as Detail);
+      expect(old.f.last('openrig.newsSeen')).toBeUndefined();
+      cleanup();
+      const all = await open(MISSION(), { ...DETAIL, reports: [report('n1')], seen: [{ at: at(9, 0), ids: ['n1'] }] } as Detail, { machine: NEWS });
+      expect(all.f.last('openrig.newsSeen')).toBeUndefined();
+    });
     it('no result block without a report, nor on a request still running, refused or canceled', async () => {
       await show({ reports: [] }, MISSION({ column: 'delivered', kind: 'delivered', fact: 'Livré.' }));
       expect(within(panel()).queryByRole('region', { name: 'Résultat' })).toBeNull();
@@ -2136,6 +2165,14 @@ describe('suivi des demandes on the cards (docs/mockups/ledge-suivi-demandes.htm
     expect(cardOf('Chez un autre siège').querySelector('.kc-w')).toHaveTextContent('pilot-lead n’a pas pris ta demande depuis 8 min.');
     for (const title of ['Arrivée à l’instant', 'Tâche d’un siège']) expect(cardOf(title)).not.toHaveClass('late');
     expect(cardOf('Arrivée à l’instant').querySelector('.kc-w')).toHaveTextContent('Ledge n’a pas encore commencé.');
+  });
+  it('the latest news not seen, in place of the fact, with its blue dot; not on a card that waits on the person', () => {
+    const m = mount();
+    const news = { id: 'n1', by: COORD, title: 'Bien reçue, je regarde qui peut la prendre', at: ago(2) };
+    m.f.board([card('w1', { title: 'Export', fact: 'Bouton prêt', news }), card('q1', { column: 'mine', kind: 'question', title: 'Une question', news, waitsOn: { kind: 'question', text: 'Quel port ?' } })]);
+    expect(cardOf('Export').querySelector('.kc-w.news')).toHaveTextContent(/^Ledge : Bien reçue, je regarde qui peut la prendre$/);
+    expect(cardOf('Une question').querySelector('.kc-w.news')).toBeNull();
+    expect(cardOf('Une question').querySelector('.kc-w')).toHaveTextContent('Quel port ?');
   });
   it('a delivered request says « Résultat · » before its fact in green; refused or canceled, its own words', () => {
     const m = mount();

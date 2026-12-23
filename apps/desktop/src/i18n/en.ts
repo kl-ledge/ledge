@@ -2226,7 +2226,8 @@ export const en: Messages = {
           news: 'News', newsSince: 'since your last visit', result: 'Result',
           late: (who, age) => `${who} has not taken your request for ${age}.`,
           lateHead: (who, age) => `${who} has not taken your request for ${age}`,
-          usually: 'It usually takes it within a minute.'
+          usually: 'It usually takes it within a minute.', colon: ': ',
+          seen: (n) => `You saw ${n} ${n > 1 ? 'pieces of news' : 'piece of news'}.`
         },
         proofStates: { open: 'Open, not merged yet', merged: 'Merged', closed: 'Closed without merging', passed: 'Passed', failed: 'Failed', unverified: 'not verified' } as Record<'open' | 'merged' | 'closed' | 'passed' | 'failed' | 'unverified', string>,
         pr: (label: string) => `PR ${label}`, checks: { ci: 'CI', review: 'Review' } as Record<'ci' | 'review', string>,

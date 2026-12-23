@@ -172,6 +172,9 @@
 .orb-result-h { margin-bottom: 4px; color: var(--b-ink2); }
 .orb-result-h b { color: var(--b-ink); font-weight: 550; }
 .ok { color: var(--success); font-weight: 600; }
+/* The latest news not seen, on a card (card 2): a blue dot before who sent it. */
+.kc-w.news::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--info); margin-right: 6px; vertical-align: 1px; }
+.kc .kc-w.news { color: var(--b-ink); }
 /* The seat's rig, after its short name (card 5 a). */
 .kc-team { font: 500 11px 'Geist Mono', monospace; color: var(--b-ink2); }
 /* The person's request nobody took for 5 min (card 4): dashed amber, as « sans activité ». */
