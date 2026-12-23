@@ -385,8 +385,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const M = {
   html: { k: 'HTML', cls: '', nm: 'ledge-export-historique.html', when: tr('il y a 12 min', '12 min ago'), src: tr('écrite dans cette session', 'written in this session') },
   png: { k: 'PNG', cls: 'png', nm: 'ledge-export-historique-s2-dark-fr.png', when: tr('il y a 9 min', '9 min ago'), src: tr('écrite dans cette session', 'written in this session') },
-  dc: { k: 'TOILE', cls: 'dc', nm: 'Resultats.dc.html', when: tr('hier, 17:40', 'yesterday, 17:40'), src: tr('citée par pilot-lead', 'cited by pilot-lead') },
-  cited: { k: 'HTML', cls: '', nm: 'ledge-suivi-demandes.html', when: tr('aujourd’hui, 09:28', 'today, 09:28'), src: tr('citée par design-ux', 'cited by design-ux') },
+  dc: { k: 'TOILE', cls: 'dc', nm: 'Resultats.dc.html', when: tr('hier, 17:40', 'yesterday, 17:40'), src: tr('du projet', 'from the project') },
+  cited: { k: 'HTML', cls: '', nm: 'ledge-suivi-demandes.html', when: tr('aujourd’hui, 09:28', 'today, 09:28'), src: tr('du projet', 'from the project') },
 };
 const mrow = (m, o = {}) => `<div class="mr${o.hov ? ' hov' : ''}${o.gone ? ' gone' : ''}">
   <span class="ic ${m.cls}">${m.k}</span>
@@ -414,7 +414,7 @@ const modList = (mark) => [
 const mkList = (o = {}) => `
   <div class="rp-h">${tr('De cette session', 'From this session')}</div>
   ${mrow(M.html, { hov: o.hov })}${mrow(M.png)}
-  <div class="rp-h">${tr('Citées dans sa mission', 'Cited in its mission')}</div>
+  <div class="rp-h">${tr('Du projet · docs/mockups/', 'From the project · docs/mockups/')} <span style="text-transform:none;letter-spacing:0;font-weight:400">· ${tr('les plus récentes', 'most recent')}</span></div>
   ${o.gone ? mrow(M.cited, { gone: true, meta: `<span class="bad">${tr('Introuvable', 'Not found')}</span> · ${tr('déplacée ou supprimée', 'moved or deleted')}`, acts: `<span>${tr('Copier le chemin', 'Copy path')}</span>` }) : mrow(M.dc, { meta: `${M.dc.when} · ${M.dc.src} · <span class="warn">${tr('ne s’ouvre pas seule', 'does not open alone')}</span>` })}`;
 const pvBar = (m, extra = '', noBrowser = false) => `<div class="pv-bar"><span class="nav">‹ ›</span><span class="nm">${m.nm}</span><span class="mt">${m.when} · ${m.src}</span><span class="fill"></span>${extra}<span class="bt">${tr('Copier le chemin', 'Copy path')}</span>${noBrowser ? '' : `<span class="bt p">${tr('Ouvrir dans le navigateur', 'Open in the browser')}</span>`}</div>`;
 
@@ -443,23 +443,23 @@ sections.push(`<article class="card" id="s1">
 sections.push(`<article class="card" id="s2">
   <h2><span class="n">2</span>${tr('Point 1 · Dans une session : voir qu’il y a des maquettes, et leur liste', 'Point 1 · In a session: seeing there are mockups, and their list')}</h2>
   <p class="cap">${tr(
-    'Une maquette, c’est un fichier .html ou .png sous <span class="mono">docs/mockups/</span> que la session a écrit, ou un tel chemin cité dans une ligne de sa mission. Les .mjs, .md et autres fichiers du dossier n’en sont pas.',
-    'A mockup is an .html or .png file under <span class="mono">docs/mockups/</span> the session wrote, or such a path cited in a row of its mission. The folder’s .mjs, .md and other files are not.')}</p>
+    'Une maquette, c’est un fichier .html ou .png de <span class="mono">docs/mockups/</span> : ceux que la session a écrits, puis les plus récents du dossier de son projet (« Voir toutes » au bout). Les .mjs, .md et autres fichiers n’en sont pas.',
+    'A mockup is an .html or .png file of <span class="mono">docs/mockups/</span>: the ones the session wrote, then the most recent of its project’s folder (“See all” at the end). .mjs, .md and other files are not.')}</p>
   <div class="shot two">
     <div class="col-box">${optH('A', true, tr('Un onglet « ▣ Maquettes » à côté de « ± Modifications »', 'A “▣ Mockups” tab next to “± Changes”'))}
       <p class="opt-p">${tr(
-        'L’onglet n’apparaît que s’il y a au moins une maquette, avec leur nombre. La liste : nom, date, d’où elle vient (cette session, ou citée par tel siège). Au survol : « Navigateur » et « Copier le chemin ». Un clic ouvre l’aperçu (point 3).',
-        'The tab shows only when there is at least one mockup, with their count. The list: name, date, where it comes from (this session, or cited by a seat). On hover: “Browser” and “Copy path”. A click opens the preview (point 3).')}</p>
+        'L’onglet n’apparaît que s’il y a au moins une maquette, avec leur nombre. La liste : nom, date, d’où elle vient (cette session, ou le dossier du projet). Au survol : « Navigateur » et « Copier le chemin ». Un clic ouvre l’aperçu (point 3).',
+        'The tab shows only when there is at least one mockup, with their count. The list: name, date, where it comes from (this session, or the project’s folder). On hover: “Browser” and “Copy path”. A click opens the preview (point 3).')}</p>
       <div class="frame" style="padding:0"><div class="ses">${sesTabs()}<div class="ses-body">${thread}<div class="hl" style="display:flex;border-radius:0">${rp(tabMod(false) + tabMk(true) + tabSh, mkList({ hov: true }))}</div></div></div></div>
     </div>
     <div class="col-box">${optH('B', false, tr('Dans « ± Modifications », une marque sur les maquettes', 'In “± Changes”, a mark on mockups'))}
       <p class="opt-p">${tr(
-        'Pas de nouvel onglet : les maquettes restent parmi les fichiers modifiés, avec la marque « Maquette » et un bouton « Ouvrir ». Les maquettes seulement citées dans la mission n’y sont pas.',
-        'No new tab: mockups stay among the changed files, with the “Mockup” mark and an “Open” button. Mockups only cited in the mission are not there.')}</p>
+        'Pas de nouvel onglet : les maquettes restent parmi les fichiers modifiés, avec la marque « Maquette » et un bouton « Ouvrir ». Celles qu’un autre siège a écrites (design-ux, en général) n’y sont pas.',
+        'No new tab: mockups stay among the changed files, with the “Mockup” mark and an “Open” button. Those another seat wrote (design-ux, usually) are not there.')}</p>
       <div class="frame" style="padding:0"><div class="ses">${sesTabs()}<div class="ses-body">${thread}${rp(tabMod(true) + tabSh, `<div class="rp-h">${tr('Fichiers modifiés', 'Changed files')}</div>${modList(true)}`)}</div></div></div>
       <div class="why">${tr(
-        '<b>Pourquoi A.</b> Tu ne cherches pas : l’onglet n’existe que s’il y a quelque chose à voir, et il réunit ce que la session a fait et ce qu’on lui a cité. B cache les maquettes entre les scripts et oublie celles des autres.',
-        '<b>Why A.</b> You do not search: the tab exists only when there is something to see, and it gathers what the session made and what it was cited. B hides mockups among scripts and forgets other seats’ ones.')}</div>
+        '<b>Pourquoi A.</b> Tu ne cherches pas : l’onglet n’existe que s’il y a quelque chose à voir, et il réunit ce que la session a fait et les maquettes récentes du projet. B cache les maquettes entre les scripts et oublie celles des autres sièges.',
+        '<b>Why A.</b> You do not search: the tab exists only when there is something to see, and it gathers what the session made and the project’s recent mockups. B hides mockups among scripts and forgets other seats’ ones.')}</div>
     </div>
   </div>
 </article>`);
@@ -472,8 +472,8 @@ const mkGroup = `<div class="rp-h" style="padding-left:0">${tr('Maquettes', 'Moc
 sections.push(`<article class="card" id="s3">
   <h2><span class="n">3</span>${tr('Point 2 · Sur une carte de mission', 'Point 2 · On a mission card')}</h2>
   <p class="cap">${tr(
-    'Les maquettes d’une mission : celles que ses sièges ont écrites et celles citées dans ses lignes. Dans les deux options, « Livrables » les met en tête, avec la même liste qu’en session.',
-    'A mission’s mockups: the ones its seats wrote and the ones cited in its rows. In both options, “Deliverables” puts them first, with the same list as in a session.')}</p>
+    'Les maquettes d’une mission : les chemins .html et .png que ses lignes donnent comme preuve. Aujourd’hui la preuve s’affiche comme un texte inerte ; elle devient une ligne de la liste, comme en session. Les sièges doivent y mettre le chemin (voir carte 8). Dans les deux options, « Livrables » les met en tête.',
+    'A mission’s mockups: the .html and .png paths its rows give as evidence. Today evidence shows as inert text; it becomes a list row, as in a session. Seats must put the path there (see card 8). In both options, “Deliverables” puts them first.')}</p>
   <div class="shot two">
     <div class="col-box">${optH('A', true, tr('« ▣ 3 » sur la carte, et en tête de Livrables', '“▣ 3” on the card, and first in Deliverables'))}
       <p class="opt-p">${tr('La carte dit qu’il y a des maquettes ; un clic sur « ▣ 3 » ouvre le panneau sur Livrables.', 'The card says there are mockups; a click on “▣ 3” opens the panel on Deliverables.')}</p>
@@ -497,8 +497,8 @@ sections.push(`<article class="card" id="s3">
 sections.push(`<article class="card" id="s4">
   <h2><span class="n">4</span>${tr('Point 3 · Ouvrir : aperçu dans Ledge, ou navigateur', 'Point 3 · Opening: preview in Ledge, or browser')}</h2>
   <p class="cap">${tr(
-    'Le navigateur reste toujours possible (bouton au survol, et dans l’aperçu). La question porte sur le clic simple. L’aperçu dépend de ce que Desktop peut afficher d’un fichier WSL (rapport de dev-front attendu).',
-    'The browser always stays possible (hover button, and in the preview). The question is about the plain click. The preview depends on what Desktop can show of a WSL file (dev-front’s report awaited).')}</p>
+    'Le navigateur reste toujours possible (bouton au survol, et dans l’aperçu). La question porte sur le clic simple. Les deux sont faisables d’après dev-front : le daemon sert la maquette en local, le navigateur l’ouvre ; l’aperçu demande en plus d’ouvrir la CSP de Desktop à ce serveur.',
+    'The browser always stays possible (hover button, and in the preview). The question is about the plain click. Both are feasible per dev-front: the daemon serves the mockup locally, the browser opens it; the preview also needs Desktop’s CSP opened to that server.')}</p>
   <div class="shot two">
     <div class="col-box">${optH('A', true, tr('Le clic ouvre un aperçu dans un onglet de Ledge', 'The click opens a preview in a Ledge tab'))}
       <p class="opt-p">${tr(
@@ -528,11 +528,11 @@ const dcEmpty = (b) => `<div class="pv-empty">
 sections.push(`<article class="card" id="s5">
   <h2><span class="n">5</span>${tr('Point 4 · Une toile .dc.html qui ne s’affiche pas seule', 'Point 4 · A .dc.html canvas that does not show alone')}</h2>
   <p class="cap">${tr(
-    'Les toiles chargent <span class="mono">./support.js</span>, absent de tous les dépôts, et restent blanches en file:// comme en HTTP. Si dev-front trouve d’où vient ce lecteur et que Ledge peut le fournir, elles s’ouvriront comme les autres et ce cas disparaît.',
-    'Canvases load <span class="mono">./support.js</span>, missing from every repository, and stay blank in file:// as in HTTP. If dev-front finds where this reader comes from and Ledge can provide it, they will open like the others and this case goes away.')}</p>
+    'Les toiles chargent <span class="mono">./support.js</span>, leur lecteur. dev-front ne l’a trouvé nulle part (dépôts, ~/.claude, plugins) : même servies par le daemon, elles restent blanches. Le repli : leurs captures PNG ou un export HTML posé à côté. Si le lecteur est retrouvé un jour, elles s’ouvriront comme les autres.',
+    'Canvases load <span class="mono">./support.js</span>, their reader. dev-front found it nowhere (repositories, ~/.claude, plugins): even served by the daemon, they stay blank. The fallback: their PNG screenshots or an HTML export placed next to them. If the reader is found one day, they will open like the others.')}</p>
   <div class="shot two">
     <div class="col-box">${optH('A', true, tr('Listée, marquée « ne s’ouvre pas seule », et ses captures proposées', 'Listed, marked “does not open alone”, its screenshots offered'))}
-      <p class="opt-p">${tr('L’aperçu dit pourquoi, au lieu d’une page blanche, et propose les PNG du même dossier qui partagent son nom.', 'The preview says why, instead of a blank page, and offers the PNGs from the same folder that share its name.')}</p>
+      <p class="opt-p">${tr('L’aperçu dit pourquoi, au lieu d’une page blanche, et propose ce qui se regarde à côté : les PNG du même dossier qui partagent son nom, ou un export .html.', 'The preview says why, instead of a blank page, and offers what can be looked at next to it: PNGs from the same folder sharing its name, or an .html export.')}</p>
       <div class="frame" style="padding:0"><div class="ses"><div class="ses-body full"><div style="display:flex;flex-direction:column">${pvBar(M.dc, '', true)}<div class="pv-view" style="place-items:center">${dcEmpty(true)}</div></div></div></div></div>
     </div>
     <div class="col-box">${optH('B', false, tr('Pas listée', 'Not listed'))}
@@ -564,8 +564,8 @@ sections.push(`<article class="card" id="s6">
 /* s7. Texts */
 const rows = [
   [tr('Onglet de session', 'Session tab'), '▣ Maquettes {n}', '▣ Mockups {n}'],
-  [tr('Groupes de la liste', 'List groups'), 'De cette session · Citées dans sa mission', 'From this session · Cited in its mission'],
-  [tr('Origine', 'Source'), 'écrite dans cette session · citée par {siège}', 'written in this session · cited by {seat}'],
+  [tr('Groupes de la liste', 'List groups'), 'De cette session · Du projet · docs/mockups/ · les plus récentes · Voir toutes', 'From this session · From the project · docs/mockups/ · most recent · See all'],
+  [tr('Origine', 'Source'), 'écrite dans cette session · du projet · preuve de {siège}', 'written in this session · from the project · evidence from {seat}'],
   [tr('Types', 'Kinds'), 'HTML · PNG · TOILE', 'HTML · PNG · CANVAS'],
   [tr('Au survol', 'On hover'), 'Navigateur · Copier le chemin', 'Browser · Copy path'],
   [tr('Aperçu', 'Preview'), 'Ouvrir dans le navigateur · Copier le chemin', 'Open in the browser · Copy path'],
@@ -588,7 +588,7 @@ sections.push(`<article class="card" id="s8">
   ${Q(2, tr('Sur une carte de mission', 'On a mission card'), tr('« ▣ n » sur la carte, et les maquettes en tête de Livrables (carte 3) ;', '“▣ n” on the card, and mockups first in Deliverables (card 3);'), tr('en tête de Livrables seulement.', 'first in Deliverables only.'), 'A')}
   ${Q(3, tr('Le clic sur une maquette', 'Clicking a mockup'), tr('un aperçu dans un onglet de Ledge, le navigateur en second (carte 4) ;', 'a preview in a Ledge tab, the browser second (card 4);'), tr('le navigateur de Windows directement.', 'the Windows browser directly.'), 'A')}
   ${Q(4, tr('Une toile .dc.html', 'A .dc.html canvas'), tr('listée, marquée, avec ses captures proposées (carte 5) ;', 'listed, marked, with its screenshots offered (card 5);'), tr('pas listée.', 'not listed.'), 'A')}
-  <p class="cap" style="margin-top:10px">${tr('Sans question : ce qui compte comme maquette (.html et .png sous docs/mockups/, écrits par la session ou cités dans sa mission), les états de la carte 6.', 'No question: what counts as a mockup (.html and .png under docs/mockups/, written by the session or cited in its mission), the states of card 6.')}</p>
+  <p class="cap" style="margin-top:10px">${tr('Sans question pour toi : ce qui compte comme maquette (.html et .png de docs/mockups/), les états de la carte 6. À trancher par l’équipe pour la carte de mission : les sièges mettent le chemin de la maquette en preuve de leur ligne (règle d’équipe, rien à deviner), plutôt que Ledge cherche des chemins dans le texte des lignes.', 'No question for you: what counts as a mockup (.html and .png of docs/mockups/), the states of card 6. For the team to settle, for the mission card: seats put the mockup path as their row’s evidence (team rule, nothing to guess), rather than Ledge looking for paths in row texts.')}</p>
 </article>`);
 const link = (t, l, label) => `<a class="${t === theme && l === lang ? 'on' : ''}" href="?theme=${t}&lang=${l}">${label}</a>`;
 document.getElementById('app').innerHTML = `
