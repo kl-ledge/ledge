@@ -76,4 +76,5 @@ Captures `ledge-split-down-colonnes-*`.
 
 - Desktop's bottom panel: its terminals sit side by side in columns; « stack » puts a terminal as a tab in the same column, not one
   above the other.
+- `ledge tui` has no split view at all (one screen at a time).
 - Not changed by this proposal; say if you want them too.
