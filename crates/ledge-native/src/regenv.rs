@@ -45,6 +45,10 @@ pub fn to_json(s: &Snapshot) -> String {
 /// file changes. The new text goes to a file of its own, made readable by its owner only before anything is written to
 /// it, then takes the old one's place. `Ok(true)` when it was written.
 pub fn write_if_changed(home: &Path, s: &Snapshot) -> std::io::Result<bool> {
+    // Desktop writes from two threads (the daemon's start and the 30 s refresh), which share the temporary file's name:
+    // one write at a time.
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let text = to_json(s);
     let path = home.join(FILE);
     if std::fs::read_to_string(&path).ok().as_deref() == Some(text.as_str()) {
@@ -298,6 +302,31 @@ mod tests {
             assert!(!text.contains("ADMINISTRATORS"), "{text}");
             assert!(!text.contains("USERS:"), "{text}");
         }
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn two_threads_writing_at_once_both_succeed() {
+        let home = std::env::temp_dir().join(format!("ledge-regenv-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        for round in 0..100 {
+            let mut s = snap();
+            s.user.insert("ROUND".into(), (false, round.to_string()));
+            let writers: Vec<_> = (0..2)
+                .map(|_| {
+                    let (home, s) = (home.clone(), s.clone());
+                    std::thread::spawn(move || write_if_changed(&home, &s))
+                })
+                .collect();
+            for w in writers {
+                w.join().unwrap().unwrap();
+            }
+            assert_eq!(
+                std::fs::read_to_string(home.join(FILE)).unwrap(),
+                to_json(&s)
+            );
+        }
+        assert_eq!(std::fs::read_dir(&home).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&home);
     }
 
