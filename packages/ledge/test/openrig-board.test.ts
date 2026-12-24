@@ -2050,6 +2050,16 @@ describe('#217 board: a mission\'s detail', () => {
     expect((await plain.board.detail('a')).mockups).toBeUndefined();
   });
 
+  it('ouvrir les maquettes: a row of another mission that this work waits on gives none', async () => {
+    const rows = [
+      row('a', PERSON, BACK, 'blocked', '17:00', { tags: M1, blockedOn: 'x' }),
+      row('x', QA, BACK, 'in-progress', '17:10', { tags: ['mission:autre'], body: 'docs/mockups/autre/m2.html' })
+    ];
+    const asked: CardRow[][] = [];
+    await boardOf({ rows, mockups: async r => { asked.push([...r]); return []; } }).board.detail('a');
+    expect(JSON.stringify(asked)).not.toContain('m2.html');
+  });
+
   it('ouvrir les maquettes: a row without evidence gives its text, and a request to the person is its author\'s', async () => {
     const rows = [
       row('a', PERSON, BACK, 'in-progress', '17:00', { tags: M1 }),

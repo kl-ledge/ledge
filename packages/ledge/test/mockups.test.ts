@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ThreadItem } from '@ledge/protocol';
-import { CARD_MOCKUPS_BYTES, cardMockups, citedMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
+import { CARD_MOCKUPS_BYTES, cardMockups, citedMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type CardRow, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
 
 const ORIGINS = new Set(['http://tauri.localhost']);
 let dir: string, repo: string, mockups: string, outside: string;
@@ -305,10 +305,44 @@ describe('a card’s mockups', () => {
     mkdirSync(copy, { recursive: true });
     for (const f of ['general.png', 'neuve.png']) writeFileSync(join(copy, f), 'x');
     const two = await cardMockups([{ seat: 'a@b', text }, { seat: 'c@d', text: `Suite dans \`${copy}\`` }], () => [], { keys, dates: noGit, home: dir });
-    expect(two.map(m => m.name)).toEqual(['general.png', 'tc.png', 'neuve.png']);
+    expect(two.map(m => m.name)).toEqual(['general.png', 'neuve.png', 'tc.png']);
+    // Revised in the other worktree: both, the latest row's first, never the old one alone.
+    writeFileSync(join(copy, 'general.png'), 'revised');
+    const revised = await cardMockups([{ seat: 'a@b', text }, { seat: 'c@d', text: `Corrigée : \`${join(copy, 'general.png')}\`` }], () => [], { keys, dates: noGit, home: dir });
+    expect(revised.map(m => m.path)).toEqual([join(copy, 'general.png'), join(lot, 'captures', 'general.png'), join(lot, 'captures', 'tc.png')]);
     // Cited again as evidence: once, as the evidence.
     const both = await cardMockups([{ seat: 'a@b', text }, { seat: 'a@b', ref: join(lot, 'captures', 'tc.png'), text: '' }], () => [wt], { keys, dates: noGit, home: dir });
     expect(both.map(m => [m.name, !!m.ref])).toEqual([['tc.png', true], ['general.png', false]]);
+  });
+
+  it('lists a mission’s own mockups folder, cited or given as evidence, and never what `..` leads to', async () => {
+    const slice = join(dir, 'm2', 'slices', '01');
+    mkdirSync(join(slice, 'mockups'), { recursive: true });
+    for (const f of ['mockups/index.html', 'mockups/a.png', 'secret.html']) writeFileSync(join(slice, f), 'x');
+    const of = (row: Partial<CardRow>) => cardMockups([{ seat: 'a@b', by: 'ux@b', ...row }], () => [], { keys, dates: noGit, home: dir }).then(l => l.map(m => [m.name, m.seat]));
+    const both = [['index.html', 'ux@b'], ['a.png', 'ux@b']];
+    expect(await of({ text: 'La voici : `~/m2/slices/01/mockups/`' })).toEqual(both);
+    expect(await of({ text: `${slice}/mockups/*.png` })).toEqual(both);
+    expect(await of({ ref: `${slice}/mockups/` })).toEqual(both);
+    expect(await of({ text: '~/m2/slices/01/mockups/../' })).toEqual([]);
+    expect(await of({ text: `tout est dans ${mockups}/` })).toEqual([]);
+  });
+
+  it('keeps a cited folder’s canvas that has screenshots', async () => {
+    const lot = join(dir, 'cv', 'docs', 'mockups', 'lot');
+    mkdirSync(lot, { recursive: true });
+    for (const f of ['Canv.dc.html', 'Canv.png', 'other.png', 'Seule.dc.html']) writeFileSync(join(lot, f), 'x');
+    expect((await cardMockups([{ seat: 'a@b', text: lot }], () => [], { keys, dates: noGit, home: dir })).map(m => m.name)).toEqual(['Canv.dc.html', 'other.png']);
+  });
+
+  it('stays quick on a long run of dots and on many rows that cite missing files', async () => {
+    const t = Date.now();
+    expect(citedMockups(`/${'.'.repeat(80_000)}a docs/mockups/x.html \`docs/mockups/réglages v2.html\``, false).paths).toEqual(['docs/mockups/réglages v2.html', 'docs/mockups/x.html', 'docs/mockups/réglages']);
+    const text = [...Array.from({ length: 4 }, (_, i) => `/w/a/b/c/d${i}/e.md`), ...Array.from({ length: 40 }, (_, i) => `docs/mockups/none-${i}.html`)].join(' ');
+    let asked = 0;
+    const list = await cardMockups(Array.from({ length: 100 }, (_, i) => ({ seat: 'a@b', text: text.replaceAll('none', `none-${i}`) })), () => { asked++; return []; }, { keys, dates: noGit, home: dir });
+    expect([list, asked]).toEqual([[], 100]);
+    expect(Date.now() - t).toBeLessThan(4000);
   });
 
   it('finds relative evidence from its author’s folders too, when the seat it went to has none', async () => {

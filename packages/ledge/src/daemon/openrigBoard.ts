@@ -223,7 +223,7 @@ function givenOf(r: Json, steps: readonly Json[] | null): Pick<CardDetail['histo
 function mockupRow(r: Json): CardRow {
   const to = str(r.destinationSession) ?? '', by = str(r.sourceSession), ref = str(r.evidenceRef);
   const text = [str(r.summary), str(r.body), str(r.humanDetail)].filter(Boolean).join('\n');
-  return { seat: isPerson(to) && by ? by : to, ...(by ? { by } : {}), ...(ref ? { ref } : {}), ...(text ? { text } : {}) };
+  return { seat: isPerson(to) && by ? by : to, ...(by && !isPerson(by) ? { by } : {}), ...(ref ? { ref } : {}), ...(text ? { text } : {}) };
 }
 
 /** A mark of a card's work, from what its read already has: every row of its open chains, how the others ended, its questions and the
@@ -983,9 +983,9 @@ export function createBoard(deps: BoardDeps): BoardService {
     if (deps.mockups) {
       // The rows sent to the person too: « valide la maquette » and « la voici » are where a team gives one, and neither is in the chain.
       const given = new Map(chain.map(r => [idOf(r), r] as const));
-      for (const w of waited) { const r = given.has(w) ? null : await q.row(w); if (r) given.set(w, r); }
+      for (const w of waited) { const r = given.has(w) ? null : await q.row(w); if (r && isPerson(str(r.destinationSession) ?? '')) given.set(w, r); }
       for (const [w, r] of news) given.set(w, r);
-      mockups = await deps.mockups([...given.values()].map(mockupRow));
+      mockups = await deps.mockups([...given.values()].sort((x, y) => (str(x.tsCreated) ?? '').localeCompare(str(y.tsCreated) ?? '')).map(mockupRow));
     }
     return { ...detail, ...(mockups.length ? { mockups } : {}), ...(partial || cut ? { error: 'partial' } : {}) };
   };

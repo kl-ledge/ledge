@@ -152,7 +152,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
       <div className="orb-dtabs" role="tablist" aria-label={m.tabsLabel} onKeyDown={tabKeys}>
         {TABS.map(k => (
           <button key={k} type="button" role="tab" id={`${ids}${k}`} data-tab={k} aria-selected={tab === k} aria-controls={`${ids}${k}-page`} tabIndex={tab === k ? 0 : -1}
-            className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{m.tabs[k]}
+            aria-description={k === 'deliverables' && mockupCount > 0 ? m.mockups(mockupCount) : undefined} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{m.tabs[k]}
             {k === 'deliverables' && mockupCount > 0 && <span className="orb-mk" aria-hidden="true" title={m.mockups(mockupCount)}>▣ {mockupCount}</span>}</button>
         ))}
       </div>
