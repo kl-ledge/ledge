@@ -34,10 +34,16 @@ const TYPES: Record<string, string> = {
 /** The served type of a file name, or undefined when it is not served. */
 export const mockupType = (file: string): string | undefined => TYPES[extname(file).toLowerCase()];
 
-/** The nearest `…/docs/mockups` folder holding a path, or undefined. */
+/** The nearest `…/docs/mockups` folder holding a path, else the nearest `mockups` one (a mission's `slices/01/mockups/`): a page's images
+ *  and styles are beside it, so its folder is served, not the page alone. Undefined outside any. */
 export function mockupsRoot(file: string): string | undefined {
-  for (let d = dirname(file); d !== dirname(d); d = dirname(d)) if (basename(d) === 'mockups' && basename(dirname(d)) === 'docs') return d;
-  return undefined;
+  let plain: string | undefined;
+  for (let d = dirname(file); d !== dirname(d); d = dirname(d)) {
+    if (basename(d) !== 'mockups') continue;
+    if (basename(dirname(d)) === 'docs') return d;
+    plain ??= d;
+  }
+  return plain;
 }
 
 interface Key { key: string; root: string; file: boolean; until: number }
@@ -324,33 +330,101 @@ export function evidencePath(ref: string, windows = process.platform === 'win32'
   return mockupKind(p) ? p : null;
 }
 
-/** The distinct mockup evidence of rows (`BoardCard.mockups`): no disk read, so a missing one counts too. */
+/** The distinct mockup evidence of rows (`BoardCard.mockups`): no disk read, so a missing one counts too. Desktop drew it on the card up to
+ *  0.88.0; it stays on the wire for those. */
 export function evidenceCount(refs: Iterable<string | null | undefined>): number {
   const seen = new Set<string>();
   for (const r of refs) { const p = r ? evidencePath(r) : null; if (p) seen.add(p); }
   return seen.size;
 }
 
-/** A card's list (contract §4.3): each row's evidence that is a mockup, found from the seat's sessions' folders, in order, once. */
-export async function cardMockups(evidence: ReadonlyArray<{ ref: string; seat: string }>, dirsOf: (seat: string) => readonly string[], deps: MockupsDeps & { home: string }): Promise<Mockup[]> {
+/** What a card's row says of its mockups: its evidence, and its text, where agents write the paths they do not declare. */
+export interface CardRow { /** `evidenceRef`. */ ref?: string; /** Who gives it (« preuve de {siège} »). */ seat: string; /** Another seat whose folders its relative paths may be in. */ by?: string; /** Its title, body and detail. */ text?: string }
+
+/** The most paths read from one row's text, and the most folders its relative paths are looked for in. */
+const CITED_MAX = 40;
+const BASES_MAX = 24;
+const absolute = (p: string, windows: boolean): boolean => p.startsWith('/') || p.startsWith('~/') || (windows && /^[a-z]:[\\/]/i.test(p));
+
+/** The mockups a text cites, as written: a file under a `mockups` folder (or named « maquette », « mockup »), or a folder below one
+ *  (`docs/mockups/lot-6/`, `…/captures/*.png`), never the whole `mockups` folder. `bases`: the folders its absolute paths name, nearest
+ *  first, since « docs/mockups/lot-6/ dans le même worktree » is relative to one of them. */
+export function citedMockups(text: string, windows = process.platform === 'win32'): { paths: string[]; bases: string[] } {
+  const paths = new Set<string>(), bases = new Set<string>();
+  for (const [raw] of text.matchAll(/[^\s"'`<>()[\]{}|,;«»“”]+/g)) {
+    if (!/[\\/]/.test(raw) && !mockupKind(raw.replace(/[*_.:!?…]+$/, ''))) continue;
+    // Markdown's emphasis and the sentence's punctuation around the path, then `:12`, a line.
+    let p = raw.replace(/^[*_]+/, '').replace(/[*_.:!?…]+$/, '').replace(/:\d+(:\d+)?$/, '').replace(/[?#].*$/, '');
+    if (!p || /^\\\\/.test(p) || (/^[a-z][a-z0-9+.-]*:/i.test(p) && !absolute(p, windows))) continue;
+    // A glob names its folder.
+    const star = p.indexOf('*');
+    if (star >= 0) p = p.slice(0, Math.max(p.lastIndexOf('/', star), p.lastIndexOf('\\', star)) + 1);
+    const segs = p.split(/[\\/]/).filter(Boolean);
+    if (absolute(p, windows) && segs.length > 1) {
+      for (let d = p.replace(/[\\/]+$/, ''); bases.size < BASES_MAX && d !== dirname(d) && d !== '~'; d = dirname(d)) bases.add(d);
+    }
+    const under = segs.slice(0, -1).includes('mockups'), last = segs.at(-1) ?? '';
+    if (paths.size < CITED_MAX && (under || (mockupKind(last) && /maquette|mockup/i.test(last)))) paths.add(p);
+  }
+  return { paths: [...paths], bases: [...bases] };
+}
+
+/** The mockups of a cited folder, screenshots under their page; its canvases only when nothing else there opens. */
+async function folderHeads(dir: string, folders: Map<string, Promise<Folder>>): Promise<string[]> {
+  const heads = new Set<string>();
+  for (const p of await walk(dir)) heads.add(await headPath(p, folders));
+  const all = [...heads].sort(), opens = all.filter(p => mockupKind(p) !== 'canvas');
+  const rank = (p: string) => (mockupKind(p) === 'html' ? 0 : 1);
+  return opens.length ? opens.sort((a, b) => rank(a) - rank(b)) : all;
+}
+
+/** A card's list (contract §4.3): each row's evidence that is a mockup, found from the seat's sessions' folders, in order, once; then the
+ *  mockups the rows' texts cite, when they are on disk (a path in a sentence that leads nowhere is no missing mockup). */
+export async function cardMockups(rows: readonly CardRow[], dirsOf: (seat: string) => readonly string[], deps: MockupsDeps & { home: string }): Promise<Mockup[]> {
   const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true };
   const out: Mockup[] = [], met = new Set<string>();
+  /** Each mockup shown, by its path below its project's `docs/mockups/`: two worktrees cited with one mockup list it once. */
+  const shown = new Set<string>();
+  const inProject = (p: string): string | undefined => { const root = mockupsRoot(p); return root && basename(dirname(root)) === 'docs' ? relative(root, p) : undefined; };
   let bytes = 0;
-  for (const { ref, seat } of evidence) {
-    if (out.length >= CARD_MOCKUPS_MAX) break;
-    const p = evidencePath(ref);
-    if (!p) continue;
-    const expanded = p === '~' ? deps.home : p.startsWith('~/') ? join(deps.home, p.slice(2)) : p;
-    const tries = isAbsolute(expanded) ? [resolve(expanded)] : dirsOf(seat).map(d => resolve(d, expanded));
-    let found: string | undefined;
-    for (const t of tries) if (await exists(t)) { found = t; break; }
-    const key = found ?? `?${p}`;
-    if (met.has(key)) continue;
+  /** Adds one mockup, once; false when the list is full. */
+  const add = async (key: string, path: string, extra: { seat: string; ref?: string }, found: boolean): Promise<boolean> => {
+    if (met.has(key)) return true;
+    if (out.length >= CARD_MOCKUPS_MAX) return false;
     met.add(key);
-    const m = await mockupOf(b, found ?? p, { source: 'evidence', seat, ref }, !!found);
+    const m = await mockupOf(b, path, { source: 'evidence', ...extra }, found);
     bytes += Buffer.byteLength(JSON.stringify(m));
-    if (bytes > CARD_MOCKUPS_BYTES) break;
+    if (bytes > CARD_MOCKUPS_BYTES) return false;
     out.push(m);
+    const rel = found ? inProject(path) : undefined;
+    if (rel) shown.add(rel);
+    return true;
+  };
+  const expand = (p: string): string => (p === '~' ? deps.home : p.startsWith('~/') ? join(deps.home, p.slice(2)) : p);
+  const read = rows.map(r => {
+    const said = citedMockups([r.text ?? '', r.ref ?? ''].join('\n'));
+    return { ...r, cited: r.text ? said.paths : [], dirs: [...new Set([...said.bases.map(expand), ...dirsOf(r.seat), ...(r.by ? dirsOf(r.by) : [])])] };
+  });
+  const triesOf = (p: string, dirs: readonly string[]): string[] => { const e = expand(p); return isAbsolute(e) ? [resolve(e)] : dirs.map(d => resolve(d, e)); };
+
+  for (const { ref, seat, dirs } of read) {
+    const p = ref ? evidencePath(ref) : null;
+    if (!ref || !p) continue;
+    let found: string | undefined;
+    for (const t of triesOf(p, dirs)) if (await exists(t)) { found = t; break; }
+    if (!await add(found ?? `?${p}`, found ?? p, { seat, ref }, !!found)) return out;
+  }
+  for (const { cited, seat, dirs } of read) for (const p of cited) {
+    for (const t of triesOf(p, dirs)) {
+      const st = await stat(t).catch(() => null);
+      if (!st) continue;
+      const heads = st.isDirectory() ? await folderHeads(t, b.folders) : st.isFile() && mockupKind(t) ? [await headPath(t, b.folders)] : [];
+      for (const h of heads) {
+        const rel = inProject(h);
+        if (!(rel && shown.has(rel)) && !await add(h, h, { seat }, true)) return out;
+      }
+      break;
+    }
   }
   return out;
 }
