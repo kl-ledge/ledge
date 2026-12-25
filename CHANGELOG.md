@@ -4,6 +4,20 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.88.2 - 2026-12-25
+
+### Sécurité
+
+- **Mise à jour conseillée si tu as la 0.88.0 ou la 0.88.1.** Un dépôt piégé, ou un chemin écrit dans une carte, pouvait détourner l'ouverture des maquettes.
+- **Citer une maquette ne lance plus rien dans son dépôt.** Ledge ne lit l'historique git que des dépôts où une session travaille. Ailleurs, la date affichée est celle du fichier.
+- **Un dossier `docs/mockups` qui est un lien ne donne plus accès à ce qu'il contient.** La page demandée s'ouvre seule, sans les images et styles voisins.
+- **Sur Windows, un chemin réseau cité dans une carte est toujours refusé**, quelle que soit la façon dont il est écrit.
+- **Un lien vers un type de fichier que Ledge ne sert pas répond « introuvable »**, au lieu de pouvoir arrêter le service.
+
+### Nouveautés
+
+- **Des packs pour changer l'apparence de Ledge.** Dépose le dossier d'un pack dans `~/.ledge/packs`, puis choisis-le dans Réglages › Apparence : couleurs, mascottes, icônes des outils, fonds et décor de l'Atelier. Un pack ne contient que des images et un `pack.json`, jamais de code. Un pack inutilisable dit pourquoi. L'assistant Ledge, l'île et le téléphone gardent leur apparence. Pour en créer un : `docs/guides/packs.md`.
+
 ## 0.88.1 - 2026-12-24
 
 ### Corrections
