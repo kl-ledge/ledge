@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, lstatSync } from 'node:fs';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -46,10 +46,16 @@ export function mockupsRoot(file: string): string | undefined {
   return plain;
 }
 
+const isLink = (p: string): boolean => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+/** A mockups folder that is a link, or whose `docs` is one, leads out of its project: git carries links, so a cloned repository could have
+ *  a whole home folder served beside its page. */
+const isLinkedRoot = (root: string): boolean => isLink(root) || (isLibrary(root) && isLink(dirname(root)));
+
 interface Key { key: string; root: string; file: boolean; until: number }
 
 export interface MockupKeys {
-  /** The URL of a file on disk (absolute): its `docs/mockups` folder's key, else a key for the file alone. Hands the key out again. */
+  /** The URL of a file on disk (absolute): its `docs/mockups` folder's key, else (no such folder, or a linked one) a key for the file
+   *  alone. Hands the key out again. */
   urlOf(file: string): string;
   /** Answers a request below `MOCKUP_ROUTE`; false for any other path, left to the caller. */
   serve(req: IncomingMessage, res: ServerResponse): boolean;
@@ -67,7 +73,7 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     return k;
   };
   const urlOf = (file: string): string => {
-    const root = mockupsRoot(file), k = keyFor(root ?? file, !root);
+    const folder = mockupsRoot(file), root = folder && !isLinkedRoot(folder) ? folder : undefined, k = keyFor(root ?? file, !root);
     const rel = root ? relative(root, file).split(sep) : [basename(file)];
     return `http://127.0.0.1:${o.port()}${MOCKUP_ROUTE}${k.key}/${rel.map(encodeURIComponent).join('/')}`;
   };
@@ -78,7 +84,7 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     res.end(body);
   };
   /** The file a request names, or the status that refuses it. */
-  const target = async (raw: string): Promise<{ file: string; size: number } | number> => {
+  const target = async (raw: string): Promise<{ file: string; type: string; size: number } | number> => {
     const parts = raw.slice(MOCKUP_ROUTE.length).split('/');
     const k = byKey.get(parts[0] ?? '');
     if (!k || k.until <= now()) return 404;
@@ -92,14 +98,18 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     if (!segs.length) return 404;
     if (k.file && (segs.length !== 1 || segs[0] !== basename(k.root))) return 404;
     const file = k.file ? k.root : join(k.root, ...segs);
-    if (!mockupType(file)) return 404;
+    // The folder may have become a link since its key was given.
+    if (!mockupType(file) || (!k.file && isLinkedRoot(k.root))) return 404;
     try {
       const [real, realRoot] = await Promise.all([realpath(file), realpath(k.root)]);
       if (k.file ? real !== realRoot : !real.startsWith(realRoot + sep)) return 404;
+      // A link's own name says nothing of what it leads to.
+      const type = mockupType(real);
+      if (!type) return 404;
       const st = await stat(real);
       if (!st.isFile()) return 404;
       if (st.size > MOCKUP_FILE_MAX) return 413;
-      return { file: real, size: st.size };
+      return { file: real, type, size: st.size };
     } catch { return 404; }
   };
   const serve = (req: IncomingMessage, res: ServerResponse): boolean => {
@@ -113,12 +123,12 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     const cors: Record<string, string> = { Vary: 'Origin', ...(origin && o.allowOrigin(origin) ? { 'Access-Control-Allow-Origin': origin } : {}) };
     void target(raw).then(t => {
       if (typeof t === 'number') return send(res, t, cors);
-      res.writeHead(200, { 'Content-Type': mockupType(t.file)!, 'Content-Length': t.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...cors });
+      res.writeHead(200, { 'Content-Type': t.type, 'Content-Length': t.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...cors });
       if (req.method === 'HEAD') return void res.end();
       const stream = createReadStream(t.file);
       stream.on('error', () => res.destroy());
       stream.pipe(res);
-    }, () => send(res, 500, cors));
+    }).catch(() => { if (res.headersSent) res.destroy(); else send(res, 500, cors); });
     return true;
   };
   return { urlOf, serve };
@@ -127,13 +137,17 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
 // ── Dates ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type Git = (cwd: string, args: string[]) => Promise<string | null>;
+/** Reading dates runs no program a repository's own configuration names: no monitor, no hook, no signature check, no fetch of a missing
+ *  object. A `clean` filter cannot be turned off this way, which is one reason `at` keeps git to known repositories. */
+const QUIET = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'log.showSignature=false'];
 const runGit: Git = (cwd, args) => new Promise(done => {
-  execFile('git', ['-C', cwd, ...args], { timeout: 10_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, out) => done(err ? null : out));
+  execFile('git', [...QUIET, '-C', cwd, ...args], { timeout: 10_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }, (err, out) => done(err ? null : out));
 });
 
 /** When a file last changed, as the list shows it: a tracked, unmodified file's last commit (a clone's files all date from the checkout),
- *  else its modification time. */
-export interface MockupDates { at(file: string): Promise<string | undefined>; root(dir: string): Promise<string | null> }
+ *  else its modification time. `known`: the folders sessions work in. Git reads the history of their repositories only: a text can cite
+ *  a file of any repository, and git runs what a repository's configuration says. */
+export interface MockupDates { at(file: string, known: readonly string[]): Promise<string | undefined>; root(dir: string): Promise<string | null> }
 
 export function createMockupDates(o: { git?: Git; now?: () => number; ttlMs?: number } = {}): MockupDates {
   const git = o.git ?? runGit, now = o.now ?? Date.now, ttl = o.ttlMs ?? 60_000;
@@ -180,11 +194,11 @@ export function createMockupDates(o: { git?: Git; now?: () => number; ttlMs?: nu
     repos.set(top, { at: now(), head, map });
     return map;
   };
-  const at = async (file: string): Promise<string | undefined> => {
+  const at = async (file: string, known: readonly string[]): Promise<string | undefined> => {
     const mtime = await stat(file).then(s => s.mtime.toISOString(), () => undefined);
     if (!mtime) return undefined;
     const top = await root(dirname(file));
-    if (!top) return mtime;
+    if (!top || !(await Promise.all(known.map(root))).includes(top)) return mtime;
     const m = await load(top);
     const rel = relative(top, file).split(sep).join('/');
     const t = m && !m.dirty.has(rel) ? m.commits.get(rel) : undefined;
@@ -223,14 +237,14 @@ async function folderOf(dir: string, cache: Map<string, Promise<Folder>>): Promi
   return f;
 }
 
-interface Build { keys: MockupKeys; dates: MockupDates; folders: Map<string, Promise<Folder>>; local: boolean }
+interface Build { keys: MockupKeys; dates: MockupDates; folders: Map<string, Promise<Folder>>; local: boolean; /** The folders sessions work in (`MockupDates.at`). */ known: readonly string[] }
 const fileOf = (b: Build, path: string): MockupFile => ({ path, name: basename(path), ...(b.local ? { url: b.keys.urlOf(path) } : {}) });
 
 /** One mockup as the list shows it, from a file that exists (or not: `missing`). */
 async function mockupOf(b: Build, path: string, extra: Pick<Mockup, 'source'> & Partial<Pick<Mockup, 'seat' | 'ref'>>, exists: boolean): Promise<Mockup> {
   const name = basename(path), kind = mockupKind(name) ?? 'html';
   if (!exists) return { path, name, kind, ...extra, missing: true };
-  const dir = dirname(path), f = await folderOf(dir, b.folders), at = await b.dates.at(path);
+  const dir = dirname(path), f = await folderOf(dir, b.folders), at = await b.dates.at(path, b.known);
   const out: Mockup = { path, name, kind, ...extra, ...(at ? { at } : {}) };
   if (kind !== 'canvas' && b.local) out.url = b.keys.urlOf(path);
   if (kind !== 'png') {
@@ -306,25 +320,30 @@ export interface MockupsDeps { keys: MockupKeys; dates: MockupDates; local?: boo
 
 /** A session's list (contract §4.2): what it wrote, then its project's most recent, a screenshot grouped under its page. */
 export async function sessionMockups(s: { cwd: string; workdir?: string }, items: readonly ThreadItem[], deps: MockupsDeps, o: { all?: boolean } = {}): Promise<{ items: Mockup[]; more: number }> {
-  const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true };
+  const dirs = [...new Set([s.workdir, s.cwd].filter((d): d is string => !!d))];
+  const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true, known: dirs };
   const written = new Set<string>();
   for (const p of writtenMockups(items, s.workdir ?? s.cwd)) written.add(await headPath(p, b.folders));
   const mine = (await Promise.all([...written].map(async p => mockupOf(b, p, { source: 'session' }, await exists(p))))).sort(newestFirst);
-  const root = await projectMockups([...new Set([s.workdir, s.cwd].filter((d): d is string => !!d))], b.dates);
+  const root = await projectMockups(dirs, b.dates);
   const heads = new Set<string>();
   if (root) for (const p of await walk(root)) { const h = await headPath(p, b.folders); if (!written.has(h)) heads.add(h); }
-  const dated = await Promise.all([...heads].map(async p => ({ p, at: await b.dates.at(p) })));
+  const dated = await Promise.all([...heads].map(async p => ({ p, at: await b.dates.at(p, b.known) })));
   dated.sort((x, y) => (y.at ?? '').localeCompare(x.at ?? '') || x.p.localeCompare(y.p));
   const shown = dated.slice(0, o.all ? MOCKUPS_MAX : MOCKUPS_RECENT);
   const project = await Promise.all(shown.map(({ p }) => mockupOf(b, p, { source: 'project' }, true)));
   return { items: [...mine, ...project], more: dated.length - shown.length };
 }
 
+/** A network share, whichever slashes write it: Windows reads `//srv`, `/\srv` and `\/srv` as `\\srv`, and looking for a file there sends
+ *  the person's credentials to that server. */
+const isShare = (p: string): boolean => /^[\\/]{2}/.test(p);
+
 /** A card's evidence path, as a file to look for; null when it is no mockup (a URL, a share, another kind).
  *  A drive path (`C:\\…`, `C:/…`) is a file for a daemon on Windows; elsewhere it names no file this daemon can read. */
 export function evidencePath(ref: string, windows = process.platform === 'win32'): string | null {
   const p = ref.trim().replace(/[?#].*$/, '');
-  if (!p || p.includes('\0') || /^\\\\/.test(p)) return null;
+  if (!p || p.includes('\0') || isShare(p)) return null;
   const drive = /^[a-z]:[\\/]/i.test(p);
   if (drive ? !windows : /^[a-z][a-z0-9+.-]*:/i.test(p)) return null;
   return mockupKind(p) ? p : null;
@@ -364,7 +383,7 @@ export function citedMockups(text: string, windows = process.platform === 'win32
     if (raw.length > CITED_LENGTH) continue;
     // Markdown's emphasis and the sentence's punctuation around the path, then `:12`, a line.
     let p = raw.replace(raw.endsWith('_') ? /^[*_]+/ : /^\*+/, '').replace(/[*_.:!?…]+$/, '').replace(/:\d+(:\d+)?$/, '').replace(/[?#].*$/, '');
-    if (!p || p.includes('\0') || /^\\\\/.test(p) || (/^[a-z][a-z0-9+.-]*:/i.test(p) && !absolute(p, windows))) continue;
+    if (!p || p.includes('\0') || isShare(p) || (/^[a-z][a-z0-9+.-]*:/i.test(p) && !absolute(p, windows))) continue;
     if (!/[\\/]/.test(p) && !mockupKind(p)) continue;
     // A glob names its folder.
     const star = p.indexOf('*');
@@ -399,7 +418,12 @@ const sameBytes = async (a: string, b: string): Promise<boolean> => {
  *  folders, in order, once; then the mockups the rows' texts cite, the latest row first, when they are on disk (a path in a sentence that
  *  leads nowhere is no missing mockup). */
 export async function cardMockups(rows: readonly CardRow[], dirsOf: (seat: string) => readonly string[], deps: MockupsDeps & { home: string }): Promise<Mockup[]> {
-  const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true };
+  const expand = (p: string): string => (p === '~' ? deps.home : p.startsWith('~/') ? join(deps.home, p.slice(2)) : p);
+  const read = rows.map(r => {
+    const { paths, bases } = citedMockups([r.text ?? '', r.ref ?? ''].join('\n'));
+    return { ...r, paths, bases: bases.map(expand), seats: [...dirsOf(r.seat), ...(r.by ? dirsOf(r.by) : [])] };
+  });
+  const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true, known: [...new Set(read.flatMap(r => r.seats))] };
   const out: Mockup[] = [], met = new Set<string>();
   /** The mockups shown, by their path below their `docs/mockups/`: a cited copy with the same bytes, in another worktree, is not listed again. */
   const shown = new Map<string, string[]>();
@@ -438,12 +462,7 @@ export async function cardMockups(rows: readonly CardRow[], dirsOf: (seat: strin
     if (!h) { h = folderHeads(p, b.folders); heads.set(p, h); }
     return h;
   };
-  const expand = (p: string): string => (p === '~' ? deps.home : p.startsWith('~/') ? join(deps.home, p.slice(2)) : p);
   const triesOf = (p: string, dirs: readonly string[]): string[] => { const e = expand(p); return isAbsolute(e) ? [resolve(e)] : [...new Set(dirs.map(d => resolve(d, e)))]; };
-  const read = rows.map(r => {
-    const { paths, bases } = citedMockups([r.text ?? '', r.ref ?? ''].join('\n'));
-    return { ...r, paths, bases: bases.map(expand), seats: [...dirsOf(r.seat), ...(r.by ? dirsOf(r.by) : [])] };
-  });
 
   for (const { ref, seat, seats, bases } of read) {
     const p = ref ? evidencePath(ref) : null;
