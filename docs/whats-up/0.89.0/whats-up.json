@@ -1,0 +1,16 @@
+{
+  "version": "0.89.0",
+  "items": [
+    {
+      "id": "packs",
+      "title": "Change l'apparence de Ledge avec un pack",
+      "text": "Couleurs, mascottes et décor de l'Atelier : choisis un pack dans Réglages › Apparence.",
+      "video": "packs.mp4",
+      "poster": "packs-poster.png",
+      "en": {
+        "title": "Change Ledge's look with a pack",
+        "text": "Colours, mascots and the Atelier's scenery: choose a pack in Settings › Appearance."
+      }
+    }
+  ]
+}
