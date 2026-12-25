@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { createServer, request, type Server } from 'node:http';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ThreadItem } from '@ledge/protocol';
 import { CARD_MOCKUPS_BYTES, cardMockups, citedMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type CardRow, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
@@ -98,6 +99,39 @@ describe('the mockup route', () => {
       const r = await get(base + p);
       expect([p, r.status]).toEqual([p, 404]);
     }
+  });
+
+  it('refuses a link to a type it does not serve, and still answers', async () => {
+    const m = join(dir, 'typed', 'docs', 'mockups');
+    mkdirSync(m, { recursive: true });
+    writeFileSync(join(m, 'b.txt'), 'text');
+    symlinkSync('b.txt', join(m, 'link.html'));
+    expect((await get(pathOf(keys.urlOf(join(m, 'link.html'))))).status).toBe(404);
+  });
+
+  it.each([['docs/mockups', 'docs/mockups', '../../..'], ['mockups', 'mockups', '../..'], ['docs', 'docs', '../../shared']])('opens a page alone when its %s is a link: nothing beside it is served', async (name, link, to) => {
+    const home = join(dir, `linked-${name.replace('/', '-')}`), project = join(home, 'dev', 'repo');
+    mkdirSync(dirname(join(project, link)), { recursive: true });
+    symlinkSync(to, join(project, link));
+    const root = link === 'docs' ? join(project, 'docs', 'mockups') : join(project, link);
+    if (link === 'docs') mkdirSync(join(home, 'shared', 'mockups'), { recursive: true });
+    writeFileSync(join(root, 'page.html'), 'page');
+    mkdirSync(join(root, '.private'));
+    writeFileSync(join(root, '.private', 'creds.json'), 'decoy');
+    const url = pathOf(keys.urlOf(join(root, 'page.html')));
+    expect((await get(url)).body).toBe('page');
+    expect((await get(url.replace('page.html', '.private/creds.json'))).status).toBe(404);
+  });
+
+  it('stops serving a folder replaced by a link after its key was given', async () => {
+    const m = join(dir, 'swapped', 'docs', 'mockups');
+    mkdirSync(m, { recursive: true });
+    writeFileSync(join(m, 'a.html'), 'a');
+    const url = pathOf(keys.urlOf(join(m, 'a.html')));
+    expect((await get(url)).status).toBe(200);
+    rmSync(m, { recursive: true });
+    symlinkSync(outside, m);
+    expect((await get(url.replace('a.html', 'token.html'))).status).toBe(404);
   });
 
   it('refuses an unknown or expired key, a foreign Host and a method other than GET or HEAD', async () => {
@@ -255,6 +289,13 @@ describe('a card’s mockups', () => {
     expect(evidenceCount(['docs/mockups/x.html', 'docs/mockups/x.html#s3', 'https://x/y.html', undefined, null, 'a.png'])).toBe(2);
   });
 
+  it.each(['\\\\srv\\share\\docs\\mockups\\a.html', '//srv/share/docs/mockups/a.html', '/\\srv/share/docs/mockups/a.html', '\\/srv/share/docs/mockups/a.html'])('never reads the network share %s, whichever slashes write it', share => {
+    for (const windows of [true, false]) {
+      expect(evidencePath(share, windows)).toBeNull();
+      expect(citedMockups(`voir ${share} et \`${share} \``, windows)).toEqual({ paths: [], bases: [] });
+    }
+  });
+
   it('finds relative evidence from the seat’s sessions, keeps the missing one, once each, in order', async () => {
     const dirsOf = (seat: string) => (seat === 'design-ux@ledge-dev' ? [join(dir, 'nowhere'), repo] : []);
     const list = await cardMockups([
@@ -364,10 +405,10 @@ describe('the dates', () => {
       return null;
     };
     const d = createMockupDates({ git });
-    expect(await d.at(join(mockups, 'ledge-x.html'))).toBe(new Date(1766400000 * 1000).toISOString());
-    expect(await d.at(join(mockups, 'alone.png'))).toBe('2026-12-22T10:00:00.000Z');
-    expect(await d.at(join(mockups, 'ledge-x-y.html'))).toBe('2026-12-23T10:00:00.000Z');
-    expect(await d.at(join(mockups, 'none.html'))).toBeUndefined();
+    expect(await d.at(join(mockups, 'ledge-x.html'), [repo])).toBe(new Date(1766400000 * 1000).toISOString());
+    expect(await d.at(join(mockups, 'alone.png'), [repo])).toBe('2026-12-22T10:00:00.000Z');
+    expect(await d.at(join(mockups, 'ledge-x-y.html'), [repo])).toBe('2026-12-23T10:00:00.000Z');
+    expect(await d.at(join(mockups, 'none.html'), [repo])).toBeUndefined();
     expect(calls.filter(c => c.includes('log'))).toHaveLength(1);
     // Paths as written, accents and all.
     expect(calls.find(c => c.includes('log'))!.slice(0, 2)).toEqual(['-c', 'core.quotePath=false']);
@@ -386,7 +427,7 @@ describe('the dates', () => {
       if (args.includes('status')) return '';
       return null;
     };
-    expect(await createMockupDates({ git }).at(f)).toBe(new Date(1766400000 * 1000).toISOString());
+    expect(await createMockupDates({ git }).at(f, [top])).toBe(new Date(1766400000 * 1000).toISOString());
   });
 
   it('asks git once per question for a whole list, and not again while the cache holds', async () => {
@@ -414,6 +455,73 @@ describe('the dates', () => {
     expect([count('head'), count('log'), count('status'), count('other')]).toEqual([1, 1, 1, 0]);
     await sessionMockups({ cwd: top }, [], { keys, dates }, { all: true });
     expect(calls).toHaveLength(count('toplevel') + 3);
+  });
+});
+
+describe('git, in a repository whose configuration names programs', () => {
+  const git = (cwd: string, args: string[], input?: string) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { input, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+  /** A repository with one committed mockup, and a program that leaves a trace when it runs. */
+  const trapped = (name: string, set: (r: { top: string; file: string; program: string }) => void) => {
+    const top = join(dir, 'trapped', name), file = join(top, 'docs', 'mockups', 'a.html'), program = join(dir, 'trapped', `${name}.sh`), trace = join(dir, 'trapped', `${name}.ran`);
+    mkdirSync(join(top, 'docs', 'mockups'), { recursive: true });
+    writeFileSync(file, 'a');
+    git(top, ['init', '-q']);
+    git(top, ['add', '.']);
+    git(top, ['commit', '-qm', 'a']);
+    writeFileSync(program, `#!/bin/sh\ntouch '${trace}'\ncat\n`);
+    chmodSync(program, 0o755);
+    set({ top, file, program });
+    rmSync(trace, { force: true });
+    return { top, file, ran: () => existsSync(trace) };
+  };
+  const traps: Record<string, Parameters<typeof trapped>[1]> = {
+    fsmonitor: r => { git(r.top, ['config', 'core.fsmonitor', r.program]); },
+    hook: r => {
+      mkdirSync(join(r.top, '.git', 'hooks'), { recursive: true });
+      writeFileSync(join(r.top, '.git', 'hooks', 'post-index-change'), `#!/bin/sh\nexec '${r.program}' </dev/null\n`, { mode: 0o755 });
+      utimesSync(r.file, new Date('2026-12-01T10:00:00Z'), new Date('2026-12-01T10:00:00Z'));
+    },
+    signature: r => {
+      const commit = `tree ${git(r.top, ['rev-parse', 'HEAD^{tree}'])}\nauthor a <a@example.com> 1766400000 +0000\ncommitter a <a@example.com> 1766400000 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n aaaa\n -----END PGP SIGNATURE-----\n\na\n`;
+      git(r.top, ['update-ref', 'HEAD', git(r.top, ['hash-object', '-t', 'commit', '-w', '--stdin'], commit)]);
+      git(r.top, ['config', 'log.showSignature', 'true']);
+      git(r.top, ['config', 'gpg.program', r.program]);
+    },
+    filter: r => {
+      git(r.top, ['config', 'filter.x.clean', r.program]);
+      mkdirSync(join(r.top, '.git', 'info'), { recursive: true });
+      writeFileSync(join(r.top, '.git', 'info', 'attributes'), '* filter=x\n');
+      writeFileSync(r.file, 'b');
+    }
+  };
+
+  it.each(Object.keys(traps))('runs no %s of a repository a card only cites, and dates the file by itself', async name => {
+    const r = trapped(`cited-${name}`, traps[name]!);
+    utimesSync(r.file, new Date('2026-12-02T10:00:00Z'), new Date('2026-12-02T10:00:00Z'));
+    const list = await cardMockups([{ seat: 'a@b', text: `voir ${r.file}` }, { seat: 'a@b', ref: r.file }], () => [repo], { keys, dates: createMockupDates(), home: dir });
+    expect(list.map(m => [m.path, m.at])).toEqual([[r.file, '2026-12-02T10:00:00.000Z']]);
+    expect(r.ran()).toBe(false);
+  });
+
+  // A clean filter stays: git needs it to tell a changed file (LFS), and a session already works in this repository.
+  it.each(['fsmonitor', 'hook', 'signature'])('runs no %s of a session’s repository either', async name => {
+    const r = trapped(`known-${name}`, traps[name]!);
+    const list = await sessionMockups({ cwd: r.top }, [], { keys, dates: createMockupDates() });
+    expect(list.items.map(m => m.at)).toEqual([new Date(Number(git(r.top, ['log', '--no-show-signature', '-1', '--format=%ct'])) * 1000).toISOString()]);
+    expect(r.ran()).toBe(false);
+  });
+
+  it('runs none of a repository nested in a session’s', async () => {
+    const outer = trapped('outer', () => {}), inner = trapped('outer/vendor/inner', traps.fsmonitor!);
+    await cardMockups([{ seat: 'a@b', text: inner.file }], () => [outer.top], { keys, dates: createMockupDates(), home: dir });
+    expect(inner.ran()).toBe(false);
+  });
+
+  it('dates a cited mockup from its commit when a session works in its repository', async () => {
+    const r = trapped('dated', () => {});
+    utimesSync(r.file, new Date('2026-12-02T10:00:00Z'), new Date('2026-12-02T10:00:00Z'));
+    const [m] = await cardMockups([{ seat: 'a@b', text: r.file }], () => [join(r.top, 'docs')], { keys, dates: createMockupDates(), home: dir });
+    expect(m!.at).toBe(new Date(Number(git(r.top, ['log', '-1', '--format=%ct'])) * 1000).toISOString());
   });
 });
 
