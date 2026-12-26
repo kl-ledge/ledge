@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.88.3 - 2026-12-26
+
+### Corrections
+
+- **Sur le téléphone, tu peux écrire pendant que l'agent travaille**, comme sur Ledge Desktop. Le champ du fil était fermé jusqu'à la fin du tour ; il reste ouvert, et l'agent lit ton message à la suite.
+- **Un message envoyé pendant un long tour reste dans le fil.** Il pouvait en disparaître au bout de quelques secondes, jusqu'à ce que l'agent le lise.
+
 ## 0.88.2 - 2026-12-25
 
 ### Sécurité
