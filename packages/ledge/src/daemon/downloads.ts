@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 /**
  * The Downloads folder of the person in front of this machine, where `packs.export` writes (docs/mockups/ledge-packs-share.md, step 1).
@@ -49,7 +49,7 @@ async function fromWsl(d: DownloadsDeps): Promise<string> {
     win = win32.join(profile, 'Downloads');
   }
   const linux = (await d.run('wslpath', ['-u', win], { timeout: WSLPATH_MS })).trim();
-  if (!isAbsolute(linux)) throw new Error('wslpath gave no folder');
+  if (!posix.isAbsolute(linux)) throw new Error('wslpath gave no folder');
   return linux;
 }
 
@@ -62,17 +62,17 @@ async function fromWindows(d: DownloadsDeps): Promise<string> {
   return win32.join(d.home, 'Downloads');
 }
 
-/** `XDG_DOWNLOAD_DIR` from the environment or `user-dirs.dirs`, where it reads `"$HOME/…"`; anything else falls back to `~/Downloads`. */
+/** Paths here are POSIX whatever separator the host uses, so the Linux case reads the same when tested on Windows. `XDG_DOWNLOAD_DIR` from the environment or `user-dirs.dirs`, where it reads `"$HOME/…"`; anything else falls back to `~/Downloads`. */
 async function fromXdg(d: DownloadsDeps): Promise<string> {
   const expand = (v: string) => v.replace(/^\$HOME(?=\/|$)/, d.home);
   const set = d.env.XDG_DOWNLOAD_DIR;
-  if (set && isAbsolute(expand(set))) return expand(set);
+  if (set && posix.isAbsolute(expand(set))) return expand(set);
   try {
-    const dirs = await d.readFile(join(d.env.XDG_CONFIG_HOME || join(d.home, '.config'), 'user-dirs.dirs'));
+    const dirs = await d.readFile(posix.join(d.env.XDG_CONFIG_HOME || posix.join(d.home, '.config'), 'user-dirs.dirs'));
     const value = /^XDG_DOWNLOAD_DIR="([^"]*)"/m.exec(dirs)?.[1];
-    if (value && isAbsolute(expand(value)) && expand(value) !== d.home) return expand(value);
+    if (value && posix.isAbsolute(expand(value)) && expand(value) !== d.home) return expand(value);
   } catch { /* no such file */ }
-  return join(d.home, 'Downloads');
+  return posix.join(d.home, 'Downloads');
 }
 
 /** WSL, even for a daemon started by systemd, whose environment has no `WSL_DISTRO_NAME`: its kernel says so. */
@@ -85,7 +85,7 @@ async function inWsl(d: DownloadsDeps): Promise<boolean> {
 export async function downloadsDir(d: DownloadsDeps = realDeps()): Promise<string> {
   if (d.platform === 'win32') return fromWindows(d);
   if (d.platform === 'linux' && await inWsl(d)) return fromWsl(d);
-  if (d.platform === 'darwin') return join(d.home, 'Downloads');
+  if (d.platform === 'darwin') return posix.join(d.home, 'Downloads');
   return fromXdg(d);
 }
 
