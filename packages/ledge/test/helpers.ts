@@ -14,7 +14,7 @@ export function testSocketPath(socket: string): string {
   return join(process.env.TMUX_TMPDIR ?? '/tmp', `tmux-${process.getuid!()}`, socket);
 }
 
-export async function until(pred: () => boolean | Promise<boolean>, ms = 4000): Promise<void> {
+export async function until(pred: () => boolean | Promise<boolean>, ms = process.platform === 'win32' ? 12_000 : 4000): Promise<void> {
   const t0 = Date.now();
   while (!(await pred())) {
     if (Date.now() - t0 > ms) throw new Error('timeout');
