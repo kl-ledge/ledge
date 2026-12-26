@@ -82,7 +82,7 @@ export function href(r: Route): string {
 export const navigate = (r: Route): void => { globalThis.location.hash = href(r); };
 
 /*
- * Where the user came from, so « Retour » goes back to it instead of to a fixed screen. Each history entry of the app
+ * Where the user came from, so « Retour » steps back when that is the parent screen, instead of adding an entry. Each history entry of the app
  * carries its position (`history.state.ledge`, 0 for the one the app was opened on); `trail` holds the address seen at
  * each position since the page loaded (a reload forgets them, the positions stay).
  */
@@ -117,17 +117,37 @@ if (typeof globalThis.addEventListener === 'function' && globalThis.history && g
 /** Goes to `r` in place of the current entry (a redirect, not a step the user took). */
 export const replaceRoute = (r: Route): void => { replacing = true; globalThis.location.replace(href(r)); };
 
-/** The screen « Retour » leads to: the one before in this app when there is one, else `fallback`; `known` when it is the one before. */
-export function backTarget(fallback: Route): { route: Route; known: boolean; inApp: boolean } {
-  if (position === 0) return { route: fallback, known: false, inApp: false };
-  const before = trail[position - 1];
-  return before === undefined ? { route: fallback, known: false, inApp: true } : { route: parseRoute(before), known: true, inApp: true };
+/** `before` is the parent screen itself: the Sessions list whatever its filter, else the very same address. */
+const isParent = (before: Route, parent: Route): boolean =>
+  (before.name === 'sessions' && parent.name === 'sessions') || href(before) === href(parent);
+
+/**
+ * The screen « Retour » leads to: always `parent`, the one above this screen, wherever the user came from. Réglages opens over any
+ * screen, so its parent is the last one seen outside it. `inApp` when that is a step back in the app's history, `known` when that
+ * step's address is known (a reload forgets it).
+ */
+export function backTarget(parent: Route): { route: Route; known: boolean; inApp: boolean } {
+  const here = parseRoute(globalThis.location.hash);
+  const settings = here.name === 'connection' && here.section !== 'usage';
+  if (settings) {
+    for (let at = position - 1; at >= 0; at -= 1) {
+      const address = trail[at];
+      if (address === undefined) return at === position - 1 ? { route: parent, known: false, inApp: true } : { route: parent, known: false, inApp: false };
+      const route = parseRoute(address);
+      if (route.name !== 'connection') return { route, known: true, inApp: at === position - 1 };
+    }
+    return { route: parent, known: false, inApp: false };
+  }
+  const address = position > 0 ? trail[position - 1] : undefined;
+  const before = address === undefined ? null : parseRoute(address);
+  return before && isParent(before, parent) ? { route: before, known: true, inApp: true } : { route: parent, known: false, inApp: false };
 }
 
-/** « Retour »: one step back in the app's history, or, opened here from outside (a shared link, a notification), to `fallback`. */
-export function goBack(fallback: Route): void {
-  if (position > 0) globalThis.history.back();
-  else replaceRoute(fallback);
+/** « Retour »: to the parent screen, by a step back when it is the one before, else in place of this screen. */
+export function goBack(parent: Route): void {
+  const to = backTarget(parent);
+  if (to.inApp) globalThis.history.back();
+  else replaceRoute(to.route);
 }
 
 const subscribe = (fn: () => void) => { globalThis.addEventListener('hashchange', fn); return () => globalThis.removeEventListener('hashchange', fn); };
