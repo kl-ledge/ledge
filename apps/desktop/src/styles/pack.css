@@ -189,3 +189,19 @@
 .pk-seg button { border: 0; background: transparent; color: var(--muted-foreground); font-size: 12px; padding: 4px 12px; cursor: pointer; }
 .pk-seg button.on { background: var(--accent); color: var(--foreground); }
 .pk-link.pk-inline { display: inline; font-size: inherit; }
+
+/* Step 3, sharing to the gallery: the window's three parts, its checks, rules and steps (docs/mockups/packs-share/packs.css). */
+.pk-dlg-body h3 { margin: 6px 0 -2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+.pk-agree { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.pk-checks, .pk-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.pk-checks li { display: flex; gap: 8px; align-items: center; }
+.pk-checks svg { color: var(--success-text, var(--success, #3fae6a)); flex: none; }
+.pk-rules li { position: relative; padding-left: 16px; }
+.pk-rules li::before { content: ''; position: absolute; left: 3px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
+.pk-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pk-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.pk-steps li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 1px; }
+.pk-num, .pk-tick { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--foreground); margin-top: 1px; }
+.pk-tick { background: color-mix(in srgb, var(--success, #3fae6a) 22%, transparent); color: var(--success-text, var(--success, #3fae6a)); }
+.pk-steps.done .ledge-btn { height: 26px !important; padding: 0 8px !important; font-size: 12px !important; }
+.pk-dlg-body .pk-loading { display: flex; gap: 8px; align-items: center; margin: 0 !important; }

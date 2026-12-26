@@ -133,7 +133,10 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
     /** Step 2 « Galerie » (give `daemon.packsGallery` too): what `packs.gallery` answers (`hold`: never), each pack's previews by
      *  `<id>/<theme>`, the manifests a download installs (by id, at the index's version), and how a download ends (`hold`: never). */
     gallery?: { index: GalleryPack[] | 'unreachable' | 'hold'; previews?: Record<string, { mime: 'image/png' | 'image/webp' | 'image/jpeg'; data: string }>;
-      manifests?: Record<string, PackManifest>; download?: 'ok' | 'hold' | PackProblem } };
+      manifests?: Record<string, PackManifest>; download?: 'ok' | 'hold' | PackProblem };
+    /** Step 3 « Partage » (give `daemon.packsShare` too): how `packs.share` answers, its check and its writing (`hold`: never;
+     *  `gallery`: the pack comes from the gallery); a written pack is `<id>.zip` in /home/me/Downloads. */
+    share?: { images: number; bytes: number; check?: 'ok' | 'hold' | 'gallery' | PackProblem[]; write?: 'ok' | 'hold' | 'gallery' | PackProblem[] } };
   board?: { board: Omit<OpenRigBoardChanged, 'type' | 'requestId' | 'machineId'>; details?: Record<string, Omit<OpenRigCardDetail, 'type' | 'requestId' | 'machineId' | 'id'>>; /** A gesture that takes this long. */ delayMs?: number; fails?: Partial<Record<'request' | 'unblock' | 'note' | 'gateSetup' | 'attach', string>>;
     /** The archive (give `daemon.openrigArchive` too): more ended cards. « Livré » and the archive split them, with the board's own
      *  delivered cards, at the machine's delay (1 day; `openrig.archiveAfter` changes it, `refuseDelay` refuses it). */
@@ -193,6 +196,12 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
           pk.list = [...pk.list.filter(e => e.id !== g.id), { ok: true, id: g.id, manifest: gal.manifests[g.id]!, from: 'gallery', gallery: g.id, version: g.version }];
           ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, id: g.id }));
         }
+      }
+      const sh = pk?.share;
+      if (msg.type === 'packs.share' && sh) {
+        const how = (msg.check ? sh.check : sh.write) ?? 'ok';
+        if (how !== 'hold') ws.send(JSON.stringify({ type: 'packs.shared', rid: msg.rid, pack: msg.pack, ...(how === 'gallery' ? { gallery: true } : Array.isArray(how) ? { problems: how }
+          : { images: sh.images, bytes: sh.bytes, ...(msg.check ? {} : { file: `${msg.pack}.zip`, path: `/home/me/Downloads/${msg.pack}.zip` }) }) }));
       }
       if (msg.type === 'packs.image' && extras.packs) ws.send(JSON.stringify({ type: 'packs.image.result', rid: msg.rid, ...(extras.packs.images?.[`${msg.pack}/${msg.file}`] ?? { reason: 'missing_image' }) }));
       if (msg.type === 'mockups.list' && extras.mockups) ws.send(JSON.stringify({ type: 'mockups.listing', requestId: msg.requestId, id: msg.id, ...extras.mockups(msg) }));

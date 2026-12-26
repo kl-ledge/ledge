@@ -535,6 +535,43 @@ export const fr = {
         updateNoAnswer: (name: string) => `Ledge n’a pas répondu : le pack ${name} n’a pas été mis à jour. Réessayez.`,
         removeGallery: 'Son dossier est supprimé de ~/.ledge/packs. Il vient de la galerie : vous pourrez le réinstaller.'
       },
+      packShare: {
+        share: 'Partager dans la galerie…',
+        title: (name: string) => `Partager « ${name} » dans la galerie`,
+        checked: 'Vérifié par Ledge', checking: 'Vérification…', checkRead: 'Le pack se lit sans erreur',
+        checkImages: (n: number, size: string) => `${n} images, ${size} en tout`,
+        checkThemes: { both: 'Des couleurs pour le thème sombre et le clair', dark: 'Des couleurs pour le thème sombre seulement', light: 'Des couleurs pour le thème clair seulement', none: 'Pas de couleurs : mascottes et images seulement' } as Record<'both' | 'dark' | 'light' | 'none', string>,
+        rulesTitle: 'Ce que la galerie accepte',
+        licence: 'Le pack est partagé sous la licence', licenceMore: ': chacun peut l’utiliser, le copier et le modifier, même hors de Ledge, à condition de vous citer comme auteur.',
+        licenceUrl: 'https://creativecommons.org/licenses/by/4.0/deed.fr',
+        rule1: 'Des images que vous avez faites, ou que vous avez le droit de partager sous cette licence.',
+        rule2: 'Pas de marque, de personnage ni d’univers qui appartient à quelqu’un d’autre (films, séries, jeux…). Un tel pack reste partageable en fichier .zip, hors de la galerie.',
+        rule3: 'Tout le monde pourra l’installer et le voir. La galerie n’a ni notes ni commentaires.',
+        agree: 'Mon pack respecte ces règles, et je le partage sous CC BY 4.0',
+        stepsTitle: 'Ce qui va se passer',
+        step1: (file: string) => `Ledge crée ${file} dans Téléchargements.`,
+        step2: 'GitHub s’ouvre sur une demande déjà remplie, licence comprise.',
+        step3: 'Vous y déposez le fichier, puis vous envoyez la demande.',
+        account: 'Il faut un compte GitHub, gratuit.',
+        go: 'Créer le .zip et ouvrir GitHub',
+        blockedTitle: (name: string) => `« ${name} » ne peut pas être partagé`,
+        blockedOne: 'Corrigez d’abord ce problème ; le pack doit être lisible pour entrer dans la galerie :',
+        blockedMany: 'Corrigez d’abord ces problèmes ; le pack doit être lisible pour entrer dans la galerie :',
+        fromGallery: 'Ce pack vient déjà de la galerie : seul son auteur peut l’y partager.',
+        sentTitle: 'Plus qu’une étape, sur GitHub',
+        sentZip: (file: string) => `${file} est dans Téléchargements.`, showFile: 'Afficher le fichier',
+        sentGithub: 'La demande est ouverte dans votre navigateur.', reopen: 'Rouvrir la demande',
+        sentDrop: (file: string) => `Glissez ${file} dans la demande, puis cliquez sur « Create ».`,
+        sentNext: 'Un robot vérifie le pack et prépare son aperçu. Le responsable de la galerie l’accepte, ou explique pourquoi non, dans la demande. GitHub vous prévient.',
+        // The gallery's request, in the sharer's Ledge language (decision 8 of the mockup).
+        requestTitle: (name: string) => `Nouveau pack : ${name}`,
+        requestThemes: { both: 'sombre et clair', dark: 'sombre seulement', light: 'clair seulement', none: 'sans couleurs' } as Record<'both' | 'dark' | 'light' | 'none', string>,
+        request: (p: { name: string; id: string; images: number; size: string; themes: string; version: string; date: string; file: string }) =>
+          `Pack : ${p.name} (dossier ${p.id}, ${p.images} images, ${p.size}, ${p.themes})\nVérifié par Ledge ${p.version} le ${p.date}.\n\n`
+          + 'Licence : en envoyant cette demande, je partage ce pack sous la licence Creative Commons\nAttribution 4.0 International (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).\n'
+          + 'J’ai fait ses images, ou j’ai le droit de les partager sous cette licence.\nIl ne reprend aucune marque, aucun personnage ni aucun univers qui appartient à quelqu’un d’autre.\n\n'
+          + `Déposez ${p.file} ci-dessous, puis cliquez sur « Create ».`
+      },
       theme: 'Thème', themeHint: 'Change aussi la matière des mascottes.',
       themes: { light: ['Clair', 'Galet'], dark: ['Sombre', 'Signal'] } as Record<'light' | 'dark', readonly [string, string]>,
       themeSaved: { light: 'Thème clair · Galet', dark: 'Thème sombre · Signal' } as Record<'light' | 'dark', string>,

@@ -9,6 +9,7 @@ import { choosePack, downloadPack, exportPack, installZip, readGallery, receiveZ
 import { Menu, MenuItem } from '../shell/Menu';
 import { openFolder, openUrl } from '../tauri/bridge';
 import { Row } from './controls';
+import { canShare, SHARE, ShareDialog } from './PackShare';
 import { DOT3, DOWNLOAD, GUIDE_URL, RemoveDialog, TRASH, UPLOAD, WARN, ZipConfirm, ZipIdentical, ZipRefused, ZipSame, type Pending, type ZipPack } from './PackFile';
 import { GalleryDialog, GLOBE, newerIn, REFRESH, type Failed } from './PackGallery';
 import type { SettingsContext } from './SettingsPage';
@@ -20,7 +21,8 @@ type Dialog =
   | { kind: 'refused'; file: string; problems: PackProblem[] }
   | ({ kind: 'received'; upload: string; file: string; inspected: Inspected } & Pending)
   | ({ kind: 'remove'; id: string } & Pending)
-  | { kind: 'gallery' };
+  | { kind: 'gallery' }
+  | { kind: 'share'; id: string };
 
 /** The pack Ledge wears (docs/guides/packs.md): its own look, or a folder of `~/.ledge/packs`. A folder that cannot be worn says why
  *  under the cards. Nothing with a daemon that does not know packs. A daemon that says `packsFile` also installs a .zip (picked or
@@ -31,7 +33,7 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
   const { t } = useI18n();
   const a = t.settings.appearance;
   const f = a.packFile;
-  const { offered, read, dir, entries, chosen, file: canFile, version, gallery, index, downloading } = usePacks();
+  const { offered, read, dir, entries, chosen, file: canFile, version, gallery, share, index, downloading } = usePacks();
   const g = a.packGallery;
   const [failed, setFailed] = useState<Record<string, Failed>>({});
   const worn = usePack();
@@ -129,6 +131,7 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
                   trigger={tr => <button className="pk-more" aria-label={f.more(p.manifest.name)} {...tr}><Icon d={DOT3} size={16} /></button>}>
                   {(() => { const n = newerIn(galleryPacks, p); return n && <MenuItem disabled={!!downloading} onSelect={() => void get(n, true, 'menu')}><span><Icon d={REFRESH} size={13} />{g.update}</span></MenuItem>; })()}
                   <MenuItem onSelect={() => void exportZip(p.id)}><span><Icon d={DOWNLOAD} size={13} />{f.exportZip}</span></MenuItem>
+                  {canShare(p, share) && <MenuItem onSelect={() => setDialog({ kind: 'share', id: p.id })}><span><Icon d={SHARE} size={13} />{a.packShare.share}</span></MenuItem>}
                   <MenuItem onSelect={() => setDialog({ kind: 'remove', id: p.id })}><span><Icon d={TRASH} size={13} />{f.remove}</span></MenuItem>
                 </Menu>
               )}
@@ -156,6 +159,7 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
       {dialog?.kind === 'received' && <Received d={dialog} onClose={() => setDialog(null)} onInstall={(wear, as) => void install(dialog, wear, as)} />}
       {dialog?.kind === 'remove' && <RemoveDialog name={nameOf(dialog.id)} from={packs.find(p => p.id === dialog.id)?.from} worn={current === dialog.id}
         busy={dialog.busy} error={dialog.error} onClose={() => setDialog(null)} onExport={() => void exportZip(dialog.id)} onRemove={() => void remove(dialog)} />}
+      {dialog?.kind === 'share' && (() => { const p = packs.find(x => x.id === dialog.id); return p && <ShareDialog pack={p} onClose={() => setDialog(null)} />; })()}
       {dialog?.kind === 'gallery' && <GalleryDialog installed={packs} failed={failed} onClose={() => setDialog(null)} onGet={(p, update) => void get(p, update, 'gallery')} />}
     </Row>
   );
