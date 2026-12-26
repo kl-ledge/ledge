@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { sessionKey } from '../src/auth.js';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -298,23 +298,29 @@ describe('mapHook codex', () => {
 });
 
 describe('runHook', () => {
+  /** Far above what a hook takes, far below the waits it must not make: a loaded machine adds a few hundred ms (369 for 250 on CI). */
+  const PROMPT_MS = 2000;
   it('falls back to session_id when LEDGE_SESSION is empty', () => {
     process.env.LEDGE_SESSION = '';
     expect(mapClaudeHook('Stop', { session_id: 'uuid-1' }, at)?.id).toBe('uuid-1');
   });
   it('stays within its wait and one retry against a server that accepts and never answers', async () => {
-    const srv = createServer(() => {});
+    // The connections are counted: the clock alone would need a tight limit to tell one retry from two.
+    let connections = 0;
+    const srv = createServer(() => { connections += 1; });
     await new Promise<void>(r => srv.listen(0, '127.0.0.1', r));
     const port = (srv.address() as { port: number }).port;
     const t0 = Date.now();
     await runHook('Stop', JSON.stringify({ session_id: 's' }), { port, timeoutMs: 150, retryMs: 100 });
-    expect(Date.now() - t0).toBeLessThan(320);
+    expect(Date.now() - t0).toBeLessThan(PROMPT_MS);
+    expect(connections).toBe(2);
     srv.close();
   });
   it('returns quickly and never throws when no daemon listens', async () => {
     const t0 = Date.now();
-    await expect(runHook('Stop', JSON.stringify({ session_id: 's' }), { port: 1, timeoutMs: 150 })).resolves.toBeUndefined();
-    expect(Date.now() - t0).toBeLessThan(200);
+    await expect(runHook('Stop', JSON.stringify({ session_id: 's' }), { port: 1, timeoutMs: 10_000 })).resolves.toBeUndefined();
+    // A refused connection ends the hook at once: it does not sit out its wait.
+    expect(Date.now() - t0).toBeLessThan(PROMPT_MS);
   });
   it('swallows invalid stdin', async () => {
     await expect(runHook('Stop', '{{{', { port: 1, timeoutMs: 50 })).resolves.toBeUndefined();
@@ -339,9 +345,8 @@ describe('runHook', () => {
     const srv = await startServer({ store, tmux: {} as never, port: 0 });
     const t0 = Date.now();
     await runHook('Stop', JSON.stringify({ session_id: 'live-1' }), { port: srv.port });
-    expect(Date.now() - t0).toBeLessThan(200);
-    await new Promise(r => setTimeout(r, 50));
-    expect(store.get('live-1')?.state).toBe('idle');
+    expect(Date.now() - t0).toBeLessThan(PROMPT_MS);
+    await vi.waitFor(() => expect(store.get('live-1')?.state).toBe('idle'));
     await srv.close();
   });
 });
