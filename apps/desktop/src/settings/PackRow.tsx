@@ -146,7 +146,7 @@ function Received({ d, onClose, onInstall }: { d: Extract<Dialog, { kind: 'recei
   const pack: ZipPack = { file: d.file, manifest, images, bytes, art };
   if (same === 'identical') return <ZipIdentical pack={pack} onClose={onClose} />;
   // « Remplacer » keeps the worn choice as it is: the pack in the folder of that name is the received one.
-  if (same === 'different') return <ZipSame pack={pack} other={keep ?? `${id}-2`} {...pending} onClose={onClose} onReplace={() => onInstall(false, 'replace')} onKeepBoth={() => onInstall(false, 'keep')} />;
+  if (same === 'different') return <ZipSame pack={pack} other={keep} {...pending} onClose={onClose} onReplace={() => onInstall(false, 'replace')} onKeepBoth={() => onInstall(false, 'keep')} />;
   return <ZipConfirm pack={pack} {...pending} onClose={onClose} onInstall={wear => onInstall(wear)} />;
 }
 

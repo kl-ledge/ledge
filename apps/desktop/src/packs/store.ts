@@ -190,6 +190,8 @@ export async function receiveZip(zip: File): Promise<Received> {
   }
   const m = await ask({ type: 'packs.inspect', upload, file });
   if (m?.type !== 'packs.inspected') return null;
+  // Nothing wrong but nothing to show (no manifest or no folder) cannot be offered either.
+  if (!m.problems.length && (!m.manifest || !m.id)) return { file, problems: [{ reason: 'unreadable' }] };
   return m.problems.length ? { file, problems: m.problems } : { upload, file, inspected: m };
 }
 

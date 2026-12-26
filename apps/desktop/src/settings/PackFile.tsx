@@ -79,15 +79,16 @@ export function ZipRefused({ file, reasons, onGuide, onClose }: { file: string; 
   );
 }
 
-/** A pack of the same folder name is installed: replace it, keep both (the received one under `other`, which the dialog says), or cancel. */
-export function ZipSame({ pack, other, busy, error, onClose, onReplace, onKeepBoth }: { pack: ZipPack; other: string; onClose(): void; onReplace(): void; onKeepBoth(): void } & Pending): JSX.Element {
+/** A pack of the same folder name is installed: replace it, keep both (the received one under `other`, the daemon's free name, which
+ *  the dialog says; without one, only replace), or cancel. */
+export function ZipSame({ pack, other, busy, error, onClose, onReplace, onKeepBoth }: { pack: ZipPack; other?: string; onClose(): void; onReplace(): void; onKeepBoth(): void } & Pending): JSX.Element {
   const f = useI18n().t.settings.appearance.packFile;
   return (
     <Dialog title={f.sameTitle(pack.manifest.name)} onClose={onClose} error={error}
-      foot={<><Button size="sm" variant="ghost" onClick={onClose}>{f.cancel}</Button><span className="pk-sp" /><Button size="sm" disabled={busy} onClick={onKeepBoth}>{f.keepBoth}</Button><Button size="sm" variant="primary" disabled={busy} onClick={onReplace}>{f.replace}</Button></>}>
+      foot={<><Button size="sm" variant="ghost" onClick={onClose}>{f.cancel}</Button><span className="pk-sp" />{other && <Button size="sm" disabled={busy} onClick={onKeepBoth}>{f.keepBoth}</Button>}<Button size="sm" variant="primary" disabled={busy} onClick={onReplace}>{f.replace}</Button></>}>
       <Card pack={pack} />
       <p>{f.sameText}</p>
-      <p className="pk-muted">{f.keepBothNote(other)}</p>
+      {other && <p className="pk-muted">{f.keepBothNote(other)}</p>}
     </Dialog>
   );
 }

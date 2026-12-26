@@ -14,7 +14,7 @@ const OCEAN: PackEntry = { ok: true, id: 'ocean', manifest: { ledgePack: 1, name
 const RECEIVED: PackEntry = { ok: true, id: 'bunnies', manifest: BUNNIES, from: 'zip' };
 
 /** What the daemon answers a .zip: its problems, or how it stands against an installed pack. */
-interface Script { problems?: PackProblem[]; same?: 'none' | 'different' | 'identical'; install?: 'ok' | PackProblem | 'silent'; export?: 'ok' | PackProblem; remove?: 'ok' | PackProblem }
+interface Script { problems?: PackProblem[]; noManifest?: boolean; same?: 'none' | 'different' | 'identical'; install?: 'ok' | PackProblem | 'silent'; export?: 'ok' | PackProblem; remove?: 'ok' | PackProblem }
 
 beforeEach(() => {
   localStorage.clear(); resetPacksForTests();
@@ -41,7 +41,7 @@ function answer(d: MockDaemon, packs: { list: PackEntry[] }, s: Script): void {
     if (m.type === 'packs.image') d.reply({ type: 'packs.image.result', rid: m.rid, mime: 'image/png', data: 'AAAA' });
     if (m.type === 'packs.upload') d.reply({ type: 'packs.uploaded', rid: m.rid, upload: m.upload, part: m.part });
     if (m.type === 'packs.inspect') d.reply({ type: 'packs.inspected', rid: m.rid, upload: m.upload, problems: s.problems ?? [],
-      ...(s.problems?.length ? {} : { id: 'bunnies', manifest: BUNNIES, images: 45, bytes: 812_000, same: s.same ?? 'none', keep: 'bunnies-2' }) });
+      ...(s.problems?.length || s.noManifest ? {} : { id: 'bunnies', manifest: BUNNIES, images: 45, bytes: 812_000, same: s.same ?? 'none', keep: 'bunnies-2' }) });
     if (m.type === 'packs.install') {
       const r = s.install ?? 'ok';
       if (r === 'silent') return;
@@ -131,6 +131,14 @@ it('a refused .zip lists every reason, the file’s name for one that is not a .
   expect(sent(d, 'packs.install')).toHaveLength(0);
 }, 20_000);
 
+it('a .zip without a manifest nor problems is refused as unreadable', async () => {
+  const { d } = await withPacks([OCEAN], { problems: [], noManifest: true });
+  pick(zip('odd.zip', 10));
+  const box = await dialog('This pack cannot be installed');
+  expect(within(box).getByText('its folder could not be read.')).toBeVisible();
+  expect(sent(d, 'packs.install')).toHaveLength(0);
+}, 20_000);
+
 it('a .zip too large is refused without being sent', async () => {
   const { d } = await withPacks([OCEAN]);
   pick(zip('huge.zip', 13_000_001));
@@ -214,6 +222,7 @@ it('removes a pack after asking: export first for one made here, keep the file f
   expect(await screen.findByText('Pack Ocean removed')).toBeVisible();
   expect(sent(d, 'packs.remove')[0]).toMatchObject({ pack: 'ocean' });
   await waitFor(() => expect(wornPack()).toBeNull());
+  expect(localStorage.getItem('desktop.pack')).toBeNull();
   expect(screen.queryByRole('radio', { name: /^Ocean/ })).toBeNull();
 
   await user.click(within(await menuOf(user, 'Bunnies')).getByRole('menuitem', { name: 'Remove…' }));
