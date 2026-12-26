@@ -96,3 +96,53 @@
 @keyframes pack-ring { from { opacity: 1; scale: .3; } to { opacity: 0; scale: 1.7; } }
 /* What is read over the ground stands on the pane's colour. */
 :root[data-pack-floor] :is(.workspace-legend, .zoom-controls) { background: var(--at-pane); }
+/* A pack as a .zip (docs/mockups/ledge-packs-share.md, step 1): each card's ⋯ menu, the row's tools, the install, refusal and removal
+   dialogs. The menu has its own style: `.assign-menu` of @ledge/ui shrinks to 10 px high in this row. */
+/* The row's content, where a .zip is dropped: laid out as the setting's control. */
+.pk-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.pk-card { position: relative; display: flex; }
+.pk-card > .pack-pick { flex: 1; }
+.pk-card.pk-flash > .pack-pick { box-shadow: 0 0 0 2px var(--primary); }
+.pk-menu-wrap { position: absolute; top: 6px; right: 6px; z-index: 2; }
+.pk-more { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; border: 0; cursor: pointer; color: #fff;
+  background: color-mix(in srgb, #000 42%, transparent); opacity: 0; transition: opacity .12s; }
+.pk-card:hover .pk-more, .pk-more:focus-visible, .pk-more[aria-expanded="true"] { opacity: 1; }
+.pk-menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 220px; z-index: 30; padding: 4px; display: flex; flex-direction: column; background: var(--popover); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-overlay); }
+.pk-menu button { width: 100%; display: flex; align-items: center; padding: 7px 9px; border: 0; background: transparent; color: var(--foreground); border-radius: 8px; text-align: left; cursor: pointer; }
+.pk-menu button:hover, .pk-menu button:focus-visible { background: var(--accent); outline: none; }
+.pk-menu button > span { display: flex; gap: 9px; align-items: center; white-space: nowrap; font-size: 12.5px; }
+.pack-tools { flex-wrap: wrap; }
+.pack-tools .ledge-btn { white-space: nowrap; }
+.pack-tools .ledge-btn svg { flex: none; }
+.pk-old { display: flex; gap: 8px; align-items: flex-start; color: var(--warning); margin: 0; }
+.pk-old svg { flex: none; margin-top: 2px; }
+.pk-drop { margin: 0; }
+
+.modal.pk-dlg { width: 540px; padding: 0; border-radius: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 60px); }
+.pk-dlg-head { display: flex; align-items: center; gap: 12px; padding: 18px 16px 6px 22px; }
+.pk-dlg-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; min-width: 0; }
+.pk-x { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); display: grid; place-items: center; cursor: pointer; }
+.pk-x:hover { background: var(--accent); color: var(--foreground); }
+.pk-lead { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--sidebar-primary); background: color-mix(in srgb, var(--sidebar-primary) 16%, transparent); }
+.pk-lead.bad { color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 14%, transparent); }
+.pk-dlg-body { padding: 8px 22px 16px; overflow: auto; font-size: 13px; line-height: 20px; display: flex; flex-direction: column; gap: 10px; }
+.pk-dlg-body p { margin: 0; }
+.pk-dlg-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px 22px; border-top: 1px solid var(--border); font-size: 12px; }
+.pk-sp { flex: 1; }
+.pk-dlg-foot .ledge-btn { white-space: nowrap; flex: none; }
+.pk-muted { color: var(--muted-foreground); font-size: 12.5px; line-height: 19px; }
+.pk-link { color: var(--primary); text-decoration: none; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.pk-link:hover { text-decoration: underline; }
+.pk-check { display: inline-flex; gap: 8px; align-items: center; font-size: 12.5px; cursor: pointer; }
+.pk-check input { accent-color: var(--primary); width: 15px; height: 15px; margin: 0; }
+.pk-danger[data-variant="primary"] { background: var(--danger, #d23c43); border-color: transparent; color: #fff; }
+
+.pk-zip { display: flex; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.pk-zip .pk-art { width: 170px; height: 96px; flex: none; border-radius: 9px; }
+.pk-zip div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pk-zip strong { font-size: 14px; font-weight: 600; }
+.pk-zip small { font-size: 12px; color: var(--muted-foreground); }
+.pk-safe { display: flex; gap: 8px; color: var(--muted-foreground); font-size: 12.5px; }
+.pk-safe svg { flex: none; margin-top: 3px; color: var(--success, #3fae6a); }
+.pk-why { margin: 0; padding-left: 18px; color: var(--danger-text); }
+.pk-why li { margin: 2px 0; }
