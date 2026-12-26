@@ -4,6 +4,12 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.88.4 - 2026-12-26
+
+### Corrections
+
+- **Sur le téléphone, la flèche retour mène toujours à l'écran parent.** Un chat revient à la liste des sessions, un rig à la liste des rigs, une MR ou une PR à sa liste, même si tu es passé par un autre onglet entre-temps. Avant, elle rouvrait la dernière page vue. Réglages revient à l'écran d'où tu l'as ouvert.
+
 ## 0.88.3 - 2026-12-26
 
 ### Corrections
