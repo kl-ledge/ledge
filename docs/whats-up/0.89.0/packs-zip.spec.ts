@@ -51,24 +51,33 @@ test('what\'s up: packs-zip', async ({ page }) => {
   await expect(page.locator('.ide')).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible();
 
-  // The screen the story starts on: Settings › Appearance, Ledge's own look, no pack installed.
-  await page.keyboard.press('Control+Comma');
-  await page.getByRole('navigation', { name: 'Sections des réglages' }).getByRole('button', { name: /^Apparence/ }).click();
-  const row = page.locator('.pk-row');
-  await expect(row.getByRole('button', { name: 'Installer un .zip…' })).toBeVisible();
+  // The story starts on the Atelier in Ledge's own look, two projects, no pack installed: the « before » that step 3 answers.
   await page.evaluate(() => document.fonts.ready);
   const tab = (name: string) => page.locator('.ide-dockview .dv-tab').filter({ has: page.locator('.tab-name', { hasText: new RegExp(`^${name}`) }) });
-  const p0 = await restPoint(page, row);
+  const rug = (await page.locator('.ide-atelier .office-rug').first().boundingBox())!;
+  const before = { x: rug.x - 60, y: rug.y - 100, width: 832, height: 508 };
+  const p0 = await restPoint(page, before);
   const p = new Pointer(page, p0.x, p0.y);
   await p.park();
   await page.waitForTimeout(800);
 
-  const shot = await shoot(page, 'packs-zip', row, { crf: 22 });
+  const shot = await shoot(page, 'packs-zip', before, { crf: 22 });
   const pause = (ms: number) => page.waitForTimeout(ms);
 
-  // 1. A .zip dropped on the row. Playwright draws no file dragged from Windows' Explorer: the clip draws its own label (an icon and
-  //    the file's name) that follows the pointer and goes at the drop. Nothing in Ledge changes while it hovers.
+  // 1. Then Settings › Appearance, where a .zip is dropped on the row. Playwright draws no file dragged from Windows' Explorer: the
+  //    clip draws its own label (an icon and the file's name) that follows the pointer and goes at the drop. Nothing in Ledge
+  //    changes while it hovers.
   await shot.caption('Glissez un pack reçu en .zip dans Réglages › Apparence');
+  await pause(1600);
+  await page.keyboard.press('Control+Comma');
+  const appearance = page.getByRole('navigation', { name: 'Sections des réglages' }).getByRole('button', { name: /^Apparence/ });
+  await expect(appearance).toBeVisible();
+  await Promise.all([shot.look(appearance, 800), p.over(appearance, 800)]);
+  await p.click(appearance, 150);
+  const row = page.locator('.pk-row');
+  await expect(row.getByRole('button', { name: 'Installer un .zip…' })).toBeVisible();
+  await shot.look(row, 900);
+  await pause(400);
   const area = shot.area();
   await p.to(area.x + area.w - 300, area.y + area.h - 150, 500);
   await page.evaluate(([name, x, y]) => {
@@ -106,8 +115,9 @@ test('what\'s up: packs-zip', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-pack', '');
   await pause(1200);
 
-  // 3. The Atelier wears it: the meadow, the pens, the rabbits and the guinea pigs.
+  // 3. Back to the Atelier, which wears it: the meadow, the pens, the rabbits and the guinea pigs. The caption changes on arrival.
   const atelierTab = (await tab('Atelier').boundingBox())!;
+  await shot.caption('');
   await Promise.all([shot.look({ x: 288, y: 60, width: 830, height: 500 }, 900), p.to(atelierTab.x + 30, atelierTab.y + atelierTab.height / 2, 900)]);
   await p.click(tab('Atelier'), 200);
   await expect(page.locator('.ide-atelier button[data-agent] .bot image')).toHaveCount(sessions.length);
