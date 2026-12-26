@@ -22,11 +22,11 @@ beforeEach(() => {
   previews = join(root, 'previews'); mkdirSync(previews);
   writeFileSync(join(previews, 'preview-dark.png'), png(400, 250));
 });
-const accept = (zip: Buffer, o: { author?: string; issue?: number; date?: string; about?: string } = {}) =>
-  prepareAcceptance({ zip, author: o.author ?? '@mila-r', issue: o.issue ?? 7, date: o.date ?? '2026-12-26', ...(o.about ? { about: o.about } : {}), gallery, previews, work: mkdtempSync(join(root, 'work-')) });
+const accept = (zip: Buffer, o: { author?: string; issue?: number; date?: string; about?: string; work?: string } = {}) =>
+  prepareAcceptance({ zip, author: o.author ?? '@mila-r', issue: o.issue ?? 7, date: o.date ?? '2026-12-26', ...(o.about ? { about: o.about } : {}), gallery, previews, work: o.work ?? mkdtempSync(join(root, 'work-')) });
 
 describe('readRequest', () => {
-  const form = (pack: string, about = '_No response_') => `### Le pack\n\n${pack}\n\n### Une phrase sur ton pack (facultatif)\n\n${about}\n`;
+  const form = (pack: string, about = '_No response_') => `### Le pack\n\n${pack}\n\n### Une phrase sur votre pack (facultatif)\n\n${about}\n`;
   it('finds the one .zip dropped in the request, by GitHub\'s own addresses only', () => {
     expect(readRequest(form('Déposez ici.\n[port.zip](https://github.com/user-attachments/files/18000001/port.zip)'))).toEqual({ zips: ['https://github.com/user-attachments/files/18000001/port.zip'] });
     expect(readRequest(form('https://github.com/kl-ledge/ledge-packs/files/123/port.zip')).zips).toEqual(['https://github.com/kl-ledge/ledge-packs/files/123/port.zip']);
@@ -86,6 +86,11 @@ describe('prepareAcceptance', () => {
     expect(await accept(sent(), { author: '@someone' })).toEqual({ ok: false, owner: '@mila-r' });
     expect(readFileSync(join(gallery, 'index.json'), 'utf8')).toBe(index);
     expect(existsSync(join(gallery, 'packs/port/port-1.zip'))).toBe(true);
+  });
+  it('runs again on the same work folder, as a request edited after a first run does', async () => {
+    const work = join(root, 'accept');
+    expect(await accept(sent(), { work })).toMatchObject({ ok: true, entry: { version: 1 } });
+    expect(await accept(sent(), { work })).toMatchObject({ ok: true, entry: { version: 2 } });
   });
   it('a refused pack writes nothing', async () => {
     expect(await accept(sent('port', { ledgePack: 1 }))).toMatchObject({ ok: false, problems: [{ reason: 'bad_manifest' }] });

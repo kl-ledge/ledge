@@ -14,7 +14,7 @@ import { writeZip } from '../daemon/zip.js';
 /** The licence every gallery pack is shared under (decision 3), as `pack.json` and the index write it. */
 export const GALLERY_LICENSE = 'CC-BY-4.0';
 /** The gallery's request form (`.github/ISSUE_TEMPLATE/pack.yml` of the gallery): the heading of its optional sentence. */
-export const ABOUT_HEADING = /^###\s+Une phrase sur ton pack\b.*$/m;
+export const ABOUT_HEADING = /^###\s+Une phrase sur votre pack\b.*$/m;
 export const ABOUT_MAX = 100;
 
 /** What a request holds for the robot: the .zip files dropped in it, and the author's sentence. Nothing else of its text is read. */
@@ -74,6 +74,8 @@ export type Prepared = { ok: true; entry: GalleryPack; files: string[] } | { ok:
  * account sent it; another account's is refused (`owner` names the account that has it).
  */
 export async function prepareAcceptance(a: Acceptance): Promise<Prepared> {
+  // The work folder is the robot's own: a second run on it starts from nothing rather than meeting the first run's files.
+  await rm(a.work, { recursive: true, force: true });
   const checked = await checkSubmission(a.zip, a.work);
   if (!checked.ok) return checked;
   const index = await readIndex(a.gallery);
