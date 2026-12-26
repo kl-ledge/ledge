@@ -20,12 +20,12 @@ export function LinkStatus({ link }: { link: LinkView }) {
 }
 
 /**
- * « Retour »: to the screen the user came from in the app, named after it; opened from outside (a shared link, a
- * notification), to `fallback`, named by `label`.
+ * « Retour »: to `fallback`, the screen above this one, named by `label`, wherever the user came from; from Réglages, to the
+ * screen it was opened over, named after it.
  */
 export function BackLink({ fallback, label }: { fallback: Route; label: string }) {
   const to = backTarget(fallback);
-  const name = !to.inApp ? label : to.known ? copy.nav.backTo[to.route.name] ?? copy.nav.back : copy.nav.back;
+  const name = !to.inApp && !to.known ? label : to.known ? copy.nav.backTo[to.route.name] ?? copy.nav.back : copy.nav.back;
   return (
     <a href={href(to.route)} data-back={fallback.name} aria-label={name} title={name} onClick={e => { e.preventDefault(); goBack(fallback); }} className={iconButtonClass({ className: '-ml-2' })}>
       <Icon name="back" />

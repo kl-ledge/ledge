@@ -37,6 +37,23 @@ const nav = (page: Page, label: string = copy.nav.label) => page.getByRole('navi
 // A tab's name is its label, then its badge's count when it has one.
 const tab = (page: Page, name: string, label?: string) => nav(page, label).getByRole('link', { name: new RegExp(`^${name}( \\d+\\+?)?$`) });
 
+test.describe('« Retour » on a phone', () => {
+  test.use(iPhone13);
+  test('stays in the tab: a thread found again after Rigs goes back to the Sessions list', async ({ page }) => {
+    await pair(page, 'dark');
+    const screen = page.locator('[data-route]');
+    await page.locator('a[href^="#/thread/"]').first().click();
+    await expect(screen).toHaveAttribute('data-route', 'thread');
+    await tab(page, copy.nav.rigs).click();
+    await expect(screen).toHaveAttribute('data-route', 'rigs');
+    await tab(page, copy.nav.sessions).click();
+    await expect(screen).toHaveAttribute('data-route', 'thread');
+    await page.locator('a[data-back]').click();
+    await expect(screen).toHaveAttribute('data-route', 'sessions');
+    await expect(tab(page, copy.nav.sessions)).toHaveAttribute('aria-current', 'page');
+  });
+});
+
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`on a phone, ${theme}`, () => {
     test.use(iPhone13);
