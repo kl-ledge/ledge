@@ -8,7 +8,7 @@ import { PACK_IMAGE_MAX, PACK_TOTAL_MAX, PACK_ZIP_MAX, PACK_ZIP_PART } from '@le
 import { readZipEntries, readZipEntry, writeZip, ZipError } from '../src/daemon/zip.js';
 import { listPacks, packIdFrom, unpackZip } from '../src/daemon/packs.js';
 import { createPackUploads } from '../src/daemon/packUploads.js';
-import { downloadsDir, type DownloadsDeps } from '../src/daemon/downloads.js';
+import { downloadsDir, rememberedDownloads, type DownloadsDeps } from '../src/daemon/downloads.js';
 import { connect } from '../src/client.js';
 import { startServer } from '../src/daemon/server.js';
 import { Store } from '../src/daemon/store.js';
@@ -244,6 +244,24 @@ describe('downloadsDir', () => {
   it('on Windows, takes the known folder as it is, or the home\'s Downloads', async () => {
     expect(await downloadsDir(deps({ platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, home: 'C:\\Users\\vous', answers: { 'powershell.exe': 'E:\\DL\r\n' } }))).toBe('E:\\DL');
     expect(await downloadsDir(deps({ platform: 'win32', env: {}, home: 'C:\\Users\\vous', answers: {} }))).toBe('C:\\Users\\vous\\Downloads');
+  });
+  it('stays within the 10 s a front waits, even when every Windows step times out', async () => {
+    const timeouts: number[] = [];
+    const d = deps({ env: { WSL_DISTRO_NAME: 'Ubuntu' }, answers: { 'powershell.exe': new Error('timeout'), 'cmd.exe': 'C:\\Users\\vous\r\n', wslpath: '/mnt/c/Users/vous/Downloads\n' } });
+    const run = d.run;
+    d.run = (file, args, o) => { timeouts.push(o.timeout); return run(file, args, o); };
+    await downloadsDir(d);
+    expect(timeouts).toHaveLength(3);
+    expect(timeouts.reduce((a, b) => a + b, 0)).toBeLessThan(10_000);
+  });
+  it('is asked once, not at every export; a failure is asked again', async () => {
+    let calls = 0;
+    const fail = rememberedDownloads(async () => { calls++; throw new Error('no Windows'); });
+    await expect(fail()).rejects.toThrow(); await expect(fail()).rejects.toThrow();
+    expect(calls).toBe(2);
+    const ok = rememberedDownloads(async () => { calls++; return '/dl'; });
+    expect([await ok(), await ok(), await ok()]).toEqual(['/dl', '/dl', '/dl']);
+    expect(calls).toBe(3);
   });
   it('on Linux, follows XDG_DOWNLOAD_DIR, then user-dirs.dirs, then ~/Downloads', async () => {
     expect(await downloadsDir(deps({ env: { XDG_DOWNLOAD_DIR: '/data/dl' } }))).toBe('/data/dl');

@@ -40,8 +40,11 @@ export function createPackUploads(o: PackUploadsOptions) {
   /** Forgets the front's upload; resolves once its files are gone. */
   async function drop(owner: object): Promise<void> {
     const u = uploads.get(owner);
-    if (!u) return;
-    uploads.delete(owner);
+    if (u) await forget(owner, u);
+  }
+  /** Forgets `u`, and only it: when the front started another upload meanwhile, that one stays. */
+  async function forget(owner: object, u: Upload): Promise<void> {
+    if (uploads.get(owner) === u) uploads.delete(owner);
     clearTimeout(u.timer);
     if (u.staged) await rm(u.staged.dir, { recursive: true, force: true }).catch(e => log(`packs: an upload's folder stays: ${(e as Error).message}`));
   }
@@ -85,10 +88,10 @@ export function createPackUploads(o: PackUploadsOptions) {
       try {
         const found = await unpackZip(zip, dir, m.file, log);
         // The front may have gone, or started another upload, while this one was checked.
-        if (uploads.get(owner) !== u) { await rm(dir, { recursive: true, force: true }); return answer({ problems: [{ reason: 'not_zip' }] }); }
+        if (uploads.get(owner) !== u) { await forget(owner, u); return answer({ problems: [{ reason: 'not_zip' }] }); }
         const { id, problems, manifest, ignored, images, bytes } = found;
         const facts = { ...(id ? { id } : {}), ...(manifest ? { manifest, images, bytes } : {}), ...(ignored ? { ignored } : {}) };
-        if (problems.length || !id) { await drop(owner); return answer({ ...facts, problems: problems.length ? problems : [{ reason: 'unreadable' }] }); }
+        if (problems.length || !id) { await forget(owner, u); return answer({ ...facts, problems: problems.length ? problems : [{ reason: 'unreadable' }] }); }
         u.staged = { dir, id };
         const installed = join(o.packs(), id);
         const taken = await samePack(installed, join(dir, id)) ? 'identical' as const
@@ -96,7 +99,7 @@ export function createPackUploads(o: PackUploadsOptions) {
         return answer({ ...facts, problems: [], same: taken, ...(taken === 'none' ? {} : { keep: await freeId(o.packs(), id) }) });
       } catch (e) {
         log(`packs.inspect failed: ${(e as Error).message}`);
-        await drop(owner);
+        await forget(owner, u);
         return answer({ problems: [failure(e)] });
       }
     },
@@ -110,8 +113,8 @@ export function createPackUploads(o: PackUploadsOptions) {
 
     /** Moves the accepted upload into the packs, then drops it whatever happens. */
     async install(owner: object, m: { rid: string; upload: string; as?: 'replace' | 'keep' }): Promise<Installed> {
-      const staged = current(owner, m.upload)?.staged;
-      if (!staged?.id) { await drop(owner); return { type: 'packs.installed', rid: m.rid, reason: 'not_zip' }; }
+      const u = current(owner, m.upload), staged = u?.staged;
+      if (!u || !staged?.id) { await drop(owner); return { type: 'packs.installed', rid: m.rid, reason: 'not_zip' }; }
       let answer: Installed;
       try {
         answer = { type: 'packs.installed', rid: m.rid, id: await installStaged(staged.dir, staged.id, o.packs(), m.as) };
@@ -120,7 +123,7 @@ export function createPackUploads(o: PackUploadsOptions) {
         if (p.reason === 'unreadable') log(`packs.install failed: ${(e as Error).message}`);
         answer = { type: 'packs.installed', rid: m.rid, reason: p.reason, ...(p.where ? { where: p.where } : {}) };
       }
-      await drop(owner);
+      await forget(owner, u);
       return answer;
     },
 

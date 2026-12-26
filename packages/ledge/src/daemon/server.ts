@@ -80,7 +80,7 @@ import { addFromUser, applyProposal, checkProposal, clearFlag, markChecked, note
 import { notesDir } from '../brain/notes.js';
 import { failure as packFailure, listPacks, packImage, removePack, writeExport, zipPack } from './packs.js';
 import { createPackUploads } from './packUploads.js';
-import { downloadsDir } from './downloads.js';
+import { rememberedDownloads } from './downloads.js';
 import { createTasks, type TasksJournal, type TaskWire } from './tasks.js';
 import { createRoutines, routineSchemaRefusal, type Routines, type RoutinesJournal } from './routines.js';
 import { createHandovers, heldNames } from './handover.js';
@@ -749,6 +749,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** The .zip packs being received (packs, step 1), unpacked beside `~/.ledge/packs`; a previous daemon's leftovers go at start. */
   const packUploads = createPackUploads({ root: join(paths().dir, 'packs-incoming'), packs: () => paths().packs, log });
   void packUploads.clear();
+  const downloads = opts.downloads ?? rememberedDownloads();
   /** #302: Codex's main-agent PermissionRequest held until its dialog shows in the terminal (or forgotten when the tool ran). */
   const codexAsks = new Map<string, SessionEvent>();
   /** Issue #64 lot 3: the sessions whose mode Ledge is switching (the mode before), and the end of a switch, which its last
@@ -2770,7 +2771,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       case 'packs.export': {
         try {
           const zip = await zipPack(paths().packs, msg.pack);
-          const dir = await (opts.downloads ?? downloadsDir)();
+          const dir = await downloads();
           const file = await writeExport(dir, msg.pack, zip);
           return reply({ type: 'packs.exported', rid: msg.rid, file, path: join(dir, file) });
         } catch (e) {

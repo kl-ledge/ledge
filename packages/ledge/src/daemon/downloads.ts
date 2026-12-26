@@ -12,18 +12,19 @@ export interface DownloadsDeps {
   platform: NodeJS.Platform;
   env: NodeJS.ProcessEnv;
   home: string;
-  /** Runs a program with its arguments, no shell, and gives its standard output. */
-  run: (file: string, args: string[], o: { cwd?: string }) => Promise<string>;
+  /** Runs a program with its arguments, no shell, killed after `timeout` ms, and gives its standard output. */
+  run: (file: string, args: string[], o: { cwd?: string; timeout: number }) => Promise<string>;
   readFile: (path: string) => Promise<string>;
 }
 
-/** A hung PowerShell (a slow first start) is not waited for longer than this. */
-const RUN_TIMEOUT_MS = 15_000;
+/** How long each step may take: all of them together stay under the 10 s a front waits for `packs.exported`. PowerShell's first
+ *  start under WSL is the slow one. */
+const POWERSHELL_MS = 5_000, CMD_MS = 2_500, WSLPATH_MS = 1_500;
 
 const realDeps = (): DownloadsDeps => ({
   platform: process.platform, env: process.env, home: homedir(),
   run: (file, args, o) => new Promise((resolve, reject) => {
-    execFile(file, args, { ...o, timeout: RUN_TIMEOUT_MS, windowsHide: true, encoding: 'utf8' }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    execFile(file, args, { ...o, windowsHide: true, encoding: 'utf8' }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
   }),
   readFile: path => readFile(path, 'utf8')
 });
@@ -41,13 +42,13 @@ const windowsPath = (s: string): string | undefined => {
 /** Windows asked from WSL, from C: (cmd.exe refuses a WSL folder as its working directory), then translated by `wslpath`. */
 async function fromWsl(d: DownloadsDeps): Promise<string> {
   let win: string | undefined;
-  try { win = windowsPath(await d.run(WSL_POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', KNOWN_FOLDER], { cwd: '/mnt/c' })); } catch { /* the profile's folder below */ }
+  try { win = windowsPath(await d.run(WSL_POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', KNOWN_FOLDER], { cwd: '/mnt/c', timeout: POWERSHELL_MS })); } catch { /* the profile's folder below */ }
   if (!win) {
-    const profile = windowsPath(await d.run(WSL_CMD, ['/d', '/c', 'echo %USERPROFILE%'], { cwd: '/mnt/c' }));
+    const profile = windowsPath(await d.run(WSL_CMD, ['/d', '/c', 'echo %USERPROFILE%'], { cwd: '/mnt/c', timeout: CMD_MS }));
     if (!profile) throw new Error('no Windows profile folder');
     win = win32.join(profile, 'Downloads');
   }
-  const linux = (await d.run('wslpath', ['-u', win], {})).trim();
+  const linux = (await d.run('wslpath', ['-u', win], { timeout: WSLPATH_MS })).trim();
   if (!isAbsolute(linux)) throw new Error('wslpath gave no folder');
   return linux;
 }
@@ -55,7 +56,7 @@ async function fromWsl(d: DownloadsDeps): Promise<string> {
 async function fromWindows(d: DownloadsDeps): Promise<string> {
   const powershell = win32.join(d.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   try {
-    const win = windowsPath(await d.run(powershell, ['-NoProfile', '-NonInteractive', '-Command', KNOWN_FOLDER], {}));
+    const win = windowsPath(await d.run(powershell, ['-NoProfile', '-NonInteractive', '-Command', KNOWN_FOLDER], { timeout: POWERSHELL_MS }));
     if (win) return win;
   } catch { /* the home's folder below */ }
   return win32.join(d.home, 'Downloads');
@@ -86,4 +87,13 @@ export async function downloadsDir(d: DownloadsDeps = realDeps()): Promise<strin
   if (d.platform === 'linux' && await inWsl(d)) return fromWsl(d);
   if (d.platform === 'darwin') return join(d.home, 'Downloads');
   return fromXdg(d);
+}
+
+/** `downloadsDir`, asked once: PowerShell is not started again for every export. A failure is not kept, the next export asks again. */
+export function rememberedDownloads(find: () => Promise<string> = downloadsDir): () => Promise<string> {
+  let found: Promise<string> | undefined;
+  return () => {
+    found ??= find().catch(e => { found = undefined; throw e; });
+    return found;
+  };
 }

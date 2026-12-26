@@ -1,4 +1,5 @@
 import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { PACK_ID, PACK_IMAGE_MAX, PACK_IMAGES_MAX, PACK_MANIFEST_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackFileSchema, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackProblem, type PackReason } from '@ledge/protocol';
 import { imageInfo } from '../imageInfo.js';
@@ -245,7 +246,7 @@ export async function installStaged(staged: string, id: string, dir: string, as:
   if (taken && !as) throw new PackError('bad_folder', id);
   const target = taken && as === 'keep' ? await freeId(dir, id) : id;
   // Aside in the packs' own folder, hidden: a rename there never crosses disks.
-  const aside = join(dir, `.replaced-${id}-${process.pid}`);
+  const aside = join(dir, `.replaced-${id}-${randomUUID()}`);
   if (taken && as === 'replace') await rename(join(dir, id), aside);
   try { await move(join(staged, id), join(dir, target)); } catch (e) {
     if (taken && as === 'replace') await rename(aside, join(dir, id)).catch(() => {});
