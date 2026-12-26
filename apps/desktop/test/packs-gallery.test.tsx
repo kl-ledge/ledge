@@ -105,7 +105,7 @@ it('an empty gallery and an unreachable one say so; « Try again » reads it aga
   const { d, user, state } = await withGallery([], { gallery: 'unreachable' });
   const box = await gallery(user);
   expect(await within(box).findByText('The gallery could not be read.', {}, { timeout: 10_000 })).toBeVisible();
-  expect(within(box).getByText(/behind a proxy, github\.com must be let through/)).toBeVisible();
+  expect(within(box).getByText(/behind a proxy, github\.com and raw\.githubusercontent\.com must be let through\./)).toBeVisible();
   state.script = { gallery: [] };
   await user.click(within(box).getByRole('button', { name: 'Try again' }));
   expect(await within(box).findByText('The gallery is still empty.', {}, { timeout: 10_000 })).toBeVisible();

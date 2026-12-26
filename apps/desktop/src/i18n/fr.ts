@@ -521,7 +521,7 @@ export const fr = {
         loading: 'Lecture de la galerie…',
         empty: 'La galerie est encore vide.', emptyMore: 'Le premier pack partagé y apparaîtra dès qu’il sera accepté.',
         offline: 'La galerie n’a pas pu être lue.',
-        offlineMore: 'Ledge la lit sur github.com depuis cette machine. Vérifiez sa connexion ; derrière un proxy, il doit laisser passer github.com.',
+        offlineMore: 'Ledge la lit sur github.com depuis cette machine. Vérifiez sa connexion ; derrière un proxy, il doit laisser passer github.com et raw.githubusercontent.com.',
         retry: 'Réessayer',
         refusedHere: 'n’a pas pu être installé :', updateRefused: 'n’a pas pu être mis à jour :',
         yours: 'Votre pack ici ? Partagez-le depuis le menu ⋯ de sa carte, dans Réglages › Apparence.', rules: 'Les règles de la galerie',

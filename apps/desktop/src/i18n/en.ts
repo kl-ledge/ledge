@@ -475,7 +475,7 @@ export const en: Messages = {
         loading: 'Reading the gallery…',
         empty: 'The gallery is still empty.', emptyMore: 'The first pack shared will show here as soon as it is accepted.',
         offline: 'The gallery could not be read.',
-        offlineMore: 'Ledge reads it from github.com on this machine. Check its connection; behind a proxy, github.com must be let through.',
+        offlineMore: 'Ledge reads it from github.com on this machine. Check its connection; behind a proxy, github.com and raw.githubusercontent.com must be let through.',
         retry: 'Try again',
         refusedHere: 'could not be installed:', updateRefused: 'could not be updated:',
         yours: 'Your pack here? Share it from its card’s ⋯ menu, in Settings › Appearance.', rules: 'The gallery’s rules',
