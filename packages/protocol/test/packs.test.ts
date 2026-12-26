@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PACK_REASONS, PACK_SLOTS, packFiles, PackEntrySchema, PackManifestSchema, unreadableColour, parseClientMessage, parseServerMessage } from '../src/index.js';
+import { PACK_IMAGES_MAX, PACK_REASONS, PACK_SLOTS, PACK_ZIP_PART, packFiles, PackEntrySchema, PackManifestSchema, unreadableColour, parseClientMessage, parseServerMessage, withoutPacks } from '../src/index.js';
 
 const manifest = { ledgePack: 1, name: 'Port', palette: { dark: { base: '#2a2c20', coral: '#e3ab45' } }, mascots: { claude: { rest: 'boat.png', working: 'sail.png', backdrop: 'sea.jpg' }, codex: { rest: 'boat.png' } }, icons: { codex: 'anchor.png' }, surfaces: { frame: 'wood.jpg' }, atelier: { floor: 'harbour.jpg', clouds: 'mist.webp', plaque: 'sign.png', note: 'paper.webp', ink: '#2b2416', message: 'gull.png', props: ['crate.png', 'boat.png'], walls: false } };
 
@@ -64,5 +64,47 @@ describe('packs', () => {
     const listed = { type: 'packs.listed', rid: 'r', dir: '/h/.ledge/packs', packs: [{ ok: true, id: 'port', manifest }, { ok: false, id: 'Bad', reason: 'bad_folder' }] };
     expect(parseServerMessage(listed)).toEqual(listed);
     expect(PackEntrySchema.parse({ ok: false, id: 'x', reason: 'from_the_future' })).toMatchObject({ reason: 'unreadable' });
+  });
+
+  describe('étape 1 « Fichier »', () => {
+    it('carries a .zip in parts, its inspection, its installation, an export and a removal', () => {
+      for (const m of [
+        { type: 'packs.upload', rid: 'r', upload: 'u1', part: 0, data: 'UEsDBA==' },
+        { type: 'packs.inspect', rid: 'r', upload: 'u1', file: 'lapins.zip' },
+        { type: 'packs.install', rid: 'r', upload: 'u1', as: 'keep' },
+        { type: 'packs.export', rid: 'r', pack: 'port' },
+        { type: 'packs.remove', rid: 'r', pack: 'port' },
+        { type: 'packs.image', rid: 'r', pack: 'port', file: 'boat.png', upload: 'u1' }
+      ]) expect(parseClientMessage(m), m.type).toEqual(m);
+      for (const m of [
+        { type: 'packs.uploaded', rid: 'r', upload: 'u1', part: 0 },
+        { type: 'packs.inspected', rid: 'r', upload: 'u1', problems: [], id: 'port', manifest, images: 11, bytes: 1200, same: 'different', keep: 'port-2' },
+        { type: 'packs.installed', rid: 'r', id: 'port-2' },
+        { type: 'packs.exported', rid: 'r', file: 'port.zip', path: '/mnt/c/Users/x/Downloads/port.zip' },
+        { type: 'packs.removed', rid: 'r', pack: 'port' }
+      ]) expect(parseServerMessage(m), m.type).toEqual(m);
+    });
+    it('refuses a part larger than a frame holds, a strange upload id, an unknown way to install and a folder outside the packs', () => {
+      expect(() => parseClientMessage({ type: 'packs.upload', rid: 'r', upload: 'u', part: 0, data: 'A'.repeat(Math.ceil(PACK_ZIP_PART / 3) * 4 + 4) })).toThrow();
+      expect(() => parseClientMessage({ type: 'packs.upload', rid: 'r', upload: '../u', part: 0, data: 'AA==' })).toThrow();
+      expect(() => parseClientMessage({ type: 'packs.install', rid: 'r', upload: 'u', as: 'merge' })).toThrow();
+      for (const pack of ['..', 'a/b', 'Port']) expect(() => parseClientMessage({ type: 'packs.remove', rid: 'r', pack }), pack).toThrow();
+    });
+    it('lets an older front read what a newer daemon says: unknown reasons as unreadable, an unknown origin or standing dropped', () => {
+      const inspected = parseServerMessage({ type: 'packs.inspected', rid: 'r', upload: 'u', problems: [{ reason: 'from_the_future', where: 'x' }, { reason: 'extra_file', where: 'lisez-moi.exe' }], same: 'similar', id: 'Bad' });
+      expect(inspected).toMatchObject({ problems: [{ reason: 'unreadable', where: 'x' }, { reason: 'extra_file', where: 'lisez-moi.exe' }], same: 'different' });
+      expect(inspected).not.toHaveProperty('id', 'Bad');
+      expect(PackEntrySchema.parse({ ok: true, id: 'port', manifest, from: 'gallery-of-2030' })).toEqual({ ok: true, id: 'port', manifest });
+      expect(PackEntrySchema.parse({ ok: true, id: 'port', manifest, from: 'zip' })).toEqual({ ok: true, id: 'port', manifest, from: 'zip' });
+      expect(PACK_REASONS).toEqual(expect.arrayContaining(['extra_file', 'not_zip']));
+    });
+    it('keeps the new offer from fronts of another machine, as the first one', () => {
+      const snapshot = { type: 'snapshot', daemon: { version: '1', packs: true, packsFile: true } };
+      expect(withoutPacks(snapshot)).toEqual({ type: 'snapshot', daemon: { version: '1' } });
+      expect(withoutPacks({ type: 'snapshot', daemon: { version: '1', packsFile: true } })).toEqual({ type: 'snapshot', daemon: { version: '1' } });
+    });
+    it('bounds a .zip to the images a manifest can name, and pack.json', () => {
+      expect(PACK_IMAGES_MAX).toBe(5 + 4 + 7 + 5 * 8 * 3 + 8);
+    });
   });
 });

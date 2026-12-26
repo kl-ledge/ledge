@@ -58,5 +58,7 @@ Deux réglages plus riches :
 | Une image manque (`missing_image`) | Vérifier le nom de l'image, majuscules comprises |
 | Un fichier n'est pas une image (`not_image`) | Réenregistrer l'image en PNG, WebP ou JPEG |
 | Une image est trop lourde ou trop grande, ou toutes ensemble (`image_too_large`, `image_too_wide`, `pack_too_large`) | Réduire l'image, ou la passer en WebP |
+| Un .zip contient un fichier qui n'est ni une image ni pack.json (`extra_file`) | Retirer ce fichier du .zip : un pack ne contient que des images et `pack.json` |
+| Ce n'est pas un fichier .zip lisible (`not_zip`) | Refaire le .zip, sans chiffrement, avec le pack.json et les images à sa racine ou dans un seul dossier |
 | Son dossier n'a pas pu être lu (`unreadable`) | Vérifier les droits de lecture du fichier |
 | Champs ignorés (`atelier.flor`) | Le pack marche, mais ce champ n'existe pas : corriger son orthographe |
