@@ -61,7 +61,7 @@ test('what\'s up: packs-gallery', async ({ page }) => {
     projects: twoProjects,
     daemon: { version: LEDGE_VERSION, install: 'npm', systemd: true, packs: true, packsFile: true, packsGallery: true, packsShare: true } as DaemonInfo,
     packs: { dir: '/home/moi/.ledge/packs', list: [{ ok: true, id: 'nuit-bleue', manifest: NIGHT }], images,
-      gallery: { index: [LAPINS, OCEAN], previews, manifests: { [ID]: manifest }, download: 'ok' } }
+      gallery: { index: [LAPINS, OCEAN], previews, manifests: { [ID]: manifest }, download: 'ok', downloadMs: 1400 } }
   });
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible({ timeout: 45_000 });
@@ -109,9 +109,15 @@ test('what\'s up: packs-gallery', async ({ page }) => {
   await pause(1600);
 
   // 3. « Installer »: « Installation… », then the toast; Ledge wears it at once.
+  //    The simulated download takes a moment so that « Installation… » shows; the toast sits at the window's foot, so the frame
+  //    takes the action and the toast together and the caption goes to its top.
   await shot.caption('Un clic l’installe, et Ledge le porte aussitôt');
   await p.click(box.locator('.pk-detail').getByRole('button', { name: 'Installer' }), 900);
-  await expect(page.getByText(`Pack ${manifest.name} installé`)).toBeVisible();
+  await expect(box.locator('.pk-detail').getByRole('button', { name: 'Installation…' })).toBeVisible();
+  const toast = page.getByText(`Pack ${manifest.name} installé`);
+  await expect(toast).toBeVisible({ timeout: 5000 });
+  await shot.caption('Un clic l’installe, et Ledge le porte aussitôt', { top: true });
+  await shot.look([box.locator('.pk-detail .pk-act'), toast], 700);
   await expect(page.locator('html')).toHaveAttribute('data-pack', '');
   await pause(1600);
   await page.keyboard.press('Escape');

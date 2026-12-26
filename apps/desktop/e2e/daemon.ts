@@ -12,6 +12,8 @@ export function fakeKey(r: Routine): string {
   return `k${h.toString(36)}`;
 }
 const keyed = (r: Routine): Routine => ({ ...r, key: fakeKey(r) });
+/** Runs `then` at once, or after `ms` when a fake answer must take time on screen. */
+const later = (ms: number | undefined, then: () => void): void => { if (ms) setTimeout(then, ms); else then(); };
 
 export const LAUNCH_SETTLE_MS = 1500;
 export const T0 = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -133,7 +135,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
     /** Step 2 « Galerie » (give `daemon.packsGallery` too): what `packs.gallery` answers (`hold`: never), each pack's previews by
      *  `<id>/<theme>`, the manifests a download installs (by id, at the index's version), and how a download ends (`hold`: never). */
     gallery?: { index: GalleryPack[] | 'unreachable' | 'hold'; previews?: Record<string, { mime: 'image/png' | 'image/webp' | 'image/jpeg'; data: string }>;
-      manifests?: Record<string, PackManifest>; download?: 'ok' | 'hold' | PackProblem };
+      manifests?: Record<string, PackManifest>; download?: 'ok' | 'hold' | PackProblem; /** How long a download takes. */ downloadMs?: number };
     /** Step 3 « Partage » (give `daemon.packsShare` too): how `packs.share` answers, its check and its writing (`hold`: never;
      *  `gallery`: the pack comes from the gallery); a written pack is `<id>.zip` in /home/me/Downloads. */
     share?: { images: number; bytes: number; check?: 'ok' | 'hold' | 'gallery' | PackProblem[]; write?: 'ok' | 'hold' | 'gallery' | PackProblem[] } };
@@ -189,14 +191,14 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       const gal = pk?.gallery;
       if (msg.type === 'packs.gallery' && gal && gal.index !== 'hold') ws.send(JSON.stringify({ type: 'packs.gallery.result', rid: msg.rid, ...(gal.index === 'unreachable' ? { error: 'unreachable' } : { packs: gal.index }) }));
       if (msg.type === 'packs.preview' && gal) ws.send(JSON.stringify({ type: 'packs.image.result', rid: msg.rid, ...(gal.previews?.[`${msg.pack}/${msg.theme}`] ?? { reason: 'missing_image' }) }));
-      if (msg.type === 'packs.download' && pk && gal && gal.download !== 'hold') {
-        const g = Array.isArray(gal.index) ? gal.index.find(x => x.id === msg.pack) : undefined, how = gal.download ?? 'ok';
+      if (msg.type === 'packs.download' && pk && gal && gal.download !== 'hold') later(gal.downloadMs, () => {
+        const g = Array.isArray(gal.index) ? gal.index.find(x => x.id === msg.pack) : undefined, how = gal.download === 'hold' ? 'ok' : gal.download ?? 'ok';
         if (how !== 'ok' || !g || !gal.manifests?.[g.id]) ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, ...(how === 'ok' ? { reason: 'download_failed' } : how) }));
         else {
           pk.list = [...pk.list.filter(e => e.id !== g.id), { ok: true, id: g.id, manifest: gal.manifests[g.id]!, from: 'gallery', gallery: g.id, version: g.version }];
           ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, id: g.id }));
         }
-      }
+      });
       const sh = pk?.share;
       if (msg.type === 'packs.share' && sh) {
         const how = (msg.check ? sh.check : sh.write) ?? 'ok';
