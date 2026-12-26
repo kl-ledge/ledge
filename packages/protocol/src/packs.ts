@@ -63,7 +63,11 @@ export const PackManifestSchema = z.object({
   mascots: z.object({ claude: mascot, codex: mascot, cursor: mascot, omp: mascot, agy: mascot }).optional(),
   icons: files(PACK_SLOTS.icons).optional(),
   surfaces: files(PACK_SLOTS.surfaces).optional(),
-  atelier: PackAtelierSchema.optional()
+  atelier: PackAtelierSchema.optional(),
+  /** A gallery pack's licence and author, which its robot writes into the accepted pack (decision 9 of the packs-share mockup): read so
+   *  they are not reported as unknown fields, never written by Ledge, and a value this version does not read is dropped. */
+  license: z.string().max(40).regex(/^[A-Za-z0-9.+-]+$/).optional().catch(undefined),
+  author: z.string().max(40).regex(/^@[A-Za-z0-9-]{1,39}$/).optional().catch(undefined)
 });
 export type PackManifest = z.infer<typeof PackManifestSchema>;
 
@@ -92,7 +96,8 @@ export function unreadableColour(m: Pick<PackManifest, 'palette'>): string | und
 /** Why a pack cannot be worn; the front says it in its language. A front reads a code it does not know as `unreadable`. */
 export const PACK_REASONS = ['bad_folder', 'no_manifest', 'bad_manifest', 'hard_to_read', 'newer', 'missing_image', 'not_image', 'image_too_large', 'image_too_wide', 'pack_too_large', 'unreadable',
   /** A .zip only: it holds a file that is neither an image nor `pack.json` (`where`: its name). */ 'extra_file',
-  /** A .zip only: the file is not a .zip this version reads (a damaged one, ZIP64, encrypted, a link, an unknown method). */ 'not_zip'] as const;
+  /** A .zip only: the file is not a .zip this version reads (a damaged one, ZIP64, encrypted, a link, an unknown method). */ 'not_zip',
+  /** A gallery pack only: its .zip did not come down whole, or is not the one the gallery's index names. */ 'download_failed'] as const;
 export const PackReasonSchema = z.enum(PACK_REASONS).catch('unreadable');
 export type PackReason = (typeof PACK_REASONS)[number];
 
@@ -100,7 +105,8 @@ export type PackReason = (typeof PACK_REASONS)[number];
 export const PackEntrySchema = z.discriminatedUnion('ok', [
   /** `ignored`: the fields of `pack.json` Ledge does not know, most often a misspelling; the pack is worn without them. */
   z.object({ ok: z.literal(true), id: PackIdSchema, manifest: PackManifestSchema, ignored: z.array(z.string()).optional(),
-    /** Where the pack came from, when Ledge installed it: `zip`, a .zip received. Absent, it exists only on this machine. */ from: z.enum(['zip']).optional().catch(undefined) }),
+    /** Where the pack came from, when Ledge installed it: `zip`, a .zip received; `gallery`, the gallery, at its `version`. Absent, it
+     *  exists only on this machine. */ from: z.enum(['zip', 'gallery']).optional().catch(undefined), version: z.number().int().min(1).optional().catch(undefined) }),
   z.object({ ok: z.literal(false), id: z.string(), reason: PackReasonSchema, where: z.string().optional() })
 ]);
 export type PackEntry = z.infer<typeof PackEntrySchema>;
@@ -171,11 +177,64 @@ export const PacksExportedSchema = z.object({ type: z.literal('packs.exported'),
 /** Without `reason`, the folder is gone. */
 export const PacksRemovedSchema = z.object({ type: z.literal('packs.removed'), rid: z.string(), pack: z.string(), reason: PackReasonSchema.optional() });
 
+/** Étape 2 « Galerie » (docs/mockups/ledge-packs-share.md). The gallery is one GitHub repository: its name is said here only, and the
+ *  daemon reads its files from `GALLERY_FILES`, never from an address its index gives. */
+export const GALLERY_REPO = 'kl-ledge/ledge-packs';
+export const GALLERY_URL = `https://github.com/${GALLERY_REPO}`;
+export const GALLERY_FILES = `https://raw.githubusercontent.com/${GALLERY_REPO}/main/`;
+export const GALLERY_INDEX = 'index.json';
+/** The pack format this version reads (`ledgePack` in `pack.json`): a gallery pack asking for more says Ledge must be updated. */
+export const PACK_FORMAT = 1;
+/** The most packs a gallery index lists that are read, and the largest index and preview read. */
+export const GALLERY_PACKS_MAX = 500;
+export const GALLERY_INDEX_MAX = 2_000_000;
+export const GALLERY_PREVIEW_MAX = 2_000_000;
+
+/** A file of the gallery's repository: under `packs/<id>/`, one plain name, never a way out of it. */
+export const GalleryPathSchema = z.string().max(120).regex(/^packs\/[a-z0-9][a-z0-9-]{0,39}\/[A-Za-z0-9_][A-Za-z0-9._-]*\.(zip|png|webp|jpe?g)$/).refine(p => !p.includes('..'));
+export const GalleryThemeSchema = z.enum(['dark', 'light']);
+/** One pack of the gallery's `index.json`, written by its robot. `version` counts its accepted versions; `ledgePack` is the format it
+ *  needs. `zip` and `sha256` name the .zip the daemon downloads and checks; `previews` the Atelier wearing it, one per theme it colours.
+ *  `author` is the GitHub account that sent it; `about` its one sentence; `issue` the gallery's request it came from. */
+export const GalleryPackSchema = z.object({
+  id: PackIdSchema, name: PackManifestSchema.shape.name, author: z.string().regex(/^@[A-Za-z0-9-]{1,39}$/),
+  themes: z.array(z.unknown()).max(8).transform(t => [...new Set(t.flatMap(v => { const r = GalleryThemeSchema.safeParse(v); return r.success ? [r.data] : []; }))]).catch([]),
+  images: z.number().int().min(0).max(PACK_IMAGES_MAX).catch(0), bytes: z.number().int().min(0).max(PACK_ZIP_MAX).catch(0),
+  version: z.number().int().min(1), ledgePack: z.number().int().min(1),
+  zip: GalleryPathSchema, sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  previews: z.object({ dark: GalleryPathSchema.optional().catch(undefined), light: GalleryPathSchema.optional().catch(undefined) }).catch({}),
+  license: z.string().max(40).regex(/^[A-Za-z0-9.+-]+$/),
+  added: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined), updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+  about: z.string().trim().max(200).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional().catch(undefined),
+  issue: z.number().int().min(1).optional().catch(undefined)
+});
+export type GalleryPack = z.infer<typeof GalleryPackSchema>;
+/** The gallery's `index.json`. Keys this version does not know are dropped; a pack it cannot read is left out, the others stay. */
+export const GalleryIndexSchema = z.object({
+  gallery: z.number().int().min(1),
+  packs: z.array(z.unknown()).transform(list => list.flatMap(p => { const r = GalleryPackSchema.safeParse(p); return r.success ? [r.data] : []; }).slice(0, GALLERY_PACKS_MAX))
+});
+export type GalleryIndex = z.infer<typeof GalleryIndexSchema>;
+
+/** Local fronts only, sent to a daemon whose snapshot says `packsGallery`.
+ *  - `packs.gallery`: the daemon reads the index on GitHub (through the user's proxy) and answers `packs.gallery.result`.
+ *  - `packs.preview`: one of a gallery pack's previews, answered `packs.image.result` (one per message, for the frame's size).
+ *  - `packs.download`: the daemon downloads the gallery pack's .zip, checks it is the index's (`sha256`) and checks it as any .zip,
+ *    then installs it, answered `packs.installed`. A newer version of a pack installed from the gallery replaces it; a pack of that
+ *    folder name that did not come from the gallery is kept, and the gallery's goes under a free name. */
+export const PacksGallerySchema = z.object({ type: z.literal('packs.gallery'), rid });
+export const PacksPreviewSchema = z.object({ type: z.literal('packs.preview'), rid, pack: PackIdSchema, theme: GalleryThemeSchema });
+export const PacksDownloadSchema = z.object({ type: z.literal('packs.download'), rid, pack: PackIdSchema });
+/** The gallery's packs, or `error`: `unreachable` (no answer from GitHub: offline, a proxy), `unreadable` (an answer that is no index). */
+export const PacksGalleryResultSchema = z.object({ type: z.literal('packs.gallery.result'), rid: z.string(),
+  packs: z.array(z.unknown()).transform(list => list.flatMap(p => { const r = GalleryPackSchema.safeParse(p); return r.success ? [r.data] : []; })).optional(),
+  error: z.enum(['unreachable', 'unreadable']).catch('unreadable').optional() });
+
 /** The messages that stay between a daemon and the fronts of its own machine: a pack is worn by the front, whatever machine it shows. */
 export const isPackMessage = (type: string): boolean => type.startsWith('packs.');
 /** A snapshot without the daemon's offer of packs, for a front of another machine. */
-export function withoutPacks<T extends { type: string; daemon?: { packs?: boolean; packsFile?: boolean } }>(msg: T): T {
-  if (msg.type !== 'snapshot' || (msg.daemon?.packs === undefined && msg.daemon?.packsFile === undefined)) return msg;
-  const { packs: _packs, packsFile: _packsFile, ...daemon } = msg.daemon;
+export function withoutPacks<T extends { type: string; daemon?: { packs?: boolean; packsFile?: boolean; packsGallery?: boolean } }>(msg: T): T {
+  if (msg.type !== 'snapshot' || (msg.daemon?.packs === undefined && msg.daemon?.packsFile === undefined && msg.daemon?.packsGallery === undefined)) return msg;
+  const { packs: _packs, packsFile: _packsFile, packsGallery: _packsGallery, ...daemon } = msg.daemon;
   return { ...msg, daemon };
 }
