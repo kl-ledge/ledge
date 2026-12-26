@@ -4,6 +4,15 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.90.0 - 2026-12-26
+
+### Nouveautés
+
+- **Une galerie de packs.** Dans Réglages › Apparence, « Découvrir des packs » ouvre la galerie publique de Ledge : chaque pack montre l'Atelier qui le porte, son auteur, ses thèmes et son poids. Un clic l'installe, vérifié comme un .zip reçu, et Ledge le porte aussitôt.
+- **Les mises à jour ne sont jamais automatiques.** À l'ouverture de Réglages › Apparence, un pack de la galerie qui a une version plus récente dit « Nouvelle version », et son menu propose « Mettre à jour ». Si tu as déjà un pack du même nom, le tien n'est pas touché.
+- **« Signaler ce pack »**, sur la page d'un pack de la galerie, ouvre une demande GitHub préremplie.
+- **Partage tes packs dans la galerie.** « Partager dans la galerie… », dans le menu ⋯ d'un pack, vérifie le pack, te fait accepter les règles de la galerie et la licence CC BY 4.0, crée le .zip dans Téléchargements et ouvre sur GitHub une demande déjà remplie dans la langue de Ledge. Il reste à y déposer le fichier ; le responsable de la galerie accepte le pack, ou explique pourquoi non.
+
 ## 0.89.0 - 2026-12-26
 
 ### Nouveautés
