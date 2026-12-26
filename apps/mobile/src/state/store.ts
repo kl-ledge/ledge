@@ -705,7 +705,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
   }
 
   /** Sends an operation and keeps it; `keep` adds what the phone notes of it at the send. */
-  function write(build: (op: string) => OpMessage, keep: Pick<Op, 'startedAt' | 'starting'> = {}): string | null {
+  function write(build: (op: string) => OpMessage, keep: Pick<Op, 'startedAt' | 'starting' | 'midTurn'> = {}): string | null {
     if (closed || !ready()) return null;
     const parsed = PhoneClientMessageSchema.safeParse(build(newOperationId()));
     // A message the PC would refuse as invalid gets an error, not an operation result: it is never sent.
@@ -838,7 +838,8 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
       // A request without a key cannot be named: the PC would refuse the reply either way.
       if (!opts.expect && s.pending && !s.pending.key) return null;
       const expect = opts.expect ?? (s.pending ? expectOf(s.pending) : null);
-      return write(op => ({ type: 'session.reply', op, id, text, ...(opts.attachments?.length ? { attachments: opts.attachments } : {}), expect, ...(opts.assertion ? { assertion: opts.assertion } : {}) }));
+      return write(op => ({ type: 'session.reply', op, id, text, ...(opts.attachments?.length ? { attachments: opts.attachments } : {}), expect, ...(opts.assertion ? { assertion: opts.assertion } : {}) }),
+        s.state === 'working' ? { midTurn: true } : {});
     },
 
     answerAsk(qitemId, answer, opts = {}) {

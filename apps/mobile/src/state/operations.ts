@@ -31,6 +31,8 @@ export interface Op {
    * one the spawn is about to give its new `startedAt`, which `adoptRuns` then keeps in place of the interim one.
    */
   starting?: true;
+  /** A `session.reply` sent while the agent worked: the PC lists it only once the agent reads it, however long the turn. */
+  midTurn?: true;
   /** An `openrig.answer`'s end, as `openrig.answered` said it (not kept across a reload). */
   rig?: Omit<Extract<PhoneServerMessage, { type: 'openrig.answered' }>, 'type' | 'op' | 'qitemId'>;
   /** An applied `session.launch`: the new session's id. */
@@ -130,6 +132,7 @@ const OpSchema = z.object({
   reason: OperationReasonSchema.optional(),
   at: z.string().datetime(),
   received: z.boolean().optional(),
+  midTurn: z.literal(true).optional(),
   boot: z.string().optional()
 });
 

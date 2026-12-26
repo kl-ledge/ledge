@@ -96,7 +96,8 @@ const sameText = (prompt: string, sent: string, shortened: boolean) => {
  * The thread in the PC's order (a row updated in place keeps its place; the PC's rows are not sorted by time), what
  * this phone sent that the PC's thread does not show yet in its place in time, what is still on its way, then the
  * request still waiting. A taken instruction the PC never lists (a command such as `/new`, or a prompt that fell off its
- * window) goes once the PC lists something `TAKEN_WINDOW` past it: the PC moved on without it. A tool that returned images
+ * window) goes once the PC lists something `TAKEN_WINDOW` past it: the PC moved on without it. One sent while the agent
+ * worked stays, since a long turn goes on before the agent reads it, until the PC's list starts after it. A tool that returned images
  * shows as a capture; the others are folded, those in a row in one block; a prompt that is Claude Code's `<task-notification>` shows as a task card; helpers and messages between agents are left to the terminal, but for OpenRig's (the items that carry `rig`:
  * a bubble, a task card, a notice line, each after its time); a permission shows once decided. `sessions`: the phone's,
  * to name the seat an OpenRig block is from. `self`: this device's id, to tell its own decisions from another device's.
@@ -118,6 +119,8 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
       ? items.find(i => i.kind === 'shell' && i.command.trim() === command && !claimed.has(i.id))
       : items.find(i => i.kind === 'prompt' && sameText(i.text, o.message.text, shortened.has(i.id)) && !claimed.has(i.id) && sameIds(i.images?.map(x => x.id) ?? [], ids));
     if (hit) { claimed.add(hit.id); shown.add(o.op); }
+    // Several instructions waiting for the end of a turn may reach the agent as one prompt, a line each.
+    else if (o.midTurn && items.some(i => i.kind === 'prompt' && Date.parse(i.at) >= Date.parse(o.at) && i.text.split('\n').some(l => l.trim() === o.message.text.trim()))) shown.add(o.op);
   }
   const packets = packetRaws(items);
   // The last time said before an OpenRig element, and the packet it opened: none once something else came in between.
@@ -167,14 +170,16 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
   }
   out = foldNotices(out) as ThreadItem[];
   const newest = Math.max(...items.map(i => Date.parse(i.at)));
+  const oldest = Math.min(...items.map(i => Date.parse(i.at)));
   for (const o of mine) {
     const at = Date.parse(o.at);
+    const past = o.midTurn ? at < oldest : newest - at > TAKEN_WINDOW;
     const command = shellCommand(session.tool, o.message.text);
     const base: Extract<ThreadItem, { kind: 'me' | 'shell' }> = command !== null ? { key: o.op, kind: 'shell', command, at: o.at }
       : { key: o.op, kind: 'me', text: o.message.text, at: o.at, ...(o.message.attachments?.length ? { attachments: o.message.attachments } : {}) };
     if (o.phase === 'sending') out.push({ ...base, delivery: 'sending' });
     else if (o.phase === 'uncertain') out.push({ ...base, delivery: 'uncertain' });
-    else if (o.phase === 'applied' && !shown.has(o.op) && !(newest - at > TAKEN_WINDOW)) {
+    else if (o.phase === 'applied' && !shown.has(o.op) && !past) {
       // Before the first of the PC's rows that came after it (a live one stays last: it is the newest).
       const next = out.findIndex(i => i.kind !== 'awaiting' && i.kind !== 'time' && !((i.kind === 'me' || i.kind === 'shell') && i.delivery && i.delivery !== 'taken') && Date.parse(i.at) > at);
       // never between an OpenRig element and its time
@@ -197,7 +202,10 @@ export interface Composer {
 
 const C = copy.thread.composer;
 
-/** Whether the person may write to this agent now, and what the composer says about why not. Nothing is ever queued. */
+/**
+ * Whether the person may write to this agent now, and what the composer says about why not. An agent at work takes an
+ * instruction as on the desktop: it is typed into its terminal at once, and the agent reads it when it can.
+ */
 export function composerState(session: PhoneSession, link: LinkState, sending: boolean): Composer {
   const off = (placeholder: string, tone: Composer['status']['tone'], label: string): Composer => ({ enabled: false, placeholder, status: { tone, label } });
   if (link === 'handshaking') return off(C.placeholder.connecting, 'muted', C.status.connecting);
@@ -208,9 +216,10 @@ export function composerState(session: PhoneSession, link: LinkState, sending: b
     const question = session.pending ? session.pending.kind === 'question' : session.state === 'waiting_input';
     return off(C.placeholder.awaiting, question ? 'attention' : 'approval', C.status.awaiting);
   }
-  if (session.state !== 'idle') return off(C.placeholder.working, 'info', C.status.working);
+  if (session.state === 'starting') return off(C.placeholder.starting, 'info', C.status.starting);
   if (sending) return off(C.placeholder.idle(session.name), 'info', C.status.sending);
-  return { enabled: true, placeholder: C.placeholder.idle(session.name), status: { tone: 'ok', label: C.status.idle } };
+  const status = session.state === 'working' ? { tone: 'info' as const, label: C.status.working } : { tone: 'ok' as const, label: C.status.idle };
+  return { enabled: true, placeholder: C.placeholder.idle(session.name), status };
 }
 
 export const QUICK_REPLIES = ['Montre le diff', 'Lance les tests', 'Explique les changements'] as const;

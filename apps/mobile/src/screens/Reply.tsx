@@ -31,7 +31,7 @@ export function replyFailure(o: Op): { title: string; body: string } {
 }
 
 /**
- * The composer of a thread (boards Continue and Sent): an instruction for an agent that is free, with quick ones. A
+ * The composer of a thread (boards Continue and Sent): an instruction for an agent, free or at work, with quick ones. A
  * text the PC would refuse (too long, or not typable on one line) is said so here and never sent.
  */
 /** The « / » list of a field: the session's agent, its commands as the PC said (undefined until it answers), and how to ask them. */

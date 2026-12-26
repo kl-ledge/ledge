@@ -81,6 +81,17 @@ describe('threadItems', () => {
     expect(items.map(i => i.key)).toEqual(['r1', 'r2']);
   });
 
+  it('keeps an instruction sent while the agent worked through a long turn, until the PC lists it', () => {
+    const mid = ops(instruction({ phase: 'applied', midTurn: true }));
+    const working = [prompt('p0', 1, 'Fais-le'), reply('r1', 9, 'Je continue.')];
+    expect(threadItems(working, s({ state: 'working' }), mid, Date.parse(T(10))).map(i => i.key)).toEqual(['p0', OP, 'r1']);
+    expect(threadItems([...working, prompt('p1', 10, 'Lance les tests')], s(), mid, Date.parse(T(11))).map(i => i.key)).toEqual(['p0', 'r1', 'p1']);
+    // Two instructions that waited together, read as one prompt.
+    expect(threadItems([...working, prompt('p1', 10, 'Lance les tests\nPuis le lint')], s(), mid, Date.parse(T(11))).map(i => i.key)).toEqual(['p0', 'r1', 'p1']);
+    // The PC's list now starts after it.
+    expect(threadItems([reply('r1', 9, 'Je continue.')], s(), mid, Date.parse(T(10))).map(i => i.key)).toEqual(['r1']);
+  });
+
   it('places a taken instruction the PC does not list yet in time order, not after what came later', () => {
     const at = Date.parse(T(5));
     const later: ThreadItem = { kind: 'reply', id: 'r', at: new Date(at + 5_000).toISOString(), turn: 1, text: 'Je regarde.' };
@@ -104,8 +115,13 @@ describe('composerState', () => {
   it('is open only for an idle agent on a ready link', () => {
     expect(c(s())).toEqual({ enabled: true, placeholder: 'Écrire à Bix…', status: { tone: 'ok', label: 'Disponible pour ta consigne' } });
   });
-  it('is disabled while working, awaiting a decision, connecting or offline', () => {
-    expect(c(s({ state: 'working' }))).toMatchObject({ enabled: false, placeholder: 'L’agent travaille…', status: { label: 'Au travail · consulte le terminal' } });
+  it('is open while the agent works, as on the desktop', () => {
+    expect(c(s({ state: 'working' }))).toEqual({ enabled: true, placeholder: 'Écrire à Bix…', status: { tone: 'info', label: 'Au travail · ton message sera lu à la suite' } });
+    expect(c(s({ state: 'working' }), 'pc_offline').enabled).toBe(false);
+    expect(c(s({ state: 'working' }), 'ready', true).enabled).toBe(false);
+  });
+  it('is disabled while starting, awaiting a decision, connecting or offline', () => {
+    expect(c(s({ state: 'starting' }))).toMatchObject({ enabled: false, placeholder: 'L’agent travaille…', status: { label: 'Au travail · consulte le terminal' } });
     expect(c(s({ state: 'waiting_input' }))).toMatchObject({ enabled: false, placeholder: 'Traite la demande ci-dessus', status: { tone: 'attention', label: 'En attente d’une décision' } });
     expect(c(s(), 'pc_offline')).toMatchObject({ enabled: false, placeholder: 'Reconnecte-toi pour écrire', status: { tone: 'muted', label: 'Connexion perdue · dernier état connu' } });
     expect(c(s(), 'key_changed').enabled).toBe(false);
