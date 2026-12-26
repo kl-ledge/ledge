@@ -160,4 +160,22 @@ describe('packs', () => {
       expect(withoutPacks(snap)).toEqual({ type: 'snapshot', daemon: { version: '1' } });
     });
   });
+
+  describe('étape 3 « Partage »', () => {
+    it('carries a share, checked only or written; a share is for a pack id', () => {
+      for (const m of [{ type: 'packs.share', rid: 'r', pack: 'ocean' }, { type: 'packs.share', rid: 'r', pack: 'ocean', check: true }])
+        expect(parseClientMessage(m)).toEqual(m);
+      expect(() => parseClientMessage({ type: 'packs.share', rid: 'r', pack: '../ocean' })).toThrow();
+    });
+    it('answers the .zip written, every refusal, or a pack that came from the gallery; an unknown reason reads unreadable', () => {
+      const ok = { type: 'packs.shared', rid: 'r', pack: 'ocean', images: 3, bytes: 800_000, file: 'ocean.zip', path: '/home/me/Downloads/ocean.zip' };
+      expect(parseServerMessage(ok)).toEqual(ok);
+      expect(parseServerMessage({ type: 'packs.shared', rid: 'r', pack: 'ocean', gallery: true })).toMatchObject({ gallery: true });
+      expect(parseServerMessage({ type: 'packs.shared', rid: 'r', pack: 'ocean', problems: [{ reason: 'missing_image', where: 'sea.png' }, { reason: 'sunburn' }] }))
+        .toMatchObject({ problems: [{ reason: 'missing_image', where: 'sea.png' }, { reason: 'unreadable' }] });
+    });
+    it('keeps the share off a snapshot for another machine', () => {
+      expect(withoutPacks({ type: 'snapshot', daemon: { version: '1', packsShare: true } })).toEqual({ type: 'snapshot', daemon: { version: '1' } });
+    });
+  });
 });

@@ -34,7 +34,7 @@ import { DeviceNameSchema, MobileRecoveryEventSchema, MobileStateSchema, RelayUr
 import { TaskCmdSchema, TaskResultSchema, TaskUpdatedSchema } from './tasks.js';
 import { RoutineChangedSchema, RoutineCmdSchema, RoutineListedSchema, RoutineListSchema, RoutinePreviewedSchema, RoutinePreviewSchema, RoutineResultSchema } from './routines.js';
 import { ReportAgentResultSchema, ReportAgentSchema, ReportCreatedSchema, ReportCreateSchema, ReportIgnoredSchema, ReportIgnoreSchema, ReportPreviewReplySchema, ReportPreviewSchema } from './report.js';
-import { PacksDownloadSchema, PacksGalleryResultSchema, PacksGallerySchema, PacksPreviewSchema, PacksExportedSchema, PacksExportSchema, PacksImageResultSchema, PacksImageSchema, PacksInspectedSchema, PacksInspectSchema, PacksInstalledSchema, PacksInstallSchema, PacksListedSchema, PacksListSchema, PacksRemovedSchema, PacksRemoveSchema, PacksUploadedSchema, PacksUploadSchema } from './packs.js';
+import { PacksDownloadSchema, PacksGalleryResultSchema, PacksShareSchema, PacksSharedSchema, PacksGallerySchema, PacksPreviewSchema, PacksExportedSchema, PacksExportSchema, PacksImageResultSchema, PacksImageSchema, PacksInspectedSchema, PacksInspectSchema, PacksInstalledSchema, PacksInstallSchema, PacksListedSchema, PacksListSchema, PacksRemovedSchema, PacksRemoveSchema, PacksUploadedSchema, PacksUploadSchema } from './packs.js';
 import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainResultSchema } from './brain.js';
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
@@ -156,6 +156,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
    *  (packs, étape 1 « Fichier »); without it a front offers none of them and says this Ledge is too old. */ packsFile: z.boolean().optional(),
   /** Answers `packs.gallery`, `packs.preview` and `packs.download`, and says where a listed pack came from (packs, étape 2 « Galerie »). */
   packsGallery: z.boolean().optional(),
+  /** Answers `packs.share` (packs, étape 3 « Partage »). */ packsShare: z.boolean().optional(),
   /** Node's `process.platform`: `win32` is native Windows, where a front hides what that mode does not offer yet (absent from older daemons). */ platform: z.string().optional(),
   /** Its home folder, so a client shows the folders under it as `~` (absent from older daemons). */ home: z.string().optional(), mobile: z.boolean().optional(),
   /** Answers `openrig.status` and `openrig.act`: drives OpenRig on its machine. */ openrig: z.boolean().optional(),
@@ -345,7 +346,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   HandoverResultSchema,
   TaskUpdatedSchema,
   BrainResultSchema,
-  PacksListedSchema, PacksImageResultSchema, PacksUploadedSchema, PacksInspectedSchema, PacksInstalledSchema, PacksExportedSchema, PacksRemovedSchema, PacksGalleryResultSchema,
+  PacksListedSchema, PacksImageResultSchema, PacksUploadedSchema, PacksInspectedSchema, PacksInstalledSchema, PacksExportedSchema, PacksRemovedSchema, PacksGalleryResultSchema, PacksSharedSchema,
   /** Routines (spec 2026-11-23): the list, a command's answer, and every change to every front. */
   RoutineListedSchema, RoutineResultSchema, RoutineChangedSchema, RoutinePreviewedSchema,
   /** The answer to a `peer.status`: the other machines, their links and their sessions (spec 2026-12-02-cross-machine-sessions). */
@@ -584,7 +585,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   HandoverBriefSchema,
   HandoverShowSchema,
   BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainAddSchema,
-  PacksListSchema, PacksImageSchema, PacksUploadSchema, PacksInspectSchema, PacksInstallSchema, PacksExportSchema, PacksRemoveSchema, PacksGallerySchema, PacksPreviewSchema, PacksDownloadSchema,
+  PacksListSchema, PacksImageSchema, PacksUploadSchema, PacksInspectSchema, PacksInstallSchema, PacksExportSchema, PacksRemoveSchema, PacksGallerySchema, PacksPreviewSchema, PacksDownloadSchema, PacksShareSchema,
   /** Routines (spec 2026-11-23): `ledge routine …` and the Routines screens. */
   RoutineListSchema, RoutineCmdSchema, RoutinePreviewSchema,
   /** `ledge who`: this machine's name and the other machines it is linked with. */

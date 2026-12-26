@@ -231,11 +231,24 @@ export const PacksGalleryResultSchema = z.object({ type: z.literal('packs.galler
   packs: z.array(z.unknown()).transform(list => list.flatMap(p => { const r = GalleryPackSchema.safeParse(p); return r.success ? [r.data] : []; })).optional(),
   error: z.enum(['unreachable', 'unreadable']).catch('unreadable').optional() });
 
+/** Étape 3 « Partage » (docs/mockups/ledge-packs-share.md), local fronts only, sent to a daemon whose snapshot says `packsShare`.
+ *  `packs.share` checks a pack of `~/.ledge/packs` with today's rules and, unless `check`, writes it as `<id>.zip` in the Downloads
+ *  folder as `packs.export` does; the front then opens the gallery's prefilled request (the form's fields are `pack` and `about`).
+ *  `check` writes nothing: it is the share window's « Vérifié par Ledge » part. */
+export const PacksShareSchema = z.object({ type: z.literal('packs.share'), rid, pack: PackIdSchema, check: z.boolean().optional() });
+/** The pack as the gallery will get it: `images`, and `bytes` the size of its .zip; `file` and `path` the .zip written (not with
+ *  `check`). Refused when `problems` is not empty (every refusal found, up to 20), or when `gallery`: the pack came from the gallery
+ *  (installed from it, or its `pack.json` carries the gallery's author), so it is already there and only its author shares it.
+ *  Nothing is written when refused. */
+export const PacksSharedSchema = z.object({ type: z.literal('packs.shared'), rid: z.string(), pack: z.string(),
+  problems: z.array(PackProblemSchema).max(20).catch([{ reason: 'unreadable' }]).optional(), gallery: z.boolean().optional(),
+  images: z.number().int().min(0).optional(), bytes: z.number().int().min(0).optional(), file: z.string().optional(), path: z.string().optional() });
+
 /** The messages that stay between a daemon and the fronts of its own machine: a pack is worn by the front, whatever machine it shows. */
 export const isPackMessage = (type: string): boolean => type.startsWith('packs.');
 /** A snapshot without the daemon's offer of packs, for a front of another machine. */
-export function withoutPacks<T extends { type: string; daemon?: { packs?: boolean; packsFile?: boolean; packsGallery?: boolean } }>(msg: T): T {
-  if (msg.type !== 'snapshot' || (msg.daemon?.packs === undefined && msg.daemon?.packsFile === undefined && msg.daemon?.packsGallery === undefined)) return msg;
-  const { packs: _packs, packsFile: _packsFile, packsGallery: _packsGallery, ...daemon } = msg.daemon;
+export function withoutPacks<T extends { type: string; daemon?: { packs?: boolean; packsFile?: boolean; packsGallery?: boolean; packsShare?: boolean } }>(msg: T): T {
+  if (msg.type !== 'snapshot' || (msg.daemon?.packs === undefined && msg.daemon?.packsFile === undefined && msg.daemon?.packsGallery === undefined && msg.daemon?.packsShare === undefined)) return msg;
+  const { packs: _packs, packsFile: _packsFile, packsGallery: _packsGallery, packsShare: _packsShare, ...daemon } = msg.daemon;
   return { ...msg, daemon };
 }
