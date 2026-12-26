@@ -473,8 +473,8 @@ const fr = {
     composer: {
       label: (bot: string) => `Message pour ${bot}`, send: (bot: string) => `Envoyer à ${bot}`,
       quickLabel: 'Consignes rapides',
-      placeholder: { idle: (bot: string) => `Écrire à ${bot}…`, working: 'L’agent travaille…', awaiting: 'Traite la demande ci-dessus', offline: 'Reconnecte-toi pour écrire', connecting: 'Connexion en cours…', ended: 'Session terminée', readOnly: 'Réponds dans le terminal' },
-      status: { idle: 'Disponible pour ta consigne', working: 'Au travail · consulte le terminal', awaiting: 'En attente d’une décision', offline: 'Connexion perdue · dernier état connu', connecting: 'Connexion en cours…', sending: 'Envoi au PC…', taken: 'Consigne reçue · l’agent reprend', ended: 'Session terminée', readOnly: 'Session démarrée hors de Ledge' },
+      placeholder: { idle: (bot: string) => `Écrire à ${bot}…`, starting: 'L’agent travaille…', awaiting: 'Traite la demande ci-dessus', offline: 'Reconnecte-toi pour écrire', connecting: 'Connexion en cours…', ended: 'Session terminée', readOnly: 'Réponds dans le terminal' },
+      status: { idle: 'Disponible pour ta consigne', starting: 'Au travail · consulte le terminal', working: 'Au travail · ton message sera lu à la suite', awaiting: 'En attente d’une décision', offline: 'Connexion perdue · dernier état connu', connecting: 'Connexion en cours…', sending: 'Envoi au PC…', taken: 'Consigne reçue · l’agent reprend', ended: 'Session terminée', readOnly: 'Session démarrée hors de Ledge' },
       reconnect: 'Reconnecter', tooLong: (max: number) => `Le message est trop long : ${max} caractères au plus.`,
       untypable: 'Le message doit tenir sur une ligne, sans saut de ligne ni caractère de contrôle.',
       failTitle: 'Message non envoyé', uncertainTitle: 'Réception non confirmée',

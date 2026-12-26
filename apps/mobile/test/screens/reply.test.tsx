@@ -52,10 +52,30 @@ describe('an instruction from the phone', () => {
   });
 });
 
+describe('an agent at work', () => {
+  it('takes instructions one after the other, and keeps what is being written when its turn starts', () => {
+    const t = opened();
+    const field = () => screen.getByLabelText('Message pour Kai');
+    fireEvent.change(field(), { target: { value: 'Lance les tests' } });
+    act(() => t.deliver(snapshot([session('a', { name: 'Kai', state: 'working' })])));
+    expect(field()).toBeEnabled();
+    expect(field()).toHaveValue('Lance les tests');
+    for (const [i, text] of ['Lance les tests', 'Puis le lint'].entries()) {
+      fireEvent.change(field(), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Kai' }));
+      const sent = t.of('session.reply') as Array<{ op: string; text: string }>;
+      expect(sent[i]).toMatchObject({ text, expect: null });
+      act(() => t.deliver({ type: 'operation.result', op: sent[i]!.op, status: 'applied' }));
+      expect(field()).toBeEnabled();
+      expect(field()).toHaveValue('');
+    }
+  });
+});
+
 describe('the model chip in the quick row', () => {
   it('no empty quick row when the composer is off and there is no chip', () => {
     const t = setup();
-    t.deliver(snapshot([session('a', { name: 'Kai', state: 'working', canSwitch: true })]));
+    t.deliver(snapshot([session('a', { name: 'Kai', state: 'starting', canSwitch: true })]));
     render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
     act(() => t.deliver({ type: 'session.thread', id: 'a', items: [], cut: [], more: false }));
     expect(screen.queryByRole('group', { name: 'Consignes rapides' })).toBeNull();
