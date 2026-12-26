@@ -1,5 +1,5 @@
 import type { Pending } from '@ledge/protocol';
-import { NO_ALWAYS, NO_NOTE, Refusal, UNCHECKED, assertDialogIs, bottomLines, flatten, truncatedEditMatches, type Adapter, type KeyPlan, type PanePromptMatch } from './types.js';
+import { NO_ALWAYS, NO_NOTE, Refusal, UNCHECKED, assertDialogIs, bottomLines, flatten, hiddenCommandMatches, hidesLines, truncatedEditMatches, type Adapter, type KeyPlan, type PanePromptMatch } from './types.js';
 
 const rtrim = (l: string) => l.replace(/\s+$/, '');
 const isBlank = (l: string) => l.trim() === '';
@@ -71,8 +71,18 @@ const EDIT_TITLE = 'Pending edit';
 /** agy 1.5.18 asks before reading some files in the asking mode: `Read: <path>`, `Allow access to this file?`, Yes / No. */
 const FILE_TITLE = 'File access';
 const QUESTION_TITLE = 'Question';
-/** The titles of the dialogs Ledge reads: the line right above a dialog's rule. */
-const TITLES: ReadonlySet<string> = new Set([COMMAND_TITLE, EDIT_TITLE, QUESTION_TITLE, FILE_TITLE]);
+/** agy 1.6.4 asks before calling an MCP tool (`<server>/<tool>`) and before creating a file, drawn as an edit is. */
+const MCP_TITLE = 'MCP';
+const CREATE_TITLE = 'Create file';
+const RUN = /^Run this command\?$/;
+const ACCEPT_EDIT = /^Accept this file edit\?$/;
+const CREATE = /^Allow creation of this file\?$/;
+const ACCESS = /^Allow access to this file\?$/;
+const CALL = /^Allow calling this tool\?$/;
+/** The dialogs Ledge reads, by title (the line right above a dialog's rule), and what each asks right above its options. */
+const ASKED: ReadonlyMap<string, RegExp> = new Map([
+  [EDIT_TITLE, ACCEPT_EDIT], [CREATE_TITLE, CREATE], [COMMAND_TITLE, RUN], [FILE_TITLE, ACCESS], [MCP_TITLE, CALL], [QUESTION_TITLE, /^Question \d+\/\d+: /]
+]);
 /** How far above the hint a dialog's rule can be: a long command or diff takes many lines. */
 const DIALOG_MAX = 60;
 /** A dialog's rule at the very top of the screen, its end possibly cut by the terminal (seen: a stray `�` after it). */
@@ -92,7 +102,7 @@ function parseDialog(lines: string[]): Dialog | null {
   // The dialog's own rule is the one under a title it draws, both at the pane's left edge: the lines of a command or a
   // diff are indented, so a rule or a title among them is not the dialog's.
   let rule = h - 1;
-  const titled = (i: number) => RULE.test(lines[i]!) && TITLES.has(lines[lastNonBlank(lines, i - 1)] ?? '');
+  const titled = (i: number) => RULE.test(lines[i]!) && ASKED.has(lines[lastNonBlank(lines, i - 1)] ?? '');
   while (rule > 0 && h - rule <= DIALOG_MAX && !titled(rule)) rule--;
   let title: string;
   let tall = false;
@@ -105,33 +115,34 @@ function parseDialog(lines: string[]): Dialog | null {
     rule = top;
     tall = true;
     const asks = lines.slice(rule + 1, h).map(l => l.trim());
-    title = asks.includes('Accept this file edit?') ? EDIT_TITLE : asks.includes('Run this command?') ? COMMAND_TITLE
-      : asks.includes('Allow access to this file?') ? FILE_TITLE : asks.some(l => /^Question \d+\/\d+: /.test(l)) ? QUESTION_TITLE : '';
+    title = [...ASKED].find(([, asked]) => asks.some(l => asked.test(l)))?.[0] ?? '';
     if (!title) return null;
   }
   const inside = lines.slice(rule + 1, h);
   // The options are the block right above the hint, drawn at the dialog's own indent (`> 1.` focused, `  2.` the
-  // others), read from the bottom up. Under one of them may sit its note field or the rest of a long option, indented
-  // further. A line that reads as an option anywhere above that block (inside a command, a diff) is not the dialog's.
-  let first = inside.length;
-  for (let i = inside.length - 1; i >= 0; i--) {
-    const l = inside[i]!;
-    if (DIALOG_OPTION.test(l)) { first = i; continue; }
-    if (isBlank(l) || /^ {4,}\S/.test(l)) continue;
-    break;
+  // others), read from the bottom up to option 1, each number one less than the one under it. Under one of them may sit
+  // its note field or the rest of a long option, indented or, on 1.6.4, back at the pane's left edge.
+  let first = -1; let below = 0;
+  for (let i = inside.length - 1; i >= 0 && first < 0; i--) {
+    const n = Number(inside[i]!.match(DIALOG_OPTION)?.[2] ?? 0);
+    if (!n) continue;
+    if (below && n !== below - 1) return null; // numbered 1, 2, 3… or not the dialog's
+    if (n === 1) first = i;
+    below = n;
   }
-  while (first < inside.length && !DIALOG_OPTION.test(inside[first]!)) first++;
-  if (first >= inside.length) return null;
+  if (first < 0) return null;
+  const body = inside.slice(0, first);
+  // A line at the left edge says nothing of what it belongs to: the options start right under the dialog's own question,
+  // so no line of a command or a diff can pass for one. A question's text is free and can wrap: its numbers alone tell.
+  if (title !== QUESTION_TITLE && !ASKED.get(title)!.test(body[lastNonBlank(body)] ?? '')) return null;
   const options: string[] = []; let focus = -1;
   for (const l of inside.slice(first)) {
     const m = l.match(DIALOG_OPTION);
     if (m) {
-      if (Number(m[2]) !== options.length + 1) return null; // numbered 1, 2, 3… or not the dialog's
       if (m[1] === '>') focus = options.length;
       options.push(m[3]!.trim());
-    } else if (/^ {4,}\S/.test(l) && !/^\s*>/.test(l) && options.length) options[options.length - 1] += ` ${l.trim()}`; // a long option, wrapped
+    } else if (!isBlank(l) && !/^\s*>/.test(l)) options[options.length - 1] += ` ${l.trim()}`; // a long option, wrapped
   }
-  const body = inside.slice(0, first);
   if (body.some(l => OPTION.test(l.trim()) && !/^\s{3,}/.test(l))) return null; // an option-looking line at the dialog's own indent
   return { title, body, options, focus, hint, noteOpen, tall };
 }
@@ -151,7 +162,6 @@ function between(body: string[], from: RegExp, to: RegExp): string[] {
 const WRITE_IN = /^Write-in\.\.\.$/;
 
 const ASKS = /^Requesting permission for:$/;
-const RUN = /^Run this command\?$/;
 /**
  * The command a command dialog asks to run, its lines joined back (the dialog indents them): everything between its
  * one `Requesting permission for:` and its one `Run this command?`. A command whose own lines repeat a marker or draw a
@@ -168,18 +178,21 @@ function commandText(d: Dialog): string | null {
 
 /** The header line of an edit dialog: `<path>  +N`, `<path>  +N -M`, or `<path>  -M`. */
 const EDIT_HEAD = /^(.+?)\s+(?:\+(\d+)(?:\s+-(\d+))?|-(\d+))$/;
+/** The same header on a narrow pane, where agy 1.6.4 loses the count and keeps its sign (`/tmp/demo/hello3.txt  +`). */
+const EDIT_HEAD_BARE = /^(?!\s*\d+ {2})(.+?) {2}[+-]$/;
 /** agy's own footer line when it hides the rest of a long diff behind `f`. */
 const EDIT_CUT = /^\s*…\s+\d+\s+more lines\b/;
 
 /** The file an edit dialog shows (`/home/dev/demo/math.js  +1`), its diff, its header counts when visible, and whether any part was cut off screen or by agy. */
 function editOf(d: Dialog): { path: string; diff: string; truncated: boolean; counts?: { added: number; removed: number } } {
-  const lines = between(['', ...d.body], /^$/, /^Accept this file edit\?$/);
+  const lines = between(['', ...d.body], /^$/, ASKED.get(d.title)!);
   const head = lines.findIndex(l => !isBlank(l));
   const headMatch = head >= 0 ? EDIT_HEAD.exec(lines[head]!.trim()) : null;
-  const path = headMatch ? headMatch[1]!.trim() : '';
+  const bare = head >= 0 && !headMatch ? EDIT_HEAD_BARE.exec(lines[head]!) : null;
+  const path = (headMatch ?? bare)?.[1]!.trim() ?? '';
   const counts = headMatch ? { added: headMatch[2] ? Number(headMatch[2]) : 0, removed: headMatch[3] ? Number(headMatch[3]) : headMatch[4] ? Number(headMatch[4]) : 0 } : undefined;
   // Keep the visible diff lines even when the path header scrolled off the top, so they can be verified against PreToolUse.
-  const diffLines = (headMatch ? lines.slice(head + 1) : lines).filter(l => !/^\s*shift\+tab to auto-approve file edits$/.test(l));
+  const diffLines = (path ? lines.slice(head + 1) : lines).filter(l => !/^\s*shift\+tab to auto-approve file edits$/.test(l));
   const truncated = d.tall || !path || diffLines.some(l => EDIT_CUT.test(l));
   const diff = diffLines.join('\n').replace(/\n+$/, '');
   return { path, diff, truncated, ...(counts ? { counts } : {}) };
@@ -218,25 +231,33 @@ function parseTrust(lines: string[]): { path: string; onYes: boolean } | null {
   return { path, onYes: lines[yes]!.trim().startsWith('>') };
 }
 
+/** The flag of a request agy shows without some of its lines. */
+const cut = (text: string) => (hidesLines(text) ? { truncated: true as const } : {});
+
 function detectPrompt(pane: string): PanePromptMatch | null {
   const lines = toLines(pane);
   const t = parseTrust(lines);
   if (t) return { kind: 'permission', text: `Trust this folder? ${t.path}`.trim(), options: ['Yes, I trust this folder', 'No, exit'], noAlways: true, noNote: true };
   const sub = parseSubagentAsk(lines);
-  if (sub) return { kind: 'permission', text: `${sub.who}: ${sub.call}`, noAlways: true, noNote: true };
+  if (sub) return { kind: 'permission', text: `${sub.who}: ${sub.call}`, noAlways: true, noNote: true, ...(sub.partial ? { truncated: true as const } : {}) };
   const d = parseDialog(lines);
   if (!d) return null;
   if (d.title === QUESTION_TITLE) return { kind: 'question', text: questionText(d), options: d.options.filter(o => !WRITE_IN.test(o)) };
-  if (d.title === EDIT_TITLE) {
+  if (d.title === EDIT_TITLE || d.title === CREATE_TITLE) {
     const e = editOf(d);
     if (e.truncated) return { kind: 'diff', text: e.path ? `Edit ${e.path}` : 'Edit', ...(e.diff ? { body: e.diff } : {}), ...(e.counts ? { editCounts: e.counts } : {}), truncated: true };
     return { kind: 'diff', text: `Edit ${e.path}`, ...(e.diff ? { body: e.diff } : {}) };
   }
-  if (d.title === COMMAND_TITLE) { const text = commandText(d); return text ? { kind: 'permission', text } : null; }
+  if (d.title === COMMAND_TITLE) { const text = commandText(d); return text ? { kind: 'permission', text, ...cut(text) } : null; }
   if (d.title === FILE_TITLE) {
     // What it asks to do with which file (`Read: /path`), the lines above its question.
-    const text = between(['', ...d.body], /^$/, /^Allow access to this file\?$/).map(l => l.trim()).filter(Boolean).join(' ');
+    const text = between(['', ...d.body], /^$/, ACCESS).map(l => l.trim()).filter(Boolean).join(' ');
     return text ? { kind: 'permission', text, noAlways: true, noNote: true } : null;
+  }
+  if (d.title === MCP_TITLE) {
+    // The tool, `<server>/<tool>`, and whatever agy shows of its call. Its « tab Amend » was never tried: no note.
+    const text = between(['', ...d.body], /^$/, CALL).map(l => l.trim()).join('\n');
+    return text && d.body.filter(l => CALL.test(l.trim())).length === 1 ? { kind: 'permission', text, noNote: true, ...cut(text) } : null;
   }
   return null;
 }
@@ -264,6 +285,8 @@ function promptGone(pane: string, pending: Pending): boolean {
   if (!m || m.kind !== pending.kind) return true;
   // A tall edit dialog whose full diff came from PreToolUse still matches only while the same visible diff stays on screen.
   if (m.truncated && m.kind === 'diff') return !truncatedEditMatches(m, pending);
+  // A command agy hides lines of, answered whole as its hook gave it.
+  if (m.truncated && hiddenCommandMatches(m.text, pending.text)) return false;
   // Two edits of the same file share their header line, so a diff is still the one answered only while its body is too.
   if (m.kind === 'diff' && m.body !== undefined && pending.body !== undefined && m.body !== pending.body) return true;
   return m.text !== pending.text;
@@ -306,22 +329,56 @@ function inputTop(lines: string[]): number {
 // `2. No, deny` (a number answers at once); Esc closes the panel.
 const SUB_ASK = /^ ┃ (.+) needs approval for (\S+)$/;
 const SUB_KEYS = /^ ┃ ctrl\+k approve\b/;
-const SUB_CALL = /^ ┃ ● (.+)$/;
+// agy 1.6.4 draws the command alone, without its tool: ` ┃ date +%Y`.
 
-/** The subagent request right over the input box: who asks, and the call (`Bash(date +%m)`), or null. */
-function parseSubagentAsk(lines: string[]): { who: string; call: string } | null {
-  const top = inputTop(lines);
-  if (top < 0) return null;
-  const keys = lastNonBlank(lines, top - 1);
+/** The lines of the box right over the input box that offers to approve a subagent, or null: one block of ` ┃` lines. */
+function subagentBox(lines: string[]): string[] | null {
+  const keys = lastNonBlank(lines, inputTop(lines) - 1);
   if (keys < 0 || !SUB_KEYS.test(lines[keys]!)) return null;
-  let head = keys - 1;
-  while (head >= 0 && keys - head < 40 && lines[head]!.startsWith(' ┃') && !SUB_ASK.test(lines[head]!)) head--;
-  const ask = head >= 0 ? lines[head]!.match(SUB_ASK) : null;
-  if (!ask) return null;
-  // The box is one block of ` ┃` lines: a line of the transcript between would make it something else.
-  if (lines.slice(head, keys + 1).some(l => !l.startsWith(' ┃'))) return null;
-  const call = lines.slice(head + 1, keys).map(l => l.match(SUB_CALL)?.[1]).find(Boolean);
-  return call ? { who: ask[1]!, call: call.trim() } : null;
+  let from = keys;
+  while (from > 0 && lines[from - 1]!.startsWith(' ┃')) from--;
+  return lines.slice(from, keys);
+}
+
+/**
+ * The subagent request right over the input box: who asks, and the call (`Bash(date +%m)`), or null. `partial`: not read
+ * whole, because agy hides lines of it or because a line of the command reads as the head of another request.
+ */
+function parseSubagentAsk(lines: string[]): { who: string; call: string; partial: boolean } | null {
+  const box = subagentBox(lines);
+  if (!box) return null;
+  const head = lastWhere(box, l => SUB_ASK.test(l));
+  if (head < 0) return null;
+  const [, who, tool] = box[head]!.match(SUB_ASK)!;
+  const inside = box.slice(head + 1).map(l => l.slice(2).trim());
+  if (RULE.test(inside[0] ?? '')) inside.shift();
+  const text = inside.join('\n').trim();
+  if (!text) return null;
+  return { who: who!, call: text.startsWith('● ') ? text.slice(2) : `${tool}(${text})`, partial: hidesLines(text) || box.filter(l => SUB_ASK.test(l)).length > 1 };
+}
+
+/** A footer's first words, and the title of a dialog: the only text of an unread window that is agy's own for sure. */
+const FOOTER_KEYS = /^(?:esc to |↑\/↓ )/;
+const TITLE_LIKE = /^[A-Z][A-Za-z -]{0,39}$/;
+/**
+ * What the daemon's log keeps of a window agy shows and Ledge does not read: its title and its last lines, to know what to
+ * teach the adapter. A command can hold a secret and a window the account's address, so a line that is not plainly agy's own
+ * is not copied. Null for a request that is read, the input box, or a pane with nothing of a window.
+ */
+function unreadWindow(pane: string): string | null {
+  const lines = toLines(pane);
+  const end = lastNonBlank(lines);
+  if (end < 0 || detectPrompt(pane)) return null;
+  if (inputTop(lines) >= 0) return subagentBox(lines) ? 'title "subagent", last line not copied' : null;
+  const rule = lastWhere(lines, l => RULE.test(l));
+  const above = rule > 0 ? lines[lastNonBlank(lines, rule - 1)] ?? '' : '';
+  const title = TITLE_LIKE.test(above) ? above : null;
+  const over = lines[lastNonBlank(lines, end - 1)]?.trim() ?? '';
+  const hint = HINT.test(over) ? over : null;
+  const last = FOOTER_KEYS.test(lines[end]!.trim()) ? lines[end]!.trim().split(/\s{3,}/)[0]! : null;
+  if (!title && !hint && !last) return null;
+  const own = [hint, last].filter(Boolean).join(' | ').replace(/\S+@\S+/g, '[…]').slice(0, 120);
+  return `title ${title ? `"${title}"` : 'unknown'}, last line ${last ? `"${own}"` : 'not copied'}`;
 }
 
 /**
@@ -336,7 +393,7 @@ const panelAnswered = (lastLines: string) => !panelAsks(lastLines);
 /** At rest: the input box and `? for shortcuts` end the pane, with no dialog on it. */
 function atRest(pane: string): boolean {
   const lines = toLines(pane);
-  if (parseDialog(lines) || parseTrust(lines) || parseSubagentAsk(lines)) return false;
+  if (parseDialog(lines) || parseTrust(lines) || subagentBox(lines)) return false;
   const end = lastNonBlank(lines);
   // `? for shortcuts` under the box, or no footer at all (a draft typed): a turn running always says `esc to cancel`.
   return end >= 0 && !BUSY_FOOTER.test(lines[end]!.trim()) && inputTop(lines) >= 0;
@@ -417,6 +474,8 @@ export const agyAdapter: Adapter = {
   promptGone,
   previewLines,
   atRest,
+  inputShown: pane => { const lines = toLines(pane); return inputTop(lines) >= 0 && !parseTrust(lines); },
+  unreadWindow,
   keysFor(decision, pending, pane, note) {
     const lines = pane ? toLines(pane) : [];
     if (pane) assertDialogIs(pending, shownKind(lines));
@@ -443,18 +502,26 @@ export const agyAdapter: Adapter = {
       throw new Refusal(UNCHECKED, 'no_prompt');
     }
     if (decision === 'deny' && note) return notePlan(d, note);
+    // An open note field takes a number as text.
+    if (d.noteOpen) throw new Refusal(UNCHECKED, 'no_prompt');
     if (d.title === QUESTION_TITLE) return decision === 'accept' ? [{ text: '1' }] : [{ keys: ['Escape'] }];
     if (decision === 'always') {
       // « always allow in this conversation »; the next option would write the user's own settings: never picked.
-      if (d.title !== COMMAND_TITLE) throw new Refusal(NO_ALWAYS, 'not_offered');
-      return [{ text: optionKey(d, /^Yes, and always allow in this conversation\b/, NO_ALWAYS) }];
+      const always = d.title === COMMAND_TITLE ? /^Yes, and always allow in this conversation\b/ : d.title === MCP_TITLE ? /^Yes, and always allow tool .* in this conversation$/ : null;
+      if (!always) throw new Refusal(NO_ALWAYS, 'not_offered');
+      return [{ text: optionKey(d, always, NO_ALWAYS) }];
     }
-    if (decision === 'accept') return [{ text: '1' }];
-    return [{ text: optionKey(d, /^No\b/, 'no refusal in this dialog, answer in the terminal') }];
+    // Option 1 is the plain « Yes » in every dialog known: anything else there is one Ledge has not learnt.
+    if (decision === 'accept') { if (!/^Yes\b(?!, and always)/.test(d.options[0]!)) throw new Refusal(UNCHECKED, 'no_prompt'); return [{ text: '1' }]; }
+    // An MCP tool's dialog also offers to deny it for good: the refusal is for this call.
+    return [{ text: optionKey(d, /^No\b(?!, and always)/, 'no refusal in this dialog, answer in the terminal') }];
   },
   replyPlan(text: string, pending?: Pending, pane?: string): KeyPlan {
     // A question's option by its number: the key answers at once.
-    if (pending?.kind === 'question' && /^[1-9]$/.test(text.trim()) && pane && parseDialog(toLines(pane))?.title === QUESTION_TITLE) return [{ text: text.trim() }];
+    if (pending?.kind === 'question' && /^[1-9]$/.test(text.trim())) {
+      if (!pane || parseDialog(toLines(pane))?.title !== QUESTION_TITLE) throw new Refusal(UNCHECKED, 'no_prompt');
+      return [{ text: text.trim() }];
+    }
     // An Enter that comes with the text in one read is taken as part of a paste: it waits for the text in the input box.
     const flat = flatten(text);
     return [{ text: flat }, { until: typed(flat) }, { keys: ['Enter'] }];
