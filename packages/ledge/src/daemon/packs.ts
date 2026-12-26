@@ -113,19 +113,26 @@ export async function packImage(dir: string, id: string, name: string): Promise<
 export const ORIGIN_FILE = '.ledge-pack.json';
 
 /** Where Ledge got a pack: a .zip received, or the gallery at a version. Written in the pack's hidden `ORIGIN_FILE`. */
-export type PackOrigin = { from: 'zip' } | { from: 'gallery'; version: number };
+export type PackOrigin = { from: 'zip' } | { from: 'gallery'; gallery: string; version: number };
 
 async function originOf(folder: string): Promise<PackOrigin | undefined> {
   try {
-    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown; version?: unknown };
+    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown; gallery?: unknown; version?: unknown };
     if (raw.from === 'zip') return { from: 'zip' };
-    if (raw.from === 'gallery' && Number.isInteger(raw.version) && (raw.version as number) >= 1) return { from: 'gallery', version: raw.version as number };
+    if (raw.from === 'gallery' && typeof raw.gallery === 'string' && PACK_ID.test(raw.gallery) && Number.isInteger(raw.version) && (raw.version as number) >= 1)
+      return { from: 'gallery', gallery: raw.gallery, version: raw.version as number };
     return undefined;
   } catch { return undefined; }
 }
 
-/** The origin of the pack `id` of `dir`, when Ledge installed it. */
-export const packOrigin = (dir: string, id: string): Promise<PackOrigin | undefined> => originOf(join(dir, id));
+/** The folder of `dir` that holds the gallery's pack `gallery`, whatever its name; undefined when none does. */
+export async function galleryFolder(dir: string, gallery: string): Promise<string | undefined> {
+  for (const name of (await readdir(dir).catch(() => [] as string[])).filter(n => PACK_ID.test(n)).sort()) {
+    const origin = await originOf(join(dir, name));
+    if (origin?.from === 'gallery' && origin.gallery === gallery) return name;
+  }
+  return undefined;
+}
 
 /** How many refusals are told about one pack. */
 const PROBLEMS_MAX = 20;
@@ -246,18 +253,19 @@ async function move(from: string, to: string): Promise<void> {
 /**
  * Puts the checked pack `<staged>/<id>` into `dir`: under `id`, or when a pack has that id already, in its place (`replace`, the
  * old one kept aside until the new one is in) or beside it under the next free id (`keep`). Without `as`, an id taken is refused.
- * Marks where it came from (a .zip unless told). Returns the id it took.
+ * Marks where it came from (a .zip unless told). `into` installs it under another name than its own: the folder a new version of a
+ * gallery pack replaces. Returns the id it took.
  */
-export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined, origin: PackOrigin = { from: 'zip' }): Promise<string> {
+export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined, origin: PackOrigin = { from: 'zip' }, into = id): Promise<string> {
   await mkdir(dir, { recursive: true });
-  const taken = await lstat(join(dir, id)).then(() => true, () => false);
-  if (taken && !as) throw new PackError('bad_folder', id);
-  const target = taken && as === 'keep' ? await freeId(dir, id) : id;
+  const taken = await lstat(join(dir, into)).then(() => true, () => false);
+  if (taken && !as) throw new PackError('bad_folder', into);
+  const target = taken && as === 'keep' ? await freeId(dir, into) : into;
   // Aside in the packs' own folder, hidden: a rename there never crosses disks.
-  const aside = join(dir, `.replaced-${id}-${randomUUID()}`);
-  if (taken && as === 'replace') await rename(join(dir, id), aside);
+  const aside = join(dir, `.replaced-${into}-${randomUUID()}`);
+  if (taken && as === 'replace') await rename(join(dir, into), aside);
   try { await move(join(staged, id), join(dir, target)); } catch (e) {
-    if (taken && as === 'replace') await rename(aside, join(dir, id)).catch(() => {});
+    if (taken && as === 'replace') await rename(aside, join(dir, into)).catch(() => {});
     throw e;
   }
   if (taken && as === 'replace') await rm(aside, { recursive: true, force: true });

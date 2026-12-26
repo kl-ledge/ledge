@@ -86,7 +86,7 @@ describe('createGallery', () => {
     const zip = packZip(), gh = fakeGitHub({ 'index.json': index(entry(zip, { version: 3 })), 'packs/port/port-1.zip': zip });
     expect(await gallery(gh).download('d', 'port')).toEqual({ type: 'packs.installed', rid: 'd', id: 'port' });
     expect(gh.reads.find(r => r.url.endsWith('.zip'))?.limit).toBe(PACK_ZIP_MAX);
-    expect(await listPacks(packs())).toEqual([{ ok: true, id: 'port', manifest: MANIFEST, from: 'gallery', version: 3 }]);
+    expect(await listPacks(packs())).toEqual([{ ok: true, id: 'port', manifest: MANIFEST, from: 'gallery', gallery: 'port', version: 3 }]);
     expect(readdirSync(incoming())).toEqual([]);
   });
   it('refuses a .zip that is not the index\'s, or that did not come down whole, and installs nothing', async () => {
@@ -116,7 +116,7 @@ describe('createGallery', () => {
     const g2 = gallery(fakeGitHub({ 'index.json': index(entry(v2, { version: 2, zip: 'packs/port/port-2.zip' })), 'packs/port/port-2.zip': v2 }));
     expect(await g2.download('b', 'port')).toEqual({ type: 'packs.installed', rid: 'b', id: 'port' });
     expect(readdirSync(join(packs(), 'port')).sort()).toEqual(['.ledge-pack.json', 'boat.png', 'pack.json', 'sea.png']);
-    expect(JSON.parse(readFileSync(join(packs(), 'port', '.ledge-pack.json'), 'utf8'))).toEqual({ from: 'gallery', version: 2 });
+    expect(JSON.parse(readFileSync(join(packs(), 'port', '.ledge-pack.json'), 'utf8'))).toEqual({ from: 'gallery', gallery: 'port', version: 2 });
     // A pack made here, of the same name.
     mkdirSync(join(packs(), 'quai'), { recursive: true });
     writeFileSync(join(packs(), 'quai', 'pack.json'), JSON.stringify({ ledgePack: 1, name: 'Mine' }));
@@ -124,7 +124,25 @@ describe('createGallery', () => {
     const g3 = gallery(fakeGitHub({ 'index.json': index(entry(quai, { id: 'quai', zip: 'packs/quai/quai-1.zip' })), 'packs/quai/quai-1.zip': quai }));
     expect(await g3.download('c', 'quai')).toEqual({ type: 'packs.installed', rid: 'c', id: 'quai-2' });
     expect(JSON.parse(readFileSync(join(packs(), 'quai', 'pack.json'), 'utf8'))).toEqual({ ledgePack: 1, name: 'Mine' });
-    expect((await listPacks(packs())).map(p => [p.id, p.ok && p.from])).toEqual([['port', 'gallery'], ['quai', undefined], ['quai-2', 'gallery']]);
+    expect((await listPacks(packs())).map(p => [p.id, p.ok && p.from, p.ok && p.gallery])).toEqual([['port', 'gallery', 'port'], ['quai', undefined, undefined], ['quai-2', 'gallery', 'quai']]);
+    // Its next version replaces the folder that holds it, never the pack made here, never a third folder.
+    const quai2 = packZip('quai', MANIFEST, [{ name: 'quai/sea.png', data: png() }]);
+    const g4 = gallery(fakeGitHub({ 'index.json': index(entry(quai2, { id: 'quai', version: 2, zip: 'packs/quai/quai-2.zip' })), 'packs/quai/quai-2.zip': quai2 }));
+    expect(await g4.download('e', 'quai')).toEqual({ type: 'packs.installed', rid: 'e', id: 'quai-2' });
+    expect(readdirSync(packs()).sort()).toEqual(['port', 'quai', 'quai-2']);
+    expect(readdirSync(join(packs(), 'quai-2')).sort()).toEqual(['.ledge-pack.json', 'boat.png', 'pack.json', 'sea.png']);
+    expect(await listPacks(packs())).toContainEqual({ ok: true, id: 'quai-2', manifest: MANIFEST, from: 'gallery', gallery: 'quai', version: 2 });
+    expect(JSON.parse(readFileSync(join(packs(), 'quai', 'pack.json'), 'utf8'))).toEqual({ ledgePack: 1, name: 'Mine' });
+  });
+  it('shows a new version\'s preview, not the last version\'s kept under the same name', async () => {
+    const zip = packZip();
+    let index1 = index(entry(zip)), picture = png(400, 250);
+    const g = gallery(fakeGitHub({ 'index.json': () => ({ status: 200, bytes: index1 }), 'packs/port/preview-dark.png': () => ({ status: 200, bytes: picture }) }));
+    await g.index('r');
+    expect(await g.preview('port', 'dark')).toMatchObject({ data: png(400, 250).toString('base64') });
+    index1 = index(entry(zip, { version: 2 })); picture = png(500, 300);
+    await g.index('r');
+    expect(await g.preview('port', 'dark')).toMatchObject({ data: png(500, 300).toString('base64') });
   });
   it('two clicks on the same pack install it once after the other, never racing for its folder', async () => {
     const zip = packZip(), g = gallery(fakeGitHub({ 'index.json': index(entry(zip)), 'packs/port/port-1.zip': zip }));
@@ -156,7 +174,7 @@ describe('through the daemon', () => {
     c.send({ type: 'packs.download', rid: 'd', pack: 'port' });
     expect(await c.next('packs.installed')).toEqual({ type: 'packs.installed', rid: 'd', id: 'port' });
     c.send({ type: 'packs.list', rid: 'l' });
-    expect((await c.next('packs.listed')).packs).toEqual([{ ok: true, id: 'port', manifest: MANIFEST, from: 'gallery', version: 1 }]);
+    expect((await c.next('packs.listed')).packs).toEqual([{ ok: true, id: 'port', manifest: MANIFEST, from: 'gallery', gallery: 'port', version: 1 }]);
     await c.close();
   });
 });

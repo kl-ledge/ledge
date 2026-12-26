@@ -6,7 +6,7 @@ import {
   type GalleryPack, type ImageMime, type PackReason, type ServerMessage
 } from '@ledge/protocol';
 import { imageInfo } from '../imageInfo.js';
-import { failure, installStaged, packOrigin, unpackZip } from './packs.js';
+import { failure, galleryFolder, installStaged, unpackZip } from './packs.js';
 import type { HttpsGetBytes } from './usage/net.js';
 
 type GalleryResult = Extract<ServerMessage, { type: 'packs.gallery.result' }>;
@@ -76,11 +76,13 @@ export function createGallery(o: GalleryOptions) {
       if (first) return refuse(first.reason, first.where);
       // The robot zips a pack in a folder of its id: another folder is not the pack the index names.
       if (found.id !== pack.id) return refuse('bad_folder', found.id);
-      // A newer version of the gallery's pack takes its place; a pack of that name from elsewhere is kept, this one goes beside it.
-      const origin = await packOrigin(o.packs(), pack.id);
+      // A newer version takes the place of the folder holding this gallery pack, whatever its name; a pack of that name from elsewhere
+      // is kept, and this one goes beside it.
+      const origin = { from: 'gallery' as const, gallery: pack.id, version: pack.version };
+      const held = await galleryFolder(o.packs(), pack.id);
+      if (held) return { type: 'packs.installed', rid, id: await installStaged(dir, pack.id, o.packs(), 'replace', origin, held) };
       const taken = await lstat(join(o.packs(), pack.id)).then(() => true, () => false);
-      const as = !taken ? undefined : origin?.from === 'gallery' ? 'replace' as const : 'keep' as const;
-      return { type: 'packs.installed', rid, id: await installStaged(dir, pack.id, o.packs(), as, { from: 'gallery', version: pack.version }) };
+      return { type: 'packs.installed', rid, id: await installStaged(dir, pack.id, o.packs(), taken ? 'keep' : undefined, origin) };
     } catch (e) {
       const p = failure(e);
       if (p.reason === 'unreadable') log(`packs.download ${id} failed: ${(e as Error).message}`);
@@ -98,16 +100,18 @@ export function createGallery(o: GalleryOptions) {
 
     /** `packs.preview`: one preview of a gallery pack, or why not. */
     async preview(id: string, theme: 'dark' | 'light'): Promise<{ mime: ImageMime; data: string } | { reason: PackReason }> {
-      const path = (await entry(id))?.previews[theme];
-      if (!path) return { reason: 'missing_image' };
-      const kept = previews.get(path);
-      if (kept) { previews.delete(path); previews.set(path, kept); return kept; }
+      const pack = await entry(id), path = pack?.previews[theme];
+      if (!pack || !path) return { reason: 'missing_image' };
+      // A new version may keep its preview's name: the version is part of what is kept.
+      const key = `${path}@${pack.version}`;
+      const kept = previews.get(key);
+      if (kept) { previews.delete(key); previews.set(key, kept); return kept; }
       const res = await o.get(`${files}${path}`, await o.env(), PREVIEW_MS, GALLERY_PREVIEW_MAX);
       if (res.status !== 200) return { reason: 'download_failed' };
       const info = imageInfo(res.bytes);
       if (!info || info.mime === 'image/gif') return { reason: 'not_image' };
       const image = { mime: info.mime, data: res.bytes.toString('base64') };
-      previews.set(path, image);
+      previews.set(key, image);
       if (previews.size > PREVIEWS_KEPT) previews.delete(previews.keys().next().value as string);
       return image;
     },

@@ -146,10 +146,10 @@ describe('packs', () => {
       expect(parseServerMessage({ type: 'packs.gallery.result', rid: 'r', error: 'unreachable' })).toEqual({ type: 'packs.gallery.result', rid: 'r', error: 'unreachable' });
       expect(parseServerMessage({ type: 'packs.gallery.result', rid: 'r', error: 'dns' })).toMatchObject({ error: 'unreadable' });
     });
-    it('says a listed pack came from the gallery, at which version; an older front reads it as local', () => {
-      const listed = { ok: true, id: 'ocean', manifest: { ledgePack: 1, name: 'Ocean' }, from: 'gallery', version: 3 };
-      expect(PackEntrySchema.parse(listed)).toMatchObject({ from: 'gallery', version: 3 });
-      expect(PackEntrySchema.parse({ ...listed, from: 'shop', version: 0 })).toMatchObject({ from: undefined, version: undefined });
+    it('says a listed pack came from the gallery, which of its packs and at which version; an older front reads it as local', () => {
+      const listed = { ok: true, id: 'ocean-2', manifest: { ledgePack: 1, name: 'Ocean' }, from: 'gallery', gallery: 'ocean', version: 3 };
+      expect(PackEntrySchema.parse(listed)).toMatchObject({ from: 'gallery', gallery: 'ocean', version: 3 });
+      expect(PackEntrySchema.parse({ ...listed, from: 'shop', gallery: '../x', version: 0 })).toMatchObject({ from: undefined, gallery: undefined, version: undefined });
     });
     it('reads the licence and author the robot writes into pack.json, and drops a value it cannot read', () => {
       expect(PackManifestSchema.parse({ ledgePack: 1, name: 'Ocean', license: 'CC-BY-4.0', author: '@mila-r' })).toMatchObject({ license: 'CC-BY-4.0', author: '@mila-r' });

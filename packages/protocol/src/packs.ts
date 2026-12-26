@@ -105,8 +105,9 @@ export type PackReason = (typeof PACK_REASONS)[number];
 export const PackEntrySchema = z.discriminatedUnion('ok', [
   /** `ignored`: the fields of `pack.json` Ledge does not know, most often a misspelling; the pack is worn without them. */
   z.object({ ok: z.literal(true), id: PackIdSchema, manifest: PackManifestSchema, ignored: z.array(z.string()).optional(),
-    /** Where the pack came from, when Ledge installed it: `zip`, a .zip received; `gallery`, the gallery, at its `version`. Absent, it
-     *  exists only on this machine. */ from: z.enum(['zip', 'gallery']).optional().catch(undefined), version: z.number().int().min(1).optional().catch(undefined) }),
+    /** Where the pack came from, when Ledge installed it: `zip`, a .zip received; `gallery`, the gallery's pack `gallery` at its `version`
+     *  (its folder may have another name: `<id>-2` beside a pack of this machine of the same name). Absent, it exists only on this machine. */
+    from: z.enum(['zip', 'gallery']).optional().catch(undefined), gallery: PackIdSchema.optional().catch(undefined), version: z.number().int().min(1).optional().catch(undefined) }),
   z.object({ ok: z.literal(false), id: z.string(), reason: PackReasonSchema, where: z.string().optional() })
 ]);
 export type PackEntry = z.infer<typeof PackEntrySchema>;
@@ -220,8 +221,8 @@ export type GalleryIndex = z.infer<typeof GalleryIndexSchema>;
  *  - `packs.gallery`: the daemon reads the index on GitHub (through the user's proxy) and answers `packs.gallery.result`.
  *  - `packs.preview`: one of a gallery pack's previews, answered `packs.image.result` (one per message, for the frame's size).
  *  - `packs.download`: the daemon downloads the gallery pack's .zip, checks it is the index's (`sha256`) and checks it as any .zip,
- *    then installs it, answered `packs.installed`. A newer version of a pack installed from the gallery replaces it; a pack of that
- *    folder name that did not come from the gallery is kept, and the gallery's goes under a free name. */
+ *    then installs it, answered `packs.installed`. A newer version replaces the folder that holds that gallery pack, whatever its
+ *    name; a pack of this machine of the same name is kept, and the gallery's goes under a free name. */
 export const PacksGallerySchema = z.object({ type: z.literal('packs.gallery'), rid });
 export const PacksPreviewSchema = z.object({ type: z.literal('packs.preview'), rid, pack: PackIdSchema, theme: GalleryThemeSchema });
 export const PacksDownloadSchema = z.object({ type: z.literal('packs.download'), rid, pack: PackIdSchema });
