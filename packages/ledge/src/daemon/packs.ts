@@ -284,6 +284,19 @@ export async function zipPack(dir: string, id: string): Promise<Buffer> {
   return writeZip(files);
 }
 
+/** What sharing the pack `id` of `dir` in the gallery gives (étape 3): its .zip, as `zipPack` makes it, and its image count; every
+ *  refusal when it cannot be worn; or `gallery` when it came from the gallery, installed from it or carrying the author its robot
+ *  writes (decision 9): it is already there, and only its author sends a new version. */
+export async function sharePack(dir: string, id: string): Promise<{ problems: PackProblem[] } | { gallery: true } | { zip: Buffer; images: number }> {
+  const entry = await readPack(dir, id);
+  if (!entry.ok) {
+    const found = entry.reason === 'bad_folder' ? [] : (await checkFolder(join(dir, id))).problems;
+    return { problems: found.length ? found : [{ reason: entry.reason, ...(entry.where ? { where: entry.where } : {}) }] };
+  }
+  if (entry.from === 'gallery' || entry.manifest.author !== undefined) return { gallery: true };
+  return { zip: await zipPack(dir, id), images: packFiles(entry.manifest).length };
+}
+
 /** Writes `zip` as `<id>.zip` in `into`, or `<id>-2.zip`… when that name is taken; never over an existing file. Returns its name. */
 export async function writeExport(into: string, id: string, zip: Buffer): Promise<string> {
   await mkdir(into, { recursive: true });

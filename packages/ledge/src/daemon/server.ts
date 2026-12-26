@@ -78,7 +78,7 @@ import { adoptedSeat, createMailbox, free, isAmbiguous, MAX_SEEN, reachable as m
 import { broadcastFromSession, broadcastFromUser } from './broadcast.js';
 import { addFromUser, applyProposal, checkProposal, clearFlag, markChecked, noteInfos } from '../brain/write.js';
 import { notesDir } from '../brain/notes.js';
-import { failure as packFailure, listPacks, packImage, removePack, writeExport, zipPack } from './packs.js';
+import { failure as packFailure, listPacks, packImage, removePack, sharePack, writeExport, zipPack } from './packs.js';
 import { createPackUploads } from './packUploads.js';
 import { rememberedDownloads } from './downloads.js';
 import { createGallery } from './gallery.js';
@@ -1084,7 +1084,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2782,6 +2782,21 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
           const p = packFailure(e);
           if (p.reason === 'unreadable') log(`packs.export failed: ${(e as Error).message}`);
           return reply({ type: 'packs.exported', rid: msg.rid, reason: p.reason, ...(p.where ? { where: p.where } : {}) });
+        }
+      }
+      case 'packs.share': {
+        try {
+          const shared = await sharePack(paths().packs, msg.pack);
+          if (!('zip' in shared)) return reply({ type: 'packs.shared', rid: msg.rid, pack: msg.pack, ...shared });
+          const base = { type: 'packs.shared' as const, rid: msg.rid, pack: msg.pack, images: shared.images, bytes: shared.zip.length };
+          if (msg.check) return reply(base);
+          const dir = await downloads();
+          const file = await writeExport(dir, msg.pack, shared.zip);
+          return reply({ ...base, file, path: join(dir, file) });
+        } catch (e) {
+          const p = packFailure(e);
+          if (p.reason === 'unreadable') log(`packs.share failed: ${(e as Error).message}`);
+          return reply({ type: 'packs.shared', rid: msg.rid, pack: msg.pack, problems: [p] });
         }
       }
       case 'packs.gallery': return reply(await gallery.index(msg.rid));
