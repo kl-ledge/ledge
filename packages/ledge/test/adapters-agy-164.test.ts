@@ -33,6 +33,13 @@ describe('agy 1.6.4: requests Ledge did not see', () => {
     expect(agyAdapter.keysFor('accept', pane('Edit /tmp/demo/hello3.txt', 'diff'), fx(n))).toEqual([{ text: '1' }]);
     expect(agyAdapter.keysFor('deny', pane('Edit /tmp/demo/hello3.txt', 'diff'), fx(n))).toEqual([{ text: '2' }]);
   });
+  it('a file to create outside the workspace has a lasting « Yes » as option 2: never picked, and « No » is the third', () => {
+    const asked = pane('Edit /tmp/agylot1-essai.txt', 'diff');
+    expect(agyAdapter.detectPrompt(fx('create-file-outside'))).toEqual({ kind: 'diff', text: asked.text, body: '  1  +  hi\nReason: outside workspace' });
+    expect(agyAdapter.keysFor('accept', asked, fx('create-file-outside'))).toEqual([{ text: '1' }]);
+    expect(agyAdapter.keysFor('deny', asked, fx('create-file-outside'))).toEqual([{ text: '3' }]);
+    expect(() => agyAdapter.keysFor('always', asked, fx('create-file-outside'))).toThrow(/always/);
+  });
   it.each(['   5  +', '1005  +'])('an empty added line at the top of a diff whose header is gone (« %s ») is not the header', line => {
     const headless = fx('create-file').replace('/tmp/demo/hello3.txt  +1', line);
     expect(agyAdapter.detectPrompt(headless)).toMatchObject({ text: 'Edit', truncated: true });
@@ -67,6 +74,28 @@ describe('agy 1.6.4: requests Ledge did not see', () => {
     const unknown = fx('subagent').replace('needs approval for Bash', 'would like Bash');
     expect(agyAdapter.detectPrompt(unknown)).toBeNull();
     expect(agyAdapter.atRest!(unknown)).toBe(false);
+  });
+});
+
+describe('agy: a subagent is refused only on the « 2. No, deny » its panel shows', () => {
+  type Step = { until?: (p: string) => boolean; whole?: true; text?: string };
+  const plan = agyAdapter.keysFor('deny', pane('self: Command Runner: Bash(date +%Y)'), fx('subagent')) as Step[];
+  const at = plan.findIndex(s => s.text === '2');
+  const reads = plan[at - 1]!;
+  it('reads the whole panel right before the key', () => {
+    expect(reads.whole).toBe(true);
+    for (const p of [old('subagent-panel'), fx('subagent-panel')]) expect(reads.until!(p)).toBe(true);
+  });
+  it.each([
+    ['another option 2', (p: string) => p.replace('2. No, deny', '2. Yes, and always allow non-workspace access\n        3. No, deny')],
+    ['a lasting refusal', (p: string) => p.replace('2. No, deny', '2. No, deny and never ask again')],
+    ['no options', (p: string) => p.replace(/^.*(1\. Yes, approve|2\. No, deny)\n/gm, '')],
+    ['numbers that do not start at 1', (p: string) => p.replace('1. Yes, approve', '3. Yes, approve')],
+    ['the choice only inside the command', (p: string) => p.replace('2. No, deny', '2. Yes, always').replace(/^(      )(date|Write).*$/m, '$1echo\n      1. Yes, approve\n      2. No, deny')],
+    ['a prompt that draws the same section', (p: string) => p.replace('  Tools\n', '  ⚠ Approval Required\n      > 1. Yes, approve\n        2. No, deny\n  Tools\n')],
+    ['its section off the screen', (p: string) => p.slice(p.indexOf('1. Yes, approve'))]
+  ])('types nothing on a panel with %s', (_n, change) => {
+    for (const p of [old('subagent-panel'), fx('subagent-panel')]) { expect(change(p)).not.toBe(p); expect(reads.until!(change(p))).toBe(false); }
   });
 });
 

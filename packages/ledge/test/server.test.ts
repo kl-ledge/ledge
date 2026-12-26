@@ -4197,6 +4197,28 @@ describe('server: a seat tag its session does not carry (Atelier empty, 2026-11-
       expect(srv.hookCommands('a')).toEqual([]);
       c.close();
     });
+    it('a subagent is refused on the panel that shows « 2. No, deny »; on another panel nothing answers and the request stays', async () => {
+      await srv.close(); sent = [];
+      const ask = { kind: 'permission' as const, text: 'self: Command Runner: Bash(date +%Y)', noAlways: true as const, noNote: true as const, source: 'pane' as const };
+      let panel = fx('164-subagent-panel');
+      srv = await startServer({ store, tmux: { ...tmux,
+        async capture(_s: string, lines: number) { return pane.replace(/\s+$/g, '').split('\n').slice(-lines).join('\n'); },
+        async sendText(_s: string, t: string) { sent.push(t); pane = fx('rest-ask'); },
+        async sendKeys(_s: string, k: string[]) { sent.push(...k); if (k[0] === 'M-j') pane = panel; } } as typeof tmux, port: 0, untilMs: 50, verify: { intervalMs: 5, attempts: 10 } });
+      const c = await connect({ port: srv.port }); await c.next('snapshot');
+      pane = fx('164-subagent'); store.upsert(mk('a', { tool: 'agy', state: 'waiting_permission', pending: ask }));
+      c.send({ type: 'session.decide', id: 'a', decision: 'deny' });
+      await until(() => store.get('a')?.pending === undefined);
+      expect(sent).toEqual(['M-j', '2', 'Escape']);
+      sent = []; panel = panel.replace('2. No, deny', '2. Yes, and always allow non-workspace access');
+      pane = fx('164-subagent'); store.upsert(mk('a', { tool: 'agy', state: 'waiting_permission', pending: ask }));
+      const err = c.next('error');
+      c.send({ type: 'session.decide', id: 'a', decision: 'deny' });
+      expect((await err).code).toBe('no_prompt');
+      expect(sent).toEqual(['M-j']);
+      expect(store.get('a')?.pending?.text).toBe(ask.text);
+      c.close();
+    });
     it('a reply with no request known is not typed into a window: a digit in it would answer', async () => {
       const c = await start(); pane = fx('164-mcp').replace(/^MCP$/m, 'Something new');
       const err = c.next('error');

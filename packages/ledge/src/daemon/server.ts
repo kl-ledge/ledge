@@ -1139,8 +1139,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       else {
         const end = Date.now() + (step.ms ?? UNTIL_MS);
         for (;;) {
-          const pane = await tmux.capture(s.tmuxSession, UNTIL_LINES);
+          const pane = await tmux.capture(s.tmuxSession, step.whole ? CHECK_LINES : UNTIL_LINES);
           if (pane !== null && step.until(pane)) break;
+          if (Date.now() >= end && step.whole) throw new Refusal(UNCHECKED, 'no_prompt');
           if (Date.now() >= end) throw step.denied ? new NoteNotTyped() : new Refusal(NOT_TAKEN, 'not_taken');
           await new Promise(r => setTimeout(r, UNTIL_POLL_MS));
         }
