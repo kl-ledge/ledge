@@ -49,8 +49,10 @@ function answer(d: MockDaemon, st: { list: PackEntry[]; script: Script }): void 
     if (m.type === 'packs.download') {
       const r = s.download ?? 'ok', g = (s.gallery === 'unreachable' ? [] : s.gallery ?? [pack(), SEA]).find(x => x.id === m.pack)!;
       if (r !== 'ok') { d.reply({ type: 'packs.installed', rid: m.rid, ...r }); return; }
-      st.list = [...st.list.filter(p => p.id !== g.id), { ok: true, id: g.id, manifest: { ...MANIFEST, name: g.name }, from: 'gallery', version: g.version }];
-      d.reply({ type: 'packs.installed', rid: m.rid, id: g.id });
+      // As the daemon does: an update replaces the folder that holds that gallery pack, whatever its name.
+      const at = st.list.find(p => p.ok && p.from === 'gallery' && p.gallery === g.id)?.id ?? g.id;
+      st.list = [...st.list.filter(p => p.id !== at), { ok: true, id: at, manifest: { ...MANIFEST, name: g.name }, from: 'gallery', gallery: g.id, version: g.version }];
+      d.reply({ type: 'packs.installed', rid: m.rid, id: at });
     }
   });
 }
@@ -128,7 +130,7 @@ it('a pack’s page: its author, date, sentence and licence, and « Report this 
 }, 20_000);
 
 it('a newer version of a pack from the gallery: « New version » on its card, « Update » first in its menu, never on its own', async () => {
-  const mine: PackEntry = { ok: true, id: 'bunnies', manifest: MANIFEST, from: 'gallery', version: 1 };
+  const mine: PackEntry = { ok: true, id: 'bunnies', manifest: MANIFEST, from: 'gallery', gallery: 'bunnies', version: 1 };
   const { d, user } = await withGallery([mine], { gallery: [pack({ version: 2 })] });
   expect(await screen.findByText('New version', {}, { timeout: 10_000 })).toBeVisible();
   expect(sent(d, 'packs.download')).toHaveLength(0);
@@ -143,11 +145,27 @@ it('a newer version of a pack from the gallery: « New version » on its card, �
 }, 20_000);
 
 it('removing a pack from the gallery says it can be installed again, without « Export first »', async () => {
-  const mine: PackEntry = { ok: true, id: 'bunnies', manifest: MANIFEST, from: 'gallery', version: 1 };
+  const mine: PackEntry = { ok: true, id: 'bunnies', manifest: MANIFEST, from: 'gallery', gallery: 'bunnies', version: 1 };
   const { user } = await withGallery([mine]);
   await user.click(await screen.findByRole('button', { name: 'Actions for the pack Bunnies' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Remove…' }));
   const box = await screen.findByRole('dialog', { name: 'Remove “Bunnies”?' });
   expect(within(box).getByText('Its folder is deleted from ~/.ledge/packs. It comes from the gallery: you can install it again.')).toBeVisible();
   expect(within(box).queryByRole('button', { name: /Export first/ })).toBeNull();
+}, 20_000);
+
+it('a gallery pack in another folder beside a pack of this machine of the same name is tied by the gallery’s id, not the folder', async () => {
+  const here: PackEntry = { ok: true, id: 'bunnies', manifest: { ...MANIFEST, name: 'My bunnies' } };
+  const theirs: PackEntry = { ok: true, id: 'bunnies-2', manifest: MANIFEST, from: 'gallery', gallery: 'bunnies', version: 1 };
+  const { d, user } = await withGallery([here, theirs], { gallery: [pack({ version: 2 })] });
+  expect(await screen.findByText('New version', {}, { timeout: 10_000 })).toBeVisible();
+  expect(screen.getByText('New version').closest('.pk-card')).toHaveTextContent('Bunnies');
+  expect(screen.getByText('My bunnies').closest('.pk-card')).not.toHaveTextContent('New version');
+  const box = await gallery(user);
+  const card = (await within(box).findByText('Bunnies')).closest('.pk-g') as HTMLElement;
+  await user.click(within(card).getByRole('button', { name: 'Update' }));
+  expect(await screen.findByText('Pack Bunnies updated', {}, { timeout: 10_000 })).toBeVisible();
+  expect(sent(d, 'packs.download').map(m => m.pack)).toEqual(['bunnies']);
+  await waitFor(() => expect(screen.queryByText('New version')).toBeNull());
+  expect(screen.getByText('My bunnies')).toBeVisible();
 }, 20_000);

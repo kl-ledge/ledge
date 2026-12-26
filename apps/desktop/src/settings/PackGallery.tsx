@@ -16,10 +16,11 @@ export const REFRESH = ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'];
 const FLAG = ['M5 21V4', 'M5 4h11l-2 4 2 4H5'];
 const LICENCES: Record<string, { label: string; url: string }> = { 'CC-BY-4.0': { label: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' } };
 
-/** A gallery pack's newer version than the one installed from it, or nothing to do. */
+/** A gallery pack's newer version than the one installed from it, or nothing to do. The two are tied by the gallery's id
+ *  (`entry.gallery`), never by the folder's name: beside a pack of this machine of the same name, it is `<id>-2`. */
 export function newerIn(index: readonly GalleryPack[] | undefined, entry: WearableEntry): GalleryPack | undefined {
-  if (entry.from !== 'gallery') return undefined;
-  const g = index?.find(x => x.id === entry.id);
+  if (entry.from !== 'gallery' || !entry.gallery) return undefined;
+  const g = index?.find(x => x.id === entry.gallery);
   return g && g.ledgePack <= PACK_FORMAT && g.version > (entry.version ?? 0) ? g : undefined;
 }
 
@@ -46,7 +47,7 @@ export function GalleryDialog({ installed, failed, onClose, onGet }: {
 
   const action = (g: GalleryPack) => {
     if (g.ledgePack > PACK_FORMAT) return <span className="pk-state">{w.needsNewer}</span>;
-    const mine = installed.find(p => p.id === g.id && p.from === 'gallery');
+    const mine = installed.find(p => p.from === 'gallery' && p.gallery === g.id);
     const update = !!mine && g.version > (mine.version ?? 0);
     if (downloading === g.id) return <Button size="sm" variant="primary" disabled><span className="pk-spin" />{update ? w.updating : w.installing}</Button>;
     if (update) return <Button size="sm" variant="primary" disabled={!!downloading} onClick={() => onGet(g, true)}><Icon d={REFRESH} size={13} />{w.update}</Button>;

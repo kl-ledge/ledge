@@ -190,7 +190,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
         const g = Array.isArray(gal.index) ? gal.index.find(x => x.id === msg.pack) : undefined, how = gal.download ?? 'ok';
         if (how !== 'ok' || !g || !gal.manifests?.[g.id]) ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, ...(how === 'ok' ? { reason: 'download_failed' } : how) }));
         else {
-          pk.list = [...pk.list.filter(e => e.id !== g.id), { ok: true, id: g.id, manifest: gal.manifests[g.id]!, from: 'gallery', version: g.version }];
+          pk.list = [...pk.list.filter(e => e.id !== g.id), { ok: true, id: g.id, manifest: gal.manifests[g.id]!, from: 'gallery', gallery: g.id, version: g.version }];
           ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, id: g.id }));
         }
       }
