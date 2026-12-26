@@ -471,7 +471,8 @@ export const fr = {
         pack_too_large: () => 'ses images sont trop lourdes, 12 Mo au plus en tout.',
         unreadable: () => 'son dossier n’a pas pu être lu.',
         extra_file: where => `il contient ${where}, qui n’est ni une image ni pack.json.`,
-        not_zip: where => `${where} n’est pas un fichier .zip lisible.`
+        not_zip: where => `${where} n’est pas un fichier .zip lisible.`,
+        download_failed: () => 'le téléchargement a été interrompu.'
       } as Record<PackReason, (where: string) => string>,
       packEmpty: 'Aucun pack installé. Déposez le dossier d’un pack dans ~/.ledge/packs, puis actualisez.',
       // Installing, exporting and removing a pack as a .zip (docs/mockups/ledge-packs-share.md, step 1).
@@ -509,6 +510,30 @@ export const fr = {
         exportFailed: (name: string, why: string) => `Le pack ${name} n’a pas pu être exporté : ${why}`,
         exportNoAnswer: (name: string) => `Ledge n’a pas répondu : le pack ${name} n’a pas été exporté. Réessayez.`,
         removeFailed: (why: string) => `Le pack n’a pas pu être retiré : ${why}`
+      },
+      // The gallery, updates and reports (docs/mockups/ledge-packs-share.md, step 2 and its answers to dev-front).
+      packGallery: {
+        discover: 'Découvrir des packs', title: 'Découvrir des packs',
+        intro: 'Des packs faits par des personnes qui utilisent Ledge. Chacun est vérifié par un robot, puis relu et accepté à la main avant d’entrer dans la galerie.',
+        by: (author: string) => `par ${author}`, added: (date: string) => `ajouté le ${date}`,
+        install: 'Installer', installing: 'Installation…', isInstalled: 'Installé', update: 'Mettre à jour', updating: 'Mise à jour…',
+        needsNewer: 'Demande une version plus récente de Ledge',
+        loading: 'Lecture de la galerie…',
+        empty: 'La galerie est encore vide.', emptyMore: 'Le premier pack partagé y apparaîtra dès qu’il sera accepté.',
+        offline: 'La galerie n’a pas pu être lue.',
+        offlineMore: 'Ledge la lit sur github.com depuis cette machine. Vérifiez sa connexion ; derrière un proxy, il doit laisser passer github.com.',
+        retry: 'Réessayer',
+        refusedHere: 'n’a pas pu être installé :', updateRefused: 'n’a pas pu être mis à jour :',
+        yours: 'Votre pack ici ? Partagez-le depuis le menu ⋯ de sa carte, dans Réglages › Apparence.', rules: 'Les règles de la galerie',
+        back: 'Tous les packs', report: 'Signaler ce pack', reportHint: 'Ouvre une demande sur GitHub',
+        reportTitle: (name: string) => `Signalement : ${name}`,
+        reportBody: (name: string, id: string, version: number) => `Pack : ${name} (dossier ${id}, version ${version})\n\nCe qui ne va pas :`,
+        dark: 'Sombre', light: 'Clair', licenceShort: 'Licence', licenceNote: 'Libre de réutiliser en citant son auteur',
+        newVersion: 'Nouvelle version',
+        installed: (name: string) => `Pack ${name} installé`, updated: (name: string) => `Pack ${name} mis à jour`,
+        updateFailed: (name: string, why: string) => `Le pack ${name} n’a pas pu être mis à jour : ${why}`,
+        updateNoAnswer: (name: string) => `Ledge n’a pas répondu : le pack ${name} n’a pas été mis à jour. Réessayez.`,
+        removeGallery: 'Son dossier est supprimé de ~/.ledge/packs. Il vient de la galerie : vous pourrez le réinstaller.'
       },
       theme: 'Thème', themeHint: 'Change aussi la matière des mascottes.',
       themes: { light: ['Clair', 'Galet'], dark: ['Sombre', 'Signal'] } as Record<'light' | 'dark', readonly [string, string]>,

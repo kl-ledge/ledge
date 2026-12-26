@@ -428,7 +428,8 @@ export const en: Messages = {
         pack_too_large: () => 'its images are too large: 12 MB at most in all.',
         unreadable: () => 'its folder could not be read.',
         extra_file: where => `it holds ${where}, which is neither an image nor pack.json.`,
-        not_zip: where => `${where} is not a readable .zip file.`
+        not_zip: where => `${where} is not a readable .zip file.`,
+        download_failed: () => 'the download was interrupted.'
       },
       packEmpty: 'No pack installed. Put a pack’s folder in ~/.ledge/packs, then refresh.',
       packFile: {
@@ -464,6 +465,29 @@ export const en: Messages = {
         exportFailed: (name, why) => `The pack ${name} could not be exported: ${why}`,
         exportNoAnswer: name => `Ledge did not answer: the pack ${name} was not exported. Try again.`,
         removeFailed: why => `The pack could not be removed: ${why}`
+      },
+      packGallery: {
+        discover: 'Discover packs', title: 'Discover packs',
+        intro: 'Packs made by people who use Ledge. Each one is checked by a robot, then read and accepted by hand before it enters the gallery.',
+        by: author => `by ${author}`, added: date => `added on ${date}`,
+        install: 'Install', installing: 'Installing…', isInstalled: 'Installed', update: 'Update', updating: 'Updating…',
+        needsNewer: 'Needs a newer version of Ledge',
+        loading: 'Reading the gallery…',
+        empty: 'The gallery is still empty.', emptyMore: 'The first pack shared will show here as soon as it is accepted.',
+        offline: 'The gallery could not be read.',
+        offlineMore: 'Ledge reads it from github.com on this machine. Check its connection; behind a proxy, github.com must be let through.',
+        retry: 'Try again',
+        refusedHere: 'could not be installed:', updateRefused: 'could not be updated:',
+        yours: 'Your pack here? Share it from its card’s ⋯ menu, in Settings › Appearance.', rules: 'The gallery’s rules',
+        back: 'All packs', report: 'Report this pack', reportHint: 'Opens a request on GitHub',
+        reportTitle: name => `Report: ${name}`,
+        reportBody: (name, id, version) => `Pack: ${name} (folder ${id}, version ${version})\n\nWhat is wrong:`,
+        dark: 'Dark', light: 'Light', licenceShort: 'Licence', licenceNote: 'Free to reuse with credit to its author',
+        newVersion: 'New version',
+        installed: name => `Pack ${name} installed`, updated: name => `Pack ${name} updated`,
+        updateFailed: (name, why) => `The pack ${name} could not be updated: ${why}`,
+        updateNoAnswer: name => `Ledge did not answer: the pack ${name} was not updated. Try again.`,
+        removeGallery: 'Its folder is deleted from ~/.ledge/packs. It comes from the gallery: you can install it again.'
       },
       theme: 'Theme', themeHint: 'Also changes the mascots’ material.',
       themes: { light: ['Light', 'Pebble'], dark: ['Dark', 'Signal'] },

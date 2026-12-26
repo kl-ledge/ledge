@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type DragEvent, type JSX } from 'react';
-import type { PackManifest, PackProblem, PackReason } from '@ledge/protocol';
+import type { GalleryPack, PackManifest, PackProblem, PackReason } from '@ledge/protocol';
 import { familyOf, usePack } from '@ledge/ui/pack';
 import { ResidentMascot } from '@ledge/ui/bots/ResidentMascot';
 import { Button } from '@ledge/ui/ui/Button';
 import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
-import { choosePack, exportPack, installZip, receiveZip, refreshPacks, removePack, usePackImages, usePacks, useUploadImages, type Inspected, type WearableEntry } from '../packs/store';
+import { choosePack, downloadPack, exportPack, installZip, readGallery, receiveZip, refreshPacks, removePack, usePackImages, usePacks, useUploadImages, type Inspected, type WearableEntry } from '../packs/store';
 import { Menu, MenuItem } from '../shell/Menu';
 import { openFolder, openUrl } from '../tauri/bridge';
 import { Row } from './controls';
 import { DOT3, DOWNLOAD, GUIDE_URL, RemoveDialog, TRASH, UPLOAD, WARN, ZipConfirm, ZipIdentical, ZipRefused, ZipSame, type Pending, type ZipPack } from './PackFile';
+import { GalleryDialog, GLOBE, newerIn, REFRESH, type Failed } from './PackGallery';
 import type { SettingsContext } from './SettingsPage';
 
 /** How long a pack just installed is outlined in the row. */
@@ -18,22 +19,28 @@ export const FLASH_MS = 1500;
 type Dialog =
   | { kind: 'refused'; file: string; problems: PackProblem[] }
   | ({ kind: 'received'; upload: string; file: string; inspected: Inspected } & Pending)
-  | ({ kind: 'remove'; id: string } & Pending);
+  | ({ kind: 'remove'; id: string } & Pending)
+  | { kind: 'gallery' };
 
 /** The pack Ledge wears (docs/guides/packs.md): its own look, or a folder of `~/.ledge/packs`. A folder that cannot be worn says why
  *  under the cards. Nothing with a daemon that does not know packs. A daemon that says `packsFile` also installs a .zip (picked or
- *  dropped on the row), exports a pack as one and removes one, from each card's ⋯ menu (docs/mockups/ledge-packs-share.md, step 1). */
+ *  dropped on the row), exports a pack as one and removes one, from each card's ⋯ menu (docs/mockups/ledge-packs-share.md, step 1).
+ *  One that says `packsGallery` also opens the gallery, and reads it as Settings › Appearance opens to tell a newer version of a pack
+ *  installed from it, never more often (step 2). */
 export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
   const { t } = useI18n();
   const a = t.settings.appearance;
   const f = a.packFile;
-  const { offered, read, dir, entries, chosen, file: canFile, version } = usePacks();
+  const { offered, read, dir, entries, chosen, file: canFile, version, gallery, index, downloading } = usePacks();
+  const g = a.packGallery;
+  const [failed, setFailed] = useState<Record<string, Failed>>({});
   const worn = usePack();
   const [menu, setMenu] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), FLASH_MS); return () => clearTimeout(t); }, [flash]);
+  useEffect(() => { if (offered && gallery) void readGallery(); }, [offered, gallery]);
   if (!offered) return null;
   const packs = entries.filter((e): e is WearableEntry => e.ok);
   // Chosen, but broken or gone: what is on screen is what is checked.
@@ -78,6 +85,25 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
     else if ('problem' in done) still(d, { ...d, busy: false, error: f.removeFailed(why(done.problem.reason, done.problem.where)) });
     else { still(d, null); ctx.notify(f.removed(name), 'ok'); }
   };
+  /** A gallery pack downloaded and checked by the daemon: worn at once when it is new (the owner's decision 2), kept worn or not when it
+   *  is an update. From the gallery, a failure is a red line under its card; from a card's menu, a toast. */
+  const get = async (p: GalleryPack, update: boolean, from: 'gallery' | 'menu') => {
+    setFailed(({ [p.id]: _, ...rest }) => rest);
+    const done = await downloadPack(p.id);
+    if (!done) {
+      if (from === 'menu') ctx.notify(g.updateNoAnswer(p.name), 'bad'); else setFailed(x => ({ ...x, [p.id]: { noAnswer: true } }));
+      return;
+    }
+    if ('problems' in done) {
+      const problem = done.problems[0]!;
+      if (from === 'menu') ctx.notify(g.updateFailed(p.name, why(problem.reason, problem.where)), 'bad'); else setFailed(x => ({ ...x, [p.id]: { problem, update } }));
+      return;
+    }
+    if (!update) choosePack(done.id);
+    ctx.notify(update ? g.updated(p.name) : g.installed(p.name), 'ok');
+    setFlash(done.id);
+  };
+  const galleryPacks = canFile && gallery && index && 'packs' in index ? index.packs : undefined;
   const files = (e: DragEvent) => canFile && [...e.dataTransfer.types].includes('Files');
 
   return (
@@ -96,11 +122,12 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
               <label className={current === p.id ? 'pack-pick on' : 'pack-pick'}>
                 <input type="radio" name="pack" checked={current === p.id} onChange={() => choose(p)} />
                 <PackShot id={p.id} manifest={p.manifest} />
-                <span className="pack-name"><strong>{p.manifest.name}</strong><small>{note(p.manifest)}</small></span>
+                <span className="pack-name"><strong>{p.manifest.name}</strong><small>{newerIn(galleryPacks, p) ? <span className="pk-new">{g.newVersion}</span> : note(p.manifest)}</small></span>
               </label>
               {canFile && (
                 <Menu open={menu === p.id} onOpenChange={o => setMenu(o ? p.id : null)} label={f.more(p.manifest.name)} className="pk-menu-wrap" menuClassName="pk-menu"
                   trigger={tr => <button className="pk-more" aria-label={f.more(p.manifest.name)} {...tr}><Icon d={DOT3} size={16} /></button>}>
+                  {(() => { const n = newerIn(galleryPacks, p); return n && <MenuItem disabled={!!downloading} onSelect={() => void get(n, true, 'menu')}><span><Icon d={REFRESH} size={13} />{g.update}</span></MenuItem>; })()}
                   <MenuItem onSelect={() => void exportZip(p.id)}><span><Icon d={DOWNLOAD} size={13} />{f.exportZip}</span></MenuItem>
                   <MenuItem onSelect={() => setDialog({ kind: 'remove', id: p.id })}><span><Icon d={TRASH} size={13} />{f.remove}</span></MenuItem>
                 </Menu>
@@ -113,6 +140,7 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
         {packs.map(p => !!p.ignored?.length && <p key={p.id} className="pack-refused pack-ignored"><strong>{p.manifest.name}</strong> {a.packIgnored(p.ignored.join(', '))}</p>)}
         {!canFile && <p className="set-hint pk-old"><Icon d={WARN} size={14} />{f.oldDaemon(version)}</p>}
         <div className="pack-tools">
+          {canFile && gallery && <Button size="sm" variant="primary" onClick={() => setDialog({ kind: 'gallery' })}><Icon d={GLOBE} size={14} />{g.discover}</Button>}
           {canFile && <>
             <input ref={picker} type="file" accept=".zip,application/zip" hidden aria-label={f.zipFile} onChange={e => { void take(e.target.files?.[0]); e.target.value = ''; }} />
             <Button size="sm" onClick={() => picker.current?.click()}><Icon d={UPLOAD} size={14} />{f.installZip}</Button>
@@ -126,8 +154,9 @@ export function PackRow({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
       {dialog?.kind === 'refused' && <ZipRefused file={dialog.file} reasons={dialog.problems.map(p => why(p.reason, p.reason === 'not_zip' ? dialog.file : p.where))}
         onGuide={() => openUrl(GUIDE_URL)} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'received' && <Received d={dialog} onClose={() => setDialog(null)} onInstall={(wear, as) => void install(dialog, wear, as)} />}
-      {dialog?.kind === 'remove' && <RemoveDialog name={nameOf(dialog.id)} onlyHere={packs.find(p => p.id === dialog.id)?.from !== 'zip'} worn={current === dialog.id}
+      {dialog?.kind === 'remove' && <RemoveDialog name={nameOf(dialog.id)} from={packs.find(p => p.id === dialog.id)?.from} worn={current === dialog.id}
         busy={dialog.busy} error={dialog.error} onClose={() => setDialog(null)} onExport={() => void exportZip(dialog.id)} onRemove={() => void remove(dialog)} />}
+      {dialog?.kind === 'gallery' && <GalleryDialog installed={packs} failed={failed} onClose={() => setDialog(null)} onGet={(p, update) => void get(p, update, 'gallery')} />}
     </Row>
   );
 

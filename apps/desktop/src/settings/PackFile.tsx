@@ -30,7 +30,7 @@ export interface ZipPack {
 }
 
 /** The app's dialog frame (shell.css `.modal`): Escape and the backdrop close it, the focus stays inside. */
-function Dialog({ title, onClose, children, foot, lead, error }: { title: string; onClose(): void; children: ReactNode; foot: ReactNode; lead?: ReactNode; error?: string | null }): JSX.Element {
+export function Dialog({ title, wide, onClose, children, foot, lead, error }: { title: string; wide?: boolean; onClose(): void; children: ReactNode; foot: ReactNode; lead?: ReactNode; error?: string | null }): JSX.Element {
   const { t } = useI18n();
   const id = useId();
   const box = useRef<HTMLElement>(null);
@@ -38,7 +38,7 @@ function Dialog({ title, onClose, children, foot, lead, error }: { title: string
   useEscapeLayer(() => { onClose(); return true; });
   return (
     <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <section ref={box} className="modal pk-dlg" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={e => trapTab(e, box.current)}>
+      <section ref={box} className={wide ? 'modal pk-dlg wide' : 'modal pk-dlg'} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={e => trapTab(e, box.current)}>
         <div className="pk-dlg-head">{lead}<h2 id={id}>{title}</h2><button className="pk-x" aria-label={t.settings.appearance.packFile.close} onClick={onClose}><Icon d={ICONS.close.d} size={16} /></button></div>
         <div className="pk-dlg-body">{children}{error && <p className="pack-refused" role="alert">{error}</p>}</div>
         <div className="pk-dlg-foot">{foot}</div>
@@ -104,13 +104,14 @@ export function ZipIdentical({ pack, onClose }: { pack: ZipPack; onClose(): void
   );
 }
 
-/** « Retirer « … » ? ». A pack that exists only on this machine offers « Exporter d'abord »; one received as a .zip says to keep the file. */
-export function RemoveDialog({ name, onlyHere, worn, busy, error, onClose, onExport, onRemove }: { name: string; onlyHere: boolean; worn: boolean; onClose(): void; onExport(): void; onRemove(): void } & Pending): JSX.Element {
-  const f = useI18n().t.settings.appearance.packFile;
+/** « Retirer « … » ? ». A pack that exists only on this machine offers « Exporter d'abord »; one received as a .zip says to keep the file;
+ *  one from the gallery, that it can be installed again. */
+export function RemoveDialog({ name, from, worn, busy, error, onClose, onExport, onRemove }: { name: string; from?: 'zip' | 'gallery'; worn: boolean; onClose(): void; onExport(): void; onRemove(): void } & Pending): JSX.Element {
+  const { appearance } = useI18n().t.settings, f = appearance.packFile, onlyHere = !from;
   return (
     <Dialog title={f.removeTitle(name)} onClose={onClose} error={error}
       foot={<>{onlyHere && <Button size="sm" onClick={onExport}><Icon d={DOWNLOAD} size={13} />{f.exportFirst}</Button>}<span className="pk-sp" /><Button size="sm" variant="ghost" onClick={onClose}>{f.cancel}</Button><Button size="sm" variant="primary" className="pk-danger" disabled={busy} onClick={onRemove}>{f.removeGo}</Button></>}>
-      <p>{onlyHere ? f.removeOwn : f.removeZip}</p>
+      <p>{from === 'gallery' ? appearance.packGallery.removeGallery : onlyHere ? f.removeOwn : f.removeZip}</p>
       {worn && <p className="pk-muted">{f.removeWorn}</p>}
     </Dialog>
   );
