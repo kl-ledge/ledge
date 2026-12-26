@@ -107,6 +107,23 @@ describe('agy: no key for a choice that was not read', () => {
     const swapped = old('permission-command').replace('1. Yes, run command', `1. ${first}`);
     expect(() => agyAdapter.keysFor('accept', command, swapped)).toThrow(/cannot be checked/);
   });
+  it.each(['Yes, permanently allow this tool', 'Yes, always allow', 'Yes, allow all tool calls', 'Yes'])('« accept » types nothing for a « Yes » it does not know: « %s »', first => {
+    expect(() => agyAdapter.keysFor('accept', pane(TOOL), fx('mcp').replace('Yes, allow tool call', first))).toThrow(/cannot be checked/);
+  });
+  it.each(['No, permanently deny this tool', 'No, never allow', 'No'])('« deny » types nothing for a « No » it does not know: « %s »', no => {
+    expect(() => agyAdapter.keysFor('deny', pane(TOOL), fx('mcp').replace('No, deny tool call', no))).toThrow(/no refusal/);
+    expect(() => agyAdapter.keysFor('deny', command, old('permission-command').replace('No, cancel', no), 'why')).toThrow(/note/);
+  });
+  it('« always » types nothing for a conversation option that says more than the known one', () => {
+    const more = old('permission-command').replace("in this conversation for commands that start with 'date'", "in this conversation for commands that start with 'date' and in every project");
+    expect(() => agyAdapter.keysFor('always', command, more)).toThrow(/always/);
+  });
+  it('a request with a label it does not know stays visible', () => {
+    expect(agyAdapter.detectPrompt(fx('mcp').replace('Yes, allow tool call', 'Yes, always allow'))?.text).toBe(TOOL);
+  });
+  it('a label of one dialog is not another\'s', () => {
+    expect(() => agyAdapter.keysFor('accept', pane(TOOL), fx('mcp').replace('Yes, allow tool call', 'Yes, run command'))).toThrow(/cannot be checked/);
+  });
   it('types no number while a note field is open: it would go into the note', () => {
     for (const n of ['permission-note-field', 'permission-yes-note-field']) for (const d of ['accept', 'always', 'deny'] as const) {
       expect(() => agyAdapter.keysFor(d, command, old(n)), `${n} ${d}`).toThrow(/cannot be checked/);
@@ -127,15 +144,23 @@ describe('agy: the trace of a window Ledge does not read', () => {
     expect(agyAdapter.unreadWindow!(unknown)).toBe('title "Plan approval", last line "↑/↓ Navigate · tab Amend | esc to cancel"');
   });
   it('copies neither a title nor a last line that could be content', () => {
-    const odd = unknown.replace(/^Plan approval$/m, 'curl -H token=abc').replace(/^esc to cancel.*$/m, 'esc to leave dev@example.com');
-    expect(agyAdapter.unreadWindow!(odd)).toBe('title unknown, last line "↑/↓ Navigate · tab Amend | esc to leave […]"');
-    const body = unknown.replace(/^esc to cancel.*$/m, 'export TOKEN=abc');
-    expect(agyAdapter.unreadWindow!(body)).toBe('title "Plan approval", last line not copied');
+    const keys = '↑/↓ Navigate · tab Amend';
+    const title = (t: string) => agyAdapter.unreadWindow!(unknown.replace(/^Plan approval$/m, t));
+    for (const t of ['curl -H token=SECRET', 'token=SECRET', 'Correct horse battery staple', '  Plan approval']) expect(title(t)).toBe(`title unknown, last line "${keys} | esc to cancel"`);
+    const foot = (l: string) => agyAdapter.unreadWindow!(unknown.replace(/^esc to cancel.*$/m, l));
+    for (const l of ['esc to cancel token=SECRET', 'esc to leave dev@example.com', 'export TOKEN=SECRET']) expect(foot(l)).toBe(`title unknown, last line "${keys} | other text"`);
+    // What stands at the footer's right (the model, or anything else) is never copied.
+    expect(foot('esc to cancel          token=SECRET')).toBe(`title "Plan approval", last line "${keys} | esc to cancel"`);
+    const hint = (l: string) => agyAdapter.unreadWindow!(unknown.replace('tab Amend', l));
+    expect(hint('x SECRET')).toBe('title "Plan approval", last line "↑/↓ Navigate · other text | esc to cancel"');
+    expect(hint('tab Amend token=SECRET')).toBe('title "Plan approval", last line "↑/↓ Navigate · other text | esc to cancel"');
+    // A window with keys of its own keeps its title: that is what tells which one to learn.
+    expect(agyAdapter.unreadWindow!(unknown.replace('↑/↓ Navigate · tab Amend', 'y SECRET'))).toBe('title "Plan approval", last line "esc to cancel"');
   });
   it('says nothing of a request it reads, of rest, of work, or of a pane that shows no window', () => {
     for (const p of [fx('mcp'), fx('create-file'), fx('command-hidden-lines'), fx('subagent'), old('rest-ask'), old('rest-banner'), old('working'), old('trust'), '', 'dev@host:~$ ']) expect(agyAdapter.unreadWindow!(p)).toBeNull();
   });
   it('a subagent\'s box it cannot read counts as one', () => {
-    expect(agyAdapter.unreadWindow!(fx('subagent').replace('needs approval for Bash', 'would like Bash'))).toBe('title "subagent", last line not copied');
+    expect(agyAdapter.unreadWindow!(fx('subagent').replace('needs approval for Bash', 'would like Bash'))).toBe('title "subagent", last line "other text"');
   });
 });

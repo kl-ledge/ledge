@@ -83,6 +83,18 @@ const CALL = /^Allow calling this tool\?$/;
 const ASKED: ReadonlyMap<string, RegExp> = new Map([
   [EDIT_TITLE, ACCEPT_EDIT], [CREATE_TITLE, CREATE], [COMMAND_TITLE, RUN], [FILE_TITLE, ACCESS], [MCP_TITLE, CALL], [QUESTION_TITLE, /^Question \d+\/\d+: /]
 ]);
+/**
+ * The whole label of each choice Ledge picks, as agy 1.5.17 to 1.6.4 draws it: `yes` and `no` answer this request only,
+ * `always` holds for the conversation. Any other label may grant or refuse more than what was clicked, so it is never picked:
+ * a version of agy that rewords one is answered in the terminal until it is added here.
+ */
+const LABELS: ReadonlyMap<string, { yes: RegExp; no: RegExp; always?: RegExp }> = new Map([
+  [EDIT_TITLE, { yes: /^Yes, accept this change$/, no: /^No, reject this change$/ }],
+  [CREATE_TITLE, { yes: /^Yes, allow creation$/, no: /^No, deny creation$/ }],
+  [COMMAND_TITLE, { yes: /^Yes, run command$/, no: /^No, cancel$/, always: /^Yes, and always allow in this conversation for commands that start with '.*'$/ }],
+  [FILE_TITLE, { yes: /^Yes, allow access$/, no: /^No, deny access$/ }],
+  [MCP_TITLE, { yes: /^Yes, allow tool call$/, no: /^No, deny tool call$/, always: /^Yes, and always allow tool '.*' in this conversation$/ }]
+]);
 /** How far above the hint a dialog's rule can be: a long command or diff takes many lines. */
 const DIALOG_MAX = 60;
 /** A dialog's rule at the very top of the screen, its end possibly cut by the terminal (seen: a stray `�` after it). */
@@ -357,28 +369,31 @@ function parseSubagentAsk(lines: string[]): { who: string; call: string; partial
   return { who: who!, call: text.startsWith('● ') ? text.slice(2) : `${tool}(${text})`, partial: hidesLines(text) || box.filter(l => SUB_ASK.test(l)).length > 1 };
 }
 
-/** A footer's first words, and the title of a dialog: the only text of an unread window that is agy's own for sure. */
-const FOOTER_KEYS = /^(?:esc to |↑\/↓ )/;
-const TITLE_LIKE = /^[A-Z][A-Za-z -]{0,39}$/;
+/** The keys agy's hint lines name, whole: the only words of an unread window's last lines that are copied. */
+const HINT_KEYS: ReadonlySet<string> = new Set(['↑/↓ Navigate', 'tab Amend', 'ctrl+g edit/expand command', 'f full diff', 'enter Select', 'enter Confirm', 'enter Submit', 'esc Skip']);
+/** The dialog footer, alone or with something at the pane's right edge, which is not copied. */
+const DIALOG_FOOTER = /^esc to cancel(?:\s{3,}\S.*)?$/;
+/** A title as agy writes them: one to three words, letters only. */
+const TITLE_LIKE = /^[A-Z][A-Za-z]{0,19}(?: [A-Za-z]{1,20}){0,2}$/;
 /**
  * What the daemon's log keeps of a window agy shows and Ledge does not read: its title and its last lines, to know what to
- * teach the adapter. A command can hold a secret and a window the account's address, so a line that is not plainly agy's own
- * is not copied. Null for a request that is read, the input box, or a pane with nothing of a window.
+ * teach the adapter. A command can hold a secret and a window the account's address: of the last lines, only words known to
+ * be agy's are copied. A new window's title cannot be known beforehand: it is copied only from a window drawn as agy's are,
+ * the title right over its rule and `esc to cancel` at the bottom, with no input box. Null for a request that is read, the
+ * input box, or a pane with nothing of a window.
  */
 function unreadWindow(pane: string): string | null {
   const lines = toLines(pane);
   const end = lastNonBlank(lines);
   if (end < 0 || detectPrompt(pane)) return null;
-  if (inputTop(lines) >= 0) return subagentBox(lines) ? 'title "subagent", last line not copied' : null;
+  if (inputTop(lines) >= 0) return subagentBox(lines) ? 'title "subagent", last line "other text"' : null;
   const rule = lastWhere(lines, l => RULE.test(l));
-  const above = rule > 0 ? lines[lastNonBlank(lines, rule - 1)] ?? '' : '';
-  const title = TITLE_LIKE.test(above) ? above : null;
+  const title = rule > 0 && TITLE_LIKE.test(lines[rule - 1]!) ? lines[rule - 1]! : null;
   const over = lines[lastNonBlank(lines, end - 1)]?.trim() ?? '';
-  const hint = HINT.test(over) ? over : null;
-  const last = FOOTER_KEYS.test(lines[end]!.trim()) ? lines[end]!.trim().split(/\s{3,}/)[0]! : null;
-  if (!title && !hint && !last) return null;
-  const own = [hint, last].filter(Boolean).join(' | ').replace(/\S+@\S+/g, '[…]').slice(0, 120);
-  return `title ${title ? `"${title}"` : 'unknown'}, last line ${last ? `"${own}"` : 'not copied'}`;
+  const hint = HINT.test(over) ? over.split(' · ').map(k => (HINT_KEYS.has(k) ? k : 'other text')).join(' · ') : null;
+  const footer = DIALOG_FOOTER.test(lines[end]!);
+  if (!title && !hint && !footer) return null;
+  return `title ${title && footer ? `"${title}"` : 'unknown'}, last line "${hint ? `${hint} | ` : ''}${footer ? 'esc to cancel' : 'other text'}"`;
 }
 
 /**
@@ -432,9 +447,9 @@ const noted = (text: string) => (lastLines: string) => {
 const focusOn = (i: number) => (lastLines: string) => parseDialog(toLines(lastLines))?.focus === i;
 const noteOpen = (lastLines: string) => !!parseDialog(toLines(lastLines))?.noteOpen;
 
-/** The option whose text starts with `start`, as its number key; a refusal when the dialog has none. */
-function optionKey(d: Dialog, start: RegExp, missing: string): string {
-  const i = d.options.findIndex(o => start.test(o));
+/** The option whose text is `label`, as its number key; a refusal when the dialog has none. */
+function optionKey(d: Dialog, label: RegExp, missing: string): string {
+  const i = d.options.findIndex(o => label.test(o));
   if (i < 0) throw new Refusal(missing, 'not_offered');
   return String(i + 1);
 }
@@ -446,7 +461,7 @@ function optionKey(d: Dialog, start: RegExp, missing: string): string {
 function notePlan(d: Dialog, note: string): KeyPlan {
   if (d.title !== COMMAND_TITLE) throw new Refusal(NO_NOTE, 'not_offered');
   if (d.noteOpen) throw new Refusal(NO_NOTE, 'not_offered'); // a note already open in the terminal: answered there
-  const no = d.options.findIndex(o => /^No\b/.test(o));
+  const no = d.options.findIndex(o => LABELS.get(d.title)!.no.test(o));
   if (no < 0) throw new Refusal(NO_NOTE, 'not_offered');
   const from = d.focus < 0 ? 0 : d.focus;
   const moves = Array<string>(Math.abs(no - from)).fill(no > from ? 'Down' : 'Up');
@@ -507,14 +522,15 @@ export const agyAdapter: Adapter = {
     if (d.title === QUESTION_TITLE) return decision === 'accept' ? [{ text: '1' }] : [{ keys: ['Escape'] }];
     if (decision === 'always') {
       // « always allow in this conversation »; the next option would write the user's own settings: never picked.
-      const always = d.title === COMMAND_TITLE ? /^Yes, and always allow in this conversation\b/ : d.title === MCP_TITLE ? /^Yes, and always allow tool .* in this conversation$/ : null;
+      const always = LABELS.get(d.title)?.always;
       if (!always) throw new Refusal(NO_ALWAYS, 'not_offered');
       return [{ text: optionKey(d, always, NO_ALWAYS) }];
     }
-    // Option 1 is the plain « Yes » in every dialog known: anything else there is one Ledge has not learnt.
-    if (decision === 'accept') { if (!/^Yes\b(?!, and always)/.test(d.options[0]!)) throw new Refusal(UNCHECKED, 'no_prompt'); return [{ text: '1' }]; }
-    // An MCP tool's dialog also offers to deny it for good: the refusal is for this call.
-    return [{ text: optionKey(d, /^No\b(?!, and always)/, 'no refusal in this dialog, answer in the terminal') }];
+    const labels = LABELS.get(d.title);
+    if (!labels) throw new Refusal(UNCHECKED, 'no_prompt');
+    // The plain « Yes » is option 1 in every dialog known.
+    if (decision === 'accept') { if (!labels.yes.test(d.options[0]!)) throw new Refusal(UNCHECKED, 'no_prompt'); return [{ text: '1' }]; }
+    return [{ text: optionKey(d, labels.no, 'no refusal in this dialog, answer in the terminal') }];
   },
   replyPlan(text: string, pending?: Pending, pane?: string): KeyPlan {
     // A question's option by its number: the key answers at once.
