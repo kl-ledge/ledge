@@ -4,6 +4,14 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.89.0 - 2026-12-26
+
+### Nouveautés
+
+- **Des packs à donner et à recevoir.** Dans Réglages › Apparence, dépose un pack reçu en .zip, ou choisis-le, pour l'installer. Ledge le montre avant de l'installer et dit tout ce qui ne va pas s'il le refuse. Un .zip qui contient autre chose que des images et un `pack.json` est refusé.
+- **Si un pack du même nom est déjà là**, Ledge dit s'il est identique, et te laisse le remplacer ou garder les deux.
+- **Le menu ⋯ d'un pack l'exporte en .zip** dans ton dossier Téléchargements, celui de Windows quand Ledge tourne dans WSL. Le même menu retire un pack.
+
 ## 0.88.4 - 2026-12-26
 
 ### Corrections
