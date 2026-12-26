@@ -78,7 +78,9 @@ import { adoptedSeat, createMailbox, free, isAmbiguous, MAX_SEEN, reachable as m
 import { broadcastFromSession, broadcastFromUser } from './broadcast.js';
 import { addFromUser, applyProposal, checkProposal, clearFlag, markChecked, noteInfos } from '../brain/write.js';
 import { notesDir } from '../brain/notes.js';
-import { listPacks, packImage } from './packs.js';
+import { failure as packFailure, listPacks, packImage, removePack, writeExport, zipPack } from './packs.js';
+import { createPackUploads } from './packUploads.js';
+import { downloadsDir } from './downloads.js';
 import { createTasks, type TasksJournal, type TaskWire } from './tasks.js';
 import { createRoutines, routineSchemaRefusal, type Routines, type RoutinesJournal } from './routines.js';
 import { createHandovers, heldNames } from './handover.js';
@@ -263,7 +265,7 @@ function logDroppedRequest(id: string, ev: SessionEvent, before: Session | undef
 /** The reports an agent may have waiting on the user at once (issue #9). */
 const REPORTS_OPEN_MAX = 5;
 
-export async function startServer(opts: { store: Store; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
+export async function startServer(opts: { store: Store; /** Tests: where `packs.export` writes, in place of the person's Downloads folder. */ downloads?: () => Promise<string>; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
   /** « OpenRig › Infrastructure » (#164): what keeps OpenRig running here and the end of its log; tests give their own. */ infra?: InfraService;
   /** « OpenRig › Spécifications » (#164): every team spec by its file; tests give their own. */ specs?: OpenRigSpecs;
   /** OpenRig's update and backups (#164): the daemon's own, recovered at start; tests give one or none. */ openrigUpdates?: OpenRigUpdatesFor;
@@ -744,6 +746,9 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
   };
   void sweepAttachments();
   const sweepTimer = setInterval(() => { void sweepAttachments(); }, 24 * 3_600_000); sweepTimer.unref();
+  /** The .zip packs being received (packs, step 1), unpacked beside `~/.ledge/packs`; a previous daemon's leftovers go at start. */
+  const packUploads = createPackUploads({ root: join(paths().dir, 'packs-incoming'), packs: () => paths().packs, log });
+  void packUploads.clear();
   /** #302: Codex's main-agent PermissionRequest held until its dialog shows in the terminal (or forgotten when the tool ran). */
   const codexAsks = new Map<string, SessionEvent>();
   /** Issue #64 lot 3: the sessions whose mode Ledge is switching (the mode before), and the end of a switch, which its last
@@ -1074,7 +1079,7 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2755,7 +2760,32 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
         return reply({ type: 'brain.result', rid: msg.rid, ...(reason ? { reason } : {}), dir: notesDir(), notes: await noteInfos(notesDir()) });
       }
       case 'packs.list': { const dir = paths().packs; await mkdir(dir, { recursive: true }).catch(() => {}); return reply({ type: 'packs.listed', rid: msg.rid, dir, packs: await listPacks(dir) }); }
-      case 'packs.image': return reply({ type: 'packs.image.result', rid: msg.rid, ...await packImage(paths().packs, msg.pack, msg.file) });
+      case 'packs.image': {
+        if (msg.upload === undefined) return reply({ type: 'packs.image.result', rid: msg.rid, ...await packImage(paths().packs, msg.pack, msg.file) });
+        return reply({ type: 'packs.image.result', rid: msg.rid, ...(await packUploads.image(reply, msg.upload, msg.pack, msg.file) ?? { reason: 'missing_image' as const }) });
+      }
+      case 'packs.upload': return reply(await packUploads.part(reply, msg));
+      case 'packs.inspect': return reply(await packUploads.inspect(reply, msg));
+      case 'packs.install': return reply(await packUploads.install(reply, msg));
+      case 'packs.export': {
+        try {
+          const zip = await zipPack(paths().packs, msg.pack);
+          const dir = await (opts.downloads ?? downloadsDir)();
+          const file = await writeExport(dir, msg.pack, zip);
+          return reply({ type: 'packs.exported', rid: msg.rid, file, path: join(dir, file) });
+        } catch (e) {
+          const p = packFailure(e);
+          if (p.reason === 'unreadable') log(`packs.export failed: ${(e as Error).message}`);
+          return reply({ type: 'packs.exported', rid: msg.rid, reason: p.reason, ...(p.where ? { where: p.where } : {}) });
+        }
+      }
+      case 'packs.remove': {
+        try { await removePack(paths().packs, msg.pack); return reply({ type: 'packs.removed', rid: msg.rid, pack: msg.pack }); } catch (e) {
+          const p = packFailure(e);
+          if (p.reason === 'unreadable') log(`packs.remove failed: ${(e as Error).message}`);
+          return reply({ type: 'packs.removed', rid: msg.rid, pack: msg.pack, reason: p.reason });
+        }
+      }
       // The chat's cards and its point left Ledge (#40): an older front's message is refused by name, nothing else happens.
       case 'session.relay': case 'session.relay.cancel': case 'session.close': case 'chat.act': case 'chat.reset': case 'chat.ignore':
       case 'point.act': case 'point.later': case 'operator.read':
@@ -2958,7 +2988,7 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
     localClients.add(ws); ws.once('close', () => localClients.delete(ws));
     const reply: Reply = m => send(ws, m);
     shellReplies.add(reply);
-    ws.once('close', () => { shellReplies.delete(reply); browserLive.unwatchAll(reply); panes?.release(reply); leaveMissions(reply); leaveBoard(reply); });
+    ws.once('close', () => { shellReplies.delete(reply); void packUploads.drop(reply); browserLive.unwatchAll(reply); panes?.release(reply); leaveMissions(reply); leaveBoard(reply); });
     sendSnapshot(reply);
     ws.on('message', data => {
       let msg: ClientMessage;
@@ -2994,6 +3024,6 @@ export async function startServer(opts: { store: Store; /** What `daemon.stop` d
     boardSeen: id => boardSeen.get(id),
     hookEdits: (id: string) => (agyEdits.get(id) ?? []).map(({ path, body, tool }) => ({ path, body, tool })),
     modeBusy: (id: string) => modeSwitching.has(id),
-    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of unsubscribeHistory) u(); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
+    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of unsubscribeHistory) u(); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
   };
 }
