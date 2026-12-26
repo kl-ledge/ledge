@@ -11,6 +11,17 @@
         "title": "Change Ledge's look with a pack",
         "text": "Colours, mascots and the Atelier's scenery: choose a pack in Settings › Appearance."
       }
+    },
+    {
+      "id": "packs-zip",
+      "title": "Des packs à donner et à recevoir",
+      "text": "Glissez un pack reçu en .zip dans Réglages › Apparence pour l'installer. Le menu ⋯ d'un pack l'exporte en .zip, pour le donner à quelqu'un.",
+      "video": "packs-zip.mp4",
+      "poster": "packs-zip-poster.png",
+      "en": {
+        "title": "Packs to give and receive",
+        "text": "Drop a pack you received as a .zip in Settings › Appearance to install it. A pack's ⋯ menu exports it as a .zip, to give it to someone."
+      }
     }
   ]
 }
