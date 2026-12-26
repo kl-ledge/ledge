@@ -77,8 +77,8 @@ async function readPack(dir: string, id: string): Promise<PackEntry> {
       total += (await readImage(folder, name)).data.length;
       if (total > PACK_TOTAL_MAX) throw new PackError('pack_too_large');
     }
-    const from = await originOf(folder);
-    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...(from ? { from } : {}) };
+    const origin = await originOf(folder);
+    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...origin };
   } catch (e) {
     const { reason, where } = e instanceof PackError ? e : new PackError('unreadable');
     return { ok: false, id, reason, ...(where ? { where } : {}) };
@@ -112,11 +112,26 @@ export async function packImage(dir: string, id: string, name: string): Promise<
  *  image, not exported. */
 export const ORIGIN_FILE = '.ledge-pack.json';
 
-async function originOf(folder: string): Promise<'zip' | undefined> {
+/** Where Ledge got a pack: a .zip received, or the gallery at a version. Written in the pack's hidden `ORIGIN_FILE`. */
+export type PackOrigin = { from: 'zip' } | { from: 'gallery'; gallery: string; version: number };
+
+async function originOf(folder: string): Promise<PackOrigin | undefined> {
   try {
-    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown };
-    return raw.from === 'zip' ? 'zip' : undefined;
+    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown; gallery?: unknown; version?: unknown };
+    if (raw.from === 'zip') return { from: 'zip' };
+    if (raw.from === 'gallery' && typeof raw.gallery === 'string' && PACK_ID.test(raw.gallery) && Number.isInteger(raw.version) && (raw.version as number) >= 1)
+      return { from: 'gallery', gallery: raw.gallery, version: raw.version as number };
+    return undefined;
   } catch { return undefined; }
+}
+
+/** The folder of `dir` that holds the gallery's pack `gallery`, whatever its name; undefined when none does. */
+export async function galleryFolder(dir: string, gallery: string): Promise<string | undefined> {
+  for (const name of (await readdir(dir).catch(() => [] as string[])).filter(n => PACK_ID.test(n)).sort()) {
+    const origin = await originOf(join(dir, name));
+    if (origin?.from === 'gallery' && origin.gallery === gallery) return name;
+  }
+  return undefined;
 }
 
 /** How many refusals are told about one pack. */
@@ -238,22 +253,23 @@ async function move(from: string, to: string): Promise<void> {
 /**
  * Puts the checked pack `<staged>/<id>` into `dir`: under `id`, or when a pack has that id already, in its place (`replace`, the
  * old one kept aside until the new one is in) or beside it under the next free id (`keep`). Without `as`, an id taken is refused.
- * Marks it as received in a .zip. Returns the id it took.
+ * Marks where it came from (a .zip unless told). `into` installs it under another name than its own: the folder a new version of a
+ * gallery pack replaces. Returns the id it took.
  */
-export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined): Promise<string> {
+export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined, origin: PackOrigin = { from: 'zip' }, into = id): Promise<string> {
   await mkdir(dir, { recursive: true });
-  const taken = await lstat(join(dir, id)).then(() => true, () => false);
-  if (taken && !as) throw new PackError('bad_folder', id);
-  const target = taken && as === 'keep' ? await freeId(dir, id) : id;
+  const taken = await lstat(join(dir, into)).then(() => true, () => false);
+  if (taken && !as) throw new PackError('bad_folder', into);
+  const target = taken && as === 'keep' ? await freeId(dir, into) : into;
   // Aside in the packs' own folder, hidden: a rename there never crosses disks.
-  const aside = join(dir, `.replaced-${id}-${randomUUID()}`);
-  if (taken && as === 'replace') await rename(join(dir, id), aside);
+  const aside = join(dir, `.replaced-${into}-${randomUUID()}`);
+  if (taken && as === 'replace') await rename(join(dir, into), aside);
   try { await move(join(staged, id), join(dir, target)); } catch (e) {
-    if (taken && as === 'replace') await rename(aside, join(dir, id)).catch(() => {});
+    if (taken && as === 'replace') await rename(aside, join(dir, into)).catch(() => {});
     throw e;
   }
   if (taken && as === 'replace') await rm(aside, { recursive: true, force: true });
-  await writeFile(join(dir, target, ORIGIN_FILE), `${JSON.stringify({ from: 'zip' })}\n`, { mode: 0o600 });
+  await writeFile(join(dir, target, ORIGIN_FILE), `${JSON.stringify(origin)}\n`, { mode: 0o600 });
   return target;
 }
 
@@ -266,6 +282,19 @@ export async function zipPack(dir: string, id: string): Promise<Buffer> {
   const files = [{ name: `${id}/pack.json`, data: await readInside(folder, 'pack.json', PACK_MANIFEST_MAX, 'no_manifest', 'bad_manifest') }];
   for (const name of packFiles(entry.manifest)) files.push({ name: `${id}/${name}`, data: (await readImage(folder, name)).data });
   return writeZip(files);
+}
+
+/** What sharing the pack `id` of `dir` in the gallery gives (étape 3): its .zip, as `zipPack` makes it, and its image count; every
+ *  refusal when it cannot be worn; or `gallery` when it came from the gallery, installed from it or carrying the author its robot
+ *  writes (decision 9): it is already there, and only its author sends a new version. */
+export async function sharePack(dir: string, id: string): Promise<{ problems: PackProblem[] } | { gallery: true } | { zip: Buffer; images: number }> {
+  const entry = await readPack(dir, id);
+  if (!entry.ok) {
+    const found = entry.reason === 'bad_folder' ? [] : (await checkFolder(join(dir, id))).problems;
+    return { problems: found.length ? found : [{ reason: entry.reason, ...(entry.where ? { where: entry.where } : {}) }] };
+  }
+  if (entry.from === 'gallery' || entry.manifest.author !== undefined) return { gallery: true };
+  return { zip: await zipPack(dir, id), images: packFiles(entry.manifest).length };
 }
 
 /** Writes `zip` as `<id>.zip` in `into`, or `<id>-2.zip`… when that name is taken; never over an existing file. Returns its name. */

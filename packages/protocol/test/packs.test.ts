@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PACK_IMAGES_MAX, PACK_REASONS, PACK_SLOTS, PACK_ZIP_PART, packFiles, PackEntrySchema, PackManifestSchema, unreadableColour, parseClientMessage, parseServerMessage, withoutPacks } from '../src/index.js';
+import { GALLERY_FILES, GALLERY_REPO, GalleryIndexSchema, GalleryPackSchema, PACK_FORMAT, PACK_IMAGES_MAX, PACK_REASONS, PACK_SLOTS, PACK_ZIP_PART, packFiles, PackEntrySchema, PackManifestSchema, unreadableColour, parseClientMessage, parseServerMessage, withoutPacks } from '../src/index.js';
 
 const manifest = { ledgePack: 1, name: 'Port', palette: { dark: { base: '#2a2c20', coral: '#e3ab45' } }, mascots: { claude: { rest: 'boat.png', working: 'sail.png', backdrop: 'sea.jpg' }, codex: { rest: 'boat.png' } }, icons: { codex: 'anchor.png' }, surfaces: { frame: 'wood.jpg' }, atelier: { floor: 'harbour.jpg', clouds: 'mist.webp', plaque: 'sign.png', note: 'paper.webp', ink: '#2b2416', message: 'gull.png', props: ['crate.png', 'boat.png'], walls: false } };
 
@@ -105,6 +105,77 @@ describe('packs', () => {
     });
     it('bounds a .zip to the images a manifest can name, and pack.json', () => {
       expect(PACK_IMAGES_MAX).toBe(5 + 4 + 7 + 5 * 8 * 3 + 8);
+    });
+  });
+
+  describe('étape 2 « Galerie »', () => {
+    const pack = { id: 'lapins-cochons-dinde', name: 'Lapins & cochons d’Inde', author: '@Kruril', themes: ['dark', 'light'], images: 45, bytes: 800_000,
+      version: 2, ledgePack: 1, zip: 'packs/lapins-cochons-dinde/lapins-cochons-dinde-2.zip', sha256: 'a'.repeat(64),
+      previews: { dark: 'packs/lapins-cochons-dinde/preview-dark.png', light: 'packs/lapins-cochons-dinde/preview-light.png' },
+      license: 'CC-BY-4.0', added: '2026-12-26', updated: '2026-12-27', about: 'Des lapins et des cochons d’Inde dans l’Atelier.', issue: 12 };
+
+    it('names its repository once, and reads its files from that repository only', () => {
+      expect(GALLERY_FILES).toBe(`https://raw.githubusercontent.com/${GALLERY_REPO}/main/`);
+      expect(PACK_FORMAT).toBe(1);
+    });
+    it('reads an index pack, and drops what it does not know', () => {
+      expect(GalleryPackSchema.parse({ ...pack, stars: 5 })).toEqual(pack);
+      expect(GalleryIndexSchema.parse({ gallery: 1, packs: [pack], next: 'x' })).toEqual({ gallery: 1, packs: [pack] });
+    });
+    it('leaves out a pack it cannot read, and keeps the others', () => {
+      const broken = [{ ...pack, id: '../etc' }, { ...pack, sha256: 'nope' }, { ...pack, author: 'Kruril' }, { ...pack, zip: 'https://evil.example/x.zip' }, 'pack', null];
+      expect(GalleryIndexSchema.parse({ gallery: 1, packs: [...broken, pack] }).packs).toEqual([pack]);
+    });
+    it('never takes a path out of the pack\'s folder of the repository', () => {
+      for (const zip of ['packs/a/../../x.zip', '/packs/a/x.zip', 'packs/a/b/x.zip', 'index.json', 'packs/a/x.exe', 'packs/A/x.zip', 'packs/a/.x.zip'])
+        expect(GalleryPackSchema.safeParse({ ...pack, zip }).success, zip).toBe(false);
+      expect(GalleryPackSchema.parse({ ...pack, previews: { dark: 'packs/a/../b.png', light: pack.previews.light } }).previews).toEqual({ light: pack.previews.light });
+    });
+    it('keeps a pack that needs a newer format, for « Demande une version plus récente de Ledge »', () => {
+      expect(GalleryPackSchema.parse({ ...pack, ledgePack: 2 }).ledgePack).toBe(2);
+    });
+    it('tolerates themes, counts and dates it does not read', () => {
+      const p = GalleryPackSchema.parse({ ...pack, themes: ['dark', 'sepia', 'dark'], images: -1, added: 'hier', about: 'a\u0007b' });
+      expect(p).toMatchObject({ themes: ['dark'], images: 0, added: undefined, about: undefined });
+    });
+    it('carries the gallery, a preview and a download; an older daemon refuses none of the rest', () => {
+      for (const m of [{ type: 'packs.gallery', rid: 'r' }, { type: 'packs.preview', rid: 'r', pack: 'ocean', theme: 'light' }, { type: 'packs.download', rid: 'r', pack: 'ocean' }])
+        expect(parseClientMessage(m), m.type).toEqual(m);
+      expect(() => parseClientMessage({ type: 'packs.preview', rid: 'r', pack: 'ocean', theme: 'sepia' })).toThrow();
+      expect(parseServerMessage({ type: 'packs.gallery.result', rid: 'r', packs: [pack, { id: 'x' }] })).toEqual({ type: 'packs.gallery.result', rid: 'r', packs: [pack] });
+      expect(parseServerMessage({ type: 'packs.gallery.result', rid: 'r', error: 'unreachable' })).toEqual({ type: 'packs.gallery.result', rid: 'r', error: 'unreachable' });
+      expect(parseServerMessage({ type: 'packs.gallery.result', rid: 'r', error: 'dns' })).toMatchObject({ error: 'unreadable' });
+    });
+    it('says a listed pack came from the gallery, which of its packs and at which version; an older front reads it as local', () => {
+      const listed = { ok: true, id: 'ocean-2', manifest: { ledgePack: 1, name: 'Ocean' }, from: 'gallery', gallery: 'ocean', version: 3 };
+      expect(PackEntrySchema.parse(listed)).toMatchObject({ from: 'gallery', gallery: 'ocean', version: 3 });
+      expect(PackEntrySchema.parse({ ...listed, from: 'shop', gallery: '../x', version: 0 })).toMatchObject({ from: undefined, gallery: undefined, version: undefined });
+    });
+    it('reads the licence and author the robot writes into pack.json, and drops a value it cannot read', () => {
+      expect(PackManifestSchema.parse({ ledgePack: 1, name: 'Ocean', license: 'CC-BY-4.0', author: '@mila-r' })).toMatchObject({ license: 'CC-BY-4.0', author: '@mila-r' });
+      expect(PackManifestSchema.parse({ ledgePack: 1, name: 'Ocean', license: 'CC BY <script>', author: 'mila' })).toEqual({ ledgePack: 1, name: 'Ocean' });
+    });
+    it('keeps the gallery off a snapshot for another machine', () => {
+      const snap = { type: 'snapshot', daemon: { version: '1', packs: true, packsFile: true, packsGallery: true } };
+      expect(withoutPacks(snap)).toEqual({ type: 'snapshot', daemon: { version: '1' } });
+    });
+  });
+
+  describe('étape 3 « Partage »', () => {
+    it('carries a share, checked only or written; a share is for a pack id', () => {
+      for (const m of [{ type: 'packs.share', rid: 'r', pack: 'ocean' }, { type: 'packs.share', rid: 'r', pack: 'ocean', check: true }])
+        expect(parseClientMessage(m)).toEqual(m);
+      expect(() => parseClientMessage({ type: 'packs.share', rid: 'r', pack: '../ocean' })).toThrow();
+    });
+    it('answers the .zip written, every refusal, or a pack that came from the gallery; an unknown reason reads unreadable', () => {
+      const ok = { type: 'packs.shared', rid: 'r', pack: 'ocean', images: 3, bytes: 800_000, file: 'ocean.zip', path: '/home/me/Downloads/ocean.zip' };
+      expect(parseServerMessage(ok)).toEqual(ok);
+      expect(parseServerMessage({ type: 'packs.shared', rid: 'r', pack: 'ocean', gallery: true })).toMatchObject({ gallery: true });
+      expect(parseServerMessage({ type: 'packs.shared', rid: 'r', pack: 'ocean', problems: [{ reason: 'missing_image', where: 'sea.png' }, { reason: 'sunburn' }] }))
+        .toMatchObject({ problems: [{ reason: 'missing_image', where: 'sea.png' }, { reason: 'unreadable' }] });
+    });
+    it('keeps the share off a snapshot for another machine', () => {
+      expect(withoutPacks({ type: 'snapshot', daemon: { version: '1', packsShare: true } })).toEqual({ type: 'snapshot', daemon: { version: '1' } });
     });
   });
 });

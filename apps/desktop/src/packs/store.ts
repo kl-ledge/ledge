@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
-import { PACK_ZIP_MAX, PACK_ZIP_PART, packFiles, type PackEntry, type PackManifest, type PackProblem, type ServerMessage } from '@ledge/protocol';
+import { PACK_ZIP_MAX, PACK_ZIP_PART, packFiles, type GalleryPack, type PackEntry, type PackManifest, type PackProblem, type ServerMessage } from '@ledge/protocol';
 import { setPack, wornPack, type Pack } from '@ledge/ui/pack';
 
 /** The packs of the local daemon's `~/.ledge/packs` (Settings › Appearance), and the one Ledge wears. The choice is this window's
@@ -9,11 +9,14 @@ import { setPack, wornPack, type Pack } from '@ledge/ui/pack';
 const KEY = 'desktop.pack';
 /** An answer that has not come by then will not. */
 export const PACKS_TIMEOUT_MS = 10_000;
+/** The gallery's index, read on GitHub by the daemon, and one of its packs downloaded and checked: longer, through the user's proxy. */
+export const GALLERY_TIMEOUT_MS = 20_000;
+export const DOWNLOAD_TIMEOUT_MS = 90_000;
 /** Images asked for at once: each is a frame of up to 2.7 MB on the socket the rest of Ledge uses. */
 const AT_ONCE = 4;
 
 type Listed = Extract<ServerMessage, { type: 'packs.listed' }>;
-const ANSWERS = ['packs.listed', 'packs.image.result', 'packs.uploaded', 'packs.inspected', 'packs.installed', 'packs.exported', 'packs.removed'] as const;
+const ANSWERS = ['packs.listed', 'packs.image.result', 'packs.uploaded', 'packs.inspected', 'packs.installed', 'packs.exported', 'packs.removed', 'packs.gallery.result', 'packs.shared'] as const;
 type Answer = Extract<ServerMessage, { type: (typeof ANSWERS)[number] }>;
 export type Inspected = Extract<ServerMessage, { type: 'packs.inspected' }>;
 export type WearableEntry = Extract<PackEntry, { ok: true }>;
@@ -25,12 +28,17 @@ export interface PacksState {
   /** The pack chosen, by its folder's name; null for Ledge's own look. */ chosen: string | null;
   /** Goes up when the folders are read again on request: their images may have changed under the same names. */ round: number;
   /** The daemon installs a .zip, exports and removes a pack (`packsFile`); `version`, its own, said when it does not. */ file: boolean; version: string;
+  /** The daemon reads the gallery and installs its packs (`packsGallery`). */ gallery: boolean;
+  /** The daemon checks a pack and writes it as a .zip for the gallery (`packsShare`). */ share: boolean;
+  /** The gallery as last read: its packs, or why it could not be; null before it is, or when the daemon did not answer. */
+  index: { packs: readonly GalleryPack[] } | { error: 'unreachable' | 'unreadable' } | null;
+  /** The gallery pack being downloaded: the daemon takes them one at a time, so Ledge asks for one at a time. */ downloading: string | null;
 }
 
 const loadChoice = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const keepChoice = (id: string | null): void => { try { if (id === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, id); } catch { /* storage unavailable: the choice lasts as long as the window */ } };
 
-const nothing = (): PacksState => ({ offered: false, read: false, dir: '', entries: [], chosen: loadChoice(), round: 0, file: false, version: '' });
+const nothing = (): PacksState => ({ offered: false, read: false, dir: '', entries: [], chosen: loadChoice(), round: 0, file: false, version: '', gallery: false, share: false, index: null, downloading: null });
 let state = nothing();
 const listeners = new Set<() => void>();
 const set = (next: Partial<PacksState>): void => { state = { ...state, ...next }; listeners.forEach(l => l()); };
@@ -42,13 +50,14 @@ let sequence = 0;
 const waiting = new Map<string, (m: Answer | null) => void>();
 /** Asks the local daemon; null when it is away or does not answer. */
 type Ask = { type: 'packs.list' } | { type: 'packs.image'; pack: string; file: string; upload?: string } | { type: 'packs.upload'; upload: string; part: number; data: string }
-  | { type: 'packs.inspect'; upload: string; file: string } | { type: 'packs.install'; upload: string; as?: 'replace' | 'keep' } | { type: 'packs.export' | 'packs.remove'; pack: string };
-function ask(message: Ask): Promise<Answer | null> {
+  | { type: 'packs.inspect'; upload: string; file: string } | { type: 'packs.install'; upload: string; as?: 'replace' | 'keep' } | { type: 'packs.export' | 'packs.remove' | 'packs.download'; pack: string }
+  | { type: 'packs.gallery' } | { type: 'packs.preview'; pack: string; theme: 'dark' | 'light' } | { type: 'packs.share'; pack: string; check?: boolean };
+function ask(message: Ask, wait = PACKS_TIMEOUT_MS): Promise<Answer | null> {
   const client = link;
   if (!client || client.status() !== 'open') return Promise.resolve(null);
   const rid = `packs-${Date.now()}-${++sequence}`;
   return new Promise(done => {
-    const timer = setTimeout(() => { waiting.delete(rid); done(null); }, PACKS_TIMEOUT_MS);
+    const timer = setTimeout(() => { waiting.delete(rid); done(null); }, wait);
     waiting.set(rid, m => { clearTimeout(timer); waiting.delete(rid); done(m); });
     client.send({ ...message, rid });
   });
@@ -140,9 +149,9 @@ export function choosePack(id: string | null): void {
 }
 
 /** Mounted once by the Shell: reads the packs when the local daemon offers them, and again each time it comes back. */
-export function usePacksLink(client: DaemonClient, offered: boolean, file?: { offered: boolean; version: string }): void {
-  const fileOffered = !!file?.offered, version = file?.version ?? '';
-  useEffect(() => { set({ file: fileOffered, version }); }, [fileOffered, version]);
+export function usePacksLink(client: DaemonClient, offered: boolean, file?: { offered: boolean; version: string; gallery?: boolean; share?: boolean }): void {
+  const fileOffered = !!file?.offered, version = file?.version ?? '', gallery = !!file?.gallery, share = !!file?.share;
+  useEffect(() => { set({ file: fileOffered, version, gallery, share }); }, [fileOffered, version, gallery, share]);
   useEffect(() => {
     if (!offered) return;
     link = client;
@@ -240,5 +249,66 @@ export function useUploadImages(upload: string, pack: string, files: readonly st
   return urls;
 }
 
+/** The gallery's index, read again by the daemon on GitHub; kept for « Nouvelle version » in the row. false: no answer. */
+let galleryReads = 0;
+export async function readGallery(): Promise<boolean> {
+  const mine = ++galleryReads, m = await ask({ type: 'packs.gallery' }, GALLERY_TIMEOUT_MS);
+  if (mine !== galleryReads) return false;
+  if (m?.type !== 'packs.gallery.result') { set({ index: null }); return false; }
+  set({ index: m.packs ? { packs: m.packs } : { error: m.error ?? 'unreadable' } });
+  return true;
+}
+
+/** A gallery pack's preview, by pack, theme and version: each asked for once a window, `null` when there is none. */
+const previews = new Map<string, Promise<string | null>>();
+export function galleryPreview(pack: GalleryPack, theme: 'dark' | 'light'): Promise<string | null> {
+  if (!pack.previews[theme]) return Promise.resolve(null);
+  const key = `${pack.id}/${theme}/${pack.version}`;
+  let got = previews.get(key);
+  if (!got) {
+    got = ask({ type: 'packs.preview', pack: pack.id, theme }, GALLERY_TIMEOUT_MS).then(m => {
+      if (m?.type !== 'packs.image.result') { previews.delete(key); return null; }
+      if (!m.data || !m.mime) return null;
+      return URL.createObjectURL(new Blob([Uint8Array.from(atob(m.data), c => c.charCodeAt(0))], { type: m.mime }));
+    });
+    previews.set(key, got);
+  }
+  return got;
+}
+export function useGalleryPreview(pack: GalleryPack, theme: 'dark' | 'light'): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    setUrl(null);
+    void galleryPreview(pack, theme).then(u => { if (on) setUrl(u); });
+    return () => { on = false; };
+  }, [pack.id, pack.version, theme]);
+  return url;
+}
+
+/** A gallery pack downloaded, checked and installed (or updated) by the daemon, then the folders read again: the folder it went
+ *  into, or why not; null without an answer. */
+export async function downloadPack(id: string): Promise<{ id: string } | { problems: PackProblem[] } | null> {
+  if (state.downloading) return null;
+  set({ downloading: id });
+  const m = await ask({ type: 'packs.download', pack: id }, DOWNLOAD_TIMEOUT_MS).finally(() => set({ downloading: null }));
+  if (m?.type !== 'packs.installed') return null;
+  if (!m.id) return { problems: [{ reason: m.reason ?? 'unreadable', ...(m.where ? { where: m.where } : {}) }] };
+  await refreshPacks();
+  return { id: m.id };
+}
+
 /** Test hook: as a window just opened. */
-export function resetPacksForTests(): void { turn++; reading++; images = new Map(); made = []; wornFrom = ''; setPack(null); state = nothing(); listeners.forEach(l => l()); }
+/** A pack as the gallery would get it (`check`, nothing written), or written as a .zip in Downloads for it: its images and its .zip's
+ *  size, and the file written; or every reason it cannot be shared, or `gallery` when it already comes from the gallery; null without
+ *  an answer. */
+export type Shared = { images: number; bytes: number; file?: string; path?: string } | { problems: PackProblem[] } | { gallery: true };
+export async function sharePack(id: string, check: boolean): Promise<Shared | null> {
+  const m = await ask({ type: 'packs.share', pack: id, ...(check ? { check: true } : {}) }, GALLERY_TIMEOUT_MS);
+  if (m?.type !== 'packs.shared') return null;
+  if (m.gallery) return { gallery: true };
+  if (m.problems?.length) return { problems: m.problems };
+  return { images: m.images ?? 0, bytes: m.bytes ?? 0, ...(m.file ? { file: m.file } : {}), ...(m.path ? { path: m.path } : {}) };
+}
+
+export function resetPacksForTests(): void { turn++; reading++; galleryReads++; images = new Map(); made = []; wornFrom = ''; previews.clear(); setPack(null); state = nothing(); listeners.forEach(l => l()); }

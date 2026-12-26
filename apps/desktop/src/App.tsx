@@ -248,9 +248,9 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // Issue #9: the Desktop's version goes with a report (the daemon does not know it).
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
   useEffect(() => { void appVersion().then(setDesktopVersion, () => {}); }, []);
-  // Packs: the local daemon's; installing, exporting and removing one as a .zip when it says `packsFile` (docs/mockups/ledge-packs-share.md).
+  // Packs: the local daemon's; installing, exporting and removing one as a .zip when it says `packsFile`, the gallery when it says `packsGallery`, and sharing to it when it says `packsShare` (docs/mockups/ledge-packs-share.md).
   const localDaemon = machines.find(m => m.id === 'local')?.daemon;
-  usePacksLink(fleetClient, localDaemon?.packs === true, { offered: localDaemon?.packsFile === true, version: localDaemon?.version ?? '' });
+  usePacksLink(fleetClient, localDaemon?.packs === true, { offered: localDaemon?.packsFile === true, version: localDaemon?.version ?? '', gallery: localDaemon?.packsGallery === true, share: localDaemon?.packsShare === true });
   // What OpenRig's rigs ask the person (the Rigs view's « Demandes »), on every machine whose daemon reads them
   // (docs/mockups/ledge-requests-all-machines.html). A machine that drops stays followed: its asks are kept, marked partial.
   const localMachine = machines.find(m => m.id === 'local');

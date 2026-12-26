@@ -146,3 +146,62 @@
 .pk-safe svg { flex: none; margin-top: 3px; color: var(--success, #3fae6a); }
 .pk-why { margin: 0; padding-left: 18px; color: var(--danger-text); }
 .pk-why li { margin: 2px 0; }
+
+/* The gallery (docs/mockups/ledge-packs-share.md, step 2): its window, cards, a pack's page, and « Nouvelle version » in the row. */
+.pk-new { color: var(--primary); font-weight: 500; }
+.pk-new::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); margin: 0 6px 1px 0; }
+.modal.pk-dlg.wide { width: min(860px, calc(100vw - 40px)); }
+.pk-prev { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 9px; overflow: hidden; background: #1c1a17; }
+.pk-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-prev i { width: 40px; height: 40px; border-radius: 50%; }
+.pk-prev.big { border-radius: 12px; }
+.pk-intro { margin-top: -2px !important; }
+.pk-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; padding-top: 4px; }
+.pk-g { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.pk-open { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 9px; }
+.pk-open:hover .pk-prev { filter: brightness(1.06); }
+.pk-g-text { display: flex; flex-direction: column; gap: 1px; padding: 0 4px; }
+.pk-g-text strong { font-size: 13.5px; font-weight: 600; }
+.pk-g-text small { font-size: 12px; color: var(--muted-foreground); }
+.pk-act { padding: 0 4px; display: flex; }
+.pk-g .pack-refused { padding: 0 4px; }
+.pk-state { font-size: 12.5px; color: var(--muted-foreground); display: inline-flex; gap: 6px; align-items: center; height: 32px; }
+.pk-state.ok { color: var(--success-text, var(--success, #3fae6a)); }
+.pk-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: pk-spin .8s linear infinite; }
+@keyframes pk-spin { to { transform: rotate(360deg); } }
+.pk-g.skel .pk-prev { background: var(--muted); animation: pk-pulse 1.4s ease-in-out infinite; }
+.pk-g.skel b, .pk-g.skel i { display: block; height: 11px; border-radius: 6px; background: var(--muted); margin: 2px 4px; width: 60%; }
+.pk-g.skel i { width: 38%; }
+@keyframes pk-pulse { 50% { opacity: .55; } }
+.pk-loading { grid-column: 1 / -1; margin: 2px 0 0 !important; color: var(--muted-foreground); font-size: 12.5px; }
+.pk-blank { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 46px 20px 50px; text-align: center; color: var(--muted-foreground); }
+.pk-blank strong { color: var(--foreground); font-size: 14px; font-weight: 600; margin-top: 4px; }
+.pk-blank span { max-width: 52ch; font-size: 12.5px; line-height: 19px; }
+.pk-blank .ledge-btn { margin-top: 8px; }
+.pk-back { border: 0; background: transparent; color: var(--muted-foreground); display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; cursor: pointer; padding: 4px 8px 4px 2px; border-radius: 8px; }
+.pk-back:hover { color: var(--foreground); background: var(--accent); }
+.pk-detail { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; align-items: start; }
+.pk-detail > div:first-child { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.pk-facts { display: flex; flex-direction: column; gap: 10px; }
+.pk-by { color: var(--muted-foreground); font-size: 12.5px; }
+.pk-report { color: var(--muted-foreground); margin-top: 6px; }
+.pk-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.pk-seg button { border: 0; background: transparent; color: var(--muted-foreground); font-size: 12px; padding: 4px 12px; cursor: pointer; }
+.pk-seg button.on { background: var(--accent); color: var(--foreground); }
+.pk-link.pk-inline { display: inline; font-size: inherit; }
+
+/* Step 3, sharing to the gallery: the window's three parts, its checks, rules and steps (docs/mockups/packs-share/packs.css). */
+.pk-dlg-body h3 { margin: 6px 0 -2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+.pk-agree { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.pk-checks, .pk-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.pk-checks li { display: flex; gap: 8px; align-items: center; }
+.pk-checks svg { color: var(--success-text, var(--success, #3fae6a)); flex: none; }
+.pk-rules li { position: relative; padding-left: 16px; }
+.pk-rules li::before { content: ''; position: absolute; left: 3px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
+.pk-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pk-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.pk-steps li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 1px; }
+.pk-num, .pk-tick { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--foreground); margin-top: 1px; }
+.pk-tick { background: color-mix(in srgb, var(--success, #3fae6a) 22%, transparent); color: var(--success-text, var(--success, #3fae6a)); }
+.pk-steps.done .ledge-btn { height: 26px !important; padding: 0 8px !important; font-size: 12px !important; }
+.pk-dlg-body .pk-loading { display: flex; gap: 8px; align-items: center; margin: 0 !important; }

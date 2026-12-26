@@ -1,0 +1,16 @@
+{
+  "version": "0.90.0",
+  "items": [
+    {
+      "id": "packs-gallery",
+      "title": "Des packs à installer et à partager",
+      "text": "« Découvrir des packs », dans Réglages › Apparence, installe en un clic un pack de la galerie. Le menu ⋯ d'un pack l'exporte en .zip ou le propose à la galerie.",
+      "video": "packs-gallery.mp4",
+      "poster": "packs-gallery-poster.png",
+      "en": {
+        "title": "Packs to install and share",
+        "text": "“Discover packs”, in Settings › Appearance, installs a gallery pack in one click. A pack's ⋯ menu exports it as a .zip or offers it to the gallery."
+      }
+    }
+  ]
+}

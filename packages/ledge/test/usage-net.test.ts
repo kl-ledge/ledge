@@ -6,7 +6,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import { connect as netConnect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { httpsGet, httpsPost } from '../src/daemon/usage/net.js';
+import { httpsGet, httpsGetBytes, httpsPost } from '../src/daemon/usage/net.js';
 
 // The usage reader's GET through a corporate proxy, for real on 127.0.0.1: a CONNECT proxy, a TLS server with its own certificate
 // authority (as a TLS-inspecting proxy has), and the daemon's code between them. No outside network.
@@ -23,6 +23,9 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'ledge-net-'));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem'), '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'ignore' });
   tls = createHttpsServer({ key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) }, (req, res) => {
+    // `/bytes/<n>`: n raw bytes, every value from 0 to 255 in turn, as a file is.
+    const n = /^\/bytes\/(\d+)$/.exec(req.url ?? '')?.[1];
+    if (n !== undefined) { res.end(Buffer.from(Array.from({ length: Number(n) }, (_, i) => i % 256))); return; }
     res.setHeader('content-type', 'application/json');
     const chunks: Buffer[] = [];
     req.on('data', c => chunks.push(c));
@@ -34,6 +37,8 @@ beforeAll(async () => {
   proxy.on('connect', (req, client) => {
     connects.push(req.url ?? '');
     sockets.push(client);
+    // The daemon cuts a tunnel it has read enough from: that reset is the test's proxy's, not a failure.
+    client.on('error', () => {});
     if (refuse) { client.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     const up = netConnect(tlsPort, '127.0.0.1', () => { client.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.pipe(client); client.pipe(up); });
     sockets.push(up);
@@ -104,5 +109,22 @@ describe.skipIf(!openssl)('httpsPost', () => {
     expect(JSON.parse(r.body)).toMatchObject({ method: 'POST', body: '{}', length: '2' });
     expect(connects.length).toBe(before + 1);
     expect(connects.at(-1)).toBe(`localhost:${tlsPort}`);
+  });
+});
+
+describe.skipIf(!openssl)('httpsGetBytes', () => {
+  const env = () => ({ https_proxy: `http://127.0.0.1:${proxyPort}`, NODE_EXTRA_CA_CERTS: join(dir, 'cert.pem') });
+  it('reads a file\'s raw bytes through the proxy, past the text reader\'s 1 MB', async () => {
+    const r = await httpsGetBytes(`https://localhost:${tlsPort}/bytes/1500000`, env(), 5000, 2_000_000);
+    expect(r).toMatchObject({ status: 200 });
+    expect(r.error).toBeUndefined();
+    expect(r.bytes.length).toBe(1_500_000);
+    expect(r.bytes.subarray(250, 260)).toEqual(Buffer.from([250, 251, 252, 253, 254, 255, 0, 1, 2, 3]));
+    expect(connects.at(-1)).toBe(`localhost:${tlsPort}`);
+  });
+  it('fails a file larger than its limit, never keeping more than that', async () => {
+    const r = await httpsGetBytes(`https://localhost:${tlsPort}/bytes/300000`, env(), 5000, 100_000);
+    expect(r).toEqual({ status: 0, bytes: Buffer.alloc(0), error: 'too large' });
+    expect((await httpsGetBytes(`https://localhost:${tlsPort}/bytes/100000`, env(), 5000, 100_000)).bytes.length).toBe(100_000);
   });
 });
