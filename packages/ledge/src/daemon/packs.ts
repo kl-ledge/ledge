@@ -1,7 +1,9 @@
-import { open, readdir, realpath, stat } from 'node:fs/promises';
+import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { PACK_ID, PACK_IMAGE_MAX, PACK_MANIFEST_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackReason } from '@ledge/protocol';
+import { PACK_ID, PACK_IMAGE_MAX, PACK_IMAGES_MAX, PACK_MANIFEST_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackFileSchema, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackProblem, type PackReason } from '@ledge/protocol';
 import { imageInfo } from '../imageInfo.js';
+import { readZipEntries, readZipEntry, writeZip, ZipError, type ZipEntry } from './zip.js';
 
 /** Why a pack or one of its images cannot be used; `where`: the image or the manifest's field. */
 class PackError extends Error {
@@ -75,7 +77,8 @@ async function readPack(dir: string, id: string): Promise<PackEntry> {
       total += (await readImage(folder, name)).data.length;
       if (total > PACK_TOTAL_MAX) throw new PackError('pack_too_large');
     }
-    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}) };
+    const from = await originOf(folder);
+    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...(from ? { from } : {}) };
   } catch (e) {
     const { reason, where } = e instanceof PackError ? e : new PackError('unreadable');
     return { ok: false, id, reason, ...(where ? { where } : {}) };
@@ -104,3 +107,186 @@ export async function packImage(dir: string, id: string, name: string): Promise<
     return { mime, data: data.toString('base64') };
   } catch (e) { return { reason: e instanceof PackError ? e.reason : 'unreadable' }; }
 }
+
+/** A hidden file Ledge leaves in a pack it installed, saying where the pack came from. It is not part of the pack: not read as an
+ *  image, not exported. */
+export const ORIGIN_FILE = '.ledge-pack.json';
+
+async function originOf(folder: string): Promise<'zip' | undefined> {
+  try {
+    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown };
+    return raw.from === 'zip' ? 'zip' : undefined;
+  } catch { return undefined; }
+}
+
+/** How many refusals are told about one pack. */
+const PROBLEMS_MAX = 20;
+const problemOf = (e: unknown): PackProblem => {
+  const { reason, where } = e instanceof PackError ? e : new PackError('unreadable');
+  return { reason, ...(where ? { where } : {}) };
+};
+/** A name from a .zip, told back to the person: without control characters, and not endless. */
+const told = (name: string): string => name.replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, 200);
+
+/** What checking a pack found: every refusal (the manifest first, as nothing else can be checked without it, then each image), and
+ *  when the manifest reads, the manifest and its images' count and bytes. */
+export interface PackCheck { problems: PackProblem[]; manifest?: PackManifest; ignored?: string[]; images?: number; bytes?: number }
+
+/** Checks the pack in `folder` as `listPacks` would, without stopping at the first refusal: the images the manifest names and `more`. */
+export async function checkFolder(folder: string, more: string[] = []): Promise<PackCheck> {
+  let read: { manifest: PackManifest; ignored: string[] };
+  try { read = await readManifest(folder); } catch (e) { return { problems: [problemOf(e)] }; }
+  const problems: PackProblem[] = [];
+  let total = 0, images = 0;
+  for (const name of [...new Set([...packFiles(read.manifest), ...more])]) {
+    try { total += (await readImage(folder, name)).data.length; images++; } catch (e) { problems.push(problemOf(e)); }
+  }
+  if (total > PACK_TOTAL_MAX) problems.push({ reason: 'pack_too_large' });
+  return { problems: problems.slice(0, PROBLEMS_MAX), manifest: read.manifest, ...(read.ignored.length ? { ignored: read.ignored } : {}), images, bytes: total };
+}
+
+/** A folder name from a .zip's folder or file name: lowercase letters, digits and dashes, as `PACK_ID` wants. */
+export function packIdFrom(name: string): string | undefined {
+  const id = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\.zip$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return PACK_ID.test(id) ? id : undefined;
+}
+
+/** The first id free in `dir` after `id`: `id-2`, `id-3`…, kept to 40 characters. */
+export async function freeId(dir: string, id: string): Promise<string> {
+  for (let n = 2; n < 1000; n++) {
+    const suffix = `-${n}`, candidate = `${id.slice(0, 40 - suffix.length).replace(/-+$/, '')}${suffix}`;
+    if (!await lstat(join(dir, candidate)).then(() => true, () => false)) return candidate;
+  }
+  throw new PackError('bad_folder', id);
+}
+
+/** What unpacking a .zip found: its folder's id when one could be made, then the check of what it holds. */
+export interface Unpacked extends PackCheck { id?: string }
+
+/**
+ * Unpacks `zip` into `<into>/<id>/` and checks it as a folder. A .zip holds `pack.json` and images, at its root or in one folder,
+ * nothing else (`extra_file`); a .zip outside the narrow format of zip.ts is `not_zip`. Announced sizes are checked against the pack's
+ * limits before anything is inflated, so a bomb is refused unopened. Nothing is written when it is refused before unpacking.
+ */
+export async function unpackZip(zip: Buffer, into: string, file: string | undefined, log: (line: string) => void = () => {}): Promise<Unpacked> {
+  let entries: ZipEntry[];
+  try { entries = readZipEntries(zip, { entries: PACK_IMAGES_MAX + 2, comment: 1_024 }); } catch (e) {
+    if (e instanceof ZipError) { log(`packs: ${e.message}`); return { problems: [{ reason: 'not_zip' }] }; }
+    throw e;
+  }
+  const files = entries.filter(e => !e.dir);
+  const first = files[0]?.name.split('/')[0];
+  // One folder around everything, as a folder zipped by Windows or macOS has; otherwise the files stand at the root.
+  const top = first !== undefined && files.every(e => e.name.startsWith(`${first}/`)) ? first : undefined;
+  const problems: PackProblem[] = [];
+  for (const d of entries.filter(e => e.dir)) if (d.name !== `${top}/`) problems.push({ reason: 'extra_file', where: told(d.name) });
+  const kept: { entry: ZipEntry; name: string }[] = [];
+  let total = 0;
+  for (const entry of files) {
+    const name = top === undefined ? entry.name : entry.name.slice(top.length + 1);
+    if (name === 'pack.json') {
+      if (entry.size > PACK_MANIFEST_MAX) problems.push({ reason: 'bad_manifest', where: 'pack.json' }); else kept.push({ entry, name });
+    } else if (!PackFileSchema.safeParse(name).success) problems.push({ reason: 'extra_file', where: told(name) });
+    else if (entry.size > PACK_IMAGE_MAX) problems.push({ reason: 'image_too_large', where: name });
+    else { total += entry.size; kept.push({ entry, name }); }
+  }
+  if (total > PACK_TOTAL_MAX) problems.push({ reason: 'pack_too_large' });
+  const id = packIdFrom(top ?? file ?? '');
+  if (!id) problems.push({ reason: 'bad_folder', ...(top ?? file ? { where: told(top ?? file ?? '') } : {}) });
+  if (!kept.some(k => k.name === 'pack.json') && !problems.some(p => p.where === 'pack.json')) problems.push({ reason: 'no_manifest' });
+  // Too large in all: nothing is inflated. Otherwise what can be checked is, so that every refusal is told at once.
+  if (problems.some(p => p.reason === 'pack_too_large') || !id) return { ...(id ? { id } : {}), problems: problems.slice(0, PROBLEMS_MAX) };
+  const folder = join(into, id);
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  try {
+    for (const { entry, name } of kept) await writeFile(join(folder, name), readZipEntry(zip, entry), { mode: 0o600, flag: 'wx' });
+  } catch (e) {
+    if (e instanceof ZipError) { log(`packs: ${e.message}`); return { id, problems: [{ reason: 'not_zip' }] }; }
+    throw e;
+  }
+  const check = kept.some(k => k.name === 'pack.json') ? await checkFolder(folder, kept.map(k => k.name).filter(n => n !== 'pack.json')) : { problems: [] };
+  const all = [...problems, ...check.problems.filter(p => !problems.some(q => q.reason === p.reason && q.where === p.where))];
+  return { ...check, id, problems: all.slice(0, PROBLEMS_MAX) };
+}
+
+/** The files of a pack folder, hidden ones left out, sorted. */
+const packFilesIn = async (folder: string): Promise<string[]> => (await readdir(folder)).filter(n => !n.startsWith('.')).sort();
+
+/** Whether `a` and `b` hold the same pack: the same files, byte for byte (Ledge's hidden file aside). */
+export async function samePack(a: string, b: string): Promise<boolean> {
+  try {
+    const [left, right] = [await packFilesIn(a), await packFilesIn(b)];
+    if (left.length !== right.length || left.some((n, i) => n !== right[i])) return false;
+    for (const name of left) {
+      const [x, y] = [await stat(join(a, name)), await stat(join(b, name))];
+      if (!x.isFile() || !y.isFile() || x.size !== y.size || x.size > PACK_TOTAL_MAX) return false;
+      if (!(await readFile(join(a, name))).equals(await readFile(join(b, name)))) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
+/** `from` into `to`, the same disk or not (`~/.ledge/packs` may be a link to another one). */
+async function move(from: string, to: string): Promise<void> {
+  try { await rename(from, to); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+    await cp(from, to, { recursive: true, errorOnExist: true, force: false });
+    await rm(from, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Puts the checked pack `<staged>/<id>` into `dir`: under `id`, or when a pack has that id already, in its place (`replace`, the
+ * old one kept aside until the new one is in) or beside it under the next free id (`keep`). Without `as`, an id taken is refused.
+ * Marks it as received in a .zip. Returns the id it took.
+ */
+export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined): Promise<string> {
+  await mkdir(dir, { recursive: true });
+  const taken = await lstat(join(dir, id)).then(() => true, () => false);
+  if (taken && !as) throw new PackError('bad_folder', id);
+  const target = taken && as === 'keep' ? await freeId(dir, id) : id;
+  // Aside in the packs' own folder, hidden: a rename there never crosses disks.
+  const aside = join(dir, `.replaced-${id}-${randomUUID()}`);
+  if (taken && as === 'replace') await rename(join(dir, id), aside);
+  try { await move(join(staged, id), join(dir, target)); } catch (e) {
+    if (taken && as === 'replace') await rename(aside, join(dir, id)).catch(() => {});
+    throw e;
+  }
+  if (taken && as === 'replace') await rm(aside, { recursive: true, force: true });
+  await writeFile(join(dir, target, ORIGIN_FILE), `${JSON.stringify({ from: 'zip' })}\n`, { mode: 0o600 });
+  return target;
+}
+
+/** The pack `id` of `dir` as a .zip: its `pack.json` and the images it names, in a folder of its name. Refused, with why, when
+ *  the pack cannot be worn. */
+export async function zipPack(dir: string, id: string): Promise<Buffer> {
+  const entry = await readPack(dir, id);
+  if (!entry.ok) throw new PackError(entry.reason, entry.where);
+  const folder = join(dir, id);
+  const files = [{ name: `${id}/pack.json`, data: await readInside(folder, 'pack.json', PACK_MANIFEST_MAX, 'no_manifest', 'bad_manifest') }];
+  for (const name of packFiles(entry.manifest)) files.push({ name: `${id}/${name}`, data: (await readImage(folder, name)).data });
+  return writeZip(files);
+}
+
+/** Writes `zip` as `<id>.zip` in `into`, or `<id>-2.zip`… when that name is taken; never over an existing file. Returns its name. */
+export async function writeExport(into: string, id: string, zip: Buffer): Promise<string> {
+  await mkdir(into, { recursive: true });
+  for (let n = 1; n < 1000; n++) {
+    const name = n === 1 ? `${id}.zip` : `${id}-${n}.zip`;
+    try { await writeFile(join(into, name), zip, { flag: 'wx' }); return name; } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+  }
+  throw new PackError('unreadable');
+}
+
+/** Deletes the pack `id` of `dir`: its folder, or only the link when the pack is linked from elsewhere. */
+export async function removePack(dir: string, id: string): Promise<void> {
+  if (!PACK_ID.test(id)) throw new PackError('bad_folder', id);
+  const path = join(dir, id);
+  const s = await lstat(path).catch(() => { throw new PackError('bad_folder', id); });
+  await rm(path, { recursive: !s.isSymbolicLink(), force: true });
+}
+
+/** The reason and place of a failed pack operation, for a reply; an unexpected error is `unreadable`. */
+export const failure = (e: unknown): PackProblem => problemOf(e);

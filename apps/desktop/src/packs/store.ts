@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
-import { packFiles, type PackEntry, type PackManifest, type ServerMessage } from '@ledge/protocol';
+import { PACK_ZIP_MAX, PACK_ZIP_PART, packFiles, type PackEntry, type PackManifest, type PackProblem, type ServerMessage } from '@ledge/protocol';
 import { setPack, wornPack, type Pack } from '@ledge/ui/pack';
 
 /** The packs of the local daemon's `~/.ledge/packs` (Settings › Appearance), and the one Ledge wears. The choice is this window's
@@ -13,7 +13,9 @@ export const PACKS_TIMEOUT_MS = 10_000;
 const AT_ONCE = 4;
 
 type Listed = Extract<ServerMessage, { type: 'packs.listed' }>;
-type Answer = Listed | Extract<ServerMessage, { type: 'packs.image.result' }>;
+const ANSWERS = ['packs.listed', 'packs.image.result', 'packs.uploaded', 'packs.inspected', 'packs.installed', 'packs.exported', 'packs.removed'] as const;
+type Answer = Extract<ServerMessage, { type: (typeof ANSWERS)[number] }>;
+export type Inspected = Extract<ServerMessage, { type: 'packs.inspected' }>;
 export type WearableEntry = Extract<PackEntry, { ok: true }>;
 export interface PacksState {
   /** The local daemon answers for packs. */ offered: boolean;
@@ -22,12 +24,13 @@ export interface PacksState {
   entries: readonly PackEntry[];
   /** The pack chosen, by its folder's name; null for Ledge's own look. */ chosen: string | null;
   /** Goes up when the folders are read again on request: their images may have changed under the same names. */ round: number;
+  /** The daemon installs a .zip, exports and removes a pack (`packsFile`); `version`, its own, said when it does not. */ file: boolean; version: string;
 }
 
 const loadChoice = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const keepChoice = (id: string | null): void => { try { if (id === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, id); } catch { /* storage unavailable: the choice lasts as long as the window */ } };
 
-const nothing = (): PacksState => ({ offered: false, read: false, dir: '', entries: [], chosen: loadChoice(), round: 0 });
+const nothing = (): PacksState => ({ offered: false, read: false, dir: '', entries: [], chosen: loadChoice(), round: 0, file: false, version: '' });
 let state = nothing();
 const listeners = new Set<() => void>();
 const set = (next: Partial<PacksState>): void => { state = { ...state, ...next }; listeners.forEach(l => l()); };
@@ -38,7 +41,9 @@ let link: DaemonClient | null = null;
 let sequence = 0;
 const waiting = new Map<string, (m: Answer | null) => void>();
 /** Asks the local daemon; null when it is away or does not answer. */
-function ask(message: { type: 'packs.list' } | { type: 'packs.image'; pack: string; file: string }): Promise<Answer | null> {
+type Ask = { type: 'packs.list' } | { type: 'packs.image'; pack: string; file: string; upload?: string } | { type: 'packs.upload'; upload: string; part: number; data: string }
+  | { type: 'packs.inspect'; upload: string; file: string } | { type: 'packs.install'; upload: string; as?: 'replace' | 'keep' } | { type: 'packs.export' | 'packs.remove'; pack: string };
+function ask(message: Ask): Promise<Answer | null> {
   const client = link;
   if (!client || client.status() !== 'open') return Promise.resolve(null);
   const rid = `packs-${Date.now()}-${++sequence}`;
@@ -135,13 +140,15 @@ export function choosePack(id: string | null): void {
 }
 
 /** Mounted once by the Shell: reads the packs when the local daemon offers them, and again each time it comes back. */
-export function usePacksLink(client: DaemonClient, offered: boolean): void {
+export function usePacksLink(client: DaemonClient, offered: boolean, file?: { offered: boolean; version: string }): void {
+  const fileOffered = !!file?.offered, version = file?.version ?? '';
+  useEffect(() => { set({ file: fileOffered, version }); }, [fileOffered, version]);
   useEffect(() => {
     if (!offered) return;
     link = client;
     set({ offered: true });
     const start = () => { void read().then(ok => { if (ok) void follow(); }); };
-    const offMessage = client.onMessage(m => { if (m.type === 'packs.listed' || m.type === 'packs.image.result') waiting.get(m.rid)?.(m); });
+    const offMessage = client.onMessage(m => { if ((ANSWERS as readonly string[]).includes(m.type)) waiting.get((m as Answer).rid)?.(m as Answer); });
     const offStatus = client.onStatus(s => { if (s === 'open') start(); });
     start();
     return () => {
@@ -164,6 +171,72 @@ export function usePackImages(pack: string, files: readonly string[]): ReadonlyM
       .then(all => { if (on) setUrls(new Map(all.flatMap(([f, url]) => (url ? [[f, url] as const] : [])))); });
     return () => { on = false; };
   }, [pack, names, round, offered]);
+  return urls;
+}
+
+/** A .zip as the daemon read it, or why not. `problems` empty: it can be installed. */
+export type Received = { upload: string; file: string; inspected: Inspected } | { upload?: undefined; file: string; problems: PackProblem[] } | null;
+let uploads = 0;
+const toBase64 = (bytes: Uint8Array): string => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+/** Sends a .zip to the daemon in parts, each kept before the next, then has it checked. null: the daemon did not answer. */
+export async function receiveZip(zip: File): Promise<Received> {
+  const file = zip.name;
+  if (zip.size > PACK_ZIP_MAX || zip.size === 0) return { file, problems: [{ reason: 'not_zip' }] };
+  const bytes = new Uint8Array(await zip.arrayBuffer()), upload = `zip-${Date.now()}-${++uploads}`;
+  for (let part = 0; part * PACK_ZIP_PART < bytes.length; part++) {
+    const m = await ask({ type: 'packs.upload', upload, part, data: toBase64(bytes.subarray(part * PACK_ZIP_PART, (part + 1) * PACK_ZIP_PART)) });
+    if (m?.type !== 'packs.uploaded') return null;
+    if (m.reason) return { file, problems: [{ reason: m.reason }] };
+  }
+  const m = await ask({ type: 'packs.inspect', upload, file });
+  if (m?.type !== 'packs.inspected') return null;
+  // Nothing wrong but nothing to show (no manifest or no folder) cannot be offered either.
+  if (!m.problems.length && (!m.manifest || !m.id)) return { file, problems: [{ reason: 'unreadable' }] };
+  return m.problems.length ? { file, problems: m.problems } : { upload, file, inspected: m };
+}
+
+/** The checked .zip into `~/.ledge/packs`, then the folders read again: the folder it went into, or why not; null without an answer. */
+export async function installZip(upload: string, as?: 'replace' | 'keep'): Promise<{ id: string } | { problems: PackProblem[] } | null> {
+  const m = await ask({ type: 'packs.install', upload, ...(as ? { as } : {}) });
+  if (m?.type !== 'packs.installed') return null;
+  if (!m.id) return { problems: [{ reason: m.reason ?? 'unreadable', ...(m.where ? { where: m.where } : {}) }] };
+  await refreshPacks();
+  return { id: m.id };
+}
+
+/** A pack as a .zip in the daemon user's Downloads: its file's name, or why not; null without an answer. */
+export async function exportPack(id: string): Promise<{ file: string } | { problem: PackProblem } | null> {
+  const m = await ask({ type: 'packs.export', pack: id });
+  if (m?.type !== 'packs.exported') return null;
+  return m.file ? { file: m.file } : { problem: { reason: m.reason ?? 'unreadable', ...(m.where ? { where: m.where } : {}) } };
+}
+
+/** A pack's folder deleted, Ledge's own look back when it was worn; or why not; null without an answer. */
+export async function removePack(id: string): Promise<{ removed: true } | { problem: PackProblem } | null> {
+  const m = await ask({ type: 'packs.remove', pack: id });
+  if (m?.type !== 'packs.removed') return null;
+  if (m.reason) return { problem: { reason: m.reason } };
+  if (state.chosen === id) choosePack(null);
+  await refreshPacks();
+  return { removed: true };
+}
+
+/** The images of a checked .zip, by name, for its card before it is installed; given back when the card goes. */
+export function useUploadImages(upload: string, pack: string, files: readonly string[]): ReadonlyMap<string, string> {
+  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
+  const names = files.join('\n');
+  useEffect(() => {
+    let on = true;
+    const mine: string[] = [];
+    if (names) void Promise.all(names.split('\n').map(async f => {
+      const m = await ask({ type: 'packs.image', pack, file: f, upload });
+      if (m?.type !== 'packs.image.result' || !m.data || !m.mime) return [f, null] as const;
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(m.data), c => c.charCodeAt(0))], { type: m.mime }));
+      mine.push(url);
+      return [f, url] as const;
+    })).then(all => { if (on) setUrls(new Map(all.flatMap(([f, url]) => (url ? [[f, url] as const] : [])))); else mine.forEach(u => URL.revokeObjectURL(u)); });
+    return () => { on = false; mine.forEach(u => URL.revokeObjectURL(u)); };
+  }, [upload, pack, names]);
   return urls;
 }
 
