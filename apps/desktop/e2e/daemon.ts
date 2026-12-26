@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Page, WebSocketRoute } from '@playwright/test';
-import type { BoardCard, OpenRigBoardChanged, OpenRigCardDetail, RigGraph, RigRow, RigSeatPermission, RigSnapshot, BrowserLive, OpenRigInfra, HumanAsk, HumanChannel, OpenRigAction, OpenRigAnswered, OpenRigDone, OpenRigState, RigSpec, RoleDetail, RoleSummary, ClientMessage, DaemonInfo, FoundRepo, IslandPrefs, Machines, ModelChoice, Projects, SlashCommand, Recent, Session, ThreadItem, Tool, UsageStateMessage, PullRequest, ForgeStatus, PrDetail, ForgeAction, FollowedSession, Task, Routine, RoutineRun, PeerStatus, AgentStatus, InstallableTool, OpenRigLaunched, OpenRigSpecDuplicated, OpenRigSpecRemoved, OpenRigSpecSearched, OpenRigSpecValidated, RigLaunch, SpecDetail, SpecEntry, SpecList, OpenRigMap, OpenRigUpdateAsk, OpenRigUpdateView, SeatAnswer, SeatAsk, PackEntry, PackManifest, PackProblem } from '@ledge/protocol';
+import type { BoardCard, OpenRigBoardChanged, OpenRigCardDetail, RigGraph, RigRow, RigSeatPermission, RigSnapshot, BrowserLive, OpenRigInfra, HumanAsk, HumanChannel, OpenRigAction, OpenRigAnswered, OpenRigDone, OpenRigState, RigSpec, RoleDetail, RoleSummary, ClientMessage, DaemonInfo, FoundRepo, IslandPrefs, Machines, ModelChoice, Projects, SlashCommand, Recent, Session, ThreadItem, Tool, UsageStateMessage, PullRequest, ForgeStatus, PrDetail, ForgeAction, FollowedSession, Task, Routine, RoutineRun, PeerStatus, AgentStatus, InstallableTool, OpenRigLaunched, OpenRigSpecDuplicated, OpenRigSpecRemoved, OpenRigSpecSearched, OpenRigSpecValidated, RigLaunch, SpecDetail, SpecEntry, SpecList, OpenRigMap, OpenRigUpdateAsk, OpenRigUpdateView, SeatAnswer, SeatAsk, PackEntry, PackManifest, PackProblem, GalleryPack } from '@ledge/protocol';
 
 /** How long a launched session stays `starting` in the fake daemon before it is `working`. */
 /** A routine's key as the fake daemon gives it: a digest of what « Activer » applies, as the real `routineKey` (not its bytes). */
@@ -129,7 +129,11 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
   packs?: { dir: string; list: PackEntry[]; images?: Record<string, { mime: 'image/png' | 'image/webp' | 'image/jpeg'; data: string }>;
     /** Step 1 « Fichier » (give `daemon.packsFile` too): what `packs.inspect` answers for any .zip sent (its images are read from
      *  `images` under its id); an install puts it in the list, an export answers `<id>.zip`, a removal takes it out. */
-    zip?: { problems: PackProblem[]; id?: string; manifest?: PackManifest; images?: number; bytes?: number; same?: 'none' | 'different' | 'identical'; keep?: string } };
+    zip?: { problems: PackProblem[]; id?: string; manifest?: PackManifest; images?: number; bytes?: number; same?: 'none' | 'different' | 'identical'; keep?: string };
+    /** Step 2 « Galerie » (give `daemon.packsGallery` too): what `packs.gallery` answers (`hold`: never), each pack's previews by
+     *  `<id>/<theme>`, the manifests a download installs (by id, at the index's version), and how a download ends (`hold`: never). */
+    gallery?: { index: GalleryPack[] | 'unreachable' | 'hold'; previews?: Record<string, { mime: 'image/png' | 'image/webp' | 'image/jpeg'; data: string }>;
+      manifests?: Record<string, PackManifest>; download?: 'ok' | 'hold' | PackProblem } };
   board?: { board: Omit<OpenRigBoardChanged, 'type' | 'requestId' | 'machineId'>; details?: Record<string, Omit<OpenRigCardDetail, 'type' | 'requestId' | 'machineId' | 'id'>>; /** A gesture that takes this long. */ delayMs?: number; fails?: Partial<Record<'request' | 'unblock' | 'note' | 'gateSetup' | 'attach', string>>;
     /** The archive (give `daemon.openrigArchive` too): more ended cards. « Livré » and the archive split them, with the board's own
      *  delivered cards, at the machine's delay (1 day; `openrig.archiveAfter` changes it, `refuseDelay` refuses it). */
@@ -179,6 +183,17 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       }
       if (msg.type === 'packs.export' && pk) ws.send(JSON.stringify({ type: 'packs.exported', rid: msg.rid, file: `${msg.pack}.zip`, path: `/home/me/Downloads/${msg.pack}.zip` }));
       if (msg.type === 'packs.remove' && pk) { pk.list = pk.list.filter(e => e.id !== msg.pack); ws.send(JSON.stringify({ type: 'packs.removed', rid: msg.rid, pack: msg.pack })); }
+      const gal = pk?.gallery;
+      if (msg.type === 'packs.gallery' && gal && gal.index !== 'hold') ws.send(JSON.stringify({ type: 'packs.gallery.result', rid: msg.rid, ...(gal.index === 'unreachable' ? { error: 'unreachable' } : { packs: gal.index }) }));
+      if (msg.type === 'packs.preview' && gal) ws.send(JSON.stringify({ type: 'packs.image.result', rid: msg.rid, ...(gal.previews?.[`${msg.pack}/${msg.theme}`] ?? { reason: 'missing_image' }) }));
+      if (msg.type === 'packs.download' && pk && gal && gal.download !== 'hold') {
+        const g = Array.isArray(gal.index) ? gal.index.find(x => x.id === msg.pack) : undefined, how = gal.download ?? 'ok';
+        if (how !== 'ok' || !g || !gal.manifests?.[g.id]) ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, ...(how === 'ok' ? { reason: 'download_failed' } : how) }));
+        else {
+          pk.list = [...pk.list.filter(e => e.id !== g.id), { ok: true, id: g.id, manifest: gal.manifests[g.id]!, from: 'gallery', version: g.version }];
+          ws.send(JSON.stringify({ type: 'packs.installed', rid: msg.rid, id: g.id }));
+        }
+      }
       if (msg.type === 'packs.image' && extras.packs) ws.send(JSON.stringify({ type: 'packs.image.result', rid: msg.rid, ...(extras.packs.images?.[`${msg.pack}/${msg.file}`] ?? { reason: 'missing_image' }) }));
       if (msg.type === 'mockups.list' && extras.mockups) ws.send(JSON.stringify({ type: 'mockups.listing', requestId: msg.requestId, id: msg.id, ...extras.mockups(msg) }));
       if (msg.type === 'agents.status' && extras.agents) ws.send(JSON.stringify({ type: 'agents.listing', requestId: msg.requestId, agents: extras.agents.status }));
