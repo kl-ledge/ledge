@@ -51,17 +51,20 @@ function authorities(env: NodeJS.ProcessEnv): string[] | undefined {
   try { return [...rootCertificates, readFileSync(file, 'utf8')]; } catch { return undefined; }
 }
 
-const exchange = (method: 'GET' | 'POST', url: string, headers: Record<string, string>, body: string | undefined, env: NodeJS.ProcessEnv, timeoutMs: number): Promise<GetResult & { error?: string }> => new Promise(resolve => {
+/** An answer's raw bytes. `limit`: more than that many is a failure (`too large`), the transfer cut there; without it, the bytes past
+ *  1 MB are dropped, as the usage reader has always read. */
+type Exchanged = GetResult & { bytes: Buffer; error?: string };
+const exchange = (method: 'GET' | 'POST', url: string, headers: Record<string, string>, body: string | undefined, env: NodeJS.ProcessEnv, timeoutMs: number, limit?: number): Promise<Exchanged> => new Promise(resolve => {
   let done = false;
   /** What is open: closed once the answer is in, or on a failure, so nothing keeps the daemon's event loop busy. */
   const open: Array<{ destroy(): void }> = [];
-  const finish = (r: GetResult & { error?: string }) => {
+  const finish = (r: Exchanged) => {
     if (done) return;
     done = true; clearTimeout(timer);
     for (const o of open) { try { o.destroy(); } catch { /* already closed */ } }
     resolve(r);
   };
-  const fail = (error: string) => finish({ status: 0, body: '', headers: {}, error });
+  const fail = (error: string) => finish({ status: 0, body: '', bytes: Buffer.alloc(0), headers: {}, error });
   const timer = setTimeout(() => fail('timeout'), timeoutMs);
   let target: URL;
   try { target = new URL(url); } catch { fail('bad url'); return; }
@@ -79,8 +82,12 @@ const exchange = (method: 'GET' | 'POST', url: string, headers: Record<string, s
       }, res => {
         const chunks: Buffer[] = [];
         let size = 0;
-        res.on('data', (c: Buffer) => { size += c.length; if (size <= 1_000_000) chunks.push(c); });
-        res.on('end', () => finish({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8'), headers: res.headers }));
+        res.on('data', (c: Buffer) => {
+          size += c.length;
+          if (limit !== undefined && size > limit) { fail('too large'); return; }
+          if (limit !== undefined || size <= 1_000_000) chunks.push(c);
+        });
+        res.on('end', () => { const bytes = Buffer.concat(chunks); finish({ status: res.statusCode ?? 0, body: limit === undefined ? bytes.toString('utf8') : '', bytes, headers: res.headers }); });
         res.on('error', e => fail(e.message));
       });
       open.push(req);
@@ -102,5 +109,10 @@ const exchange = (method: 'GET' | 'POST', url: string, headers: Record<string, s
   tunnel.end();
 });
 
-export const httpsGet: HttpsGet = (url, headers, env, timeoutMs) => exchange('GET', url, headers, undefined, env, timeoutMs);
-export const httpsPost: HttpsPost = (url, headers, body, env, timeoutMs) => exchange('POST', url, headers, body, env, timeoutMs);
+export const httpsGet: HttpsGet = (url, headers, env, timeoutMs) => exchange('GET', url, headers, undefined, env, timeoutMs).then(({ bytes: _bytes, ...r }) => r);
+export const httpsPost: HttpsPost = (url, headers, body, env, timeoutMs) => exchange('POST', url, headers, body, env, timeoutMs).then(({ bytes: _bytes, ...r }) => r);
+
+/** A GET of a file, through the proxy as above: its bytes, at most `limit` (a larger answer fails, `too large`). Never throws. */
+export type HttpsGetBytes = (url: string, env: NodeJS.ProcessEnv, timeoutMs: number, limit: number) => Promise<{ status: number; bytes: Buffer; error?: string }>;
+export const httpsGetBytes: HttpsGetBytes = (url, env, timeoutMs, limit) =>
+  exchange('GET', url, { 'user-agent': 'ledge' }, undefined, env, timeoutMs, limit).then(({ status, bytes, error }) => ({ status, bytes, ...(error ? { error } : {}) }));

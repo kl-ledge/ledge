@@ -81,6 +81,8 @@ import { notesDir } from '../brain/notes.js';
 import { failure as packFailure, listPacks, packImage, removePack, writeExport, zipPack } from './packs.js';
 import { createPackUploads } from './packUploads.js';
 import { rememberedDownloads } from './downloads.js';
+import { createGallery } from './gallery.js';
+import { httpsGetBytes, type HttpsGetBytes } from './usage/net.js';
 import { createTasks, type TasksJournal, type TaskWire } from './tasks.js';
 import { createRoutines, routineSchemaRefusal, type Routines, type RoutinesJournal } from './routines.js';
 import { createHandovers, heldNames } from './handover.js';
@@ -265,7 +267,7 @@ function logDroppedRequest(id: string, ev: SessionEvent, before: Session | undef
 /** The reports an agent may have waiting on the user at once (issue #9). */
 const REPORTS_OPEN_MAX = 5;
 
-export async function startServer(opts: { store: Store; /** Tests: where `packs.export` writes, in place of the person's Downloads folder. */ downloads?: () => Promise<string>; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
+export async function startServer(opts: { store: Store; /** Tests: where `packs.export` writes, in place of the person's Downloads folder. */ downloads?: () => Promise<string>; /** Tests: the packs gallery's reader and where its files are, in place of GitHub. */ gallery?: { get: HttpsGetBytes; files: string }; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
   /** « OpenRig › Infrastructure » (#164): what keeps OpenRig running here and the end of its log; tests give their own. */ infra?: InfraService;
   /** « OpenRig › Spécifications » (#164): every team spec by its file; tests give their own. */ specs?: OpenRigSpecs;
   /** OpenRig's update and backups (#164): the daemon's own, recovered at start; tests give one or none. */ openrigUpdates?: OpenRigUpdatesFor;
@@ -750,6 +752,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   const packUploads = createPackUploads({ root: join(paths().dir, 'packs-incoming'), packs: () => paths().packs, log });
   void packUploads.clear();
   const downloads = opts.downloads ?? rememberedDownloads();
+  // The packs gallery is read with the user's environment: under systemd the daemon's own has no proxy.
+  const gallery = createGallery({ get: opts.gallery?.get ?? httpsGetBytes, ...(opts.gallery ? { files: opts.gallery.files } : {}), env: agentEnv, packs: () => paths().packs, root: join(paths().dir, 'packs-incoming'), log });
   /** #302: Codex's main-agent PermissionRequest held until its dialog shows in the terminal (or forgotten when the tool ran). */
   const codexAsks = new Map<string, SessionEvent>();
   /** Issue #64 lot 3: the sessions whose mode Ledge is switching (the mode before), and the end of a switch, which its last
@@ -1080,7 +1084,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2780,6 +2784,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
           return reply({ type: 'packs.exported', rid: msg.rid, reason: p.reason, ...(p.where ? { where: p.where } : {}) });
         }
       }
+      case 'packs.gallery': return reply(await gallery.index(msg.rid));
+      case 'packs.preview': return reply({ type: 'packs.image.result', rid: msg.rid, ...await gallery.preview(msg.pack, msg.theme) });
+      case 'packs.download': return reply(await gallery.download(msg.rid, msg.pack));
       case 'packs.remove': {
         try { await removePack(paths().packs, msg.pack); return reply({ type: 'packs.removed', rid: msg.rid, pack: msg.pack }); } catch (e) {
           const p = packFailure(e);

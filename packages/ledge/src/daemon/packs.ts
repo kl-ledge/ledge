@@ -77,8 +77,8 @@ async function readPack(dir: string, id: string): Promise<PackEntry> {
       total += (await readImage(folder, name)).data.length;
       if (total > PACK_TOTAL_MAX) throw new PackError('pack_too_large');
     }
-    const from = await originOf(folder);
-    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...(from ? { from } : {}) };
+    const origin = await originOf(folder);
+    return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...origin };
   } catch (e) {
     const { reason, where } = e instanceof PackError ? e : new PackError('unreadable');
     return { ok: false, id, reason, ...(where ? { where } : {}) };
@@ -112,12 +112,20 @@ export async function packImage(dir: string, id: string, name: string): Promise<
  *  image, not exported. */
 export const ORIGIN_FILE = '.ledge-pack.json';
 
-async function originOf(folder: string): Promise<'zip' | undefined> {
+/** Where Ledge got a pack: a .zip received, or the gallery at a version. Written in the pack's hidden `ORIGIN_FILE`. */
+export type PackOrigin = { from: 'zip' } | { from: 'gallery'; version: number };
+
+async function originOf(folder: string): Promise<PackOrigin | undefined> {
   try {
-    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown };
-    return raw.from === 'zip' ? 'zip' : undefined;
+    const raw = JSON.parse((await readInside(folder, ORIGIN_FILE, 1_000, 'unreadable', 'unreadable')).toString('utf8')) as { from?: unknown; version?: unknown };
+    if (raw.from === 'zip') return { from: 'zip' };
+    if (raw.from === 'gallery' && Number.isInteger(raw.version) && (raw.version as number) >= 1) return { from: 'gallery', version: raw.version as number };
+    return undefined;
   } catch { return undefined; }
 }
+
+/** The origin of the pack `id` of `dir`, when Ledge installed it. */
+export const packOrigin = (dir: string, id: string): Promise<PackOrigin | undefined> => originOf(join(dir, id));
 
 /** How many refusals are told about one pack. */
 const PROBLEMS_MAX = 20;
@@ -238,9 +246,9 @@ async function move(from: string, to: string): Promise<void> {
 /**
  * Puts the checked pack `<staged>/<id>` into `dir`: under `id`, or when a pack has that id already, in its place (`replace`, the
  * old one kept aside until the new one is in) or beside it under the next free id (`keep`). Without `as`, an id taken is refused.
- * Marks it as received in a .zip. Returns the id it took.
+ * Marks where it came from (a .zip unless told). Returns the id it took.
  */
-export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined): Promise<string> {
+export async function installStaged(staged: string, id: string, dir: string, as: 'replace' | 'keep' | undefined, origin: PackOrigin = { from: 'zip' }): Promise<string> {
   await mkdir(dir, { recursive: true });
   const taken = await lstat(join(dir, id)).then(() => true, () => false);
   if (taken && !as) throw new PackError('bad_folder', id);
@@ -253,7 +261,7 @@ export async function installStaged(staged: string, id: string, dir: string, as:
     throw e;
   }
   if (taken && as === 'replace') await rm(aside, { recursive: true, force: true });
-  await writeFile(join(dir, target, ORIGIN_FILE), `${JSON.stringify({ from: 'zip' })}\n`, { mode: 0o600 });
+  await writeFile(join(dir, target, ORIGIN_FILE), `${JSON.stringify(origin)}\n`, { mode: 0o600 });
   return target;
 }
 
