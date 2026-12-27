@@ -79,12 +79,31 @@ describe('agy 1.6.4: requests Ledge did not see', () => {
 
 describe('agy: a subagent is refused only on the « 2. No, deny » its panel shows', () => {
   type Step = { until?: (p: string) => boolean; whole?: true; text?: string };
-  const plan = agyAdapter.keysFor('deny', pane('self: Command Runner: Bash(date +%Y)'), fx('subagent')) as Step[];
-  const at = plan.findIndex(s => s.text === '2');
-  const reads = plan[at - 1]!;
+  // Each panel with the request it opens on: the 1.6.4 pair is one real request, the 1.5.17 captures are of two (made one).
+  const pairs = [
+    { ask: 'research: Bash(date +%m)', box: old('subagent-approval'), panel: old('subagent-panel').replace('      date +%Y', '      date +%m') },
+    { ask: 'self: File Writer: Create(Write: /tmp/agylot1-essai.txt)', box: fx('subagent-create'), panel: fx('subagent-panel') }
+  ];
+  const reads = (p: typeof pairs[number]) => { const plan = agyAdapter.keysFor('deny', pane(p.ask), p.box) as Step[]; return plan[plan.findIndex(s => s.text === '2') - 1]!; };
   it('reads the whole panel right before the key', () => {
-    expect(reads.whole).toBe(true);
-    for (const p of [old('subagent-panel'), fx('subagent-panel')]) expect(reads.until!(p)).toBe(true);
+    for (const p of pairs) { expect(agyAdapter.detectPrompt(p.box)?.text).toBe(p.ask); expect(reads(p).whole).toBe(true); expect(reads(p).until!(p.panel)).toBe(true); }
+  });
+  it('types nothing on the panel of another request', () => {
+    expect(reads(pairs[0]!).until!(pairs[1]!.panel)).toBe(false);
+    expect(reads(pairs[1]!).until!(pairs[0]!.panel)).toBe(false);
+    for (const p of pairs) for (const change of [
+      (t: string) => t.replace(/^( {2}main › ).*$/m, '$1someone else'),
+      (t: string) => t.replace(/^( {4}> )\w+$/m, '$1Fetch'),
+      (t: string) => t.replace(/^( {6}(?:date|Write).*)$/m, '$1x'),
+      (t: string) => t.replace(/^( {6}(?:date|Write).*)$/m, '$1\n      rm -rf build'),
+      (t: string) => t.replace(/^( {6}(?:date|Write).*)$/m, '$1\n    > Bash\n      ls'),
+      (t: string) => t.replace(/^ {2}main › .*\n/m, '')
+    ]) { expect(change(p.panel)).not.toBe(p.panel); expect(reads(p).until!(change(p.panel))).toBe(false); }
+  });
+  it('a long command wrapped elsewhere in the panel is the same request', () => {
+    const long = { ask: 'self: Command Runner: Bash(echo one two three)', box: fx('subagent').replace(' ┃ date +%Y', ' ┃ echo one two three') };
+    const panel = fx('subagent-panel').replace('self: File Writer', 'self: Command Runner').replace('> Create', '> Bash').replace('      Write: /tmp/agylot1-essai.txt', '      echo one two\n      three');
+    expect(reads({ ...long, panel }).until!(panel)).toBe(true);
   });
   it.each([
     ['another option 2', (p: string) => p.replace('2. No, deny', '2. Yes, and always allow non-workspace access\n        3. No, deny')],
@@ -95,7 +114,7 @@ describe('agy: a subagent is refused only on the « 2. No, deny » its panel sho
     ['a prompt that draws the same section', (p: string) => p.replace('  Tools\n', '  ⚠ Approval Required\n      > 1. Yes, approve\n        2. No, deny\n  Tools\n')],
     ['its section off the screen', (p: string) => p.slice(p.indexOf('1. Yes, approve'))]
   ])('types nothing on a panel with %s', (_n, change) => {
-    for (const p of [old('subagent-panel'), fx('subagent-panel')]) { expect(change(p)).not.toBe(p); expect(reads.until!(change(p))).toBe(false); }
+    for (const p of pairs) { expect(change(p.panel)).not.toBe(p.panel); expect(reads(p).until!(change(p.panel))).toBe(false); }
   });
 });
 

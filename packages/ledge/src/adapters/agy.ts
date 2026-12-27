@@ -404,27 +404,38 @@ function unreadWindow(pane: string): string | null {
 const PANEL_ASKS = /^↑\/↓ navigate · \/ select · enter confirm · esc cancel$/;
 const panelAsks = (lastLines: string) => toLines(lastLines).some(l => PANEL_ASKS.test(l.trim()));
 const APPROVAL = /^ {2}⚠ Approval Required$/;
+/** The panel's first line, naming whose it is; the focused call's tool; a line of what it calls. */
+const PANEL_WHO = /^ {2}main › (.+)$/;
+const PANEL_TOOL = /^ {4}> (\S+)$/;
+const PANEL_LINE = /^ {6}\S/;
 /**
- * Whether the panel's approval offers `2. No, deny`, read on the whole screen: its one « ⚠ Approval Required » section, whose
- * last lines are its choices, numbered from 1. A prompt is drawn at the section's own indent, so two such lines are not told
- * apart, and the lines of a command sit above the choices.
+ * Whether the panel asks for `text`, the request the refusal is for (`research: Bash(date +%m)`), and offers to refuse it with
+ * `2. No, deny`, read on the whole screen. Alt-J opens the panel agy picks, which can be another subagent's, so who asks, the
+ * tool and all of what it calls must be the request's, spaces aside (the panel wraps at another width than the box). Its one
+ * « ⚠ Approval Required » section holds one call, then its choices numbered from 1. A prompt is drawn at the section's own
+ * indent, so two such lines are not told apart; a command's lines sit above the choices.
  */
-function panelDenies(pane: string): boolean {
+const panelDenies = (text: string) => (pane: string): boolean => {
   const lines = toLines(pane);
+  const who = lines.find(l => !isBlank(l))?.match(PANEL_WHO)?.[1];
   const at = lines.findIndex(l => APPROVAL.test(l));
-  if (at < 0 || lastWhere(lines, l => APPROVAL.test(l)) !== at) return false;
+  const tool = lines[at + 1]?.match(PANEL_TOOL)?.[1];
+  if (!who || !tool || at < 0 || lastWhere(lines, l => APPROVAL.test(l)) !== at) return false;
   const end = lines.findIndex((l, i) => i > at && l.startsWith('  ') && RULE.test(l.slice(2)));
   if (end < 0) return false;
   const choices: string[] = [];
-  for (let i = lastNonBlank(lines, end - 1), below = 0; i > at; i--) {
-    const m = lines[i]!.trim().match(OPTION);
+  let first = lastNonBlank(lines, end - 1) + 1;
+  for (let below = 0; below !== 1;) {
+    const m = first - 1 > at + 1 ? lines[first - 1]!.trim().match(OPTION) : null;
     if (!m || (below && Number(m[2]) !== below - 1)) return false;
     below = Number(m[2]);
     choices.unshift(m[3]!);
-    if (below === 1) return choices[1] === 'No, deny';
+    first--;
   }
-  return false;
-}
+  const call = lines.slice(at + 2, first);
+  if (choices[1] !== 'No, deny' || call.some(l => !isBlank(l) && !PANEL_LINE.test(l))) return false;
+  return compact(`${who}: ${tool}(${call.join('\n')})`) === compact(text);
+};
 const panelAnswered = (lastLines: string) => !panelAsks(lastLines);
 
 /** At rest: the input box and `? for shortcuts` end the pane, with no dialog on it. */
@@ -529,9 +540,9 @@ export const agyAdapter: Adapter = {
       // shown there, then Esc closes the panel once it is answered. Neither offers « always » nor a note.
       if (decision === 'always' || note) throw new Refusal(decision === 'always' ? NO_ALWAYS : NO_NOTE, 'not_offered');
       if (decision === 'accept') return [{ keys: ['C-k'] }];
-      // On other choices nothing answers, and the panel stays open: Esc was only seen to close one already answered.
+      // On another request or other choices nothing answers, and the panel stays open: Esc was only seen to close one already answered.
       // The panel draws before it takes keys (seen live: a « 2 » sent as it appeared was lost): a pause after it shows.
-      return [{ keys: ['M-j'] }, { until: panelAsks }, { waitMs: PANEL_READY_MS }, { until: panelDenies, whole: true }, { text: '2' }, { until: panelAnswered }, { keys: ['Escape'] }];
+      return [{ keys: ['M-j'] }, { until: panelAsks }, { waitMs: PANEL_READY_MS }, { until: panelDenies(pending.text), whole: true }, { text: '2' }, { until: panelAnswered }, { keys: ['Escape'] }];
     }
     const d = parseDialog(lines);
     if (!d) {
