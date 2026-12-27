@@ -411,7 +411,8 @@ const PANEL_LINE = /^ {6}\S/;
 /**
  * Whether the panel asks for `text`, the request the refusal is for (`research: Bash(date +%m)`), and offers to refuse it with
  * `2. No, deny`, read on the whole screen. Alt-J opens the panel agy picks, which can be another subagent's, so who asks, the
- * tool and all of what it calls must be the request's, spaces aside (the panel wraps at another width than the box). Its one
+ * tool and all of what it calls must be the request's, to the character. A command the two wrap differently is not told from
+ * another one (`a b` and `ab` differ by a space too), so it is refused in the terminal. Its one
  * « ⚠ Approval Required » section holds one call, then its choices numbered from 1. A prompt is drawn at the section's own
  * indent, so two such lines are not told apart; a command's lines sit above the choices.
  */
@@ -434,7 +435,7 @@ const panelDenies = (text: string) => (pane: string): boolean => {
   }
   const call = lines.slice(at + 2, first);
   if (choices[1] !== 'No, deny' || call.some(l => !isBlank(l) && !PANEL_LINE.test(l))) return false;
-  return compact(`${who}: ${tool}(${call.join('\n')})`) === compact(text);
+  return `${who}: ${tool}(${call.map(l => l.slice(6)).join('\n')})` === text;
 };
 const panelAnswered = (lastLines: string) => !panelAsks(lastLines);
 

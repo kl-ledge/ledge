@@ -100,11 +100,21 @@ describe('agy: a subagent is refused only on the « 2. No, deny » its panel sho
       (t: string) => t.replace(/^ {2}main › .*\n/m, '')
     ]) { expect(change(p.panel)).not.toBe(p.panel); expect(reads(p).until!(change(p.panel))).toBe(false); }
   });
-  it('a long command wrapped elsewhere in the panel is the same request', () => {
-    const long = { ask: 'self: Command Runner: Bash(echo one two three)', box: fx('subagent').replace(' ┃ date +%Y', ' ┃ echo one two three') };
-    const panel = fx('subagent-panel').replace('self: File Writer', 'self: Command Runner').replace('> Create', '> Bash').replace('      Write: /tmp/agylot1-essai.txt', '      echo one two\n      three');
-    expect(reads({ ...long, panel }).until!(panel)).toBe(true);
+  // A command of the 1.6.4 subagent as its box draws it, and the panel drawing `lines` for the same subagent and tool.
+  const same = (command: string, lines: string) => {
+    const box = fx('subagent').replace(' ┃ date +%Y', command.split('\n').map(l => ` ┃ ${l}`).join('\n'));
+    const panel = fx('subagent-panel').replace('self: File Writer', 'self: Command Runner').replace('> Create', '> Bash').replace('      Write: /tmp/agylot1-essai.txt', lines.split('\n').map(l => `      ${l}`).join('\n'));
+    return reads({ ask: agyAdapter.detectPrompt(box)!.text, box, panel }).until!(panel);
+  };
+  it('a command drawn the same on both, over several lines too, is the same request', () => {
+    expect(same('echo a b', 'echo a b')).toBe(true);
+    expect(same('echo one two\nthree', 'echo one two\nthree')).toBe(true);
   });
+  it.each([
+    ['a space less', 'echo a b', 'echo ab'], ['a space more', 'echo "a b"', 'echo "a  b"'],
+    ['a line break for a space, which the terminal\'s wrap cannot be told from', 'echo one two three', 'echo one two\nthree'],
+    ['an indentation the box does not keep', 'if x:\n  run()', 'if x:\n  run()']
+  ])('types nothing when the panel differs by %s', (_n, command, lines) => { expect(same(command, lines)).toBe(false); });
   it.each([
     ['another option 2', (p: string) => p.replace('2. No, deny', '2. Yes, and always allow non-workspace access\n        3. No, deny')],
     ['a lasting refusal', (p: string) => p.replace('2. No, deny', '2. No, deny and never ask again')],
