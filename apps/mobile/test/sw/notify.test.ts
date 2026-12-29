@@ -16,7 +16,27 @@ describe('the notifications\' words (Q29)', () => {
     expect(notifyText({ kind: 'finished', title: 'Pim a terminé', body: 'Fait.' }, 'en')).toEqual({ title: 'Pim a terminé', body: 'Fait.' });
   });
 
+  it('words itself a request only the terminal answers, whatever the PC wrote (docs/mockups/ledge-agy-waiting.html)', () => {
+    const p = { kind: 'request', name: 'Nova', title: 'Ledge', body: 'Nova · Approve X' } as const;
+    expect(notifyText({ ...p, terminal: 'permission' }, 'fr')).toEqual({ title: 'Ledge', body: 'Nova · attend ton accord dans le terminal' });
+    expect(notifyText({ ...p, kind: 'question', terminal: 'question' }, 'en')).toEqual({ title: 'Ledge', body: 'Nova · asks you a question in the terminal' });
+    // A kind of ask this phone does not know: the PC's body.
+    expect(notifyText({ ...p, terminal: 'other' as never }, 'fr').body).toBe('Nova · Approve X');
+  });
+
   it('reads only fr and en as languages', () => {
     expect([notifyLang('en'), notifyLang('fr'), notifyLang('de'), notifyLang(undefined), notifyLang(null)]).toEqual(['en', 'fr', 'fr', 'fr', 'fr']);
+  });
+});
+
+describe('a request only the terminal answers, once it ended', () => {
+  const ended = { kind: 'resolved', name: 'Nova', title: 'Nova · n’attend plus', body: '', terminal: 'permission' } as const;
+  it('no longer waits: neither handled, nor still asking', () => {
+    expect(notifyText(ended, 'fr')).toEqual({ title: 'Nova · n’attend plus', body: '' });
+    expect(notifyText({ ...ended, terminal: 'question' }, 'en')).toEqual({ title: 'Nova · no longer waiting', body: '' });
+  });
+  it('any other keeps its words, which are what a phone that does not know `terminal` shows', () => {
+    const { terminal: _t, ...older } = ended;
+    expect(notifyText(older, 'fr')).toEqual({ title: 'Nova · traitée', body: '' });
   });
 });

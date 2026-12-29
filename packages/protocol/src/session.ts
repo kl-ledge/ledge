@@ -46,6 +46,22 @@ export const McpAskSchema = z.object({
 });
 export type McpAsk = z.infer<typeof McpAskSchema>;
 
+/** A request the daemon did not read whole: the terminal answers it (docs/mockups/ledge-agy-waiting.html). A value a later
+ *  version adds reads as the one that answers nothing. */
+export const TerminalAskSchema = z.object({
+  /** `unread`: the agent says it waits, but its window was not read: nothing is answered from Ledge. `cut`: the agent hides lines of
+   *  the command: it is only refused from Ledge. */
+  why: z.enum(['unread', 'cut']).catch('unread'),
+  /** What the agent asks for. An unread request is a `question` without choices in `kind` whatever this says, so that a front
+   *  older than this field offers no approval (askedKind). */
+  asks: z.enum(['permission', 'question']).catch('permission'),
+  /** Unread only: this alert's own id, which `session.alert.hide` gives back. */
+  alert: z.string().min(1).max(64).optional(),
+  /** Cut only: how many lines the agent hides in all; `text` keeps its marks where they are (cutParts). */
+  hidden: z.number().int().positive().optional()
+});
+export type TerminalAsk = z.infer<typeof TerminalAskSchema>;
+
 export const PendingSchema = z.object({
   kind: z.enum(['question', 'permission', 'plan', 'diff']),
   text: z.string(),
@@ -65,6 +81,12 @@ export const PendingSchema = z.object({
   questions: z.array(AskQuestionSchema).optional(), requestId: z.string().optional(),
   /** An MCP server's form or link: the terminal answers it, Ledge only shows it (`text` is the server's message). */
   mcp: McpAskSchema.optional(),
+  /** Only the terminal answers it, whole or in part (ledgeAnswers). An unread one's `text` is what the agent announced, '' when it
+   *  said nothing: the program in the pane wrote it, so it is shown as plain text. Absent: a request read whole, or an older daemon. */
+  terminal: TerminalAskSchema.optional(),
+  /** This request was first shown unread, under this alert (`terminal.alert`), and is read since: the same wait goes on (readAtLast).
+   *  The daemon sets it only when it knows so; without it, a front takes the request for a new one and alerts. */
+  announced: z.string().min(1).max(64).optional(),
   /** Set when the request comes from a helper (subagent): it is routed through its parent. */
   helperId: z.string().optional(),
   /** For a helper-routed request: the state the parent returns to once it is answered (main thread may stop meanwhile). */
@@ -78,6 +100,51 @@ export const PendingSchema = z.object({
   autoMode: z.literal(true).optional()
 });
 export type Pending = z.infer<typeof PendingSchema>;
+
+/** What Ledge may send for a request: everything its kind offers, a refusal only, or nothing. */
+export const ledgeAnswers = (p: Pick<Pending, 'terminal'>): 'all' | 'deny' | 'none' => (!p.terminal ? 'all' : p.terminal.why === 'cut' ? 'deny' : 'none');
+/** What the agent asks for, to name and draw a request: an unread permission travels as a `question` (TerminalAskSchema). */
+export const askedKind = (p: Pick<Pending, 'kind' | 'terminal'>): Pending['kind'] => p.terminal?.asks ?? p.kind;
+
+/** The line agy draws in place of the lines of a long command it hides. */
+export const HIDDEN_LINES = /^⋯ \((\d+) lines? hidden\)$/;
+/** A cut command in its order: the text shown, and how many lines the agent hides between. */
+export function cutParts(text: string): (string | { hidden: number })[] {
+  const parts: (string | { hidden: number })[] = [];
+  let shown: string[] = [];
+  const flush = () => { if (shown.length) parts.push(shown.join('\n')); shown = []; };
+  for (const line of text.split('\n')) {
+    const n = line.trim().match(HIDDEN_LINES)?.[1];
+    if (n === undefined) shown.push(line);
+    else { flush(); parts.push({ hidden: Number(n) }); }
+  }
+  flush();
+  return parts;
+}
+
+/** How many lines of a cut command the agent hides: its own count, else what its marks add up to; 0 when neither says. */
+export const hiddenLines = (p: Pick<Pending, 'text' | 'terminal'>): number =>
+  p.terminal?.hidden ?? cutParts(p.text).reduce((n, x) => n + (typeof x === 'string' ? 0 : x.hidden), 0);
+
+/** Whether `text` is the cut command with its hidden lines back: every line shown at its place, and as many lines as the agent counted. */
+function wholeOf(cut: string, text: string): boolean {
+  const lines = text.split('\n');
+  let at = 0, shown = 0;
+  for (const part of cutParts(cut)) {
+    if (typeof part !== 'string') { at += part.hidden; continue; }
+    for (const line of part.split('\n')) { if (lines[at++] !== line) return false; if (line.trim()) shown++; }
+  }
+  return shown > 0 && at === lines.length;
+}
+
+/** Ledge ended up reading a request it had only announced, or got the whole of a command that was cut: the usual card takes the place of
+ *  the first one, for the same wait, so nothing alerts twice (docs/mockups/ledge-agy-waiting.html). A request that cannot be told to be
+ *  the same is a new one: an alert too many is better than one missed. */
+export function readAtLast(was: Pending | undefined, now: Pending | undefined): boolean {
+  if (!was?.terminal || !now || was.helperId !== now.helperId) return false;
+  if (was.terminal.why === 'unread') return now.terminal?.why !== 'unread' && was.terminal.alert !== undefined && now.announced === was.terminal.alert;
+  return !now.terminal && now.kind === was.kind && wholeOf(was.text, now.text);
+}
 
 /** The agent's last message of a finished turn, as the tool reported it (markdown), until the next prompt is sent. */
 export const ReplySchema = z.object({

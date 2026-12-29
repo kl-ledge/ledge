@@ -1107,6 +1107,34 @@ describe('phone gateway: OMP requests answered with their own questions', () => 
     expect(final(g)).toEqual([{ type: 'operation.result', op: m.op, status: 'rejected', reason: 'unknown_session' }]);
   });
 
+  it('a request only the terminal answers takes no answer from a phone; a cut command, a refusal', async () => {
+    const g = setup();
+    const ask = (terminal: Pending['terminal'], kind: Pending['kind']): Pending => ({ kind, text: 'date', source: 'pane', terminal });
+    const send = async (p: Pending, m: object) => {
+      g.sessions.set('c', mk('c', { tool: 'agy', state: 'waiting_permission', pending: p }));
+      const op = randomUUID(); g.send('dev1', { op, id: 'c', expect: { kind: p.kind, text: p.text, key: pendingKey(p) }, ...m } as never); await flush();
+      return final(g).find(r => r.op === op);
+    };
+    const unread = ask({ why: 'unread', asks: 'permission', alert: 'a1' }, 'question'), cut = ask({ why: 'cut', asks: 'permission', hidden: 3 }, 'permission');
+    for (const [p, m] of [[unread, { type: 'session.reply', text: '1' }], [unread, { type: 'session.decide', decision: 'accept' }], [unread, { type: 'session.decide', decision: 'deny' }], [cut, { type: 'session.decide', decision: 'accept' }], [cut, { type: 'session.reply', text: '1' }]] as const) {
+      expect(await send(p, m), JSON.stringify(m)).toMatchObject({ status: 'rejected', reason: 'not_offered' });
+    }
+    expect(g.dispatched).toEqual([]);
+    await send(cut, { type: 'session.decide', decision: 'deny' });
+    expect(g.dispatched).toHaveLength(1);
+  });
+
+  it('« Masquer cette alerte » reaches the daemon for the alert shown, and no other', async () => {
+    const g = setup();
+    g.sessions.set('c', mk('c', { tool: 'agy', state: 'waiting_permission', pending: { kind: 'question', text: 'Approve subagent action', source: 'pane', terminal: { why: 'unread', asks: 'permission', alert: 'a2' } } }));
+    const old = { type: 'session.alert.hide', op: randomUUID(), id: 'c', alert: 'a1' }, now = { ...old, op: randomUUID(), alert: 'a2' };
+    g.send('dev1', old); await flush();
+    expect(final(g)).toEqual([{ type: 'operation.result', op: old.op, status: 'rejected', reason: 'stale' }]);
+    expect(g.dispatched).toEqual([]);
+    g.send('dev1', now); await flush();
+    expect(JSON.stringify(g.dispatched)).toContain(JSON.stringify({ type: 'session.alert.hide', id: 'c', alert: 'a2' }));
+  });
+
   it('an accept on an OMP session is not offered, never confirm_required, and spends no challenge', async () => {
     const g = omp();
     g.send('dev1', { type: 'confirm.prepare', purpose: 'register' });

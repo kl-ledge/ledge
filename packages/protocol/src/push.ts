@@ -55,6 +55,10 @@ export const PushPayloadSchema = z.object({
    * older phone ignores it and shows `title`.
    */
   name: z.string().max(100).optional(),
+  /** The request is answered in the session's terminal, and what the agent asks: the phone writes the body itself, in its language.
+   *  With `resolved`: it was never read whole and is over, so the phone says it no longer waits, not that it was handled.
+   *  Optional: an older phone shows `body` (`resolved`: its usual title). */
+  terminal: z.enum(['permission', 'question']).optional().catch(undefined),
   body: z.string().max(120),
   url: z.string().regex(/^\/#\/[A-Za-z0-9/%._~-]*$/).max(300),
   badge: z.number().int().min(0).max(999),

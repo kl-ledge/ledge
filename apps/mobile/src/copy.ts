@@ -274,6 +274,19 @@ const fr = {
       form: (n: string, server: string) => `${n} attend ta réponse à ${server}`, url: (n: string, server: string) => `${n} : ${server} te demande d’ouvrir une page`,
       inTerminal: 'Ce formulaire se remplit dans le terminal.', openTerminal: 'Ouvrir le terminal', openPage: 'Ouvrir la page'
     },
+    // Une demande d'agy que le PC n'a pas lue en entier (docs/mockups/ledge-agy-waiting.html, validée le 2026-12-27) : le terminal y répond.
+    terminal: {
+      says: 'agy annonce', open: 'Ouvrir le terminal', hidden: (n: number) => `⋯ ${n} ${n === 1 ? 'ligne cachée' : 'lignes cachées'}`,
+      permissionTitle: (n: string) => `${n} attend ton accord`, questionTitle: (n: string) => `${n} te pose une question`,
+      permission: 'Ledge n’a pas pu lire toute la demande. Réponds dans le terminal.',
+      question: 'Ledge n’a pas pu lire les réponses proposées. Réponds dans le terminal.',
+      unsaid: 'Ledge n’a pas pu lire la question. Réponds dans le terminal.',
+      cut: (n: number) => `agy cache ${n} ${n === 1 ? 'ligne' : 'lignes'} de cette commande. Lis-la en entier dans le terminal avant de l’autoriser.`,
+      canType: 'Dans le terminal, touche « Prendre la main » pour répondre d’ici.',
+      canRead: 'D’ici, le terminal est en lecture seule. Réponds sur le PC, ou active « Taper dans les terminaux depuis un appareil lié » sur le PC, dans Accès mobile.',
+      noTerminal: 'Ce PC ne montre pas ses terminaux ici. Réponds sur le PC.',
+      hide: 'Masquer cette alerte'
+    },
     branch: 'Branche', asked: 'Demandé',
     ago: (age: string) => `Il y a ${age}`,
     context: 'Contexte de la demande',
@@ -582,6 +595,8 @@ const fr = {
     header: 'Demande', title: 'Déjà traitée sur le PC', body: 'Cette demande a été résolue ailleurs. Aucune nouvelle décision n’a été envoyée.', back: 'Retour aux sessions',
     /** Who answered, when the thread says it (docs/mockups/mobile-multi-device.html, part 1). */
     titleOn: (where: string) => `Déjà traitée sur ${where}`, titleElsewhere: 'Déjà traitée ailleurs',
+    /** An unread request open when it ends (docs/mockups/ledge-agy-waiting.html). */
+    ended: 'Cette demande n’attend plus.', endedBody: 'Aucune nouvelle décision n’a été envoyée.',
     decided: (what: 'accept' | 'deny' | 'always', time: string) => `${what === 'deny' ? 'Refusée' : 'Acceptée'} à ${time}. Aucune nouvelle décision n’a été envoyée.`,
     answered: (time: string) => `Répondue à ${time}. Aucune nouvelle réponse n’a été envoyée.`,
     staleTitle: 'Cette demande ne figure plus dans le dernier état connu.', staleBody: 'Reconnecte-toi pour vérifier si elle attend toujours une décision.'
