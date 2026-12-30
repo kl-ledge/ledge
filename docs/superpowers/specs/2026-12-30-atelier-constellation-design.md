@@ -1,6 +1,6 @@
 # L'Atelier en constellation
 
-Date : 30 décembre 2026. Statut : direction validée par le propriétaire sur une maquette branchée sur ses vraies sessions ; ce document reste à approuver.
+Date : 30 décembre 2026. Statut : approuvé par le propriétaire le 30 décembre 2026.
 
 Code lu sur `kl/main` à 43ac07922. « Décidé » = dit ou validé par le propriétaire. « Choix de l'auteur » = proposition à corriger au besoin.
 
