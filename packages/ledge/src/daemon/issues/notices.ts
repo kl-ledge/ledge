@@ -28,12 +28,19 @@ export const stopped = (origin: string, seat: string, numbers: number[], why: St
   cleared: again(seat)
 });
 
-/** Issues held too long for a cause that usually passes by itself. */
+/** Issues held too long by a seat whose state usually settles by itself. */
 export const stuck = (origin: string, seat: string, numbers: number[], why: string): Problem => ({
-  key: 'seat',
+  key: 'seat:held',
   text: `${waiting(origin, numbers)} depuis plus de 30 minutes : ${oneLine(why)}.\n` +
     `Ledge réessaie à chaque passage. Pour voir l’état du rig : rig ps --nodes --rig ${rigOf(seat)}`,
   cleared: again(seat)
+});
+
+/** One issue held too long for a cause of its own, whatever the seat does. `todo` says what the owner can look at. */
+export const stuckIssue = (origin: string, n: number, why: string, todo: string): Problem => ({
+  key: `held:${n}`,
+  text: `${waiting(origin, [n])} depuis plus de 30 minutes : ${oneLine(why)}.\nLedge réessaie à chaque passage. ${todo}`,
+  cleared: `L’issue #${n} de ${origin} n’attend plus.`
 });
 
 const held = (origin: string, numbers: number[]): string => (numbers.length ? `\n${waiting(origin, numbers)}.` : '');
@@ -65,13 +72,14 @@ export const unread = (origin: string, kind: 'missing' | 'unauthenticated' | 'er
   cleared: `Les issues de ${origin} sont de nouveau lues.`
 });
 
-/** `oldest`: the oldest issue the read reached. */
+/** `oldest`: the oldest issue the read reached. Its end is no news: Ledge then leaves the older ones to the owner. */
 export const tooMany = (origin: string, oldest: number | undefined): Problem => ({
-  key: 'pages',
+  // A later read cut short elsewhere leaves out other issues: it is another problem.
+  key: `pages:${oldest ?? 0}`,
   text: `Trop d’issues et de PR sur ${origin} pour tout lire en un passage : ` +
     `${oldest === undefined ? 'aucune issue n’a été atteinte' : `celles d’avant #${oldest} ne sont pas lues`}.\n` +
-    `Celles qui ont été lues sont traitées. Regarde les plus anciennes sur GitHub, et donne-les avec : ledge issues give ${origin} <numéro>`,
-  cleared: `Les issues de ${origin} sont de nouveau toutes lues.`
+    `Celles qui ont été lues sont traitées. Ledge ne reviendra pas sur les plus anciennes : regarde-les sur GitHub, et donne-les avec : ` +
+    `ledge issues give ${origin} <numéro>`
 });
 
 export const stale = (origin: string, seat: string, n: number, hours: number): Problem => ({
@@ -88,3 +96,7 @@ export const skipped = (origin: string, n: number, author: string): string =>
 export const unreadableState = (path: string, error: string): string =>
   `La surveillance des issues est arrêtée : son fichier ${path} est illisible (${error}).\n` +
   'Aucune issue n’est lue ni donnée. Répare ce fichier ou remets une copie, puis redémarre le daemon de Ledge.';
+
+export const unwritten = (path: string, error: string): string =>
+  `Ledge ne peut pas écrire ${path} (${oneLine(error)}) : aucune issue n’est donnée ni demandée, pour ne rien donner deux fois.\n` +
+  'Libère de la place sur le disque ou rends ce fichier accessible en écriture.';

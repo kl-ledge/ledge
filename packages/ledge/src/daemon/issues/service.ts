@@ -6,7 +6,7 @@ import { rowId } from '../seatForward.js';
 import { gateOf, HELD_MS } from './gate.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
 import { loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from './health.js';
-import { rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
+import { rigOf, skipped, stale, stuck, stuckIssue, tooMany, unread, unreadableState } from './notices.js';
 import { createOutbox } from './outbox.js';
 import { issueRid, type IssueRig } from './rig.js';
 import { instructions, type issuesJournal, type KeptState, type KeptWatch, type Loaded } from './state.js';
@@ -44,8 +44,8 @@ export interface IssueServiceDeps {
 /** What is known of a watch since the daemon started. */
 interface Run extends Reading {
   held: number[]; files: IssueWatchView['instructions'];
-  /** Since when issues wait for a cause that usually passes. */ heldSince?: number;
-  /** Tried last, so an issue OpenRig refuses does not hold back the others. */ refused: Map<number, string>;
+  /** Since when the seat's state, which usually settles by itself, holds issues. */ heldSince?: number;
+  /** The issues held for a cause of their own: refused by OpenRig, or no longer read. */ waits: Map<number, { why: string; todo: string; since: number }>;
 }
 
 /** Claude's sign-in, read at most once in a pass whatever the number of watches. */
@@ -54,7 +54,7 @@ type Login = () => Promise<Problem[] | null>;
 export function createIssueService(deps: IssueServiceDeps): IssueService {
   const { rig, loaded } = deps, now = deps.now ?? Date.now;
   const state: KeptState = loaded.ok ? loaded.state : { v: 1, watches: {} };
-  const outbox = createOutbox(deps.journal, state);
+  const outbox = createOutbox(deps.journal, state, now);
   const work = createWork({ forge: deps.forge, rig, outbox, dir: deps.dir, checkoutOf: deps.checkoutOf, now });
   const intake = createIntake({ forge: deps.forge, signedIn: deps.signedIn, outbox, now });
   const runs = new Map<string, Run>(), passes = new Map<string, Promise<void>>();
@@ -66,7 +66,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const iso = (): string => new Date(now()).toISOString();
   const runOf = (origin: string): Run => {
     let run = runs.get(origin);
-    if (!run) runs.set(origin, run = { held: [], files: [], refused: new Map() });
+    if (!run) runs.set(origin, run = { held: [], files: [], waits: new Map() });
     return run;
   };
   /** Asked again before each thing done: a watch can be paused or removed in the middle of a pass. */
@@ -78,7 +78,11 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     const t = now();
     if (lastPass !== undefined && (t < lastPass || t - lastPass > GAP_MS)) {
       wokeAt = t;
-      for (const run of runs.values()) { delete run.failure; delete run.heldSince; }
+      for (const run of runs.values()) {
+        delete run.failure;
+        delete run.heldSince;
+        for (const wait of run.waits.values()) wait.since = t;
+      }
     }
     lastPass = t;
   }
@@ -101,25 +105,58 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const numbersOf = (kept: KeptWatch, test: (e: KeptWatch['issues'][string]) => boolean): number[] =>
     Object.entries(kept.issues).filter(([, e]) => test(e)).map(([n]) => Number(n));
 
-  /** Puts the new feature requests to the owner; the reason when OpenRig took one badly. */
-  async function askOwner(kept: KeptWatch, fresh: Fresh): Promise<string | undefined> {
+  function wait(run: Run, n: number, why: string, todo: string): void {
+    run.waits.set(n, { why, todo, since: run.waits.get(n)?.since ?? now() });
+  }
+  const refusedBy = (run: Run, kept: KeptWatch, n: number, reason: string): void => {
+    log(`issues: ${kept.watch.origin} #${n} refused: ${reason}`);
+    wait(run, n, reason, `Pour voir l’état du rig : rig ps --nodes --rig ${rigOf(kept.watch.seat)}`);
+  };
+  /** An issue GitHub gave before and gives no more, such as one moved to another repository. */
+  const unreadIssue = (run: Run, kept: KeptWatch, n: number, error: string): void =>
+    wait(run, n, `GitHub ne la donne plus (${error})`, `Regarde-la sur GitHub : ${issueUrl(kept.watch.origin, n)}`);
+
+  /** An issue closed before it was given, then opened again, is new. A feature is proposed again, under the same ask: one that
+   *  can no longer be answered is left for the owner to give by hand. */
+  async function reopen(kept: KeptWatch, fresh: Fresh): Promise<void> {
+    for (const n of numbersOf(kept, e => e.status === 'closed')) {
+      const issue = fresh.issues.get(n), { answer: _, ...e } = kept.issues[n]!;
+      if (!issue || issue.closed) continue;
+      if (e.ask) {
+        const row = await rig.row(e.ask);
+        if (!row) continue;
+        kept.issues[n] = { ...e, status: 'proposed', at: iso(), ...(row.answer || closedRow(row) ? { answer: 'later' } : {}) };
+      } else if (e.feature) kept.issues[n] = { ...e, status: 'proposed', at: iso(), asking: true };
+      else delete kept.issues[n];
+      outbox.save();
+    }
+  }
+
+  /** Puts the new feature requests to the owner. */
+  async function askOwner(kept: KeptWatch, run: Run, fresh: Fresh, nodes: unknown): Promise<void> {
     for (const n of numbersOf(kept, e => e.asking === true)) {
-      const issue = await intake.current(kept.watch.origin, fresh, n);
-      if (!issue) continue;
-      if (issue.closed) {
-        kept.issues[n] = entryOf(issue, 'closed', now());
+      const read = await intake.current(kept.watch.origin, fresh, n);
+      if (!read.ok) {
+        unreadIssue(run, kept, n, read.error);
+        continue;
+      }
+      if (read.value.closed) {
+        const { asking: _, ...e } = kept.issues[n]!;
+        kept.issues[n] = { ...e, status: 'closed', at: iso() };
         outbox.save();
         continue;
       }
-      const asked = await work.ask(kept, issue, () => isOn(kept));
-      if (!asked) return undefined;
-      if (!asked.ok) return asked.reason;
+      const asked = await work.ask(kept, read.value, () => isOn(kept));
+      if (!asked) return;
+      if (asked.ok) continue;
+      // OpenRig does not answer at all: that holds every issue, and is told as such.
+      if (!Array.isArray(nodes)) return;
+      refusedBy(run, kept, n, asked.reason);
     }
-    return undefined;
   }
 
   /** The issues that can be given now, oldest first: the new ones, those whose giving was cut short, the features picked. */
-  async function readyOf(kept: KeptWatch, fresh: Fresh, toGive: number[], nodes: unknown): Promise<number[]> {
+  async function readyOf(kept: KeptWatch, run: Run, fresh: Fresh, toGive: number[], nodes: unknown): Promise<number[]> {
     const ready = [...toGive];
     for (const n of numbersOf(kept, e => e.status === 'giving')) {
       if (!fresh.issues.get(n)?.closed) ready.push(n);
@@ -132,32 +169,32 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       }
     }
     for (const n of numbersOf(kept, e => e.status === 'proposed' && e.answer === 'do')) {
-      const issue = await intake.current(kept.watch.origin, fresh, n);
-      if (issue?.closed) {
+      const read = await intake.current(kept.watch.origin, fresh, n);
+      if (!read.ok) {
+        unreadIssue(run, kept, n, read.error);
+        continue;
+      }
+      run.waits.delete(n);
+      if (read.value.closed) {
         kept.issues[n] = { ...kept.issues[n]!, status: 'closed', at: iso() };
         outbox.save();
-      } else if (issue) ready.push(n);
+      } else ready.push(n);
     }
     return ready.sort((a, b) => a - b);
   }
 
-  /** Gives what the watch allows in one pass, up to the first failure; why one still waits, if any. */
-  async function giveReady(kept: KeptWatch, run: Run, fresh: Fresh, ready: number[]): Promise<string | undefined> {
+  /** Gives what the watch allows in one pass, an issue refused before last, so it does not hold back the others. False when it
+   *  stopped before that: at the first refusal, or because nothing could be sent. */
+  async function giveReady(kept: KeptWatch, run: Run, fresh: Fresh, ready: number[]): Promise<boolean> {
     const { seat, perPass } = kept.watch;
-    const order = [...ready.filter(n => !run.refused.has(n)), ...ready.filter(n => run.refused.has(n))];
+    const order = [...ready.filter(n => !run.waits.has(n)), ...ready.filter(n => run.waits.has(n))];
     for (const n of order.slice(0, perPass)) {
       // The seat was checked for this pass: another one, set meanwhile, waits for the next.
       const given = await work.give(kept, n, fresh.issues.get(n), kept.issues[n]?.answer === 'do', () => isOn(kept) && kept.watch.seat === seat);
-      if (!given) return undefined;
-      if (!given.ok) {
-        run.refused.set(n, given.reason);
-        log(`issues: ${kept.watch.origin} #${n} not given: ${given.reason}`);
-        return given.reason;
-      }
-      run.refused.delete(n);
+      if (given && !given.ok) refusedBy(run, kept, n, given.reason);
+      if (!given?.ok) return false;
     }
-    // One refused before and not tried this time still waits for the same reason.
-    return order.flatMap(n => run.refused.get(n) ?? [])[0];
+    return true;
   }
 
   /** One piece of news for each issue left out for its author. */
@@ -209,32 +246,37 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     }
 
     const nodes = await rig.nodes(rigOf(seat));
-    const signIn = runtimeOf(nodes, seat) === 'claude-code' ? await login() : null;
-    const out = signedOut(signIn, now()), running = seatOf(nodes, seat).state === 'running';
-    if (running && kept.wake) {
+    const onClaude = runtimeOf(nodes, seat) === 'claude-code', signIn = onClaude ? await login() : null;
+    // An unreadable answer says nothing new: what was last known holds.
+    const out = onClaude && signedOut(signIn ? signIn.map(p => p.key) : Object.keys(openOf(state.told ?? {})), now());
+    const able = seatOf(nodes, seat).state === 'running' && !out;
+    if (seatOf(nodes, seat).state === 'running' && kept.wake) {
       delete kept.wake;
       outbox.save();
     }
-    let why: string | undefined, problem: Problem | undefined;
+    let problem: Problem | undefined;
     if (kept.baseline !== undefined) await readAnswers(kept, nodes);
     if (fresh && isOn(kept)) {
+      await reopen(kept, fresh);
       const toGive = intake.classify(kept, fresh);
-      const notAsked = await askOwner(kept, fresh);
-      const ready = await readyOf(kept, fresh, toGive, nodes);
-      const gate = await gateOf(kept, { nodes, ready, signedOut: out, may: () => isOn(kept) }, { rig, outbox, now });
-      if (gate.open) why = await giveReady(kept, run, fresh, ready);
-      else ({ why, problem } = gate);
-      // What was given meanwhile no longer waits.
-      const left = ready.filter(n => kept.issues[n]?.status !== 'given');
-      run.held = gate.open && !why ? [] : left;
+      await askOwner(kept, run, fresh, nodes);
+      const ready = await readyOf(kept, run, fresh, toGive, nodes);
+      const gate = await gateOf(kept, { nodes, ready, signedOut: out, may: () => isOn(kept), wokeAt }, { rig, outbox, now });
+      const allGiven = gate.open && await giveReady(kept, run, fresh, ready);
       intake.raiseFloor(kept, fresh);
 
-      why ??= notAsked;
-      const waiting = [...(gate.open && !run.held.length ? [] : left), ...numbersOf(kept, e => e.asking === true)].sort((a, b) => a - b);
-      if (!waiting.length || (gate.open && !why)) delete run.heldSince;
-      else if (why) {
+      // What was given or settled meanwhile no longer waits.
+      for (const n of run.waits.keys()) if (settled(kept.issues[n])) run.waits.delete(n);
+      const left = allGiven ? [] : ready.filter(n => kept.issues[n]?.status !== 'given');
+      const asking = numbersOf(kept, e => e.asking === true);
+      run.held = sorted([...left, ...run.waits.keys(), ...asking]);
+      if (!gate.open) problem = gate.problem;
+      // An OpenRig that does not answer holds the asks too.
+      const bySeat = gate.open ? [] : sorted([...left, ...(Array.isArray(nodes) ? [] : asking)]);
+      if (!bySeat.length) delete run.heldSince;
+      else if (!gate.open && gate.why) {
         run.heldSince ??= now();
-        if (!problem && now() - run.heldSince >= HELD_MS) problem = stuck(origin, seat, waiting, why);
+        if (now() - run.heldSince >= HELD_MS) problem = stuck(origin, seat, bySeat, gate.why);
       }
     }
 
@@ -249,15 +291,22 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       current: [
         ...(failure && now() - failure.since >= HELD_MS ? [unread(origin, failure.kind, failure.error)] : []),
         ...(fresh?.truncated ? [tooMany(origin, fresh.oldest)] : []),
-        ...(problem ? [problem] : []), ...rows.problems
+        ...(problem ? [problem] : []),
+        ...[...run.waits].filter(([, w]) => now() - w.since >= HELD_MS).map(([n, w]) => stuckIssue(origin, n, w.why, w.todo)), ...rows.problems
       ],
       read: key => {
-        if (key === 'gh' || key === 'pages') return fresh !== null;
-        if (key.startsWith('seat')) return fresh !== null && !why && !out && running;
+        if (key === 'gh' || key.startsWith('pages')) return fresh !== null;
+        if (key.startsWith('seat')) return able;
+        if (key.startsWith('held:')) return settled(kept.issues[key.slice(5)]);
         return rows.read.has(key);
       },
-      url: key => (key.startsWith('stale:') ? issueUrl(origin, Number(key.slice(6))) : issuesUrl(origin))
+      url: key => (/^(?:stale|held):/.test(key) ? issueUrl(origin, Number(key.split(':')[1])) : issuesUrl(origin))
     }, { rig, outbox, now });
+    const pages = Object.keys(kept.told).find(key => key.startsWith('pages'));
+    if (fresh?.truncated && pages && !kept.told[pages]!.untold) {
+      delete kept.told[pages];
+      intake.leaveOlder(kept, fresh);
+    }
   }
 
   /** What stops the whole machine, told once whatever the number of watches. `login` is null when it was not read. */
@@ -294,6 +343,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       await watchPass(kept, login).catch(e => log(`issues: pass of ${kept.watch.origin} failed: ${redact((e as Error).message)}`));
     }
     await machinePass(signIn ? await signIn : null);
+    await outbox.written();
     lastPass = now();
   }
 
@@ -325,11 +375,12 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     views() {
       const shown = (told: KeptWatch['told']): IssueWatchView['problems'] =>
         Object.entries(openOf(told)).map(([key, t]) => ({ key, text: t.text ?? key, since: t.at }));
+      const unsaved = outbox.problem();
       return Object.values(state.watches).filter(kept => !kept.removed).map(kept => {
         const run = runOf(kept.watch.origin);
         return {
           watch: kept.watch, ...(kept.baseline === undefined ? {} : { baseline: kept.baseline }), ...(run.lastReadAt ? { lastReadAt: run.lastReadAt } : {}),
-          held: run.held, instructions: run.files, problems: [...shown(kept.told), ...shown(state.told ?? {})],
+          held: run.held, instructions: run.files, problems: [...shown(kept.told), ...shown(state.told ?? {}), ...(unsaved ? [unsaved] : [])],
           issues: Object.fromEntries(Object.entries(kept.issues).map(([n, { brief: _, asking: __, untold: ___, ...e }]) => [n, e]))
         };
       });
@@ -340,6 +391,12 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
 const closedRow = (row: { state: string; pickup?: string }): boolean =>
   row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
 
-/** Whether Claude cannot work: signed out, or its sign-in is over. */
-const signedOut = (signIn: Problem[] | null, now: number): boolean =>
-  (signIn ?? []).some(p => p.key === 'login' || (p.key.startsWith(EXPIRY) && Date.parse(p.key.slice(EXPIRY.length)) <= now));
+const sorted = (numbers: number[]): number[] => [...new Set(numbers)].sort((a, b) => a - b);
+
+/** Whether an issue waits for nothing Ledge has to do. */
+const settled = (e: KeptWatch['issues'][string] | undefined): boolean =>
+  e !== undefined && e.status !== 'giving' && !e.asking && !(e.status === 'proposed' && e.answer === 'do');
+
+/** Whether Claude cannot work, from the keys of its problems: signed out, or its sign-in is over. */
+const signedOut = (keys: string[], now: number): boolean =>
+  keys.some(key => key === 'login' || (key.startsWith(EXPIRY) && Date.parse(key.slice(EXPIRY.length)) <= now));

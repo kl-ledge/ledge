@@ -48,7 +48,7 @@ function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> = {}) {
     /** Every row OpenRig holds; an id names one row. */ rows: new Map<string, Row>(),
     gives: [] as Array<{ n: number; origin: string; seat: string; title: string; text: string }>, asks: [] as number[],
     news: [] as Array<{ text: string; url: string; key: string }>, wakes: [] as Array<{ id: string; summary: string; body: string }>,
-    rowReads: [] as string[], newsOk: true, wakeOk: true, askOk: true,
+    rowReads: [] as string[], newsOk: true, wakeOk: true, askOk: true, askRefused: undefined as number | undefined,
     onGive: undefined as ((n: number) => Given | void) | undefined, onNodes: undefined as (() => void) | undefined,
     flushFails: false, /** The state is written, then the daemon stops. */ flushBreaks: false, state: undefined as unknown as KeptState, service: undefined as unknown as IssueService
   };
@@ -89,7 +89,7 @@ function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> = {}) {
     },
     async ask(_origin, n) {
       w.asks.push(n);
-      if (!w.askOk) return { ok: false, reason: 'OpenRig n’est pas joignable' };
+      if (!w.askOk || w.askRefused === n) return { ok: false, reason: 'OpenRig n’est pas joignable' };
       create(askIdOf(n), { state: 'pending' });
       return { ok: true, qitem: askIdOf(n) };
     },
@@ -197,6 +197,17 @@ describe('reading', () => {
     expect(t.given()).toEqual([]);
   });
 
+  it.each([['inside its grace', 14], ['past its grace', 60]])('gives an issue closed, then opened again %s', async (_, minutes) => {
+    const t = world();
+    const i = t.issue(11, 1);
+    i.closed = true;
+    await t.pass();
+    await t.after(minutes - 2);
+    i.closed = false;
+    await t.after(20);
+    expect(t.given()).toEqual([11]);
+  });
+
   it('runs one pass for two asked at once', async () => {
     const t = world();
     t.issue(11);
@@ -273,15 +284,43 @@ describe('reading', () => {
     expect(t.kept().floor).toBe(74);
   });
 
-  it('tells once that a read was cut short, handles what it read, and keeps the floor', async () => {
+  it('tells once that a read was cut short, handles what it read, then reads no further than that', async () => {
     const t = world();
     for (let n = 11; n < 300; n++) t.issue(n, 20, { pull: n !== 11 && n !== 290 });
+    t.w.newsOk = false;
     await t.pass();
-    await t.after(6);
-    expect(t.given()).toEqual([290]);
-    expect(t.w.news).toHaveLength(1);
-    expect(t.w.news[0]!.text).toContain('celles d’avant #290 ne sont pas lues');
     expect(t.kept().floor).toBeUndefined();
+    t.w.newsOk = true;
+    await t.after(2);
+    expect(t.w.news).toHaveLength(2);
+    expect(t.w.news[1]).toEqual(t.w.news[0]);
+    expect(t.w.news[0]!.text).toContain('celles d’avant #290 ne sont pas lues');
+    expect(t.w.news[0]!.text).toContain(`ledge issues give ${O} <numéro>`);
+    expect(t.kept().floor).toBe(289);
+    const before = t.lists();
+    await t.after(2);
+    expect(t.lists() - before).toBe(1);
+    await t.after(4);
+    expect(t.given()).toEqual([290]);
+    expect(t.w.news).toHaveLength(2);
+    expect(t.w.service.views()[0]!.problems).toEqual([]);
+  });
+
+  it('tells again when a later absence is too long, and never passes over an issue it read and has not settled', async () => {
+    const t = world({ perPass: 1 });
+    t.issue(50); t.issue(290);
+    for (let n = 51; n < 300; n++) if (n !== 290) t.issue(n, 20, { pull: true });
+    for (let n = 11; n < 50; n++) t.issue(n, 20, { pull: true });
+    await t.pass();
+    expect(t.w.news).toHaveLength(1);
+    expect(t.kept().floor).toBe(49);
+    await t.after(2);
+    expect(t.given()).toEqual([50, 290]);
+    for (let n = 300; n < 700; n++) t.issue(n, 20, { pull: n !== 600 });
+    await t.after(4);
+    expect(t.w.news).toHaveLength(2);
+    expect(t.w.news[1]!.text).toContain('celles d’avant #600 ne sont pas lues');
+    expect(t.given()).toEqual([50, 290, 600]);
   });
 });
 
@@ -329,9 +368,21 @@ describe('exactly once', () => {
     t.w.flushFails = true;
     await t.pass();
     expect([t.w.gives, t.w.asks, t.w.news]).toEqual([[], [], []]);
+    expect(t.w.service.views()[0]).toMatchObject({ held: [11, 12], problems: [{ key: 'state', text: expect.stringContaining('ENOSPC'), since: new Date(T0).toISOString() }] });
     t.w.flushFails = false;
     await t.after(2);
+    expect(t.w.service.views()[0]).toMatchObject({ held: [], problems: [] });
     expect([t.given(), t.w.asks, t.w.news]).toEqual([[11], [12], []]);
+  });
+
+  it('shows that its state is not on disk, and that it is again, though there is nothing to send', async () => {
+    const t = world();
+    t.w.flushFails = true;
+    await t.pass();
+    expect(t.w.service.views()[0]!.problems).toMatchObject([{ key: 'state' }]);
+    t.w.flushFails = false;
+    await t.after(2);
+    expect(t.w.service.views()[0]!.problems).toEqual([]);
   });
 
   it('stops the giving at the first failure, and tries the refused issue last', async () => {
@@ -470,6 +521,67 @@ describe('features', () => {
     expect(t.kept().issues['11']).toMatchObject({ status: 'closed' });
   });
 
+  it.each<[string, Row, 'later' | undefined]>([
+    ['can still be answered', { state: 'pending' }, undefined], ['is closed', { state: 'done', answer: 'do' }, 'later'], ['was answered', { state: 'pending', answer: 'do' }, 'later']
+  ])('proposes again, with no second ask, a picked feature closed then opened again whose ask %s', async (_, row, answer) => {
+    const t = await asked();
+    t.w.rows.set(askIdOf(11), { state: 'done', answer: 'do' });
+    t.w.issues[O]![0]!.closed = true;
+    await t.after(2);
+    expect(t.kept().issues['11']).toMatchObject({ status: 'closed' });
+    t.w.rows.set(askIdOf(11), row);
+    t.w.issues[O]![0]!.closed = false;
+    await t.after(6);
+    expect([t.w.asks, t.given()]).toEqual([[11], []]);
+    expect(t.kept().issues['11']).toMatchObject({ status: 'proposed', ask: askIdOf(11), feature: true });
+    expect(t.kept().issues['11']!.answer).toBe(answer);
+  });
+
+  it('asks for a feature closed before its ask was taken, once it is open again', async () => {
+    const t = world();
+    const i = t.issue(11, 20, { labels: ['feature'] });
+    t.w.askOk = false;
+    await t.pass();
+    i.closed = true;
+    await t.after(2);
+    t.w.askOk = true;
+    i.closed = false;
+    i.labels = [];
+    await t.after(4);
+    expect([t.w.asks, t.given()]).toEqual([[11, 11], []]);
+  });
+
+  it.each(['picked', 'not asked yet'])('tells after 30 minutes of a feature %s that can no longer be read, and shows it held', async when => {
+    const t = world();
+    t.issue(11, 20, { labels: ['feature'] });
+    t.w.askOk = when === 'picked';
+    await t.pass();
+    t.w.rows.set(askIdOf(11), { state: 'done', answer: 'do' });
+    t.w.askOk = true;
+    const [gone] = t.w.issues[O]!.splice(0, 1);
+    await t.after(28);
+    expect(t.w.news).toEqual([]);
+    expect(t.w.service.views()[0]!.held).toEqual([11]);
+    await t.after(8);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringMatching(/^1 issue attend .*#11.* depuis plus de 30 minutes : GitHub ne la donne plus/)]);
+    t.w.issues[O]!.push(gone!);
+    await t.after(4);
+    expect(t.given()).toEqual([11]);
+    expect(t.w.news.slice(1).map(n => n.text)).toEqual([`L’issue #11 de ${O} n’attend plus.`]);
+    expect(t.w.service.views()[0]).toMatchObject({ held: [], problems: [] });
+  });
+
+  it('puts the later features to the owner when one ask is refused for good', async () => {
+    const t = world();
+    for (const n of [11, 12, 13]) t.issue(n, 20, { labels: ['feature'] });
+    t.w.askRefused = 11;
+    await t.pass();
+    expect(t.w.asks).toEqual([11, 12, 13]);
+    expect(t.kept().issues).toMatchObject({ 12: { ask: askIdOf(12) }, 13: { ask: askIdOf(13) } });
+    await t.after(34);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('(#11)')]);
+  });
+
   it('counts a picked feature in what a pass gives, and holds it for its seat', async () => {
     const t = await asked({ perPass: 1 });
     t.w.rows.set(askIdOf(11), { state: 'done', answer: 'do' });
@@ -571,6 +683,18 @@ describe('a stopped rig', () => {
     expect(t.given()).toEqual([11]);
   });
 
+  it('gives the coordinator its 30 minutes again when the machine slept after the request', async () => {
+    const t = stopped();
+    await t.pass();
+    t.w.now += 8 * HOUR;
+    await t.pass();
+    await t.after(28);
+    expect(t.w.news).toEqual([]);
+    await t.after(4);
+    expect(t.w.news).toHaveLength(1);
+    expect(t.w.wakes).toHaveLength(1);
+  });
+
   it.each<[string, Partial<IssueWatch>, Live]>([
     ['the coordinator is stopped', {}, 'stopped'], ['the coordinator is absent', {}, 'absent'], ['the watch asks nobody', { wake: 'no' }, 'running']
   ])('tells at once how to start it when %s', async (_, watch, coordinator) => {
@@ -643,6 +767,66 @@ describe('a seat that cannot work', () => {
     await t.pass();
     await t.after(34);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('1 issue attend')]);
+  });
+
+  it('tells of a stopped rig though an issue refused for good was told before', async () => {
+    const t = world({ wake: 'no' });
+    t.issue(11);
+    t.w.onGive = n => (n === 11 ? { ok: false, reason: 'OpenRig garde la ligne pour un autre siège' } : undefined);
+    await t.pass();
+    await t.after(34);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('OpenRig garde la ligne')]);
+    t.w.seat = 'stopped';
+    t.issue(12);
+    await t.after(4);
+    expect(t.w.news.slice(1).map(n => n.text)).toEqual([expect.stringContaining('le rig dev est arrêté')]);
+    expect(t.w.service.views()[0]!.problems.map(p => p.key)).toEqual(['held:11', 'seat']);
+    t.w.seat = 'running';
+    await t.after(4);
+    expect(t.given()).toContain(12);
+    expect(t.w.news.slice(2).map(n => n.text)).toEqual([`Le siège ${SEAT} peut de nouveau recevoir des issues.`]);
+    t.w.onGive = undefined;
+    await t.after(4);
+    expect(t.w.news.slice(3).map(n => n.text)).toEqual([`L’issue #11 de ${O} n’attend plus.`]);
+  });
+
+  it('tells of an issue refused for good though the stopped rig was told before', async () => {
+    const t = world({ wake: 'no' });
+    t.issue(11);
+    t.w.seat = 'stopped';
+    await t.pass();
+    t.w.onGive = () => ({ ok: false, reason: 'OpenRig garde la ligne pour un autre siège' });
+    t.w.seat = 'running';
+    await t.after(2);
+    expect(t.w.news).toHaveLength(2);
+    expect(t.w.service.views()[0]!.problems).toEqual([]);
+    await t.after(34);
+    expect(t.w.news.slice(2).map(n => n.text)).toEqual([expect.stringContaining('OpenRig garde la ligne')]);
+    await t.restart();
+    await t.after(4);
+    expect(t.w.news).toHaveLength(3);
+  });
+
+  it('tells of each issue refused for good', async () => {
+    const t = world();
+    t.issue(11);
+    t.w.onGive = () => ({ ok: false, reason: 'non' });
+    await t.pass();
+    await t.after(34);
+    t.issue(12);
+    await t.after(40);
+    expect(t.w.news.map(n => n.key.split(':').slice(1, 3).join(':'))).toEqual(['held:11', 'held:12']);
+  });
+
+  it('counts the asks among what an OpenRig that does not answer holds', async () => {
+    const t = world();
+    t.issue(11); t.issue(12, 20, { labels: ['feature'] }); t.issue(13, 20, { labels: ['feature'] });
+    t.w.seat = 'unreadable';
+    t.w.askOk = false;
+    await t.pass();
+    expect(t.w.asks).toEqual([12]);
+    await t.after(34);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('3 issues attendent')]);
   });
 
   it('replaces the cause told when the seat stops for another one, and tells one end', async () => {
@@ -745,6 +929,11 @@ describe('the machine', () => {
     expect(t.w.service.views().map(v => v.problems.map(p => p.key))).toEqual([['login'], ['login']]);
     t.w.auth = 'illisible';
     await t.after(2);
+    expect([t.w.gives, t.w.wakes]).toEqual([[], []]);
+    await t.restart();
+    t.w.seat = 'running';
+    await t.after(2);
+    expect([t.w.gives, t.w.wakes]).toEqual([[], []]);
     expect(t.w.news).toHaveLength(1);
     t.w.auth = { loggedIn: true };
     t.w.seat = 'running';
@@ -760,7 +949,23 @@ describe('the machine', () => {
     t.w.auth = { loggedIn: true, loginExpiresAt: new Date(T0 - MIN).toISOString() };
     await t.pass();
     expect(t.given()).toEqual([]);
+    t.w.auth = undefined;
+    await t.after(2);
+    expect(t.given()).toEqual([]);
     t.w.auth = { loggedIn: true, loginExpiresAt: new Date(T0 + HOUR).toISOString() };
+    await t.after(2);
+    expect(t.given()).toEqual([11]);
+  });
+
+  it('gives on an unreadable sign-in when Claude was last known to work', async () => {
+    const t = world();
+    t.issue(11);
+    t.w.runtime = 'claude-code';
+    t.w.auth = { loggedIn: true, loginExpiresAt: new Date(T0 + HOUR).toISOString() };
+    t.w.seat = 'starting';
+    await t.pass();
+    t.w.auth = undefined;
+    t.w.seat = 'running';
     await t.after(2);
     expect(t.given()).toEqual([11]);
   });
@@ -909,6 +1114,16 @@ describe('the timer', () => {
       await t.w.service.pass();
       expect(t.lists()).toBe(2);
     } finally { vi.useRealTimers(); }
+  });
+
+  it('does not keep the process alive', async () => {
+    const t = world(), timers = vi.spyOn(globalThis, 'setInterval');
+    try {
+      t.w.service.start();
+      const timer = timers.mock.results.map(r => r.value as NodeJS.Timeout);
+      expect(timer.map(x => x.hasRef())).toEqual([false]);
+      await t.w.service.stop();
+    } finally { timers.mockRestore(); }
   });
 
   it('waits at stop for the running pass, which gives nothing more', async () => {

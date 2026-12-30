@@ -83,5 +83,8 @@ export async function readIssue(run: ForgeRun, origin: string, n: number): Promi
   if (!r.ok) return r;
   if (isPull(r.value)) return { ok: false, kind: 'error', error: `#${n} est une pull request, pas une issue` };
   const read = IssueSchema.safeParse(r.value);
-  return read.success ? { ok: true, value: read.data } : odd;
+  if (!read.success) return odd;
+  // `gh` follows a transferred issue to its new repository, where it has another number.
+  if (read.data.number !== n) return { ok: false, kind: 'error', error: `GitHub a répondu #${read.data.number} pour #${n}` };
+  return { ok: true, value: read.data };
 }

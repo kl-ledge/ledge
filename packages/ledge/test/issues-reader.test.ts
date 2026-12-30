@@ -103,6 +103,10 @@ describe('readIssue', () => {
     expect(t.calls).toEqual([['api', 'repos/o/r/issues/7']]);
   });
 
+  it('refuses another issue than the one asked for, as after a transfer', async () => {
+    expect(await readIssue(gh(() => answered(entry(42))).run, ORIGIN, 7)).toEqual({ ok: false, kind: 'error', error: 'GitHub a répondu #42 pour #7' });
+  });
+
   it('does not take a pull request for an issue', async () => {
     const r = await readIssue(gh(() => answered(entry(7, { pull_request: {} }))).run, ORIGIN, 7);
     expect(r).toMatchObject({ ok: false, kind: 'error' });

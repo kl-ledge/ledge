@@ -14,9 +14,10 @@ export const HELD_MS = 30 * 60_000;
 /** `why`: a cause that usually passes, told only once it lasts. Shut without `problem` nor `why`: nothing to say of the seat. */
 export type Gate = { open: true } | { open: false; problem?: Problem; why?: string };
 
-/** `ready`: the issues that could be given now. `signedOut`: the seat's agent cannot work, which is told on its own. */
+/** `ready`: the issues that could be given now. `signedOut`: the seat's agent cannot work, which is told on its own. `wokeAt`:
+ *  when the machine last woke, since the coordinator slept with it. */
 export async function gateOf(
-  kept: KeptWatch, o: { nodes: unknown; ready: number[]; signedOut: boolean; may: () => boolean },
+  kept: KeptWatch, o: { nodes: unknown; ready: number[]; signedOut: boolean; may: () => boolean; wokeAt: number | undefined },
   d: { rig: IssueRig; outbox: Outbox; now: () => number }
 ): Promise<Gate> {
   const { origin, seat } = kept.watch, { ready } = o, s = seatOf(o.nodes, seat);
@@ -38,7 +39,7 @@ export async function gateOf(
       kept.wake.at = new Date(now).toISOString();
       d.outbox.save();
     }
-    const late = kept.wake !== undefined && now - Date.parse(kept.wake.at) >= HELD_MS;
+    const late = kept.wake !== undefined && now - Math.max(Date.parse(kept.wake.at), o.wokeAt ?? 0) >= HELD_MS;
     if (!kept.wake?.asked) {
       const coordinator = seatOf(await d.rig.nodes(COORDINATOR_RIG), COORDINATOR_SEAT).state;
       if (coordinator === 'unreadable') return { open: false, why: 'OpenRig ne dit pas l’état du coordinateur, qui relancerait le rig' };

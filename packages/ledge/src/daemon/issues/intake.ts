@@ -1,7 +1,7 @@
 import { log } from '../../log.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import type { Outbox } from './outbox.js';
-import { githubRepo, readIssue, readIssues, type Issue } from './reader.js';
+import { githubRepo, readIssue, readIssues, type Issue, type Read } from './reader.js';
 import type { KeptWatch } from './state.js';
 import { entryOf } from './work.js';
 
@@ -18,8 +18,9 @@ export interface Reading {
   failure?: { since: number; count: number; until: number; kind: FailureKind; error: string };
 }
 
-/** What one read found. `top`: the highest number seen, pull requests included. `oldest`: the last issue reached. */
-export interface Fresh { issues: Map<number, Issue>; truncated: boolean; top: number; oldest?: number }
+/** What one read found. `top` and `low`: the highest and lowest numbers seen, pull requests included.
+ *  `oldest`: the last issue reached. */
+export interface Fresh { issues: Map<number, Issue>; truncated: boolean; top: number; low: number; oldest?: number }
 
 export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<string>>; outbox: Outbox; now: () => number }) {
   const { outbox, now } = d;
@@ -39,10 +40,12 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
     const hosts = await d.signedIn().catch(() => new Set<string>());
     if (!host || !hosts.has(host)) return failed('unauthenticated', `gh n’est pas connecté à ${host ?? origin}`);
     // Pull requests share the numbering and are left out of the answer: their numbers are seen only here.
-    let top = 0;
+    let top = 0, low = Infinity;
     const r = await readIssues(d.forge, origin, n => {
       top = Math.max(top, n);
-      return floor === undefined || n <= floor;
+      low = Math.min(low, n);
+      // Nothing is left out between the floor and the number just above it.
+      return floor === undefined || n <= floor + 1;
     });
     if (!r.ok) return failed(r.kind, r.error);
     delete reading.failure;
@@ -50,7 +53,7 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
     const numbers = r.value.issues.map(i => i.number);
     return {
       issues: new Map(r.value.issues.map(i => [i.number, i])), truncated: r.value.truncated,
-      top: Math.max(top, ...numbers), ...(numbers.length ? { oldest: Math.min(...numbers) } : {})
+      top: Math.max(top, ...numbers), low: Math.min(low, ...numbers), ...(numbers.length ? { oldest: Math.min(...numbers) } : {})
     };
   }
 
@@ -59,8 +62,9 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
     const { watch, issues } = kept, toGive: number[] = [], t = now();
     for (const issue of fresh.issues.values()) {
       if (issue.number <= kept.baseline! || issues[issue.number]) continue;
+      // Before anything else: an issue closed by mistake is often opened again at once.
+      if (t - Date.parse(issue.createdAt) < watch.graceMinutes * 60_000) continue;
       if (issue.closed) issues[issue.number] = entryOf(issue, 'closed', t);
-      else if (t - Date.parse(issue.createdAt) < watch.graceMinutes * 60_000) continue;
       else if (watch.authors === 'collaborators' && !COLLABORATORS.has(issue.association)) {
         issues[issue.number] = { ...entryOf(issue, 'skipped', t), untold: true };
       } else if (issue.labels.some(l => watch.featureLabels.some(f => l.toLowerCase().startsWith(f.toLowerCase())))) {
@@ -74,13 +78,13 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
     return toGive;
   }
 
-  /** An issue as GitHub has it now; undefined when it cannot be read. */
-  async function current(origin: string, fresh: Fresh, n: number): Promise<Issue | undefined> {
+  /** An issue as GitHub has it now. */
+  async function current(origin: string, fresh: Fresh, n: number): Promise<Read<Issue>> {
     const seen = fresh.issues.get(n);
-    if (seen) return seen;
+    if (seen) return { ok: true, value: seen };
     const r = await readIssue(d.forge, origin, n);
     if (r.ok) fresh.issues.set(n, r.value);
-    return r.ok ? r.value : undefined;
+    return r;
   }
 
   /** Raises the floor to just under the first issue not settled. */
@@ -96,5 +100,11 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
     outbox.save();
   }
 
-  return { read, classify, current, raiseFloor };
+  /** Once the owner knows which issues were left out, they are theirs to give: the next reads stop above them. */
+  function leaveOlder(kept: KeptWatch, fresh: Fresh): void {
+    kept.floor = Math.max(kept.floor ?? kept.baseline!, (fresh.oldest ?? fresh.low) - 1);
+    outbox.save();
+  }
+
+  return { read, classify, current, raiseFloor, leaveOlder };
 }
