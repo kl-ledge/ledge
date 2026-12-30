@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Project, Projects, Session, SessionLink, Task } from '@ledge/protocol';
 import { mascotOf, packProps, packWears, usePack } from '@ledge/ui/pack';
 import { ZOOM_MIN } from '@ledge/ui/atelier/zoom';
@@ -8,7 +8,7 @@ import { ProjectMark } from '../../fleet/ProjectMark';
 import { useI18n, type Messages } from '../../i18n/lang';
 import { useMotionPreferences } from '../../motionPreferences';
 import { activeCount } from '../../nav/agents';
-import { useScreenKeys } from '../../nav/screenKeys';
+import { elementOf, useScreenKeys } from '../../nav/screenKeys';
 import type { ContextMenuState } from '../../manage/useContextMenu';
 import type { SessionActions } from '../../manage/useSessionActions';
 import { openClick, type NavAction, type NavState } from '../../nav/state';
@@ -24,14 +24,15 @@ import { LedgeDesk } from '../LedgeDesk';
 import { useMessageClock } from '../MessageLayer';
 import { recipientsOf } from '../peer';
 import { ChatPopup } from './ChatPopup';
-import { AgentNode, MOON_RADIUS, moonsOf, radiusOf, type AgentApi } from './AgentNode';
+import { AgentNode, type AgentApi } from './AgentNode';
+import { detailAt, labelsOf } from './labels';
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
-import type { BoardLink, Taken } from './links';
+import type { BoardLink } from './links';
 import { badgeOf, drawnOf, type BoardAgent } from './model';
+import { radiusOf } from './moons';
 import { useBoardMotion } from './motion/useBoardMotion';
 import { PairPopup } from './PairPopup';
 import type { Spot } from './place';
-import type { Rect } from './speech';
 import { NO_LINES, SpeechLayer } from './SpeechLayer';
 import type { RenderChat, RenderPair } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
@@ -87,36 +88,14 @@ const NO_TASKS: readonly Task[] = [];
 /** A mascot is wider than its circle: the lines stop further from it. */
 const PET_ROOM = 24;
 
-/** A mascot's box, as drawn (constellation.css, .board-pet): half its width, how far it stands over its circle's centre. */
-const PET = { half: 84, top: 52 }, PET_SMALL = { half: 66, top: 42 };
 /** The pointer's time to go from an agent to one of the counts only it shows. */
 const REACH_MS = 400;
-
-/** A state's tag under a label, the space over it included. */
-const TAG = { w: 92, h: 26 };
 
 /** What an agent does, in words, when it is not the tag's to say. */
 function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
   if (state === 'work') return doing ?? t.board.state.work;
   if (state === 'free') return t.board.free(Math.max(0, Math.floor((now - (Date.parse(session.lastActivityAt) || now)) / 60_000)));
   return state === 'starting' || state === 'offline' ? t.board.state[state] : null;
-}
-
-/** The circle (or the mascot), its moons and the label's box, from its text: near enough for a count to keep off it, without measuring sixty labels. */
-function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | null, at: Spot, r: number, scale: number, far: boolean, pet: boolean): { taken: Taken[]; badge: Rect | null } {
-  const name = (session.label ? `${session.label} (${session.name})` : session.name).length * 8.4;
-  const width = far ? name : Math.max(name, (topic?.length ?? 0) * 6.3, (line?.length ?? 0) * 6, badgeOf({ state, session }) ? TAG.w : 0);
-  const half = Math.min(100 * scale, 111, (width / 2 + 2) * scale);
-  const rows = far ? 0 : (topic ? Math.min(2, Math.ceil(topic.length * 6.3 / (Math.min(200, 222 / scale) - 10))) * 18 : 0) + (line ? 18 : 0);
-  const tagged = badgeOf({ state, session }) !== null || state === 'error';
-  const top = at.y + r + 7, bottom = top + (22 + rows + (tagged ? TAG.h : 0)) * scale;
-  const { half: wide, top: head } = r === radiusOf('free') ? PET_SMALL : PET;
-  const taken = [
-    pet ? { x0: at.x - wide, x1: at.x + wide, y0: at.y - head, y1: at.y + r } : { ...at, r: r + 2 },
-    ...moonsOf(helpers.length, r).map(moon => ({ x: at.x + moon.x, y: at.y + moon.y, r: MOON_RADIUS + 2 })),
-    { x0: at.x - half, x1: at.x + half, y0: top, y1: bottom }
-  ];
-  return { taken, badge: tagged ? { x0: at.x - TAG.w / 2 * scale, x1: at.x + TAG.w / 2 * scale, y0: bottom - TAG.h * scale, y1: bottom } : null };
 }
 
 /**
@@ -172,9 +151,11 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const { carried, press } = useAgentDrag({
     zoneAt(client, s) {
       const stage = cam.stageRef.current;
-      const on = stage?.ownerDocument.elementFromPoint?.(client.x, client.y);
+      const page = stage?.ownerDocument;
+      // Nothing is there past the window's edge. jsdom has no such method: every point is then the stage's.
+      const on = page && 'elementFromPoint' in page ? page.elementFromPoint(client.x, client.y) : stage;
       // Outside the stage, whose zones go on unseen, a project of the sidebar takes it too.
-      const zone = on && !stage?.contains(on) ? null : zoneAt(client)?.zone;
+      const zone = on && stage?.contains(on) ? zoneAt(client)?.zone : null;
       const project = zone === null ? on?.closest<HTMLElement>('[data-project]')?.dataset.project : zone?.project && !zone.rig ? zone.key : undefined;
       return project !== undefined && projectIdOf(s) !== project && filing.canFile(s, project) ? project : null;
     },
@@ -307,7 +288,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   useScreenKeys(e => {
     const taken = popup.keys(e);
     if (taken !== undefined) return taken;
-    const el = e.target instanceof Element ? e.target : null;
+    const el = elementOf(e.target);
     if (cam.keys(e)) return true;
     if (el?.closest('[role=tablist],[role=menu]')) return false;
     const key = e.key.toLowerCase();
@@ -332,12 +313,6 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     return false;
   });
 
-  /** The app's keys are heard in its main window only: in a detached one, Échap still closes the popup. The terminal keeps every key for its shell. */
-  const detachedKeys = (e: ReactKeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Escape' || e.currentTarget.ownerDocument === document || e.defaultPrevented || (e.target as Element).closest('[data-terminal]')) return;
-    if (popup.keys(e.nativeEvent)) e.preventDefault();
-  };
-
   // A session just launched or filed is brought into sight.
   const newcomer = filing.seated === null ? undefined : byId.get(filing.seated)?.at;
   const newX = newcomer?.x, newY = newcomer?.y;
@@ -349,13 +324,15 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
 
   const pack = usePack();
   const { s: zoom } = cam.camera;
-  const scale = labelScale(zoom), far = zoom < FAR;
-  const ends = useMemo(() => new Map(walk.map(({ agent, zone, at }): [string, LinkEnd] => {
-    const { session, state } = agent;
-    const r = radiusOf(state);
-    const pet = mascotOf(pack, session.tool, session.id, state === 'work') !== null;
-    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, waits: badgeOf(agent) !== null, ...takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
-  })), [walk, pack, now, t, scale, far]);
+  const scale = labelScale(zoom), far = zoom < FAR, detail = detailAt(zoom);
+  const placed = useMemo(() => walk.map(({ agent, zone, at }) => ({
+    agent, at, zone: zone.box, line: lineOf(agent, now, t), pet: mascotOf(pack, agent.session.tool, agent.session.id, agent.state === 'work') !== null
+  })), [walk, pack, now, t]);
+  const labels = useMemo(() => labelsOf(placed, scale, detail), [placed, scale, detail]);
+  const ends = useMemo(() => new Map(walk.map(({ agent, zone, at }, i): [string, LinkEnd] => {
+    const { session, state } = agent, r = radiusOf(state), { taken, badge } = labels.get(session.id)!;
+    return [session.id, { ...at, r: placed[i]!.pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, waits: badgeOf(agent) !== null, taken, badge }];
+  })), [walk, placed, labels]);
 
   const { ready, under, over } = useBoardMotion({
     stage: cam.stageRef, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, links, machines,
@@ -367,7 +344,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const heir = reading && selected !== null && selected !== reading.id ? byId.get(selected)?.agent.session ?? null : null;
   const pairOf = pair && { a: byId.get(pair.a)?.agent.session, b: byId.get(pair.b)?.agent.session };
   return (
-    <div ref={cam.stageRef} onKeyDown={detachedKeys} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
+    <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
       {...popup.floor}
       onDoubleClick={e => {
         if (!popup.onFloor(e)) return;
@@ -383,7 +360,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
-              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} line={lineOf(agent, now, t)} helpers={agent.helpers}
+              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} room={labels.get(id)?.room ?? null} line={lineOf(agent, now, t)} helpers={agent.helpers}
                 x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={pointed !== null && !friends.has(id)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>

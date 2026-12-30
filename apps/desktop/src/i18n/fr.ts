@@ -115,13 +115,13 @@ export const fr = {
       editOn: (m: string) => `Modifier (sur ${m})`, takeOver: 'Reprendre sur ce PC', hide: 'Masquer sur ce PC',
       deleteAll: (n: number) => `Tout supprimer (${n})…`,
       skipped: (k: number) => `${k} ${plural(k, 'gardée', 'gardées')} : leur machine doit mettre Ledge à jour`,
-      restoreAll: 'Tout restaurer', restoredAll: (n: number) => `${n} ${plural(n, 'session remise à sa table', 'sessions remises à leur table')}.`,
+      restoreAll: 'Tout restaurer', restoredAll: (n: number) => `${n} ${plural(n, 'session restaurée', 'sessions restaurées')}.`,
       read: 'Lire'
     },
     archives: 'Archives', archiveFilter: 'Filtrer les archives', archiveFilterPh: 'Filtrer les archives…',
     archiveEmpty: 'Rien d’archivé pour l’instant.', archiveNone: 'Aucune archive ne correspond.',
     read: (name: string, project: string, task: string, when: string) => `Relire ${name}, ${project}, ${task}, archivée ${when}`,
-    restoreOne: (name: string) => `Remettre ${name} à la table`,
+    restoreOne: (name: string) => `Restaurer ${name}`,
     resumeOne: (name: string) => `Reprendre ${name}`,
     deleteOne: (name: string) => `Supprimer ${name}`,
     dropHelp: (name: string) => `Déposez sur un projet pour y ranger ${name}.`,
@@ -839,7 +839,7 @@ export const fr = {
       noRepo: 'Aucun dossier : à compléter', addFolder: 'Ajouter un dossier', addFolderLabel: (n: string) => `Ajouter un dossier à ${n}`, edit: 'Modifier', editLabel: (n: string) => `Modifier ${n}`, delete: 'Supprimer', deleteLabel: (n: string) => `Supprimer ${n}`,
       add: 'Nouveau projet',
       rules: 'Dossiers mémorisés',
-      rulesNote: 'Quand vous rangez un agent sans projet à une table, Ledge retient son dossier : les prochaines sessions qui y démarrent rejoignent le même projet.',
+      rulesNote: 'Quand vous rangez un agent dans un projet, Ledge retient son dossier : les prochaines sessions qui y démarrent rejoignent le même projet.',
       rule: (path: string, machine: string) => `${path} sur ${machine}`,
       target: (path: string) => `Projet pour ${path}`,
       forget: 'Oublier', forgetLabel: (path: string) => `Oublier ${path}`,
@@ -1196,7 +1196,7 @@ export const fr = {
     archivedBanner: {
       pill: 'Archivée', title: 'Session archivée',
       body: (ago: string): string => `${ago} · l’agent est arrêté, la conversation est en lecture seule.`,
-      restore: 'Remettre à la table', delete: 'Supprimer…', resume: 'Reprendre'
+      restore: 'Restaurer', delete: 'Supprimer…', resume: 'Reprendre'
     },
     outdated: (machine: string): string => `Mettez Ledge à jour sur ${machine}`,
     undo: 'Annuler',
@@ -1210,9 +1210,9 @@ export const fr = {
         delete: (names: readonly string[]): string => `Supprimer ${names.length === 1 ? names[0] : `ces ${names.length} sessions`} ?`
       },
       body: {
-        end: (names: readonly string[]): string => `L’agent s’arrête maintenant, même au milieu d’une tâche. Sa conversation reste lisible et ${names.length > 1 ? 'les sessions restent à leur table, marquées' : 'il reste à sa table, marqué'} « Terminée ».`,
+        end: (names: readonly string[]): string => `L’agent s’arrête maintenant, même au milieu d’une tâche. Sa conversation reste lisible et ${names.length > 1 ? 'les sessions restent dans leur projet, marquées' : 'il reste dans son projet, marqué'} « Terminée ».`,
         archive: (names: readonly string[], live: number): string => `${live === 1 && names.length === 1 ? `${names[0]} travaille encore : Ledge l’arrête, puis le range dans les Archives.` : `${live} ${plural(live, 'session travaille', 'sessions travaillent')} encore : Ledge les arrête, puis les range dans les Archives.`} Vous pourrez relire la conversation ou la reprendre plus tard.`,
-        delete: (names: readonly string[], live: number, archived: boolean): string => `${names.length > 1 ? `Ces ${names.length} sessions disparaissent` : `${names[0]} disparaît`} de Ledge${archived ? ', archives comprises' : ''} : fil, documents et position à la table. ${live > 0 ? `${live > 1 ? `${live} sessions travaillent` : 'La session travaille'} encore : Ledge ${live > 1 ? 'les' : 'l’'}arrête d’abord. ` : ''}L’historique gardé par l’outil de l’agent sur la machine n’est pas touché.`
+        delete: (names: readonly string[], live: number, archived: boolean): string => `${names.length > 1 ? `Ces ${names.length} sessions disparaissent` : `${names[0]} disparaît`} de Ledge${archived ? ', archives comprises' : ''} : fil, documents et place dans l’Atelier. ${live > 0 ? `${live > 1 ? `${live} sessions travaillent` : 'La session travaille'} encore : Ledge ${live > 1 ? 'les' : 'l’'}arrête d’abord. ` : ''}L’historique gardé par l’outil de l’agent sur la machine n’est pas touché.`
       },
       ok: { end: 'Terminer', archive: 'Terminer et archiver', delete: 'Supprimer définitivement' },
       kids: (kind: 'end' | 'archive' | 'delete', kids: number, names: readonly string[]): string => `${kids} ${plural(kids, 'sous-agent', 'sous-agents')} ${kind === 'delete' ? (kids > 1 ? 'sont supprimés' : 'est supprimé') : kind === 'end' ? (kids > 1 ? 's’arrêtent' : 's’arrête') : (kids > 1 ? 'partent' : 'part')} avec ${names.length > 1 ? 'eux' : names[0]}.`,
@@ -1758,10 +1758,10 @@ export const fr = {
     noProjects: 'Aucun projet pour l’instant.', noProjectsBody: 'Créez un projet pour y lancer des agents.', newProject: 'Nouveau projet',
     agentName: 'Nom de l’agent', agentNameAuto: (n: string) => `${n} (au hasard)`, agentNameHint: 'C’est son adresse : les autres agents lui écrivent sous ce nom. Lettres, chiffres, - et _ ; un nom déjà pris reçoit un suffixe.',
     pastNames: 'Déjà utilisés dans ce projet',
-    newAgent: 'Un nouvel agent', joins: (n: string, t: string) => `${n} rejoindra la table ${t}`, seat: (n: number, m: string, r: string) => `Place ${n} · ${m} · ${r}`, noRepo: 'aucun dossier ni dépôt',
+    newAgent: 'Un nouvel agent', joins: (n: string, t: string) => `${n} rejoindra le projet ${t}`, where: (m: string, r: string) => `${m} · ${r}`, noRepo: 'aucun dossier ni dépôt',
     missing: { prompt: 'Écrivez la consigne', machine: 'Aucune machine en ligne', repos: 'Choisissez au moins un dossier ou un dépôt', name: 'Choisissez un autre nom pour la session' } as Record<'prompt' | 'machine' | 'repos' | 'name', string>,
     cancel: 'Annuler', launch: 'Lancer', launching: 'Lancement…',
-    started: (n: string, t: string) => `${n} démarre à la table ${t}.`, startedNoTable: (n: string) => `${n} démarre, sans projet.`, refused: (m: string) => `Démarrage refusé : ${m}`,
+    started: (n: string, t: string) => `${n} démarre dans le projet ${t}.`, startedNoTable: (n: string) => `${n} démarre, sans projet.`, refused: (m: string) => `Démarrage refusé : ${m}`,
     timeout: 'Le démarrage n’a pas répondu. Vérifiez la machine puis réessayez.',
     modelOf: (t: string) => `Modèle de ${t}`, remembered: 'Dernier choix pour ce projet retenu',
     byDefault: 'Par défaut', byDefaultHint: 'Celui que l’agent prend de lui-même', defaultBadge: 'défaut',
@@ -1835,15 +1835,15 @@ export const fr = {
       outdated: (m: string) => `Le Ledge de ${m} est trop ancien pour ses projets : mettez-le à jour.`,
       outdatedLocal: (m: string) => `Le Ledge de ce PC est trop ancien pour les projets de ${m} : mettez-le à jour.`
     },
-    preview: (n: number, ms: string) => `${n} dépôt${plural(n, '', 's')}${ms ? ` sur ${ms}` : ''}`, firstSession: ' · la table apparaîtra avec la première session', newName: 'Nouveau projet',
+    preview: (n: number, ms: string) => `${n} dépôt${plural(n, '', 's')}${ms ? ` sur ${ms}` : ''}`, firstSession: ' · le projet apparaîtra dans l’Atelier avec la première session', newName: 'Nouveau projet',
     create: 'Créer le projet', save: 'Enregistrer', saving: 'Enregistrement…', cancel: 'Annuler', deleteProject: 'Supprimer le projet',
     saved: (n: string) => `${n} enregistré.`,
     created: (n: string) => `Projet ${n} créé. Il apparaîtra dans la barre latérale et l’atelier avec sa première session.`,
-    createdWith: (n: string, names: readonly string[]) => `Projet ${n} créé. ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)} ${plural(names.length, 'rejoint', 'rejoignent')} sa table.`,
+    createdWith: (n: string, names: readonly string[]) => `Projet ${n} créé. ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)} ${plural(names.length, 'rejoint', 'rejoignent')} le projet.`,
     /** The deletion view (`.pe-delete`): `names` is the agents' names already joined (four at most, then « … »). */
     delete: {
       lead: (n: string) => `${n} disparaît de la barre latérale et de l’atelier. Ses dépôts restent intacts sur vos machines.`,
-      noAgents: 'Aucun agent à cette table.',
+      noAgents: 'Aucun agent dans ce projet.',
       agents: (n: number, names: string) => `${n} agent${plural(n, '', 's')} (${names})`,
       toNone: (n: number) => `${plural(n, 'passera', 'passeront')} dans « Sans projet ».`,
       toProject: (n: number, p: string) => `${plural(n, 'rejoindra', 'rejoindront')} ${p}.`,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import type { Projects, Session } from '@ledge/protocol';
-import type { ScreenKeys } from '../../nav/screenKeys';
+import { elementOf, type ScreenKeys } from '../../nav/screenKeys';
 import { sceneOf } from '../layout';
 import type { LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
@@ -113,7 +113,7 @@ export function usePopup({ wanted, setTarget, reading }: PopupReading, { cam, dr
   const pageKeys: ScreenKeys = useRef(null);
   const area: PopupArea = useRef({ rect: () => null, changed: () => {} }).current;
   // A menu of the page inside the popup may be drawn outside the stage: React still tells the stage of its clicks.
-  const onFloor = (e: MouseEvent) => e.target instanceof Element && !e.target.closest(NO_PAN) && !!cam.stageRef.current?.contains(e.target);
+  const onFloor = (e: MouseEvent) => elementOf(e.target)?.closest(NO_PAN) === null && !!cam.stageRef.current?.contains(elementOf(e.target));
   /** Text selected from the popup and released on the floor is not a click on the floor. */
   const pressed = useRef(true);
   const togglePair = useCallback(({ a, b }: Pick<BoardLink, 'a' | 'b'>) => {
@@ -129,7 +129,7 @@ export function usePopup({ wanted, setTarget, reading }: PopupReading, { cam, dr
     },
     chat(id) { count.current = null; setTarget({ kind: 'agent', id }); },
     keys(e) {
-      const el = e.target instanceof Element ? e.target : null;
+      const el = elementOf(e.target);
       // A focus lost on the way (a button of the page that went away) is still the popup's.
       const inside = el !== null && (el === el.ownerDocument.body || el.closest('.board-popup') !== null);
       if (!target || (!inside && e.key !== 'Escape')) return undefined;

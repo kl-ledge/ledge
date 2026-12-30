@@ -192,7 +192,7 @@ describe('deleting a project', () => {
       projectIdOf={s => (s.cwd === '/w/pay' ? 'payment' : null)} onClose={vi.fn()} onSaved={vi.fn()} onDeleted={vi.fn()} /></LangProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Delete the project' }));
     expect(within(screen.getByRole('dialog', { name: 'Delete Ledge' })).getByRole('alert')).toBeVisible();
-    expect(items()).toEqual(['No agent at this table.', 'No remembered folder.', '1 repository leaves Ledge (the folders stay on your machines).']);
+    expect(items()).toEqual(['No agent in this project.', 'No remembered folder.', '1 repository leaves Ledge (the folders stay on your machines).']);
   });
 });
 
@@ -255,7 +255,7 @@ describe('the deletion copy', () => {
     expect(`${fr.rules(3)} ${fr.rulesForget(3)}`).toBe('3 dossiers mémorisés seront oubliés.');
     expect(`${fr.rules(1)} ${fr.rulesMove(1)}`).toBe('1 dossier mémorisé pointera vers ce projet.');
     expect(`${fr.rules(2)} ${fr.rulesMove(2)}`).toBe('2 dossiers mémorisés pointeront vers ce projet.');
-    expect(fr.noAgents).toBe('Aucun agent à cette table.');
+    expect(fr.noAgents).toBe('Aucun agent dans ce projet.');
     expect(fr.noRules).toBe('Aucun dossier mémorisé.');
     expect(fr.reposMove(1, 'Docs')).toBe('1 dépôt rejoindra Docs.');
     expect(fr.reposMove(2, 'Docs')).toBe('2 dépôts rejoindront Docs.');

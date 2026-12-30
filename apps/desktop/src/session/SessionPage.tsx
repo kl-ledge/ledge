@@ -59,7 +59,7 @@ export interface SessionPageProps {
   items: ThreadItem[] | undefined;
   nav: NavState; dispatch(a: NavAction): void;
   decisions: Decisions; waits: ReadonlyMap<string, Wait>;
-  /** An archived session's banner: Reprendre, Remettre à la table, Supprimer…. */
+  /** An archived session's banner: Reprendre, Restaurer, Supprimer…. */
   actions: SessionActions;
   memory: SessionMemory; notify(text: string): void;
   /** « N sous-agents »: show this agent's subagents in the sidebar tree. */

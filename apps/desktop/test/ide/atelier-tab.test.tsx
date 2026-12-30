@@ -3,8 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { LedgeDesk } from '../../src/atelier/LedgeDesk';
 import { LangProvider } from '../../src/i18n/lang';
-import { purgeObsolete } from '../../src/state/obsolete';
-import { boot, closeDaemons, listSessions, ottoThread, preloadChunks, toolRow, unfoldPast } from '../helpers';
+import { resetDndForTests, resetSoundPrefsForTests, setSounds } from '../../src/notify/prefs';
+import { boot, closeDaemons, DEFAULT_SESSIONS, listSessions, ottoThread, preloadChunks, toolRow, unfoldPast } from '../helpers';
+
+const play = vi.hoisted(() => vi.fn());
+vi.mock('../../src/notify/player', () => ({ appPlayer: () => ({ play }) }));
 
 // The IDE's Atelier tab holds the constellation (docs/superpowers/specs/2026-12-30-atelier-constellation-design.md), wired to the real app.
 beforeAll(preloadChunks, 60_000);
@@ -51,7 +54,7 @@ describe('the Atelier tab', () => {
     expect(screen.getByRole('dialog', { name: /Otto/ })).toBeVisible();
   });
 
-  it('the session in front on the board is the one watched: its tab need not be', async () => {
+  it('another agent takes the chat\'s place, and Escape closes it without leaving the tab', async () => {
     const { user } = await boot();
     await user.click(agent('Nova'));
     await screen.findByRole('dialog', { name: /Nova/ });
@@ -61,6 +64,27 @@ describe('the Atelier tab', () => {
     await user.keyboard('{Escape}{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(front()).toHaveAccessibleName('Atelier');
+  });
+
+  it.each([['its terminal, in front: no sound', true], ['its thread: a sound', false]])('a request of the agent whose chat shows %s', async (_, terminal) => {
+    resetSoundPrefsForTests(); resetDndForTests(); play.mockClear();
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    try {
+      const nova = DEFAULT_SESSIONS.find(s => s.id === 'nova')!;
+      const { d, user } = await boot({ sessions: [nova] });
+      await user.click(agent('Nova'));
+      const chat = await screen.findByRole('dialog', { name: /Nova/ });
+      await waitFor(() => expect(within(chat).getByRole('textbox', { name: 'Reply to the agent' })).toBeVisible());
+      if (terminal) {
+        fireEvent.keyDown(document.activeElement!, { key: '²', code: 'Backquote', ctrlKey: true });
+        await waitFor(() => expect(within(chat).getByRole('region', { name: 'Terminal' })).toBeVisible());
+      }
+      setSounds({ enabled: true, onlyWhenTerminalBehind: true });
+      d.upsert({ ...nova, state: 'waiting_permission', pending: { kind: 'permission', source: 'hook', text: 'npm publish' } });
+      await waitFor(() => expect(agent('Nova')).toHaveAccessibleName(/Your approval/));
+      if (terminal) { await new Promise(done => setTimeout(done, 60)); expect(play.mock.calls).toEqual([]); }
+      else await waitFor(() => expect(play).toHaveBeenCalled());
+    } finally { vi.restoreAllMocks(); resetSoundPrefsForTests(); }
   });
 
   // Since #40 the desk opens no chat: while OpenRig's requests wait it gives their number, and a click opens them.
@@ -100,13 +124,5 @@ describe('the Atelier tab', () => {
     await user.keyboard('k'); expect(agent('Kit')).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('dialog', { name: /Kit/ })).toBeVisible();
-  });
-
-  it('the seats counted by the old view are forgotten at the start', async () => {
-    localStorage.setItem('desktop.atelier.seats', '8');
-    purgeObsolete();
-    await boot();
-    expect(stage()).toBeVisible();
-    expect(localStorage.getItem('desktop.atelier.seats')).toBeNull();
   });
 });

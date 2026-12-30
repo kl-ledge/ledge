@@ -35,7 +35,7 @@ describe('launching', () => {
     const name = launchedName(d, 0);
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
-    expect(screen.getByText(`${name} is starting at the Ledge table.`)).toBeVisible();
+    expect(screen.getByText(`${name} is starting in the Ledge project.`)).toBeVisible();
     // The IDE opens the launched session in its tab (where the modal said: the active group).
     await waitFor(() => expect(screen.queryAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-selected') === 'true')).toHaveAccessibleName(name));
     expect(launches(d)).toHaveLength(1);
@@ -54,7 +54,7 @@ describe('launching', () => {
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
     expect(await screen.findByText(`${name} is starting, with no project.`)).toBeVisible();
-    expect(screen.queryByText(/ is starting at the Ledge table\./)).toBeNull();
+    expect(screen.queryByText(/ is starting in the Ledge project\./)).toBeNull();
   });
 
   it('a refusal stays in the form with its message and values; a retry is possible', async () => {
@@ -76,7 +76,7 @@ describe('launching', () => {
     await user.keyboard('{Control>}{Enter}{/Control}');
     await waitFor(() => expect(dialog()).toBeNull());
     expect(launches(d)).toHaveLength(2);
-    expect(screen.getByText(/ is starting at the Ledge table\.$/)).toBeVisible();
+    expect(screen.getByText(/ is starting in the Ledge project\.$/)).toBeVisible();
   });
 
   it('another command refused by the machine during a launch does not end it: the machine dropping later is the launch\'s refusal', async () => {
@@ -169,7 +169,7 @@ describe('launching', () => {
     // B answers: the form closes, the notice names B at the table its session sits at.
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
-    expect(screen.getByText(`${launchedName(d, 1)} is starting at the Payment Service Platform Migration Europe table.`)).toBeVisible();
+    expect(screen.getByText(`${launchedName(d, 1)} is starting in the Payment Service Platform Migration Europe project.`)).toBeVisible();
   });
 
 });

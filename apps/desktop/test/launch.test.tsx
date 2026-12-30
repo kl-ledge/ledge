@@ -155,7 +155,7 @@ describe('LaunchComposer and its machines', () => {
     expect(screen.getByRole('radio', { name: /^Claude Code ?Default Design, review$/ })).toBeInTheDocument();
     expect(screen.queryByRole('img')).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Codex Code and tests' }));
-    expect(document.querySelector('.composer-preview')!.textContent).toMatch(/^\w+ will join the Ledge table/);
+    expect(document.querySelector('.composer-preview')!.textContent).toMatch(/^\w+ will join the Ledge project/);
     const bots = view.container.querySelectorAll('[data-paused]');
     expect(bots).toHaveLength(7);                                          // the agent chosen, five tiles and the preview
     bots.forEach(b => expect(b).toHaveAttribute('data-paused', 'true'));

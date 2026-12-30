@@ -25,7 +25,7 @@ const TOOLS: readonly Tool[] = ['claude', 'codex', 'cursor', 'agy', 'omp'];
 const APPROVALS: readonly OmpApproval[] = ['always-ask', 'write', 'yolo'];
 const folderName = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
-/** A message with two strong parts (« {name} will join the {table} table »), whatever their order in the language. */
+/** A message with two strong parts (« {name} will join the {project} project »), whatever their order in the language. */
 function emphasized(text: (a: string, b: string) => string, a: string, b: string): ReactNode {
   const parts = text('\u0001', '\u0002').split(/([\u0001\u0002])/);
   return parts.map((part, i) => (part === '\u0001' ? <strong key={i}>{a}</strong> : part === '\u0002' ? <strong key={i}>{b}</strong> : part));
@@ -33,7 +33,7 @@ function emphasized(text: (a: string, b: string) => string, a: string, b: string
 
 /** Starting a session (the mockup's LaunchComposer, ledge-harness-integration #launch): the instruction first, then the agent, preselected as
  *  the default (Settings › General) and changed for this session only behind « Change », then the project, the machine and the repositories
- *  there; the preview shows who joins which table. Nothing is sent while a field is missing: it is named instead. */
+ *  there; the preview shows who joins which project. Nothing is sent while a field is missing: it is named instead. */
 export function LaunchComposer(p: {
   client: DaemonClient; projects: readonly Project[]; machines: readonly MachineState[]; sessions: readonly Session[];
   projectIdOf(s: Session): string | null; wanted: { project?: string; filter?: string };
@@ -101,7 +101,7 @@ export function LaunchComposer(p: {
 
 
   const missing = missingOf(form, machines);
-  const { name, seat } = previewOf(form, p.sessions, p.projectIdOf);
+  const { name } = previewOf(form, p.sessions, p.projectIdOf);
   const autoName = previewOf({ ...form, name: '' }, p.sessions, p.projectIdOf).name;
   const past = pastNames(p.sessions, form.project, p.projectIdOf);
   // Without any project, the repositories are missing because the project is: the alert names the « No project yet » block.
@@ -276,7 +276,7 @@ export function LaunchComposer(p: {
           {project && (
             <span>
               <span className="preview-line">{emphasized(t.launch.joins, name, project.name)}</span>
-              <small>{t.launch.seat(seat, machineLabel, form.repos.map(folderName).join(', ') || t.launch.noRepo)}{run.model && <span className="preview-model">{t.launch.pickSummary(run.model.label, run.effort && ((t.launch.efforts as Record<string, string | undefined>)[run.effort] ?? run.effort).toLowerCase())}</span>}</small>
+              <small>{t.launch.where(machineLabel, form.repos.map(folderName).join(', ') || t.launch.noRepo)}{run.model && <span className="preview-model">{t.launch.pickSummary(run.model.label, run.effort && ((t.launch.efforts as Record<string, string | undefined>)[run.effort] ?? run.effort).toLowerCase())}</span>}</small>
             </span>
           )}
         </div>

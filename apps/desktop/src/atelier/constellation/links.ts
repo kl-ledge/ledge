@@ -89,7 +89,7 @@ export function pointOn({ from, mid, to }: Curve, t: number): Spot {
 /** Half the room a count takes, in board units. */
 export const CHIP_HALF = { w: 32, h: 15 };
 /** Where a count may sit along its line, the best first. */
-const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
+const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8];
 /** How far beside its line it may stand when no place on it is free; near enough to be read as that line's. */
 const CHIP_SHIFTS = [18, 26, 36, 48, 62];
 /** Against something covered (1, and up to 1 more for the part covered), the distance from the middle only breaks ties... */

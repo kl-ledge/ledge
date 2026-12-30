@@ -159,7 +159,7 @@ describe('the menu of the Archives', () => {
     fireEvent.contextMenu(archivesHeader(side));
     await user.click(screen.getByRole('menuitem', { name: 'Restore all' }));
     await waitFor(() => expect(sent(d).filter(m => m.type === 'session.restore')).toEqual([{ type: 'session.restore', id: 'a1' }, { type: 'session.restore', id: 'a2' }]));
-    expect(toasts.filter(x => x === '2 sessions put back at their table.')).toHaveLength(1);
+    expect(toasts.filter(x => x === '2 sessions restored.')).toHaveLength(1);
   });
 
   it('Unfold opens the section', async () => {
@@ -176,7 +176,7 @@ describe('the menu of an archive row', () => {
     await user.click(archivesHeader(side));
     fireEvent.contextMenu(archivesOf(side).getByRole('button', { name: /Reread Nia/ }));
     const menu = screen.getByRole('menu', { name: 'Actions for Nia' });
-    expect(menuLabels(menu)).toEqual(['Read', 'Put back at the table', 'Resume session', 'Delete…']);
+    expect(menuLabels(menu)).toEqual(['Read', 'Restore', 'Resume session', 'Delete…']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Read' }));
     expect(await screen.findByText('Archived session')).toBeVisible();
   });

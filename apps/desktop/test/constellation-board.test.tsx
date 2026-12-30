@@ -289,6 +289,16 @@ describe('dropping an agent', () => {
     } finally { delete (document as { elementFromPoint?: unknown }).elementFromPoint; }
   });
 
+  it('released outside the window, where nothing is under the pointer, it is filed nowhere', () => {
+    render(board());
+    document.elementFromPoint = () => null;
+    try {
+      carry('Ada', middleOf('Docs'));
+      expect(filing.carry).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'ada' }), null);
+      up(); expect(filing.file).not.toHaveBeenCalled();
+    } finally { delete (document as { elementFromPoint?: unknown }).elementFromPoint; }
+  });
+
   it('gone while it is carried: nobody is filed', () => {
     const { rerender } = render(board());
     carry('Ada', middleOf('Docs'));
@@ -487,43 +497,69 @@ describe('a relay', () => {
   });
 });
 
-describe('no count covers a name, a circle or another count', () => {
-  const box = { w: 1184, h: 884 };
-  beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box.w);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box.h);
-  });
+describe('no label nor count covers a name, a circle or another count', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   type Rect = { what: string; x0: number; y0: number; x1: number; y1: number };
   const px = (el: HTMLElement, side: 'left' | 'top') => parseFloat(el.style[side]);
-
-  it.each(['main', 'many', 'long'] as const)('at the opening of the board « %s »', name => {
+  const opening = (name: keyof typeof BOARDS, w: number, h: number) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(w);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(h);
     const { sessions, links, tasks } = BOARDS[name];
     render(<LangProvider lang="fr">{board(sessions, { projects: BOARD_PROJECTS, projectIdOf: boardProjectOf, order: mainOrder(sessions, BOARD_PROJECTS), links, tasks, nav: initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]) })}</LangProvider>);
-    const s = Number(/scale\((.+)\)/.exec(world().style.transform)![1]), k = Math.max(1, 0.86 / s), far = s < 0.62;
+    return Number(/scale\((.+)\)/.exec(world().style.transform)![1]);
+  };
+
+  // The board alone in its window, beside the side panel at 1440 × 900 and 1920 × 1080, a very large one, and a narrow split.
+  it.each((['main', 'many', 'long', 'ordinary'] as const).flatMap(name => ([[1184, 884], [1125, 757], [1605, 937], [2500, 1500], [560, 757]] as const).map(([w, h]) => [name, w, h] as const)))('at the opening of the board « %s », %i × %i', (name, w, h) => {
+    const s = opening(name, w, h), k = Math.max(1, 0.86 / s), far = s < 0.62, bare = s < 0.42;
     const labels: Rect[] = [], circles: { what: string; x: number; y: number; r: number }[] = [];
     for (const el of document.querySelectorAll<HTMLElement>('.board-agent')) {
       const at = el.closest<HTMLElement>('.board-zone')!, r = parseFloat(el.querySelector<HTMLElement>('.board-ring')!.style.width) / 2;
       const x = px(at, 'left') + px(el, 'left'), y = px(at, 'top') + px(el, 'top') + r, what = el.querySelector('b')!.textContent!;
       circles.push({ what, x, y, r });
       for (const moon of el.querySelectorAll<HTMLElement>('.board-moon')) circles.push({ what: `a helper of ${what}`, x: x + parseFloat(/([-\d.]+)px/.exec(moon.style.left)![1]!), y: y - r + px(moon, 'top'), r: 14 });
+      const topic = bare ? null : el.querySelector<HTMLElement>('.board-topic'), line = far ? null : el.querySelector('.board-line');
       // The app's font: 7 px a letter at 13 px, the name's a little wider.
-      const texts: [string | null | undefined, number][] = [[what, 8], ...(far ? [] : [[el.querySelector('.board-topic')?.textContent, 6], [el.querySelector('.board-line')?.textContent, 5.8]] as [string | null | undefined, number][])];
-      const half = Math.min(100 * k, 111, Math.max(...texts.map(([text, w]) => (text?.length ?? 0) * w)) / 2 * k);
-      const rows = 20 + (far ? 0 : (el.querySelector('.board-topic') ? 18 : 0) + (el.querySelector('.board-line') ? 18 : 0));
+      const texts: [string | null | undefined, number][] = [[what, 8], ...(far ? [] : [[topic?.textContent, 6], [line?.textContent, 5.8]] as [string | null | undefined, number][])];
+      const named = Math.min(100 * k, 111, Math.max(...texts.map(([text, each]) => (text?.length ?? 0) * each)) / 2 * k);
+      // From afar the topic is one line, no wider than its own room.
+      const half = far && topic ? Math.max(named, Math.min(topic.textContent!.length * 6 / 2 + 5, parseFloat(topic.style.maxWidth) / 2 + 5) * k) : named;
+      const rows = 20 + (topic ? 18 : 0) + (line ? 18 : 0);
       labels.push({ what, x0: x - half, x1: x + half, y0: y + r + 9, y1: y + r + 7 + rows * k });
+      if (topic && far) {
+        const box = at.style;
+        expect(half, `${what} in its zone`).toBeLessThanOrEqual(Math.max(named, Math.min(px(el, 'left'), parseFloat(box.width) - px(el, 'left'))));
+      }
     }
     const chips = [...document.querySelectorAll<HTMLElement>('.board-chip:not(.unseen)')].map((el): Rect => {
-      const w = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
-      return { what: el.getAttribute('aria-label')!, x0: px(el, 'left') - w * k, x1: px(el, 'left') + w * k, y0: px(el, 'top') - 12.5 * k, y1: px(el, 'top') + 12.5 * k };
+      const half = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
+      return { what: el.getAttribute('aria-label')!, x0: px(el, 'left') - half * k, x1: px(el, 'left') + half * k, y0: px(el, 'top') - 12.5 * k, y1: px(el, 'top') + 12.5 * k };
     });
     expect(chips.length).toBeGreaterThan(1);
     const over: string[] = [];
+    const meet = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    const onCircle = (c: Rect, o: (typeof circles)[number]) => Math.hypot(o.x - Math.min(c.x1, Math.max(c.x0, o.x)), o.y - Math.min(c.y1, Math.max(c.y0, o.y))) < o.r;
     chips.forEach((c, i) => {
-      for (const o of [...labels, ...chips.slice(0, i)]) if (c.x0 < o.x1 && o.x0 < c.x1 && c.y0 < o.y1 && o.y0 < c.y1) over.push(`${c.what} over ${o.what}`);
-      for (const o of circles) if (Math.hypot(o.x - Math.min(c.x1, Math.max(c.x0, o.x)), o.y - Math.min(c.y1, Math.max(c.y0, o.y))) < o.r) over.push(`${c.what} over the circle of ${o.what}`);
+      for (const o of [...labels, ...chips.slice(0, i)]) if (meet(c, o)) over.push(`${c.what} over ${o.what}`);
+      for (const o of circles) if (onCircle(c, o)) over.push(`${c.what} over the circle of ${o.what}`);
+    });
+    if (far) labels.forEach((l, i) => {
+      labels.forEach((o, j) => { if (j < i && meet(l, o)) over.push(`the label of ${l.what} over ${o.what}'s`); });
+      for (const o of circles) if (onCircle(l, o)) over.push(`the label of ${l.what} over the circle of ${o.what}`);
     });
     expect(over).toEqual([]);
+  });
+
+  it('an ordinary window opens on what each agent works on, one line each', () => {
+    const s = opening('ordinary', 1125, 757);
+    expect(s).toBeLessThan(0.62);
+    expect(s).toBeGreaterThanOrEqual(0.42);
+    const topics = [...document.querySelectorAll<HTMLElement>('.board-topic')];
+    expect(topics.length).toBe(10);
+    // Room for a dozen letters at least, or it says nothing.
+    for (const topic of topics) expect(parseFloat(topic.style.maxWidth), topic.textContent!).toBeGreaterThanOrEqual(Math.min(80, topic.textContent!.length * 6));
+    expect(agent('Pim')).toHaveAttribute('title', 'Mouvement des robots sur le tableau');
+    expect(agent('Pim')).toHaveAccessibleName(/Mouvement des robots sur le tableau/);
   });
 });
 
@@ -617,18 +653,27 @@ it('paused, nothing moves nor fades', () => {
   expect(css).toContain('transition:none!important');
 });
 
-it('under .62 only name and badge', () => {
-  // jsdom applies no sheet of ours: the class the camera sets, and what the sheet hides under it.
-  render(board([session('Ada', { state: 'waiting_permission' })]));
-  expect(world()).not.toHaveClass('far');
-  for (let i = 0; i < 3; i++) key('-');
-  expect(world()).toHaveClass('far');
-  expect(node('Ada')).toHaveTextContent('Your approval');
+it('three levels: everything, then the topic without what it does under .62, then the name and the badge under .42', () => {
+  // jsdom applies no sheet of ours: the classes the camera sets, and what the sheet hides under them.
+  render(board([session('Ada', { state: 'waiting_permission' }), session('Ben', { state: 'working' })]));
   const style = document.createElement('style');
   style.textContent = readSheet();
   document.head.append(style);
-  expect(node('Ada').querySelector('.board-topic')).not.toBeVisible();
-  expect(node('Ada').querySelector('.board-label b')).toBeVisible();
-  expect(node('Ada').querySelector('.board-badge')).toBeVisible();
-  style.remove();
+  const shown = () => (['topic', 'line'] as const).filter(what => { const el = node('Ben').querySelector(`.board-${what}`); return el !== null && getComputedStyle(el).display !== 'none'; });
+  try {
+    expect(shown()).toEqual(['topic', 'line']);
+    for (let i = 0; i < 3; i++) key('-');
+    expect(shown()).toEqual(['topic']);
+    expect(getComputedStyle(node('Ben').querySelector('.board-topic')!).whiteSpace).toBe('nowrap');
+    for (let i = 0; i < 3; i++) key('-');
+    expect(shown()).toEqual([]);
+    expect(node('Ada').querySelector('.board-label b')).toBeVisible();
+    expect(node('Ada').querySelector('.board-badge')).toBeVisible();
+    expect(node('Ada')).toHaveTextContent('Your approval');
+  } finally { style.remove(); }
+});
+
+it("a rig's zone says its folder and its project under the pointer", () => {
+  render(board([session('Rio', { source: 'rig', rig: { seat: 'dev@crew', name: 'crew' } })]));
+  expect(within(zone('crew')).getByText('crew')).toHaveAttribute('title', 'crew\n/w/shop · Shop');
 });

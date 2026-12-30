@@ -1,6 +1,6 @@
 /* The Atelier's constellation (docs/mockups/atelier-constellation: sizes, colours and line styles are the approved mockup's).
    The camera (useCamera.ts) moves .board-world by its transform and sets --k and --k2, what keeps the names and the titles
-   readable from afar; .far is under 62 %. */
+   readable from afar; .far is under 62 %, .names under 42 %. */
 .board-stage { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: clip; touch-action: none; user-select: none; cursor: grab; background: color-mix(in srgb, var(--at-pane) 45%, var(--at-side)); }
 /* It takes the focus only for something of its own that went away, never by the Tab key. */
 .board-stage:focus { outline: none; }
@@ -72,7 +72,11 @@
 .board-badge.is-approval { --b: var(--approval-text); }
 .board-badge.is-question { --b: var(--warning); }
 .board-badge.is-error { --b: var(--danger-text); }
-.far :is(.board-topic, .board-line) { display: none; }
+/* From afar the topic takes one line, as wide as its agent's surroundings leave it (labels.ts sets it), and may pass its name. */
+.far .board-topic { display: block; white-space: nowrap; }
+.far .board-label:has(.board-topic) { max-width: 200px; }
+.far .board-label > :is(b, .board-topic) { max-width: min(190px, calc(212px / var(--k))); }
+.far .board-line, .names .board-topic { display: none; }
 .far .board-badge { margin-top: 1px; }
 
 /* The helpers at work, above their parent. */

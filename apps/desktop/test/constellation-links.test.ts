@@ -105,7 +105,7 @@ describe('the curve', () => {
 
 describe('the count\'s place', () => {
   const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 500, y: 0 }, to: { x: 1000, y: 0 } };
-  const PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
+  const PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8];
   const around = (t: number) => { const { x, y } = pointOn(c, t); return { x0: x - 1, y0: y - 1, x1: x + 1, y1: y + 1 }; };
   const covers = (spot: { x: number; y: number }, box: { x0: number; y0: number; x1: number; y1: number }) =>
     spot.x + CHIP_HALF.w > box.x0 && spot.x - CHIP_HALF.w < box.x1 && spot.y + CHIP_HALF.h > box.y0 && spot.y - CHIP_HALF.h < box.y1;
@@ -114,7 +114,7 @@ describe('the count\'s place', () => {
     expect(chipSpot(c, [])).toEqual({ x: 500, y: 0 });
   });
 
-  it('a chip never covers a label when one of its seven places is free', () => {
+  it('a chip never covers a label when one of its places is free', () => {
     for (const free of PLACES) {
       // Labels on every other place, narrow enough to leave that one free.
       const taken = PLACES.filter(t => t !== free).map(around);
@@ -146,7 +146,7 @@ describe('the count\'s place', () => {
 
   it('covers the edge of a label rather than its middle, when it must cover one', () => {
     const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
-    expect(chipSpot(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.73));
+    expect(chipSpot(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.8));
   });
 
   it('covers as little as it can, nearest the middle, when none is free', () => {

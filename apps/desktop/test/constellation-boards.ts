@@ -50,4 +50,14 @@ const long: BoardCase = {
   links: [link('ana', 'bartholomé-des-grands-chemins', 128, 1), link('ana', 'théodule', 3, 3)], tasks: [task('ana', 'clémence-éléonore')]
 };
 
-export const BOARDS = { main, many, long, one: { sessions: [main.sessions[0]!], links: [], tasks: [] } as BoardCase, none: { sessions: [], links: [], tasks: [] } as BoardCase };
+/** Ten agents of short topics in two projects and one without: what an ordinary window opens on, just under the zoom of the details. */
+const ordinary: BoardCase = {
+  sessions: [
+    ...([['Otto', 'waiting_permission', 'Version 0.5, dernières vérifications avant le tag'], ['Nova', 'working', 'Reconnexion après la veille'], ['Pim', 'working', 'Mouvement des robots sur le tableau'], ['Bix', 'idle', 'Documenter le protocole'], ['Echo', 'working', 'Notifications']] as const).map(([n, state, topic]) => agent(n, 'claude', 'jardin', state, topic, n === 'Nova' ? { helpers: [{ id: 'h', kind: 'Explore', task: 'Lire le client', state: 'working' }] } : {})),
+    ...([['Luna', 'waiting_input', 'Haut de la page d’accueil'], ['Rio', 'working', 'Accessibilité'], ['Milo', 'working', 'Mise en page sur téléphone'], ['Tess', 'working', 'Relecture des contrastes']] as const).map(([n, state, topic]) => agent(n, 'codex', 'velo', state, topic)),
+    agent('Kit', 'claude', 'none', 'idle', 'Essayer une idée', { cwd: '/tmp' })
+  ],
+  links: [link('nova', 'pim', 4, 3), link('bix', 'nova', 2, 50), link('milo', 'rio', 7, 1)], tasks: []
+};
+
+export const BOARDS = { main, many, long, ordinary, one: { sessions: [main.sessions[0]!], links: [], tasks: [] } as BoardCase, none: { sessions: [], links: [], tasks: [] } as BoardCase };

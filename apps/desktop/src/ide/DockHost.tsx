@@ -38,6 +38,8 @@ export interface DockHostProps {
   windowTitle?(t: Tab): string;
   /** A detached window closed by the user: `n` tabs came back to the main window (the toast). */
   onWindowClosed?(n: number): void;
+  /** A detached window opened: the app listens to its keys. */
+  onWindow?(view: Window): void;
 }
 
 /** Whether a group added right or left of `dg` lands beside its whole column: true when `dg` is alone in it. When it
@@ -288,7 +290,7 @@ export function arrivalOf(e: DropSpot, viewId: string, modelOf: (dg: DockviewGro
 /** An open detached window: its dockview group, its page, and where its bar is drawn. */
 interface Popped { dg: DockviewGroupPanel; win: Window; bar: HTMLElement; banner: HTMLElement }
 
-export function DockHost({ ws, store, title, body, label, alert, onTabMenu, onNewSession, emptyGroup, onPanelDrop, windowTitle = title, onWindowClosed }: DockHostProps): JSX.Element {
+export function DockHost({ ws, store, title, body, label, alert, onTabMenu, onNewSession, emptyGroup, onPanelDrop, windowTitle = title, onWindowClosed, onWindow }: DockHostProps): JSX.Element {
   const { t } = useI18n();
   const [api, setApi] = useState<DockviewApi | null>(null);
   // The panel (tab key) being dragged, from dockview's drag start to its drop or end; `dragging` shows the drop zone.
@@ -310,6 +312,8 @@ export function DockHost({ ws, store, title, body, label, alert, onTabMenu, onNe
   const [popped, setPopped] = useState<readonly Popped[]>([]);
   const windowClosed = useRef(onWindowClosed);
   windowClosed.current = onWindowClosed;
+  const opened = useRef(onWindow);
+  opened.current = onWindow;
   /** A detached window closed by the user (its ✕, Alt+F4): its tabs come back to the main window, told by a toast. */
   const closeByUser = (win: string) => {
     const n = latest.current.get().groups.filter(g => g.window === win).reduce((a, g) => a + g.tabs.length, 0);
@@ -533,6 +537,7 @@ export function DockHost({ ws, store, title, body, label, alert, onTabMenu, onNe
         w.addEventListener('dragend', ev => { tearOut(ev, w); endDrag(); }, true);
         for (const type of ends) w.addEventListener(type, lateEnd, true);
         watchLeave(w);
+        opened.current?.(w);
         const offMenus = handTabMenus(w);
         w.addEventListener('pagehide', offMenus, { once: true });
       }),

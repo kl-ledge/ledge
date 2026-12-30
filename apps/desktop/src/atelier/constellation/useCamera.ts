@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { clampZoom, FLOOR_KEEP, stepZoom, wheelZoom, ZOOM_MIN } from '@ledge/ui/atelier/zoom';
 import { useMotionPreferences } from '../../motionPreferences';
-import type { ScreenKeyHandler } from '../../nav/screenKeys';
+import { elementOf, type ScreenKeyHandler } from '../../nav/screenKeys';
 import type { Spot } from './place';
 
 /** Where the board stands in its stage: a board point `p` shows at `p * s + (x, y)`. */
@@ -62,8 +62,8 @@ const WHEEL_REST_MS = 120;
 const LINE_PX = 18;
 /** The names are kept this big, and a zone's title too, once the board is smaller. */
 const NAME_SCALE = 0.86, TITLE_SCALE = 0.9;
-/** Under this zoom only the names and what waits for the user are shown. */
-export const FAR = 0.62;
+/** Under the first zoom an agent's topic takes one line and what it does goes; under the second only the names and what waits for the user are shown. */
+export const FAR = 0.62, NAMES_ONLY = 0.42;
 /** How much the names, the badges and the counts are enlarged inside the board. */
 export const labelScale = (s: number): number => Math.max(1, NAME_SCALE / s);
 /** The floor's dots, in board units; twice as far apart from afar. */
@@ -109,6 +109,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
         el.style.setProperty('--k', String(labelScale(now.s)));
         el.style.setProperty('--k2', String(Math.max(1, TITLE_SCALE / now.s)));
         el.classList.toggle('far', now.s < FAR);
+        el.classList.toggle('names', now.s < NAMES_ONLY);
       }
       const dots = dotsRef.current;
       if (dots) {
@@ -229,7 +230,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
   const arm = useCallback((on: boolean) => { space.current = on; stageRef.current?.classList.toggle('can-pan', on); }, []);
   const keys = useCallback<ScreenKeyHandler>(e => {
     if (e.key === ' ') {
-      if (e.target instanceof Element && e.target.closest(OWN_SPACE)) return false;
+      if (elementOf(e.target)?.closest(OWN_SPACE)) return false;
       if (!e.repeat) arm(true);
       return true;
     }

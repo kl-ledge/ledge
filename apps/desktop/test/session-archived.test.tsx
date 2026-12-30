@@ -30,7 +30,7 @@ describe('the page of an archived session', () => {
     expect(document.querySelector('.session-reply')).toBeNull();
     await user.click(within(banner).getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.resume', id: 'old' }));
-    await user.click(within(banner).getByRole('button', { name: 'Put back at the table' }));
+    await user.click(within(banner).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.restore', id: 'old' }));
   });
 

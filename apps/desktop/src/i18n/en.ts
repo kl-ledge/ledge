@@ -88,13 +88,13 @@ export const en: Messages = {
       editOn: (m) => `Edit (on ${m})`, takeOver: 'Take over on this PC', hide: 'Hide on this PC',
       deleteAll: (n) => `Delete all (${n})…`,
       skipped: (k) => `${k} kept: their machine must update Ledge`,
-      restoreAll: 'Restore all', restoredAll: (n) => `${n} ${pluralEn(n, 'session', 'sessions')} put back at ${pluralEn(n, 'its', 'their')} table.`,
+      restoreAll: 'Restore all', restoredAll: (n) => `${n} ${pluralEn(n, 'session', 'sessions')} restored.`,
       read: 'Read'
     },
     archives: 'Archives', archiveFilter: 'Filter the archives', archiveFilterPh: 'Filter the archives…',
     archiveEmpty: 'Nothing archived yet.', archiveNone: 'No archive matches.',
     read: (name, project, task, when) => `Reread ${name}, ${project}, ${task}, archived ${when}`,
-    restoreOne: (name) => `Put ${name} back at the table`,
+    restoreOne: (name) => `Restore ${name}`,
     resumeOne: (name) => `Resume ${name}`,
     deleteOne: (name) => `Delete ${name}`,
     dropHelp: (name) => `Drop on a project to file ${name}.`,
@@ -784,7 +784,7 @@ export const en: Messages = {
       noRepo: 'No folder: to complete', addFolder: 'Add a folder', addFolderLabel: (n) => `Add a folder to ${n}`, edit: 'Edit', editLabel: (n) => `Edit ${n}`, delete: 'Delete', deleteLabel: (n) => `Delete ${n}`,
       add: 'New project',
       rules: 'Remembered folders',
-      rulesNote: 'When you file an agent without a project at a table, Ledge remembers its folder: the next sessions that start there join the same project.',
+      rulesNote: 'When you file an agent in a project, Ledge remembers its folder: the next sessions that start there join the same project.',
       rule: (path, machine) => `${path} on ${machine}`,
       target: (path) => `Project for ${path}`,
       forget: 'Forget', forgetLabel: (path) => `Forget ${path}`,
@@ -1114,7 +1114,7 @@ export const en: Messages = {
     archivedBanner: {
       pill: 'Archived', title: 'Archived session',
       body: (ago) => `${ago} · the agent is stopped, the conversation is read-only.`,
-      restore: 'Put back at the table', delete: 'Delete…', resume: 'Resume'
+      restore: 'Restore', delete: 'Delete…', resume: 'Resume'
     },
     outdated: (machine) => `Update Ledge on ${machine}`,
     undo: 'Undo',
@@ -1128,9 +1128,9 @@ export const en: Messages = {
         delete: (names) => `Delete ${names.length === 1 ? names[0] : `these ${names.length} sessions`}?`
       },
       body: {
-        end: (names) => `The agent stops now, even in the middle of a task. Its conversation stays readable and ${names.length > 1 ? 'the sessions stay at their table, marked' : 'it stays at its table, marked'} “Finished”.`,
+        end: (names) => `The agent stops now, even in the middle of a task. Its conversation stays readable and ${names.length > 1 ? 'the sessions stay in their project, marked' : 'it stays in its project, marked'} “Finished”.`,
         archive: (names, live) => `${live === 1 && names.length === 1 ? `${names[0]} is still working: Ledge stops it, then files it in the Archives.` : `${live} ${pluralEn(live, 'session is', 'sessions are')} still working: Ledge stops them, then files them in the Archives.`} You can read the conversation or resume it later.`,
-        delete: (names, live, archived) => `${names.length > 1 ? `These ${names.length} sessions disappear` : `${names[0]} disappears`} from Ledge${archived ? ', archives included' : ''}: thread, documents and place at the table. ${live > 0 ? `${live > 1 ? `${live} sessions are` : 'The session is'} still working: Ledge stops ${live > 1 ? 'them' : 'it'} first. ` : ''}The history the agent's tool keeps on the machine is not touched.`
+        delete: (names, live, archived) => `${names.length > 1 ? `These ${names.length} sessions disappear` : `${names[0]} disappears`} from Ledge${archived ? ', archives included' : ''}: thread, documents and place in the Atelier. ${live > 0 ? `${live > 1 ? `${live} sessions are` : 'The session is'} still working: Ledge stops ${live > 1 ? 'them' : 'it'} first. ` : ''}The history the agent's tool keeps on the machine is not touched.`
       },
       ok: { end: 'End', archive: 'End and archive', delete: 'Delete for good' },
       kids: (kind, kids, names) => `${kids} ${pluralEn(kids, 'subagent', 'subagents')} ${kind === 'delete' ? (kids > 1 ? 'are deleted' : 'is deleted') : kind === 'end' ? (kids > 1 ? 'stop' : 'stops') : (kids > 1 ? 'leave' : 'leaves')} with ${names.length > 1 ? 'them' : names[0]}.`,
@@ -1633,10 +1633,10 @@ export const en: Messages = {
     noProjects: 'No project yet.', noProjectsBody: 'Create a project to launch agents in it.', newProject: 'New project',
     agentName: 'Agent name', agentNameAuto: (n) => `${n} (random)`, agentNameHint: 'It is its address: other agents write to it by this name. Letters, digits, - and _; a name already taken gets a suffix.',
     pastNames: 'Used in this project before',
-    newAgent: 'A new agent', joins: (n, t) => `${n} will join the ${t} table`, seat: (n, m, r) => `Seat ${n} · ${m} · ${r}`, noRepo: 'no folder or repository',
+    newAgent: 'A new agent', joins: (n, t) => `${n} will join the ${t} project`, where: (m, r) => `${m} · ${r}`, noRepo: 'no folder or repository',
     missing: { prompt: 'Write the instruction', machine: 'No machine online', repos: 'Choose at least one folder or repository', name: 'Choose another name for the session' },
     cancel: 'Cancel', launch: 'Launch', launching: 'Launching…',
-    started: (n, t) => `${n} is starting at the ${t} table.`, startedNoTable: (n) => `${n} is starting, with no project.`, refused: (m) => `Launch refused: ${m}`,
+    started: (n, t) => `${n} is starting in the ${t} project.`, startedNoTable: (n) => `${n} is starting, with no project.`, refused: (m) => `Launch refused: ${m}`,
     timeout: 'The launch did not answer. Check the machine, then try again.',
     modelOf: (t: string) => `${t} model`, remembered: 'Last choice for this project kept',
     byDefault: 'Default', byDefaultHint: 'The one the agent picks by itself', defaultBadge: 'default',
@@ -1704,14 +1704,14 @@ export const en: Messages = {
       outdated: (m) => `${m}’s Ledge is too old for its projects: update it.`,
       outdatedLocal: (m) => `This PC’s Ledge is too old for ${m}’s projects: update it.`
     },
-    preview: (n, ms) => `${n} ${pluralEn(n, 'repository', 'repositories')}${ms ? ` on ${ms}` : ''}`, firstSession: ' · the table appears with the first session', newName: 'New project',
+    preview: (n, ms) => `${n} ${pluralEn(n, 'repository', 'repositories')}${ms ? ` on ${ms}` : ''}`, firstSession: ' · the project appears in the Atelier with the first session', newName: 'New project',
     create: 'Create the project', save: 'Save', saving: 'Saving…', cancel: 'Cancel', deleteProject: 'Delete the project',
     saved: (n) => `${n} saved.`,
     created: (n) => `Project ${n} created. It appears in the sidebar and the atelier with its first session.`,
-    createdWith: (n, names) => `Project ${n} created. ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${pluralEn(names.length, 'joins', 'join')} its table.`,
+    createdWith: (n, names) => `Project ${n} created. ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${pluralEn(names.length, 'joins', 'join')} the project.`,
     delete: {
       lead: (n) => `${n} disappears from the sidebar and the atelier. Its repositories stay untouched on your machines.`,
-      noAgents: 'No agent at this table.',
+      noAgents: 'No agent in this project.',
       agents: (n, names) => `${n} ${pluralEn(n, 'agent', 'agents')} (${names})`,
       toNone: () => 'will move to « No project ».',
       toProject: (_n, p) => `will join ${p}.`,

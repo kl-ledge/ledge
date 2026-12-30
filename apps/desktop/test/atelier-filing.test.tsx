@@ -143,9 +143,9 @@ describe('useToast', () => {
     const region = screen.getByRole('status');
     expect(region).toBeEmptyDOMElement();
     expect(document.querySelector('.toast')).toBeNull();
-    rerender(<Toast notice="Kit joins the Ledge table." />);
+    rerender(<Toast notice="Kit joins the Ledge project." />);
     expect(screen.getByRole('status')).toBe(region);
-    expect(region.querySelector('.toast')).toHaveTextContent('Kit joins the Ledge table.');
+    expect(region.querySelector('.toast')).toHaveTextContent('Kit joins the Ledge project.');
     rerender(<Toast notice={null} />);
     expect(screen.getByRole('status')).toBe(region);
     expect(region).toBeEmptyDOMElement();

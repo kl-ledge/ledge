@@ -86,7 +86,7 @@ describe('the project editor: a new project from the sidebar', () => {
     expect(row.querySelector('code')).toHaveTextContent('/home/me/paper');
     expect(row.querySelector('.pe-machine')).toHaveTextContent('Local');
     expect(dialog.getByText('Repositories · 1')).toBeVisible();
-    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper Rendering1 repository on Local · the table appears with the first session');
+    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper Rendering1 repository on Local · the project appears in the Atelier with the first session');
 
     await user.click(dialog.getByRole('button', { name: /^Create the project/ }));
     expect(dialog.getByRole('button', { name: /^Saving…/ })).toBeVisible();
@@ -465,7 +465,7 @@ describe('the project editor: « Move to › New project… »', () => {
     const sent = setsOf(d)[0]!.projects;
     expect(sent.projects.at(-1)).toEqual({ id: 'scratch', name: 'Scratch', color: 'violet', description: '', repos: [{ machine: 'local', path: '/tmp' }] });
     expect(sent.rules).toEqual([{ machine: 'local', path: '/tmp', project: 'scratch' }]);
-    expect(notice()).toHaveTextContent('Project Scratch created. Kit joins its table.');
+    expect(notice()).toHaveTextContent('Project Scratch created. Kit joins the project.');
     expect(boardZone('Scratch')).toContainElement(boardAgent('Kit'));
   });
 
@@ -671,10 +671,10 @@ describe('the window of another machine\'s project (#160 follow-up, card 2)', ()
 
 describe('the notice of a new project with its agents', () => {
   it('agrees with one agent or several (fr and en)', () => {
-    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit'])).toBe('Projet Scratch créé. Kit rejoint sa table.');
-    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit', 'Otto', 'Nova'])).toBe('Projet Scratch créé. Kit, Otto et Nova rejoignent sa table.');
-    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit'])).toBe('Project Scratch created. Kit joins its table.');
-    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit', 'Otto'])).toBe('Project Scratch created. Kit and Otto join its table.');
+    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit'])).toBe('Projet Scratch créé. Kit rejoint le projet.');
+    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit', 'Otto', 'Nova'])).toBe('Projet Scratch créé. Kit, Otto et Nova rejoignent le projet.');
+    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit'])).toBe('Project Scratch created. Kit joins the project.');
+    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit', 'Otto'])).toBe('Project Scratch created. Kit and Otto join the project.');
   });
 });
 

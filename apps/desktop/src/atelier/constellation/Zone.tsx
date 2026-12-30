@@ -16,6 +16,8 @@ const PENCIL = ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'];
 /** A zone's name: its project's, its rig's, or « Sans projet ». */
 export const zoneName = ({ project, rig }: BoardZone, t: Messages): string =>
   !project ? t.side.unassigned : rig?.kind !== 'kernel' ? project.name : rig.name === COORDINATOR_RIG ? t.rooms.coordination : t.rooms.kernel;
+/** Under the pointer, the name whole; a rig's folder and its project with it. */
+const zoneTitle = ({ rig }: BoardZone, name: string): string => [name, [rig?.folder, rig?.project].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
 /** Its colour; « Sans projet » has none. */
 export const zoneColor = ({ project }: BoardZone): string => (project ? PROJECT_COLORS[project.color] : 'var(--at-ink2)');
 const place = ({ x, y, w, h }: Box): CSSProperties => ({ left: x, top: y, width: w, height: h });
@@ -46,7 +48,7 @@ export function Zone({ zone, box, lifted, dropping, isolated, broadcast, actions
       <h2 data-grip="" onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('button,[role=menu]')) onGrip(e); }}>
         <i aria-hidden="true" />
         <span className="board-title">
-          <span><b title={name}>{name}</b>{zone.project && !zone.rig && <ProjectMark id={zone.project.id} />}</span>
+          <span><b title={zoneTitle(zone, name)}>{name}</b>{zone.project && !zone.rig && <ProjectMark id={zone.project.id} />}</span>
           <small>{dropping !== null ? t.list.dropNow(dropping) : working > 0 ? t.board.working(working) : t.board.calm}</small>
         </span>
         {zone.project && <Menu open={menu} onOpenChange={setMenu} label={t.atelier.actions(name)} className="room-menu-wrap" menuClassName="assign-menu room-menu"

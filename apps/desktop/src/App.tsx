@@ -644,7 +644,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // End, archive, resume, restore, delete (lot 8): the confirmation below; the atelier and the session page hand it their menus.
   const actions = useSessionActions({ client: fleetClient, sessions, archived: fleetView.archived, machines, errors, notify });
   resumeNow.current = { actions, notify };
-  // The session menu, from the atelier's seats and the session page's header « … » (one at a time).
+  // The session menu, from the Atelier's agents and the session page's header « … » (one at a time).
   // A rename asked from the session page or the atelier happens in the sidebar's tree: it is brought into view first.
   const sessionMenu = useContextMenu({ client: fleetClient, sessions, archived: fleetView.archived, projects: treeProjects?.projects ?? NO_PROJECTS, onShowTerminal: showTerminal,
     onRenameStart: () => { if (!(layout.sideOpen && layout.sideView === 'projects')) onLayout({ type: 'view', view: 'projects' }); } });
@@ -664,10 +664,16 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const chatPage = useMemo(() => ({ client: fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, prefs: sessionPrefs, setPrefs: setSessionPrefs }), [fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, sessionPrefs, setSessionPrefs]);
   /** What the Atelier's popup shows, while the Atelier is the tab in front. */
   const popupChat = useRef<PopupChatNow | null>(null);
+  /** The detached windows open now. */
+  const detached = useRef(new Set<Window>());
   const popupInFront = () => (front?.kind === 'atelier' ? popupChat.current : null);
   // Ledge shows the agent's screen (focused window, pane open, agent tab active): that is the terminal in front, no sound.
   // In the IDE, the front tab of the focused group on its own view, never the stored preference; the Atelier's popup likewise.
-  watching.current = () => { const p = popupInFront(); return p ? watchedSession({ focused: document.hasFocus(), agentView: p.view === 'terminal', placeId: p.session.id, helper: p.helper }) : watchedTab({ focused: document.hasFocus(), front, session: front && known.find(s => s.id === front.ref), helper: place.kind === 'session' && place.id === front?.ref ? place.helper : undefined }); };
+  watching.current = () => {
+    const focused = document.hasFocus(), chat = popupInFront();
+    if (chat) return watchedSession({ focused, agentView: chat.view === 'terminal', placeId: chat.session.id, helper: chat.helper });
+    return watchedTab({ focused, front, session: front && known.find(s => s.id === front.ref), helper: place.kind === 'session' && place.id === front?.ref ? place.helper : undefined });
+  };
   useEffect(preloadPlaces, []);
   // The view a session's page opens on (#300): « Vue par défaut d'une session » (Settings › General), which replaces the memory
   // of the last view. A view changed on the page lasts for that visit (`seatView`), for every session now. An OMP seat of OpenRig
@@ -717,20 +723,20 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     return e;
   };
   /** Ctrl + ² with the Atelier's popup open: its own view turns, as a tab's does. False without one that has a terminal. */
-  const flipPopup = () => {
+  const flipPopup = (page: Document) => {
     const p = popupInFront();
     if (!p || p.helper !== undefined || !hasTerminal(sessionTab(p.session), p.session)) return false;
     const toThread = p.view === 'terminal';
     p.onView(toThread ? 'thread' : 'terminal');
     // On the terminal, the page takes the keyboard there by itself.
-    if (toThread) requestAnimationFrame(() => focusThread(document.querySelector('.board-popup') ?? document));
+    if (toThread) requestAnimationFrame(() => focusThread(page.querySelector('.board-popup') ?? page));
     return true;
   };
   // Ctrl + ² from outside a terminal (the thread, the reply, the panel's Modifications): the Terminal view, and the keyboard
   // into the agent's screen (or its banner's button when it cannot be typed into). A view just asked for draws its xterm in
   // the renders this key starts, so the focus waits for the next frame.
-  const toTerminal = () => {
-    if (flipPopup()) return true;
+  const toTerminal = (from: Document) => {
+    if (flipPopup(from)) return true;
     // The tab in front of the focused group, if it has a terminal view (else the key is not taken).
     const s = front && known.find(x => x.id === front.ref);
     if (!front || !s || !hasTerminal(front, s)) return false;
@@ -744,7 +750,9 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // panel: the keyboard goes back to the left view, which does not change.
   termThread.current = () => {
     const fromAgent = document.activeElement?.closest('.agent-view') !== null;
-    if (fromAgent && document.activeElement?.closest('.board-popup') && flipPopup()) return;
+    // The key is heard by the terminal itself, in a detached window too, whose page is not this one's.
+    const page = [document, ...[...detached.current].map(w => w.document)].find(p => p.activeElement?.closest('.board-popup .agent-view'));
+    if (page && flipPopup(page)) return;
     if (front && (front.kind === 'session' || front.kind === 'seat')) {
       // The IDE: the view is the front tab's own; from the agent's screen it goes back to the thread, else the focus returns to the left view.
       const s = known.find(x => x.id === front.ref);
@@ -867,7 +875,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     },
     moveTab: step => wsStore.update(w => moveActive(w, step)), moveTabVertical: step => wsStore.update(w => moveActiveVertical(w, step)) }), [onLayout, wsStore, termStore, dispatch]);
   termPanel.current.group = n => ideKeys.focusGroup?.(n);
-  useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss } : null, toTerminal, ide: ideKeys });
+  const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss } : null, toTerminal, atelier: front?.kind === 'atelier', ide: ideKeys });
   const close = () => dispatch({ type: 'modal', modal: null });
   // Bumped by each broadcast that reached someone: the sidebar's selection, kept until then, is emptied.
   const [broadcastSent, setBroadcastSent] = useState(0);
@@ -878,24 +886,24 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const base = place.kind === 'settings' ? place.back : place;
   const filter = base.project !== 'all' && base.project !== 'none' ? base.project : undefined;
   // Launching from the form: one at a time, nothing optimistic. Once the daemon says launched, the form closes, the filter
-  // shows the launch's table, the seat lights and the notice names who starts where.
+  // shows the launch's project, the board goes to the agent and the notice names who starts where.
   // `where`: the IDE modal's « Ouvrir » (the old form has none).
   const launched = useRef<{ name: string; project: string; projectId: string; where?: LaunchWhere } | null>(null);
   const launcher = useLaunch(fleetView, id => {
     const preview = launched.current;
-    // The table is the launched session's own, once listed (the daemon lists it before answering), or none (« Sans projet »: the
-    // form's project is no table then, as for a chat card); the preview's until then.
+    // The project is the launched session's own, once listed (the daemon lists it before answering), or none (« Sans projet »,
+    // whatever the form's was); the preview's until then.
     const s = sessions.find(x => x.id === id);
     const ownId = s ? projectIdOf(s) : null;
     const own = ownId ? projects?.projects.find(p => p.id === ownId) : undefined;
-    const table = own ? { id: own.id, name: own.name } : s ? { id: 'none', name: null } : preview ? { id: preview.projectId, name: preview.project } : null;
+    const into = own ? { id: own.id, name: own.name } : s ? { id: 'none', name: null } : preview ? { id: preview.projectId, name: preview.project } : null;
     dispatch({ type: 'modal', modal: null });
     // In the IDE the session opens where the modal's « Ouvrir » said, and the overview's filter stays. No `where` in the preview
     // (`?? openSession`): a launch sent from the old form, answered after the IDE switch was turned on.
     dispatch({ type: 'open', id, where: preview?.where ?? ideNow.current.openSession });
     filing.markSeated(id);
     const name = s?.name ?? preview?.name ?? '';
-    if (table) notify(table.name !== null ? t.launch.started(name, table.name) : t.launch.startedNoTable(name));
+    if (into) notify(into.name !== null ? t.launch.started(name, into.name) : t.launch.startedNoTable(name));
   });
   // The form closed (Escape, Cancel, another dialog): nothing is waited for any more; a late answer is not announced.
   const { reset: resetLaunch } = launcher;
@@ -1270,7 +1278,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
             onClose={panelClose} onHide={() => onLayout({ type: 'show', panel: 'bottom', on: false })}
             onDockDrop={dockToPanel} onArrange={next => panelStore.update(() => next)} onRefused={() => notify(t.ide.panel.onlyTerms)} />
         }
-        editor={<IdeDock ws={ws} store={wsStore} title={title} body={body} label={label} alert={alert} onTabMenu={(tab, at, doc) => setTabMenu({ tab, at, doc })} onNewSession={gid => { wsStore.update(w => focusGroup(w, gid)); dispatch({ type: 'modal', modal: { kind: 'launch', from: 'plus' } }); }} emptyGroup={emptyGroup} onPanelDrop={panelToDock} windowTitle={windowTitle} onWindowClosed={n => notify(t.ide.windows.closed(n))} />}
+        editor={<IdeDock ws={ws} store={wsStore} title={title} body={body} label={label} alert={alert} onTabMenu={(tab, at, doc) => setTabMenu({ tab, at, doc })} onNewSession={gid => { wsStore.update(w => focusGroup(w, gid)); dispatch({ type: 'modal', modal: { kind: 'launch', from: 'plus' } }); }} emptyGroup={emptyGroup} onPanelDrop={panelToDock} windowTitle={windowTitle} onWindowClosed={n => notify(t.ide.windows.closed(n))} onWindow={w => { detached.current.add(w); w.addEventListener('pagehide', () => detached.current.delete(w)); listenTo(w); }} />}
         footer={<Footer dispatch={dispatch} localDown={localDown} island={isNative() ? undefined : island} machines={footMachines} />}
         // No amber in the IDE's status bar: the alert is told once, in a toast (red stays at 100 %).
         usage={showUsage ? <UsageFooter groups={usage.groups} threshold={Infinity} alertAt={usage.threshold} label={usage.label} now={usage.now} onSettings={() => dispatch({ type: 'settings', section: 'general' })} /> : undefined} />

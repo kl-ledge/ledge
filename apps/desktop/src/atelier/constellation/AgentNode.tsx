@@ -7,21 +7,8 @@ import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
 import { helperState, sheetState } from '../layout';
 import type { BoardState } from './model';
-import type { Spot } from './place';
+import { MOON_MAX, moonsOf, radiusOf } from './moons';
 
-/** A circle's radius, in board units: smaller for an agent that asks for no attention. */
-export const radiusOf = (state: BoardState): number => (state === 'free' || state === 'offline' ? 36 : 48);
-/** The helpers around their parent, above its circle; past the last place, « +N ». */
-const MOON_MAX = 5, MOON_GAP = 24, MOON_STEP = 27;
-export const MOON_RADIUS = 14;
-/** Where the moons of so many helpers stand, from their parent's centre. */
-export function moonsOf(helpers: number, r: number): Spot[] {
-  const count = Math.min(helpers, MOON_MAX);
-  return Array.from({ length: count }, (_, i) => {
-    const angle = ((i - (count - 1) / 2) * MOON_STEP - 90) * Math.PI / 180;
-    return { x: (r + MOON_GAP) * Math.cos(angle), y: (r + MOON_GAP) * Math.sin(angle) };
-  });
-}
 /** A helper's state on its moon: a sign for what is not plain work, so that no colour is alone to tell it. */
 const MOON_SIGN: Partial<Record<BoardState, string>> = { approval: '!', question: '?', error: '×' };
 /** The logo against its circle's radius. */
@@ -47,6 +34,8 @@ export interface AgentNodeProps {
   /** What waits for the user, whatever the agent does meanwhile. */
   badge: 'approval' | 'question' | null;
   topic: string | null;
+  /** From afar, how wide its one line may be, in pixels of the label: 0 when it has no room, null when it takes its usual lines. */
+  room: number | null;
   /** What it does, or since when it is free. */
   line: string | null;
   helpers: readonly Helper[];
@@ -66,7 +55,7 @@ const together = (text: string): string => text.replace(/ (?=[:;?!»])/g, '\u00a
 /** An agent: its provider's logo in a circle (or the pack's mascot), its name, its task, what it does, and its helpers beside it. */
 export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element {
   const { t } = useI18n();
-  const { id, state, badge, topic, api } = p;
+  const { id, state, badge, topic, room, api } = p;
   const r = radiusOf(state);
   const pet = mascotOf(usePack(), p.tool, id, state === 'work');
   // An error and what waits for the user stand out in a tag; the state is said in words in every case.
@@ -86,7 +75,7 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
         </span>
         <span className="board-label">
           <b><SessionName session={{ name: p.name, label: p.label }} /></b>
-          {topic && <span className="board-topic">{together(topic)}</span>}
+          {topic && room !== 0 && <span className="board-topic" style={room === null ? undefined : { maxWidth: room }}>{together(topic)}</span>}
           {p.line && <span className="board-line">{p.line}</span>}
           {tag && <span className={`board-badge is-${tag}`}>{t.board.state[tag]}</span>}
         </span>

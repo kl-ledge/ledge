@@ -68,7 +68,8 @@ const renderChat: BoardProps['renderChat'] = o => <Place {...o} compact />;
 const renderPair: BoardProps['renderPair'] = o => <PairPlace client={client} {...o} />;
 
 interface Given extends Partial<Omit<BoardProps, 'sessions'>> { /** This session is open in a tab beside the board. */ tab?: { session: Session; view: SessionView } }
-function Keys({ sessions }: { sessions: readonly Session[] }): null { useKeys(dispatch, { state: HOME, order: sessions, screen: keys, undo: () => false }); return null; }
+let listen: ReturnType<typeof useKeys>;
+function Keys({ sessions }: { sessions: readonly Session[] }): null { listen = useKeys(dispatch, { state: HOME, order: sessions, screen: keys, undo: () => false, atelier: true }); return null; }
 const TAB = { key: 'session:ada', group: 'g2', visible: true, active: false }, ATELIER = { key: 'atelier', group: 'g1', visible: true, active: true };
 const app = (sessions: readonly Session[] = TEAM, { tab, ...o }: Given = {}) => (
   <LangProvider lang="en"><TermStoreContext.Provider value={store}><ScreenKeysContext value={keys}>
@@ -396,17 +397,19 @@ describe('the session read stays', () => {
     expect(memory.get('local:ada').draft).toBe('Later');
   });
 
-  it('Escape closes it in a detached window too, where the app hears no key, but not from the terminal', () => {
+  it('Escape closes it in a detached window too, but not from the terminal', () => {
     const frame = document.body.appendChild(document.createElement('iframe')), other = frame.contentDocument!;
     try {
-      render(createPortal(app(), other.body));
+      render(createPortal(<div className="ide-atelier">{app()}</div>, other.body));
+      listen(frame.contentWindow!);
       const open = () => other.querySelector('.board-popup');
       fireEvent.click(other.querySelector('[data-agent="local:ada"], [data-agent="ada"]')!);
       expect(open()).not.toBeNull();
       const shell = open()!.appendChild(other.createElement('div'));
-      shell.setAttribute('data-terminal', '');
+      shell.setAttribute('data-terminal', ''); shell.tabIndex = 0; shell.focus();
       fireEvent.keyDown(shell, { key: 'Escape' });
       expect(open()).not.toBeNull();
+      shell.blur();
       fireEvent.keyDown(open()!, { key: 'Escape' });
       expect(open()).toBeNull();
     } finally { cleanup(); frame.remove(); }
