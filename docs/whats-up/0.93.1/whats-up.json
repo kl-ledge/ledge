@@ -1,0 +1,16 @@
+{
+  "version": "0.93.1",
+  "items": [
+    {
+      "id": "issue-watch",
+      "title": "Les issues GitHub arrivent à ton équipe",
+      "text": "Ledge surveille ton dépôt et confie chaque nouvelle issue à ton équipe. Pour une fonctionnalité, il te demande d’abord. À activer avec « ledge issues add ».",
+      "video": "issue-watch.mp4",
+      "poster": "issue-watch-poster.png",
+      "en": {
+        "title": "GitHub issues reach your team",
+        "text": "Ledge watches your repository and gives each new issue to your team. For a feature, it asks you first. Turn it on with “ledge issues add”."
+      }
+    }
+  ]
+}

@@ -4,6 +4,12 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.93.1 - 2026-12-30
+
+### Autres
+
+- **Le clip « What's up ? » de la surveillance des issues**, qui manquait à la 0.93.0. Au premier démarrage après la mise à jour, Ledge Desktop montre comment une demande de fonctionnalité te parvient, et comment ton équipe revient vers toi sur un bug. Rien d'autre ne change.
+
 ## 0.93.0 - 2026-12-30
 
 ### Nouveautés
