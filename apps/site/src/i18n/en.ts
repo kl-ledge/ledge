@@ -134,6 +134,7 @@ export const en: Catalogue = {
           { term: 'MRs and PRs', text: 'GitHub and GitLab: the pipeline, the failing job, "ask the agent to fix it", merge.' },
           { term: 'Mockups', text: 'Those of a session or a mission open in Ledge, with their captures.' },
           { term: 'Tasks and decisions', text: 'An agent hands a task to another one, or puts a decision to you that waits for your answer.' },
+          { term: 'GitHub issues', text: 'Ledge watches a repository and hands new issues to your OpenRig team. A feature request waits for your go-ahead first.' },
           { term: 'Routines', text: 'An instruction typed into a session at set times: a briefing at 8, a review on Friday.' },
           { term: 'Your notes', text: 'Markdown notes that the agents read, and that they can offer to correct.' }
         ]

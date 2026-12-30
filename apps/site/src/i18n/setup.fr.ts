@@ -1,6 +1,7 @@
 import type { SetupCopy, SetupGroup, SetupId } from '../data/setups.ts';
 
-// The French copy of the setup page, word for word the text of the approved mockup (`mockup/Installer.html`). Each guide
+// The French copy of the setup page, the text of the approved mockup (`mockup/Installer.html`) plus the GitHub issues
+// step the owner asked for afterwards. Each guide
 // was written from `README.md`, `docs/guides/` and `apps/relay/README.md`: when one of them changes, so does its guide here.
 export const setupFr: {
   lead: string;
@@ -118,7 +119,8 @@ export const setupFr: {
         { title: 'Démarrez-le depuis Ledge', blocks: ['Ouvrez OpenRig dans la barre latérale, puis « Démarrer ». « Infrastructure » dit si tout va bien.'] },
         { title: 'Branchez Ledge', blocks: ['Dans Missions, « Connecter Ledge à OpenRig », puis « Redémarrer OpenRig ». Ses questions et ses autorisations arrivent alors dans « À toi », sur l’île et sur le téléphone.'] },
         { title: 'Choisissez qui répartit le travail', blocks: ['Facultatif : « Remplacer le kernel » met un seul coordinateur, Ledge, à la place de ceux d’OpenRig. « Revenir au kernel » défait tout.'] },
-        { title: 'Faites une demande', blocks: ['« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.'] }
+        { title: 'Faites une demande', blocks: ['« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.'] },
+        { title: 'Confiez-lui vos issues GitHub', blocks: ['Facultatif. Il faut `gh` connecté à votre compte sur cette machine. Indiquez votre dépôt et le siège qui reçoit :', { command: 'issues', where: 'WSL ou serveur' }, 'Ledge donne les issues ouvertes ensuite par vous, les membres ou les collaborateurs du dépôt. Une demande de fonctionnalité attend votre accord. `ledge issues pause`, suivi du dépôt, suspend la surveillance.'] }
       ],
       check: ['Votre demande devient une carte dans Missions, puis passe dans « En cours ».']
     },

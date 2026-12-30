@@ -106,7 +106,8 @@ export const setupEn: SetupCatalogue = {
         { title: 'Start it from Ledge', blocks: ['Open OpenRig in the sidebar, then "Start". "Infrastructure" says whether all is well.'] },
         { title: 'Connect Ledge', blocks: ['In Missions, "Connect Ledge to OpenRig", then "Restart OpenRig". Its questions and approvals then arrive in "Yours", on the island and on the phone.'] },
         { title: 'Choose who hands out the work', blocks: ['Optional: "Replace the kernel" puts a single coordinator, Ledge, in place of OpenRig\'s own. "Back to the kernel" undoes it all.'] },
-        { title: 'Make a request', blocks: ['"+ New request": describe what you want and name the project.'] }
+        { title: 'Make a request', blocks: ['"+ New request": describe what you want and name the project.'] },
+        { title: 'Hand it your GitHub issues', blocks: ['Optional. `gh` must be signed in to your account on this machine. Give your repository and the seat that receives them:', { command: 'issues', where: 'WSL or server' }, 'Ledge hands over the issues opened from then on by you, the repository\'s members or its collaborators. A feature request waits for your go-ahead. `ledge issues pause`, followed by the repository, suspends the watch.'] }
       ],
       check: ['Your request becomes a card in Missions, then moves to "In progress".']
     },

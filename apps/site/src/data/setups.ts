@@ -64,6 +64,7 @@ export const commands = {
   relayEnable: both('sudo systemctl enable --now ledge-relay'),
   relayHealth: { en: 'curl https://relay.example.com/healthz', fr: 'curl https://relais.exemple.com/healthz' },
   setup: both('ledge setup'),
+  issues: { en: 'ledge issues add github.com/you/your-repo --to orch-lead@web-dev', fr: 'ledge issues add github.com/vous/votre-depot --to orch-lead@web-dev' },
   update: both('npm i -g @paradow/ledge@latest && systemctl --user restart ledge-daemon'),
   uninstall: both('ledge uninstall'),
   wslWhich: both('wsl -l -v\nwsl --exec sh -c \'whoami; test -f ~/.ledge/token && echo token found\''),

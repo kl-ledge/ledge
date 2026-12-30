@@ -133,6 +133,7 @@ export const fr = {
           { term: 'MR et PR', text: 'GitHub et GitLab : le pipeline, le job qui échoue, « demander à l’agent de corriger », fusionner.' },
           { term: 'Les maquettes', text: 'Celles d’une session ou d’une mission s’ouvrent dans Ledge, avec leurs captures.' },
           { term: 'Les tâches et décisions', text: 'Un agent confie une tâche à un autre, ou vous pose une décision qui attend votre réponse.' },
+          { term: 'Les issues GitHub', text: 'Ledge surveille un dépôt et confie les nouvelles issues à votre équipe OpenRig. Une demande de fonctionnalité attend d’abord votre accord.' },
           { term: 'Les routines', text: 'Une consigne tapée dans une session à heures fixes : un briefing à 8 h, un bilan le vendredi.' },
           { term: 'Vos notes', text: 'Des notes Markdown que les agents lisent, et qu’ils peuvent proposer de corriger.' }
         ]
