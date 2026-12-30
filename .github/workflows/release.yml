@@ -1,26 +1,35 @@
 # Releases Ledge from an annotated tag: the daemon and the relay on npm, Ledge Desktop (which carries the notch) with its
-# updater manifest latest-desktop.json on the GitHub release, and the branch `production` that Railway deploys.
+# updater manifests on the GitHub release, and the branch `production` that Railway deploys.
 #
-# The version lives in the repository: `pnpm version:set X.Y.Z` writes it, in a pull request `chore: release vX.Y.Z`,
-# and the tag vX.Y.Z is pushed on that merged commit of main. The workflow never stamps a version: it refuses a tag
-# that differs from packages/ledge/package.json (test/version.test.ts keeps every other spot equal to it).
+# The version lives in the repository: `pnpm version:set X.Y.Z` writes it on a branch release/vX.Y.Z, whose pull request
+# runs release-build.yml (both Windows installers, unsigned) beside CI, Windows panes and the whole E2E. `pnpm
+# release-merge <n>` merges it, with a merge commit, only once all four passed on the very tree it merges; the tag vX.Y.Z
+# is pushed on that merge commit. The workflow never stamps a version: it refuses a tag that differs from
+# packages/ledge/package.json (test/version.test.ts keeps every other spot equal to it).
+#
+# The tag builds no installer and runs no test suite: the job version asks scripts/release-gate.mjs for the four pull
+# request runs that tested the tag's own tree, and refuses the tag when one is missing (a squash merge, main moved, a red
+# workflow). The job sign takes the two installers from that release-build run, signs them for this version, and checks
+# each signature as an installed Desktop will before anything is published. The npm packages and the phone app are still
+# built here (job pack): npm's provenance then names the run that built them.
+#
 # The release is titled « Ledge vX.Y.Z »; its notes and the updater's are the X.Y.Z section of CHANGELOG.md, which
 # `pnpm version:set` writes and the pull request reviews (scripts/changelog.mjs, ADR 0005). A tag whose version has no
 # section is refused before anything is published. The install block, the installer's SHA-256 and the phone app's
-# fingerprint are appended to the release page. Re-running on an existing
-# release replaces the assets and the notes.
+# fingerprint are appended to the release page. Re-running on an existing release replaces the assets and the notes.
 #
 # A tag with a « - » (v1.2.3-rc.1, on a repository at 1.2.3) is a pre-release: npm under the dist-tag `next`, a GitHub
 # pre-release never marked latest and without latest-desktop.json, and production left alone. Installed Ledge Desktops
 # read releases/latest/download/latest-desktop.json, so they never see it.
 #
-# workflow_dispatch is a dry run of the repository's version: everything is built and checked, the installer is kept
-# as an artifact for 7 days, nothing is published.
+# workflow_dispatch is a rehearsal of the repository's version: it needs the same proofs, so it runs on main just after a
+# release/v* merge; it signs with the real key, checks, shows the manifests, keeps the signed installers 7 days, and
+# publishes nothing. To try a branch on a PC, run release-build.yml by hand on it instead.
 #
-# The signing key never sits beside a token that can write (ADR 0014 of kl-ledge/berth, the same contract):
-# `windows-build` holds TAURI_SIGNING_* with a read-only token; `npm` only gets the OIDC identity npm trusts;
-# `github-release` writes the release and never sees the key. Every action is pinned by commit, its version in a
-# comment, and checkouts do not keep the token in .git/config.
+# The signing key never sits beside a token that can write (ADR 0014 of kl-ledge/berth, the same contract): `sign` holds
+# TAURI_SIGNING_* with a token that only reads; `npm` only gets the OIDC identity npm trusts; `github-release` writes the
+# release and never sees the key. Every action is pinned by commit, its version in a comment, and checkouts do not keep
+# the token in .git/config.
 name: Release
 
 on:
@@ -45,15 +54,18 @@ env:
   NO_WSL_FEED: latest-desktop-no-wsl.json
 
 jobs:
-  # The version every later job uses, and the refusal of a tag the repository does not carry.
+  # The version every later job uses, the refusal of a tag the repository does not carry, and of a tree its release pull
+  # request did not prove.
   version:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       version: ${{ steps.read.outputs.version }}
       tag: ${{ steps.read.outputs.tag }}
       npm: ${{ steps.read.outputs.npm }}
+      run: ${{ steps.gate.outputs.run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -84,10 +96,17 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "npm=$npm" >> "$GITHUB_OUTPUT"
           echo "Release $tag (repository $v, npm $npm, publish $PUBLISH, prerelease $PRERELEASE)"
+      # release-build, CI, Windows panes and E2E passed on the release pull request with this very tree; the release build's
+      # run is the one whose installers `sign` takes.
+      - name: Find the release pull request's proofs
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-gate.mjs "$GITHUB_SHA"
 
-  # Tests, builds and packs everything that is not Windows. The npm packages are packed here once; the job `npm`
-  # publishes these very tarballs, so the relay keeps the phone build its check compared.
-  checks:
+  # Builds and packs everything that is not Windows; the tests ran on the release pull request. The npm packages are
+  # packed here once; the job `npm` publishes these very tarballs, so the relay keeps the phone build its check compared.
+  pack:
     needs: version
     runs-on: ubuntu-latest
     permissions:
@@ -101,15 +120,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: sudo apt-get install -y tmux
       - run: pnpm install --frozen-lockfile
-      # Every spot the version is written in agrees with packages/ledge/package.json (test/version.test.ts).
-      - run: pnpm vitest run --config vitest.scripts.config.ts
-      - run: pnpm --filter @ledge/protocol test
-      # The launch tests attach to real tmux sessions: tmux refuses to attach without a TERM, which the runner leaves unset.
-      - run: pnpm --filter @paradow/ledge test
-        env:
-          TERM: xterm
       - run: pnpm --filter @paradow/ledge build
       # The phone app is built here, on Linux: the Windows checkout's autocrlf would change the bytes, hence the fingerprint.
       # Only its build.json travels on, to the release.
@@ -120,7 +131,6 @@ jobs:
           path: apps/mobile/dist/build.json
           if-no-files-found: error
       # The relay package carries the phone build just made: its web/build.json must be the uploaded one.
-      - run: pnpm --filter @paradow/ledge-relay test
       - run: pnpm --filter @paradow/ledge-relay build
       - run: pnpm --filter @paradow/ledge-relay pack:web
       - name: Check the relay package
@@ -148,15 +158,16 @@ jobs:
           path: ${{ runner.temp }}/npm/*.tgz
           if-no-files-found: error
 
-  # Builds and signs Ledge Desktop. The signing key lives in this job: its token only reads.
-  windows-build:
-    needs: [version, checks]
-    runs-on: windows-latest
+  # Signs the two installers the release pull request built (release-build.yml, the run the gate found), checks each
+  # signature as an installed Desktop will, and keeps them for github-release. The signing key lives in this job only,
+  # in the one step that signs: its token only reads.
+  sign:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: pwsh
+      actions: read
     env:
       VERSION: ${{ needs.version.outputs.version }}
       TAG: ${{ needs.version.outputs.tag }}
@@ -169,160 +180,41 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # The Rust pinned in rust-toolchain.toml, not the stable of the day: a release builds with the version the repository names.
-      - name: Read the pinned Rust version
-        id: rust
-        run: |
-          $channel = (Select-String -Path rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"').Matches | Select-Object -First 1
-          if (-not $channel) { throw "rust-toolchain.toml names no channel" }
-          "toolchain=$($channel.Groups[1].Value)" >> $env:GITHUB_OUTPUT
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
+      # Desktop's packages only, for the Tauri CLI, and without install scripts: no package's script runs in the job that
+      # holds the key.
+      - run: pnpm install --frozen-lockfile --filter desktop --ignore-scripts
+      # The installers of another run: by its id, with this job's token, which may read the repository's runs.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          toolchain: ${{ steps.rust.outputs.toolchain }}
-      - name: Check the Rust in use is the pinned one
-        run: |
-          $want = '${{ steps.rust.outputs.toolchain }}'
-          $got = (rustc --version)
-          $got
-          if ($got -notmatch "^rustc $([regex]::Escape($want)) ") { throw "rustc is not $want" }
-      # whisper.cpp's Vulkan shader generator nests its CMake try-compile deep enough under target\release\build to pass
-      # Windows' 260-character path limit: Cargo builds into a short folder next to the checkout instead. Tauri finds
-      # its output there too (bundle\nsis below), as it asks Cargo where the target folder is.
-      - name: Use a short target folder
-        run: |
-          $dir = Join-Path (Resolve-Path ..).Path 't'
-          "CARGO_TARGET_DIR=$dir" >> $env:GITHUB_ENV
-          "target folder: $dir"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+          name: desktop-unsigned
+          path: desktop-out
+          run-id: ${{ needs.version.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          workspaces: '. -> ../t'
-          # whisper-rs-sys does not rebuild when a GGML_* variable changes: this key leaves behind the caches that hold a
-          # whisper.cpp compiled for the runner's own CPU.
-          key: ggml-portable
-      # The dictation engine (whisper.cpp through whisper-rs-sys, `engine` feature of crates/ledge-voice) compiles its
-      # Vulkan shaders with the SDK's glslc. Pinned: whisper-rs-sys 0.15.0's shaders fail to build with the SDK 1.4.370's
-      # stricter optimizer ("RoundingModeRTE execution mode must not be specified multiple times"); 1.4.341.1 builds them.
-      - name: Install the Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@a1ad645e5ad5074820eecac037d488aa236da65c # v1.8.2
-        with:
-          vulkan_version: 1.4.341.1
-      # cl, link, dumpbin and the Ninja that ships with Visual Studio on PATH for the steps below. Ninja rather than the
-      # Visual Studio generator: MSBuild's own path limit breaks the shader generator's nested project even in a short
-      # target folder.
-      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
-        with:
-          arch: x64
-      # bindgen needs libclang to generate whisper-rs-sys's bindings; the runner image ships LLVM.
-      - name: Check the engine's build tools
-        run: |
-          $clang = 'C:\Program Files\LLVM\bin'
-          if (-not (Test-Path (Join-Path $clang 'libclang.dll'))) { throw "no libclang.dll under $clang" }
-          "LIBCLANG_PATH=$clang" >> $env:GITHUB_ENV
-          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
-          if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK is not set" }
-          "VULKAN_SDK=$env:VULKAN_SDK"
-          (Get-Command ninja).Source
-          (Get-Command cmake).Source
-          (Get-Command dumpbin).Source
-      - run: pnpm install --frozen-lockfile
-      # Ledge Desktop's build also builds the notch's web app (apps/overlay) into its dist/notch/.
-      - name: Typecheck the notch and Ledge Desktop
-        run: |
-          pnpm --filter overlay typecheck
-          pnpm --filter desktop typecheck
-      # What a PC without WSL runs Ledge with (scripts/windows-runtime/pins.mjs): a pinned Node, this commit's daemon with
-      # node-pty and the xterm modules, and PortableGit, each download checked against its publisher's SHA-256, then
-      # tried on this runner (the CLI, a real ConPTY pane, Git Bash). The dry run builds it too: its installer is the
-      # one a PC can be tested with.
-      - name: Assemble the Windows runtime
-        env:
-          BUILD_COMMIT: ${{ github.sha }}
-          BUILD_RUN: ${{ github.run_id }}
-        run: |
-          $started = Get-Date
-          node scripts/windows-runtime/assemble.mjs apps/desktop/src-tauri/runtime
-          if ($LASTEXITCODE -ne 0) { throw "assemble.mjs failed" }
-          $size = (Get-ChildItem apps/desktop/src-tauri/runtime -Recurse -File | Measure-Object Length -Sum).Sum
-          "runtime: {0:N0} MB in {1:N0} s" -f ($size / 1MB), ((Get-Date) - $started).TotalSeconds
-      # One binary, two installers: the normal one as before (no runtime, what a PC with WSL installs and updates to), then
-      # the same build bundled again with the runtime as a resource (tauri.runtime.conf.json), for Windows without WSL.
-      # Each is named as its release asset as soon as it is made: the second bundle writes over the first's file.
-      # GitHub turns the space of an uploaded asset name into a dot: the manifest url names the asset.
-      - name: Build Ledge Desktop
+          name: desktop-unsigned-${{ env.NO_WSL_NAME }}
+          path: desktop-no-wsl-out
+          run-id: ${{ needs.version.outputs.run }}
+          github-token: ${{ github.token }}
+      # The version is mandatory: installed Desktops have requireSignedVersion, and refuse a signature that names none.
+      - name: Sign the installers
+        working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          function Save-Installer([string] $out, [string] $asset) {
-            $src = Get-ChildItem (Join-Path $env:CARGO_TARGET_DIR "release/bundle/nsis/Ledge Desktop_$($env:VERSION)_*-setup.exe") | Select-Object -First 1
-            if (-not $src) { throw "No Desktop installer for $env:VERSION under $env:CARGO_TARGET_DIR/release/bundle/nsis" }
-            if (-not (Test-Path "$($src.FullName).sig")) { throw "No updater signature next to $($src.Name)" }
-            $dir = Join-Path $env:GITHUB_WORKSPACE $out
-            New-Item -ItemType Directory -Force -Path $dir | Out-Null
-            Copy-Item $src.FullName (Join-Path $dir $asset) -Force
-            Copy-Item "$($src.FullName).sig" (Join-Path $dir "$asset.sig") -Force
-            "{0}: {1:N0} MB" -f $asset, ($src.Length / 1MB)
-            Remove-Item $src.FullName, "$($src.FullName).sig"
-          }
-          pnpm tauri build
-          if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
-          Save-Installer desktop-out "Ledge.Desktop_$($env:VERSION)_x64-setup.exe"
-          $started = Get-Date
-          pnpm tauri bundle --bundles nsis --config src-tauri/tauri.runtime.conf.json
-          if ($LASTEXITCODE -ne 0) { throw "tauri bundle (runtime) failed" }
-          Save-Installer desktop-no-wsl-out "Ledge.Desktop_$($env:VERSION)_x64-$($env:NO_WSL_NAME)-setup.exe"
-          "bundled with the runtime in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds
-        working-directory: apps/desktop
-      # A whisper.cpp compiled for the runner's own CPU (AVX-512) crashes Ledge on PCs without it (.cargo/config.toml).
-      - name: Check the dictation engine is not tied to the runner's CPU
-        run: |
-          # Searched for, as the layout of Cargo's build folder changes between versions. Only ggml's own caches name GGML_NATIVE.
-          $caches = @(Get-ChildItem $env:CARGO_TARGET_DIR -Recurse -Filter CMakeCache.txt -ErrorAction SilentlyContinue |
-            Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^GGML_NATIVE:' -Quiet } | ForEach-Object FullName)
-          if (-not $caches) { throw "no CMakeCache.txt of ggml found under $env:CARGO_TARGET_DIR" }
-          foreach ($cache in $caches) {
-            if (-not (Select-String -LiteralPath $cache -Pattern '^GGML_NATIVE:\w+=OFF$' -Quiet)) { throw "GGML_NATIVE is not OFF in $cache" }
-            if (Select-String -LiteralPath $cache -Pattern '^GGML_AVX512\w*:\w+=ON$' -Quiet) { throw "AVX-512 is on in $cache" }
-          }
-          "ggml built for a generic x64 CPU with AVX2"
-      # Ledge must start on a PC without Vulkan and without the Visual C++ redistributable: the Vulkan loader is only
-      # delay-loaded (apps/desktop/src-tauri/build.rs), and the C and C++ runtimes are linked in (.cargo/config.toml),
-      # leaving only the UCRT, which is part of Windows.
-      - name: Check what Ledge Desktop needs to start
-        run: |
-          $exe = Join-Path $env:CARGO_TARGET_DIR 'release/ledge-desktop.exe'
-          $out = dumpbin /nologo /dependents $exe
-          if ($LASTEXITCODE -ne 0) { throw "dumpbin failed on $exe" }
-          $out
-          $section = ''
-          $hard = @(); $delayed = @()
-          foreach ($line in $out) {
-            if ($line -match 'following delay load dependencies') { $section = 'delay'; continue }
-            if ($line -match 'following dependencies') { $section = 'hard'; continue }
-            if ($line -match '^\s*Summary') { $section = '' }
-            $name = $line.Trim()
-            if ($section -and $name -match '\.dll$') {
-              if ($section -eq 'hard') { $hard += $name } else { $delayed += $name }
-            }
-          }
-          if (-not $hard) { throw "no dependencies read from dumpbin's output" }
-          if ($hard -contains 'vulkan-1.dll') { throw "vulkan-1.dll is a load-time import: Ledge would not start without Vulkan" }
-          if ($delayed -notcontains 'vulkan-1.dll') { throw "vulkan-1.dll is not among the delay-loaded imports: the dictation engine is missing or linked differently" }
-          $runtime = @($hard + $delayed) | Where-Object { $_ -match '^(msvcp|vcruntime|concrt|vccorlib|vcomp)\d|^ucrtbased' }
-          if ($runtime) { throw "Visual C++ redistributable or debug CRT imports: $($runtime -join ', ')" }
-          "imports ok: vulkan-1.dll delay-loaded, no Visual C++ redistributable"
-      - name: Rust tests
-        run: cargo test --workspace
-      - name: Show the updater manifests of a dry run
-        if: env.PUBLISH != 'true'
-        run: |
-          Set-Content -Path release-notes.md -Value "Dry run for $env:TAG" -Encoding utf8
-          node scripts/latest-json.mjs $env:TAG "desktop-out/Ledge.Desktop_$($env:VERSION)_x64-setup.exe" release-notes.md
-          if ($LASTEXITCODE -ne 0) { throw "latest-json failed: no updater manifest" }
-          node scripts/latest-json.mjs $env:TAG "desktop-no-wsl-out/Ledge.Desktop_$($env:VERSION)_x64-$($env:NO_WSL_NAME)-setup.exe" release-notes.md
-          if ($LASTEXITCODE -ne 0) { throw "latest-json failed: no updater manifest for the installer without WSL" }
-      # A dry run keeps the installers it built for 7 days, so a branch can be tried on Windows without a release; each
-      # its own artifact, so a tester downloads only the one needed.
+          set -euo pipefail
+          for exe in "$GITHUB_WORKSPACE/desktop-out/Ledge.Desktop_${VERSION}_x64-setup.exe" \
+                     "$GITHUB_WORKSPACE/desktop-no-wsl-out/Ledge.Desktop_${VERSION}_x64-${NO_WSL_NAME}-setup.exe"; do
+            if [ ! -f "$exe" ]; then echo "::error::no $(basename "$exe") in release-build's artifacts"; exit 1; fi
+            pnpm exec tauri signer sign --app-version "$VERSION" "$exe"
+            if [ ! -f "$exe.sig" ]; then echo "::error::no updater signature next to $(basename "$exe")"; exit 1; fi
+          done
+      # Signed by the key installed Desktops know, for this file and this version: otherwise nothing is published.
+      - name: Check the signatures
+        run: node scripts/verify-signature.mjs "desktop-out/Ledge.Desktop_${VERSION}_x64-setup.exe" "desktop-no-wsl-out/Ledge.Desktop_${VERSION}_x64-${NO_WSL_NAME}-setup.exe"
+      # A rehearsal keeps the signed installers 7 days, so they can be installed on a PC; each its own artifact, so a
+      # tester downloads only the one needed.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ledge-desktop-installer
@@ -335,13 +227,20 @@ jobs:
           path: desktop-no-wsl-out/*
           if-no-files-found: error
           retention-days: 7
+      - name: Show the updater manifests of a dry run
+        if: env.PUBLISH != 'true'
+        run: |
+          set -euo pipefail
+          printf 'Dry run for %s\n' "$TAG" > release-notes.md
+          node scripts/latest-json.mjs "$TAG" "desktop-out/Ledge.Desktop_${VERSION}_x64-setup.exe" release-notes.md
+          node scripts/latest-json.mjs "$TAG" "desktop-no-wsl-out/Ledge.Desktop_${VERSION}_x64-${NO_WSL_NAME}-setup.exe" release-notes.md
 
   # Trusted Publishing: npm accepts the workflow's OIDC identity (id-token: write) instead of a token. It needs npm 11.5.1
-  # or later, newer than the one Node ships. It publishes the tarballs `checks` packed, once the installer is built.
+  # or later, newer than the one Node ships. It publishes the tarballs `pack` packed, once the installers are signed and checked.
   # A dry run runs the same publish with --dry-run, so a command that cannot publish fails there, before a tag does.
   # npm reads `dir/file.tgz` as GitHub's `owner/repo` shorthand: a tarball path starts with `./`.
   npm:
-    needs: [version, checks, windows-build]
+    needs: [version, pack, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -393,10 +292,10 @@ jobs:
           if [ "$PUBLISH" != "true" ]; then npm publish "$tgz" --access public --tag "$DIST_TAG" --dry-run; exit 0; fi
           npm publish "$tgz" --access public --provenance --tag "$DIST_TAG"
 
-  # Writes the GitHub release from what `windows-build` signed. It can write releases and never sees the signing key.
+  # Writes the GitHub release from what `sign` signed. It can write releases and never sees the signing key.
   # A dry run writes the notes, the manifest and the gh arguments the same way and checks them, without calling gh.
   github-release:
-    needs: [version, checks, windows-build]
+    needs: [version, pack, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -83,43 +83,59 @@ Skip the hooks for one command with `LEFTHOOK=0 git commit …`, and run the che
 The template asks for **Why**, **What**, **Tests** and **Not verified**. Say what you could not check, for example the
 Windows build from Linux. The owner merges.
 
+An ordinary pull request runs CI, Windows panes (when it reaches the daemon or the native crate) and the island's E2E.
+Desktop's and the phone's E2E run at night on `main` and on release pull requests: for a change to a Desktop or phone
+screen, run them on your branch with `gh workflow run e2e.yml --ref <branch>` before asking for the merge.
+
 Dependabot's weekly pull requests (one per ecosystem, minor and patch updates) go through the same CI. A Cargo update
-also needs a release dry run, the only build of Ledge Desktop. Tauri is not among them: its Rust crates and its
+also needs a build of Ledge Desktop, which only `release-build.yml` makes: `gh workflow run release-build.yml --ref <branch>`.
+To try a branch on a PC, run the same command and install its `desktop-unsigned` artifact. Tauri is not among them: its Rust crates and its
 `@tauri-apps/*` packages must share their major.minor, so a Tauri bump moves both lockfiles in one pull request.
 
 ## Releasing
 
 Only with the owner's go. The contract is the one Berth and Hold follow ([ADR 0005](docs/adr/0005-shared-release-contract.md)).
+The release pull request builds and proves everything; the tag only signs and publishes what it built, in a few minutes.
 
 1. On an up-to-date `main`, check that every user-facing feature since the previous final release has its « What's up ? »
    clip in `docs/whats-up/<x.y.z>/` (`AGENTS.md`, « What's up ? » video). A release of fixes only has none.
-2. When the release carries Rust or Cargo changes, run the dry run on `main` first:
-   `gh workflow run release.yml -R kl-ledge/ledge --ref main`, and wait for it to pass. `ci.yml` does not build the
-   Windows app.
-3. On a branch, run `pnpm version:set <x.y.z>`. Besides the version, it prepends the `## X.Y.Z - <date>` section of
+2. On a branch named `release/vX.Y.Z` (the name matters: it makes the pull request build the installers and run the
+   whole E2E), run `pnpm version:set <x.y.z>`. Besides the version, it prepends the `## X.Y.Z - <date>` section of
    `CHANGELOG.md`, grouped into Features, Fixes and Other from the Conventional Commit subjects since the last final
    tag, and refuses a version that already has one. Read that section and fix any line a reader would not follow: it is
-   the GitHub release's notes and what Desktop's « Quoi de neuf » shows. Commit `chore: release vX.Y.Z`, open the pull
-   request, let CI pass, and merge it.
-4. Tag that commit of `main`: `git tag -a vX.Y.Z -m "Ledge X.Y.Z"`, then `git push kl vX.Y.Z`. The tag's text is not
-   the notes any more; the release is titled « Ledge vX.Y.Z ».
-5. Watch `release.yml`. It refuses a tag that differs from `packages/ledge/package.json` or whose version has no
-   `CHANGELOG.md` section, publishes npm, then the
-   GitHub release with the signed installer and `latest-desktop.json`, reads that manifest back and checks its
-   installer URL, and fast-forwards `production` for Railway.
-6. A failed run after npm published is never fixed by moving the tag: cut the next patch release.
+   the GitHub release's notes and what Desktop's « Quoi de neuf » shows. Commit `chore: release vX.Y.Z` and open the pull
+   request.
+3. Wait for its four workflows: `release-build.yml` (both Windows installers, unsigned, about 15 min), CI, Windows panes
+   and E2E (all three suites). Windows panes runs only on the paths it watches: the version `pnpm version:set` writes in
+   `packages/ledge/package.json` is what makes it run on a release pull request. Each one that passes keeps an artifact `tested-tree-<tree>`, the proof the tag will ask for.
+4. Merge with `pnpm release-merge <n>`, never GitHub's button. It merges only when GitHub's trial merge starts from `main`
+   as it is now and the four workflows passed on that very tree, and always with a merge commit: the proof is read
+   through the merge commit's second parent, so a squash or a rebase merge would leave nothing to publish.
+   - It says `main` moved: merge `main` into the release branch, push, and wait for the four workflows again.
+   - An E2E failed for a reason that passes on a second try: run the failed job again (« Re-run failed jobs »). The run
+     becomes a success and keeps its proof.
+5. Tag the merge commit at once, before anything else enters `main`: `git tag -a vX.Y.Z -m "Ledge X.Y.Z"`, then
+   `git push kl vX.Y.Z`. The tag's text is not the notes; the release is titled « Ledge vX.Y.Z ».
+6. Watch `release.yml`. It refuses a tag that differs from `packages/ledge/package.json`, whose version has no
+   `CHANGELOG.md` section, or whose tree its release pull request did not prove in all four workflows. It then signs the
+   pull request's two installers for this version and checks each signature as an installed Desktop will, publishes npm,
+   then the GitHub release with the signed installers and both update manifests, reads the manifests back and checks
+   their installer URLs, and fast-forwards `production` for Railway.
+7. A failed run after npm published is never fixed by moving the tag: cut the next patch release.
 
-A tag with a `-` makes a pre-release (below): same steps, the repository stays at `X.Y.Z`.
+The installers wait 14 days in the release pull request's run: a tag pushed later than that finds nothing to sign, and
+the release pull request is run again. A tag with a `-` makes a pre-release (below): same steps, the repository stays at `X.Y.Z`.
 
 ### Versions and releases
 
-- A release starts with a pull request `chore: release vX.Y.Z` that runs `pnpm version:set X.Y.Z`. Once it is merged,
-  the owner pushes the annotated tag `vX.Y.Z` on that commit of main. The notes are the version's `CHANGELOG.md`
+- A release starts with a pull request `chore: release vX.Y.Z` from a branch `release/vX.Y.Z` that runs `pnpm version:set
+  X.Y.Z`. Once `pnpm release-merge` has merged it, the owner pushes the annotated tag `vX.Y.Z` on that merge commit. The notes are the version's `CHANGELOG.md`
   section. The workflow never stamps a version; it refuses a tag that differs from `packages/ledge/package.json`.
 - A tag with a `-` (`v1.2.3-rc.1` on a repository at `1.2.3`) is a pre-release: npm under the dist-tag `next`, a GitHub
   pre-release without `latest-desktop.json`, whose notes are the section of its base version, never marked latest, and `production` left alone.
-- `workflow_dispatch` is a dry run of the repository's version: it builds and checks everything, keeps the installer as
-  an artifact for 7 days, and publishes nothing.
+- `release.yml` by hand (`workflow_dispatch`) is a rehearsal of the repository's version: it needs the same proofs, so it
+  runs on `main` just after a release merge (`gh workflow run release.yml --ref main`). It signs with the real key,
+  checks, shows the update manifests, keeps the signed installers 7 days, and publishes nothing. Only with the owner's go.
 - `pnpm version:set` writes one version into everything that ships: the daemon and the relay on npm, Desktop and the
   island, the three crates and `Cargo.lock`, and the site.
 - The internal packages stay at `0.1.0`: `@ledge/protocol`, `@ledge/fleet`, `@ledge/ui`, `@ledge/seal` and

@@ -63,3 +63,73 @@ describe('the release publish steps', () => {
     expect(job('production')).toMatch(/^\s{4}if: github\.event_name == 'push'/m);
   });
 });
+
+// The tag builds nothing for Windows and runs no test: release-build.yml and the three test workflows proved the very tree
+// on the release pull request (scripts/release-gate.mjs). The tag signs those installers and publishes.
+describe('the release promotes what its pull request built', () => {
+  const jobs = () => {
+    const w = workflow();
+    const out = new Map<string, string>();
+    for (const part of w.slice(w.indexOf('\njobs:\n')).split(/\n(?=  [\w-]+:\n)/)) {
+      const name = part.match(/^ {2}([\w-]+):\n/)?.[1];
+      if (name) out.set(name, part);
+    }
+    return out;
+  };
+  const needs = (job: string) => (job.match(/^ {4}needs: (.+)$/m)?.[1] ?? '').replace(/^\[|\]$/g, '').split(',').map(s => s.trim()).filter(Boolean);
+
+  it('keeps the signing key in the job sign alone, whose token can only read', () => {
+    const all = jobs();
+    for (const [name, job] of all) {
+      if (name !== 'sign') expect(job, name).not.toContain('TAURI_SIGNING');
+    }
+    const sign = all.get('sign') ?? '';
+    expect(sign).toContain('TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}');
+    const permissions = sign.match(/^ {4}permissions:\n((?: {6}.+\n)+)/m)?.[1] ?? '';
+    expect(permissions).toBe('      contents: read\n      actions: read\n');
+    expect(sign).not.toMatch(/^\s+[\w-]+: write$/m);
+  });
+
+  it('asks the gate before anything, and signs the release build it names', () => {
+    const all = jobs();
+    const version = all.get('version') ?? '';
+    expect(version).toContain('node scripts/release-gate.mjs "$GITHUB_SHA"');
+    expect(version).toMatch(/^ {6}actions: read$/m);
+    expect(version).toMatch(/^ {6}run: \$\{\{ steps\.\w+\.outputs\.run \}\}$/m);
+    const sign = all.get('sign') ?? '';
+    expect(needs(sign)).toEqual(['version']);
+    for (const name of ['desktop-unsigned', 'desktop-unsigned-${{ env.NO_WSL_NAME }}']) {
+      expect(sign).toContain(`name: ${name}\n`);
+    }
+    expect(sign.match(/run-id: \$\{\{ needs\.version\.outputs\.run \}\}/g)).toHaveLength(2);
+  });
+
+  it('binds each signature to the version, and checks it before anything is uploaded', () => {
+    const sign = jobs().get('sign') ?? '';
+    const signs = sign.indexOf('pnpm exec tauri signer sign --app-version "$VERSION" "$exe"');
+    const checks = sign.indexOf('node scripts/verify-signature.mjs');
+    const upload = sign.indexOf('name: ledge-desktop-installer\n');
+    const manifests = sign.indexOf('- name: Show the updater manifests of a dry run');
+    expect(signs).toBeGreaterThan(0);
+    expect(checks).toBeGreaterThan(signs);
+    expect(upload).toBeGreaterThan(checks);
+    expect(manifests).toBeGreaterThan(upload);
+    expect(sign).toMatch(/name: ledge-desktop-installer-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*/);
+  });
+
+  it('publishes only once the installers are signed and checked', () => {
+    const all = jobs();
+    expect(needs(all.get('npm') ?? '')).toEqual(['version', 'pack', 'sign']);
+    expect(needs(all.get('github-release') ?? '')).toEqual(['version', 'pack', 'sign']);
+    expect(needs(all.get('pack') ?? '')).toEqual(['version']);
+    expect([...all.keys()]).toEqual(['version', 'pack', 'sign', 'npm', 'github-release', 'production']);
+  });
+
+  it('builds no installer and runs no test suite on the tag', () => {
+    const w = workflow();
+    expect(w).not.toContain('tauri build');
+    expect(w).not.toContain('pnpm --filter @paradow/ledge test');
+    expect(w).not.toContain('vitest');
+    expect(w).not.toContain('windows-latest');
+  });
+});

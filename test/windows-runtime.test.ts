@@ -98,28 +98,69 @@ describe('the Windows release build', () => {
 
   const env = (w: string, k: string) => w.match(new RegExp(`^  ${k}: (\\S+)$`, 'm'))?.[1];
 
+  // The release pull request builds both installers, unsigned (release-build.yml); the tag signs those very files.
+  const build = () => read('.github/workflows/release-build.yml');
+
   it('builds one Desktop and bundles it twice: the normal installer as before, then the one with the runtime', () => {
-    const w = workflow();
+    const w = build();
     const assemble = w.indexOf('node scripts/windows-runtime/assemble.mjs apps/desktop/src-tauri/runtime');
-    const build = w.indexOf('pnpm tauri build\n');
+    const tauri = w.indexOf('pnpm tauri build --config src-tauri/tauri.unsigned.conf.json\n');
     const normal = w.indexOf('Save-Installer desktop-out "Ledge.Desktop_$($env:VERSION)_x64-setup.exe"');
-    const bundle = w.indexOf('pnpm tauri bundle --bundles nsis --config src-tauri/tauri.runtime.conf.json');
+    const bundle = w.indexOf('pnpm tauri bundle --bundles nsis --config src-tauri/tauri.runtime.conf.json --config src-tauri/tauri.unsigned.conf.json\n');
     const noWsl = w.indexOf('Save-Installer desktop-no-wsl-out "Ledge.Desktop_$($env:VERSION)_x64-$($env:NO_WSL_NAME)-setup.exe"');
     expect(assemble).toBeGreaterThan(0);
     // The normal installer is built without the runtime and set aside before the second bundle writes over its file.
-    expect(build).toBeGreaterThan(assemble);
-    expect(normal).toBeGreaterThan(build);
+    expect(tauri).toBeGreaterThan(assemble);
+    expect(normal).toBeGreaterThan(tauri);
     expect(bundle).toBeGreaterThan(normal);
     expect(noWsl).toBeGreaterThan(bundle);
-    expect(w).not.toContain('pnpm tauri build --config');
-    // No `if:` on either step: the dry run builds both.
-    for (const at of [assemble, build]) expect(w.slice(w.lastIndexOf('- name:', at), at)).not.toMatch(/^\s+if:/m);
+    expect(w.slice(tauri, normal)).not.toContain('tauri.runtime.conf.json');
+    // No `if:` on either step: every run of the job builds both.
+    for (const at of [assemble, tauri]) expect(w.slice(w.lastIndexOf('- name:', at), at)).not.toMatch(/^\s+if:/m);
+    // The tests and checks the tag ran on the Windows build come along.
+    for (const step of ['cargo test --workspace', 'GGML_NATIVE', 'dumpbin /nologo /dependents', 'pnpm --filter desktop typecheck']) expect(w, step).toContain(step);
   });
 
-  it('keeps both installers of a dry run, each its own artifact', () => {
-    const w = workflow();
-    expect(w).toMatch(/name: ledge-desktop-installer\n\s+path: desktop-out\/\*/);
-    expect(w).toMatch(/name: ledge-desktop-installer-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*/);
+  it('builds without the signing key and makes no updater signature', () => {
+    const w = build();
+    expect(w).not.toContain('TAURI_SIGNING');
+    expect(w).not.toMatch(/secrets\./);
+    expect(JSON.parse(read('apps/desktop/src-tauri/tauri.unsigned.conf.json'))).toEqual({ bundle: { createUpdaterArtifacts: false } });
+    const save = w.slice(w.indexOf('function Save-Installer'), w.indexOf('pnpm tauri build'));
+    expect(save).not.toContain('.sig');
+  });
+
+  it('runs on a release pull request and by hand, and an ordinary pull request skips it', () => {
+    const w = build();
+    expect(w).toMatch(/^on:\n {2}pull_request:\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
+    expect(w).toContain("    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/v')\n");
+    // A pull request's github.sha is a trial merge that disappears: the runtime names the branch's head.
+    expect(w).toContain('BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}');
+    // Only main writes the Rust cache that every branch reads.
+    expect(w).toContain("save-if: ${{ github.ref == 'refs/heads/main' }}");
+    expect(w).toMatch(/group: release-build-\$\{\{ github\.ref \}\}\n\s+cancel-in-progress: true/);
+  });
+
+  it('keeps both unsigned installers 14 days, each its own artifact, and the tree only when it built them', () => {
+    const w = build();
+    expect(w).toMatch(/name: desktop-unsigned\n\s+path: desktop-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n\s+overwrite: true\n/);
+    expect(w).toMatch(/name: desktop-unsigned-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n\s+overwrite: true\n/);
+    expect(env(w, 'NO_WSL_NAME')).toBe('no-wsl');
+    const tree = w.slice(w.indexOf('\n  tested-tree:\n'));
+    expect(tree).toContain('    needs: windows-build\n');
+    // A skipped build (an ordinary pull request) must leave no proof.
+    expect(tree).toContain("    if: github.event_name == 'pull_request' && needs.windows-build.result == 'success'\n");
+    expect(tree).toContain('uses: ./.github/actions/keep-tested-tree');
+  });
+
+  it('pins every action by commit and keeps no token in a checkout', () => {
+    const w = build();
+    for (const uses of w.match(/uses: \S+/g) ?? []) {
+      if (uses.startsWith('uses: ./')) continue;
+      expect(uses).toMatch(/@[0-9a-f]{40}$/);
+    }
+    const checkouts = w.match(/uses: actions\/checkout@\S+.*\n\s+with:\n\s+persist-credentials: false/g) ?? [];
+    expect(checkouts.length).toBe((w.match(/uses: actions\/checkout@/g) ?? []).length);
   });
 
   it('publishes each kind with its own manifest and alias, the normal ones unchanged', () => {
