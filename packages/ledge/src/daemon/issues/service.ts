@@ -4,9 +4,10 @@ import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
 import { gateOf, HELD_MS } from './gate.js';
+import { heldOver, heldProblems, pauseGivings, refusedBy, settled, unreadIssue, type Waits } from './held.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
 import { loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from './health.js';
-import { rigOf, skipped, stale, stuck, stuckIssue, tooMany, unread, unreadableState } from './notices.js';
+import { rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
 import { createOutbox } from './outbox.js';
 import { issueRid, type IssueRig } from './rig.js';
 import { instructions, type issuesJournal, type KeptState, type KeptWatch, type Loaded } from './state.js';
@@ -45,7 +46,7 @@ export interface IssueServiceDeps {
 interface Run extends Reading {
   held: number[]; files: IssueWatchView['instructions'];
   /** Since when the seat's state, which usually settles by itself, holds issues. */ heldSince?: number;
-  /** The issues held for a cause of their own: refused by OpenRig, or no longer read. */ waits: Map<number, { why: string; todo: string; since: number }>;
+  waits: Waits;
 }
 
 /** Claude's sign-in, read at most once in a pass whatever the number of watches. */
@@ -81,7 +82,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       for (const run of runs.values()) {
         delete run.failure;
         delete run.heldSince;
-        for (const wait of run.waits.values()) wait.since = t;
+        for (const w of run.waits.values()) if (w.since !== undefined) w.since = t;
       }
     }
     lastPass = t;
@@ -105,17 +106,6 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const numbersOf = (kept: KeptWatch, test: (e: KeptWatch['issues'][string]) => boolean): number[] =>
     Object.entries(kept.issues).filter(([, e]) => test(e)).map(([n]) => Number(n));
 
-  function wait(run: Run, n: number, why: string, todo: string): void {
-    run.waits.set(n, { why, todo, since: run.waits.get(n)?.since ?? now() });
-  }
-  const refusedBy = (run: Run, kept: KeptWatch, n: number, reason: string): void => {
-    log(`issues: ${kept.watch.origin} #${n} refused: ${reason}`);
-    wait(run, n, reason, `Pour voir l’état du rig : rig ps --nodes --rig ${rigOf(kept.watch.seat)}`);
-  };
-  /** An issue GitHub gave before and gives no more, such as one moved to another repository. */
-  const unreadIssue = (run: Run, kept: KeptWatch, n: number, error: string): void =>
-    wait(run, n, `GitHub ne la donne plus (${error})`, `Regarde-la sur GitHub : ${issueUrl(kept.watch.origin, n)}`);
-
   /** An issue closed before it was given, then opened again, is new. A feature is proposed again, under the same ask: one that
    *  can no longer be answered is left for the owner to give by hand. */
   async function reopen(kept: KeptWatch, fresh: Fresh): Promise<void> {
@@ -127,7 +117,11 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
         if (!row) continue;
         kept.issues[n] = { ...e, status: 'proposed', at: iso(), ...(row.answer || closedRow(row) ? { answer: 'later' } : {}) };
       } else if (e.feature) kept.issues[n] = { ...e, status: 'proposed', at: iso(), asking: true };
-      else delete kept.issues[n];
+      else {
+        delete kept.issues[n];
+        // Newer entries may push it further than a read goes: it stays in reach until it is settled.
+        if (kept.floor !== undefined) kept.floor = Math.min(kept.floor, n - 1);
+      }
       outbox.save();
     }
   }
@@ -137,7 +131,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     for (const n of numbersOf(kept, e => e.asking === true)) {
       const read = await intake.current(kept.watch.origin, fresh, n);
       if (!read.ok) {
-        unreadIssue(run, kept, n, read.error);
+        unreadIssue(run.waits, kept, n, read.error, now());
         continue;
       }
       if (read.value.closed) {
@@ -151,7 +145,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       if (asked.ok) continue;
       // OpenRig does not answer at all: that holds every issue, and is told as such.
       if (!Array.isArray(nodes)) return;
-      refusedBy(run, kept, n, asked.reason);
+      refusedBy(run.waits, kept, n, { reason: asked.reason, giving: false }, now());
     }
   }
 
@@ -171,7 +165,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     for (const n of numbersOf(kept, e => e.status === 'proposed' && e.answer === 'do')) {
       const read = await intake.current(kept.watch.origin, fresh, n);
       if (!read.ok) {
-        unreadIssue(run, kept, n, read.error);
+        unreadIssue(run.waits, kept, n, read.error, now());
         continue;
       }
       run.waits.delete(n);
@@ -191,7 +185,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     for (const n of order.slice(0, perPass)) {
       // The seat was checked for this pass: another one, set meanwhile, waits for the next.
       const given = await work.give(kept, n, fresh.issues.get(n), kept.issues[n]?.answer === 'do', () => isOn(kept) && kept.watch.seat === seat);
-      if (given && !given.ok) refusedBy(run, kept, n, given.reason);
+      if (given && !given.ok) refusedBy(run.waits, kept, n, { reason: given.reason, giving: true }, now());
       if (!given?.ok) return false;
     }
     return true;
@@ -254,6 +248,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       delete kept.wake;
       outbox.save();
     }
+    if (!able) pauseGivings(run.waits);
     let problem: Problem | undefined;
     if (kept.baseline !== undefined) await readAnswers(kept, nodes);
     if (fresh && isOn(kept)) {
@@ -291,13 +286,12 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       current: [
         ...(failure && now() - failure.since >= HELD_MS ? [unread(origin, failure.kind, failure.error)] : []),
         ...(fresh?.truncated ? [tooMany(origin, fresh.oldest)] : []),
-        ...(problem ? [problem] : []),
-        ...[...run.waits].filter(([, w]) => now() - w.since >= HELD_MS).map(([n, w]) => stuckIssue(origin, n, w.why, w.todo)), ...rows.problems
+        ...(problem ? [problem] : []), ...heldProblems(kept, run.waits, now()), ...rows.problems
       ],
       read: key => {
         if (key === 'gh' || key.startsWith('pages')) return fresh !== null;
         if (key.startsWith('seat')) return able;
-        if (key.startsWith('held:')) return settled(kept.issues[key.slice(5)]);
+        if (key.startsWith('held:')) return heldOver(kept, kept.told[key]);
         return rows.read.has(key);
       },
       url: key => (/^(?:stale|held):/.test(key) ? issueUrl(origin, Number(key.split(':')[1])) : issuesUrl(origin))
@@ -392,10 +386,6 @@ const closedRow = (row: { state: string; pickup?: string }): boolean =>
   row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
 
 const sorted = (numbers: number[]): number[] => [...new Set(numbers)].sort((a, b) => a - b);
-
-/** Whether an issue waits for nothing Ledge has to do. */
-const settled = (e: KeptWatch['issues'][string] | undefined): boolean =>
-  e !== undefined && e.status !== 'giving' && !e.asking && !(e.status === 'proposed' && e.answer === 'do');
 
 /** Whether Claude cannot work, from the keys of its problems: signed out, or its sign-in is over. */
 const signedOut = (keys: string[], now: number): boolean =>

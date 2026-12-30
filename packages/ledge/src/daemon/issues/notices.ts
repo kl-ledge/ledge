@@ -36,11 +36,12 @@ export const stuck = (origin: string, seat: string, numbers: number[], why: stri
   cleared: again(seat)
 });
 
-/** One issue held too long for a cause of its own, whatever the seat does. `todo` says what the owner can look at. */
-export const stuckIssue = (origin: string, n: number, why: string, todo: string): Problem => ({
-  key: `held:${n}`,
-  text: `${waiting(origin, [n])} depuis plus de 30 minutes : ${oneLine(why)}.\nLedge réessaie à chaque passage. ${todo}`,
-  cleared: `L’issue #${n} de ${origin} n’attend plus.`
+/** Issues held too long for a cause of their own, whatever the seat does. `todo` says what the owner can look at. */
+export const stuckIssues = (origin: string, key: string, numbers: number[], why: string, todo: string): Problem => ({
+  key,
+  text: `${waiting(origin, numbers)} depuis plus de 30 minutes : ${oneLine(why)}.\nLedge réessaie à chaque passage. ${todo}`,
+  cleared: numbers.length > 1 ? `Les issues ${numbers.map(n => `#${n}`).join(', ')} de ${origin} n’attendent plus.`
+    : `L’issue #${numbers[0]} de ${origin} n’attend plus.`
 });
 
 const held = (origin: string, numbers: number[]): string => (numbers.length ? `\n${waiting(origin, numbers)}.` : '');

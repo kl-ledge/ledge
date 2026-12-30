@@ -208,6 +208,27 @@ describe('reading', () => {
     expect(t.given()).toEqual([11]);
   });
 
+  it('keeps an issue opened again in reach until it is settled, though newer entries push it off the first page', async () => {
+    const t = world();
+    const i = t.issue(60, 20, { closed: true });
+    for (let n = 11; n <= 90; n++) if (n !== 60) t.issue(n, 20, { pull: true });
+    await t.pass();
+    expect(t.kept().floor).toBe(90);
+    t.w.seat = 'stopped';
+    i.closed = false;
+    await t.after(2);
+    expect(t.w.wakes).toHaveLength(1);
+    expect(t.kept().floor).toBe(59);
+    for (let n = 91; n <= 115; n++) t.issue(n, 20, { pull: true });
+    await t.after(4);
+    expect(t.w.service.views()[0]!.held).toEqual([60]);
+    expect(t.kept().floor).toBe(59);
+    t.w.seat = 'running';
+    await t.after(2);
+    expect(t.given()).toEqual([60]);
+    expect(t.kept().floor).toBe(115);
+  });
+
   it('runs one pass for two asked at once', async () => {
     const t = world();
     t.issue(11);
@@ -563,7 +584,7 @@ describe('features', () => {
     expect(t.w.news).toEqual([]);
     expect(t.w.service.views()[0]!.held).toEqual([11]);
     await t.after(8);
-    expect(t.w.news.map(n => n.text)).toEqual([expect.stringMatching(/^1 issue attend .*#11.* depuis plus de 30 minutes : GitHub ne la donne plus/)]);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringMatching(/^1 issue attend .*#11.* depuis plus de 30 minutes : GitHub ne donne plus/)]);
     t.w.issues[O]!.push(gone!);
     await t.after(4);
     expect(t.given()).toEqual([11]);
@@ -780,7 +801,7 @@ describe('a seat that cannot work', () => {
     t.issue(12);
     await t.after(4);
     expect(t.w.news.slice(1).map(n => n.text)).toEqual([expect.stringContaining('le rig dev est arrêté')]);
-    expect(t.w.service.views()[0]!.problems.map(p => p.key)).toEqual(['held:11', 'seat']);
+    expect(t.w.service.views()[0]!.problems.map(p => p.key)).toEqual([expect.stringMatching(/^held:11:[0-9a-f]+$/), 'seat']);
     t.w.seat = 'running';
     await t.after(4);
     expect(t.given()).toContain(12);
@@ -827,6 +848,67 @@ describe('a seat that cannot work', () => {
     expect(t.w.asks).toEqual([12]);
     await t.after(34);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('3 issues attendent')]);
+  });
+
+  it('tells once of the issues that share a cause, and once of their end', async () => {
+    const t = world();
+    for (let n = 11; n <= 20; n++) t.issue(n);
+    t.w.onGive = () => ({ ok: false, reason: 'OpenRig n’a pas répondu à temps' });
+    await t.pass();
+    await t.after(50);
+    expect(t.w.news).toHaveLength(1);
+    expect(t.w.news[0]!.text).toMatch(/^10 issues attendent .*#11, .*#20\)/);
+    expect(t.w.news[0]!.key).not.toContain('OpenRig');
+    await t.restart();
+    t.w.onGive = undefined;
+    await t.after(4);
+    expect(t.w.news).toHaveLength(1);
+    await t.after(8);
+    expect(new Set(t.given()).size).toBe(10);
+    expect(t.w.news.slice(1).map(n => n.text)).toEqual([expect.stringMatching(/^Les issues #11, .*#20 de .* n’attendent plus\.$/)]);
+  });
+
+  it('gathers the issues that join a cause while its news is not taken', async () => {
+    const t = world();
+    t.issue(12);
+    t.w.onGive = () => ({ ok: false, reason: 'non' });
+    t.w.newsOk = false;
+    await t.pass();
+    await t.after(34);
+    t.issue(11);
+    await t.after(4);
+    t.w.newsOk = true;
+    t.w.news.length = 0;
+    await t.after(40);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringMatching(/^2 issues attendent .*\(#11, #12\)/)]);
+  });
+
+  it('tells of a new cause for an issue already told of another', async () => {
+    const t = world();
+    t.issue(11);
+    t.w.onGive = () => ({ ok: false, reason: 'délai dépassé' });
+    await t.pass();
+    await t.after(34);
+    t.w.onGive = () => ({ ok: false, reason: 'ligne d’un autre siège' });
+    await t.after(4);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('délai dépassé'), expect.stringContaining('ligne d’un autre siège')]);
+  });
+
+  it('counts a refusal only while the seat can work, again from its return', async () => {
+    const t = world();
+    t.issue(11);
+    t.w.onGive = () => ({ ok: false, reason: 'REFUS' });
+    await t.pass();
+    t.w.seat = 'stopped';
+    await t.after(26);
+    t.w.seat = 'starting';
+    await t.after(20);
+    expect(t.w.news).toEqual([]);
+    t.w.seat = 'running';
+    await t.after(28);
+    expect(t.w.news).toEqual([]);
+    await t.after(6);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('REFUS')]);
   });
 
   it('replaces the cause told when the seat stops for another one, and tells one end', async () => {

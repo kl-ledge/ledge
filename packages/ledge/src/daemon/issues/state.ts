@@ -9,14 +9,15 @@ import { jsonJournal, type Journal } from '../journal.js';
 /** What the issue watch keeps on disk (`~/.ledge/issues.json`) and reads of the owner's instruction files. */
 
 /** A problem raised at `at`, by key: `untold` until its news is known to be taken, `over` once it ended and that is still to be
- *  told. `cleared` is the text of that end, absent when an end needs no news. */
+ *  told. `cleared` is the text of that end, absent when an end needs no news. `issues` are those it is about, held for `cause`. */
 const ToldSchema = z.record(z.string(), z.object({
-  at: z.string(), cleared: z.string().optional(), text: z.string().optional(), untold: z.literal(true).optional(), over: z.string().optional()
+  at: z.string(), cleared: z.string().optional(), text: z.string().optional(), untold: z.literal(true).optional(), over: z.string().optional(),
+  issues: z.array(z.number().int().positive()).optional(), cause: z.string().optional()
 }));
 /** `asking`: the owner's decision is not known to be put yet. `untold`: the news of a skipped issue is not known to be taken. */
 const KeptEntrySchema = IssueEntrySchema.extend({ asking: z.literal(true).optional(), untold: z.literal(true).optional() });
-/** `floor`: every issue at or below it is settled, known from a complete read; it only rises. `wake` is the request to start a
- *  stopped rig, `asked` once OpenRig took it. A `removed` watch keeps its record, so adding it again gives nothing twice. */
+/** `floor`: every issue at or below it is settled, known from a complete read or left to the owner. It rises, and
+ *  goes down only under an issue opened again. `wake` is the request to start a stopped rig, `asked` once OpenRig took it. A `removed` watch keeps its record, so adding it again gives nothing twice. */
 const KeptWatchSchema = z.object({
   watch: IssueWatchSchema, baseline: z.number().int().nonnegative().optional(), floor: z.number().int().nonnegative().optional(),
   issues: z.record(z.string(), KeptEntrySchema), told: ToldSchema,
