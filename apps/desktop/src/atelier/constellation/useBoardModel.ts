@@ -3,7 +3,7 @@ import type { Projects, Session, SessionLink, Task } from '@ledge/protocol';
 import type { AtelierScene } from '../layout';
 import { boardLinks, type BoardLink } from './links';
 import { boardOf, drawnOf, seatsOf, type BoardAgent, type BoardZone } from './model';
-import { placeZones, planZone, type Spot, type ZonePlan } from './place';
+import { placeZones, planZone, type Spot, type ZonePlan, type ZoneRows } from './place';
 import type { Box } from './useCamera';
 
 /** The free times and the lines' ten minutes are read again this often. */
@@ -34,6 +34,7 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
 }): BoardModel {
   const seats = useRef<ReadonlyMap<string, string>>(new Map());
   const plans = useRef<ReadonlyMap<string, ZonePlan>>(new Map());
+  const rows = useRef<ZoneRows>(undefined);
   /** The plans know who talks to whom: at start, the agents come before the day's links. */
   const informed = useRef(false);
 
@@ -51,18 +52,24 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
     return new Map(zones.map(z => [z.key, planZone(z.agents.map(a => a.seat), weight, again ? undefined : plans.current.get(z.key))]));
   }, [zones, lines, links]);
 
+  // Alone under a filter, a zone is laid by itself: the whole board's rows wait for its return.
+  const laid = useMemo(() => placeZones(zones.map(({ key }) => ({ key, w: planned.get(key)!.w, h: planned.get(key)!.h })), kept, whole ? rows.current : undefined), [zones, planned, kept, whole]);
+
   useLayoutEffect(() => {
     seats.current = seatsOf(zones, seats.current);
     plans.current = whole ? planned : new Map([...plans.current, ...planned]);
+    if (whole) rows.current = laid.rows;
     if (links !== null && zones.length > 0) informed.current = true;
-  }, [zones, planned, links, whole]);
+  }, [zones, planned, laid, links, whole]);
 
   return useMemo(() => {
-    const spots = placeZones(zones.map(({ key }) => ({ key, w: planned.get(key)!.w, h: planned.get(key)!.h })), kept);
-    const placed = zones.map((zone): PlacedZone => {
-      const { w, h, at, slots } = planned.get(zone.key)!;
+    const byKey = new Map(zones.map(z => [z.key, z]));
+    // In the order of the rows, which the keys follow, and not of the zones' sizes, which change.
+    const placed = [...laid.spots].map(([key, spot]): PlacedZone => {
+      const zone = byKey.get(key)!;
+      const { w, h, at, slots } = planned.get(key)!;
       return {
-        zone, box: { ...spots.get(zone.key)!, w, h },
+        zone, box: { ...spot, w, h },
         agents: [...zone.agents].sort((a, b) => at.get(a.seat)! - at.get(b.seat)!).map(agent => ({ agent, slot: slots[at.get(agent.seat)!]! }))
       };
     });
@@ -70,5 +77,5 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
     const world = placed.length === 0 ? { x: 0, y: 0, w: 0, h: 0 }
       : { x, y, w: Math.max(...placed.map(z => z.box.x + z.box.w)) - x, h: Math.max(...placed.map(z => z.box.y + z.box.h)) - y };
     return { zones: placed, lines, world, now };
-  }, [zones, planned, kept, lines, now]);
+  }, [zones, planned, laid, lines, now]);
 }

@@ -12,9 +12,9 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 describe('planZone', () => {
   it('three agents in a row', () => {
     const p = planZone(['a', 'b', 'c'], silence);
-    expect(places(p)).toEqual({ a: { x: 150, y: 150 }, b: { x: 380, y: 150 }, c: { x: 610, y: 150 } });
-    expect([p.w, p.h, p.hub]).toEqual([760, 310, null]);
-    expect(planZone(['a'], silence)).toMatchObject({ w: 300, h: 310, hub: null });
+    expect(places(p)).toEqual({ a: { x: 170, y: 150 }, b: { x: 400, y: 150 }, c: { x: 630, y: 150 } });
+    expect([p.w, p.h, p.hub]).toEqual([800, 310, null]);
+    expect(planZone(['a'], silence)).toMatchObject({ w: 340, h: 310, hub: null });
   });
 
   it('hub is the one who talks most', () => {
@@ -88,13 +88,13 @@ describe('planZone', () => {
 
   it('a row that grows keeps its first agents where they are', () => {
     const two = planZone(['a', 'b'], silence);
-    expect(places(planZone(['new', 'b', 'a'], silence, two))).toEqual({ ...places(two), new: { x: 610, y: 150 } });
+    expect(places(planZone(['new', 'b', 'a'], silence, two))).toEqual({ ...places(two), new: { x: 630, y: 150 } });
   });
 
   it('a row that grows moves nobody', () => {
     const left = planZone(['b'], silence, planZone(['a', 'b'], silence));
     const grown = planZone(['c', 'd', 'b'], silence, left);
-    expect(places(grown)).toEqual({ c: { x: 150, y: 150 }, b: spot(left, 'b'), d: { x: 610, y: 150 } });
+    expect(places(grown)).toEqual({ c: { x: 170, y: 150 }, b: spot(left, 'b'), d: { x: 630, y: 150 } });
   });
 
   it('a silent newcomer leaves the empty centre to one who talks', () => {
@@ -158,35 +158,92 @@ describe('planZone', () => {
 });
 
 describe('placeZones', () => {
-  const zones = [{ key: 'a', w: 760, h: 310 }, { key: 'b', w: 300, h: 310 }, { key: 'c', w: 530, h: 400 }];
+  type Zone = { key: string; w: number; h: number };
+  const zone = (key: string, w: number, h: number): Zone => ({ key, w, h });
+  const zones = [zone('a', 760, 310), zone('b', 300, 310), zone('c', 530, 400)];
+  const spots = (...args: Parameters<typeof placeZones>) => placeZones(...args).spots;
+  /** The scale at which these boxes fit a frame 1.5 wide and 1 high. */
+  const scaleOf = (all: readonly Zone[], at: ReadonlyMap<string, Spot>) => {
+    const side = (axis: 'x' | 'y', size: 'w' | 'h') => Math.max(...all.map(z => at.get(z.key)![axis] + z[size])) - Math.min(...all.map(z => at.get(z.key)![axis]));
+    return 1 / Math.max(side('x', 'w') / 1.5, side('y', 'h'));
+  };
+  const five = [zone('tall', 820, 715), zone('wide', 800, 310), zone('two', 570, 310), zone('duo', 570, 310), zone('one', 340, 310)];
 
-  it('puts the first at the origin and stacks the others at its right', () => {
-    expect([...placeZones(zones, {})]).toEqual([['a', { x: 0, y: 0 }], ['b', { x: 830, y: 0 }], ['c', { x: 830, y: 370 }]]);
+  it('lays rows centred on each other, zones of a row aligned on their top', () => {
+    const { rows, spots: at } = placeZones(zones, {});
+    expect(rows).toEqual([['a', 'b'], ['c']]);
+    expect([...at]).toEqual([['a', { x: -565, y: 0 }], ['b', { x: 265, y: 0 }], ['c', { x: -265, y: 370 }]]);
+    expect(placeZones([], {})).toEqual({ rows: [], spots: new Map() });
+    expect(placeZones([zones[0]!], {}).spots.get('a')).toEqual({ x: -380, y: 0 });
+  });
+
+  it('five uneven zones fill a 3:2 frame', () => {
+    const { rows, spots: at } = placeZones(five, {});
+    expect(rows).toEqual([['tall', 'wide'], ['two', 'duo', 'one']]);
+    // Against the first with all the others stacked at its right.
+    const stack = new Map(five.map((z, i) => [z.key, i === 0 ? { x: 0, y: 0 } : { x: 890, y: (i - 1) * 370 }]));
+    expect(scaleOf(five, at) / scaleOf(five, stack)).toBeGreaterThan(1.25);
+  });
+
+  it('no other row breaks in the same order fit at a larger scale', () => {
+    let seed = 3;
+    const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    for (let run = 0; run < 60; run++) {
+      const all = Array.from({ length: 1 + random(7) }, (_, i) => zone(`z${i}`, 340 + random(6) * 230, 310 + random(4) * 200));
+      const { rows, spots: at } = placeZones(all, {});
+      expect(rows.flat()).toEqual(all.map(z => z.key));
+      let best = 0;
+      for (let breaks = 0; breaks < 2 ** (all.length - 1); breaks++) {
+        const made: Zone[][] = [[]];
+        all.forEach((z, i) => { if (i > 0 && breaks & (1 << (i - 1))) made.push([]); made.at(-1)!.push(z); });
+        const w = Math.max(...made.map(r => r.reduce((sum, z) => sum + z.w + 70, -70))), h = made.reduce((sum, r) => sum + Math.max(...r.map(z => z.h)) + 60, -60);
+        best = Math.max(best, 1 / Math.max(w / 1.5, h));
+      }
+      expect(scaleOf(all, at)).toBeCloseTo(best, 10);
+    }
+  });
+
+  it('a zone that grows sends nobody to another row', () => {
+    const { rows } = placeZones(five, {});
+    // It now has the most agents, so it comes first in the order, and yet stays in its row.
+    const grown = [zone('duo', 800, 310), five[0]!, five[1]!, five[2]!, five[4]!];
+    expect(placeZones(grown, {}).rows).not.toEqual(rows);
+    const next = placeZones(grown, {}, rows);
+    expect(next.rows).toEqual(rows);
+    // The other row has not moved at all.
+    for (const key of ['tall', 'wide']) expect(next.spots.get(key)).toEqual(spots(five, {}).get(key));
+  });
+
+  it('the rows are made again for a clearly larger scale, or when a zone appears or leaves', () => {
+    const line = [five.map(z => z.key)];
+    expect(placeZones(five, {}, line).rows).toEqual([['tall', 'wide'], ['two', 'duo', 'one']]);
+    const { rows } = placeZones(five, {});
+    expect(placeZones(five.slice(1), {}, rows)).toEqual(placeZones(five.slice(1), {}));
+    const more = [...five, zone('new', 340, 310)];
+    expect(placeZones(more, {}, rows)).toEqual(placeZones(more, {}));
   });
 
   it('a zone moved by hand stays', () => {
-    const kept = { b: { x: -400, y: 25 } };
-    expect(placeZones(zones, kept).get('b')).toEqual(kept.b);
+    const kept = { b: { x: -1400, y: 25 } };
+    expect(spots(zones, kept).get('b')).toEqual(kept.b);
     // The place it left stays empty: the others do not move.
-    expect(placeZones(zones, kept).get('c')).toEqual({ x: 830, y: 370 });
+    for (const key of ['a', 'c']) expect(spots(zones, kept).get(key)).toEqual(spots(zones, {}).get(key));
     // Another zone that appears, first or not, does not move it, nor does another one moved by hand onto it.
-    expect(placeZones([{ key: 'new', w: 900, h: 900 }, ...zones], kept).get('b')).toEqual(kept.b);
-    expect(placeZones(zones, { ...kept, a: { x: -380, y: 30 } })).toEqual(new Map([['a', { x: -380, y: 30 }], ['b', kept.b], ['c', { x: 830, y: 370 }]]));
+    expect(spots([zone('new', 900, 900), ...zones], kept).get('b')).toEqual(kept.b);
+    expect(spots(zones, { ...kept, a: { x: -1380, y: 30 } })).toEqual(new Map([['a', { x: -1380, y: 30 }], ['b', kept.b], ['c', { x: -265, y: 370 }]]));
   });
 
   it('a zone never lands on one moved by hand', () => {
-    const boxes = [...zones, { key: 'd', w: 300, h: 310 }];
-    // `d` stands across the three: each slides the shorter way, down for `a` and `c`, right for `b`.
-    expect([...placeZones(boxes, { d: { x: 700, y: 100 } })].slice(0, 3)).toEqual([['a', { x: 0, y: 470 }], ['b', { x: 1070, y: 0 }], ['c', { x: 830, y: 470 }]]);
+    const boxes = [...zones, zone('d', 300, 310)];
     // A small nudge of the first pushes its neighbour aside, not under it.
-    expect(placeZones(zones, { a: { x: 5, y: 0 } }).get('b')).toEqual({ x: 835, y: 0 });
-    const clear = (p: Map<string, Spot>, kept: Record<string, Spot>) => boxes.every((m, i) => boxes.slice(0, i).every(n => {
+    expect(spots(zones, { a: { x: -560, y: 0 } }).get('b')).toEqual({ x: 270, y: 0 });
+    const clear = (p: ReadonlyMap<string, Spot>, kept: Record<string, Spot>) => boxes.every((m, i) => boxes.slice(0, i).every(n => {
       const s = p.get(m.key)!, t = p.get(n.key)!;
       return (m.key in kept && n.key in kept) || s.x >= t.x + n.w + 70 || t.x >= s.x + m.w + 70 || s.y >= t.y + n.h + 60 || t.y >= s.y + m.h + 60;
     }));
-    for (const key of ['a', 'b', 'c', 'd']) for (let x = -900; x <= 1500; x += 150) for (let y = -600; y <= 1500; y += 150) {
+    for (const key of ['a', 'b', 'c', 'd']) for (let x = -1500; x <= 1500; x += 150) for (let y = -600; y <= 1500; y += 150) {
       const kept = { [key]: { x, y }, ...(key === 'c' ? {} : { c: { x: 300, y: 200 } }) };
-      expect(clear(placeZones(boxes, kept), kept), `${key} at ${x}, ${y}`).toBe(true);
+      expect(clear(spots(boxes, kept), kept), `${key} at ${x}, ${y}`).toBe(true);
     }
   });
 });

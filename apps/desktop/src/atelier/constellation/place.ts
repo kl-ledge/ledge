@@ -6,7 +6,8 @@ export interface ZonePlan { w: number; h: number; hub: string | null; slots: rea
 
 /** Up to this many agents stand in a row; more surround the one who talks most. */
 const ROW_MAX = 3;
-const ROW_START = 150, ROW_STEP = 230, ROW_MARGIN = 70, ROW_HEIGHT = 310;
+/** The margins leave a lone agent's zone the width of its title, « Sans projet » and its « au calme ». */
+const ROW_START = 170, ROW_Y = 150, ROW_STEP = 230, ROW_MARGIN = 110, ROW_HEIGHT = 310;
 /** In a constellation the first place is the centre, the others follow around the ellipse. */
 const CENTRE = 0;
 /** Bounds the search for better neighbours: a real team settles in a few passes. */
@@ -24,7 +25,7 @@ function planRow(seats: readonly string[], placed: ReadonlyMap<string, number>):
   for (const s of seats) if (!at.has(s)) at.set(s, free.shift()!);
   return {
     w: seats.length * ROW_STEP + ROW_MARGIN, h: ROW_HEIGHT, hub: null,
-    slots: seats.map((_, i) => ({ x: ROW_START + i * ROW_STEP, y: ROW_START })),
+    slots: seats.map((_, i) => ({ x: ROW_START + i * ROW_STEP, y: ROW_Y })),
     at
   };
 }
@@ -126,27 +127,89 @@ function slide(box: Box, others: readonly Box[], axis: 'x' | 'y'): Box {
   return at;
 }
 
+type Zone = Readonly<{ key: string; w: number; h: number }>;
+/** The zones' keys, row by row. */
+export type ZoneRows = readonly (readonly string[])[];
+/** The frame the rows are made for: a constant, so that a window resized moves nothing. */
+const FRAME_RATIO = 3 / 2;
+/** The rows of a board are made again only for a scale this much larger. */
+const REMAKE_GAIN = 1.15;
+
+const widthOf = (row: readonly Zone[]): number => row.reduce((sum, z) => sum + z.w + ZONE_GAP_X, -ZONE_GAP_X);
+const heightOf = (row: readonly Zone[]): number => Math.max(...row.map(z => z.h));
+/** The height of the smallest frame that holds the rows: the smaller, the larger the scale. */
+const frameOf = (rows: readonly (readonly Zone[])[]): number =>
+  Math.max(Math.max(...rows.map(widthOf)) / FRAME_RATIO, rows.reduce((sum, row) => sum + heightOf(row) + ZONE_GAP_Y, -ZONE_GAP_Y));
+
+/** The zones cut into rows, in their order, so that the whole fits the frame at the largest scale; the fewest rows when equal. */
+function cutRows(zones: readonly Zone[]): (readonly Zone[])[] {
+  // The widest row of the best cut is one of these runs of zones: for each, the lowest board no wider than it.
+  const widths = new Set(zones.flatMap((_, from) => zones.slice(from).map((_, n) => widthOf(zones.slice(from, from + n + 1)))));
+  let best: { rows: (readonly Zone[])[]; frame: number } | null = null;
+  for (const limit of [...widths].sort((a, b) => b - a)) {
+    /** For the first `n` zones: the lowest height and where its last row starts; none when one of them is wider than the limit. */
+    const lowest: ({ height: number; from: number } | null)[] = [{ height: 0, from: 0 }];
+    for (let to = 1; to <= zones.length; to++) {
+      let found: { height: number; from: number } | null = null;
+      let width = -ZONE_GAP_X, tallest = 0;
+      for (let from = to - 1; from >= 0; from--) {
+        width += zones[from]!.w + ZONE_GAP_X;
+        if (width > limit) break;
+        tallest = Math.max(tallest, zones[from]!.h);
+        const before = lowest[from];
+        if (!before) continue;
+        const height = before.height + tallest + (from > 0 ? ZONE_GAP_Y : 0);
+        if (!found || height < found.height) found = { height, from };
+      }
+      lowest.push(found);
+    }
+    if (!lowest[zones.length]) continue;
+    const rows: (readonly Zone[])[] = [];
+    for (let to = zones.length; to > 0; to = lowest[to]!.from) rows.unshift(zones.slice(lowest[to]!.from, to));
+    const frame = frameOf(rows);
+    if (!best || frame < best.frame || (frame === best.frame && rows.length < best.rows.length)) best = { rows, frame };
+  }
+  return best?.rows ?? [];
+}
+
+/** The rows of the board before, when it had the same zones and new ones would not enlarge it enough to move everybody. */
+function rowsOf(zones: readonly Zone[], previous: ZoneRows | undefined): (readonly Zone[])[] {
+  const made = cutRows(zones);
+  const byKey = new Map(zones.map(z => [z.key, z]));
+  const before = previous?.map(row => row.flatMap(key => byKey.get(key) ?? []));
+  const same = before && previous!.flat().length === zones.length && before.flat().length === zones.length;
+  return same && frameOf(before) < frameOf(made) * REMAKE_GAIN ? before : made;
+}
+
 /**
- * Where each zone starts: the first at the origin, the others stacked at its right. One moved by hand (`kept`) stays where it was
- * put, whatever appears, even over another moved by hand; its default place stays empty, so that taking it away moves nobody.
- * The others never land on a zone: one whose place is crowded slides down or right, whichever is shorter (down when equal).
+ * Where each zone starts, row by row: rows centred on x = 0 from y = 0 down, the zones of one aligned on their top. `previous`: the
+ * rows of the board before, kept while the same zones are there, whatever their order now, unless new ones enlarge it clearly.
+ *
+ * A zone moved by hand (`kept`) stays where it was put, whatever appears, even over another moved by hand; its place in the rows
+ * stays empty, so that taking it away moves nobody. The others never land on a zone: one whose place is crowded slides down or
+ * right, whichever is shorter (down when equal).
  */
-export function placeZones(zones: readonly { key: string; w: number; h: number }[], kept: Readonly<Record<string, Spot>>): Map<string, Spot> {
+export function placeZones(zones: readonly Zone[], kept: Readonly<Record<string, Spot>>, previous?: ZoneRows): { spots: Map<string, Spot>; rows: ZoneRows } {
   const own = (key: string): Spot | undefined => (Object.hasOwn(kept, key) ? kept[key] : undefined);
   const spots = new Map<string, Spot>();
   const boxes: Box[] = zones.flatMap(({ key, w, h }) => { const o = own(key); return o ? [{ x: o.x, y: o.y, w, h }] : []; });
-  const right = (zones[0]?.w ?? 0) + ZONE_GAP_X;
+  const rows = zones.length === 0 ? [] : rowsOf(zones, previous);
   let y = 0;
-  for (const [i, { key, w, h }] of zones.entries()) {
-    const wanted: Box = { ...(i === 0 ? { x: 0, y: 0 } : { x: right, y }), w, h };
-    let box = wanted;
-    if (!own(key)) {
-      const down = slide(wanted, boxes, 'y'), aside = slide(wanted, boxes, 'x');
-      box = down.y - wanted.y <= aside.x - wanted.x ? down : aside;
-      boxes.push(box);
+  for (const row of rows) {
+    let x = -widthOf(row) / 2;
+    for (const { key, w, h } of row) {
+      const wanted: Box = { x, y, w, h };
+      let spot = own(key);
+      if (!spot) {
+        const down = slide(wanted, boxes, 'y'), aside = slide(wanted, boxes, 'x');
+        const box = down.y - y <= aside.x - x ? down : aside;
+        boxes.push(box);
+        spot = { x: box.x, y: box.y };
+      }
+      spots.set(key, spot);
+      x += w + ZONE_GAP_X;
     }
-    if (i > 0) y = box.y + h + ZONE_GAP_Y;
-    spots.set(key, own(key) ?? { x: box.x, y: box.y });
+    y += heightOf(row) + ZONE_GAP_Y;
   }
-  return spots;
+  return { spots, rows: rows.map(row => row.map(z => z.key)) };
 }

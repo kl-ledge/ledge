@@ -44,8 +44,11 @@ export function Zone({ zone, box, lifted, dropping, isolated, broadcast, actions
   return (
     <section className={cls('board-zone', (lifted || menu) && 'lifted')} data-zone={zone.key} aria-label={name} style={{ ...place(box), '--c': zoneColor(zone), '--w': `${box.w}px` } as CSSProperties}>
       <h2 data-grip="" onPointerDown={e => { if (e.button === 0 && !(e.target as Element).closest('button,[role=menu]')) onGrip(e); }}>
-        <i aria-hidden="true" /><b title={name}>{name}</b>{zone.project && !zone.rig && <ProjectMark id={zone.project.id} />}
-        <span>{dropping !== null ? t.list.dropNow(dropping) : working > 0 ? t.board.working(working) : t.board.calm}</span>
+        <i aria-hidden="true" />
+        <span className="board-title">
+          <span><b title={name}>{name}</b>{zone.project && !zone.rig && <ProjectMark id={zone.project.id} />}</span>
+          <small>{dropping !== null ? t.list.dropNow(dropping) : working > 0 ? t.board.working(working) : t.board.calm}</small>
+        </span>
         {zone.project && <Menu open={menu} onOpenChange={setMenu} label={t.atelier.actions(name)} className="room-menu-wrap" menuClassName="assign-menu room-menu"
           trigger={tr => (
             <button type="button" className="icon-action" aria-label={t.atelier.actions(name)} title={t.atelier.actionsTitle} {...tr}><Icon d={[]} fill={SHELL_ICONS.dots} size={14} /></button>

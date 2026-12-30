@@ -4,7 +4,6 @@
 .board-stage { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: clip; touch-action: none; user-select: none; cursor: grab; background: color-mix(in srgb, var(--at-pane) 45%, var(--at-side)); }
 .board-stage.panning, .board-stage.panning *, .board-stage.carrying, .board-stage.carrying * { cursor: grabbing !important; }
 .board-stage.can-pan h2 { cursor: grab; }
-.board-stage.panning .board-world { will-change: transform; }
 .board-dots { position: absolute; inset: -120px; background: radial-gradient(color-mix(in srgb, var(--at-ink) 11%, transparent) 1.2px, transparent 1.3px); pointer-events: none; }
 .board-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; --k: 1; --k2: 1; }
 .board-world > * { position: absolute; }
@@ -13,19 +12,23 @@
 .board-ground, .board-zone { --ground: color-mix(in srgb, var(--c) 5%, color-mix(in srgb, var(--at-pane) 55%, var(--at-card))); }
 .board-ground { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); background: var(--ground); }
 .board-ground.over { border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--at-pane)); }
-.board-zone { z-index: 1; }
+/* --beside: how far a title may pass its zone, short of the next one's (ZONE_GAP_X in place.ts). */
+.board-zone { z-index: 1; --beside: 62px; }
 .board-zone.lifted { z-index: 3; }
-.board-zone h2 { position: absolute; left: 0; top: 0; transform: scale(var(--k2)); transform-origin: 0 0; max-width: calc(var(--w) / var(--k2)); margin: 0; padding: 11px 14px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: move; }
-/* Short of room, what the zone does gives way before its name. */
+.board-zone h2 { position: absolute; left: 0; top: 0; transform: scale(var(--k2)); transform-origin: 0 0; max-width: calc((var(--w) + var(--beside)) / var(--k2)); margin: 0; padding: 11px 14px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: move; }
 .board-zone h2 > i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
-.board-zone h2 > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
-.board-zone h2 > span:not(.room-menu-wrap, .st-mtag) { font-weight: 400; font-size: 12.5px; color: var(--at-ink2); flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Short of room, what the zone does goes whole: it wraps under the name, out of the one line shown. */
+.board-title { display: flex; flex-wrap: wrap; column-gap: 8px; height: 20px; min-width: 0; overflow: hidden; }
+.board-title > span { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.board-title b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
+.board-title small { font-weight: 400; font-size: 12.5px; color: var(--at-ink2); }
+/* The menu's button takes its room only when it is reached. */
+.board-zone h2:not(:hover, :focus-within) .room-menu-wrap { width: 0; margin-left: -8px; overflow: hidden; }
 .board-zone .icon-action { opacity: 0; }
 .board-zone h2:hover .icon-action, .board-zone .icon-action:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
 .board-zone .room-menu { top: calc(100% + 6px); bottom: auto; right: auto; left: 0; font-weight: 400; cursor: default; }
 .far .board-zone h2 { padding: 4px 6px; gap: 5px; }
-/* From afar the name has all the room: the menu's button takes its own only when it is reached. */
-.far .board-zone h2:not(:hover, :focus-within) .room-menu-wrap { width: 0; margin-left: -5px; overflow: hidden; }
+
 
 /* An agent: a circle and what it says of itself. */
 .board-agent { --s: var(--at-ink2); position: absolute; width: 200px; margin-left: -100px; text-align: center; transition: opacity .2s; }
@@ -118,9 +121,9 @@
 :root[data-pack-clouds] .board-sky { inset: auto; opacity: .75; }
 :root[data-pack-zone] .board-ground { border: 34px solid transparent; border-image: var(--pack-zone) var(--pack-zone-cut) fill / 60px / 14px stretch; border-radius: 0; background: none; }
 :root[data-pack-zone] .board-ground.over { filter: brightness(1.25) drop-shadow(0 0 8px var(--c)); }
-:root[data-pack-plaque] .board-zone h2 { left: 20px; top: -18px; max-width: calc((var(--w) - 40px) / var(--k2)); padding: 7px 20px 8px; color: #f3efdf; text-shadow: 0 1px 2px #000d; border: 0 solid transparent; border-width: 0 14px; border-image: var(--pack-plaque) var(--pack-plaque-cut) fill / 0 14px stretch; filter: drop-shadow(0 3px 5px #0008); }
-:root[data-pack-plaque] .far .board-zone h2 { left: 8px; max-width: calc((var(--w) - 16px) / var(--k2)); padding: 4px 2px; }
-:root[data-pack-plaque] .board-zone h2 > span:not(.room-menu-wrap, .st-mtag), :root[data-pack-plaque] .board-zone h2 .icon-action { color: #e6dcc6; }
+:root[data-pack-plaque] .board-zone h2 { left: 20px; top: -18px; max-width: calc((var(--w) - 20px + var(--beside)) / var(--k2)); padding: 7px 20px 8px; color: #f3efdf; text-shadow: 0 1px 2px #000d; border: 0 solid transparent; border-width: 0 14px; border-image: var(--pack-plaque) var(--pack-plaque-cut) fill / 0 14px stretch; filter: drop-shadow(0 3px 5px #0008); }
+:root[data-pack-plaque] .far .board-zone h2 { left: 8px; max-width: calc((var(--w) - 8px + var(--beside)) / var(--k2)); padding: 4px 6px; }
+:root[data-pack-plaque] .board-title small, :root[data-pack-plaque] .board-zone h2 .icon-action { color: #e6dcc6; }
 :root[data-pack-plaque] .board-zone h2 > i { box-shadow: 0 0 0 2px #0006; }
 :root[data-pack-plaque] .board-zone .room-menu { text-shadow: none; color: var(--at-ink); }
 /* Words over a picture: a dark edge keeps them readable on any ground; what is told of a state stands on the pane's colour. */
