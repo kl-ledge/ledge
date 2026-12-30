@@ -1,0 +1,90 @@
+import type { Problem } from './health.js';
+import { oneLine } from './brief.js';
+
+/**
+ * What the issue watch tells the owner when work does not move: what stopped, how many issues wait, what to do. French, since
+ * the daemon knows no language. A text names issues by number only: never a title.
+ */
+
+const waiting = (origin: string, numbers: number[]): string => {
+  const list = numbers.map(n => `#${n}`).join(', ');
+  return `${numbers.length} ${numbers.length > 1 ? 'issues attendent' : 'issue attend'} sur ${origin} (${list})`;
+};
+export const rigOf = (seat: string): string => seat.slice(seat.indexOf('@') + 1);
+const startRig = (seat: string): string => `rig up ${rigOf(seat)} --existing --yes`;
+const again = (seat: string): string => `Le siège ${seat} peut de nouveau recevoir des issues.`;
+
+/** Why the owner is told of a stopped rig: the watch asks nobody, there is nobody to ask, or the request did not help. */
+export type StoppedWhy = 'no-wake' | 'no-coordinator' | 'not-asked' | 'not-back';
+const STOPPED: Record<StoppedWhy, string> = {
+  'no-wake': 'Cette surveillance est réglée pour ne pas le relancer.',
+  'no-coordinator': 'Le coordinateur de Ledge ne tourne pas : personne ne peut le relancer à ta place.',
+  'not-asked': 'OpenRig n’a pas pris la demande de relance que Ledge fait au coordinateur depuis plus de 30 minutes.',
+  'not-back': 'Ledge a demandé au coordinateur de le relancer il y a plus de 30 minutes, et il n’est pas revenu.'
+};
+export const stopped = (origin: string, seat: string, numbers: number[], why: StoppedWhy): Problem => ({
+  key: 'seat',
+  text: `${waiting(origin, numbers)} : le rig ${rigOf(seat)} est arrêté.\n${STOPPED[why]}\nPour le relancer : ${startRig(seat)}`,
+  cleared: again(seat)
+});
+
+/** Issues held too long for a cause that usually passes by itself. */
+export const stuck = (origin: string, seat: string, numbers: number[], why: string): Problem => ({
+  key: 'seat',
+  text: `${waiting(origin, numbers)} depuis plus de 30 minutes : ${oneLine(why)}.\n` +
+    `Ledge réessaie à chaque passage. Pour voir l’état du rig : rig ps --nodes --rig ${rigOf(seat)}`,
+  cleared: again(seat)
+});
+
+const held = (origin: string, numbers: number[]): string => (numbers.length ? `\n${waiting(origin, numbers)}.` : '');
+
+export const absent = (origin: string, seat: string, numbers: number[]): Problem => ({
+  key: 'seat:absent',
+  text: `${origin} : siège introuvable, ${seat} n’est pas dans le rig ${rigOf(seat)}.${held(origin, numbers)}\n` +
+    `Choisis un autre siège : ledge issues edit ${origin} --to <siège>`,
+  cleared: again(seat)
+});
+
+export const refused = (origin: string, seat: string, numbers: number[], why: 'auth' | 'billing'): Problem => ({
+  key: `seat:${why}`,
+  text: (why === 'auth' ? `Le siège ${seat} s’est arrêté : son agent n’est plus connecté à son compte.`
+    : `Le siège ${seat} s’est arrêté : le compte de son agent a un problème de facturation.`) + held(origin, numbers) +
+    `\n${why === 'auth' ? 'Reconnecte cet agent' : 'Règle l’abonnement ou le crédit de ce compte'} sur la machine où tourne Ledge, ` +
+    `puis relance le rig : ${startRig(seat)}`,
+  cleared: again(seat)
+});
+
+export const unread = (origin: string, kind: 'missing' | 'unauthenticated' | 'error', error: string): Problem => ({
+  key: 'gh',
+  text: `Les issues de ${origin} ne sont plus lues depuis plus de 30 minutes : ${oneLine(error)}.\n` +
+    'Les nouvelles attendent, sans être perdues. ' + {
+      missing: 'Installe gh sur la machine où tourne Ledge.',
+      unauthenticated: 'Connecte gh sur la machine où tourne Ledge : gh auth login',
+      error: `Vérifie que gh lit ce dépôt : gh repo view ${origin.split('/').slice(1).join('/')}`
+    }[kind],
+  cleared: `Les issues de ${origin} sont de nouveau lues.`
+});
+
+/** `oldest`: the oldest issue the read reached. */
+export const tooMany = (origin: string, oldest: number | undefined): Problem => ({
+  key: 'pages',
+  text: `Trop d’issues et de PR sur ${origin} pour tout lire en un passage : ` +
+    `${oldest === undefined ? 'aucune issue n’a été atteinte' : `celles d’avant #${oldest} ne sont pas lues`}.\n` +
+    `Celles qui ont été lues sont traitées. Regarde les plus anciennes sur GitHub, et donne-les avec : ledge issues give ${origin} <numéro>`,
+  cleared: `Les issues de ${origin} sont de nouveau toutes lues.`
+});
+
+export const stale = (origin: string, seat: string, n: number, hours: number): Problem => ({
+  key: `stale:${n}`,
+  text: `L’issue #${n} de ${origin}, donnée à ${seat}, n’est toujours pas prise après ${hours.toLocaleString('fr-FR')} h.\n` +
+    `Le siège est peut-être bloqué : rig ps --nodes --rig ${rigOf(seat)}`,
+  cleared: `L’issue #${n} de ${origin} a été prise ou close.`
+});
+
+export const skipped = (origin: string, n: number, author: string): string =>
+  `L’issue #${n} de ${origin} est laissée de côté : son auteur, @${oneLine(author) || '?'}, n’est pas collaborateur du dépôt.\n` +
+  `Pour la donner quand même : ledge issues give ${origin} ${n}`;
+
+export const unreadableState = (path: string, error: string): string =>
+  `La surveillance des issues est arrêtée : son fichier ${path} est illisible (${error}).\n` +
+  'Aucune issue n’est lue ni donnée. Répare ce fichier ou remets une copie, puis redémarre le daemon de Ledge.';
