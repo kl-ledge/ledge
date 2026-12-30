@@ -19,7 +19,7 @@ const sceneSteps = steps.map(step => ({ ms: step.ms, caption: t.talk.captions[st
   <div class="page stack talk__inner" data-scene data-steps={JSON.stringify(sceneSteps)}>
     <div class="stack talk__head">
       <h2 class="title">{t.talk.title}</h2>
-      <p class="lead talk__lead" set:html={rich(t.talk.lead, { who: code('ledge who', 'amber-inline'), send: code('ledge send', 'amber-inline') })} />
+      <p class="lead talk__lead" set:html={rich(t.talk.lead, { who: code('ledge who', 'amber-inline'), send: code('ledge send', 'amber-inline'), remote: code('ledge send VM:Otto', 'amber-inline') })} />
     </div>
     <div class="terms">
       {terminals.map(terminal => (

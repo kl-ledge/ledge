@@ -76,6 +76,7 @@
   --table: #c8ad82;
   --table-ink: #1c1710;
   --table-ink-soft: #3b3222;
+  --table-line: rgba(28, 23, 16, 0.28);
 
   /* Type. */
   --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Geist Variable', 'Geist', sans-serif;
