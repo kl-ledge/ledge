@@ -98,10 +98,11 @@ export function labelsOf(agents: readonly Labelled[], k: number, detail: Detail)
       room = free >= Math.min(TOPIC_MIN, lineWidth(topic!) - 2) ? free : 0;
       if (room > 0) { half = Math.max(half, (room / 2 + PAD) * k); rows = ROW; }
     } else if (detail === 'all') {
-      const width = Math.max((topic?.length ?? 0) * TOPIC_LETTER, (line?.length ?? 0) * LINE_LETTER, tagged ? TAG.w : 0);
+      const width = Math.max((topic?.length ?? 0) * TOPIC_LETTER, (line?.length ?? 0) * LINE_LETTER);
       half = Math.max(half, Math.min(WIDEST / 2 * k, WIDEST_FAR / 2, (width / 2 + 2) * k));
       rows = (topic ? Math.min(2, Math.ceil(topic.length * TOPIC_LETTER / (Math.min(WIDEST, WIDEST_FAR / k) - 2 * PAD))) * ROW : 0) + (line ? ROW : 0);
     }
+    if (tagged) half = Math.max(half, TAG.w / 2 * k);
     const bottom = top + (NAME_ROW + rows + (tagged ? TAG.h : 0)) * k;
     return [session.id, {
       taken: [...d.circles, { x0: at.x - half, x1: at.x + half, y0: top, y1: bottom }], room,

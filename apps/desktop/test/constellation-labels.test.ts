@@ -38,3 +38,16 @@ describe('the room of a topic from afar', () => {
     expect(rooms(one('Ada', 45, 150, 'Rendre la carte plus rapide'))).toEqual([0]);
   });
 });
+
+describe('what a label takes', () => {
+  it('the tag of an agent that waits is counted at its whole width, at every zoom', () => {
+    // A short name, and no room for the topic: the tag is then the widest.
+    for (const [detail, x] of [['all', 400], ['topic', 45], ['name', 400]] as const) {
+      const { taken, badge } = labelsOf([one('Ada', x, 150, 'Rendre la carte plus rapide', { pending: true })], K, detail).get('Ada')!;
+      const label = taken.at(-1) as { x0: number; x1: number; y0: number; y1: number };
+      expect(label.x0, detail).toBeLessThanOrEqual(badge!.x0);
+      expect(label.x1, detail).toBeGreaterThanOrEqual(badge!.x1);
+      expect(label.y1, detail).toBeGreaterThanOrEqual(badge!.y1);
+    }
+  });
+});
