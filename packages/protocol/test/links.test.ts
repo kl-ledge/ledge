@@ -57,6 +57,17 @@ describe('heirsOf', () => {
     expect(heirsOf([ended('b1', 1), ended('b2', 2), live('b3', 3)], one)).toEqual(new Map([['b1', 'b3'], ['b2', 'b3']]));
   });
 
+  it('follows three thousand sessions of one name quickly', () => {
+    const minute = (n: number) => new Date(Date.UTC(2026, 11, 1) + n * 60_000).toISOString();
+    const all = Array.from({ length: 3000 }, (_, i) => s(`s${i}`, { state: 'exited', startedAt: minute(2 * i), exitedAt: minute(2 * i + 1) }));
+    all.push(s('last', { startedAt: minute(6000) }));
+    const started = performance.now();
+    const heirs = heirsOf(all, one);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(heirs.size).toBe(3000);
+    expect(new Set(heirs.values())).toEqual(new Set(['last']));
+  });
+
   it('gives the seat to the earliest successor, whatever the order given, case and accents aside', () => {
     const heirs = heirsOf([live('c', 3, { name: 'élise' }), live('b', 2, { name: 'ELISE ' }), ended('a', 1, { name: 'Élise' })], one);
     expect(heirs).toEqual(new Map([['a', 'b']]));
