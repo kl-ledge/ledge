@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useCallback, useMemo, type JSX } from 'react';
 import { daemonStore, type DaemonClient } from '@ledge/fleet';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
+import { setPack } from '@ledge/ui/pack';
 import type { ClientMessage, Projects, Session, SessionLink, ThreadItem } from '@ledge/protocol';
 import './pointer';
 import { fakeBackend, fakeSurface, type FakeSurface } from './term-fakes';
@@ -115,6 +116,7 @@ describe('one popup', () => {
       way();
       expect(popup()).toBeNull();
       expect(agent('Ada')).toHaveAttribute('aria-expanded', 'false');
+      expect(agent('Ada')).toHaveFocus();
     }
   });
 
@@ -283,8 +285,10 @@ describe('the view and the draft', () => {
     setDefaultView('terminal');
     render(app());
     const tab = (name: string) => inside().getByRole('tab', { name });
+    const icons = () => inside().getAllByRole('tab').map(el => el.querySelectorAll('svg').length);
     click(agent('Ada'));
     expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
+    expect(icons()).toEqual([1, 1]);
     click(tab('Thread'));
     expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
     click(agent('Ada')); click(agent('Ada'));
@@ -344,12 +348,9 @@ describe('the session read stays', () => {
     rerender(app(TEAM.map(s => (s.name === 'Ada' ? { ...s, state: 'exited' as const } : s))));
     expect(popup()).toHaveTextContent('Done');
     expect(field()).toHaveValue('One more thing');
-    // Gone from every list, then archived.
-    rerender(app(TEAM.slice(1)));
-    expect(popup()).toHaveAccessibleName("Ada's chat");
-    expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
     rerender(app(TEAM.slice(1), { archived: [{ ...TEAM[0]!, state: 'exited', archivedAt: soon() }] }));
     expect(popup()).toHaveAccessibleName("Ada's chat");
+    expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
     expect(memory.get('local:ada').draft).toBe('One more thing');
     press('Escape');
     expect(screen.queryByRole('button', { name: /^Ada,/ })).toBeNull();
@@ -359,8 +360,9 @@ describe('the session read stays', () => {
     const { rerender } = render(app());
     click(agent('Ada')); type('Wait');
     const abe = session('Abe', { state: 'working', relieves: { id: 'local:ada', name: 'Ada', at: soon() } });
-    for (const left of [[{ ...TEAM[0]!, state: 'exited' as const }], []]) {
-      rerender(app([...left, abe, ...TEAM.slice(1)]));
+    const old = { ...TEAM[0]!, state: 'exited' as const };
+    for (const [left, archived] of [[[old], []], [[], [{ ...old, archivedAt: soon() }]]]) {
+      rerender(app([...left!, abe, ...TEAM.slice(1)], { archived }));
       expect(popup()).toHaveAccessibleName("Ada's chat");
       expect(popup()).toHaveTextContent('Handover');
       expect(screen.queryByRole('button', { name: /^Ada,/ })).toBeNull();
@@ -378,6 +380,33 @@ describe('the session read stays', () => {
     rerender(app(TEAM.map(s => (s.name === 'Ada' ? { ...s, offline: true } : s))));
     expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent('Offline');
   });
+
+  it('offline, then out of the lists: it stays, offline, until its machine is back without it', () => {
+    const { rerender } = render(app());
+    click(agent('Ada')); type('Later');
+    rerender(app(TEAM.map(s => ({ ...s, offline: true }))));
+    rerender(app(TEAM.slice(1).map(s => ({ ...s, offline: true }))));
+    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent('Offline');
+    expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
+    rerender(app(TEAM.slice(1)));
+    expect(popup()).toBeNull();
+    expect(memory.get('local:ada').draft).toBe('Later');
+  });
+
+  it('deleted, it closes for good, whether another session has its seat or not', () => {
+    const abe = session('Abe', { relieves: { id: 'local:ada', name: 'Ada', at: soon() } });
+    for (const heirs of [[], [abe]]) {
+      const { rerender } = render(app([...heirs, ...TEAM]));
+      if (heirs.length) { rerender(app(TEAM)); click(agent('Ada')); rerender(app([...TEAM, ...heirs])); } else click(agent('Ada'));
+      expect(popup()).toHaveAccessibleName("Ada's chat");
+      rerender(app([...heirs, ...TEAM.slice(1)]));
+      expect(popup()).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Ada,/ })).toBeNull();
+      rerender(app([...heirs, ...TEAM]));
+      expect(popup()).toBeNull();
+      cleanup();
+    }
+  });
 });
 
 describe('an exchange', () => {
@@ -393,11 +422,34 @@ describe('an exchange', () => {
     click(chip);
     expect(popup()).toHaveAccessibleName('Exchange between Ada and Ben');
     await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
-    expect(popup()).toHaveTextContent('2 messages');
+    // The line's number: the day's, which the threads may not all hold.
+    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent(/^3 messages today$/);
+    // Logos, as on the board: no mascot.
+    expect(popup()!.querySelectorAll('.conv-who .logo')).toHaveLength(2);
+    expect(popup()!.querySelector('.conv-who [class*="bot"]')).toBeNull();
     expect(inside().getAllByRole('article').map(a => a.textContent)).toEqual([expect.stringContaining('It is ready.'), expect.stringContaining('Thank you.')]);
     press('Escape');
     expect(popup()).toBeNull();
     expect(chip).toHaveFocus();
+  });
+
+  it("wears the pack: its icon, else the mascot the board shows", async () => {
+    act(() => { daemonStore.apply({ type: 'snapshot', sessions: TEAM } as never); });
+    render(app());
+    talk();
+    click(document.querySelector('.board-chip')!);
+    await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
+    const pictures = () => [...new Set([...popup()!.querySelectorAll('.conv-who img, .board-popup-head img')].map(i => i.getAttribute('src')))];
+    const pack = { id: 'p', name: 'P', mascots: { claude: { rest: 'blob:http://x/pet' } } };
+    try {
+      expect(pictures()).toEqual([]);
+      act(() => setPack(pack as unknown as Parameters<typeof setPack>[0]));
+      expect(document.querySelector('.board-pet')).toHaveAttribute('src', 'blob:http://x/pet');
+      expect(pictures()).toEqual(['blob:http://x/pet']);
+      expect(popup()!.querySelectorAll('.conv-who img')).toHaveLength(2);
+      act(() => setPack({ ...pack, icons: { claude: 'blob:http://x/icon' } } as unknown as Parameters<typeof setPack>[0]));
+      expect(pictures()).toEqual(['blob:http://x/icon']);
+    } finally { act(() => setPack(null)); }
   });
 
   it("leads to each one's chat", () => {
@@ -431,6 +483,48 @@ describe('beside its agent', () => {
       expect(seen.some(to => to !== x)).toBe(true);
       expect(drawn.mock.calls.length).toBe(calls);
     } finally { for (const spy of sizes) spy.mockRestore(); }
+  });
+});
+
+describe('the stage changes size', () => {
+  const observed: { el: Element; fn: () => void }[] = [];
+  const size = { w: 1200, h: 800 };
+  beforeEach(() => {
+    observed.length = 0; Object.assign(size, { w: 1200, h: 800 });
+    vi.stubGlobal('ResizeObserver', class { constructor(private fn: () => void) {} observe(el: Element) { observed.push({ el, fn: this.fn }); } unobserve() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.w);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => size.h);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const resize = (w: number) => act(() => { size.w = w; for (const o of observed) if (o.el === stage()) o.fn(); });
+  const middle = () => {
+    const [x, , s] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)!.slice(1).map(Number) as [number, number, number];
+    const node = agent('Cleo').parentElement!;
+    return (parseFloat(node.parentElement!.style.left) + parseFloat(node.style.left)) * s + x;
+  };
+  /** Slides the board as a wheel does: it is no longer fitted. */
+  const bring = (x: number) => act(() => { stage().dispatchEvent(new WheelEvent('wheel', { deltaX: middle() - x, bubbles: true, cancelable: true })); });
+  const left = () => Number(/(-?\d+)px/.exec(popup()!.style.translate)![1]);
+
+  it('narrower, on a board moved by hand: the popup takes the side that is free', () => {
+    render(app());
+    click(agent('Cleo'));
+    bring(675);
+    expect(popup()!.dataset.side).toBe('right');
+    resize(900);
+    expect(middle()).toBeCloseTo(675, 0);
+    expect(popup()!.dataset.side).toBe('left');
+    expect(left() + 440).toBeLessThan(675 - 40);
+  });
+
+  it.each([['moved by hand', true], ['whole in its window', false]])('no side free, on a board %s: the board slides', (_, moved) => {
+    render(app());
+    click(agent('Cleo'));
+    if (moved) bring(400); else click(screen.getByRole('button', { name: /^Fit/ }));
+    resize(700);
+    const x = left(), at = middle();
+    expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
+    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 440).toBeGreaterThan(50);
   });
 });
 

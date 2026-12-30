@@ -126,7 +126,9 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const slashTool = session.tool === 'claude' && canAct && !pending;
   const query = slashTool ? slashQuery(draft) : null;
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const slashOpen = query !== null && dismissed !== draft;
+  // Two fields may show one draft (a tab and the Atelier's popup): the list opens where the keyboard is.
+  const [inField, setInField] = useState(false);
+  const slashOpen = query !== null && dismissed !== draft && inField;
   const slash = useSlashCommands(client, session.id, slashOpen);
   const matches = useMemo(() => (query !== null && slash.status === 'ready' ? matchCommands(slash.commands, query) : []), [query, slash]);
   const pickable = matches.map((m, i) => (m.command.blocked ? -1 : i)).filter(i => i >= 0);
@@ -356,7 +358,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
           {slashOpen && <SlashMenu id={listId} state={slash} query={query!} matches={matches} selected={selected} tool={toolName(session.tool)} name={name} onPick={pick} onHover={setSelected} />}
           {withImages && <div className="reply-chips"><AttachmentChips items={images.items} onRemove={images.remove} size={{ w: 72, h: 54 }} removeLabel={t.images.remove} lang={t.time.locale.startsWith('fr') ? 'fr' : 'en'} /></div>}
           <textarea ref={input} rows={1} data-keep-scroll className={tail ? 'cw-dictating' : undefined} aria-label={tr.label} placeholder={placeholder} value={draft} disabled={shut}
-            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste}
+            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => setInField(true)} onBlur={() => setInField(false)}
             {...(slashTool ? { 'aria-autocomplete': 'list' as const, 'aria-expanded': listShown, ...(listShown ? { 'aria-controls': listId } : {}), ...(listShown && selected >= 0 ? { 'aria-activedescendant': slashOptionId(listId, selected) } : {}) } : {})} />
           {tail && <DictationTail field={input} value={draft} start={tail.start} end={tail.end} />}
           {ghost && !withImages && <div className="slash-ghost" aria-hidden="true"><span className="slash-ghost-typed">{draft}</span><span className="slash-ghost-hint">{ghost}</span></div>}

@@ -571,6 +571,26 @@ describe('where a bubble stands', () => {
     for (const spy of [height, width, ...sizes]) spy.mockRestore();
   });
 
+  it('keeps off the popup turned to its wider view', async () => {
+    await new Promise(done => setTimeout(done, 0));
+    const spies = [['offsetHeight', 60], ['offsetWidth', 200]].map(([k, v]) => vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-say') ? v as number : 0; }));
+    const sizes = (['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1400));
+    const before = team();
+    const { rerender } = render(board(before));
+    fireEvent.click(agent('Ben'));
+    rerender(board(wrote(before, 'cleo', 'ada')));
+    const popup = document.querySelector<HTMLElement>('.board-popup')!;
+    const covered = () => {
+      const [x, y] = /(-?\d+)px,? (-?\d+)px/.exec(popup.style.translate)!.slice(1).map(Number) as [number, number], [a, b] = /(-?\d+)px, (-?\d+)px/.exec(bubbles()[0]!.style.transform)!.slice(1).map(Number) as [number, number];
+      return a < x + parseFloat(popup.style.width) && a + 200 > x && b < y + parseFloat(popup.style.height) && b + 60 > y;
+    };
+    expect(covered()).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Terminal' }));
+    expect(popup.style.width).toBe('760px');
+    expect(covered()).toBe(false);
+    for (const spy of [...spies, ...sizes]) spy.mockRestore();
+  });
+
   it('follows the camera without a draw', () => {
     const before = team();
     const { rerender } = render(board(before));

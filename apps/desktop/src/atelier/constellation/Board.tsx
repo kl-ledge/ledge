@@ -8,7 +8,7 @@ import { ProjectMark } from '../../fleet/ProjectMark';
 import { useI18n, type Messages } from '../../i18n/lang';
 import { useMotionPreferences } from '../../motionPreferences';
 import { activeCount } from '../../nav/agents';
-import { useScreenKeys, type ScreenKeys } from '../../nav/screenKeys';
+import { useScreenKeys } from '../../nav/screenKeys';
 import { openClick, type NavAction } from '../../nav/state';
 import { useGrouping } from '../../openrig/grouping';
 import { ProjectSwatch } from '../../projects/ProjectSwatch';
@@ -31,11 +31,11 @@ import { PairPopup } from './PairPopup';
 import type { Spot } from './place';
 import type { Rect } from './speech';
 import { NO_LINES, SpeechLayer } from './SpeechLayer';
-import type { PopupTarget, RenderChat, RenderPair } from './types';
+import type { RenderChat, RenderPair } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
+import { usePopup, usePopupReading } from './usePopup';
 import { useBoardModel, type PlacedZone } from './useBoardModel';
-import { FAR, labelScale, NO_PAN, useCamera, type Box, type CameraApi } from './useCamera';
-import type { PopupArea } from './usePopupPlace';
+import { FAR, labelScale, useCamera, type Box, type CameraApi } from './useCamera';
 import { Zone, ZoneGround } from './Zone';
 
 export interface BoardProps extends AtelierProps {
@@ -76,9 +76,6 @@ const REACH_MS = 400;
 /** A state's tag under a label, the space over it included. */
 const TAG = { w: 92, h: 26 };
 
-/** An exchange of the last minutes weighs as much as this many of the day's, for the side the popup leaves free. */
-const HOT_WEIGHT = 5;
-
 /** What an agent does, in words, when it is not the tag's to say. */
 function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
   if (state === 'work') return doing ?? t.board.state.work;
@@ -103,14 +100,6 @@ function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | 
   return { taken, badge: tagged ? { x0: at.x - TAG.w / 2 * scale, x1: at.x + TAG.w / 2 * scale, y0: bottom - TAG.h * scale, y1: bottom } : null };
 }
 
-/** The same choice once relays changed the sessions drawn; null when what it showed is not on the board. An agent's chat stays on the
- *  session being read, whoever has its seat since. */
-function follow(target: PopupTarget, drawn: ReadonlyMap<string, string>): PopupTarget | null {
-  if (target.kind === 'agent') return drawn.has(target.id) ? target : null;
-  const [a, b] = [drawn.get(target.a), drawn.get(target.b)].sort();
-  return a === target.a && b === target.b ? target : a === undefined || b === undefined || a === b ? null : { kind: 'pair', a, b };
-}
-
 /**
  * The Atelier as a constellation (docs/superpowers/specs/2026-12-30-atelier-constellation-design.md): a zone per project, the
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
@@ -123,24 +112,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const grouping = useGrouping();
   const scene = useMemo(() => sceneOf(order, projects, projectIdOf, filter, grouping === 'rigs'), [order, projects, projectIdOf, filter, grouping]);
 
-  const [wanted, setTarget] = useState<PopupTarget | null>(null);
-  const readId = wanted?.kind === 'agent' ? wanted.id : null;
-  /** The session read, as last known: one that is nowhere any more is read as ended. */
-  const last = useRef<Session | null>(null);
-  const reading = useMemo(() => {
-    if (readId === null) return null;
-    const known = sessions.find(s => s.id === readId) ?? archived.find(s => s.id === readId);
-    if (known) return known;
-    if (last.current?.id !== readId) return null;
-    return last.current.state === 'exited' ? last.current : { ...last.current, state: 'exited' as const };
-  }, [readId, sessions, archived]);
-  useLayoutEffect(() => { last.current = reading; }, [reading]);
-  // It keeps its place on the board while it is read, but where the filter and the grouping would show it.
-  const held = useMemo(() => {
-    if (!reading) return null;
-    const own = sceneOf([reading], projects, projectIdOf, filter, grouping === 'rigs');
-    return own.rooms.length + own.unassigned.length > 0 ? reading : null;
-  }, [reading, projects, projectIdOf, filter, grouping]);
+  const read = usePopupReading({ sessions, archived, projects, projectIdOf, filter, byRig: grouping === 'rigs' });
+  const { reading, held } = read;
 
   const [kept, setKept] = useState(loadZones);
   const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, held, byRig: grouping === 'rigs', kept, whole: filter === 'all' });
@@ -164,16 +137,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const drawn = useMemo(() => drawnOf(zones.map(z => z.zone)), [zones]);
   const shownOf = (id: string | null) => (id === null ? null : drawn.get(id) ?? null);
   const hovered = shownOf(hoveredId), focused = shownOf(focusedId), chosen = shownOf(chosenId);
-  const target = useMemo(() => (wanted ? follow(wanted, drawn) : null), [wanted, drawn]);
-  const selected = target?.kind === 'agent' ? shownOf(target.id) : null;
   // Kept under the new name, for the day the first session of the seat is deleted.
   useEffect(() => {
     const next = (id: string | null) => (id === null ? null : drawn.get(id) ?? id);
     setHovered(next);
     setFocused(next);
     setChosen(next);
-    // What a filter hid is closed for good.
-    setTarget(now => (now ? follow(now, drawn) : null));
   }, [drawn]);
 
   /** The zone under a point of the window, the one drawn last first. */
@@ -206,14 +175,6 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     });
   };
 
-  /** The count an exchange was opened from: it gets the focus back. */
-  const count = useRef<Element | null>(null);
-  /** The agent that gets the focus back once the popup closes. */
-  const owner = useRef<string | null>(null);
-  const popupKeys = useRef<ScreenKeys['current']>(null);
-  const popupArea: PopupArea = useRef(null);
-  const close = () => setTarget(null);
-
   const seat = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('[data-agent]') ?? [])].find(el => el.dataset.agent === id);
   /** The zone of the agent under the pointer. */
   const hoveredIn = useRef<string | null>(null);
@@ -228,6 +189,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   /** What holds the focus on the board, an agent or a count, and the agents it is about. */
   const holder = useRef<{ el: Element; agents: readonly string[] } | null>(null);
   const restoring = useRef(false);
+  const refocus = (el: HTMLElement | null | undefined) => { restoring.current = true; el?.focus({ preventScroll: true }); restoring.current = false; };
   /** What held the focus may be gone, and the browser tells nobody. */
   const settleFocus = () => {
     const held = holder.current;
@@ -245,24 +207,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     setFocused(lost && lit && el && heir !== undefined ? heir : null);
     if (!lost) return;
     // The view stays where it is: the user went nowhere.
-    restoring.current = true;
-    (el ?? stage)?.focus({ preventScroll: true });
-    restoring.current = false;
+    refocus(el ?? stage);
   };
   // After every draw.
   useLayoutEffect(settleFocus);
-  const openOn = target === null ? null : target.kind === 'agent' ? selected : target.a;
-  useLayoutEffect(() => {
-    const from = owner.current, stage = cam.stageRef.current, page = stage?.ownerDocument;
-    owner.current = openOn;
-    // The popup went with the focus it had; a focus that is elsewhere stays there.
-    if (openOn !== null || from === null || (page?.activeElement && page.activeElement !== page.body)) return;
-    const chip = count.current;
-    count.current = null;
-    restoring.current = true;
-    (chip?.isConnected ? chip as HTMLElement : seat(shownOf(from) ?? from) ?? stage)?.focus({ preventScroll: true });
-    restoring.current = false;
-  }, [openOn]);
+  const popup = usePopup(read, { cam, drawn, seat, refocus });
+  const { target, selected, pair } = popup;
 
   /** The focus is on what is about these agents: the keys must not act on another one. */
   const chooseAmong = (ids: readonly string[]) => setChosen(now => (now !== null && ids.includes(drawn.get(now) ?? now) ? now : null));
@@ -277,18 +227,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     hoveredIn.current = id === null ? null : byId.get(id)?.zone.zone.key ?? null;
     setHovered(id);
   };
-  const toggle = (id: string) => {
-    count.current = null;
-    setChosen(id);
-    setTarget(now => (now?.kind === 'agent' && shownOf(now.id) === id && !now.helper ? null : { kind: 'agent', id }));
-  };
+  const toggle = (id: string, helper?: string) => { setChosen(id); popup.toggle(id, helper); };
   const live = {
     toggle,
-    helper(id: string, helper: string) {
-      count.current = null;
-      setChosen(id);
-      setTarget(now => (now?.kind === 'agent' && shownOf(now.id) === id && now.helper === helper ? null : { kind: 'agent', id, helper }));
-    },
+    helper: toggle,
     menu(id: string, e: MouseEvent<HTMLElement>) {
       e.preventDefault();
       e.stopPropagation();
@@ -333,23 +275,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     const known = { sessions, projects, projectIdOf };
     return (s: Session) => recipientsOf(s, known);
   }, [sessions, projects, projectIdOf]);
-  const onPair = useCallback(({ a, b }: BoardLink) => {
-    const on = cam.stageRef.current?.ownerDocument.activeElement;
-    count.current = on?.matches('.board-chip') ? on : null;
-    setTarget(now => (now?.kind === 'pair' && now.a === a && now.b === b ? null : { kind: 'pair', a, b }));
-  }, [cam.stageRef]);
-
   useScreenKeys(e => {
+    const taken = popup.keys(e);
+    if (taken !== undefined) return taken;
     const el = e.target instanceof Element ? e.target : null;
-    // A focus lost on the way (a button of the page that went away) is still the popup's.
-    const inPopup = el !== null && (el === el.ownerDocument.body || el.closest('.board-popup') !== null);
-    if (target && (inPopup || e.key === 'Escape')) {
-      // What the page inside has open closes first.
-      if (popupKeys.current?.(e)) return true;
-      if (e.key === 'Escape') { if (!e.repeat) close(); return true; }
-      // None of the board's keys acts from inside the popup.
-      return false;
-    }
     if (cam.keys(e)) return true;
     if (el?.closest('[role=tablist],[role=menu]')) return false;
     const key = e.key.toLowerCase();
@@ -380,7 +309,6 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const { reveal } = cam;
   useEffect(() => { if (newX !== undefined && newY !== undefined) reveal({ x: newX, y: newY }); }, [newX, newY, reveal]);
 
-  const pair = target?.kind === 'pair' ? target : null;
   const pointed = carried ? null : [hovered, focused, selected].find(id => id !== null) ?? null;
   const friends = useMemo(() => new Set(pointed === null ? [] : [pointed, ...lines.flatMap(l => (l.a === pointed ? [l.b] : l.b === pointed ? [l.a] : []))]), [pointed, lines]);
 
@@ -395,26 +323,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   })), [walk, pack, now, t, scale, far]);
 
   const menuId = menu.menu?.target.kind === 'session' ? menu.menu.target.id : null;
-  // A menu of the page inside the popup may be drawn outside the stage: React still tells the stage of its clicks.
-  const onFloor = (e: MouseEvent) => e.target instanceof Element && !e.target.closest(NO_PAN) && !!cam.stageRef.current?.contains(e.target);
-  /** Text selected from the popup and released on the floor is not a click on the floor. */
-  const pressedFloor = useRef(true);
-  const popupOf = (ids: readonly string[]) => {
-    const own = ids.flatMap(id => ends.get(id) ?? []);
-    const pull = own.length !== 1 ? 0 : lines.reduce((sum, l) => {
-      const other = l.a === ids[0] ? l.b : l.b === ids[0] ? l.a : null, end = other === null ? undefined : ends.get(other);
-      return end ? sum + (l.hot ? HOT_WEIGHT : 1) * Math.sign(end.x - own[0]!.x) : sum;
-    }, 0);
-    return { cam, ends: own, area: popupArea, busier: pull > 0 ? 'right' as const : 'left' as const };
-  };
+  const chat = (id: string) => { setChosen(id); popup.chat(id); };
   const heir = reading && selected !== null && selected !== reading.id ? byId.get(selected)?.agent.session ?? null : null;
   const pairOf = pair && { a: byId.get(pair.a)?.agent.session, b: byId.get(pair.b)?.agent.session };
   return (
     <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
-      onPointerDownCapture={e => { pressedFloor.current = onFloor(e); }}
-      onClick={e => { if (onFloor(e) && pressedFloor.current) close(); pressedFloor.current = true; }}
+      {...popup.floor}
       onDoubleClick={e => {
-        if (!onFloor(e)) return;
+        if (!popup.onFloor(e)) return;
         const zone = zoneAt({ x: e.clientX, y: e.clientY });
         if (zone) cam.frame(zone.box); else cam.fit();
       }}>
@@ -432,20 +348,20 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             })}
           </Zone>
         ))}
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={onPair} api={countApi} />
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={popup.togglePair} api={countApi} />
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (
-        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popupKeys}
-          {...popupOf([selected])} onClose={close} onHeir={() => { if (heir) { setChosen(heir.id); setTarget({ kind: 'agent', id: heir.id }); } }}
-          onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
+        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
+          {...popup.placed([selected], ends, lines)} onClose={popup.close} onHeir={() => { if (heir) chat(heir.id); }}
+          onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; popup.close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
       )}
       {pair && pairOf?.a && pairOf.b && (
-        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} renderPair={renderPair} {...popupOf([pair.a, pair.b])} onClose={close}
-          onChat={id => { count.current = null; setChosen(id); setTarget({ kind: 'agent', id }); }} onMessage={(id, item) => { close(); dispatch({ type: 'open', id, ...(item !== undefined && { item }) }); }} />
+        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} count={lines.find(l => l.a === pair.a && l.b === pair.b)?.count ?? 0} renderPair={renderPair} {...popup.placed([pair.a, pair.b], ends, lines)} onClose={popup.close}
+          onChat={chat} onMessage={(id, item) => { popup.close(); dispatch({ type: 'open', id, ...(item !== undefined && { item }) }); }} />
       )}
-      <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} popup={popupArea} clock={clock} tasks={tasks} still={nav.paused || reduced} carried={carried?.id ?? null} ready={ready}
-        seat={seat} onOpen={setTarget} onFlying={setFlying} onFocus={(el, agents) => { holder.current = { el, agents }; chooseAmong(agents); }} onBlur={blur} settleFocus={settleFocus} />
+      <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} popup={popup.area} clock={clock} tasks={tasks} still={nav.paused || reduced} carried={carried?.id ?? null} ready={ready}
+        seat={seat} onOpen={read.setTarget} onFlying={setFlying} onFocus={(el, agents) => { holder.current = { el, agents }; chooseAmong(agents); }} onBlur={blur} settleFocus={settleFocus} />
       <LedgeDesk count={activeCount(sessions)} requests={requests} paused={nav.paused} onRequests={() => onRequests?.()} />
       {scene.empty && zones.length === 0 && <EmptyProject project={scene.empty} dispatch={dispatch} />}
       {/* Under a whole board the fit leaves it a place; at the smallest zoom the board may pass its window. */}

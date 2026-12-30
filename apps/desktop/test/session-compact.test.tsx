@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { forgetSlashCommands } from '@ledge/fleet/slashCommands';
 import type { DaemonClient } from '@ledge/fleet';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { ServerMessage, Session, ThreadItem } from '@ledge/protocol';
@@ -71,7 +72,44 @@ describe('a session shown twice', () => {
     askAside(client, 'otto', 'Why a hedge?');
     const { rerender } = show(page(otto, { ide: true }), page(otto, { compact: true }));
     rerender(tree([page(otto, { ide: true })]));
+    vi.useFakeTimers();
+    act(() => { vi.advanceTimersByTime(5000); });
     expect(asidesOf('otto')).toHaveLength(1);
+    // Its tab closed too, nothing shows them.
+    rerender(tree([]));
+    expect(asidesOf('otto')).toHaveLength(0);
+    vi.useRealTimers();
+  });
+
+  it('a popup closed without a tab forgets its asides, unless a tab takes over', () => {
+    vi.useFakeTimers();
+    try {
+      for (const taken of [true, false]) {
+        askAside(client, 'otto', 'Why a hedge?');
+        const { rerender, unmount } = show(page(otto, { compact: true }));
+        rerender(tree([]));
+        act(() => { vi.advanceTimersByTime(200); });
+        if (taken) rerender(tree([page(otto, { ide: true })]));
+        act(() => { vi.advanceTimersByTime(5000); });
+        expect(asidesOf('otto')).toHaveLength(taken ? 1 : 0);
+        unmount();
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('the « / » list opens in the field that has the focus, and asks once', () => {
+    forgetSlashCommands();
+    show(page(otto, { ide: true }), page(otto, { compact: true }));
+    const [tab, popup] = fields(), lists = () => fields().map(f => f.closest('form')!.querySelector('.slash-menu') !== null);
+    const asked = () => vi.mocked(client.send).mock.calls.filter(([m]) => m.type === 'session.commands').length;
+    act(() => popup!.focus());
+    fireEvent.change(popup!, { target: { value: '/' } });
+    expect(lists()).toEqual([false, true]);
+    expect(asked()).toBe(1);
+    act(() => tab!.focus());
+    expect(lists()).toEqual([true, false]);
+    fireEvent.keyDown(tab!, { key: 'Escape' });
+    expect(lists()).toEqual([false, false]);
   });
 });
 

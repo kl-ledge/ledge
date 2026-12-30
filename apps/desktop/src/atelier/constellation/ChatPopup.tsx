@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent } from 'react';
 import { isArchived, isOmpSeat, type Session } from '@ledge/protocol';
-import { ProviderLogo, providerOf } from '@ledge/ui/logos/ProviderLogo';
+import { AgentMark } from '../../session/AgentMark';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { ScreenKeysContext, type ScreenKeys } from '../../nav/screenKeys';
 import { startViewOf } from '../../session/defaultView';
 import type { SessionView } from '../../session/prefs';
+import { SESSION_VIEWS } from '../../session/views';
 import { cls } from '../../shell/cls';
 import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
 import { badgeOf, stateOf } from './model';
@@ -29,7 +30,6 @@ export interface ChatPopupProps extends PopupPlaceProps {
   onClose(): void;
 }
 
-const VIEWS: readonly SessionView[] = ['thread', 'terminal'];
 
 /**
  * An agent's real chat beside it: its session's page, compact, under a small header. The view starts on « Vue par défaut d'une session »
@@ -63,14 +63,14 @@ export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onH
   return (
     <section ref={el} className="board-popup" role="dialog" aria-label={t.board.popup.chat(name)} tabIndex={-1} data-popup={session.id}>
       <header className="board-popup-head">
-        <ProviderLogo provider={providerOf(session.tool)} size={16} />
+        <AgentMark session={session} size={16} />
         <b title={session.label ? `${session.label} (${session.name})` : session.name}>{name}</b>
         <span className={cls('board-popup-state', `is-${ended ? 'free' : tone}`)}>{helper !== undefined ? t.board.popup.helper(kid?.kind) : ended ? t.stateLabel.done : t.board.state[tone]}</span>
         <div className="view-switch" role="tablist" aria-label={t.session.views.label} onKeyDown={turn}>
-          {VIEWS.map(v => (
+          {SESSION_VIEWS.map(({ view: v, icon }) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} {...(v === 'terminal' && gone && { 'aria-disabled': true, title: t.top.terminalGone })}
               onClick={() => { if (v === 'thread' || !gone) setView(v); }}>
-              {t.session.views[v]}
+              <Icon d={icon} size={13} />{t.session.views[v]}
               {v === 'thread' && view === 'terminal' && session.pending && !session.offline && <span className="view-badge">1</span>}
             </button>
           ))}

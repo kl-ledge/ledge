@@ -1,11 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { LinkEnd } from './LinkLayer';
-import { fits, popupAt, popupPlace, popupSize, type PopupKind, type PopupSide } from './popupPlace';
+import { fits, popupAt, popupPlace, popupSize, type PopupKind, type PopupSide, type Size } from './popupPlace';
 import type { Rect } from './speech';
 import type { Camera, CameraApi } from './useCamera';
 
-/** What the popup covers now, in the stage's points; null while nothing is open. */
-export type PopupArea = RefObject<(() => Rect | null) | null>;
+/** Between the popup and what must keep off it. */
+export interface PopupArea {
+  /** What it covers now, in the stage's points; null while nothing is open. */
+  rect(): Rect | null;
+  /** Called when it takes another side or size, which no move of the camera tells. */
+  changed(): void;
+}
 
 export interface PopupPlaceProps {
   cam: CameraApi;
@@ -66,18 +71,20 @@ export function usePopupPlace(el: RefObject<HTMLElement | null>, kind: PopupKind
   follow.current = () => {
     const box = el.current, to = now();
     if (!box || !to) return;
-    const { x, y, width, height, agent } = to;
+    const { x, y, width, height, agent } = to, { side } = at.current;
+    const turned = box.dataset.side !== side || box.style.width !== `${width}px` || box.style.height !== `${height}px`;
     box.style.width = `${width}px`;
     box.style.height = `${height}px`;
     box.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
-    box.dataset.side = at.current.side;
+    box.dataset.side = side;
     // The tail points at its agent, or is not there.
-    const beside = at.current.side === 'right' ? agent.x < x : agent.x > x + width, tip = agent.y - y;
+    const beside = side === 'right' ? agent.x < x : agent.x > x + width, tip = agent.y - y;
     box.toggleAttribute('data-tail', beside && tip >= TAIL_ROOM && tip <= height - TAIL_ROOM);
     box.style.setProperty('--tip', `${Math.round(tip)}px`);
+    if (turned) area.changed();
   };
 
-  /** Wider on the side it already has: how far the board must slide. */
+  /** How far the board must slide for the side it already has. */
   const widened = () => {
     const view = stageSize(), agent = seen(cam.heading())[at.current.by];
     if (view.w < 60 || view.h < 120 || !agent) return null;
@@ -92,12 +99,26 @@ export function usePopupPlace(el: RefObject<HTMLElement | null>, kind: PopupKind
     if (x !== 0 || y !== 0) cam.slide(x, y);
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    area.rect = () => { const to = now(); return to && { x0: to.x, y0: to.y, x1: to.x + to.width, y1: to.y + to.height }; };
     follow.current();
-    area.current = () => { const to = now(); return to && { x0: to.x, y0: to.y, x1: to.x + to.width, y1: to.y + to.height }; };
   });
-  useLayoutEffect(() => () => { area.current = null; }, [area]);
+  useLayoutEffect(() => () => { area.rect = () => null; }, [area]);
   const { onMove, camera } = cam;
-  useLayoutEffect(() => onMove(() => follow.current()), [onMove]);
+  useLayoutEffect(() => { resized.current(); return onMove(() => { resized.current(); follow.current(); }); }, [onMove]);
+  // The stage took another size: the other side if this one is too narrow, and the board slides when neither holds it.
+  const sized = useRef<Size | null>(null);
+  const resized = useRef(() => {});
+  resized.current = () => {
+    const view = stageSize(), before = sized.current;
+    if (view.w < 60 || view.h < 120) return;
+    sized.current = view;
+    if (!before || (before.w === view.w && before.h === view.h)) return;
+    choose(cam.live(), false);
+    const agent = seen(cam.live())[at.current.by], { width } = popupSize(kind, view);
+    const pan = agent && !fits(agent, view, width, at.current.side) ? widened()?.pan : null;
+    if (pan) cam.slide(pan.x, pan.y);
+    follow.current();
+  };
   // A move that ended may have left it no room on its side.
   useEffect(() => { choose(cam.live(), false); follow.current(); }, [camera]); // eslint-disable-line react-hooks/exhaustive-deps
 }

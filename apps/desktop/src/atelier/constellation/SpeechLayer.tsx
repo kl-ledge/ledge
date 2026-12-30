@@ -117,7 +117,7 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
     const size = { w: stage.clientWidth, h: stage.clientHeight };
     // A hidden tab has no size, and nowhere to put them.
     if (size.w === 0 || size.h === 0) return;
-    const open = popup.current?.();
+    const open = popup.rect();
     const placed = placeBubbles({ bubbles: sizes.current.map(({ key, from, w, h }) => ({ from, w, h, side: sides.current.get(key) ?? null })), agents, camera: { x, y, s }, stage: size, fixed: open ? [...fixed.current, open] : fixed.current });
     sizes.current.forEach(({ el, key, from, w, h }, i) => {
       const to = placed[i];
@@ -149,6 +149,7 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
   });
   const { onMove } = camera;
   useLayoutEffect(() => onMove(() => follow.current()), [onMove]);
+  useLayoutEffect(() => { popup.changed = () => follow.current(); return () => { popup.changed = () => {}; }; }, [popup]);
 
   return <>
     <div ref={sky} className="board-flights" aria-hidden="true">

@@ -18,15 +18,19 @@ export interface ConversationTabProps {
   buttons?: ReactNode;
   /** False where the pair is said around it (the Atelier's popup). */
   head?: boolean;
+  /** An author's picture, its mascot by default. Keep the same function: the messages are drawn again for another. */
+  picture?(s: Session): ReactNode;
   /** « dans le fil », or a click on the bubble: the message lit in this page's thread. */
   onLight(id: string): void;
   /** « voir son fil » in the head, or on a message only the peer's thread holds (`item`): the peer's page. */
   onOpenPeer(item?: string): void;
 }
 
+const mascot = (s: Session): ReactNode => <SessionBot session={s} size={14} />;
+
 /** The « Conversation » tab: its head (the pair, the count, the peer's thread), then the messages of both agents, one bubble
  *  each, in the order they were sent; live, following the end while the reader is there. */
-export function ConversationTab({ self, view, buttons, head = true, onLight, onOpenPeer }: ConversationTabProps): JSX.Element {
+export function ConversationTab({ self, view, buttons, head = true, picture = mascot, onLight, onOpenPeer }: ConversationTabProps): JSX.Element {
   const { t } = useI18n();
   const tm = t.session.message;
   const tc = t.session.conversation;
@@ -127,7 +131,7 @@ export function ConversationTab({ self, view, buttons, head = true, onLight, onO
           <ol className="conv-log" role="log" aria-label={tc.log(self.name, whoText(peerName))}>
             {bubbles.map((b, i) => (
               <BubbleRow key={b.key} b={b} first={bubbles[i - 1]?.from !== b.from} name={name(b.from)} to={name(b.from === 'a' ? 'b' : 'a')}
-                who={b.from === 'a' ? self : peer} peerKnown={peer !== null} peerName={peerName} selfName={self.name} onLight={light} onOpenPeer={openPeer} />
+                who={b.from === 'a' ? self : peer} peerKnown={peer !== null} peerName={peerName} selfName={self.name} picture={picture} onLight={light} onOpenPeer={openPeer} />
             ))}
           </ol>
         </div>
@@ -141,8 +145,8 @@ export function ConversationTab({ self, view, buttons, head = true, onLight, onO
  *  its time, its delivery and where to find it. A's on the right, filled, as « sent » in the thread; B's on the left.
  *  Memoised, its Markdown parsed again only when its text changes: the page's clock and the store's changes elsewhere
  *  leave it alone. `who`: the author's session, for its bot (none for a peer Ledge does not know). */
-const BubbleRow = memo(function BubbleRow({ b, first, name, to, who, peerKnown, peerName, selfName, onLight, onOpenPeer }: {
-  b: Bubble; first: boolean; name: string; to: string; who: Session | null; peerKnown: boolean; peerName: string; selfName: string;
+const BubbleRow = memo(function BubbleRow({ b, first, name, to, who, peerKnown, peerName, selfName, picture, onLight, onOpenPeer }: {
+  b: Bubble; first: boolean; name: string; to: string; who: Session | null; peerKnown: boolean; peerName: string; selfName: string; picture(s: Session): ReactNode;
   onLight(id: string): void; onOpenPeer(item?: string): void;
 }): JSX.Element {
   const { t } = useI18n();
@@ -165,7 +169,7 @@ const BubbleRow = memo(function BubbleRow({ b, first, name, to, who, peerKnown, 
     <li className={cls('conv-row', mine ? 'mine' : 'theirs', first && 'first')}>
       <div className={cls('message-card conv-bubble', mine ? 'sent' : 'received', inA !== undefined && 'can-light')} role="article" data-bubble={b.key} onClick={click}>
         <span className="visually-hidden">{tc.kicker(whoText(name), whoText(to))}</span>
-        {first && <span className="who conv-who" aria-hidden="true">{who && <SessionBot session={who} size={14} />}<Who name={name} /></span>}
+        {first && <span className="who conv-who" aria-hidden="true">{who && picture(who)}<Who name={name} /></span>}
         {b.summary && <p className="message-summary">{b.summary}</p>}
         <div className={cls('message-body', long && !more && 'clamped')}>{body}</div>
         {long && <button type="button" className="lnk message-link" aria-expanded={more} onClick={() => setMore(m => !m)}>{more ? tm.showLess : tm.readAll}<Icon d={ICONS.chevronRight.d} size={12} /></button>}

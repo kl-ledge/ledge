@@ -1,6 +1,7 @@
-import { useEffect, useMemo, type JSX } from 'react';
+import { useMemo, type JSX } from 'react';
 import { splitId, type DaemonClient } from '@ledge/fleet';
 import type { Session, ThreadItem } from '@ledge/protocol';
+import { AgentMark } from './AgentMark';
 import { ConversationTab } from './ConversationTab';
 import { peerKey } from './exchanges';
 import { remoteOf } from './remote';
@@ -10,8 +11,6 @@ import { useThread } from './useThread';
 export interface PairConversationProps {
   client: DaemonClient;
   a: Session; b: Session;
-  /** How many messages it holds, each time that changes. */
-  onCount(n: number): void;
   /** One of the two sessions' thread, on that message. */
   onMessage(id: string, item?: string): void;
 }
@@ -26,14 +25,14 @@ function keyIn(items: readonly ThreadItem[] | undefined, a: Session, b: Session)
   return raw;
 }
 
+const logo = (s: Session): JSX.Element => <AgentMark session={s} size={14} />;
+
 /** What two sessions wrote to each other, merged from both threads as the « Conversation » tab does, without its head. */
-export function PairConversation({ client, a, b, onCount, onMessage }: PairConversationProps): JSX.Element {
+export function PairConversation({ client, a, b, onMessage }: PairConversationProps): JSX.Element {
   const items = useThread(client, a);
   const key = keyIn(items, a, b);
   const keys = useMemo(() => [key], [key]);
   const view = useConversations(client, a, items, keys, key).get(key)!;
-  const count = view.bubbles.length;
-  useEffect(() => onCount(count), [count, onCount]);
   const reading = items === undefined && a.offline !== true;
-  return <ConversationTab self={a} view={reading ? { ...view, loading: true } : view} head={false} onLight={item => onMessage(a.id, item)} onOpenPeer={item => onMessage(view.peer?.id ?? b.id, item)} />;
+  return <ConversationTab self={a} view={reading ? { ...view, loading: true } : view} head={false} picture={logo} onLight={item => onMessage(a.id, item)} onOpenPeer={item => onMessage(view.peer?.id ?? b.id, item)} />;
 }

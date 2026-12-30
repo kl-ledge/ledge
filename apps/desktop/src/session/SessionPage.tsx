@@ -30,7 +30,8 @@ import { ArchivedBanner } from '../manage/ArchivedBanner';
 import type { SessionActions } from '../manage/useSessionActions';
 import { Reply } from './Reply';
 import { SessionBar } from './SessionBar';
-import { failAsking, forgetAsides } from './asides';
+import { failAsking, holdAsides } from './asides';
+import { SESSION_VIEWS } from './views';
 import { usePublishTabExtras } from '../ide/tabExtras';
 import { reliefFailedShown, reliefText } from './relief';
 import type { Link } from '../workspace/model';
@@ -115,7 +116,6 @@ const noop = () => {};
 
 /** The failed handover strip's sign (#40 D10). */
 const RELIEF_ALERT = ['M12 3 2 20h20z', 'M12 10v4', 'M12 17h.01'];
-const VIEWS: ReadonlyArray<{ view: SessionView; icon: readonly string[] }> = [{ view: 'thread', icon: SHELL_ICONS.thread }, { view: 'terminal', icon: SHELL_ICONS.terminal }];
 
 /** A session's page, or one of its subagents' (session.tsx SessionPage): the heading and its Fil | Terminal switch, then the
  *  flat thread, the pinned request and the reply, beside the thread the side pane's documents and changes, and on top of it
@@ -550,9 +550,8 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const toTerminal = useRef(switchView); toTerminal.current = switchView;
   const onAsideTerminalStable = useCallback(() => toTerminal.current('terminal', true), []);
   const onAsideTerminal = seat === 'stopped' ? undefined : onAsideTerminalStable;
-  // Asides do not outlive the session's page (its tab): they are outside the thread (#41).
-  // A popup is not that page: its tab may be open, and the reader may come back.
-  useEffect(() => (compact ? undefined : () => forgetAsides(session.id)), [session.id, compact]);
+  // Asides do not outlive the session's last page (its tab, a popup): they are outside the thread (#41).
+  useEffect(() => holdAsides(session.id, compact), [session.id, compact]);
   // Offline, an aside still waiting will not be answered: the daemon keeps them in memory only.
   useEffect(() => { if (session.offline === true) failAsking(session.id); }, [session.offline, session.id]);
   // Active subagents dock above the reply field (docs/mockups/ledge-subagents-dock.html, D1–D7).
@@ -573,7 +572,7 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
     <section className="conversation session-page" style={backdrop} data-backdrop={backdrop ? '' : undefined} data-session={session.id} data-helper={helper?.id}>
       {!ide && <div className="pane-heading">
         <div className="view-switch" role="tablist" aria-label={t.session.views.label}>
-          {VIEWS.map(({ view: v, icon }) => { const gone = v === 'terminal' && seat === 'stopped'; return (
+          {SESSION_VIEWS.map(({ view: v, icon }) => { const gone = v === 'terminal' && seat === 'stopped'; return (
             <button key={v} type="button" role="tab" id={`session-tab-${v}`} aria-selected={view === v} tabIndex={view === v ? 0 : -1}
               {...(gone ? { 'aria-disabled': true, title: t.top.terminalGone } : {})} onClick={() => { if (!gone) switchView(v, true); }} onKeyDown={onTabKey}>
               <Icon d={icon} size={13} />{t.session.views[v]}
