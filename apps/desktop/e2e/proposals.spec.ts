@@ -36,7 +36,7 @@ const projects = { ...twoProjects, projects: twoProjects.projects.map(p => p.id 
 
 async function boot(page: Page) {
   await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
 }
 async function openProjectsSettings(page: Page) {
   await page.keyboard.press('Control+Comma');

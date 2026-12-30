@@ -41,10 +41,10 @@ test('a stored list preference opens the atelier', async ({ page }) => {
     catch { /* about:blank denies storage; the app page does not */ }
   });
   await page.goto('/'); await ideReady(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'List' })).toHaveCount(0);
   await page.reload(); await ideReady(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'List' })).toHaveCount(0);
 });
 
