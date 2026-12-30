@@ -13,6 +13,8 @@ The relay can run on your own server, with no database to install: `ledge-relay 
    npm i -g @paradow/ledge-relay
    ```
 
+   With a Node installed system-wide (a service needs one), its global folder belongs to root: use `sudo npm i -g @paradow/ledge-relay`.
+
 3. **Launch.**
 
    ```sh

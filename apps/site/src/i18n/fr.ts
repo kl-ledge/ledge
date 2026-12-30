@@ -1,9 +1,17 @@
-// The French copy, word for word the text of the approved mockup (`mockup/Main.dc.html`).
+import { setupFr } from './setup.fr.ts';
+
+// The French copy, word for word the text of the approved mockup (`mockup/Accueil.html`, `mockup/Installer.html`).
 // A `{name}` hole is filled by the component with a piece of markup (a command in `<code>`, a coloured word) or a value.
 export const fr = {
   meta: {
-    title: 'Ledge, l\'atelier de vos agents de code',
-    description: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.',
+    home: {
+      title: 'Ledge, l\'atelier de vos agents de code',
+      description: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.'
+    },
+    install: {
+      title: 'Installer Ledge, pas à pas',
+      description: 'Installer Ledge sur Windows, WSL ou Linux, relier un téléphone, ajouter un serveur, héberger son relais, brancher OpenRig : quoi taper, et comment savoir que ça marche.'
+    },
     imageAlt: 'L\'atelier de Ledge Desktop : les agents à leur table, par projet'
   },
   nav: {
@@ -17,7 +25,7 @@ export const fr = {
   hero: {
     titleLines: ['Vos agents travaillent.', 'Ledge vous dit quand', 'c\'est à vous.'],
     lead: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.',
-    seeMore: 'Voir ce qu\'il fait',
+    setups: 'Tous les setups',
     agentsLabel: 'Agents pris en charge',
     notchLabel: 'L\'île de Ledge : elle sort quand Otto attend votre accord et montre sa demande, puis une carte annonce qu\'une session a fini',
     desktopVideoLabel: 'L\'atelier de Ledge Desktop en vidéo : les agents travaillent, Otto demande un accord et passe au rouge, il écrit à Nova, Bix termine, puis Otto repart',
@@ -35,37 +43,47 @@ export const fr = {
     title: 'Une journée dans Ledge',
     tabsLabel: 'Moments de la journée',
     scrollHint: 'Faites glisser pour voir tout l\'écran.',
-    decide: {
-      tab: 'Décider',
-      text: 'Le fil d’un agent avance sous vos yeux. Quand il demande un accord, autorisez, refusez, ou refusez en expliquant quoi faire à la place.',
-      media: 'Une session en vidéo : le fil d\'Otto avance, la demande d\'accord arrive, on clique Autoriser, la commande tourne et les tests passent'
-    },
     launch: {
       tab: 'Lancer',
-      text: 'Un premier message, puis l’agent, son modèle, le projet et la machine. La session rejoint sa table.',
+      text: 'Un premier message, écrit ou dicté, puis l’agent, son modèle, le projet et la machine. La session rejoint sa table.',
       media: 'Nouvelle session : le projet, l\'agent, le modèle et le premier message'
+    },
+    decide: {
+      tab: 'Décider',
+      text: 'Quand un agent demande un accord, autorisez, refusez, ou refusez en expliquant quoi faire à la place. Votre décision reste dans le fil, et vous changez le mode de Claude Code sous le champ de réponse.',
+      media: 'Une session en vidéo : le fil d\'Otto avance, la demande d\'accord arrive, on clique Autoriser, la commande tourne et les tests passent'
     },
     review: {
       tab: 'Relire',
       text: 'Le fil d’un agent d’un côté, ses modifications de l’autre, fichier par fichier. Divisez l’écran comme dans un éditeur de code.',
       media: 'Le fil d\'Otto à gauche, ses modifications à droite avec le diff d\'un fichier'
+    },
+    browser: {
+      tab: 'Prendre la main',
+      text: 'L’agent bute sur une page de connexion ? Prenez la main dans son navigateur, connectez-vous, rendez-la-lui. Il continue, et ce que vous tapez ne va ni dans le fil ni dans un journal. Pour les agents de ce PC, quand le direct du navigateur est activé.',
+      media: 'Le navigateur d\'un agent en vidéo : la page demande une connexion, on clique Prendre la main, on se connecte, on rend la main et l\'agent continue'
+    },
+    packs: {
+      tab: 'Personnaliser',
+      text: 'Un pack change les couleurs, les mascottes et le décor de l’Atelier. Installez-en un depuis la galerie, ou partagez le vôtre : des images et des couleurs, jamais de code.',
+      media: 'Les packs en vidéo : la galerie s\'ouvre, un pack s\'installe et l\'Atelier change de décor'
     }
   },
   openrig: {
     title: 'Une équipe entière, avec OpenRig.',
-    lead: 'OpenRig fait travailler plusieurs agents comme une équipe : un pilote, des développeurs, une revue. Ledge en est le poste de pilotage. Vous lancez l\'équipe, vous la voyez s\'organiser, et ses questions vous arrivent comme celles de n\'importe quel agent.',
-    videoLabel: 'OpenRig dans Ledge Desktop, en vidéo : clic sur Lancer, choix de la spec equipe-produit, un siège ajouté, l\'équipe s\'assemble siège par siège dans la topologie, puis une question du pilote arrive dans les demandes de la vue Rigs et reçoit sa réponse',
+    lead: 'OpenRig fait travailler plusieurs agents comme une équipe. Dites ce que vous voulez : Ledge confie la demande à la bonne équipe, et une seule carte la suit jusqu\'au résultat. Quand un agent a besoin de vous, vous répondez depuis la carte.',
+    videoLabel: 'Missions en vidéo : une demande devient une carte, plusieurs agents y travaillent, l\'un d\'eux pose une question, la réponse part depuis la carte, puis la carte passe dans Livré',
     phoneAlt: 'Le même rig sur le téléphone : ses cinq sièges, ses permissions, sa topologie et sa file',
-    launch: { term: 'Lancer', text: 'Depuis une spec enregistrée, un rig arrêté, ou en décrivant le besoin : l\'operator propose l\'équipe.' },
-    tune: { term: 'Régler', text: 'Le nombre de sièges par rôle, leur agent, leur modèle et leurs permissions, même quand le rig tourne.' },
-    answer: { term: 'Répondre', text: 'Les décisions et les questions de l\'équipe arrivent dans les demandes de la vue Rigs, sur le PC comme sur le téléphone.' },
-    control: { term: 'Garder la main', text: 'Chaque action affiche la commande {rig} qu\'elle lance. Un instantané permet de revenir en arrière.' },
+    missions: { term: 'Missions', text: 'Une demande, une carte, de « À toi » à « Livré ». Questions, autorisations et compte rendu s’y trouvent.' },
+    topology: { term: 'Topologie', text: 'Qui dirige qui, et les tâches en vol. Un clic sur un agent pour le réveiller, lui écrire ou changer son modèle.' },
+    specs: { term: 'Spécifications', text: 'Les recettes de vos équipes. Lancez-en une, copiez-la, ou ramenez une équipe à sa recette.' },
+    infrastructure: { term: 'Infrastructure', text: 'L’état d’OpenRig en un écran : le démarrer, le réparer, le sauvegarder, le mettre à jour.' },
     note: 'OpenRig s\'installe à part. Ledge le pilote, il ne le remplace pas.',
-    link: 'Découvrir OpenRig'
+    link: 'Brancher OpenRig'
   },
   talk: {
     title: 'Vos agents se parlent.',
-    lead: 'Un agent en trouve un autre avec {who} et lui écrit avec {send}. Ledge remet le message au prochain moment libre du destinataire, sans l\'interrompre.',
+    lead: 'Un agent en trouve un autre avec {who} et lui écrit avec {send}, même sur une autre machine : {remote}. Ledge remet le message au prochain moment libre du destinataire, sans l\'interrompre.',
     left: {
       testsPass: '● Les tests de l’overlay passent.',
       tellNova: '● Je préviens Nova, qui attend ça pour rebaser.',
@@ -97,14 +115,46 @@ export const fr = {
   },
   also: {
     title: 'Et pendant ce temps, Ledge s\'occupe du reste.',
-    archive: { term: 'Archiver, reprendre', text: 'Une session archivée reprend plus tard sur la même conversation, avec un autre modèle si vous voulez.' },
-    handoff: { term: 'Le relais de contexte', text: 'Contexte presque plein ? La session rédige un brief, une neuve reprend là où elle s\'arrête.' },
-    forge: { term: 'MR et PR', text: 'GitHub et GitLab : le pipeline, le job qui échoue, « demander à l\'agent de corriger », fusionner.' },
-    servers: { term: 'Vos serveurs aussi', text: 'Jusqu\'à 20 machines Linux par leur alias SSH, sans ouvrir un seul port.' },
-    quotas: { term: 'Les quotas', text: 'Les limites de vos comptes Claude Code, Codex, Cursor et Antigravity CLI, avec une alerte avant le mur.' },
-    notes: { term: 'Vos notes', text: 'Des notes Markdown que les agents lisent, et qu\'ils peuvent proposer de corriger.' },
-    browser: { term: 'Le navigateur de l\'agent', text: 'Son écran en direct quand il pilote un navigateur. Vous regardez, Ledge ne touche à rien.' },
-    terminals: { term: 'Des terminaux lisibles', text: 'Chaque commande de vos shells est marquée : réussie, échouée, sa durée, et un clic pour la relancer.' }
+    groups: [
+      {
+        title: 'Vos sessions',
+        items: [
+          { term: 'Archiver, reprendre', text: 'Une session archivée reprend plus tard sur la même conversation, avec un autre modèle si vous voulez.' },
+          { term: 'Le relais de contexte', text: 'Contexte presque plein ? La session rédige un brief, une neuve reprend là où elle s’arrête.' },
+          { term: 'La dictée', text: 'Maintenez Ctrl+Espace et parlez. La voix est transcrite sur votre PC, rien n’est envoyé.' },
+          { term: 'Les sous-agents', text: 'Ceux qui travaillent restent au-dessus du champ de réponse. Un clic ouvre leur fil.' },
+          { term: 'Plusieurs fenêtres', text: 'Divisez à droite ou en bas, ou détachez des onglets sur un autre écran.' },
+          { term: 'Des terminaux lisibles', text: 'Chaque commande de vos shells est marquée : réussie, échouée, sa durée, et un clic pour la relancer.' }
+        ]
+      },
+      {
+        title: 'Le travail',
+        items: [
+          { term: 'MR et PR', text: 'GitHub et GitLab : le pipeline, le job qui échoue, « demander à l’agent de corriger », fusionner.' },
+          { term: 'Les maquettes', text: 'Celles d’une session ou d’une mission s’ouvrent dans Ledge, avec leurs captures.' },
+          { term: 'Les tâches et décisions', text: 'Un agent confie une tâche à un autre, ou vous pose une décision qui attend votre réponse.' },
+          { term: 'Les issues GitHub', text: 'Ledge surveille un dépôt et confie les nouvelles issues à votre équipe OpenRig. Une demande de fonctionnalité attend d’abord votre accord.' },
+          { term: 'Les routines', text: 'Une consigne tapée dans une session à heures fixes : un briefing à 8 h, un bilan le vendredi.' },
+          { term: 'Vos notes', text: 'Des notes Markdown que les agents lisent, et qu’ils peuvent proposer de corriger.' }
+        ]
+      },
+      {
+        title: 'Vos machines',
+        items: [
+          { term: 'Vos serveurs aussi', text: 'Jusqu’à 20 machines, WSL comprise, par leur alias SSH et sans ouvrir un seul port.' },
+          { term: 'Un dépôt, un projet', text: 'Le même dépôt sur deux machines se range dans un seul projet.' },
+          { term: 'Les quotas', text: 'Les limites de vos comptes Claude Code, Codex, Cursor et Antigravity CLI, avec une alerte avant le mur.' }
+        ]
+      },
+      {
+        title: 'À votre goût',
+        items: [
+          { term: 'Les packs', text: 'Une galerie publique, un .zip à donner, et un guide pour créer le vôtre.' },
+          { term: 'Thèmes et langues', text: 'Clair ou sombre, en français ou en anglais.' },
+          { term: 'Le silence', text: 'Les sons se règlent par catégorie, et « Ne pas déranger » garde l’île fermée.' }
+        ]
+      }
+    ]
   },
   everywhere: {
     title: 'La demande arrive là où vous êtes.',
@@ -144,26 +194,30 @@ export const fr = {
   security: {
     title: 'Rien sans votre clic.',
     lead: 'Ledge propose, vous décidez. Et personne d\'autre ne peut décider à votre place.',
-    local: { term: 'Tout reste chez vous', text: 'Le démon n\'écoute que sur {ip}. Vos serveurs sont joints par votre SSH.' },
+    local: { term: 'Tout reste chez vous', text: 'Le démon n\'écoute que sur {ip}. Vos serveurs sont joints par votre SSH, et votre voix est transcrite sur votre PC.' },
     relay: { term: 'Le relais ne lit rien', text: 'Entre le PC et le téléphone ne passent que des messages chiffrés. Vous pouvez héberger le relais.' },
     pairing: { term: 'Un code à comparer', text: 'Un appareil n\'accède à rien avant que vous ayez vérifié le même code à six chiffres sur les deux écrans.' },
     hooks: { term: 'Vos agents restent libres', text: 'Ledge s\'ajoute à leurs hooks et rend toujours la main. Sans lui, vos sessions continuent comme avant.' }
   },
   install: {
     title: 'Installez-vous.',
-    requirements: 'Il vous faut Windows 10 ou 11 avec WSL2, Node 22.13 ou plus récent, Git et tmux, et au moins un agent déjà installé.',
+    requirements: 'Le cas courant : Windows 10 ou 11 avec WSL2, Node 22.13 ou plus récent, Git et tmux, et au moins un agent déjà installé.',
     daemon: { title: 'Le démon, dans WSL', text: 'Branche vos agents et démarre le service.' },
     desktop: { title: 'Ledge Desktop, sur Windows', download: 'Télécharger pour Windows', text: 'L\'île et la fenêtre, une seule application.' },
     session: { title: 'Votre première session', text: 'Ou « Nouvelle session » dans Ledge Desktop.' },
-    notes: {
-      platforms: 'Ledge Desktop et l\'île sont pour Windows. Le démon tourne sous Linux : WSL2 ou un serveur.',
-      wsl: 'Installez le démon dans votre distribution WSL par défaut, sous votre utilisateur et non root : c\'est là que Ledge Desktop le cherche. « ledge setup » le vérifie.',
-      proxy: 'Derrière un proxy d\'entreprise, lancez « ledge setup » depuis un terminal où il fonctionne : le démon le reprend.',
-      readOnly: 'Une session lancée sans Ledge reste visible, en lecture seule, jusqu\'à ce que vous la rattachiez avec « Rattacher à Ledge » (Claude Code et Codex).',
-      phone: 'Le téléphone agit sur le PC auquel il est lié, pas sur vos autres machines.',
-      relay: 'Le relais hébergé est sur invitation. Vous pouvez héberger le vôtre.'
+    more: 'Un autre cas, ou la suite ?',
+    links: {
+      phone: 'Relier un téléphone',
+      server: 'Ajouter un serveur',
+      relay: 'Héberger son relais',
+      terminal: 'Linux, sans Windows',
+      openrig: 'Une équipe avec OpenRig',
+      dictation: 'Activer la dictée',
+      update: 'Mettre à jour, désinstaller',
+      help: 'Ça ne marche pas'
     }
   },
+  setup: setupFr,
   footer: {
     tagline: 'Ledge {version}. Une nouvelle façon de travailler avec vos agents.',
     tour: 'Visite guidée',

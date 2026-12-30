@@ -8,7 +8,10 @@ Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
 ### Autres
 
-- **Le clip « What's up ? » de la surveillance des issues**, qui manquait à la 0.93.0. Au premier démarrage après la mise à jour, Ledge Desktop montre comment une demande de fonctionnalité te parvient, et comment ton équipe revient vers toi sur un bug. Rien d'autre ne change.
+- **Le clip « What's up ? » de la surveillance des issues**, qui manquait à la 0.93.0. Au premier démarrage après la mise à jour, Ledge Desktop montre comment une demande de fonctionnalité te parvient, et comment ton équipe revient vers toi sur un bug.
+- **Le site de Ledge est à jour.** Sa page d'accueil présente tout ce que fait Ledge aujourd'hui, et une nouvelle page explique l'installation, une section par configuration.
+
+Rien d'autre ne change dans Ledge Desktop, sur le téléphone ni dans le démon.
 
 ## 0.93.0 - 2026-12-30
 

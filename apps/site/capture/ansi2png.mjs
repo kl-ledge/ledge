@@ -49,7 +49,7 @@ function convert(ansi) {
   return { html: out.join('\n'), width, rows: lines.length };
 }
 const FONT = process.env.FONT || 'DejaVu Sans Mono';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: process.env.ZZ_GPU_OFF ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-software-rasterizer'] : [] });
 const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1400, height: 900 } });
 for (const name of names) {
   const { html, width, rows } = convert(readFileSync(`${dir}/${name}.ansi`, 'utf8'));

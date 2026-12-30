@@ -15,4 +15,13 @@ describe('the site download link', () => {
     expect(workflow).toContain(`Join-Path $desktopSrc.DirectoryName '${asset}'`);
     expect(workflow).toMatch(/\$assets = @\([^)]*\$desktopLatest/);
   });
+
+  it('points at the installer without WSL under the name the release gives it', () => {
+    const url = read('apps/site/src/config.ts').match(/noWslDownloadUrl: '([^']+)'/)?.[1];
+    const workflow = read('.github/workflows/release.yml');
+    const name = workflow.match(/NO_WSL_NAME: (\S+)/)?.[1];
+    expect(url).toBe(`https://github.com/kl-ledge/ledge/releases/latest/download/Ledge.Desktop_x64-${name}-setup.exe`);
+    expect(workflow).toContain('"Ledge.Desktop_x64-$($env:NO_WSL_NAME)-setup.exe"');
+    expect(workflow).toMatch(/\$assets = @\([^)]*\$noWslLatest/);
+  });
 });

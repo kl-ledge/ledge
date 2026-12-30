@@ -1,0 +1,47 @@
+---
+import type { SetupDef } from '../data/setups.ts';
+import { locales, type Locale } from '../i18n/index.ts';
+import SetupBlocks from './SetupBlocks.astro';
+
+// One guide: what it gives, what it needs, its steps, and how to tell that it works. The sections that are not setups
+// (updating, solving a problem) have no order to follow, so their entries carry no number.
+interface Props {
+  setup: SetupDef;
+  lang: Locale;
+}
+const { setup, lang } = Astro.props;
+const t = locales[lang].copy.setup;
+const guide = t.guides[setup.id];
+const List = guide.needs ? 'ol' : 'ul';
+---
+
+<section class="setup" id={setup.anchor[lang]}>
+  <div class="setup__head">
+    {setup.preview && <span class="badge">{t.preview}</span>}
+    <h2 class="heading">{guide.title}</h2>
+    <div class="setup__gives"><SetupBlocks blocks={[guide.gives]} lang={lang} /></div>
+  </div>
+  {guide.needs && (
+    <div class="setup__needs">
+      <h3>{t.needs}</h3>
+      <ul>{guide.needs.map(need => <li><SetupBlocks blocks={[need]} lang={lang} /></li>)}</ul>
+    </div>
+  )}
+  <List class:list={['setup__steps', { 'setup__steps--numbered': guide.needs }]}>
+    {guide.steps.map(step => (
+      <li>
+        <div class="do">
+          <h3>{step.title}</h3>
+          <SetupBlocks blocks={step.blocks} lang={lang} />
+        </div>
+      </li>
+    ))}
+  </List>
+  {guide.check && (
+    <div class="setup__check">
+      <h3>{t.works}</h3>
+      <SetupBlocks blocks={guide.check} lang={lang} />
+    </div>
+  )}
+  {guide.note && <div class="setup__note"><SetupBlocks blocks={[guide.note]} lang={lang} /></div>}
+</section>

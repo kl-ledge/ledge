@@ -12,7 +12,7 @@ import Security from './Security.astro';
 import Showcase from './Showcase.astro';
 import States from './States.astro';
 
-// The one page of the site, in the language asked for: `/` renders it in English and `/fr/` in French.
+// The home page of the site, in the language asked for: `/` renders it in English and `/fr/` in French.
 interface Props {
   lang: Locale;
 }
@@ -20,17 +20,17 @@ const { lang } = Astro.props;
 const t = locales[lang].copy;
 ---
 
-<Base lang={lang}>
+<Base lang={lang} page="home">
   <Hero t={t} lang={lang} />
   <main>
     <States t={t} />
     <Showcase t={t} />
-    <OpenRig t={t} />
+    <OpenRig t={t} lang={lang} />
     <AgentsTalk t={t} />
     <AndAlso t={t} />
     <Everywhere t={t} />
     <Security t={t} />
-    <Install t={t} />
+    <Install t={t} lang={lang} />
   </main>
-  <Footer t={t} />
+  <Footer t={t} lang={lang} />
 </Base>
