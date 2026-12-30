@@ -39,7 +39,7 @@ function jsonError(stdout: string): string | undefined {
   } catch { return undefined; }
 }
 /** Why `rig` failed, in the refusal's words. */
-function failure(r: { code: number | null; stdout: string; stderr: string }): string {
+export function failure(r: { code: number | null; stdout: string; stderr: string }): string {
   if (r.code === null) return "OpenRig n'est pas joignable (rig introuvable)";
   const out = `${r.stderr}\n${r.stdout}`;
   if (/ECONNREFUSED|daemon (is )?not running/i.test(out)) return "OpenRig n'est pas joignable (son daemon ne répond pas)";
