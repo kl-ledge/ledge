@@ -15,14 +15,26 @@ export interface Problem { key: string; text: string; cleared?: string }
 
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
-const nodeOf = (nodes: unknown[], seat: string): Record<string, unknown> | undefined =>
-  nodes.map(obj).find(n => n.canonicalSessionName === seat);
+const LIVE = new Set<unknown>(['running', 'idle', 'attached']);
+/** `exited`, `detached` and `superseded` are OpenRig's own terminal states (its `TERMINAL_SESSION_STATUSES`): a rig gone with the
+ *  machine reads `detached`. null is a seat never started. */
+const ENDED = new Set<unknown>(['exited', 'stopped', 'detached', 'superseded', null]);
+
+/** The seat's entry; of several, one with a live session, then one OpenRig says nothing sure of, before one that ended. */
+function nodeOf(nodes: unknown[], seat: string): Record<string, unknown> | undefined {
+  const rank = (n: Record<string, unknown>): number =>
+    LIVE.has(n.sessionStatus) ? (stateOf(n).state === 'running' ? 0 : 1) : ENDED.has(n.sessionStatus) ? 3 : 2;
+  return nodes.map(obj).filter(n => n.canonicalSessionName === seat).sort((a, b) => rank(a) - rank(b))[0];
+}
 
 /** The seat in the parsed answer of `rig ps --nodes --json --full`. */
 export function seatOf(nodes: unknown, seat: string): SeatState {
   if (!Array.isArray(nodes)) return { state: 'unreadable' };
   const node = nodeOf(nodes, seat);
-  if (!node) return { state: 'absent' };
+  return node ? stateOf(node) : { state: 'absent' };
+}
+
+function stateOf(node: Record<string, unknown>): SeatState {
   // Before the session's status: a seat that exited on a refused sign-in would only fail again if it were woken.
   const activity = obj(node.agentActivity);
   if (activity.rawEvent === 'StopFailure' && activity.stale !== true) {
@@ -30,11 +42,14 @@ export function seatOf(nodes: unknown, seat: string): SeatState {
     if (activity.reason === 'provider_billing_error') return { state: 'refused', why: 'billing' };
   }
   // A stopped rig's seats keep `startupStatus: 'ready'`, so only a live session's startup says anything.
-  const session = node.sessionStatus;
-  if (session === 'running' || session === 'idle' || session === 'attached') return { state: node.startupStatus === 'ready' ? 'running' : 'starting' };
-  // null is a seat never started.
-  return { state: session === 'exited' || session === 'stopped' || session === null ? 'stopped' : 'unreadable' };
+  if (LIVE.has(node.sessionStatus)) return { state: node.startupStatus === 'ready' ? 'running' : 'starting' };
+  return { state: ENDED.has(node.sessionStatus) ? 'stopped' : 'unreadable' };
 }
+
+/** Whether another seat of the rig is live: OpenRig then refuses to restore the rig (`rig_not_stopped`), and a stopped seat is
+ *  launched alone. An `attached` session is a person's own, which OpenRig leaves out of that check. */
+export const othersLive = (nodes: unknown, seat: string): boolean =>
+  Array.isArray(nodes) && nodes.map(obj).some(n => n.canonicalSessionName !== seat && (n.sessionStatus === 'running' || n.sessionStatus === 'idle'));
 
 export function runtimeOf(nodes: unknown, seat: string): string | undefined {
   const runtime = Array.isArray(nodes) ? nodeOf(nodes, seat)?.runtime : undefined;

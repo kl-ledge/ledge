@@ -610,6 +610,50 @@ describe('a stopped rig', () => {
     expect(t.w.news).toEqual([]);
   });
 
+  it.each<Live>(['stopped', 'never started', 'detached', 'superseded'])('asks once to wake a seat that is %s, and gives when it is back', async live => {
+    const t = stopped();
+    t.w.seat = live;
+    await t.pass(4);
+    expect([t.w.wakes.length, t.w.gives, t.w.news]).toEqual([1, [], []]);
+    expect(t.w.service.views()[0]!.held).toEqual([11]);
+    t.w.seat = 'running';
+    await t.after(2);
+    expect(t.given()).toEqual([11]);
+  });
+
+  it.each<Live>(['running', 'idle', 'attached'])('gives to a seat that is %s', async live => {
+    const t = stopped();
+    t.w.seat = live;
+    await t.pass();
+    expect([t.given(), t.w.wakes]).toEqual([[11], []]);
+  });
+
+  it.each<[string, Partial<IssueWatch>]>([['', {}], [', though the watch asks nobody', { wake: 'no' }]])('asks nobody to restore a rig that still has a live seat, and gives the owner the command that works%s', async (_, watch) => {
+    const t = stopped(watch);
+    t.w.others = ['second@dev'];
+    await t.pass(4);
+    expect([t.w.wakes, t.w.gives]).toEqual([[], []]);
+    expect(t.w.news).toHaveLength(1);
+    expect(t.w.news[0]!.text).toContain(`le siège ${SEAT} est arrêté`);
+    expect(t.w.news[0]!.text).toContain(`Pour le relancer : rig launch dev ${SEAT}`);
+    expect(t.w.news[0]!.text).not.toContain('rig up');
+    t.w.seat = 'running';
+    await t.after(4);
+    expect(t.given()).toEqual([11]);
+    expect(t.w.news).toHaveLength(2);
+  });
+
+  it('lets a rig asked for come back seat by seat, then tells the owner of the seat still missing', async () => {
+    const t = stopped();
+    await t.pass();
+    t.w.others = ['second@dev'];
+    await t.after(28);
+    expect(t.w.news).toEqual([]);
+    await t.after(4);
+    expect(t.w.wakes).toHaveLength(1);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining(`rig launch dev ${SEAT}`)]);
+  });
+
   it('tries a wake that failed again under the same id', async () => {
     const t = stopped();
     t.w.wakeOk = false;
@@ -649,7 +693,8 @@ describe('a stopped rig', () => {
   });
 
   it.each<[string, Partial<IssueWatch>, Live]>([
-    ['the coordinator is stopped', {}, 'stopped'], ['the coordinator is absent', {}, 'absent'], ['the watch asks nobody', { wake: 'no' }, 'running']
+    ['the coordinator is stopped', {}, 'stopped'], ['the coordinator is detached', {}, 'detached'], ['the coordinator is superseded', {}, 'superseded'],
+    ['the coordinator is absent', {}, 'absent'], ['the watch asks nobody', { wake: 'no' }, 'running']
   ])('tells at once how to start it when %s', async (_, watch, coordinator) => {
     const t = stopped(watch);
     t.w.coordinator = coordinator;
@@ -667,9 +712,9 @@ describe('a stopped rig', () => {
     expect([t.w.wakes, t.w.news, t.w.gives]).toEqual([[], [], []]);
   });
 
-  it('neither asks nor tells when the coordinator’s state is unreadable', async () => {
+  it.each<Live>(['unreadable', 'unknown'])('neither asks nor tells at once when the coordinator’s state is %s', async live => {
     const t = stopped();
-    t.w.coordinator = 'unreadable';
+    t.w.coordinator = live;
     await t.pass(5);
     expect([t.w.wakes, t.w.news]).toEqual([[], []]);
     await t.after(24);
@@ -689,16 +734,19 @@ describe('a seat that cannot work', () => {
     expect(t.w.news[0]!.text).toContain('1 issue attend');
   });
 
-  it.each<[Live, string]>([['auth', 'plus connecté'], ['billing', 'facturation']])('tells of a seat stopped by its %s, and asks nobody', async (live, words) => {
+  it.each<[Live, string]>([['auth', 'plus connecté'], ['billing', 'facturation'], ['auth, then exited', 'plus connecté']])('tells of a seat stopped by its %s, how to get it back, and asks nobody', async (live, words) => {
     const t = world();
     t.issue(11);
     t.w.seat = live;
     await t.pass(4);
     expect([t.w.wakes, t.w.gives]).toEqual([[], []]);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining(words)]);
+    // OpenRig says so until the seat's next turn, and refuses to restore a rig that runs.
+    expect(t.w.news[0]!.text).toMatch(/puis écris-lui n’importe quel message : rig send lead@dev reprends\n/);
+    expect(t.w.news[0]!.text).toContain('rig down dev, puis rig up dev --existing --yes');
   });
 
-  it.each<Live>(['starting', 'unreadable'])('holds in silence for 30 minutes on a seat that is %s, then tells once', async live => {
+  it.each<Live>(['starting', 'unreadable', 'unknown'])('holds in silence for 30 minutes on a seat that is %s, then tells once', async live => {
     const t = world();
     t.issue(11);
     t.w.seat = live;

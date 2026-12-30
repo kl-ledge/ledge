@@ -19,15 +19,20 @@ export const page = (n: number, origin = O): string => `https://${origin}/issues
 
 interface GhIssue { number: number; title: string; body: string; login: string; association: string; createdAt: number; closed: boolean; labels: string[]; pull: boolean }
 export interface Row { state: string; pickup?: string; seat?: string; answer?: 'do' | 'later' }
-export type Live = 'running' | 'starting' | 'stopped' | 'absent' | 'auth' | 'billing' | 'unreadable';
+/** What OpenRig says of the session in each state a seat can be in; `auth` and `billing` are live, stopped on a refused turn. */
+const SESSIONS = {
+  running: 'running', idle: 'idle', attached: 'attached', starting: 'running', stopped: 'exited', 'never started': null, detached: 'detached',
+  superseded: 'superseded', unknown: 'unknown', auth: 'running', billing: 'running', 'auth, then exited': 'exited'
+} as const;
+export type Live = keyof typeof SESSIONS | 'absent' | 'unreadable';
 
 export function nodesFor(seat: string, live: Live, runtime: string): unknown {
   if (live === 'unreadable') return undefined;
   if (live === 'absent') return [];
   return [{
     canonicalSessionName: seat, runtime, startupStatus: live === 'starting' ? 'pending' : 'ready',
-    sessionStatus: live === 'running' || live === 'starting' ? 'running' : 'exited',
-    ...(live === 'auth' || live === 'billing' ? { agentActivity: { rawEvent: 'StopFailure', reason: `provider_${live}_error` } } : {})
+    sessionStatus: SESSIONS[live],
+    ...(/^(auth|billing)/.test(live) ? { agentActivity: { rawEvent: 'StopFailure', reason: `provider_${live.split(',')[0]}_error` } } : {})
   }];
 }
 

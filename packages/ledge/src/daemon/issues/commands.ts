@@ -3,9 +3,9 @@ import { log } from '../../log.js';
 import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { oneLine } from './brief.js';
-import { seatOf } from './health.js';
+import { othersLive, seatOf } from './health.js';
 import { importBot } from './importBot.js';
-import { absent, notNow, rigOf, SIGNED_OUT, unreadableState } from './notices.js';
+import { absent, notNow, refused as refusedSeat, rigOf, SIGNED_OUT, unreadableState } from './notices.js';
 import type { Outbox } from './outbox.js';
 import { readIssue, readIssues, type Issue, type Read } from './reader.js';
 import type { IssueRig } from './rig.js';
@@ -154,18 +154,21 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (read.issue.closed) return refused('invalid', `L’issue #${n} de ${origin} est fermée sur GitHub.`);
     if (!confirm) return work.preview(kept, read.issue, true);
 
-    const nodes = await answered(rig.nodes(rigOf(seat)));
-    const why = notNow(origin, seat, seatOf(nodes, seat)) ?? (await d.signedOut(nodes, seat) ? SIGNED_OUT : undefined);
+    const nodes = await answered(rig.nodes(rigOf(seat))), seen = seatOf(nodes, seat);
+    const why = notNow(origin, seat, seen, othersLive(nodes, seat)) ?? (seen.state !== 'refused' && await d.signedOut(nodes, seat) ? SIGNED_OUT : undefined);
     if (why) return refused('failed', why);
     const given = await work.give(kept, n, read.issue, true, () => !d.stopping());
     if (given?.ok) {
       const open = known?.ask !== undefined && known.answer === undefined;
-      const note = 'La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer.';
-      return { views: [await d.view(kept)], ...(open ? { reason: note } : {}) };
+      const notes = [
+        ...(seen.state === 'refused' ? [`${refusedSeat(origin, seat, [], seen.why).text}\nLa ligne attend dans sa file qu’il reparte.`] : []),
+        ...(open ? ['La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer.'] : [])
+      ];
+      return { views: [await d.view(kept)], ...(notes.length ? { reason: notes.join('\n') } : {}) };
     }
     if (!given && d.stopping()) return refused('failed', STOPPING);
     // Its brief is kept, since OpenRig may have the row: the next try sends the same one.
-    const next = kept.watch.state === 'on' ? 'Ledge réessaie au prochain passage.' : 'Relance la même commande pour réessayer.';
+    const next = kept.watch.state === 'on' && seen.state !== 'refused' ? 'Ledge réessaie au prochain passage.' : 'Relance la même commande pour réessayer.';
     return refused('failed', `L’issue #${n} n’est pas donnée : ${given ? oneLine(given.reason) : outbox.problem()?.text ?? ''}\n${next}`);
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { diffProblems, loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from '../src/daemon/issues/health.js';
+import { diffProblems, loginProblems, othersLive, runtimeOf, seatOf, tmpProblems, type Problem } from '../src/daemon/issues/health.js';
 
 const SEAT = 'pilot-lead@ledge-dev';
 const node = (more: object = {}) => ({ canonicalSessionName: SEAT, runtime: 'claude-code', sessionStatus: 'running', startupStatus: 'ready', ...more });
@@ -28,12 +28,26 @@ describe('seatOf', () => {
     expect(seatOf([node({ startupStatus: 'failed' })], SEAT)).toEqual({ state: 'starting' });
   });
 
-  it('reads a stopped session, and a seat never started, as stopped', () => {
-    for (const sessionStatus of ['stopped', null]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'stopped' });
+  it('reads a session OpenRig ended or lost, as after a reboot, and a seat never started, as stopped', () => {
+    for (const sessionStatus of ['stopped', 'detached', 'superseded', null]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'stopped' });
   });
 
   it('reads a session status it does not know, or none, as unreadable', () => {
-    for (const sessionStatus of ['weird', 'detached', undefined, 3]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'unreadable' });
+    for (const sessionStatus of ['weird', 'unknown', undefined, 3]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'unreadable' });
+  });
+
+  it('lets a live session win over an ended one of the same seat, wherever each is listed', () => {
+    const ended = ['exited', 'detached', 'superseded', null].map(sessionStatus => node({ sessionStatus, runtime: 'codex' }));
+    for (const nodes of [[...ended, node()], [node(), ...ended]]) {
+      expect(seatOf(nodes, SEAT)).toEqual({ state: 'running' });
+      expect(runtimeOf(nodes, SEAT)).toBe('claude-code');
+    }
+    const starting = node({ startupStatus: 'pending' }), refused = failed('provider_auth_error');
+    expect(seatOf([...ended, starting], SEAT)).toEqual({ state: 'starting' });
+    expect(seatOf([node({ sessionStatus: 'exited', ...refused }), starting], SEAT)).toEqual({ state: 'starting' });
+    expect(seatOf([...ended, node(refused)], SEAT)).toEqual({ state: 'refused', why: 'auth' });
+    expect(seatOf([...ended, node({ sessionStatus: 'weird' })], SEAT)).toEqual({ state: 'unreadable' });
+    expect(seatOf(ended, SEAT)).toEqual({ state: 'stopped' });
   });
 
   it('skips entries that are not seats', () => {
@@ -50,6 +64,17 @@ describe('seatOf', () => {
     expect(seatOf([node(failed('provider_auth_error', { stale: true }))], SEAT)).toEqual({ state: 'running' });
     expect(seatOf([node(failed('provider_error'))], SEAT)).toEqual({ state: 'running' });
     expect(seatOf([node({ agentActivity: { rawEvent: 'Stop', reason: 'provider_auth_error' } })], SEAT)).toEqual({ state: 'running' });
+  });
+});
+
+describe('othersLive', () => {
+  const other = (sessionStatus: unknown) => node({ canonicalSessionName: 'dev-back@ledge-dev', sessionStatus });
+  it('says whether another seat of the rig is live, which keeps OpenRig from restoring the rig', () => {
+    for (const status of ['running', 'idle']) expect(othersLive([node({ sessionStatus: 'exited' }), other(status)], SEAT)).toBe(true);
+    // A person's own session joined to the rig does not keep it from being restored.
+    for (const status of ['exited', 'detached', 'superseded', 'attached', null, 'weird']) expect(othersLive([node(), other(status)], SEAT)).toBe(false);
+    expect(othersLive([node(), node({ sessionStatus: 'exited' })], SEAT)).toBe(false);
+    expect(othersLive(undefined, SEAT)).toBe(false);
   });
 });
 

@@ -1,13 +1,13 @@
 import { COORDINATOR_RIG, COORDINATOR_SEAT } from '@ledge/protocol';
 import { rowId } from '../seatForward.js';
 import { wakeOf } from './brief.js';
-import { seatOf, type Problem } from './health.js';
+import { othersLive, seatOf, type Problem } from './health.js';
 import { absent, refused, rigOf, stopped } from './notices.js';
 import type { Outbox } from './outbox.js';
 import type { IssueRig } from './rig.js';
 import type { KeptWatch } from './state.js';
 
-/** Whether a seat can receive work now; when its rig is stopped and work waits, the coordinator is asked, once, to start it. */
+/** Whether a seat can receive work now; when its whole rig is stopped and work waits, the coordinator is asked, once, to start it. */
 
 export const HELD_MS = 30 * 60_000;
 
@@ -32,7 +32,8 @@ export async function gateOf(
   }
 
   async function wake(): Promise<Gate> {
-    if (kept.watch.wake === 'no') return { open: false, problem: stopped(origin, seat, ready, 'no-wake') };
+    const alone = othersLive(o.nodes, seat);
+    if (kept.watch.wake === 'no') return { open: false, problem: stopped(origin, seat, ready, 'no-wake', alone) };
     const now = d.now();
     // A request dated in the future was made before the clock was set back.
     if (kept.wake && Date.parse(kept.wake.at) > now) {
@@ -41,9 +42,12 @@ export async function gateOf(
     }
     const late = kept.wake !== undefined && now - Math.max(Date.parse(kept.wake.at), o.wokeAt ?? 0) >= HELD_MS;
     if (!kept.wake?.asked) {
+      // The one command the coordinator may run restores a whole rig, which OpenRig refuses while a seat of it is live. Once it
+      // was asked, the other seats may just be back first.
+      if (alone) return { open: false, problem: stopped(origin, seat, ready, 'seat-only', alone) };
       const coordinator = seatOf(await d.rig.nodes(COORDINATOR_RIG), COORDINATOR_SEAT).state;
       if (coordinator === 'unreadable') return { open: false, why: 'OpenRig ne dit pas l’état du coordinateur, qui relancerait le rig' };
-      if (coordinator !== 'running') return { open: false, problem: stopped(origin, seat, ready, 'no-coordinator') };
+      if (coordinator !== 'running') return { open: false, problem: stopped(origin, seat, ready, 'no-coordinator', alone) };
       if (!o.may()) return { open: false };
       if (!kept.wake) {
         const at = new Date(now).toISOString();
@@ -56,6 +60,6 @@ export async function gateOf(
         d.outbox.save();
       }
     }
-    return late ? { open: false, problem: stopped(origin, seat, ready, kept.wake?.asked ? 'not-back' : 'not-asked') } : { open: false };
+    return late ? { open: false, problem: stopped(origin, seat, ready, kept.wake?.asked ? 'not-back' : 'not-asked', alone) } : { open: false };
   }
 }

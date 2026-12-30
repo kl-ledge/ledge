@@ -203,7 +203,7 @@ const WIDTH = 100;
  * A command the owner is told to type, wherever it stands in a sentence: it runs to the end of its line, or to the comma,
  * parenthesis or closing quote that ends it. A quoted argument is part of it, whatever it holds.
  */
-const COMMAND = /(?<![\w-])(?:ledge (?:issues|claude|daemon)|rig (?:up|ps)|gh (?:auth|repo))(?![\w-])(?:'[^']*'|\\.|,(?!\s|$)|[^'\\,)"`»])*/g;
+const COMMAND = /(?<![\w-])(?:ledge (?:issues|claude|daemon)|rig (?:up|ps|down|launch|send)|gh (?:auth|repo))(?![\w-])(?:'[^']*'|\\.|,(?!\s|$)|[^'\\,)"`»])*/g;
 /**
  * A message wrapped between words. A URL stays whole, and so does a command, to be copied. Problem texts, instruction paths,
  * the existing work and the preview's brief are not passed through here: they are printed as they are, so their commands and

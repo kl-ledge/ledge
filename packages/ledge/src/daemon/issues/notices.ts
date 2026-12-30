@@ -12,19 +12,24 @@ const waiting = (origin: string, numbers: number[]): string => {
 };
 export const rigOf = (seat: string): string => seat.slice(seat.indexOf('@') + 1);
 const startRig = (seat: string): string => `rig up ${rigOf(seat)} --existing --yes`;
+/** How to start a stopped seat; `alone` when other seats of its rig are live. */
+const restart = (seat: string, alone: boolean): string => `Pour le relancer : ${alone ? `rig launch ${rigOf(seat)} ${seat}` : startRig(seat)}`;
 const again = (seat: string): string => `Le siège ${seat} peut de nouveau recevoir des issues.`;
 
-/** Why the owner is told of a stopped rig: the watch asks nobody, there is nobody to ask, or the request did not help. */
-export type StoppedWhy = 'no-wake' | 'no-coordinator' | 'not-asked' | 'not-back';
+/** Why the owner is told of a stopped rig: the watch asks nobody, only this seat is stopped, there is nobody to ask, or the
+ *  request did not help. */
+export type StoppedWhy = 'no-wake' | 'seat-only' | 'no-coordinator' | 'not-asked' | 'not-back';
 const STOPPED: Record<StoppedWhy, string> = {
   'no-wake': 'Cette surveillance est réglée pour ne pas le relancer.',
+  'seat-only': 'Ledge ne le demande pas au coordinateur, qui ne relance que des rigs entièrement arrêtés.',
   'no-coordinator': 'Le coordinateur de Ledge ne tourne pas : personne ne peut le relancer à ta place.',
   'not-asked': 'OpenRig n’a pas pris la demande de relance que Ledge fait au coordinateur depuis plus de 30 minutes.',
   'not-back': 'Ledge a demandé au coordinateur de le relancer il y a plus de 30 minutes, et il n’est pas revenu.'
 };
-export const stopped = (origin: string, seat: string, numbers: number[], why: StoppedWhy): Problem => ({
+export const stopped = (origin: string, seat: string, numbers: number[], why: StoppedWhy, alone: boolean): Problem => ({
   key: 'seat',
-  text: `${waiting(origin, numbers)} : le rig ${rigOf(seat)} est arrêté.\n${STOPPED[why]}\nPour le relancer : ${startRig(seat)}`,
+  text: `${waiting(origin, numbers)} : ${alone ? `le siège ${seat} est arrêté, et le reste du rig tourne` : `le rig ${rigOf(seat)} est arrêté`}.\n` +
+    `${STOPPED[why]}\n${restart(seat, alone)}`,
   cleared: again(seat)
 });
 
@@ -53,22 +58,24 @@ export const absent = (origin: string, seat: string, numbers: number[]): Problem
   cleared: again(seat)
 });
 
+/** OpenRig goes on saying so until the seat's next turn, and restores only a rig that is stopped. */
 export const refused = (origin: string, seat: string, numbers: number[], why: 'auth' | 'billing'): Problem => ({
   key: `seat:${why}`,
   text: (why === 'auth' ? `Le siège ${seat} s’est arrêté : son agent n’est plus connecté à son compte.`
     : `Le siège ${seat} s’est arrêté : le compte de son agent a un problème de facturation.`) + held(origin, numbers) +
     `\n${why === 'auth' ? 'Reconnecte cet agent' : 'Règle l’abonnement ou le crédit de ce compte'} sur la machine où tourne Ledge, ` +
-    `puis relance le rig : ${startRig(seat)}`,
+    `puis écris-lui n’importe quel message : rig send ${seat} reprends\n` +
+    `Ou relance tout son rig, ce qui arrête d’abord ses autres sièges : rig down ${rigOf(seat)}, puis ${startRig(seat)}`,
   cleared: again(seat)
 });
 
-/** Why a seat cannot take an issue the owner gives by hand; undefined when it can. */
-export function notNow(origin: string, seat: string, s: SeatState): string | undefined {
+/** Why a seat cannot take an issue the owner gives by hand; undefined when it can. One stopped on its account can: the owner
+ *  chose it, and the row waits. */
+export function notNow(origin: string, seat: string, s: SeatState, alone: boolean): string | undefined {
   switch (s.state) {
-    case 'running': return undefined;
+    case 'running': case 'refused': return undefined;
     case 'absent': return absent(origin, seat, []).text;
-    case 'refused': return refused(origin, seat, [], s.why).text;
-    case 'stopped': return `Le siège ${seat} est arrêté.\nPour le relancer : ${startRig(seat)}`;
+    case 'stopped': return `Le siège ${seat} est arrêté.\n${restart(seat, alone)}`;
     case 'starting': return `Le siège ${seat} n’a pas fini de démarrer. Réessaie dans un instant.`;
     case 'unreadable': return `OpenRig ne dit pas l’état du siège ${seat}.\nPour voir l’état du rig : rig ps --nodes --rig ${rigOf(seat)}`;
   }

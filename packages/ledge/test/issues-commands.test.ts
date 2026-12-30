@@ -377,13 +377,49 @@ describe('give', () => {
   });
 
   it.each<[Live, string]>([
-    ['stopped', 'rig up dev --existing --yes'], ['starting', 'démarrer'], ['absent', 'introuvable'], ['auth', 'compte'], ['billing', 'facturation'], ['unreadable', 'OpenRig']
+    ['stopped', 'rig up dev --existing --yes'], ['starting', 'démarrer'], ['absent', 'introuvable'], ['unreadable', 'OpenRig'],
+    ['detached', 'rig up dev --existing --yes'], ['unknown', 'OpenRig']
   ])('refuses, with the reason, a seat that is %s, and wakes nobody', async (live, reason) => {
     const t = world();
     t.issue(5);
     t.w.seat = live;
     expect(await ask(t, 'give', { number: 5, confirm: true })).toMatchObject({ code: 'failed', reason: expect.stringContaining(reason) });
     expect([t.w.gives, t.w.wakes, t.w.news, t.kept().issues]).toEqual([[], [], [], {}]);
+  });
+
+  it.each<[Live, string]>([['auth', 'plus connecté'], ['billing', 'facturation']])('gives to a seat stopped on its %s, and says so', async (live, words) => {
+    const t = world();
+    t.issue(5);
+    t.w.seat = live;
+    // What stopped the seat may be what signed Claude out.
+    t.w.runtime = 'claude-code';
+    t.w.auth = { loggedIn: false };
+    const r = await ask(t, 'give', { number: 5, confirm: true });
+    expect(r.code).toBeUndefined();
+    expect(r).toMatchObject({ views: [{ issues: { 5: { status: 'given' } } }], reason: expect.stringContaining(words) });
+    expect(r.reason).toContain('La ligne attend dans sa file');
+    expect(t.given()).toEqual([5]);
+  });
+
+  it('says of a give that failed on such a seat that no pass tries it again', async () => {
+    const t = world();
+    t.issue(5);
+    t.w.seat = 'auth';
+    t.w.onGive = () => ({ ok: false, reason: 'délai' });
+    const r = await ask(t, 'give', { number: 5, confirm: true });
+    expect(r).toMatchObject({ code: 'failed', reason: expect.stringContaining('Relance la même commande') });
+    await t.pass(2);
+    expect(t.given()).toEqual([5]);
+  });
+
+  it('names the command that works for a seat stopped alone in its rig', async () => {
+    const t = world();
+    t.issue(5);
+    t.w.seat = 'stopped';
+    t.w.others = [OTHER];
+    const { reason } = await ask(t, 'give', { number: 5, confirm: true });
+    expect(reason).toContain(`rig launch dev ${SEAT}`);
+    expect(reason).not.toContain('rig up');
   });
 
   it('refuses while Claude is signed out, from its answer or from what was last known', async () => {

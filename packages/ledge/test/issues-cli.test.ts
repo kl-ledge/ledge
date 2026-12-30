@@ -510,7 +510,8 @@ describe('ledge issues: commands in the daemon texts', () => {
   }
 
   async function texts(): Promise<Named[]> {
-    const start = `rig up ${rig} --existing --yes`, look = `rig ps --nodes --rig ${rig}`;
+    const start = `rig up ${rig} --existing --yes`, alone = `rig launch ${rig} ${seat}`, recover = [`rig send ${seat} reprends`, `rig down ${rig}`, start],
+      look = `rig ps --nodes --rig ${rig}`;
     const edit = `ledge issues edit ${repo} --to <siège>`, give = `ledge issues give ${repo} <numéro>`;
     const back = `ledge issues edit ${repo} --to other-${seat}`;
     const added = await answered(
@@ -518,13 +519,15 @@ describe('ledge issues: commands in the daemon texts', () => {
       { state: 'paused', checkout: "/home/o/l'atelier, (vieux) travail", featureLabels: ['good first', 'fonctionnalit'] }
     );
     return [
-      ...(['no-wake', 'no-coordinator', 'not-asked', 'not-back'] as const).map((why): Named => [stopped(repo, seat, [1, 2], why).text, [start]]),
+      ...(['no-wake', 'no-coordinator', 'not-asked', 'not-back'] as const).map((why): Named => [stopped(repo, seat, [1, 2], why, false).text, [start]]),
+      [stopped(repo, seat, [1, 2], 'seat-only', true).text, [alone]],
       [stuck(repo, seat, [1], 'le siège démarre').text, [look]],
       [stuckIssues(repo, 'held:1', [1], 'x', `Pour voir l’état du rig : ${look}`).text, [look]],
       [absent(repo, seat, [1]).text, [edit]],
-      [refused(repo, seat, [1], 'auth').text, [start]], [refused(repo, seat, [], 'billing').text, [start]],
-      [notNow(repo, seat, { state: 'stopped' })!, [start]], [notNow(repo, seat, { state: 'unreadable' })!, [look]],
-      [notNow(repo, seat, { state: 'absent' })!, [edit]],
+      [refused(repo, seat, [1], 'auth').text, recover], [refused(repo, seat, [], 'billing').text, recover],
+      [notNow(repo, seat, { state: 'stopped' }, false)!, [start]], [notNow(repo, seat, { state: 'stopped' }, true)!, [alone]],
+      [notNow(repo, seat, { state: 'unreadable' }, false)!, [look]],
+      [notNow(repo, seat, { state: 'absent' }, false)!, [edit]],
       [unread(repo, 'unauthenticated', 'x').text, ['gh auth login']], [unread(repo, 'error', 'x').text, [`gh repo view ${short}`]],
       [tooMany(repo, 4).text, [give]], [stale(repo, seat, 1, 2).text, [look]],
       [skipped(repo, 9, 'x'), [`ledge issues give ${repo} 9`]],
@@ -543,7 +546,7 @@ describe('ledge issues: commands in the daemon texts', () => {
     const named = await texts();
     expect(named.at(-1)![1][1]).toMatch(/^ledge issues add .*'good first,fonctionnalit'.* --paused$/);
     for (const [text, commands] of named) {
-      expect(text.match(/ledge issues|rig up|rig ps|gh auth|gh repo/g), text).toHaveLength(commands.length);
+      expect(text.match(/ledge issues|rig (?:up|ps|down|launch|send)|gh auth|gh repo/g), text).toHaveLength(commands.length);
       // Padding walks the commands across every column.
       for (let pad = 0; pad < 100; pad += 3) {
         const { client } = fake(() => ({ code: 'failed', reason: `${'x '.repeat(pad / 2 | 0)}${pad % 2 ? 'y' : ''}${text}` }));
