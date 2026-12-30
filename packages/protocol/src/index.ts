@@ -48,6 +48,7 @@ export * from './phone.js';
 export * from './phoneRigs.js';
 export * from './push.js';
 export * from './handover.js';
+export * from './links.js';
 export * from './actions.js';
 export * from './todos.js';
 export * from './activity.js';

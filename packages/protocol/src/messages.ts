@@ -41,6 +41,7 @@ import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
 import { AgentsInstallSchema, AgentsInstalledSchema, AgentsListingSchema, AgentsStatusSchema } from './agents.js';
 import { ForgeActReplySchema, ForgeActSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeStateMessageSchema } from './forge.js';
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
+import { LinksMessageSchema } from './links.js';
 
 export const PROTOCOL_PORT = 47831;
 
@@ -342,6 +343,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   ReportPreviewReplySchema, ReportCreatedSchema, ReportIgnoredSchema, ReportAgentResultSchema,
   SessionHandoverResultSchema,
   ContextPrefsMessageSchema,
+  /** The day's messages between sessions, at connection then on each change. */
+  LinksMessageSchema,
   UsageStateMessageSchema,
   ForgeStateMessageSchema,
   ForgeDetailReplySchema,
