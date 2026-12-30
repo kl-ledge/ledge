@@ -100,7 +100,7 @@ describe('ledge issues: the commands the daemon tells the owner to type', () => 
   it('its add command gives the same settings back', async () => {
     const settings: Array<Partial<IssueWatch>> = [
       {},
-      { authors: 'all', checkout: "/home/o/l'atelier $HOME", featureLabels: ['good first', 'fonctionnalit'], graceMinutes: 0, perPass: 7, staleHours: 0.5, wake: 'no' },
+      { authors: 'all', checkout: resolve("/home/o/l'atelier $HOME"), featureLabels: ['good first', 'fonctionnalit'], graceMinutes: 0, perPass: 7, staleHours: 0.5, wake: 'no' },
       { featureLabels: [] }
     ];
     for (const s of settings) {
