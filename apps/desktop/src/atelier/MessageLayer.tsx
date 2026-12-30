@@ -35,7 +35,7 @@ const ageOf = (s: Session, clock: MessageClock): number | null => {
   const at = clock.timeOf(s);
   return at === null ? null : Math.max(0, clock.now - at);
 };
-const isRecent = (s: Session, clock: MessageClock, ms: number) => { const age = ageOf(s, clock); return age !== null && age < ms; };
+export const isRecent = (s: Session, clock: MessageClock, ms: number) => { const age = ageOf(s, clock); return age !== null && age < ms; };
 
 /** Re-read when the sessions change, and at the next moment a bubble ends (a timeout to that moment, none while nothing is due). */
 export function useMessageClock(sessions: readonly Session[]): MessageClock {
@@ -174,10 +174,11 @@ function Wire({ from, to, kind, label, head, text, onOpen, still, layer }: {
   </>;
 }
 
-type Recent = { task: Task; tr: TaskTransmission };
+/** `at`: when it counts from, in ms. */
+export type Recent = { task: Task; tr: TaskTransmission; at: number };
 /** Every transmission of a task in the last 5 s (its first sight counts when its date is ahead of the clock), and a render at
  *  the moment the next one ends. A give then a pass within 5 s are two. */
-function useRecentTransmissions(tasks: readonly Task[]): Recent[] {
+export function useRecentTransmissions(tasks: readonly Task[]): Recent[] {
   const seen = useRef(new Map<string, number>());
   const [, setTick] = useState(0);
   const now = Date.now();
@@ -186,9 +187,9 @@ function useRecentTransmissions(tasks: readonly Task[]): Recent[] {
   for (const task of tasks) for (const tr of transmissions(task)) {
     const k = `${task.id}#${tr.index}`;
     if (!seen.current.has(k)) seen.current.set(k, now);
-    const end = Math.min(Date.parse(tr.at), seen.current.get(k)!) + BUBBLE_MS;
+    const at = Math.min(Date.parse(tr.at), seen.current.get(k)!), end = at + BUBBLE_MS;
     if (end <= now) continue;
-    recent.push({ task, tr });
+    recent.push({ task, tr, at });
     next = Math.min(next, end);
   }
   const due = next === Infinity ? 0 : next;

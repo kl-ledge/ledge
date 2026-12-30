@@ -101,6 +101,22 @@
 .board-chip > * { pointer-events: none; }
 .far .board-chip.task > span { display: none; }
 
+/* The messages as they go: a bubble over the one who speaks, as big at any zoom, and an envelope along each line. SpeechLayer.tsx
+   moves both with the camera; --z is its zoom. */
+.board-says, .board-flights { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.board-says { z-index: 2; }
+.board-flights { z-index: 1; transform-origin: 0 0; --z: 1; }
+.board-says > .board-say { position: absolute; left: 0; top: 0; width: max-content; max-width: 250px; padding: 8px 12px; border-radius: 12px; background: var(--say, var(--at-ink)); color: var(--say-ink, var(--at-pane)); font-size: 13px; line-height: 18px; text-align: left; cursor: pointer; pointer-events: auto; animation: board-say .22s cubic-bezier(.2, .8, .3, 1); }
+.board-say:focus-visible { outline: 2px solid var(--at-coral); outline-offset: 2px; }
+.board-say > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.board-say > b { -webkit-line-clamp: 2; font-size: 12px; font-weight: 600; color: color-mix(in oklab, var(--say-ink, var(--at-pane)) 68%, var(--say, var(--at-ink))); }
+@keyframes board-say { from { opacity: 0; translate: 0 8px; } }
+/* Seen only while its animation runs. */
+.board-fly { position: absolute; left: 0; top: 0; width: 24px; height: 18px; display: grid; place-items: center; offset-anchor: 50% 50%; offset-rotate: 0deg; transform: scale(calc(1 / var(--z))); border-radius: 4px; background: var(--at-coral); color: var(--at-coral-ink); visibility: hidden; }
+.board-fly.task { background: var(--warning); color: var(--at-warning-ink); }
+.board-fly.pack { width: 92px; height: 26px; offset-rotate: auto; background: none; filter: drop-shadow(0 5px 3px #0007); }
+.board-fly.pack > img { width: 100%; max-width: none; height: 100%; object-fit: contain; }
+
 /* What does not move with the board. */
 .board-stage > .ledge-corner { cursor: default; }
 .board-stage > .empty-project { position: absolute; left: 50%; top: 50%; width: max-content; margin: 0; transform: translate(-50%, -50%); background: var(--at-pane); cursor: default; }
@@ -137,5 +153,6 @@
 :root[data-pack-floor] .board-label { background: none; }
 :root[data-pack-floor] .board-label > :is(b, .board-topic, .board-line), :root[data-pack-floor] .board-hint, :root[data-pack-floor] .board-label .sn-name { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000c; }
 :root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 70%, #fff); }
+:root[data-pack-floor] .board-says { --say: #fbf2df; --say-ink: #3a2417; }
 :root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
 :root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }

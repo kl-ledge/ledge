@@ -1074,7 +1074,12 @@ export const fr = {
     task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,
     hint: 'Ctrl + molette ou pincer pour zoomer, glisser le fond pour se déplacer, double-clic sur un projet pour le cadrer.',
     empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.` },
-    isolate: 'Isoler ce projet'
+    isolate: 'Isoler ce projet',
+    /** The bubble of a message, or of a task handed over, above the agent it comes from. */
+    says: (from: string, to: string) => `${from} à ${to}`,
+    saysTask: { give: 'tâche', pass: 'tâche passée', done: 'tâche terminée', refuse: 'tâche refusée', cancel: 'tâche annulée' } satisfies Record<TransmissionOp, string>,
+    saysLabel: (head: string, text: string, action: string) => `${head} : ${text}, ${action}`,
+    openChat: 'ouvrir le chat'
   },
   filing: {
     moveTo: 'Ranger dans…', newProject: 'Nouveau projet…', from: (folder: string) => `À partir de ${folder}`,

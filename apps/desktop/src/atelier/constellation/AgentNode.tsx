@@ -58,10 +58,10 @@ const sameHelper = (a: Helper, b: Helper | undefined): boolean => a.id === b?.id
 const sameLook = (a: AgentNodeProps, b: AgentNodeProps): boolean => (Object.keys(b) as (keyof AgentNodeProps)[]).every(k =>
   k === 'helpers' ? a.helpers.length === b.helpers.length && a.helpers.every((h, i) => sameHelper(h, b.helpers[i])) : a[k] === b[k]);
 
-/** An agent: its provider's logo in a circle (or the pack's mascot), its name, its task, what it does, and its helpers beside it. */
 /** French puts a space before these marks: a line must not start with one. */
 const together = (text: string): string => text.replace(/ (?=[:;?!»])/g, '\u00a0');
 
+/** An agent: its provider's logo in a circle (or the pack's mascot), its name, its task, what it does, and its helpers beside it. */
 export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element {
   const { t } = useI18n();
   const { id, state, badge, topic, api } = p;

@@ -1006,7 +1006,11 @@ export const en: Messages = {
     task: 'Task', openTask: title => `Open task: ${title}`,
     hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
     empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.` },
-    isolate: 'Isolate this project'
+    isolate: 'Isolate this project',
+    says: (from, to) => `${from} to ${to}`,
+    saysTask: { give: 'task', pass: 'task passed on', done: 'task done', refuse: 'task refused', cancel: 'task cancelled' },
+    saysLabel: (head, text, action) => `${head}: ${text}, ${action}`,
+    openChat: 'open the chat'
   },
   filing: {
     moveTo: 'Move to…', newProject: 'New project…', from: (folder) => `From ${folder}`,

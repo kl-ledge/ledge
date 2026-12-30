@@ -20,14 +20,21 @@ export function lineSeats({ a, b }: Pick<BoardLink, 'a' | 'b'>, ends: ReadonlyMa
 const ICON_HALF = 18, LETTER_HALF = 3.9;
 
 const round = ({ x, y }: Spot): string => `${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`;
-const pathOf = ({ from, mid, to }: Curve): string => `M${round(from)}Q${round(mid)} ${round(to)}`;
+export const pathOf = ({ from, mid, to }: Curve): string => `M${round(from)}Q${round(mid)} ${round(to)}`;
+
+/** A line's curve, round the agents of its zone standing on the way; null when an end is not drawn. */
+export function lineCurve({ a, b }: Pick<BoardLink, 'a' | 'b'>, ends: ReadonlyMap<string, LinkEnd>): Curve | null {
+  const from = ends.get(a), to = ends.get(b);
+  if (!from || !to) return null;
+  return curveOf(from, to, from.zone === to.zone ? [...ends.values()].filter(e => e !== from && e !== to && e.zone === from.zone) : []);
+}
 
 /**
  * The lines under the agents, and the day's counts over them. Only a fresh line and an open task are told; the others stay
  * pale, their count unseen but there for the Tab key, after every agent. With an agent pointed at, its own lines alone are lit,
  * each with its count. This comes after the zones in the page; z-index paints the lines under them (constellation.css).
  */
-export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, reached, scale, far, onPair, api }: {
+export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, reached, flying, scale, far, onPair, api }: {
   lines: readonly BoardLink[]; ends: ReadonlyMap<string, LinkEnd>;
   /** The agent hovered, focused or chosen. */
   pointed: string | null;
@@ -35,6 +42,8 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
   pair: string | null;
   /** The line whose count the keyboard is on (`lineSeats`). */
   reached: string | null;
+  /** The keys of the lines a message travels on: lit, without their count. */
+  flying: ReadonlySet<string>;
   /** How much the counts are enlarged. */
   scale: number;
   /** From afar, a task's count is its icon alone. */
@@ -45,13 +54,12 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
   const { t } = useI18n();
   const taken = [...ends.values()].flatMap(e => e.taken);
   const drawn = lines.flatMap(line => {
-    const a = ends.get(line.a), b = ends.get(line.b);
-    if (!a || !b) return [];
-    const others = a.zone === b.zone ? [...ends.values()].filter(e => e !== a && e !== b && e.zone === a.zone) : [];
+    const a = ends.get(line.a), b = ends.get(line.b), curve = lineCurve(line, ends);
+    if (!a || !b || !curve) return [];
     const key = lineSeats(line, ends)!;
     const lit = key === reached || line.key === pair || (pointed !== null && (line.a === pointed || line.b === pointed));
     const own = pointed === null && (line.hot || line.task !== null);
-    return [{ key, line, a, b, curve: curveOf(a, b, others), lit, own, told: lit || own }];
+    return [{ key, line, a, b, curve, lit, own, told: lit || own }];
   });
   const textOf = (line: BoardLink) => (line.count > 0 ? String(line.count) : t.board.task);
   // Each count takes its place before the next one looks for its own; one that is only reached moves none of the others.
@@ -72,7 +80,7 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
     <svg className="board-lines" width="1" height="1" aria-hidden="true">
       {drawn.map(({ key, line, curve, lit }) => (
         <path key={key} d={pathOf(curve)} vectorEffect="non-scaling-stroke"
-          className={cls(line.task && 'task', line.hot && 'hot', lit && 'lit', pointed !== null && !lit && 'hushed')} />
+          className={cls(line.task && 'task', line.hot && 'hot', (lit || flying.has(line.key)) && 'lit', pointed !== null && !lit && !flying.has(line.key) && 'hushed')} />
       ))}
     </svg>
     {counts.map(({ key, line, a, b, spot, told }) => (

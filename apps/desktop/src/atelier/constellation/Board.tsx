@@ -19,11 +19,14 @@ import type { AtelierProps } from '../Atelier';
 import { folderOf } from '../filing';
 import { sceneOf } from '../layout';
 import { LedgeDesk } from '../LedgeDesk';
+import { useMessageClock } from '../MessageLayer';
+import { recipientsOf } from '../peer';
 import { AgentNode, MOON_RADIUS, moonsOf, radiusOf, type AgentApi } from './AgentNode';
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink, Taken } from './links';
 import { badgeOf, drawnOf, type BoardAgent } from './model';
 import type { Spot } from './place';
+import { NO_LINES, SpeechLayer } from './SpeechLayer';
 import type { PopupTarget, RenderChat } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
 import { useBoardModel, type PlacedZone } from './useBoardModel';
@@ -36,6 +39,8 @@ export interface BoardProps extends AtelierProps {
   renderChat: RenderChat;
   /** The archived sessions: a relay is followed through them. */
   archived?: readonly Session[];
+  /** Settles once the line of that key is drawn to its end: a pair's first message waits for it. At once by default. */
+  ready?(key: string): Promise<void>;
 }
 
 /** Where the zones moved by hand stand, on this machine. */
@@ -93,7 +98,7 @@ function follow(target: PopupTarget, drawn: ReadonlyMap<string, string>): PopupT
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, ready }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -112,6 +117,9 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const [reached, setReached] = useState<string | null>(null);
   /** The agent the keys act on: the last one reached or clicked. */
   const [chosenId, setChosen] = useState<string | null>(null);
+  /** The keys of the lines a message travels on. */
+  const [flying, setFlying] = useState<ReadonlySet<string>>(NO_LINES);
+  const clock = useMessageClock(sessions);
 
   const walk = useMemo(() => zones.flatMap(z => z.agents.map(({ agent, slot }) => ({ agent, zone: z, at: { x: z.box.x + slot.x, y: z.box.y + slot.y } }))), [zones]);
   const byId = useMemo(() => new Map(walk.map(w => [w.agent.session.id, w])), [walk]);
@@ -174,8 +182,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   /** What holds the focus on the board, an agent or a count, and the agents it is about. */
   const holder = useRef<{ el: Element; agents: readonly string[] } | null>(null);
   const restoring = useRef(false);
-  // After every draw: what held the focus may be gone, and the browser tells nobody.
-  useLayoutEffect(() => {
+  /** What held the focus may be gone, and the browser tells nobody. */
+  const settleFocus = () => {
     const held = holder.current;
     if (!held) return;
     const agents = held.agents.map(id => drawn.get(id) ?? id);
@@ -194,8 +202,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     restoring.current = true;
     (el ?? stage)?.focus({ preventScroll: true });
     restoring.current = false;
-  });
+  };
+  // After every draw.
+  useLayoutEffect(settleFocus);
 
+  /** The focus is on what is about these agents: the keys must not act on another one. */
+  const chooseAmong = (ids: readonly string[]) => setChosen(now => (now !== null && ids.includes(drawn.get(now) ?? now) ? now : null));
   const blur = () => { holder.current = null; setFocused(null); setReached(null); };
   const point = (id: string | null) => {
     clearTimeout(leaving.current);
@@ -229,7 +241,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     hover: point,
     focus(id: string, e: { target: Element }) {
       holder.current = { el: e.target, agents: [id] };
-      if (restoring.current) return;
+      if (restoring.current) { setChosen(id); return; }
       // A click focuses too: only the keyboard's focus lights the agent's lines and moves the view.
       if (!e.target.matches(':focus-visible')) return;
       setChosen(id);
@@ -242,6 +254,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       hover(on: boolean) { if (on) clearTimeout(leaving.current); else point(null); },
       focus(line: BoardLink, spot: Spot, e: FocusEvent<HTMLElement>) {
         holder.current = { el: e.target, agents: [line.a, line.b] };
+        chooseAmong([line.a, line.b]);
         if (!e.target.matches(':focus-visible')) return;
         setReached(lineSeats(line, ends) ?? null);
         cam.reveal(spot);
@@ -256,6 +269,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: () => latest.current.blur()
   }).current;
   const countApi = useRef<CountApi>({ hover: on => latest.current.count.hover(on), focus: (line, spot, e) => latest.current.count.focus(line, spot, e), blur: () => latest.current.count.blur() }).current;
+  const recipients = useMemo(() => {
+    const known = { sessions, projects, projectIdOf };
+    return (s: Session) => recipientsOf(s, known);
+  }, [sessions, projects, projectIdOf]);
   const onPair = useCallback(({ a, b }: BoardLink) => setTarget(now => (now?.kind === 'pair' && now.a === a && now.b === b ? null : { kind: 'pair', a, b })), []);
 
   useScreenKeys(e => {
@@ -330,8 +347,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             })}
           </Zone>
         ))}
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} scale={scale} far={far} onPair={onPair} api={countApi} />
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={onPair} api={countApi} />
       </div>
+      <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} clock={clock} tasks={tasks} still={nav.paused || reduced} ready={ready}
+        seat={seat} onOpen={setTarget} onFlying={setFlying} onFocus={(el, agents) => { holder.current = { el, agents }; chooseAmong(agents); }} onBlur={blur} settleFocus={settleFocus} />
       <LedgeDesk count={activeCount(sessions)} requests={requests} paused={nav.paused} onRequests={() => onRequests?.()} />
       {scene.empty && zones.length === 0 && <EmptyProject project={scene.empty} dispatch={dispatch} />}
       {/* Under a whole board the fit leaves it a place; at the smallest zoom the board may pass its window. */}

@@ -414,6 +414,22 @@ describe('the Tab key and the counts', () => {
     expect(el).not.toHaveClass('unseen');
   });
 
+  it('the keys act on no agent the focused count is not about, then on the one that gets the focus back', () => {
+    const { rerender } = render(board(TEAM, { links: [link('ada', 'ben')] }));
+    key('k'); expect(agent('Cleo')).toHaveFocus();
+    act(() => chip(AB).focus());
+    for (const k of ['e', 'Delete', 'F2', 't', 'Enter']) key(k);
+    expect(actions.request).not.toHaveBeenCalled(); expect(menu.rename).not.toHaveBeenCalled(); expect(menu.terminal).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-agent][aria-expanded=true]')).toBeNull();
+    // One it is about stays chosen.
+    key('k'); key('k'); expect(agent('Ben')).toHaveFocus();
+    act(() => chip(AB).focus());
+    key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['ben']);
+    rerender(board(TEAM, { links: [] }));
+    expect(agent('Ada')).toHaveFocus();
+    key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['ada']);
+  });
+
   it('a focused count that goes gives the focus to an agent left, else to the board', () => {
     const { rerender } = render(board(TEAM, { links: [link('ada', 'ben')] }));
     act(() => chip(AB).focus());
