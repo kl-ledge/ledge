@@ -1,0 +1,103 @@
+import { mergeLinks, taskClosed, type Session, type SessionLink, type Task } from '@ledge/protocol';
+import { peerIdOf } from '../MessageLayer';
+import type { Spot } from './place';
+
+/** The lines between the constellation's agents: which exist, how fresh, their curve and where their count sits. Pure. */
+
+/** A line stays hot this long after the pair's last message. */
+export const HOT_MS = 600_000;
+
+/** `a` and `b`: ids of the sessions drawn, `a < b`. `count`: today's messages, 0 and `at` 0 for a task nobody wrote about. */
+export interface BoardLink { key: string; a: string; b: string; count: number; at: number; hot: boolean; task: Task | null }
+
+/** `drawn`: any session id of a relay chain → the session drawn for it (`drawnOf`). */
+export function boardLinks({ links, sessions, tasks, drawn, now }: {
+  links: readonly SessionLink[] | null; sessions: readonly Session[]; tasks: readonly Task[]; drawn: ReadonlyMap<string, string>; now: number;
+}): BoardLink[] {
+  const lines = new Map<string, BoardLink>();
+  const lineOf = (x: string, y: string): BoardLink => {
+    const [a, b] = x < y ? [x, y] : [y, x];
+    const key = `${a}\n${b}`;
+    let line = lines.get(key);
+    if (!line) lines.set(key, line = { key, a, b, count: 0, at: 0, hot: false, task: null });
+    return line;
+  };
+  /** The two circles a line joins; none when an end is not on the board, or both are one circle. */
+  const between = (x: string, y: string): BoardLink | null => {
+    const a = drawn.get(x), b = drawn.get(y);
+    return a === undefined || b === undefined || a === b ? null : lineOf(a, b);
+  };
+
+  for (const { a, b, n, at } of mergeLinks((links ?? []).filter(l => drawn.has(l.a) && drawn.has(l.b)), drawn)) {
+    Object.assign(lineOf(a, b), { count: n, at: Date.parse(at) });
+  }
+
+  // A daemon that sends no links, maybe beside one that does, still tells each session's last message.
+  const published = new Set(lines.keys());
+  const today = new Date(now).toDateString();
+  for (const s of sessions) {
+    const peer = peerIdOf(s);
+    const sent = new Date(s.lastMessage?.at ?? 0);
+    const line = peer === undefined || sent.toDateString() !== today ? null : between(s.id, peer);
+    if (line && !published.has(line.key)) Object.assign(line, { count: 1, at: Math.max(line.at, sent.getTime()) });
+  }
+
+  for (const task of tasks) {
+    const line = taskClosed(task) ? null : between(task.giver, task.owner);
+    if (line && (!line.task || task.updatedAt > line.task.updatedAt)) line.task = task;
+  }
+
+  return [...lines.values()]
+    .map(l => ({ ...l, hot: l.count > 0 && now - l.at < HOT_MS }))
+    .sort((x, y) => (x.key < y.key ? -1 : 1));
+}
+
+/** A quadratic curve; `mid` is its control point. */
+export interface Curve { from: Spot; mid: Spot; to: Spot }
+
+/** What a line leaves free around a circle. */
+const RING_GAP = 6;
+/** An agent nearer than this to the straight line is gone round, unless it stands this close to one of the ends. */
+const CLEARANCE = 95, END_SHARE = 0.12;
+/** How far the control point is pushed: the nearer the agent, the further. */
+const DETOUR_REACH = 150, DETOUR_GAIN = 1.7;
+
+/** From ring to ring, bent round the first of `others` standing on the way; pass none between two zones. */
+export function curveOf(a: Spot & { r: number }, b: Spot & { r: number }, others: readonly Spot[]): Curve {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const ux = dx / d, uy = dy / d;
+  const from = { x: a.x + ux * (a.r + RING_GAP), y: a.y + uy * (a.r + RING_GAP) };
+  const to = { x: b.x - ux * (b.r + RING_GAP), y: b.y - uy * (b.r + RING_GAP) };
+  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  for (const other of others) {
+    const along = ((other.x - a.x) * ux + (other.y - a.y) * uy) / d;
+    // Signed: the line bends away from the side the agent stands on.
+    const aside = (other.y - a.y) * ux - (other.x - a.x) * uy;
+    if (along < END_SHARE || along > 1 - END_SHARE || Math.abs(aside) >= CLEARANCE) continue;
+    const push = (aside >= 0 ? -1 : 1) * (DETOUR_REACH - Math.abs(aside)) * DETOUR_GAIN;
+    return { from, mid: { x: mid.x - uy * push, y: mid.y + ux * push }, to };
+  }
+  return { from, mid, to };
+}
+
+/** The point at `t` (0 to 1) of the curve. */
+export function pointOn({ from, mid, to }: Curve, t: number): Spot {
+  const u = 1 - t;
+  return { x: u * u * from.x + 2 * t * u * mid.x + t * t * to.x, y: u * u * from.y + 2 * t * u * mid.y + t * t * to.y };
+}
+
+/** Half the room a count takes, in board units. */
+export const CHIP_HALF = { w: 32, h: 15 };
+/** Where a count may sit along its line, the best first. */
+const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
+/** Against one more label covered (1), the distance from the middle only breaks ties. */
+const OFF_CENTRE_COST = 0.5;
+
+/** The place of the line's count that covers the fewest of `taken` (labels, and counts already placed), nearest the middle. */
+export function chipSpot(c: Curve, taken: readonly { x0: number; y0: number; x1: number; y1: number }[]): Spot {
+  const cost = (t: number, { x, y }: Spot) => taken.filter(box =>
+    x + CHIP_HALF.w > box.x0 && x - CHIP_HALF.w < box.x1 && y + CHIP_HALF.h > box.y0 && y - CHIP_HALF.h < box.y1
+  ).length + Math.abs(t - 0.5) * OFF_CENTRE_COST;
+  return CHIP_PLACES.map(t => { const spot = pointOn(c, t); return { spot, cost: cost(t, spot) }; })
+    .reduce((best, next) => (next.cost < best.cost ? next : best)).spot;
+}

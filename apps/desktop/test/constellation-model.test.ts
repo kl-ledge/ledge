@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Helper, Projects, Session, Task } from '@ledge/protocol';
 import { sceneOf } from '../src/atelier/layout';
-import { badgeOf, boardOf, seatsOf, type BoardZone } from '../src/atelier/constellation/model';
+import { boardLinks } from '../src/atelier/constellation/links';
+import { badgeOf, boardOf, drawnOf, seatsOf, type BoardZone } from '../src/atelier/constellation/model';
 import { planZone } from '../src/atelier/constellation/place';
 
 const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: id, color: 'blue' as const, description: '', repos: [] })), rules: [] };
@@ -182,6 +183,17 @@ describe('seats', () => {
     expect(seatsOf(board([old, relief]))).toEqual(new Map([['a', 'a']]));
     // Both ended: the last one is drawn.
     expect(seatsOf(board([{ ...old, state: 'exited', exitedAt: at(7) }, relief]))).toEqual(new Map([['b', 'a']]));
+  });
+
+  it('a live predecessor drawn instead of its dead relief keeps its lines', () => {
+    const old = session('a', { startedAt: at(0), handover: { state: 'launching', at: at(5) } });
+    const relief = session('b', { startedAt: at(5), relieves: { id: 'a', name: 'a', at: at(5) }, state: 'exited', exitedAt: at(6) });
+    const zones = board([old, relief, session('p')]);
+    const drawn = drawnOf(zones);
+    expect(drawn).toEqual(new Map([['a', 'a'], ['b', 'a'], ['p', 'p']]));
+    // The daemon files the day's links under the relief.
+    const links = boardLinks({ links: [{ a: 'b', b: 'p', n: 2, at: at(6) }], sessions: [old, relief], tasks: [], drawn, now: Date.parse(at(7)) });
+    expect(links.map(l => [l.a, l.b, l.count])).toEqual([['a', 'p', 2]]);
   });
 
   it('a filtered view loses no hidden seat', () => {

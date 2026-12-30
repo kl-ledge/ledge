@@ -10,6 +10,8 @@ export interface BoardAgent {
   session: Session;
   /** First session of the relay chain: keeps the place. */
   seat: string;
+  /** The ids of its relay chain, its own among them. */
+  chain: readonly string[];
   /** Its zone's key. */
   zone: string;
   state: BoardState;
@@ -54,6 +56,10 @@ export function seatsOf(zones: readonly BoardZone[], previous?: ReadonlyMap<stri
   const held = new Set(now.values());
   return new Map([...[...(previous ?? [])].filter(([, seat]) => !held.has(seat)), ...now]);
 }
+
+/** Any session id of a relay chain on the board → the session drawn for it; an id that is not a key has no circle. */
+export const drawnOf = (zones: readonly BoardZone[]): Map<string, string> =>
+  new Map(zones.flatMap(z => z.agents.flatMap(a => a.chain.map(id => [id, a.session.id] as const))));
 
 /** The sessions that follow one another in a seat, oldest first and the last heir at the end; `shown`: the one the board draws. */
 interface Chain { members: Session[]; shown: Session }
@@ -131,12 +137,14 @@ export function boardOf(scene: AtelierScene, o: {
     else rooms.push(room!);
   }
 
-  const seats = seatChains(chainsOf(rooms.flatMap(r => r.sessions), o.sessions, o.projectIdOf), o.sessions, o.seats ?? new Map());
+  const chains = chainsOf(rooms.flatMap(r => r.sessions), o.sessions, o.projectIdOf);
+  const seats = seatChains(chains, o.sessions, o.seats ?? new Map());
+  const chainIds = new Map(chains.map(c => [c.shown.id, c.members.map(s => s.id)]));
 
   const agentOf = (session: Session, seat: string, zone: string): BoardAgent => {
     const doing = doingOf(session);
     return {
-      session, seat, zone, state: stateOf(session),
+      session, seat, chain: chainIds.get(session.id)!, zone, state: stateOf(session),
       topic: (heldTask(session.id, o.tasks)?.title ?? taskOf(session)) || null,
       doing: doing ? doing.label || doing.tool : null,
       helpers: o.helpers ? liveHelpers(session) : []
