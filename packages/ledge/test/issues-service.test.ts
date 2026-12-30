@@ -420,6 +420,18 @@ describe('exactly once', () => {
     expect(t.w.news[0]!.text).toMatch(/^1 issue attend sur github\.com\/o\/r \(#11\) depuis plus de 30 minutes : OpenRig garde la ligne/);
   });
 
+  it('tries the refused issues in turn, so one refused for good does not hold back another', async () => {
+    const t = world();
+    t.issue(11); t.issue(12);
+    let first = true;
+    t.w.onGive = n => {
+      if (n === 11) return { ok: false, reason: 'non' };
+      if (first) { first = false; return { ok: false, reason: 'délai' }; }
+    };
+    await t.pass(6);
+    expect(t.kept().issues).toMatchObject({ 11: { status: 'giving' }, 12: { status: 'given' } });
+  });
+
   it('settles an issue closed while its giving was unsure by whether OpenRig has its row', async () => {
     const t = world();
     const a = t.issue(11), b = t.issue(12);
@@ -890,7 +902,9 @@ describe('a seat that cannot work', () => {
     await t.pass();
     await t.after(34);
     t.w.onGive = () => ({ ok: false, reason: 'ligne d’un autre siège' });
-    await t.after(4);
+    await t.after(28);
+    expect(t.w.news).toHaveLength(1);
+    await t.after(6);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('délai dépassé'), expect.stringContaining('ligne d’un autre siège')]);
   });
 
@@ -909,6 +923,37 @@ describe('a seat that cannot work', () => {
     expect(t.w.news).toEqual([]);
     await t.after(6);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('REFUS')]);
+  });
+
+  it.each(['seat', 'sign-in'])('goes on counting a refusal through an unreadable %s', async what => {
+    const t = world();
+    t.issue(11);
+    t.w.runtime = 'claude-code';
+    t.w.onGive = () => ({ ok: false, reason: 'REFUS' });
+    for (let i = 0; i < 120; i++) {
+      const unreadable = i % 10 === 9;
+      t.w.seat = unreadable && what === 'seat' ? 'unreadable' : 'running';
+      t.w.auth = unreadable && what === 'sign-in' ? undefined : { loggedIn: true };
+      await t.pass();
+      if (i === 17) expect(t.w.news).toHaveLength(1);
+      t.w.now += PASS_MS;
+    }
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining('REFUS')]);
+  });
+
+  it('tells once, after an hour, of an issue refused for reasons that keep changing', async () => {
+    const t = world();
+    t.issue(11); t.issue(12);
+    let k = 0;
+    t.w.onGive = () => ({ ok: false, reason: `raison ${++k}` });
+    await t.pass();
+    await t.after(56);
+    expect(t.w.news).toEqual([]);
+    await t.after(180);
+    expect(t.w.news.map(n => n.text)).toEqual([expect.stringMatching(/^2 issues attendent .*\(#11, #12\) depuis plus de 30 minutes : la raison change à chaque essai, la dernière est : raison \d+/)]);
+    t.w.onGive = undefined;
+    await t.after(4);
+    expect(t.w.news.slice(1).map(n => n.text)).toEqual([`Les issues #11, #12 de ${O} n’attendent plus.`]);
   });
 
   it('replaces the cause told when the seat stops for another one, and tells one end', async () => {

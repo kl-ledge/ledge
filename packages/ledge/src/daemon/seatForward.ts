@@ -30,7 +30,9 @@ export const rowId = (by: string, rid: string): string => `qitem-ledge-task-${cr
 
 /** `rig queue create` prints this note on stderr before any answer, success or not: it is never the reason. */
 const REQUEST_NOTE = /^Queue create request ID:/;
-const firstLine = (t: string): string => t.split(/\r?\n/).map(l => l.trim()).find(l => l && !REQUEST_NOTE.test(l)) ?? '';
+/** Nor is what it says of its own tries (« Daemon request retry: attempt 2/3, waiting 137ms »), which differs each time. */
+const PROGRESS = /^\[openrig\] /;
+const firstLine = (t: string): string => t.split(/\r?\n/).map(l => l.trim()).find(l => l && !REQUEST_NOTE.test(l) && !PROGRESS.test(l)) ?? '';
 /** OpenRig's own refusal, when `--json` printed it on stdout (`{"error": "qitem_id_reuse", "message": "…"}`). */
 function jsonError(stdout: string): string | undefined {
   try {

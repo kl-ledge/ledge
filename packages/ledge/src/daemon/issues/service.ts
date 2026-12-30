@@ -5,7 +5,7 @@ import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
 import { closedRow, createFeatures, numbersOf } from './features.js';
 import { gateOf, HELD_MS } from './gate.js';
-import { heldOver, heldProblems, pauseGivings, refusedBy, settled, unreadIssue, type Waits } from './held.js';
+import { heldOver, heldProblems, pauseGivings, refusedBy, restartWaits, settled, tryOrder, unreadIssue, type Waits } from './held.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
 import { loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from './health.js';
 import { rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
@@ -84,7 +84,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       for (const run of runs.values()) {
         delete run.failure;
         delete run.heldSince;
-        for (const w of run.waits.values()) if (w.since !== undefined) w.since = t;
+        restartWaits(run.waits, t);
       }
     }
     lastPass = t;
@@ -122,8 +122,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
    *  stopped before that: at the first refusal, or because nothing could be sent. */
   async function giveReady(kept: KeptWatch, run: Run, fresh: Fresh, ready: number[]): Promise<boolean> {
     const { seat, perPass } = kept.watch;
-    const order = [...ready.filter(n => !run.waits.has(n)), ...ready.filter(n => run.waits.has(n))];
-    for (const n of order.slice(0, perPass)) {
+    for (const n of tryOrder(run.waits, ready).slice(0, perPass)) {
       // The seat was checked for this pass: another one, set meanwhile, waits for the next.
       const given = await work.give(kept, n, fresh.issues.get(n), kept.issues[n]?.answer === 'do', () => isOn(kept) && kept.watch.seat === seat);
       if (given && !given.ok) refusedBy(run.waits, kept, n, { reason: given.reason, giving: true }, now());
@@ -184,12 +183,13 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     const onClaude = runtimeOf(nodes, seat) === 'claude-code', signIn = onClaude ? await login() : null;
     // An unreadable answer says nothing new: what was last known holds.
     const out = onClaude && signedOut(signIn ? signIn.map(p => p.key) : Object.keys(openOf(state.told ?? {})), now());
-    const able = seatOf(nodes, seat).state === 'running' && !out;
-    if (seatOf(nodes, seat).state === 'running' && kept.wake) {
+    const seen = seatOf(nodes, seat).state, able = seen === 'running' && !out;
+    if (seen === 'running' && kept.wake) {
       delete kept.wake;
       outbox.save();
     }
-    if (!able) pauseGivings(run.waits);
+    // Only what was read says that the seat cannot work.
+    if ((seen !== 'running' && seen !== 'unreadable') || (signIn && out)) pauseGivings(run.waits);
     let problem: Problem | undefined;
     if (kept.baseline !== undefined) await features.readAnswers(kept, nodes);
     if (fresh && isOn(kept)) {

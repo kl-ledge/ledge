@@ -16,8 +16,9 @@ const ToldSchema = z.record(z.string(), z.object({
 }));
 /** `asking`: the owner's decision is not known to be put yet. `untold`: the news of a skipped issue is not known to be taken. */
 const KeptEntrySchema = IssueEntrySchema.extend({ asking: z.literal(true).optional(), untold: z.literal(true).optional() });
-/** `floor`: every issue at or below it is settled, known from a complete read or left to the owner. It rises, and
- *  goes down only under an issue opened again. `wake` is the request to start a stopped rig, `asked` once OpenRig took it. A `removed` watch keeps its record, so adding it again gives nothing twice. */
+/** `floor`: every issue at or below it is settled, known from a complete read or left to the owner. It rises, and goes down
+ *  only under an issue opened again. `wake` is the request to start a stopped rig, `asked` once OpenRig took it. A `removed`
+ *  watch keeps its record, so adding it again gives nothing twice. */
 const KeptWatchSchema = z.object({
   watch: IssueWatchSchema, baseline: z.number().int().nonnegative().optional(), floor: z.number().int().nonnegative().optional(),
   issues: z.record(z.string(), KeptEntrySchema), told: ToldSchema,
