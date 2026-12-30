@@ -21,3 +21,15 @@ Berth, Hold and Ledge each had their own release workflow. Ledge's stamped the v
 - A release needs a merged pull request before its tag.
 - The URL check reports a broken manifest; it does not prevent it.
 - The three projects can share one release checklist (CONTRIBUTING.md › Releasing).
+
+## Amendment (2026-12-30): a release is proved by its pull request
+
+Approved by the owner on 2026-12-30 (design `docs/superpowers/specs/2026-12-30-ci-release-light-design.md`), on Hold's model.
+
+- **The release pull request builds and proves everything.** It comes from a branch `release/vX.Y.Z`. `release-build.yml` builds both Windows installers there, unsigned and without the key; CI, Windows panes and the whole E2E run beside it. Each workflow that passes keeps an artifact `tested-tree-<tree>`.
+- **The tag builds no installer and runs no test suite.** `release.yml` asks `scripts/release-gate.mjs` for the four pull request runs that tested the tag's own tree, and refuses the tag without them; a run on `main` never stands in. It signs the release build's two installers for the version (`--app-version`: installed Desktops require a signed version), checks each signature with `scripts/verify-signature.mjs` before npm publishes, and publishes. The npm packages and the phone app are still built on the tag, so npm's provenance names the run that built them.
+- **A release pull request is merged by `pnpm release-merge <n>`**, only when GitHub's trial merge starts from `main` as it is now and the gate passes on it, and always with a merge commit: the proof is read through the merge commit's second parent, which a squash or a rebase drops.
+- **The signing key** is in the job `sign` alone, on Ubuntu, with a token that reads the repository and its runs and writes nothing.
+- **`workflow_dispatch` of `release.yml` is a rehearsal**: it needs the same proofs, so it runs on `main` just after a release merge; it signs with the real key and publishes nothing. To build a branch, `release-build.yml` runs by hand.
+
+Consequences: a release is published a few minutes after its tag instead of about twenty; a Windows build failure shows on the pull request, before any tag; a tag on a commit that is not a proved release merge publishes nothing. The installers wait 14 days in the pull request's run.
