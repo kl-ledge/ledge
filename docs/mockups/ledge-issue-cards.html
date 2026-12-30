@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledge · Issues dans Missions</title>
+<style>
+/* Atelier « Établi » tokens. Dark: base #221f1b, coral #f27a63. Light: base #fbf7f1, coral #d6543d. */
+:root {
+  --at-base: #221f1b; --at-coral: #f27a63; --at-coral-ink: #2a1712;
+  --at-pane: oklch(from var(--at-base) l min(c, .04) h);
+  --at-side: oklch(from var(--at-pane) calc(l - .018) c h);
+  --at-well: oklch(from var(--at-pane) calc(l - .04) c h);
+  --at-bench: oklch(from var(--at-pane) calc(l - .068) calc(c * .9) h);
+  --at-card: oklch(from var(--at-pane) calc(l + .04) c h);
+  --at-raise: oklch(from var(--at-pane) calc(l + .075) c h);
+  --at-ink: oklch(from var(--at-pane) .95 calc(c * .9 + .004) h);
+  --at-ink2: oklch(from var(--at-pane) .69 calc(c + .004) h);
+  --at-line: oklch(from var(--at-ink) l c h / .09);
+  --at-line2: oklch(from var(--at-ink) l c h / .17);
+  --success: #34d399; --warning: #fbbf24; --info: #60a5fa; --destructive: #f87171; --danger-text: #f87171;
+  --muted-foreground: var(--at-ink2);
+  --page: #0d0c0b; --note: #2a2620;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --at-base: #fbf7f1; --at-coral: #d6543d; --at-coral-ink: #fff;
+  --at-pane: #fbf7f1; --at-side: #f3eee6; --at-well: #ece6dc; --at-bench: #e6dfd4; --at-card: #ffffff; --at-raise: #ebe4da;
+  --at-ink: #2b251f; --at-ink2: #6e6458; --at-line: #2b251f17; --at-line2: #2b251f2e;
+  --success: #0a7a55; --warning: #9a5b00; --info: #2563c9; --destructive: #c2352b; --danger-text: #c2352b;
+  --page: #e9e3d9; --note: #fff6df;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--at-ink); font: 13px/19px 'Geist', system-ui, sans-serif; padding: 28px 32px 80px; }
+button { font: inherit; color: inherit; }
+.mono { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11.5px; }
+header.pg { max-width: 1340px; margin: 0 auto 8px; display: flex; align-items: flex-start; gap: 16px; }
+header.pg h1 { font-size: 21px; line-height: 27px; margin: 0 0 6px; }
+header.pg p { margin: 0; color: var(--at-ink2); max-width: 900px; }
+.tg { margin-left: auto; display: flex; gap: 6px; flex: none; }
+.tg a { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--at-line2); color: var(--at-ink2); text-decoration: none; font-size: 12px; }
+.tg a.on { background: var(--at-raise); color: var(--at-ink); }
+
+article.card { max-width: 1340px; margin: 26px auto 0; background: var(--at-bench); border: 1px solid var(--at-line); border-radius: 16px; padding: 20px 22px 22px; }
+article.card > h2 { margin: 0 0 4px; font-size: 16px; line-height: 22px; display: flex; align-items: baseline; gap: 10px; }
+article.card > h2 .n { font: 600 11px 'Geist Mono', monospace; color: var(--at-ink2); }
+article.card > h2 .rec { font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--at-coral); border: 1px solid color-mix(in srgb, var(--at-coral) 50%, transparent); border-radius: 999px; padding: 1px 7px; }
+article.card > p.cap { margin: 0 0 14px; color: var(--at-ink2); max-width: 1000px; }
+article.card > p.cap b { color: var(--at-ink); font-weight: 550; }
+.why { align-self: start; margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--note); border: 1px solid var(--at-line); max-width: 1000px; line-height: 1.55; }
+.why b { font-weight: 600; }
+.why ul { margin: 4px 0 0; padding-left: 18px; }
+.prob { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.prob div { padding: 10px 12px; border-radius: 10px; background: var(--at-pane); border: 1px solid var(--at-line); line-height: 1.5; }
+.prob b { display: block; margin-bottom: 3px; font-weight: 600; }
+.prob .k { font: 600 10.5px 'Geist Mono', monospace; color: var(--warning); }
+
+/* The window frame around a board and its drawer. */
+.shot { position: relative; display: grid; grid-template-columns: 1fr 470px; gap: 10px; padding: 12px; background: var(--at-pane); border: 1px solid var(--at-line); border-radius: 12px; }
+.shot.solo { grid-template-columns: 1fr; }
+.shot.two { grid-template-columns: 1fr 1fr; background: none; border: 0; padding: 0; gap: 16px; }
+.opt-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 600; }
+.opt-h .tag { font: 600 10.5px 'Geist Mono', monospace; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--at-line2); color: var(--at-ink2); }
+.opt-h .tag.rec { color: var(--at-coral); border-color: color-mix(in srgb, var(--at-coral) 50%, transparent); }
+.opt-p { margin: 0 0 10px; color: var(--at-ink2); line-height: 1.5; }
+.col-box { display: flex; flex-direction: column; min-width: 0; }
+.col-box > .frame { flex: 1; padding: 12px; background: var(--at-pane); border: 1px solid var(--at-line); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+/* ===== openrig-board.css (kl/main), copied with the tokens above ===== */
+.orb {
+  --b-pane: var(--at-pane); --b-side: var(--at-side); --b-well: var(--at-well);
+  --b-card: var(--at-card); --b-raise: var(--at-raise); --b-ink: var(--at-ink); --b-ink2: var(--at-ink2);
+  --b-line: var(--at-line); --b-line2: var(--at-line2); --b-coral: var(--at-coral); --b-coral-ink: var(--at-coral-ink);
+  position: relative; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--b-ink); min-width: 0;
+}
+.orb-mut { color: var(--b-ink2); }
+.orb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; white-space: nowrap; }
+.orb-coord { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 13px; background: var(--b-pane); border: 1px solid var(--b-line); font-size: 12px; }
+.orb-coord b { font-weight: 500; }
+.orb-fill { flex: 1; }
+.orb .orb-chip { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--b-line2); background: none; color: var(--b-ink2); font: 500 12px 'Geist', sans-serif; }
+.orb .orb-btn { height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--b-coral); background: var(--b-coral); color: var(--b-coral-ink); font: 500 12px 'Geist', sans-serif; }
+.orb-grid { display: grid; grid-template: auto 1fr / repeat(4, minmax(170px, 1fr)); column-gap: 8px; }
+.orb-grid.c3 { grid-template-columns: repeat(3, minmax(170px, 1fr)); }
+.orb-heads, .orb-cells { display: contents; }
+.orb-bh { --tone: var(--b-ink2); background: var(--b-side); padding: 11px 12px 9px; font-weight: 600; font-size: 12.5px; display: flex; gap: 8px; align-items: center;
+  border: 1px solid var(--b-line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.orb-bh::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+.orb-bh.c-mine { --tone: var(--b-coral); } .orb-bh.c-running { --tone: var(--success); }
+.orb-n { font: 500 11px 'Geist Mono', monospace; color: var(--b-ink2); margin-left: auto; }
+.orb-cell { padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; min-width: 0; background: var(--b-side); border: 1px solid var(--b-line); border-top: 0; border-radius: 0 0 12px 12px; }
+.orb .kc { position: relative; display: flex; flex-direction: column; gap: 5px; width: 100%; min-width: 0; padding: 10px 11px 11px 12px; text-align: left; color: var(--b-ink); overflow-wrap: anywhere;
+  background: var(--b-card); border: 1px solid var(--b-line); border-left: 4px solid var(--b-line2); border-radius: 10px; }
+.orb .kc.sel { box-shadow: 0 0 0 1.5px var(--b-ink2); }
+.orb .kc.blocked { border-left-color: var(--warning); }
+.orb .kc.held, .orb .kc.unclaimed { border-left-color: var(--b-ink2); }
+.orb .kc.stalled { border: 1px dashed var(--warning); border-left: 4px solid var(--warning); }
+.orb .kc.working { border-left-color: var(--success); }
+.orb .kc.col-mine { border-color: color-mix(in srgb, var(--b-coral) 55%, var(--b-line)); border-left-color: var(--b-coral); background: color-mix(in srgb, var(--b-coral) 7%, var(--b-card)); }
+.orb .kc.col-delivered { border-left-color: transparent; background: none; padding: 7px 10px; gap: 7px; }
+.kc-sl { display: flex; align-items: baseline; gap: 6px; font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; }
+.kc-state { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.kc-state > span:first-child { white-space: nowrap; }
+.kc-sl time { margin-left: auto; font-weight: 400; color: var(--b-ink2); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.kc.col-mine .kc-sl { color: var(--b-coral); } .kc:is(.blocked, .stalled) .kc-sl { color: var(--warning); } .kc.working .kc-sl { color: var(--success); }
+.kc:is(.held, .unclaimed, .col-delivered) .kc-sl { color: var(--b-ink2); }
+.kc-upd { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--info); color: var(--b-pane); font: 600 10px/16px 'Geist Mono', monospace; text-align: center; letter-spacing: 0; }
+.kc-t { font-size: 13.5px; font-weight: 600; line-height: 18px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kc.col-delivered .kc-t { font-weight: 500; }
+.kc-w { font-size: 12.5px; line-height: 17px; color: var(--b-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kc:is(.working, .blocked, .held, .stalled, .unclaimed, .col-delivered) .kc-w { color: var(--b-ink2); }
+.kc-w b { font-weight: 600; color: var(--b-ink); }
+.kc-who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--b-ink2); margin-top: 2px; min-width: 0; }
+.kc-who b, .orb-what b { color: var(--b-ink); font-weight: 500; }
+.kc-what { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-av { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-size: 10px; font-weight: 600; background: var(--b-raise); color: var(--b-ink); }
+.kc-act { flex: none; width: 7px; height: 7px; display: inline-block; }
+.act-w { border-radius: 50%; background: var(--success); }
+.act-i { border-radius: 50%; border: 1.5px solid var(--b-ink2); }
+.act-n { border-radius: 2px; background: var(--b-coral); }
+.orb-drawer { position: relative; background: var(--b-pane); border: 1px solid var(--b-line2); border-radius: 12px; box-shadow: -20px 0 50px rgb(0 0 0 / .25); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.orb .orb-x { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; border: 0; background: var(--b-raise); width: 26px; height: 26px; border-radius: 7px; }
+.orb-task-h { padding: 18px; border-bottom: 1px solid var(--b-line); }
+.orb-sum { margin: 12px 0 0; line-height: 19px; }
+.orb-crumb { color: var(--b-ink2); font-size: 11.5px; display: flex; gap: 4px; align-items: center; padding-right: 36px; }
+.orb-task-h h3 { margin: 6px 0 6px; font-size: 17px; line-height: 23px; font-weight: 600; padding-right: 30px; }
+.orb-live { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--b-ink2); min-width: 0; }
+.orb-live time { margin-left: auto; font: 10.5px 'Geist Mono', monospace; }
+.orb-dtabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--b-line); }
+.orb .orb-dtabs button { height: 39px; padding: 0 10px; border: 0; background: none; color: var(--b-ink2); font: 500 12px 'Geist', sans-serif; border-bottom: 2px solid transparent; display: inline-flex; align-items: center; gap: 6px; }
+.orb .orb-dtabs button.on { color: var(--b-ink); border-bottom-color: var(--b-coral); }
+.orb-page { padding: 14px 20px 18px; line-height: 1.55; overflow-wrap: anywhere; }
+.orb-page p { margin: 0; }
+.orb-page h4 { margin: 18px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--b-ink2); display: flex; align-items: center; gap: 8px; }
+.orb-page > h4:first-child { margin-top: 0; }
+.orb-doing { display: flex; align-items: baseline; gap: 10px; padding: 4px 0 7px; }
+.orb-doing b { font-weight: 550; }
+.orb-event { display: grid; grid-template-columns: 38px 1fr; gap: 9px; padding: 7px 0; line-height: 18px; }
+.orb-event > time { font: 11px/18px 'Geist Mono', monospace; color: var(--b-ink2); }
+.orb-event > span { min-width: 0; padding-left: 10px; border-left: 2px solid var(--b-line2); }
+.orb-need { margin: 12px 0 0; padding: 10px 12px; line-height: 1.55; border-left: 3px solid var(--b-coral); background: color-mix(in srgb, var(--b-coral) 7%, transparent); }
+.orb-need.stall { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 7%, transparent); }
+.orb-need > b { font-weight: 600; }
+.orb-note { display: block; margin-top: 5px; font-size: 12px; line-height: 17px; color: var(--b-ink2); }
+.orb-do { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.orb .orb-do button { padding: 6px 11px; border: 1px solid var(--b-line2); border-radius: 8px; background: none; font: 12.5px/18px 'Geist', sans-serif; }
+.orb .orb-do button.p { background: var(--b-coral); border-color: transparent; color: var(--b-coral-ink); font-weight: 600; }
+.orb-write { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-top: 1px solid var(--b-line); background: var(--b-side); margin-top: auto; }
+.orb-write span.in { flex: 1; padding: 6px 9px; border: 1px solid var(--b-line2); border-radius: 8px; background: var(--b-card); color: var(--b-ink2); }
+.orb-write button { padding: 6px 11px; border: 1px solid var(--b-line2); border-radius: 8px; background: none; font-size: 12.5px; }
+.orb-tasks-all { padding: 10px 0 0; margin-top: 12px; border-top: 1px solid var(--b-line); color: var(--b-ink); }
+.orb-tasks-all::before { content: ''; display: inline-block; margin-right: 6px; border: 4.5px solid transparent; border-left: 8px solid currentColor; border-right: 0; }
+
+/* ===== New in this mockup (proposed) ===== */
+/* A word of news on a card: the coordinator's name, then its words. */
+.kc-w.news::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--info); margin-right: 6px; vertical-align: 1px; }
+.kc-w.news.seen::before { background: none; border: 1.5px solid var(--b-ink2); width: 6px; height: 6px; }
+.kc-team { font: 500 11px 'Geist Mono', monospace; color: var(--b-ink2); }
+.kc-plus { font: 500 10.5px 'Geist Mono', monospace; color: var(--b-ink2); padding: 0 5px; border: 1px solid var(--b-line2); border-radius: 999px; }
+.kc.late { border: 1px dashed var(--warning); border-left: 4px solid var(--warning); }
+.kc.late .kc-sl { color: var(--warning); }
+.kc.given { border-left-color: var(--b-ink2); }
+.kc.given .kc-sl { color: var(--b-ink2); }
+.kc-w .ok { color: var(--success); font-weight: 600; }
+/* « Nouvelles » on top of the panel's Activity, and its unread mark. */
+.nw { display: grid; grid-template-columns: 12px 42px 1fr; gap: 0 8px; padding: 7px 0; line-height: 18px; align-items: baseline; }
+.nw > i { width: 7px; height: 7px; border-radius: 50%; background: var(--info); align-self: center; }
+.nw.seen > i { background: none; border: 1.5px solid var(--b-ink2); width: 6px; height: 6px; }
+.nw > time { font: 11px/18px 'Geist Mono', monospace; color: var(--b-ink2); }
+.nw b { font-weight: 600; }
+.nw.seen { color: var(--b-ink2); }
+.nw.seen b { color: var(--b-ink); font-weight: 500; }
+.n-count { font: 600 10px/16px 'Geist Mono', monospace; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--info); color: var(--b-pane); text-align: center; letter-spacing: 0; text-transform: none; }
+.n-hint { margin-left: auto; font: 400 11px 'Geist', sans-serif; letter-spacing: 0; text-transform: none; color: var(--b-ink2); }
+.res { margin: 12px 0 0; padding: 10px 12px; line-height: 1.55; border-left: 3px solid var(--success); background: color-mix(in srgb, var(--success) 8%, transparent); }
+.res > b { font-weight: 600; }
+.res a { color: inherit; text-underline-offset: 3px; }
+.team { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11.5px; color: var(--b-ink2); flex-wrap: wrap; }
+.team b { color: var(--b-ink); font-weight: 500; }
+.team .chipseat { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border-radius: 999px; background: var(--b-side); border: 1px solid var(--b-line); color: var(--b-ink); }
+.hl { outline: 2px dashed color-mix(in srgb, var(--at-coral) 70%, transparent); outline-offset: 3px; border-radius: 6px; }
+
+/* ===== The island (apps/overlay island.css), simplified ===== */
+.islands { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+.isl-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.isl-wrap > small { color: var(--at-ink2); font-size: 11.5px; }
+.desk { width: 470px; padding: 0 0 18px; border-radius: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--at-bench) 60%, #3a4a5a), var(--at-bench)); display: flex; justify-content: center; }
+:root[data-theme="light"] .desk { background: linear-gradient(180deg, #c9d6e2, #efe9e0); }
+.di { margin-top: 8px; width: 420px; background: var(--at-card); color: var(--at-ink); border-radius: 18px; box-shadow: 0 0 0 1px var(--di-rim, var(--at-line2)), 0 14px 34px -12px rgba(0,0,0,.6); padding: 13px 14px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 20px; }
+.di.info { --di-rim: color-mix(in srgb, var(--info) 45%, var(--at-line2)); }
+.di.done { --di-rim: color-mix(in srgb, var(--success) 45%, var(--at-line2)); }
+.di.pill { width: 210px; padding: 7px 12px; border-radius: 18px; flex-direction: row; align-items: center; gap: 9px; font-size: 12.5px; }
+.di-head { display: flex; align-items: flex-start; gap: 10px; }
+.di-logo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--at-raise); box-shadow: inset 0 0 0 1px var(--at-line); color: var(--at-coral); font-weight: 700; font-size: 13px; }
+.di.pill .di-logo { width: 22px; height: 22px; border-radius: 7px; font-size: 11px; }
+.di-id { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.di-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.di-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 17%, transparent); }
+.di-badge.info { --tone: var(--info); } .di-badge.done { --tone: var(--success); } .di-badge.ask { --tone: var(--warning); }
+.di-sentence { font-weight: 500; }
+.di-sentence b { font-weight: 600; }
+.di-meta { font: 12px/16px 'Geist Mono', ui-monospace, monospace; color: var(--at-ink2); }
+.di-actions { display: flex; align-items: center; gap: 8px; }
+.di-actions .b { height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--at-line2); background: none; font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.di-actions .b.p { background: var(--at-coral); border-color: transparent; color: var(--at-coral-ink); }
+.kbd { font: 500 10.5px 'Geist Mono', monospace; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.di-foot { margin-left: auto; font-size: 12px; color: var(--at-ink2); }
+.di-count { margin-left: auto; font: 600 10px/16px 'Geist Mono', monospace; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--info); color: var(--at-pane); text-align: center; }
+.none { width: 470px; padding: 22px 18px; border: 1px dashed var(--at-line2); border-radius: 12px; color: var(--at-ink2); text-align: center; line-height: 1.5; }
+
+table.tx { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.tx th, table.tx td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--at-line2); }
+table.tx th { font-weight: 500; color: var(--at-ink2); }
+table.tx td:first-child { color: var(--at-ink2); white-space: nowrap; }
+.q { padding: 12px 14px; border-radius: 10px; background: var(--at-pane); border: 1px solid var(--at-line); margin-top: 10px; line-height: 1.55; }
+.q > b { font-weight: 600; }
+.q ul { margin: 6px 0 0; padding-left: 18px; }
+.q .r { color: var(--at-coral); font-weight: 600; }
+</style>
+<body>
+<div id="app"></div>
+<script>
+const qs = new URLSearchParams(location.search);
+const lang = qs.get('lang') === 'en' ? 'en' : 'fr';
+const theme = qs.get('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.theme = theme;
+document.documentElement.lang = lang;
+const tr = (fr, en) => (lang === 'fr' ? fr : en);
+const q = s => (lang === 'fr' ? `« ${s} »` : `“${s}”`);
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .tagx { font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--at-line2); color: var(--at-ink2); }
+  .tagx.new { color: var(--at-coral); border-color: color-mix(in srgb, var(--at-coral) 50%, transparent); }
+  .rep { margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: var(--b-side); border: 1px solid var(--b-line); line-height: 1.5; }
+  .rep h5 { margin: 6px 0 2px; font-size: 13px; }
+  .rep ul { margin: 2px 0 0; padding-left: 18px; }
+  .nw-body { grid-column: 3; margin-top: 4px; padding: 7px 10px; border-radius: 8px; background: var(--b-side); border: 1px solid var(--b-line); color: var(--b-ink); }
+  .nw-body ul { margin: 2px 0 0; padding-left: 18px; }
+  .seenline { font-size: 11.5px; color: var(--b-ink2); margin-top: 6px; }
+  .pair { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+  .nb { margin: 0; color: var(--at-ink2); font-size: 12px; line-height: 1.5; }
+</style>`);
+
+/* ---------- Made-up requests ---------- */
+const R = {
+  follow: tr('Mieux suivre mes demandes dans Ledge', 'Follow my requests better in Ledge'),
+  export: tr('Exporter l’historique d’une session en Markdown', 'Export a session’s history as Markdown'),
+  island: tr('L’île ne s’ouvre plus sur le deuxième écran', 'The island no longer opens on the second screen'),
+  help: tr('Mettre à jour la page d’aide des routines', 'Update the routines help page'),
+  perm: tr('Nettoyer les branches fusionnées', 'Clean up merged branches'),
+};
+const NEWS1 = tr('Confiée à ledge-dev, la maquette arrive demain matin', 'Given to ledge-dev, the mockup comes tomorrow morning');
+const NEWS2 = tr('Bien reçue, je regarde qui peut la prendre', 'Received, I am looking at who can take it');
+const BODY1 = tr(
+  'J’ai confié ta demande à ledge-dev.<ul><li>design-ux dessine l’export (bouton, fichier produit) ;</li><li>la maquette arrive demain matin, pour ton accord.</li></ul>',
+  'I gave your request to ledge-dev.<ul><li>design-ux draws the export (button, file produced);</li><li>the mockup comes tomorrow morning, for your go.</li></ul>');
+
+/* ---------- Pieces ---------- */
+const card = c => `
+  <div class="kc ${c.cls || ''}${c.sel ? ' sel' : ''}${c.hl ? ' hl' : ''}">
+    <span class="kc-sl"><span class="kc-state"><span>${c.label}</span>${c.upd ? `<span class="kc-upd">${c.upd}</span>` : ''}</span><time>${c.age}</time></span>
+    <span class="kc-t">${c.title}</span>
+    ${c.fact ? `<span class="kc-w ${c.factCls || ''}">${c.fact}</span>` : ''}
+    ${c.who ? `<span class="kc-who"><span class="kc-av">${c.who.charAt(0).toUpperCase()}</span><span class="kc-act act-${c.act || 'i'}"></span><span class="kc-what"><b>${c.who}</b>${c.rig ? ` <span class="kc-team${c.rigHl ? ' hl' : ''}">${c.rig}</span>` : ''}${c.doing ? ` · ${c.doing}` : ''}</span></span>` : ''}
+  </div>`;
+const COLS = { mine: tr('À toi', 'Yours'), waiting: tr('En attente', 'Waiting'), running: tr('En cours', 'Running'), delivered: tr('Livré', 'Delivered') };
+const board = (cols, opts = {}) => {
+  const keys = opts.keys || ['mine', 'waiting', 'running', 'delivered'];
+  return `<div class="orb">
+    <div class="orb-bar">
+      <span class="orb-coord"><span class="kc-av">L</span><span class="kc-act act-w"></span><b>Ledge</b><span class="orb-mut">${tr('coordinateur', 'coordinator')} · ${tr('répartit 3 demandes', 'handles 3 requests')}</span></span>
+      <span class="orb-fill"></span>
+      <button class="orb-chip">${tr('Écrire à Ledge', 'Write to Ledge')}</button>
+      <button class="orb-btn">${tr('+ Nouvelle demande', '+ New request')}</button>
+    </div>
+    <div class="orb-grid${keys.length === 3 ? ' c3' : ''}">
+      <div class="orb-heads">${keys.map(k => `<div class="orb-bh c-${k}">${COLS[k]}<span class="orb-n">${(cols[k] || []).length}</span></div>`).join('')}</div>
+      <div class="orb-cells">${keys.map(k => `<div class="orb-cell c-${k}">${(cols[k] || []).map(card).join('')}</div>`).join('')}</div>
+    </div>
+  </div>`;
+};
+const TABS = (on = 0) => [[tr('Activité', 'Activity'), on === 0], [tr('Livrables', 'Deliverables'), on === 1], [tr('Demande', 'Request'), on === 2]];
+const drawer = d => `<aside class="orb orb-drawer">
+    <button class="orb-x">✕</button>
+    <div class="orb-task-h">
+      <div class="orb-crumb">Missions<span>›</span>${d.crumb}</div>
+      <h3>${d.title}</h3>
+      ${d.live || ''}
+      ${d.sum ? `<p class="orb-sum">${d.sum}</p>` : ''}
+      ${d.need || ''}
+    </div>
+    <div class="orb-dtabs">${(d.tabs || TABS()).map(([t, on]) => `<button class="${on ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="orb-page">${d.page}</div>
+    <div class="orb-write"><span class="in">${tr('Écrire à l’agent…', 'Write to the agent…')}</span><button>${tr('Envoyer', 'Send')}</button></div>
+  </aside>`;
+const lead = who => `<div class="orb-live">${tr('Responsable', 'Lead')} · ${who}</div>`;
+const ev = (t, s) => `<div class="orb-event"><time>${t}</time><span>${s}</span></div>`;
+const nw = (t, who, s, seen, body) => `<div class="nw${seen ? ' seen' : ''}"><i></i><time>${t}</time><span><b>${who}</b> · ${s}</span>${body ? `<div class="nw-body">${body}</div>` : ''}</div>`;
+const doing = (seat, what) => `<div class="orb-doing"><i class="kc-act act-w"></i><div><b>${seat}</b><br>${what}</div></div>`;
+const island = i => `<div class="isl-wrap"><div class="desk">
+  <div class="di ${i.tone || ''}">
+    <div class="di-head"><span class="di-logo">L</span><div class="di-id">
+      <div class="di-line"><span class="di-badge ${i.tone || ''}">${i.badge}</span><span class="di-sentence">${i.sentence}</span></div>
+      <div class="di-meta">${i.meta}</div></div></div>
+    <div class="di-actions">${i.actions}</div>
+  </div></div>${i.cap ? `<small>${i.cap}</small>` : ''}</div>`;
+const btn = (t, p, k) => `<span class="b${p ? ' p' : ''}">${t}${k ? `<span class="kbd">${k}</span>` : ''}</span>`;
+const later = `<span class="di-foot">${tr('Plus tard', 'Later')}</span>`;
+const optH = (tag, rec, title) => `<div class="opt-h"><span class="tag${rec ? ' rec' : ''}">${tag}${rec ? ` · ${tr('recommandée', 'recommended')}` : ''}</span>${title}</div>`;
+const today = t => `<div class="opt-h"><span class="tagx">${tr('aujourd’hui', 'today')}</span>${t}</div>`;
+const isNew = t => `<div class="opt-h"><span class="tagx new">${tr('change', 'changes')}</span>${t}</div>`;
+
+const delivered = { cls: 'delivered col-delivered', label: tr('Livré', 'Delivered'), age: '2 h', title: R.help, fact: tr('Page d’aide à jour, captures refaites.', 'Help page updated, screenshots redone.') };
+const perm = { cls: 'permission col-mine', label: tr('Autorisation', 'Permission'), age: '1 min', title: R.perm, fact: 'git branch -d feat/old-notch', who: 'dev-back', act: 'n', doing: tr('t’attend', 'waits on you') };
+const exportRun = { cls: 'working', label: tr('En cours', 'Running'), age: '12 min', title: R.export, who: 'design-ux', act: 'w', doing: tr('travaille', 'working') };
+
+const sections = [];
+/* ---------- The issues of this mockup (made up) ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .gh { font: 500 10.5px 'Geist Mono', monospace; letter-spacing: 0; text-transform: none; color: var(--b-ink2); padding: 0 6px; border: 1px solid var(--b-line2); border-radius: 999px; white-space: nowrap; }
+  .shot.solo, .shot { margin-top: 12px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 12px; }
+  .cards .nb { margin-top: 8px; }
+  .phones { display: flex; gap: 26px; margin-top: 14px; flex-wrap: wrap; }
+  .phw { width: 320px; } .phw > .opt-h { min-height: 22px; }
+  .ph { width: 320px; min-height: 500px; border-radius: 30px; border: 1px solid var(--at-line2); background: var(--at-pane); padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .ph .top { font-weight: 600; font-size: 15px; } .ph .top span { color: var(--at-ink2); font-weight: 400; margin-right: 8px; }
+  .pc { border: 1px solid var(--at-line2); border-radius: 14px; background: var(--at-card); padding: 13px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 20px; }
+  .pc .who { display: flex; gap: 7px; font-size: 12.5px; color: var(--at-ink2); } .pc .who b { color: var(--at-ink); } .pc .who time { margin-left: auto; }
+  .pc p { margin: 0; color: var(--at-ink2); } .pc .path { font: 11.5px/17px 'Geist Mono', monospace; color: var(--at-ink2); overflow-wrap: anywhere; }
+  .pb { display: flex; gap: 8px; } .pb span { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; border: 1px solid var(--at-line2); font-weight: 600; font-size: 13.5px; }
+  .pb .p { background: var(--at-coral); color: var(--at-coral-ink); border-color: transparent; }
+  .thumbs { display: flex; gap: 8px; } .th { flex: 1; min-width: 0; } .th small { display: block; margin-top: 4px; font-size: 11px; line-height: 14px; color: var(--at-ink2); }
+  .im { height: 84px; border-radius: 8px; border: 1px solid var(--at-line2); background: var(--at-well); padding: 8px; display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
+  .im i { border-radius: 4px; background: var(--at-raise); } .im i:last-child { background: linear-gradient(var(--at-coral) 0 10px, transparent 10px), var(--at-raise); }
+  .im.lt { background: #ece6dc; } .im.lt i { background: #fff; } .im.lt i:last-child { background: linear-gradient(#d6543d 0 10px, transparent 10px), #fff; }
+  .lock { background: linear-gradient(180deg, #35435a, #1d2330); color: #fff; }
+  .nt { border-radius: 16px; padding: 11px 13px; background: rgb(255 255 255 / .17); font-size: 13px; line-height: 18px; } .nt b { display: flex; } .nt b time { margin-left: auto; font-weight: 400; opacity: .7; }
+  .lk { color: inherit; text-underline-offset: 3px; }
+</style>`);
+const gh = n => ` <span class="gh">GitHub #${n}</span>`;
+const I = {
+  csv: tr('Exporter les rapports en CSV', 'Export reports as CSV'),
+  date: tr('La date du rapport a un jour de retard', 'The report’s date is one day late'),
+  slow: tr('La recherche est lente sur les gros projets', 'Search is slow on large projects'),
+  crash: tr('Plantage à l’ouverture d’un projet vide', 'Crash when opening an empty project'),
+};
+const LEAD = { who: 'pilot-lead', rig: 'atelier-dev' };
+const own = { cls: 'working', label: tr('En cours', 'Running'), age: '13 min', title: R.export, who: 'dev-back', rig: 'atelier-dev', act: 'w', doing: tr('travaille', 'working') };
+const askF = { cls: 'question col-mine', label: 'Question', age: tr('à l’instant', 'just now'), title: tr(`Fonctionnalité demandée, issue #42 : ${I.csv}`, `Feature asked for, issue #42: ${I.csv}`), fact: tr('Faire l’issue #42 ?', 'Do issue #42?'), who: 'github-issues', rig: 'external', act: 'n', doing: tr('t’attend', 'waits on you') };
+const held = { cls: 'held', label: tr('En attente', 'Waiting') + gh(45), age: '4 min', title: I.crash, fact: tr('L’équipe est arrêtée : relance demandée au coordinateur', 'The team is stopped: the coordinator was asked to start it'), ...LEAD, act: 'i', doing: tr('arrêté', 'stopped') };
+const toTake = { cls: 'unclaimed', label: tr('À prendre', 'To take') + gh(44), age: '2 min', title: I.slow, fact: tr('pilot-lead ne l’a pas encore commencée', 'pilot-lead has not started it yet'), ...LEAD, act: 'i', doing: tr('au repos', 'idle') };
+const running = { cls: 'working', label: tr('En cours', 'Running') + gh(43), age: '25 min', title: I.date, who: 'dev-back', rig: 'atelier-dev', act: 'w', doing: tr('travaille', 'working') };
+const mineBug = { cls: 'question col-mine', label: 'Question' + gh(43), age: '1 min', title: I.date, fact: tr('Corriger et ouvrir la PR ?', 'Fix it and open the PR?'), ...LEAD, act: 'n', doing: tr('t’attend', 'waits on you') };
+const done = { cls: 'delivered col-delivered', label: tr('Livré', 'Delivered') + gh(43), age: '1 h', title: I.date, fact: `<span class="ok">${tr('Résultat', 'Result')}</span> · ${tr('PR #51 fusionnée', 'PR #51 merged')}` };
+const cap = t => `<p class="nb">${t}</p>`;
+
+sections.push(`<article class="card" id="s1"><h2><span class="n">1</span>${tr('Missions · aujourd’hui (0.93.1)', 'Missions · today (0.93.1)')}</h2>
+  <p class="cap">${tr('L’équipe a pris l’issue #43 et la #44 l’attend. Le tableau n’en dit rien : seule la question sur la #42 se voit.', 'The team took issue #43, and #44 waits for it. The board says nothing of it: only the question about #42 shows.')}</p>
+  <div class="shot solo">${board({ mine: [askF], waiting: [], running: [own], delivered: [delivered] })}</div></article>`);
+
+sections.push(`<article class="card" id="s2"><h2><span class="n">2</span>${tr('Missions · proposé : une carte par issue confiée', 'Missions · proposed: one card per issue given')}</h2>
+  <p class="cap">${tr('Mêmes cartes, mêmes colonnes et mêmes mots qu’aujourd’hui. Deux choses changent : ces issues ont une carte, et la pastille « GitHub #43 » dit d’où elle vient. Le titre est celui de l’issue.', 'Same cards, same columns and same words as today. Two things change: these issues have a card, and the “GitHub #43” mark says where it comes from. The title is the issue’s.')}</p>
+  <div class="shot solo">${board({ mine: [askF], waiting: [held, toTake], running: [running, own], delivered: [delivered] })}</div></article>`);
+
+sections.push(`<article class="card" id="s3"><h2><span class="n">3</span>${tr('La vie d’une carte', 'A card’s life')}</h2>
+  <div class="cards orb" style="display:grid">
+    <div>${card(toTake)}${cap(tr('<b>1.</b> Ledge l’a donnée, l’équipe ne l’a pas commencée.', '<b>1.</b> Ledge gave it, the team has not started.'))}</div>
+    <div>${card(running)}${cap(tr('<b>2.</b> Quelqu’un y travaille. La carte dit qui, même si pilot-lead l’a passée à un autre siège.', '<b>2.</b> Someone works on it. The card says who, even if pilot-lead passed it on.'))}</div>
+    <div>${card(mineBug)}${cap(tr('<b>3.</b> L’équipe a une question : la même carte passe dans « À toi ».', '<b>3.</b> The team has a question: the same card moves to “Yours”.'))}</div>
+    <div>${card(done)}${cap(tr('<b>4.</b> Terminée, avec son résultat. Elle part aux archives après le délai habituel.', '<b>4.</b> Done, with its result. It goes to the archive after the usual delay.'))}</div>
+  </div></article>`);
+
+sections.push(`<article class="card" id="s4"><h2><span class="n">4</span>${tr('Le panneau d’une issue', 'An issue’s panel')}</h2>
+  <p class="cap">${tr('Le panneau habituel, avec un lien vers l’issue sous le titre. Le texte de l’issue se lit dans l’onglet « Demande ».', 'The usual panel, with a link to the issue under the title. The issue’s text is in the “Request” tab.')}</p>
+  <div class="row2">
+    ${drawer({ crumb: tr('En cours', 'Running'), title: I.date, live: `${lead('pilot-lead · atelier-dev')}<div class="orb-live" style="margin-top:6px"><a class="lk" href="#s4">${tr('Issue GitHub #43', 'GitHub issue #43')} ↗</a> · ${tr('ouverte par', 'opened by')} @camille</div>`, page: `<h4>${tr('En ce moment', 'Right now')}</h4>${doing('dev-back', tr('Corriger la date du rapport', 'Fix the report’s date'))}<h4>${tr('Historique', 'History')}</h4>${ev('10:31', tr('pilot-lead l’a passée à dev-back', 'pilot-lead passed it to dev-back'))}${ev('10:12', tr('pilot-lead l’a prise', 'pilot-lead took it'))}${ev('10:10', tr('Ledge l’a donnée à pilot-lead', 'Ledge gave it to pilot-lead'))}` })}
+    ${drawer({ crumb: tr('En attente', 'Waiting'), title: I.crash, live: `${lead('pilot-lead · atelier-dev')}<div class="orb-live" style="margin-top:6px"><a class="lk" href="#s4">${tr('Issue GitHub #45', 'GitHub issue #45')} ↗</a> · ${tr('ouverte par', 'opened by')} @sacha</div>`, need: `<div class="orb-need stall"><b>${tr('L’équipe est arrêtée.', 'The team is stopped.')}</b> ${tr('Ledge a demandé au coordinateur de la relancer à 10:42, et donnera l’issue dès que pilot-lead sera là.', 'Ledge asked the coordinator to start it at 10:42, and gives the issue as soon as pilot-lead is there.')}</div>`, page: `<h4>${tr('Historique', 'History')}</h4>${ev('10:42', tr('Relance demandée au coordinateur', 'Start asked of the coordinator'))}${ev('10:42', tr('Issue prête à être donnée', 'Issue ready to be given'))}` })}
+  </div></article>`);
+
+const im = c => `<div class="im ${c}"><i></i><i></i></div>`;
+const askTxt = tr('Voici l’écran de l’export, sombre et clair. Je peux le coder ?', 'Here is the export screen, dark and light. May I build it?');
+const pask = extra => `<div class="pc"><div class="who"><b>pilot-lead</b> atelier-dev<time>10:58</time></div><b>${tr('Maquette de l’export CSV', 'Mockup of the CSV export')}</b><p>${askTxt}</p>${extra}<div class="pb"><span class="p">${tr('Oui', 'Yes')}</span><span>${tr('Non', 'No')}</span></div></div>`;
+const phone = (h, body, c = '') => `<div class="phw">${h}<div class="ph ${c}">${body}</div></div>`;
+const topB = `<div class="top"><span>‹</span>${tr('Demande', 'Request')}</div>`;
+sections.push(`<article class="card" id="s5"><h2><span class="n">5</span>${tr('Téléphone · les captures d’une demande', 'Phone · a request’s screenshots')}</h2>
+  <p class="cap">${tr('C’est ce que Telegram fait et que Ledge ne fait pas : montrer l’image quand une demande en cite une.', 'This is what Telegram does and Ledge does not: show the image when a request cites one.')}</p>
+  <div class="phones">
+    ${phone(today(tr('un chemin de fichier', 'a file path')), topB + pask('<div class="path">docs/mockups/export-dark.png<br>docs/mockups/export-light.png</div>'))}
+    ${phone(isNew(tr('les images', 'the images')), topB + pask(`<div class="thumbs"><div class="th">${im('')}<small>export-dark.png</small></div><div class="th">${im('lt')}<small>export-light.png</small></div></div>`))}
+    ${phone(isNew(tr('un appui l’agrandit', 'a tap enlarges it')), `<div class="top"><span>✕</span>export-dark.png</div><div class="im" style="height:220px;margin:70px 0 auto;grid-template-columns:62px 1fr"><i></i><i></i></div><p class="nb" style="text-align:center">1 / 2</p>`)}
+  </div>
+  ${cap(tr('Sur Desktop, les mêmes vignettes apparaissent sous la question, dans le panneau. Quatre au plus ; au-delà, « + 3 ». Un fichier introuvable garde son chemin.', 'On Desktop, the same thumbnails show under the question, in the panel. Four at most; beyond, “+ 3”. A file not found keeps its path.'))}</article>`);
+
+const nt = (t, b, at) => `<div class="nt"><b>${t}<time>${at}</time></b>${b}</div>`;
+sections.push(`<article class="card" id="s6"><h2><span class="n">6</span>${tr('Téléphone · les notifications', 'Phone · notifications')}</h2>
+  <p class="cap">${tr('Les questions partent déjà en notification. Les nouvelles (une information qui n’attend pas de réponse) arrivent sur Telegram, mais pas dans les notifications de Ledge.', 'Questions are already notified. News (information that waits for no answer) reaches Telegram, but not Ledge’s notifications.')}</p>
+  <div class="phones">
+    ${phone(optH('A', true, tr('Problèmes seulement', 'Problems only')), nt('Ledge', tr('pilot-lead · Corriger et ouvrir la PR ?', 'pilot-lead · Fix it and open the PR?'), '10:58') + nt('Ledge', tr('L’équipe atelier-dev n’est pas revenue : 2 issues attendent', 'The atelier-dev team did not come back: 2 issues wait'), '11:12'), 'lock')}
+    ${phone(optH('B', false, tr('Toutes les nouvelles', 'All news')), nt('Ledge', tr('pilot-lead · Corriger et ouvrir la PR ?', 'pilot-lead · Fix it and open the PR?'), '10:58') + nt('Ledge', tr('L’équipe atelier-dev n’est pas revenue : 2 issues attendent', 'The atelier-dev team did not come back: 2 issues wait'), '11:12') + nt('Ledge', tr('pilot-lead · PR #51 fusionnée', 'pilot-lead · PR #51 merged'), '11:40') + nt('Ledge', tr('design-ux · Captures refaites', 'design-ux · Screenshots redone'), '11:52'), 'lock')}
+    <div style="flex:1;min-width:300px"><div class="q"><b>${tr('Pourquoi A.', 'Why A.')}</b> ${tr('Tu es prévenu quand quelque chose t’attend ou se bloque. Le reste se lit dans Ledge quand tu l’ouvres. B reproduit Telegram, avec autant de sonneries.', 'You are told when something waits on you or is stuck. The rest is read in Ledge when you open it. B reproduces Telegram, with as many rings.')}</div></div>
+  </div></article>`);
+
+sections.push(`<article class="card" id="s7"><h2><span class="n">7</span>${tr('À décider', 'To decide')}</h2>
+  <div class="q"><b>1.</b> ${tr('Les cartes des issues (2, 3 et 4) te conviennent-elles ?', 'Do the issue cards (2, 3 and 4) suit you?')}</div>
+  <div class="q"><b>2.</b> ${tr('Montrer aussi une issue que Ledge garde parce que l’équipe est arrêtée (#45) ? <span class="r">Recommandé : oui</span>, sinon elle semble perdue.', 'Also show an issue Ledge holds because the team is stopped (#45)? <span class="r">Recommended: yes</span>, otherwise it looks lost.')}</div>
+  <div class="q"><b>3.</b> ${tr('Les captures dans les demandes (5) te conviennent-elles ?', 'Do the screenshots in requests (5) suit you?')}</div>
+  <div class="q"><b>4.</b> ${tr('Notifications : A ou B ? <span class="r">Recommandé : A.</span>', 'Notifications: A or B? <span class="r">Recommended: A.</span>')}</div></article>`);
+
+const link = (t, l, label) => `<a class="${t === theme && l === lang ? 'on' : ''}" href="?theme=${t}&lang=${l}">${label}</a>`;
+document.getElementById('app').innerHTML = `
+  <header class="pg"><div><h1>${tr('Ledge · Issues dans Missions, et ce qui remplace Telegram', 'Ledge · Issues on Missions, and what replaces Telegram')}</h1>
+  <p>${tr('Maquette à valider. Données inventées.', 'Mockup to approve. Made-up data.')}</p></div>
+  <div class="tg">${link('dark', 'fr', 'Sombre FR')}${link('light', 'fr', 'Clair FR')}${link('dark', 'en', 'Dark EN')}${link('light', 'en', 'Light EN')}</div></header>${sections.join('')}`;
+</script>
+</body>
+</html>
