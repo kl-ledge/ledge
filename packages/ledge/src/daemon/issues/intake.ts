@@ -3,7 +3,7 @@ import { redact, type ForgeRun } from '../forge/run.js';
 import type { Outbox } from './outbox.js';
 import { githubRepo, readIssue, readIssues, type Issue, type Read } from './reader.js';
 import type { KeptWatch } from './state.js';
-import { entryOf } from './work.js';
+import { entryOf, isFeature } from './work.js';
 
 /** What a pass takes in from GitHub: the issues above the floor, read with a backoff, and what each new one is. */
 
@@ -67,7 +67,7 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
       if (issue.closed) issues[issue.number] = entryOf(issue, 'closed', t);
       else if (watch.authors === 'collaborators' && !COLLABORATORS.has(issue.association)) {
         issues[issue.number] = { ...entryOf(issue, 'skipped', t), untold: true };
-      } else if (issue.labels.some(l => watch.featureLabels.some(f => l.toLowerCase().startsWith(f.toLowerCase())))) {
+      } else if (isFeature(watch, issue)) {
         issues[issue.number] = { ...entryOf(issue, 'proposed', t), feature: true, asking: true };
       } else {
         toGive.push(issue.number);

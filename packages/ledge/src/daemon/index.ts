@@ -24,6 +24,7 @@ import { retryKeysJournal } from './retryKeys.js';
 import { routinesJournal } from './routines.js';
 import { createUsage } from './usage/service.js';
 import { createForgeService } from './forge/service.js';
+import { createMachineIssues } from './issues/machine.js';
 import { homedir, hostname } from 'node:os';
 import { PeerItemSchema, type PeerItem } from '@ledge/protocol';
 import { createPeerState, peersJournal } from './remote/state.js';
@@ -137,10 +138,13 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
     return overlayEnv(process.env, await shellEnv.env);
   };
   const forge = createForgeService({ store, env: forgeEnv });
+  // The watched repositories' new issues, given to an OpenRig seat (spec 2026-12-30): native Windows has no `rig`.
+  const issues = (opts.platform ?? process.platform) === 'win32' ? undefined : createMachineIssues(forgeEnv);
   let onStop = () => {};
-  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
+  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, ...(issues ? { issues } : {}), followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
   usage.start();
   forge.start();
+  issues?.start();
   ompLive = () => server.omp.liveCount();
   openrigUpdating = server.openrigUpdating;
   const poller = startPoller({ store, tmux, broadcastPreview: server.preview, labelExited: server.labelExited, hookEdits: server.hookEdits, hookCommands: server.hookCommands, modeBusy: server.modeBusy });
@@ -149,7 +153,11 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   let stopping: Promise<void> | null = null;
   const stop = () => stopping ??= (async () => {
     process.off('SIGTERM', onSignal); process.off('SIGINT', onSignal);
-    poller.stop(); usage.stop(); forge.stop(); await server.close(); await mobile?.stop(); await store.save(); await history.flush();
+    poller.stop(); usage.stop(); forge.stop();
+    // It gives nothing more from now on; the call it is in ends beside the rest, then its state is written.
+    const issuesStopped = issues?.stop();
+    await server.close(); await mobile?.stop(); await store.save(); await history.flush();
+    await issuesStopped;
     // Every journal gets its last write, in this order (an effect before its key), even after one of them failed (logged).
     for (const j of [mail, outboxFile, seenFile, peersFile, taskJournal, keysJournal, routineJournal]) await j.flush().catch(() => {});
     await rm(paths().pid, { force: true }); log('daemon stopped');

@@ -1,4 +1,4 @@
-import type { Problem } from './health.js';
+import type { Problem, SeatState } from './health.js';
 import { oneLine } from './brief.js';
 
 /**
@@ -61,6 +61,19 @@ export const refused = (origin: string, seat: string, numbers: number[], why: 'a
     `puis relance le rig : ${startRig(seat)}`,
   cleared: again(seat)
 });
+
+/** Why a seat cannot take an issue the owner gives by hand; undefined when it can. */
+export function notNow(origin: string, seat: string, s: SeatState): string | undefined {
+  switch (s.state) {
+    case 'running': return undefined;
+    case 'absent': return absent(origin, seat, []).text;
+    case 'refused': return refused(origin, seat, [], s.why).text;
+    case 'stopped': return `Le siège ${seat} est arrêté.\nPour le relancer : ${startRig(seat)}`;
+    case 'starting': return `Le siège ${seat} n’a pas fini de démarrer. Réessaie dans un instant.`;
+    case 'unreadable': return `OpenRig ne dit pas l’état du siège ${seat}.\nPour voir l’état du rig : rig ps --nodes --rig ${rigOf(seat)}`;
+  }
+}
+export const SIGNED_OUT = 'Claude n’est plus connecté, et ce siège l’utilise. Lance claude puis /login sur la machine où tourne Ledge.';
 
 export const unread = (origin: string, kind: 'missing' | 'unauthenticated' | 'error', error: string): Problem => ({
   key: 'gh',

@@ -43,6 +43,8 @@ export function bridge(opts: { input?: Readable; output?: Writable; port?: numbe
         if (isBrowserMessage(msg.type)) return;
         // A front wears the packs of its own machine.
         if (isPackMessage(msg.type)) return;
+        // The issue watches are set on their own machine (spec 2026-12-30 §9): told as unknown, since a sender waits for an answer.
+        if (msg.type === 'issues.cmd') return refuse(raw);
         if (ws.bufferedAmount > MAX_FRAME) throw new Error('Ledge bridge is overloaded');
         ws.send(JSON.stringify(msg));
       }, fail, { onBadLine: (_line, e) => refuse(undefined, e) });

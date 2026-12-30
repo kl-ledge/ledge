@@ -35,7 +35,7 @@ export function relatedText(r: Related, quote: (value: string) => string = v => 
   ].join('\n');
 }
 
-const existing = (r: Related, quote?: (value: string) => string): string => {
+export const existing = (r: Related, quote?: (value: string) => string): string => {
   const found = relatedText(r, quote);
   return found ? `Travail existant (PR, branches et worktrees qui nomment cette issue) :\n${found}`
     : 'Travail existant : aucune PR, branche ni worktree qui nomme cette issue.';

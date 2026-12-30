@@ -1,8 +1,9 @@
-import type { IssueWatchView } from '@ledge/protocol';
+import type { IssuesCmd, IssuesResult, IssueWatchView } from '@ledge/protocol';
 import { log } from '../../log.js';
 import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
+import { createCommands } from './commands.js';
 import { closedRow, createFeatures, numbersOf } from './features.js';
 import { gateOf, HELD_MS } from './gate.js';
 import { heldOver, heldProblems, pauseGivings, refusedBy, restartWaits, settled, tryOrder, unreadIssue, type Waits } from './held.js';
@@ -32,6 +33,7 @@ export interface IssueService {
   /** Waits for the running pass; nothing more is given or told. */ stop(): Promise<void>;
   /** One pass of every watch, or of `origin` alone; never rejects. */ pass(origin?: string): Promise<void>;
   views(): IssueWatchView[];
+  /** Answers a command; never rejects. */ run(cmd: IssuesCmd): Promise<IssuesResult>;
 }
 
 export interface IssueServiceDeps {
@@ -62,7 +64,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const features = createFeatures({ rig, outbox, work, intake, isOn: kept => isOn(kept), now });
   const runs = new Map<string, Run>(), passes = new Map<string, Promise<void>>();
   const startedAt = new Date(now()).toISOString();
-  let queue: Promise<void> = Promise.resolve();
+  let queue: Promise<unknown> = Promise.resolve();
   let timer: ReturnType<typeof setInterval> | undefined, stopping = false, unreadableTold = false;
   let lastPass: number | undefined, wokeAt: number | undefined;
 
@@ -75,6 +77,21 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   /** Asked again before each thing done: a watch can be paused or removed in the middle of a pass. */
   const isOn = (kept: KeptWatch): boolean => !stopping && !kept.removed && kept.watch.state === 'on';
   const watchesOn = (): KeptWatch[] => Object.values(state.watches).filter(isOn);
+
+  /** Forgets what failed or waited since the daemon started. */
+  function restart(origin: string): void {
+    const lastReadAt = runs.get(origin)?.lastReadAt;
+    runs.set(origin, { held: [], files: [], waits: new Map(), ...(lastReadAt ? { lastReadAt } : {}) });
+  }
+
+  const readLogin: Login = () => deps.claudeAuth().then(s => loginProblems(s, now()), () => null);
+  /** Whether the seat's agent cannot work for want of a sign-in, and whether that was read now. An unreadable answer says nothing
+   *  new: what was last known holds. */
+  async function signInOf(nodes: unknown, seat: string, login: Login): Promise<{ out: boolean; read: boolean }> {
+    if (runtimeOf(nodes, seat) !== 'claude-code') return { out: false, read: false };
+    const signIn = await login();
+    return { out: signedOut(signIn ? signIn.map(p => p.key) : Object.keys(openOf(state.told ?? {})), now()), read: signIn !== null };
+  }
 
   /** Sees that the machine slept or that its clock was set: what was timed before means nothing after. */
   function tick(): void {
@@ -180,16 +197,14 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     }
 
     const nodes = await rig.nodes(rigOf(seat));
-    const onClaude = runtimeOf(nodes, seat) === 'claude-code', signIn = onClaude ? await login() : null;
-    // An unreadable answer says nothing new: what was last known holds.
-    const out = onClaude && signedOut(signIn ? signIn.map(p => p.key) : Object.keys(openOf(state.told ?? {})), now());
+    const { out, read: signInRead } = await signInOf(nodes, seat, login);
     const seen = seatOf(nodes, seat).state, able = seen === 'running' && !out;
     if (seen === 'running' && kept.wake) {
       delete kept.wake;
       outbox.save();
     }
     // Only what was read says that the seat cannot work.
-    if ((seen !== 'running' && seen !== 'unreadable') || (signIn && out)) pauseGivings(run.waits);
+    if ((seen !== 'running' && seen !== 'unreadable') || (signInRead && out)) pauseGivings(run.waits);
     let problem: Problem | undefined;
     if (kept.baseline !== undefined) await features.readAnswers(kept, nodes);
     if (fresh && isOn(kept)) {
@@ -271,7 +286,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     if (!loaded.ok) return tellUnreadable(loaded.error);
     tick();
     let signIn: Promise<Problem[] | null> | undefined;
-    const login: Login = () => signIn ??= deps.claudeAuth().then(s => loginProblems(s, now()), () => null);
+    const login: Login = () => signIn ??= readLogin();
     for (const kept of watchesOn()) {
       if (origin !== undefined && kept.watch.origin !== origin) continue;
       if (!isOn(kept)) continue;
@@ -282,17 +297,45 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     lastPass = now();
   }
 
+  /** Runs `work` after what was asked before it; a failure is its caller's alone. */
+  function alone<T>(work: () => Promise<T>): Promise<T> {
+    const asked = queue.then(work);
+    queue = asked.catch(() => {});
+    return asked;
+  }
+
   /** One pass at a time; a pass asked for while the same one, or a whole one, waits or runs is that one. */
   function pass(origin?: string): Promise<void> {
     const key = origin ?? '', same = passes.get(key) ?? passes.get('');
     if (same) return same;
-    const asked = queue.then(() => passOf(origin)).catch(e => log(`issues: pass failed: ${redact((e as Error).message)}`)).finally(() => passes.delete(key));
-    queue = asked;
+    const asked = alone(() => passOf(origin)).catch(e => log(`issues: pass failed: ${redact((e as Error).message)}`)).finally(() => passes.delete(key));
     passes.set(key, asked);
     return asked;
   }
 
+  function viewOf(kept: KeptWatch): IssueWatchView {
+    const shown = (told: KeptWatch['told']): IssueWatchView['problems'] =>
+      Object.entries(openOf(told)).map(([key, t]) => ({ key, text: t.text ?? key, since: t.at }));
+    const run = runOf(kept.watch.origin), unsaved = outbox.problem();
+    return {
+      watch: kept.watch, ...(kept.baseline === undefined ? {} : { baseline: kept.baseline }), ...(run.lastReadAt ? { lastReadAt: run.lastReadAt } : {}),
+      held: run.held.filter(n => kept.issues[n]?.status !== 'given'), instructions: run.files,
+      problems: [...shown(kept.told), ...shown(state.told ?? {}), ...(unsaved ? [unsaved] : [])],
+      issues: Object.fromEntries(Object.entries(kept.issues).map(([n, { brief: _, asking: __, untold: ___, ...e }]) => [n, e]))
+    };
+  }
+
+  const run = createCommands({
+    state, loaded, forge: deps.forge, rig, outbox, work, signedIn: deps.signedIn, stopping: () => stopping, alone, restart,
+    signedOut: async (nodes, seat) => (await signInOf(nodes, seat, readLogin)).out,
+    async view(kept) {
+      runOf(kept.watch.origin).files = (await instructions(deps.dir, kept.watch.origin)).files;
+      return viewOf(kept);
+    }
+  });
+
   return {
+    run,
     start() {
       if (timer) return;
       if (!loaded.ok) log(`issues: ${paths().issues} not read: ${loaded.error}`);
@@ -307,19 +350,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       if (loaded.ok) await deps.journal.flush().catch(e => log(`issues: state not saved at stop: ${redact((e as Error).message)}`));
     },
     pass,
-    views() {
-      const shown = (told: KeptWatch['told']): IssueWatchView['problems'] =>
-        Object.entries(openOf(told)).map(([key, t]) => ({ key, text: t.text ?? key, since: t.at }));
-      const unsaved = outbox.problem();
-      return Object.values(state.watches).filter(kept => !kept.removed).map(kept => {
-        const run = runOf(kept.watch.origin);
-        return {
-          watch: kept.watch, ...(kept.baseline === undefined ? {} : { baseline: kept.baseline }), ...(run.lastReadAt ? { lastReadAt: run.lastReadAt } : {}),
-          held: run.held, instructions: run.files, problems: [...shown(kept.told), ...shown(state.told ?? {}), ...(unsaved ? [unsaved] : [])],
-          issues: Object.fromEntries(Object.entries(kept.issues).map(([n, { brief: _, asking: __, untold: ___, ...e }]) => [n, e]))
-        };
-      });
-    }
+    views: () => Object.values(state.watches).filter(kept => !kept.removed).map(viewOf)
   };
 }
 
