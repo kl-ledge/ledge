@@ -1,0 +1,16 @@
+{
+  "version": "0.94.0",
+  "items": [
+    {
+      "id": "issue-cards",
+      "title": "Suis tes issues GitHub dans Missions",
+      "text": "Chaque issue confiée à ton équipe a sa carte, avec son lien, son auteur et son texte. Quand l’équipe a une question, la carte vient à toi, et les captures s’affichent.",
+      "video": "issue-cards.mp4",
+      "poster": "issue-cards-poster.png",
+      "en": {
+        "title": "Follow your GitHub issues in Missions",
+        "text": "Each issue given to your team has its card, with its link, its author and its text. When the team has a question, the card comes to you, and the screenshots show."
+      }
+    }
+  ]
+}

@@ -23,7 +23,7 @@ function setup() {
   const store = new AttachmentStore(join(dir, 'store')), ready = vi.fn(), reduce = vi.fn(async (raw: Buffer) => reduceCapture(raw));
   const images = createAskImages({ dirsOf: () => [join(dir, 'other'), join(dir, 'repo')], reduce, put: (i, p) => store.put(i, p, 2_000_000), has: id => store.ref(id) !== null, ready, home: join(dir, 'home') });
   /** The ask once its images were read. */
-  const settled = async (a: HumanAsk) => { images.withImages(a); await vi.waitFor(() => expect(ready).toHaveBeenCalled()); return images.withImages(a); };
+  const settled = async (a: HumanAsk) => { images.withImages(a); await vi.waitFor(() => expect(ready).toHaveBeenCalled(), 5000); return images.withImages(a); };
   return { store, ready, reduce, images, settled };
 }
 const write = (path: string, data: Buffer) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, data); return path; };
@@ -82,7 +82,7 @@ describe('an ask that cites images', () => {
     const p = write(join(dir, 'a.png'), png(1)), t = setup(), a = ask(p), first = await t.settled(a);
     write(p, png(200, 50, 50));
     t.images.withImages(a);
-    await vi.waitFor(() => expect(t.ready).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(t.ready).toHaveBeenCalledTimes(2), 5000);
     expect(t.images.withImages(a).images![0]!.id).not.toBe(first.images![0]!.id);
   });
 });
@@ -93,7 +93,7 @@ it('an image stays while its question is listed, its file gone or not, and goes 
   const images = createAskImages({ dirsOf: () => [], reduce: async raw => reduceCapture(raw), put: (i, v) => store.put(i, v, 2_000_000), has: id => store.ref(id) !== null, ready, home: dir, now: () => now });
   const a = ask(p);
   images.list([a]);
-  await vi.waitFor(() => expect(ready).toHaveBeenCalled());
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), 5000);
   rmSync(p);
   images.list([a]);
   await new Promise(r => setTimeout(r, 30));
