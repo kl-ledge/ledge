@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COORDINATOR_SEAT } from '@ledge/protocol';
+import { COORDINATOR_SEAT, RIG_CLOSED_STATES } from '@ledge/protocol';
 import { redact } from '../forge/run.js';
 import type { RigRun } from '../openrig.js';
 import { answerOf } from '../openrigHuman.js';
@@ -24,6 +24,9 @@ const ROW_EXISTS = new Set<unknown>(['qitem_body_not_saved', 'qitem_id_reuse']);
 
 /** The rid of an issue, from which its row id is made; `origin` is `github.com/owner/name`. */
 export const issueRid = (origin: string, n: number): string => `${BY}:issue:${origin.split('/').slice(-2).join(':')}:${n}`;
+
+export const closedRow = (row: { state: string; pickup?: string }): boolean =>
+  row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
 
 export type Given = { ok: true; qitem: string } | { ok: false; reason: string };
 
@@ -83,9 +86,13 @@ export function createIssueRig(run: RigRun, forward: SeatForwarder, tmp: string 
       if (given.ok) return { ok: true, qitem: given.qitem };
       if (!given.reused) return { ok: false, reason: redact(given.reason) };
       // The same id with another body for this seat is this issue already given, edited since.
-      const there = (await rig.row(id))?.seat;
-      if (there === seat) return { ok: true, qitem: id };
-      return { ok: false, reason: redact(there ? `OpenRig garde la ligne ${id} pour ${there}, pas pour ${seat}` : `${given.reason} (ligne illisible)`) };
+      const row = await rig.row(id), there = row?.seat;
+      // Closed for another seat, it was dealt with there.
+      if (row && (there === seat || (there && closedRow(row)))) return { ok: true, qitem: id };
+      return { ok: false, reason: redact(there
+        ? `OpenRig garde la ligne ${id} pour ${there}, pas pour ${seat} : remets ce siège (ledge issues edit ${origin} --to ${there}), ` +
+          `ou clos la ligne ${id}, et l’issue compte alors comme donnée`
+        : `${given.reason} (ligne illisible)`) };
     },
     ask(origin, n, ask, url) {
       return create(OWNER_SEAT, rowId(BY, `ask:${issueRid(origin, n)}`), ask.summary,

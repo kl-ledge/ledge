@@ -60,11 +60,20 @@ const checkoutOf = (origin: string): string | undefined =>
   readProjects().projects.flatMap(p => p.repos).find(r => r.machine === 'local' && sameOrigin(r.origin, origin))?.path;
 
 /** The daemon's issue watch. Nothing here runs a program: only a pass over a watch that is on, or a command, does. */
-export function createMachineIssues(env: Env): IssueService {
+export function createMachineIssues(shellEnv: Env): IssueService {
+  let stopped = false;
+  // Every program asks for its environment just before it starts: none does once the daemon stops, not even the second one of a
+  // call in flight.
+  const env: Env = async () => {
+    const e = await shellEnv();
+    if (stopped) throw new Error('stopping');
+    return e;
+  };
   const run = execRun(async () => forwardEnv(await env()));
-  return createIssueService({
+  const service = createIssueService({
     forge: execForge(env), rig: createIssueRig(run, createSeatForwarder(run)),
     journal: issuesJournal(paths().issues), loaded: loadIssues(paths().issues), dir: paths().issuesDir,
     signedIn: async () => signedInHosts('gh', await env()), checkoutOf, claudeAuth: () => claudeStatus(env), tmp: () => tmpUse(env)
   });
+  return { ...service, stop: () => { stopped = true; return service.stop(); } };
 }

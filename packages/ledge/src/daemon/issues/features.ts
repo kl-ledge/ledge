@@ -1,8 +1,7 @@
-import { RIG_CLOSED_STATES } from '@ledge/protocol';
 import { refusedBy, unreadIssue, type Waits } from './held.js';
 import type { createIntake, Fresh } from './intake.js';
 import type { Outbox } from './outbox.js';
-import type { IssueRig } from './rig.js';
+import { closedRow, type IssueRig } from './rig.js';
 import type { KeptWatch } from './state.js';
 import type { createWork } from './work.js';
 
@@ -10,9 +9,6 @@ import type { createWork } from './work.js';
 
 export const numbersOf = (kept: KeptWatch, test: (e: KeptWatch['issues'][string]) => boolean): number[] =>
   Object.entries(kept.issues).filter(([, e]) => test(e)).map(([n]) => Number(n));
-
-export const closedRow = (row: { state: string; pickup?: string }): boolean =>
-  row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
 
 export function createFeatures(d: {
   rig: IssueRig; outbox: Outbox; work: ReturnType<typeof createWork>; intake: ReturnType<typeof createIntake>;

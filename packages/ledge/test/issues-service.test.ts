@@ -1133,6 +1133,20 @@ describe('the timer', () => {
     } finally { timers.mockRestore(); }
   });
 
+  it.each(['gh', 'nodes', 'claude'] as const)('makes no call after the one in flight at stop: %s', async at => {
+    const t = world(), calls: string[] = [];
+    t.issue(11);
+    t.w.runtime = 'claude-code';
+    let stop: Promise<void> | undefined;
+    const call = (name: string): void => { calls.push(name); if (name === at) stop ??= t.w.service.stop(); };
+    t.w.onNodes = () => call('nodes');
+    t.boot({ signedIn: async () => { call('gh'); return t.w.signedIn; }, claudeAuth: async () => { call('claude'); return { loggedIn: true }; } });
+    await t.w.service.pass();
+    await stop;
+    expect(calls).toEqual(['gh', 'nodes', 'claude'].slice(0, ['gh', 'nodes', 'claude'].indexOf(at) + 1));
+    expect([t.lists(), t.w.rowReads, t.w.gives, t.kept().issues]).toEqual([at === 'gh' ? 0 : 1, [], [], {}]);
+  });
+
   it('waits at stop for the running pass, which gives nothing more', async () => {
     const t = world();
     t.issue(11); t.issue(12);

@@ -1,7 +1,7 @@
 import { ledgePort } from '../port.js';
 import type { Readable, Writable } from 'node:stream';
 import WebSocket from 'ws';
-import { PeerFrameSchema, isBrowserMessage, isPackMessage, parseClientMessage, parseServerMessage, withoutBrowserLive, withoutPacks, type ClientMessage, type PeerFrame, type ServerMessage } from '@ledge/protocol';
+import { PeerFrameSchema, isBrowserMessage, isPackMessage, parseClientMessage, parseServerMessage, withoutBrowserLive, withoutIssues, withoutPacks, type ClientMessage, type PeerFrame, type ServerMessage } from '@ledge/protocol';
 import { readDaemonToken } from '../auth.js';
 import { MAX_FRAME, readFrames } from '../transport/frames.js';
 import { dropLogger, frameType, unknownRequest } from '../transport/unparsed.js';
@@ -63,7 +63,7 @@ export function bridge(opts: { input?: Readable; output?: Writable; port?: numbe
       if (msg.type === 'machines' || msg.type === 'island') return;
       // This machine's browsers (their addresses, titles, images) and its packs stay on it.
       if (isBrowserMessage(msg.type) || isPackMessage(msg.type)) return;
-      try { toFront(withoutPacks(withoutBrowserLive(msg))); } catch (e) { fail(e as Error); }
+      try { toFront(withoutIssues(withoutPacks(withoutBrowserLive(msg)))); } catch (e) { fail(e as Error); }
     });
     ws.on('error', fail);
     ws.on('close', (code) => finish(code === 1000 || code === 1005 ? undefined : new Error(`Ledge daemon disconnected (${code})`)));

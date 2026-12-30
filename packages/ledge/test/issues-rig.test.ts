@@ -85,6 +85,15 @@ describe('give', () => {
     expect(await rigOf(held('qa-check@ledge-dev')).give(ORIGIN, 283, SEAT, BRIEF))
       .toEqual({ ok: false, reason: expect.stringContaining('qa-check@ledge-dev') });
   });
+  it('says the two ways out of a row held for another seat: that seat, or closing the row', async () => {
+    const given = await rigOf(held('qa-check@ledge-dev')).give(ORIGIN, 283, SEAT, BRIEF);
+    expect(given).toMatchObject({ reason: expect.stringContaining(`ledge issues edit ${ORIGIN} --to qa-check@ledge-dev`) });
+    expect(given).toMatchObject({ reason: expect.stringMatching(new RegExp(`clos la ligne ${ID}`)) });
+  });
+  it('a closed row for another seat is this issue already dealt with', async () => {
+    const closed = ok(JSON.stringify({ qitemId: ID, state: 'done', destinationSession: 'qa-check@ledge-dev' }));
+    expect(await rigOf(fakeRun(args => (args[1] === 'show' ? closed : reuse))).give(ORIGIN, 283, SEAT, BRIEF)).toEqual({ ok: true, qitem: ID });
+  });
   it('a row that cannot be read back is not counted as given', async () => {
     const run = fakeRun(args => (args[1] === 'show' ? gone : reuse));
     expect(await rigOf(run).give(ORIGIN, 283, SEAT, BRIEF)).toEqual({ ok: false, reason: expect.stringContaining(ID) });

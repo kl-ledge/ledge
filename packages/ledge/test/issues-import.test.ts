@@ -11,12 +11,15 @@ const AT = '2026-12-20T08:00:00.000Z';
 const bot = (more: object = {}) => ({
   repo: 'o/r', baseline: 57,
   sent: {
+    // Below the baseline, as in the bot's real file: older issues the owner had it give.
+    42: { at: AT, to: 'lead@dev', answer: 'Confiée : qitem-ledge-task-0a1b2c', closed: true, feature: true },
+    43: { at: AT, to: 'lead@dev', answer: 'Confiée : qitem-ledge-task-0d4e5f', closed: true },
     60: { at: AT, to: 'lead@dev', answer: 'Confiée à lead@dev : ligne qitem-ledge-task-4dae726c72fa082fcb565710 (OpenRig)', closed: true },
     61: { at: AT, to: 'lead@dev', answer: 'Confiée : qitem-20261220080000-ab12cd.', review: [62] },
     63: { at: AT, to: 'lead@dev', answer: 'déjà transmise (clé --id déjà servie)', feature: true }
   },
   skipped: { 64: { at: AT, author: 'mal\u202Eicieux', association: 'NONE' } },
-  features: { 65: { at: AT } },
+  features: { 44: { at: AT }, 65: { at: AT } },
   alerts: { tmp: { at: AT, cleared: 'x' } }, ...more
 });
 
@@ -25,6 +28,9 @@ describe('importBot', () => {
     expect(importBot(bot())).toEqual({
       ok: true, repo: 'o/r', baseline: 57,
       issues: {
+        42: { status: 'given', at: AT, qitem: 'qitem-ledge-task-0a1b2c', feature: true, settled: true },
+        43: { status: 'given', at: AT, qitem: 'qitem-ledge-task-0d4e5f', settled: true },
+        44: { status: 'proposed', at: AT, feature: true },
         60: { status: 'given', at: AT, qitem: 'qitem-ledge-task-4dae726c72fa082fcb565710', settled: true },
         61: { status: 'given', at: AT, qitem: 'qitem-20261220080000-ab12cd', review: [62] },
         63: { status: 'given', at: AT, feature: true },
@@ -121,7 +127,7 @@ describe('import', () => {
     const t = paused({ baseline, floor });
     await take(t);
     expect(t.kept()).toMatchObject({ baseline: wanted, floor: wantedFloor });
-    for (const n of [60, 61, 63, 66]) t.issue(n);
+    for (const n of [42, 43, 44, 60, 61, 63, 66]) t.issue(n);
     t.kept().watch.state = 'on';
     await t.pass();
     expect(t.given()).toEqual([66]);
@@ -137,9 +143,20 @@ describe('import', () => {
     expect(text(t)).toBe(before);
   });
 
-  it('takes the repository whatever its case, and refuses another one', async () => {
+  it('refuses the same repository under another case, naming the one the row ids are made from, which add then takes', async () => {
     const t = paused();
-    expect((await take(t, bot({ repo: 'O/R' }))).code).toBeUndefined();
+    const run = (op: IssuesCmd['op'], more: Partial<IssuesCmd> = {}) => t.w.service.run({ type: 'issues.cmd', rid: 'r2', op, repo: 'github.com/O/R', ...more });
+    t.w.issues['github.com/O/R'] = [];
+    expect(await take(t, bot({ repo: 'O/R' }))).toMatchObject({ code: 'invalid', reason: expect.stringContaining('ledge issues add github.com/O/R') });
+    expect(t.kept().issues).toEqual({});
+    await run('rm');
+    await run('add', { watch: { seat: 'lead@dev', state: 'paused' } });
+    expect(Object.keys((JSON.parse(text(t)) as KeptState).watches)).toEqual(['github.com/O/R']);
+    expect((await run('import', { imported: bot({ repo: 'O/R' }) })).code).toBeUndefined();
+    expect(t.w.service.views()).toMatchObject([{ watch: { origin: 'github.com/O/R' }, issues: { 61: { status: 'given' } } }]);
+  });
+
+  it('refuses another repository', async () => {
     const u = paused();
     for (const repo of ['o/other', 'o/r/x', '../r']) expect(await take(u, bot({ repo }))).toMatchObject({ code: 'invalid', reason: expect.stringContaining('dépôt') });
     expect(u.kept().issues).toEqual({});

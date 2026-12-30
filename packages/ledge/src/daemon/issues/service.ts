@@ -4,14 +4,14 @@ import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
 import { createCommands } from './commands.js';
-import { closedRow, createFeatures, numbersOf } from './features.js';
+import { createFeatures, numbersOf } from './features.js';
 import { gateOf, HELD_MS } from './gate.js';
 import { heldOver, heldProblems, pauseGivings, refusedBy, restartWaits, settled, tryOrder, unreadIssue, type Waits } from './held.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
 import { loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from './health.js';
 import { rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
 import { createOutbox } from './outbox.js';
-import { issueRid, type IssueRig } from './rig.js';
+import { closedRow, issueRid, type IssueRig } from './rig.js';
 import { instructions, type issuesJournal, type KeptState, type KeptWatch, type Loaded } from './state.js';
 import { openOf, tell } from './tell.js';
 import { createWork, entryOf, issuesUrl, issueUrl } from './work.js';
@@ -30,7 +30,7 @@ export { PASS_MS };
 
 export interface IssueService {
   start(): void;
-  /** Waits for the running pass; nothing more is given or told. */ stop(): Promise<void>;
+  /** Waits for the call in flight, whose result is saved; no other is made. */ stop(): Promise<void>;
   /** One pass of every watch, or of `origin` alone; never rejects. */ pass(origin?: string): Promise<void>;
   views(): IssueWatchView[];
   /** Answers a command; never rejects. */ run(cmd: IssuesCmd): Promise<IssuesResult>;
@@ -56,16 +56,26 @@ interface Run extends Reading {
 type Login = () => Promise<Problem[] | null>;
 
 export function createIssueService(deps: IssueServiceDeps): IssueService {
-  const { rig, loaded } = deps, now = deps.now ?? Date.now;
+  const { loaded } = deps, now = deps.now ?? Date.now;
+  let stopping = false;
+  /** A call that is not made once the daemon stops: throwing ends the pass there, where an answer could pass for a fact. */
+  const live = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+    if (stopping) throw new Error('stopping');
+    return call(...args);
+  };
+  const forge = live(deps.forge), claudeAuth = live(deps.claudeAuth);
+  const rig: IssueRig = {
+    nodes: live(deps.rig.nodes), give: live(deps.rig.give), ask: live(deps.rig.ask), row: live(deps.rig.row), news: live(deps.rig.news), wake: live(deps.rig.wake)
+  };
   const state: KeptState = loaded.ok ? loaded.state : { v: 1, watches: {} };
   const outbox = createOutbox(deps.journal, state, now);
-  const work = createWork({ forge: deps.forge, rig, outbox, dir: deps.dir, checkoutOf: deps.checkoutOf, now });
-  const intake = createIntake({ forge: deps.forge, signedIn: deps.signedIn, outbox, now });
+  const work = createWork({ forge, rig, outbox, dir: deps.dir, checkoutOf: deps.checkoutOf, now });
+  const intake = createIntake({ forge, signedIn: deps.signedIn, outbox, now });
   const features = createFeatures({ rig, outbox, work, intake, isOn: kept => isOn(kept), now });
   const runs = new Map<string, Run>(), passes = new Map<string, Promise<void>>();
   const startedAt = new Date(now()).toISOString();
   let queue: Promise<unknown> = Promise.resolve();
-  let timer: ReturnType<typeof setInterval> | undefined, stopping = false, unreadableTold = false;
+  let timer: ReturnType<typeof setInterval> | undefined, unreadableTold = false;
   let lastPass: number | undefined, wokeAt: number | undefined;
 
   const iso = (): string => new Date(now()).toISOString();
@@ -84,7 +94,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     runs.set(origin, { held: [], files: [], waits: new Map(), ...(lastReadAt ? { lastReadAt } : {}) });
   }
 
-  const readLogin: Login = () => deps.claudeAuth().then(s => loginProblems(s, now()), () => null);
+  const readLogin: Login = () => claudeAuth().then(s => loginProblems(s, now()), () => null);
   /** Whether the seat's agent cannot work for want of a sign-in, and whether that was read now. An unreadable answer says nothing
    *  new: what was last known holds. */
   async function signInOf(nodes: unknown, seat: string, login: Login): Promise<{ out: boolean; read: boolean }> {
@@ -290,7 +300,9 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     for (const kept of watchesOn()) {
       if (origin !== undefined && kept.watch.origin !== origin) continue;
       if (!isOn(kept)) continue;
-      await watchPass(kept, login).catch(e => log(`issues: pass of ${kept.watch.origin} failed: ${redact((e as Error).message)}`));
+      await watchPass(kept, login).catch(e => {
+        if (!stopping) log(`issues: pass of ${kept.watch.origin} failed: ${redact((e as Error).message)}`);
+      });
     }
     await machinePass(signIn ? await signIn : null);
     await outbox.written();
@@ -326,7 +338,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   }
 
   const run = createCommands({
-    state, loaded, forge: deps.forge, rig, outbox, work, signedIn: deps.signedIn, stopping: () => stopping, alone, restart,
+    state, loaded, forge, rig, outbox, work, signedIn: deps.signedIn, stopping: () => stopping, alone, restart,
     signedOut: async (nodes, seat) => (await signInOf(nodes, seat, readLogin)).out,
     async view(kept) {
       runOf(kept.watch.origin).files = (await instructions(deps.dir, kept.watch.origin)).files;

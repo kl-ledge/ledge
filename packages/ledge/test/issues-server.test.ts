@@ -1,5 +1,5 @@
 // `issues.cmd` on the daemon's sockets, who cannot send it, and the service as the daemon makes it, on fake programs.
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +23,13 @@ import { authHeaders, until } from './helpers.js';
 import { fakeMobile, flush, setup, stopAll } from './helpers/gateway.js';
 import { O, SEAT, world } from './helpers/issues.js';
 import { linuxOnly } from './platform.js';
+
+/** Called when the daemon writes its other journals for the last time. */
+const lastWrite = vi.hoisted(() => ({ seen: () => {} }));
+vi.mock('../src/daemon/routines.js', async load => {
+  const m = await load<typeof import('../src/daemon/routines.js')>();
+  return { ...m, routinesJournal: (path: string) => { const j = m.routinesJournal(path); return { ...j, flush: () => { lastWrite.seen(); return j.flush(); } }; } };
+});
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => { for (const fn of cleanup.splice(0).reverse()) await fn(); stopAll(); });
@@ -116,6 +123,8 @@ describe('who cannot send it', () => {
     expect(answers.find(m => m.type === 'error')).toMatchObject({ request: 'issues.cmd', code: 'invalid' });
     expect(answers.some(m => m.type === 'issues.result')).toBe(false);
     expect(t.kept().removed).toBeUndefined();
+    expect(answers[0]).toMatchObject({ type: 'snapshot', daemon: { version: '1.0.0' } });
+    expect(answers[0]).not.toHaveProperty('daemon.issues');
     input.end();
     await done;
   });
@@ -187,6 +196,55 @@ describe('the service the daemon makes', () => {
     await issues.stop();
   });
 
+  const edit = (seat: string): IssuesCmd => ({ type: 'issues.cmd', rid: seat, op: 'edit', repo: O, watch: { seat } });
+  const seatOnDisk = (): unknown => (JSON.parse(readFileSync(paths().issues, 'utf8')) as { watches: Record<string, { watch: { seat: string } }> }).watches[O]!.watch.seat;
+
+  linuxOnly('shebang')('starts no program once stopping: only the call in flight is waited for, and the commands queued behind are refused', async () => {
+    await home();
+    keep(newWatch({ origin: O, seat: SEAT }));
+    const p = programs({ gh: 'sleep 0.4; echo "[]"', rig: 'sleep 0.4; echo "[]"' }), issues = createMachineIssues(p.env);
+    void issues.pass();
+    const edits = [issues.run(edit('a@dev')), issues.run({ ...edit('b'), watch: { perPass: 9 } })];
+    await until(() => p.calls().length === 1);
+    await issues.stop();
+    expect(await Promise.all(edits)).toMatchObject([{ rid: 'a@dev', code: 'failed', reason: expect.stringContaining('s’arrête') }, { rid: 'b', code: 'failed' }]);
+    expect(readFileSync(paths().issues, 'utf8')).toContain('"perPass":3');
+    expect(p.calls()).toEqual([expect.stringContaining('gh api')]);
+    expect(seatOnDisk()).toBe(SEAT);
+  });
+
+  linuxOnly('shebang')('does not apply a command whose check was in flight at the stop', async () => {
+    await home();
+    keep(newWatch({ origin: O, seat: SEAT, state: 'paused' }));
+    const p = programs({ rig: `sleep 0.4; echo '[{"canonicalSessionName":"a@dev"}]'` }), issues = createMachineIssues(p.env);
+    const edited = issues.run(edit('a@dev'));
+    await until(() => p.calls().length === 1);
+    await issues.stop();
+    expect(await edited).toMatchObject({ code: 'failed', reason: expect.stringContaining('s’arrête') });
+    expect(seatOnDisk()).toBe(SEAT);
+  });
+
+  linuxOnly('shebang')('records a row made while stopping, and does not read it back nor go on', async () => {
+    await home();
+    keep(newWatch({ origin: O, seat: SEAT, state: 'paused' }));
+    const issue = { number: 5, title: 'T', body: '', html_url: 'u', user: null, author_association: 'NONE', created_at: '2026-12-20T08:00:00Z', state: 'open', labels: [] };
+    const node = JSON.stringify([{ canonicalSessionName: SEAT, runtime: 'codex', sessionStatus: 'running', startupStatus: 'ready' }]);
+    for (const [create, status] of [['echo \'{"qitemId":"qitem-x"}\'', 'given'], ['echo \'{"error":"qitem_id_reuse"}\'; exit 1', 'giving']] as const) {
+      keep(newWatch({ origin: O, seat: SEAT, state: 'paused' }));
+      const p = programs({
+        gh: `case "$*" in *issues/5) echo '${JSON.stringify(issue)}';; "pr "*) echo "[]";; esac`,
+        rig: `case "$1" in ps) echo '${node}';; *) sleep 0.4; ${create};; esac`
+      });
+      const issues = createMachineIssues(p.env), rows = () => p.calls().filter(c => c.startsWith('rig queue'));
+      const given = issues.run({ type: 'issues.cmd', rid: 'g', op: 'give', repo: O, number: 5, confirm: true });
+      await until(() => rows().length === 1);
+      await issues.stop();
+      await given;
+      expect(rows()).toHaveLength(1);
+      expect((JSON.parse(readFileSync(paths().issues, 'utf8')) as { watches: Record<string, unknown> }).watches[O]).toMatchObject({ issues: { 5: { status } } });
+    }
+  });
+
   linuxOnly('shebang')('looks for existing work in the project’s local folder of that repository', async () => {
     await home();
     keep(newWatch({ origin: O, seat: SEAT, state: 'paused' }));
@@ -241,13 +299,18 @@ describe('the daemon', () => {
   linuxOnly('shebang')('waits at stop for the running pass, whose last change is then on disk', async () => {
     await home();
     keep(newWatch({ origin: O, seat: SEAT }), {});
-    const p = programs({ gh: 'sleep 0.5; echo "[]"' }), env = await p.env(), before = { ...process.env };
+    const p = programs({ gh: 'sleep 0.5; echo "[]"; echo "gh done" >> "$(dirname "$0")/calls"' }), env = await p.env(), before = { ...process.env };
     cleanup.push(() => { process.env = before; });
     process.env = { ...before, ...env };
     delete process.env.SHELL;
     const d = await startDaemon({ port: 0, tmux });
     await until(() => p.calls().some(c => c.startsWith('gh api repos/o/r/issues')));
+    let doneAtLastWrite: boolean | undefined;
+    lastWrite.seen = () => { doneAtLastWrite = p.calls().includes('gh done'); };
+    cleanup.push(() => { lastWrite.seen = () => {}; });
     await d.stop();
+    // The other journals do not wait for GitHub.
+    expect([doneAtLastWrite, p.calls().includes('gh done')]).toEqual([false, true]);
     expect((JSON.parse(readFileSync(paths().issues, 'utf8')) as { watches: Record<string, unknown> }).watches[O]).toMatchObject({ baseline: 0 });
   });
 });

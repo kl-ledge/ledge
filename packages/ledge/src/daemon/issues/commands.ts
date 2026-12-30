@@ -19,6 +19,7 @@ import type { createWork } from './work.js';
 
 type Answer = Omit<IssuesResult, 'type' | 'rid'>;
 const refused = (code: IssueRefusal, reason: string): Answer => ({ code, reason });
+const STOPPING = 'Ledge s’arrête.';
 
 export interface CommandDeps {
   state: KeptState; loaded: Loaded; forge: ForgeRun; rig: IssueRig; outbox: Outbox; work: ReturnType<typeof createWork>;
@@ -45,11 +46,18 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     return { ...shown, ...(note ? { reason: note } : {}) };
   }
 
+  /** What a call answered, unless the daemon began to stop meanwhile: the command then ends there, with nothing changed. */
+  async function answered<T>(call: Promise<T>): Promise<T> {
+    const value = await call;
+    if (d.stopping()) throw new Error(STOPPING);
+    return value;
+  }
+
   /** A call to GitHub, never to a host `gh` is not signed in to. */
   async function onGithub<T>(origin: string, read: () => Promise<Read<T>>): Promise<Read<T>> {
     const host = origin.slice(0, origin.indexOf('/'));
     const hosts = await d.signedIn().catch(() => new Set<string>());
-    return hosts.has(host) ? read() : { ok: false, kind: 'unauthenticated', error: `gh n’est pas connecté à ${host}. Lance : gh auth login` };
+    return hosts.has(host) ? answered(read()) : { ok: false, kind: 'unauthenticated', error: `gh n’est pas connecté à ${host}. Lance : gh auth login` };
   }
 
   /** Whether a watch may be given this seat; `note` when OpenRig did not say. */
@@ -57,14 +65,16 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (!RigSeatNameSchema.safeParse(seat).success) {
       return { refusal: refused('invalid', `« ${oneLine(seat)} » n’est pas un siège : écris-le sous la forme membre@rig.`) };
     }
-    const nodes = await rig.nodes(rigOf(seat));
+    const nodes = await answered(rig.nodes(rigOf(seat)));
     if (!Array.isArray(nodes)) return { note: `Le siège ${seat} n’a pas été vérifié : OpenRig ne répond pas.` };
     return seatOf(nodes, seat).state === 'absent' ? { refusal: refused('unknown', absent(origin, seat, []).text) } : {};
   }
 
   async function add(typed: string, settings: Partial<IssueWatch>): Promise<Answer> {
-    // A watch taken back keeps the case it had: the ids of the rows it gave are made from it.
-    const known = find(typed), origin = known?.watch.origin ?? typed, { seat } = settings;
+    // A watch taken back keeps the case it had, since the ids of the rows it gave are made from it; with no issue, a mistyped
+    // one is corrected.
+    const known = find(typed), { seat } = settings;
+    const origin = known && (!known.removed || Object.keys(known.issues).length) ? known.watch.origin : typed;
     if (known && !known.removed) return refused('exists', `${origin} est déjà surveillé. Pour changer ses réglages : ledge issues edit ${origin}`);
     if (!seat) return refused('invalid', 'Indique le siège qui reçoit les issues : --to membre@rig');
     const checked = await checkSeat(origin, seat);
@@ -74,6 +84,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (!read.ok) return refused('unreadable', `Ledge ne peut pas lire les issues de ${origin} : ${oneLine(read.error)}`);
     const watch = newWatch({ ...settings, origin, seat });
     const kept: KeptWatch = known ?? { watch, issues: {}, told: {} };
+    if (known) delete state.watches[known.watch.origin];
     kept.watch = watch;
     delete kept.removed;
     state.watches[origin] = kept;
@@ -87,12 +98,16 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     const checked = moved ? await checkSeat(origin, settings.seat!) : {};
     if (checked.refusal) return checked.refusal;
     kept.watch = { ...kept.watch, ...settings };
-    if (moved) {
-      // They were the other seat's: the new one gets its own wake, and its return is no news of the old one.
+    const resumed = was === 'paused' && kept.watch.state === 'on';
+    // The request was for another seat, or for a stop seen before the pause: one still stopped is asked for again.
+    if (moved || resumed) {
       delete kept.wake;
+      d.restart(origin);
+    }
+    if (moved) {
+      // They were the other seat's, whose end is no news of this one.
       for (const key of Object.keys(kept.told)) if (key.startsWith('seat')) delete kept.told[key];
     }
-    if (moved || (was === 'paused' && kept.watch.state === 'on')) d.restart(origin);
     return saved(async () => [await d.view(kept)], checked.note);
   }
 
@@ -121,14 +136,18 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (read.issue.closed) return refused('invalid', `L’issue #${n} de ${origin} est fermée sur GitHub.`);
     if (!confirm) return work.preview(kept, read.issue, true);
 
-    const nodes = await rig.nodes(rigOf(seat));
+    const nodes = await answered(rig.nodes(rigOf(seat)));
     const why = notNow(origin, seat, seatOf(nodes, seat)) ?? (await d.signedOut(nodes, seat) ? SIGNED_OUT : undefined);
     if (why) return refused('failed', why);
     const given = await work.give(kept, n, read.issue, true, () => !d.stopping());
-    if (given?.ok) return { views: [await d.view(kept)] };
+    if (given?.ok) {
+      const open = known?.ask !== undefined && known.answer === undefined;
+      const note = 'La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer.';
+      return { views: [await d.view(kept)], ...(open ? { reason: note } : {}) };
+    }
     // Its brief is kept, since OpenRig may have the row: the next try sends the same one.
     const next = kept.watch.state === 'on' ? 'Ledge réessaie au prochain passage.' : 'Relance la même commande pour réessayer.';
-    return refused('failed', `L’issue #${n} n’est pas donnée : ${given ? oneLine(given.reason) : outbox.problem()?.text ?? 'Ledge s’arrête.'}\n${next}`);
+    return refused('failed', `L’issue #${n} n’est pas donnée : ${given ? oneLine(given.reason) : outbox.problem()?.text ?? STOPPING}\n${next}`);
   }
 
   async function takeOver(kept: KeptWatch, raw: unknown, dryRun: boolean): Promise<Answer> {
@@ -136,12 +155,18 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (kept.watch.state !== 'paused') return refused('invalid', `Mets d’abord la surveillance en pause : ledge issues pause ${origin}`);
     const bot = importBot(raw);
     if (!bot.ok) return refused('invalid', bot.reason);
-    if (!sameOrigin(normalOrigin(`github.com/${bot.repo}`) ?? undefined, origin)) {
-      return refused('invalid', `L’état du bot est celui d’un autre dépôt (${oneLine(bot.repo)}), pas de ${origin}.`);
+    const named = normalOrigin(`github.com/${bot.repo}`);
+    if (!named || !sameOrigin(named, origin)) return refused('invalid', `L’état du bot est celui d’un autre dépôt (${oneLine(bot.repo)}), pas de ${origin}.`);
+    if (named !== origin) {
+      // The ids of the rows are made from the name as written: another case would make a second row for an issue of the bot.
+      return refused('invalid', `Le bot écrit ce dépôt ${named}, et cette surveillance ${origin} : une issue pourrait être donnée deux fois. ` +
+        (Object.keys(kept.issues).length ? 'Elle a déjà des issues enregistrées sous ce nom, donc l’import est impossible.'
+          : `Recrée-la sous le nom exact : ledge issues rm ${origin}, puis ledge issues add ${named} --to ${kept.watch.seat} --paused`));
     }
     const into = dryRun ? structuredClone(kept) : kept;
     into.issues = { ...bot.issues, ...into.issues };
-    // The lower baseline loses nothing, and gives nothing twice: the bot's file names every issue it handled above its own.
+    // The lower baseline loses nothing, and gives nothing twice: the bot's file names every issue it handled, those below its own
+    // baseline included.
     if (into.baseline === undefined || bot.baseline < into.baseline) into.baseline = into.floor = bot.baseline;
     return dryRun ? { views: [await d.view(into)] } : saved(async () => [await d.view(into)]);
   }
@@ -151,7 +176,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
       return refused('forbidden', 'Seul le propriétaire change la surveillance des issues ou donne une issue, depuis son propre terminal.');
     }
     if (!d.loaded.ok) return refused('failed', unreadableState(paths().issues, d.loaded.error));
-    if (d.stopping()) return refused('failed', 'Ledge s’arrête.');
+    if (d.stopping()) return refused('failed', STOPPING);
     if (cmd.op === 'list' && cmd.repo === undefined) {
       return { views: await Promise.all(Object.values(state.watches).filter(k => !k.removed).map(d.view)) };
     }
@@ -162,7 +187,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     if (settings.origin !== undefined && !sameOrigin(normalOrigin(settings.origin) ?? undefined, origin)) {
       return refused('invalid', 'Une surveillance ne change pas de dépôt : retire-la, puis ajoute l’autre dépôt.');
     }
-    if (cmd.op === 'add') return d.alone(() => add(origin, settings));
+    if (cmd.op === 'add') return d.alone(async () => (d.stopping() ? refused('failed', STOPPING) : add(origin, settings)));
 
     const { op, number: n } = cmd;
     const act = async (): Promise<Answer> => {
@@ -184,7 +209,16 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
       }
     };
     // What only reads does not wait for a pass, which may take minutes.
-    return changes(cmd) ? d.alone(act) : act();
+    if (!changes(cmd)) return act();
+    const running = find(origin);
+    if ((op === 'pause' || op === 'rm') && running && !running.removed) {
+      // A running pass asks before each thing it does: it stops here, and the rest waits for its end. Already done, this change
+      // is saved even if the daemon stops meanwhile.
+      if (op === 'pause') running.watch.state = 'paused'; else running.removed = true;
+      outbox.save();
+      return d.alone(() => (op === 'pause' ? edit(running, { state: 'paused' }) : remove(running)));
+    }
+    return d.alone(async () => (d.stopping() ? refused('failed', STOPPING) : act()));
   }
 
   return async cmd => {
@@ -192,6 +226,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     try {
       return answer(await answerTo(cmd));
     } catch (e) {
+      if (d.stopping()) return answer(refused('failed', STOPPING));
       const why = redact((e as Error).message);
       log(`issues: ${cmd.op} failed: ${why}`);
       return answer(refused('failed', `La commande a échoué : ${oneLine(why)}`));

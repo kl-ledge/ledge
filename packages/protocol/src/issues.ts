@@ -74,3 +74,10 @@ export const IssuesResultSchema = z.object({
   code: IssueRefusalSchema.catch('invalid').optional()
 });
 export type IssuesResult = z.infer<typeof IssuesResultSchema>;
+
+/** A snapshot without the daemon's offer of issue watches, for a front of another machine: they are set on their own. */
+export function withoutIssues<T extends { type: string; daemon?: { issues?: boolean } }>(msg: T): T {
+  if (msg.type !== 'snapshot' || msg.daemon?.issues === undefined) return msg;
+  const { issues: _, ...daemon } = msg.daemon;
+  return { ...msg, daemon };
+}

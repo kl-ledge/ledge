@@ -173,6 +173,34 @@ describe('edit, pause, resume', () => {
     expect(t.w.news).toHaveLength(1);
   });
 
+  it('asks the coordinator again after a pause, the rig being still stopped', async () => {
+    const t = world();
+    t.issue(11);
+    t.w.seat = 'stopped';
+    await t.pass();
+    await ask(t, 'resume');
+    await t.after(2);
+    expect(t.w.wakes).toHaveLength(1);
+    await ask(t, 'pause');
+    await ask(t, 'resume');
+    await t.after(4);
+    expect(t.w.wakes).toHaveLength(2);
+    expect(t.w.wakes[1]!.id).not.toBe(t.w.wakes[0]!.id);
+  });
+
+  it.each(['pause', 'rm'] as const)('stops a running pass before its next give: %s', async op => {
+    const t = world();
+    t.issue(11); t.issue(12);
+    let answer: Promise<IssuesResult> | undefined;
+    t.w.onGive = () => { answer ??= ask(t, op); };
+    await t.pass();
+    const r = await answer!;
+    expect(r.code).toBeUndefined();
+    expect(r.views).toHaveLength(op === 'rm' ? 0 : 1);
+    expect(t.given()).toEqual([11]);
+    expect(onDisk(t).watches[O]).toMatchObject({ issues: { 11: { status: 'given' } }, ...(op === 'rm' ? { removed: true } : { watch: { state: 'paused' } }) });
+  });
+
   it('keeps the wake when the seat is the same', async () => {
     const t = world();
     t.issue(11);
@@ -292,6 +320,18 @@ describe('give', () => {
     t.w.rows.set(askIdOf(11), { state: 'done', answer: 'do' });
     await t.after(4);
     expect(t.given()).toEqual([11]);
+  });
+
+  it('says that a question still open can be ignored, and says nothing once it is answered', async () => {
+    const t = world();
+    for (const n of [11, 12]) t.issue(n, 20, { labels: ['enhancement'] });
+    await t.pass();
+    t.w.rows.set(askIdOf(12), { state: 'done', answer: 'later' });
+    await t.after(2);
+    const open = await ask(t, 'give', { number: 11, confirm: true });
+    expect(open).toMatchObject({ views: [{}], reason: expect.stringContaining('tu peux l’ignorer') });
+    expect(open.code).toBeUndefined();
+    expect((await ask(t, 'give', { number: 12, confirm: true })).reason).toBeUndefined();
   });
 
   it('does not put to the owner a feature they gave before its ask was taken', async () => {
@@ -461,6 +501,17 @@ describe('who may ask, and what cannot be answered', () => {
     expect(r.reason).not.toContain('abc123');
     await t.w.service.stop();
     expect(await ask(t, 'pause')).toMatchObject({ rid: 'r1', code: 'failed' });
+  });
+
+  it('keeps a pause asked before the stop, which held the running pass at once', async () => {
+    const t = world();
+    let paused: Promise<IssuesResult> | undefined;
+    t.w.onNodes = () => { paused ??= ask(t, 'pause'); };
+    void t.w.service.pass();
+    while (!paused) await new Promise(setImmediate);
+    await t.w.service.stop();
+    expect(await paused).toMatchObject({ views: [{ watch: { state: 'paused' } }] });
+    expect(onDisk(t).watches[O]!.watch.state).toBe('paused');
   });
 
   it('goes on after a command that failed', async () => {
