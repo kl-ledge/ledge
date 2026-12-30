@@ -1,0 +1,17 @@
+---
+import type { Locale } from '../i18n/index.ts';
+import { commands, type CommandId } from '../data/setups.ts';
+
+// A command, or a few lines for a file, with where they go. `scripts/copy.ts` adds the button that copies them.
+interface Props {
+  id: CommandId;
+  where?: string;
+  lang: Locale;
+}
+const { id, where, lang } = Astro.props;
+---
+
+<div class="cb" data-command>
+  <div class="cb__bar" data-command-bar><span class="cb__where">{where}</span></div>
+  <pre tabindex="0"><code>{commands[id][lang]}</code></pre>
+</div>

@@ -1,4 +1,5 @@
 import type { Catalogue } from './fr.ts';
+import { setupEn } from './setup.en.ts';
 
 // The English copy: the same meaning as the French, in plain product English. The English page serves the English captures
 // (public/media/en), so the labels it quotes are the English app's ("New session", "Allow").
@@ -172,6 +173,7 @@ export const en: Catalogue = {
       relay: 'The hosted relay is invitation-only. You can host your own.'
     }
   },
+  setup: setupEn,
   footer: {
     tagline: 'Ledge {version}. A new way to work with your agents.',
     tour: 'Guided tour',

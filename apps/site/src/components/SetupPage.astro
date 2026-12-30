@@ -1,23 +1,55 @@
 ---
 import Base from '../layouts/Base.astro';
+import { setups, type SetupGroup } from '../data/setups.ts';
 import { locales, type Locale } from '../i18n/index.ts';
 import Footer from './Footer.astro';
+import SetupSection from './SetupSection.astro';
 import TopBar from './TopBar.astro';
 
-// The setup page, in the language asked for: `/install/` renders it in English and `/fr/installer/` in French.
+// The setup page, in the language asked for: `/install/` renders it in English and `/fr/installer/` in French. The cards
+// on the table ask for the visitor's case; every guide is on the page, so it can be searched, printed and linked to.
 interface Props {
   lang: Locale;
 }
 const { lang } = Astro.props;
 const t = locales[lang].copy;
+const groups: SetupGroup[] = ['start', 'further', 'help'];
 ---
 
 <Base lang={lang} page="install">
   <header class="setup-head">
     <div class="page">
       <TopBar t={t} lang={lang} page="install" />
-      <h1 id="top">{t.meta.install.title}</h1>
+      <div class="stack setup-head__copy">
+        <h1 id="top" class="setup-head__title">{t.meta.install.title}.</h1>
+        <p class="lead setup-head__lead">{t.setup.lead}</p>
+      </div>
+      <div class="stack table cases">
+        <h2 class="cases__title">{t.setup.which}</h2>
+        {groups.map(group => (
+          <div class="stack cases__group">
+            <h3 class="cases__label">{t.setup.groups[group]}</h3>
+            <div class="cases__grid">
+              {setups.filter(setup => setup.group === group).map(setup => (
+                <a class="case press" href={`#${setup.anchor[lang]}`}>
+                  <span class="case__name">{t.setup.guides[setup.id].title}</span>
+                  <span class="case__text">{t.setup.guides[setup.id].card}</span>
+                  {setup.preview && <span class="badge">{t.setup.preview}</span>}
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   </header>
+  <main class="section">
+    <div class="page guide" data-copy-label={t.setup.copy} data-copied-label={t.setup.copied}>
+      <nav class="toc" aria-label={t.setup.contents}>
+        <ul>{setups.map(setup => <li><a href={`#${setup.anchor[lang]}`}>{t.setup.guides[setup.id].title}</a></li>)}</ul>
+      </nav>
+      <div class="guide__sections">{setups.map(setup => <SetupSection setup={setup} lang={lang} />)}</div>
+    </div>
+  </main>
   <Footer t={t} lang={lang} />
 </Base>

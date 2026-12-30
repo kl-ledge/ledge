@@ -1,3 +1,4 @@
+import { initCopy } from './copy.ts';
 import { initScene } from './scene.ts';
 import { initShowcase } from './showcase.ts';
 import { initTui } from './tui.ts';
@@ -12,6 +13,7 @@ try {
   // A browser without matchMedia gets the animated page.
 }
 
+initCopy();
 initVideos(still);
 initShowcase(still);
 initTui(still);

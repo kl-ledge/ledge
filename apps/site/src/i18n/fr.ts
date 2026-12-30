@@ -1,3 +1,5 @@
+import { setupFr } from './setup.fr.ts';
+
 // The French copy, word for word the text of the approved mockup (`mockup/Accueil.html`, `mockup/Installer.html`).
 // A `{name}` hole is filled by the component with a piece of markup (a command in `<code>`, a coloured word) or a value.
 export const fr = {
@@ -170,6 +172,7 @@ export const fr = {
       relay: 'Le relais hébergé est sur invitation. Vous pouvez héberger le vôtre.'
     }
   },
+  setup: setupFr,
   footer: {
     tagline: 'Ledge {version}. Une nouvelle façon de travailler avec vos agents.',
     tour: 'Visite guidée',
