@@ -423,7 +423,7 @@ describe('an exchange', () => {
     expect(popup()).toHaveAccessibleName('Exchange between Ada and Ben');
     await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
     // The line's number: the day's, which the threads may not all hold.
-    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent(/^3 messages today$/);
+    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent(/^3 exchanges today$/);
     // Logos, as on the board: no mascot.
     expect(popup()!.querySelectorAll('.conv-who .logo')).toHaveLength(2);
     expect(popup()!.querySelector('.conv-who [class*="bot"]')).toBeNull();
@@ -433,7 +433,7 @@ describe('an exchange', () => {
     expect(chip).toHaveFocus();
   });
 
-  it("wears the pack: its icon, else the mascot the board shows", async () => {
+  it("wears the pack's icon, else the provider's logo: a mascot cannot be read that small", async () => {
     act(() => { daemonStore.apply({ type: 'snapshot', sessions: TEAM } as never); });
     render(app());
     talk();
@@ -445,8 +445,8 @@ describe('an exchange', () => {
       expect(pictures()).toEqual([]);
       act(() => setPack(pack as unknown as Parameters<typeof setPack>[0]));
       expect(document.querySelector('.board-pet')).toHaveAttribute('src', 'blob:http://x/pet');
-      expect(pictures()).toEqual(['blob:http://x/pet']);
-      expect(popup()!.querySelectorAll('.conv-who img')).toHaveLength(2);
+      expect(pictures()).toEqual([]);
+      expect(popup()!.querySelectorAll('.conv-who .logo > svg')).toHaveLength(2);
       act(() => setPack({ ...pack, icons: { claude: 'blob:http://x/icon' } } as unknown as Parameters<typeof setPack>[0]));
       expect(pictures()).toEqual(['blob:http://x/icon']);
     } finally { act(() => setPack(null)); }

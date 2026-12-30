@@ -1086,9 +1086,9 @@ export const fr = {
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
-      /** The session being read gave its place to another. */
-      /** An exchange's number, the one on its line. */
-      today: (n: number) => `${plural(n, `${n} message`, `${n} messages`)} aujourd’hui`,
+      /** An exchange's number, the one on its line: messages, and the tasks handed over. */
+      today: (n: number) => `${plural(n, `${n} échange`, `${n} échanges`)} aujourd’hui`,
+      /** The session being read gave its place to another; `relay` is also said over an agent that takes over. */
       relay: 'Relève', relieved: (n: string) => `${n} a pris la suite`
     }
   },

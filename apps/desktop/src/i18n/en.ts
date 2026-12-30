@@ -1016,7 +1016,7 @@ export const en: Messages = {
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
-      today: (n: number) => `${pluralEn(n, `${n} message`, `${n} messages`)} today`,
+      today: (n: number) => `${pluralEn(n, `${n} exchange`, `${n} exchanges`)} today`,
       relay: 'Handover', relieved: (n: string) => `${n} took over`
     }
   },
