@@ -28,9 +28,32 @@ env:
   PLAYWRIGHT_HTML_OPEN: never
 
 jobs:
+  # On a push to main, whether its pull request already tested this very tree (scripts/main-tested.mjs): the other jobs
+  # then skip. Any doubt runs them, and so does this job failing. A pull request skips this job.
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/main-tested.mjs e2e.yml "$GITHUB_SHA"
+
   # Which suites this run needs: the ones a pull request's changes reach, the island's on a push to main, all of them at night or
   # by hand.
   changes:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -62,7 +85,7 @@ jobs:
 
   island:
     needs: changes
-    if: needs.changes.outputs.island == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.island == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -97,7 +120,7 @@ jobs:
 
   desktop:
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.desktop == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -135,7 +158,7 @@ jobs:
 
   phone:
     needs: changes
-    if: needs.changes.outputs.phone == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.phone == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -168,6 +191,19 @@ jobs:
           path: apps/mobile/e2e-results.json
           if-no-files-found: ignore
           retention-days: 14
+
+  # Every other job passed on this pull request, a skipped one included: keep the tree it tested, which main then need not
+  # test again (scripts/release-proof.mjs).
+  tested-tree:
+    needs: [changes, island, desktop, phone]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/keep-tested-tree
 
   # A red night opens the « E2E rouge sur main » issue, or comments on the open one. Started by hand, the same text only goes in
   # the run's summary. The issue lists tests only, never a log line: no machine name or personal detail.
