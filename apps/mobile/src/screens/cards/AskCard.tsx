@@ -178,7 +178,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
         ? <p className="text-body whitespace-pre-wrap [overflow-wrap:anywhere] text-muted">{body}</p>
         : <a href={open} className="line-clamp-3 text-body [overflow-wrap:anywhere] text-muted">{body}</a>)}
       {!full && !composing && (ask.bodyTruncated || body.length > 180 || body.split('\n').length > 3) && <a href={open} className="-mt-1 self-start text-[13px] font-medium underline-offset-2 hover:underline">{A.readAll}</a>}
-      {full && ask.images && <PhoneThumbs store={store} refs={ask.images} names={ask.images.map(askImageName)} limit={4} />}
+      {full && ask.images && <PhoneThumbs store={store} refs={ask.images} names={ask.images.map(askImageName)} limit={4} max={150} />}
       {full && (ask.evidenceRef || ask.detail) && (
         <dl className="grid grid-cols-[74px_minmax(0,1fr)] gap-x-3 gap-y-2 text-small">
           <dt className="text-muted">{copy.detail.asked}</dt><dd className="m-0">{timeOf(ask.createdAt)}</dd>

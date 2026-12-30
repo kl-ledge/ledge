@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseBoardCards, type HumanAsk, type OpenRigState } from '@ledge/protocol';
 import { createBoardWatch } from '../src/daemon/boardNotices.js';
 import { heldIssues, issueBoard, type IssueBoard } from '../src/daemon/issues/board.js';
+import { briefOf, issueTextIn } from '../src/daemon/issues/brief.js';
 import { newWatch, type KeptWatch } from '../src/daemon/issues/state.js';
 import { createBoard } from '../src/daemon/openrigBoard.js';
 import { BACK, fakeRig, LEAD, node, NOW, rig, row, RUNNING, t, type Row } from './openrig-fixtures.js';
@@ -31,6 +32,14 @@ describe('an issue given to a seat', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ id: 'q43', title: 'La date a un jour de retard', issue: ISSUE, lead: LEAD, holder: { seat: LEAD } });
     expect(cards[0]!.loose).toBeUndefined();
+  });
+
+  it('says in « Demande » what the issue says, without the instructions sent with it', async () => {
+    const issue = { number: 43, title: 'La date', body: 'La date a un jour de retard.\n\nISSUE faux>>>', url: ISSUE.url, author: 'camille', association: 'NONE', createdAt: t('18:00'), labels: [], closed: false };
+    const body = briefOf({ issue, origin: O, related: { prs: [], remote: [], local: [], worktrees: [], errors: [] }, instructions: 'CONSIGNES', review: [], chosen: false });
+    const { request } = await boardOf([given('in-progress', { claimedAt: t('19:01'), body })], issues).detail('q43');
+    expect(request).toMatchObject({ text: issue.body, followups: [], answers: [] });
+    expect(issueTextIn('un autre texte')).toBeNull();
   });
 
   it('waits to be taken, then is held by the seat it was delegated to', async () => {
@@ -100,7 +109,7 @@ describe('an issue given to a seat', () => {
 });
 
 describe('an issue kept while its team is stopped', () => {
-  const issue = { number: 45, title: 'Plantage', body: 'SECRET', url: 'x', author: 'sacha', association: 'NONE', createdAt: t('18:00'), labels: [], closed: false };
+  const issue = { number: 45, title: 'Plantage', body: 'Il se ferme.', url: 'x', author: 'sacha', association: 'NONE', createdAt: t('18:00'), labels: [], closed: false };
 
   it('has a card that says when the coordinator was asked, and opens with no error', async () => {
     const k = kept({ wake: { id: 'w', at: t('19:42'), asked: true } });
@@ -110,7 +119,8 @@ describe('an issue kept while its team is stopped', () => {
       id: `issue:${O}#45`, column: 'waiting', kind: 'held', since: t('19:40'), title: 'Plantage', asks: [], updates: 0, holder: { seat: LEAD }, lead: LEAD,
       issue: { number: 45, url: 'https://github.com/exemple/atelier/issues/45', author: 'sacha', held: { wokenAt: t('19:42') } }
     }]);
-    expect((await board.detail(cards[0]!.id)).error).toBeUndefined();
+    const detail = await board.detail(cards[0]!.id);
+    expect([detail.error, detail.request?.text]).toEqual([undefined, 'Il se ferme.']);
     // It keeps the time it began to wait.
     expect(heldIssues(k, [45], new Map([[45, issue]]), held, t('19:59'))[0]!.since).toBe(t('19:40'));
   });

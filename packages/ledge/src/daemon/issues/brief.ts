@@ -88,6 +88,9 @@ export function briefOf(o: { issue: Issue; origin: string; related: Related; ins
   ].join('\n');
 }
 
+/** The issue's own text in a brief: what its two marks enclose. Null for a text that is no brief. */
+export const issueTextIn = (brief: string): string | null => /^<<<ISSUE ([0-9a-f]{16})\n([\s\S]*)\nISSUE \1>>>$/m.exec(brief)?.[2] ?? null;
+
 /** A stranger's value in an inline code span it cannot end, so it forms no link and passes for no line of Ledge's where
  *  Markdown is rendered, and still reads well where it is not. */
 const code = (value: string): string => `\`${value.replace(/`/g, '’') || '?'}\``;

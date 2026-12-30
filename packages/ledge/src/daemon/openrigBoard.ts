@@ -11,6 +11,7 @@ import { actsByRow, createSent, rowOfAct, type AskPlace, type SentWhat, type Sta
 import { attachedTo, permissionsOf } from './openrigSettled.js';
 import { answerText, reportsOf, requestOf as requestDetail, tasksOf, withinBudget } from './openrigTasks.js';
 import { askedIssue, type IssueBoard } from './issues/board.js';
+import { issueTextIn } from './issues/brief.js';
 import { groupByMission, type ChainCard, type MissionCard } from './openrigMissionCards.js';
 import {
   CHAIN_MAX, CHANGED_MS, HANDOFF_MAX, delegates, ENDS, holderNotes, isPerson, isSweep, obj, onRow, OPERATOR_RIGS, oneLine, queueReader, rigOf, saidIn, str, titleOf, toPerson, type Json,
@@ -878,7 +879,8 @@ export function createBoard(deps: BoardDeps): BoardService {
   const detail = async (id: string, o: { seenBefore?: string | null } = {}): Promise<CardDetail> => {
     const empty = (error: string): CardDetail => ({ id, thread: [], proofs: [], history: [], error });
     // An issue Ledge holds has nothing in OpenRig: its card says all there is.
-    if (deps.issues?.().held.some(c => c.id === id)) return { id, thread: [], proofs: [], history: [], tasks: [] };
+    const issues = deps.issues?.(), held = issues?.held.find(c => c.id === id), text = issues?.texts.get(id);
+    if (held) return { id, thread: [], proofs: [], history: [], tasks: [], ...(text ? { request: { at: held.since, text, followups: [], answers: [] } } : {}) };
     const st = await deps.state();
     const where = reach(st);
     if (!('url' in where)) return empty(where.openrig);
@@ -1010,7 +1012,8 @@ export function createBoard(deps: BoardDeps): BoardService {
       if (onRow(on)) waited.add(on);
       blockedOnOf(await q.journal(r) ?? []).forEach(x => waited.add(x));
     }
-    const { request, partial: requestPartial } = await requestDetail({ rows: work, questions: waited, asks: openAsks.filter(a => waited.has(a.id) || work.has(a.id)), settled, q });
+    const gives = [...work.values()].find(r => issueOf(r)), said = gives && issueTextIn(str(gives.body) ?? '');
+    const { request, partial: requestPartial } = await requestDetail({ ...(said ? { issue: { at: str(gives.tsCreated) ?? '', text: said } } : {}), rows: work, questions: waited, asks: openAsks.filter(a => waited.has(a.id) || work.has(a.id)), settled, q });
     // A journal that failed now, though its earlier steps are shown, may hide the latest ones.
     if (tasksPartial || requestPartial || settledPartial || q.missed()) partial = true;
     if (news.size > CARD_REPORTS_MAX) partial = true;

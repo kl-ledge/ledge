@@ -109,10 +109,12 @@ function parkedAnswers(row: Json, steps: readonly Json[]): Answer[] {
 /** The person's requests among the rows, and their answers: to `questions` (question rows by id), to the open `asks`, to parked rows and
  *  to permissions (`settled`, found apart: their rows do not say by themselves who answered).
  *  Undefined when the person asked nothing here. */
-export async function requestOf(x: { rows: ReadonlyMap<string, Json>; questions: Iterable<string>; asks: readonly HumanAsk[]; settled: readonly SettledPermission[]; q: QueueReader }): Promise<{ request?: CardRequest; partial: boolean }> {
+export async function requestOf(x: { rows: ReadonlyMap<string, Json>; questions: Iterable<string>; asks: readonly HumanAsk[]; settled: readonly SettledPermission[]; q: QueueReader;
+  /** What stands for the request when the person made none: the GitHub issue the work comes from. */ issue?: { at: string; text: string } }): Promise<{ request?: CardRequest; partial: boolean }> {
   let partial = false;
   const asked = [...x.rows.values()].filter(isRequest).sort((a, b) => (str(a.tsCreated) ?? '').localeCompare(str(b.tsCreated) ?? '') || idOf(a).localeCompare(idOf(b)));
-  if (!asked.length) return { partial };
+  const first = asked[0] ? undefined : x.issue;
+  if (!asked.length && !first) return { partial };
   const said = (r: Json) => ({ at: str(r.tsCreated) ?? '', text: whole(withoutMissionLine(str(r.body) ?? '') || titleOf(r)) });
   const answers = new Map<string, Answer>();
   let replies: Promise<readonly Json[]> | undefined;
@@ -133,7 +135,7 @@ export async function requestOf(x: { rows: ReadonlyMap<string, Json>; questions:
   }
   for (const { id, ...a } of x.settled) answers.set(id, a);
   return { partial, request: {
-    ...said(asked[0]!), followups: asked.slice(1).slice(-SAID_MAX).map(said),
+    ...(first ? { at: first.at, text: whole(first.text) } : said(asked[0]!)), followups: asked.slice(1).slice(-SAID_MAX).map(said),
     answers: [...answers.values()].map(a => ({ ...a, question: whole(a.question), text: whole(a.text) })).sort((a, b) => a.at.localeCompare(b.at)).slice(-SAID_MAX)
   } };
 }
