@@ -29,7 +29,7 @@ async function boot(page: Page, theme: 'dark' | 'light') {
   await page.addInitScript(t => { try { localStorage.setItem('desktop.lang', 'fr'); localStorage.setItem('desktop.theme', t); } catch { /* ignore */ } }, theme);
   const daemon = await fakeDaemon(page, busy, { projects: twoProjects, threads: { otto: ottoThread } });
   await page.goto('/'); await ideReady(page);
-  await expect(page.locator('.agent-seat').first()).toBeVisible();
+  await expect(page.locator('.board-zone [data-agent]').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return daemon;
 }
@@ -39,7 +39,7 @@ for (const theme of ['dark', 'light'] as const) {
     const daemon = await boot(page, theme);
     const otto = busy.find(s => s.id === 'otto')!;
     daemon.upsert({ ...otto, lastMessage: { id: 'sent-1', to: 'Nova', peer: 'nova', summary: 'Les tests de l\'overlay passent', at: new Date().toISOString() } });
-    await expect(page.locator('.exchange-wire path')).toHaveCount(1);
+    await expect(page.locator('.board-say')).toHaveCount(1);
     await page.screenshot({ path: `${SCREENS}desktop-atelier-${theme}.png` });
   });
 
