@@ -1155,17 +1155,63 @@ describe('a row nobody takes', () => {
     expect(t.w.news).toHaveLength(1);
     expect(t.w.news[0]).toMatchObject({ url: page(11), key: expect.stringContaining('stale:11'), text: expect.stringContaining(SEAT) });
     t.w.rows.set(idOf(11), { state: 'in-progress', pickup: 'claimed', seat: SEAT });
-    await t.after(4);
+    await t.after(10);
     expect(t.w.news.slice(1).map(n => n.text)).toEqual([`L’issue #11 de ${O} a été prise ou close.`]);
+  });
+
+  it('has its row read every ten minutes, while an open ask is read at every pass', async () => {
+    const t = world();
+    t.issue(11); t.issue(12, 20, { labels: ['feature'] });
+    await t.pass();
+    const reads = (id: string): number => t.w.rowReads.filter(r => r === id).length;
+    expect(reads(idOf(11))).toBe(1);
+    t.w.rowReads.length = 0;
+    await t.after(8);
+    expect([reads(idOf(11)), reads(askIdOf(12))]).toEqual([0, 4]);
+    await t.after(2);
+    expect([reads(idOf(11)), reads(askIdOf(12))]).toEqual([1, 5]);
+    await t.after(20);
+    expect(reads(idOf(11))).toBe(3);
+  });
+
+  it('keeps its problem, and tells it again until taken, at the passes that do not read it', async () => {
+    const t = await given();
+    t.w.newsOk = false;
+    await t.after(122);
+    expect(t.w.news).toHaveLength(2);
+    t.w.newsOk = true;
+    await t.after(6);
+    expect(t.w.news).toHaveLength(3);
+    expect(t.w.service.views()[0]!.problems).toMatchObject([{ key: 'stale:11' }]);
+  });
+
+  it.each([['at once', 10], ['after it was told as not taken', 130]])('is told once when OpenRig no longer has it, then no longer read: %s', async (_, minutes) => {
+    const t = await given();
+    await t.after(minutes - 10);
+    const before = t.w.news.length;
+    t.w.rows.clear();
+    t.w.newsOk = false;
+    await t.after(10);
+    expect(t.kept().issues['11']).toMatchObject({ status: 'given', settled: true });
+    await t.restart();
+    t.w.rowReads.length = 0;
+    t.w.newsOk = true;
+    await t.after(40);
+    const told = t.w.news.slice(before);
+    expect(new Set(told.map(n => n.key)).size).toBe(1);
+    expect(told).toHaveLength(2);
+    expect(told[0]).toMatchObject({ url: page(11), text: expect.stringContaining(`OpenRig n’a plus la ligne de l’issue #11 de ${O}`) });
+    expect(t.w.rowReads).toEqual([]);
+    expect([t.given(), t.w.service.views()[0]!.problems]).toEqual([[11], []]);
   });
 
   it('is no longer read once closed', async () => {
     const t = await given();
     t.w.rows.set(idOf(11), { state: 'done', pickup: 'terminal' });
-    await t.after(2);
+    await t.after(10);
     expect(t.kept().issues['11']).toMatchObject({ settled: true });
     t.w.rowReads.length = 0;
-    await t.after(4);
+    await t.after(12);
     expect(t.w.rowReads).toEqual([]);
   });
 
@@ -1186,9 +1232,10 @@ describe('a row nobody takes', () => {
 
   it('is not told while its row cannot be read', async () => {
     const t = await given();
-    t.w.rows.clear();
+    t.w.rowsUnreadable = true;
     await t.after(130);
     expect(t.w.news).toEqual([]);
+    expect(t.kept().issues['11']).not.toHaveProperty('settled');
   });
 });
 

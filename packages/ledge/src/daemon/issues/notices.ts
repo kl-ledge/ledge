@@ -117,6 +117,10 @@ export const stale = (origin: string, seat: string, n: number, hours: number): P
   cleared: `L’issue #${n} de ${origin} a été prise ou close.`
 });
 
+export const gone = (origin: string, n: number, qitem: string): string =>
+  `OpenRig n’a plus la ligne de l’issue #${n} de ${origin} (${qitem}) : Ledge ne la suit plus.\n` +
+  'Il ne la redonnera pas, car le travail a pu être fait. Regarde sur GitHub où elle en est, et vois avec le siège s’il en reste.';
+
 export const skipped = (origin: string, n: number, author: string): string =>
   `L’issue #${n} de ${origin} est laissée de côté : son auteur, @${oneLine(author) || '?'}, n’est pas collaborateur du dépôt.\n` +
   `Pour la donner quand même : ledge issues give ${origin} ${n}`;

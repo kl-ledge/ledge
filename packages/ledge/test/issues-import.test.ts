@@ -65,6 +65,8 @@ type World = ReturnType<typeof world>;
 const take = (t: World, imported: unknown = bot(), more: Partial<IssuesCmd> = {}): Promise<IssuesResult> =>
   t.w.service.run({ type: 'issues.cmd', rid: 'r1', op: 'import', repo: O, imported, ...more });
 const paused = (kept: Parameters<typeof world>[1] = { baseline: undefined }): World => world({ state: 'paused', authors: 'all' }, kept);
+/** The row of the bot's issue still open, which OpenRig keeps. */
+const openRow = (t: World): unknown => t.w.rows.set('qitem-20261220080000-ab12cd', { state: 'in-progress', pickup: 'claimed' });
 const text = (t: World): string => readFileSync(t.w.file, 'utf8');
 
 describe('import', () => {
@@ -74,6 +76,7 @@ describe('import', () => {
     t.issue(64, 20, { association: 'NONE' });
     t.issue(65, 20, { labels: ['enhancement'] });
     t.issue(66);
+    openRow(t);
     const r = await take(t);
     expect(r.code).toBeUndefined();
     expect(r.views).toMatchObject([{ baseline: 57, issues: { 60: { status: 'given', settled: true }, 65: { status: 'proposed' } } }]);
@@ -96,6 +99,7 @@ describe('import', () => {
     t.issue(65, 20, { labels: ['enhancement'] });
     // Opened after the bot's last pass and before the watch was added.
     t.issue(66);
+    openRow(t);
     const run = (op: IssuesCmd['op'], more: Partial<IssuesCmd> = {}) => t.w.service.run({ type: 'issues.cmd', rid: 'r2', op, repo: O, ...more });
     expect((await run('add', { watch: { seat: 'lead@dev', authors: 'all', state: 'paused' } })).views).toMatchObject([{ baseline: 66 }]);
     expect((await take(t, bot(), { dryRun: true })).views).toMatchObject([{ baseline: 57 }]);

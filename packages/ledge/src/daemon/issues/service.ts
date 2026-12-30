@@ -9,7 +9,7 @@ import { gateOf, HELD_MS } from './gate.js';
 import { heldOver, heldProblems, pauseGivings, refusedBy, restartWaits, settled, tryOrder, unreadIssue, type Waits } from './held.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
 import { loginProblems, runtimeOf, seatOf, tmpProblems, type Problem } from './health.js';
-import { rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
+import { gone, rigOf, skipped, stale, stuck, tooMany, unread, unreadableState } from './notices.js';
 import { createOutbox } from './outbox.js';
 import { closedRow, issueRid, type IssueRig } from './rig.js';
 import { instructions, type issuesJournal, type KeptState, type KeptWatch, type Loaded } from './state.js';
@@ -24,6 +24,8 @@ import { createWork, entryOf, issuesUrl, issueUrl } from './work.js';
 /** A longer time between two passes is a machine that slept, or a clock that was set. */
 const GAP_MS = 10 * 60_000;
 const HOUR_MS = 3600_000;
+/** The rows given are read less often than the asks, whose answer is waited for: each read is a run of `rig`. */
+const ROWS_MS = 10 * 60_000;
 const EXPIRY = 'login-expiry:';
 
 export { PASS_MS };
@@ -50,6 +52,7 @@ interface Run extends Reading {
   held: number[]; files: IssueWatchView['instructions'];
   /** Since when the seat's state, which usually settles by itself, holds issues. */ heldSince?: number;
   waits: Waits;
+  /** When the rows given were last read. */ rowsReadAt?: number;
 }
 
 /** Claude's sign-in, read at most once in a pass whatever the number of watches. */
@@ -112,6 +115,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       for (const run of runs.values()) {
         delete run.failure;
         delete run.heldSince;
+        delete run.rowsReadAt;
         restartWaits(run.waits, t);
       }
     }
@@ -160,21 +164,25 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     return true;
   }
 
-  /** One piece of news for each issue left out for its author. */
-  async function tellSkipped(kept: KeptWatch): Promise<void> {
+  /** One piece of news for each issue left out for its author, and for each one given whose row is gone. */
+  async function tellIssues(kept: KeptWatch): Promise<void> {
     const { origin } = kept.watch;
     for (const n of numbersOf(kept, e => e.untold === true)) {
       const e = kept.issues[n]!;
-      const taken = await outbox.send(() => isOn(kept), () => rig.news(skipped(origin, n, e.author ?? ''), issueUrl(origin, n), `${origin}:skipped:${n}`));
+      const [text, key] = e.status === 'given' ? [gone(origin, n, e.qitem ?? '?'), 'gone'] : [skipped(origin, n, e.author ?? ''), 'skipped'];
+      const taken = await outbox.send(() => isOn(kept), () => rig.news(text, issueUrl(origin, n), `${origin}:${key}:${n}`));
       if (!taken) return;
       delete e.untold;
       outbox.save();
     }
   }
 
-  /** The rows given that nobody takes, and the keys whose row was read. */
-  async function staleRows(kept: KeptWatch, nodes: unknown): Promise<{ problems: Problem[]; read: Set<string> }> {
+  /** The rows given that nobody takes, and the keys whose row was read: none between two reads, which changes nothing told. */
+  async function staleRows(kept: KeptWatch, run: Run, nodes: unknown): Promise<{ problems: Problem[]; read: Set<string> }> {
     const { origin, seat, staleHours } = kept.watch, problems: Problem[] = [], seen = new Set<string>();
+    // A timer may fire a little early.
+    if (run.rowsReadAt !== undefined && now() - run.rowsReadAt < ROWS_MS - 1000) return { problems, read: seen };
+    run.rowsReadAt = now();
     for (const [n, e] of Object.entries(kept.issues)) {
       if (e.status !== 'given' || e.settled || !e.qitem) continue;
       if (!isOn(kept)) break;
@@ -182,6 +190,12 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       if (!row) {
         // OpenRig does not answer: each further row would wait for its time limit.
         if (!Array.isArray(nodes)) break;
+        if (await rig.holds(e.qitem) === false) {
+          // Nothing more will be known of it: told once, whether or not it was told as not taken.
+          e.settled = e.untold = true;
+          delete kept.told[`stale:${n}`];
+          outbox.save();
+        }
         continue;
       }
       const key = `stale:${n}`, given = Date.parse(e.at);
@@ -243,12 +257,12 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       }
     }
 
-    const rows = await staleRows(kept, nodes);
+    const rows = await staleRows(kept, run, nodes);
     if (!isOn(kept)) return;
     const { failure } = run;
     // A seat stopped for another reason replaces the one told: only its return ends them.
     if (problem) for (const key of Object.keys(kept.told)) if (key.startsWith('seat') && key !== problem.key) delete kept.told[key];
-    await tellSkipped(kept);
+    await tellIssues(kept);
     await tell({
       told: kept.told, scope: origin, may: () => isOn(kept),
       current: [

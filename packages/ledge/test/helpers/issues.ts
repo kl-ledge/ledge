@@ -101,7 +101,7 @@ export function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> 
       create(askIdOf(n), { state: 'pending' });
       return { ok: true, qitem: askIdOf(n) };
     },
-    async row(id) { w.rowReads.push(id); return w.rows.get(id) ?? null; },
+    async row(id) { w.rowReads.push(id); return w.rowsUnreadable ? null : w.rows.get(id) ?? null; },
     async holds(id) { return w.rowsUnreadable ? undefined : w.rows.has(id); },
     async news(text, url, key) { w.news.push({ text, url, key }); return w.newsOk; },
     async wake(id, text) { w.wakes.push({ id, ...text }); return w.wakeOk; }

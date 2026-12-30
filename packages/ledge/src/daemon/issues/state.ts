@@ -14,7 +14,8 @@ const ToldSchema = z.record(z.string(), z.object({
   at: z.string(), cleared: z.string().optional(), text: z.string().optional(), untold: z.literal(true).optional(), over: z.string().optional(),
   issues: z.array(z.number().int().positive()).optional(), cause: z.string().optional()
 }));
-/** `asking`: the owner's decision is not known to be put yet. `untold`: the news of a skipped issue is not known to be taken. */
+/** `asking`: the owner's decision is not known to be put yet. `untold`: the news of an issue skipped, or
+ *  given and then gone from OpenRig, is not known to be taken. */
 const KeptEntrySchema = IssueEntrySchema.extend({ asking: z.literal(true).optional(), untold: z.literal(true).optional() });
 /** `floor`: every issue at or below it is settled, known from a complete read or left to the owner. It rises, and goes down
  *  only under an issue opened again. `wake` is the request to start a stopped rig, `asked` once OpenRig took it. A `removed`
