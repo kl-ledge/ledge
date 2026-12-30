@@ -23,14 +23,22 @@ export type KeptState = z.infer<typeof KeptStateSchema>;
 export type Loaded = { ok: true; state: KeptState } | { ok: false; error: string };
 
 /** Only a missing file is an empty state: one that cannot be read, or is half-written, is an error, since starting over would
- *  take a new baseline and drop the issues in between without a word. */
+ *  take a new baseline and drop the issues in between without a word. The owner reads the reason, so it is French and never
+ *  quotes the file, which holds strangers' issue text. */
 export function loadIssues(path: string): Loaded {
+  let text: string;
   try {
-    return { ok: true, state: KeptStateSchema.parse(JSON.parse(readFileSync(path, 'utf8'))) };
+    text = readFileSync(path, 'utf8');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, state: { v: 1, watches: {} } };
-    return { ok: false, error: redact((e as Error).message) };
+    const { code } = e as NodeJS.ErrnoException;
+    if (code === 'ENOENT') return { ok: true, state: { v: 1, watches: {} } };
+    return { ok: false, error: `lecture impossible (${code})` };
   }
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return { ok: false, error: 'JSON invalide' }; }
+  const read = KeptStateSchema.safeParse(raw);
+  if (read.success) return { ok: true, state: read.data };
+  return { ok: false, error: `forme inattendue à ${read.error.issues[0]?.path.join('.') || 'la racine'}` };
 }
 
 /** The writer of that file. A caller reads through `loadIssues` first and saves nothing when it failed. */

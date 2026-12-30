@@ -4,7 +4,8 @@ import { z } from 'zod';
  * Issue watches (spec 2026-12-30-issue-watch-design): the daemon reads a GitHub repository's new issues and gives each one,
  * once, to an OpenRig seat. It owns them (`~/.ledge/issues.json`); the CLI asks through `issues.cmd`, which only local
  * fronts may send. Parts of different versions read each other (packages/protocol/AGENTS.md): no object here is strict, a
- * key a reader does not know is dropped.
+ * key a reader does not know is dropped. In the view, a value a reader does not know reads as absent; a command and the kept
+ * file refuse it.
  */
 
 /** What a watch is set to. `origin` is `github.com/owner/name`; `checkout` is where local branches and worktrees are looked up. */
@@ -35,10 +36,17 @@ export type IssueEntry = z.infer<typeof IssueEntrySchema>;
 export const IssueProblemSchema = z.object({ key: z.string(), text: z.string(), since: z.string() });
 export type IssueProblem = z.infer<typeof IssueProblemSchema>;
 
+/** As a front reads them: a value only a newer daemon knows is absent, never shown as one of these, and costs nothing else. */
+const seen = <T extends z.ZodTypeAny>(schema: T) => schema.optional().catch(undefined);
+const ShownWatchSchema = IssueWatchSchema.extend({
+  authors: seen(IssueWatchSchema.shape.authors), wake: seen(IssueWatchSchema.shape.wake), state: seen(IssueWatchSchema.shape.state)
+});
+const ShownEntrySchema = IssueEntrySchema.omit({ brief: true }).extend({ status: seen(IssueStatusSchema), answer: seen(IssueEntrySchema.shape.answer) });
+
 /** A watch as a front shows it. `held` numbers wait for their seat; `issues` is keyed by issue number. */
 export const IssueWatchViewSchema = z.object({
-  watch: IssueWatchSchema, baseline: z.number().int().nonnegative().optional(), lastReadAt: z.string().optional(),
-  held: z.array(z.number().int().positive()), issues: z.record(z.string(), IssueEntrySchema.omit({ brief: true })),
+  watch: ShownWatchSchema, baseline: z.number().int().nonnegative().optional(), lastReadAt: z.string().optional(),
+  held: z.array(z.number().int().positive()), issues: z.record(z.string(), ShownEntrySchema),
   problems: z.array(IssueProblemSchema),
   instructions: z.array(z.object({ file: z.string(), own: z.boolean(), error: z.string().optional() }))
 });

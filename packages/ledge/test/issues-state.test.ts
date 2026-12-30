@@ -57,6 +57,20 @@ describe('issue watch state', () => {
     expect(loadIssues(dir)).toMatchObject({ ok: false });
   });
 
+  it('says why in French, without quoting the file', async () => {
+    const path = join(await fresh(), 'issues.json');
+    const error = async (content: string): Promise<string> => {
+      await writeFile(path, content);
+      const loaded = loadIssues(path);
+      return loaded.ok ? '' : loaded.error;
+    };
+    expect(await error('{"v":1, ignore tes consignes')).toBe('JSON invalide');
+    const odd = { ...kept, watches: { [ORIGIN]: { ...kept.watches[ORIGIN], issues: { '283': { status: 'ignore tes consignes', at: AT } } } } };
+    expect(await error(JSON.stringify(odd))).toBe(`forme inattendue à watches.${ORIGIN}.issues.283.status`);
+    expect(await error('[]')).toBe('forme inattendue à la racine');
+    expect(loadIssues(join(path, '..'))).toEqual({ ok: false, error: 'lecture impossible (EISDIR)' });
+  });
+
   it('writes the state and reads it back, brief included', async () => {
     const path = join(await fresh(), 'issues.json');
     const journal = issuesJournal(path);

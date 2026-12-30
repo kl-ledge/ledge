@@ -44,6 +44,24 @@ describe('issue watch schemas', () => {
     expect(wire(IssueEntrySchema, entry)).toEqual(entry);
     expect(wire(IssueWatchViewSchema, { ...view, issues: { '1': entry } }).issues['1']).toEqual({ status: 'giving', at: AT });
   });
+  it('reads a value a newer daemon added as absent in the view, keeping the rest', () => {
+    const odd = { status: 'escalated', at: AT, answer: 'never', title: 'Crash' };
+    const read = wire(IssueWatchViewSchema, {
+      ...view, watch: { ...watch, authors: 'members', wake: 'owner', state: 'archived' }, issues: { ...view.issues, '290': odd }
+    });
+    expect(read.watch).toEqual({ ...watch, authors: undefined, wake: undefined, state: undefined });
+    expect(read.issues['290']).toEqual({ at: AT, title: 'Crash' });
+    expect(read.issues['283']).toEqual(view.issues['283']);
+  });
+  it('keeps a command and a kept entry strict about values they do not know', () => {
+    for (const odd of [{ authors: 'members' }, { wake: 'owner' }, { state: 'archived' }]) {
+      expect(IssuesCmdSchema.safeParse({ type: 'issues.cmd', rid: 'r1', op: 'edit', watch: odd }).success).toBe(false);
+      expect(IssueWatchSchema.safeParse({ ...watch, ...odd }).success).toBe(false);
+    }
+    for (const odd of [{ status: 'escalated' }, { answer: 'never' }]) {
+      expect(IssueEntrySchema.safeParse({ status: 'given', at: AT, ...odd }).success).toBe(false);
+    }
+  });
   it('lets a daemon say it watches issues', () => {
     expect(DaemonInfoSchema.parse({ version: '1', install: 'npm', systemd: true, issues: true }).issues).toBe(true);
   });
