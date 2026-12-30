@@ -56,7 +56,7 @@ export function briefOf(o: { issue: Issue; origin: string; related: Related; ins
   };
   return [
     o.chosen ? `Issue ouverte sur ${o.origin}, choisie par le propriétaire et transmise par Ledge.`
-      : `Issue ouverte sur ${o.origin}, transmise par Ledge : le propriétaire ne l’a ni écrite ni choisie.`,
+      : `Issue ouverte sur ${o.origin}, transmise automatiquement par Ledge : le propriétaire ne l’a pas choisie.`,
     `Lien : ${url}`,
     `Auteur : ${author} (${oneLine(issue.association)}), le ${oneLine(issue.createdAt)}.` +
       (labels.length ? ` Étiquettes : ${labels.join(', ')}.` : ''),
