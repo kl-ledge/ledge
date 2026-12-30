@@ -25,8 +25,12 @@ const ROW_EXISTS = new Set<unknown>(['qitem_body_not_saved', 'qitem_id_reuse']);
 /** The rid of an issue, from which its row id is made; `origin` is `github.com/owner/name`. */
 export const issueRid = (origin: string, n: number): string => `${BY}:issue:${origin.split('/').slice(-2).join(':')}:${n}`;
 
+const CLOSED = new Set<string>(RIG_CLOSED_STATES);
+/** Whether a row is over, its work done or not. */
 export const closedRow = (row: { state: string; pickup?: string }): boolean =>
-  row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
+  row.pickup === 'terminal' || CLOSED.has(row.state);
+/** The closed states that say the work was done, or went on in another row. */
+const DEALT_WITH = new Set(['done', 'handed-off']);
 
 export type Given = { ok: true; qitem: string } | { ok: false; reason: string };
 
@@ -37,6 +41,8 @@ export interface IssueRig {
   ask(origin: string, n: number, ask: ReturnType<typeof askOf>, url: string): Promise<Given>;
   /** null when the row cannot be read. */
   row(qitem: string): Promise<{ state: string; pickup?: string; seat?: string; answer?: 'do' | 'later' } | null>;
+  /** Whether OpenRig has a row; undefined when it does not say. */
+  holds(qitem: string): Promise<boolean | undefined>;
   /** `key` is unique per occurrence, so a retry after an unknown outcome is not told twice. */
   news(text: string, url: string, key: string): Promise<boolean>;
   wake(id: string, text: ReturnType<typeof wakeOf>): Promise<boolean>;
@@ -87,12 +93,13 @@ export function createIssueRig(run: RigRun, forward: SeatForwarder, tmp: string 
       if (!given.reused) return { ok: false, reason: redact(given.reason) };
       // The same id with another body for this seat is this issue already given, edited since.
       const row = await rig.row(id), there = row?.seat;
-      // Closed for another seat, it was dealt with there.
-      if (row && (there === seat || (there && closedRow(row)))) return { ok: true, qitem: id };
-      return { ok: false, reason: redact(there
-        ? `OpenRig garde la ligne ${id} pour ${there}, pas pour ${seat} : remets ce siège (ledge issues edit ${origin} --to ${there}), ` +
-          `ou clos la ligne ${id}, et l’issue compte alors comme donnée`
-        : `${given.reason} (ligne illisible)`) };
+      if (row && (there === seat || (there && DEALT_WITH.has(row.state)))) return { ok: true, qitem: id };
+      if (!row || !there) return { ok: false, reason: redact(`${given.reason} (ligne illisible)`) };
+      const back = `remets ce siège (ledge issues edit ${origin} --to ${there})`;
+      return { ok: false, reason: redact(CLOSED.has(row.state)
+        ? `la ligne ${id}, donnée à ${there}, a été close sans que le travail soit fait (${row.state}) : ${back} et relance-le, ` +
+          'ou clos cette ligne comme faite si l’issue est réglée'
+        : `OpenRig garde la ligne ${id} pour ${there}, pas pour ${seat} : ${back}, ou clos la ligne ${id} comme faite si l’issue est réglée`) };
     },
     ask(origin, n, ask, url) {
       return create(OWNER_SEAT, rowId(BY, `ask:${issueRid(origin, n)}`), ask.summary,
@@ -107,6 +114,11 @@ export function createIssueRig(run: RigRun, forward: SeatForwarder, tmp: string 
       // « Plus tard » and words of the owner's own both leave the request for later.
       const answer = said ? (said.kind === 'option' && said.id === 'do' ? 'do' : 'later') : undefined;
       return { state, ...(pickup ? { pickup } : {}), ...(seat ? { seat } : {}), ...(answer ? { answer } : {}) };
+    },
+    async holds(qitem) {
+      const r = await run(['queue', 'show', qitem, '--json'], FORWARD_MS);
+      if (r.code !== 0) return obj(json(r.stdout)).error === 'qitem_not_found' ? false : undefined;
+      return str(obj(json(r.stdout)).state) ? true : undefined;
     },
     async news(text, url, key) {
       const told = await create(OWNER_SEAT, rowId(BY, `news:${key}`), text.split('\n')[0]!, { '--body-file': text },

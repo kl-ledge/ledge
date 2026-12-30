@@ -156,6 +156,14 @@ describe('import', () => {
     expect(t.w.service.views()).toMatchObject([{ watch: { origin: 'github.com/O/R' }, issues: { 61: { status: 'given' } } }]);
   });
 
+  it('names the settings to type again when it asks to recreate the watch, and only those that are not the defaults', async () => {
+    const reason = async (watch: Parameters<typeof world>[0]) => (await take(world({ state: 'paused', ...watch }, { baseline: undefined }), bot({ repo: 'O/R' }))).reason!.split('add ')[1];
+    expect(await reason({})).toBe('github.com/O/R --to lead@dev --paused');
+    expect(await reason({ authors: 'all' })).toBe('github.com/O/R --to lead@dev --authors all --paused');
+    expect(await reason({ checkout: "/home/a b/l'or", graceMinutes: 5, perPass: 1, staleHours: 4, wake: 'no', featureLabels: ['enhancement', 'fonctionnalit'] }))
+      .toBe("github.com/O/R --to lead@dev --checkout '/home/a b/l'\\''or' --features enhancement,fonctionnalit --grace 5 --per-pass 1 --stale 4 --wake no --paused");
+  });
+
   it('refuses another repository', async () => {
     const u = paused();
     for (const repo of ['o/other', 'o/r/x', '../r']) expect(await take(u, bot({ repo }))).toMatchObject({ code: 'invalid', reason: expect.stringContaining('dépôt') });

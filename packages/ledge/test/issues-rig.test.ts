@@ -66,6 +66,15 @@ describe('nodes', () => {
   });
 });
 
+describe('holds', () => {
+  it('tells a row that is not there from one that cannot be read', async () => {
+    const holds = (out: Out) => rigOf(fakeRun(out)).holds(ID);
+    expect(await holds(ok(JSON.stringify({ qitemId: ID, state: 'canceled' })))).toBe(true);
+    expect(await holds({ code: 1, stdout: '{"error":"qitem_not_found","message":"x"}', stderr: '' })).toBe(false);
+    for (const out of [gone, { code: 1, stdout: '', stderr: 'daemon not running' }, ok('nothing'), ok('{}')]) expect(await holds(out)).toBeUndefined();
+  });
+});
+
 describe('give', () => {
   const reuse: Out = { code: 1, stdout: '{"error":"qitem_id_reuse","message":"used"}', stderr: '' };
   const held = (seat: string) => fakeRun(args => (args[1] === 'show' ? ok(JSON.stringify({ qitemId: ID, state: 'pending', destinationSession: seat })) : reuse));
@@ -90,9 +99,19 @@ describe('give', () => {
     expect(given).toMatchObject({ reason: expect.stringContaining(`ledge issues edit ${ORIGIN} --to qa-check@ledge-dev`) });
     expect(given).toMatchObject({ reason: expect.stringMatching(new RegExp(`clos la ligne ${ID}`)) });
   });
-  it('a closed row for another seat is this issue already dealt with', async () => {
-    const closed = ok(JSON.stringify({ qitemId: ID, state: 'done', destinationSession: 'qa-check@ledge-dev' }));
-    expect(await rigOf(fakeRun(args => (args[1] === 'show' ? closed : reuse))).give(ORIGIN, 283, SEAT, BRIEF)).toEqual({ ok: true, qitem: ID });
+  const closed = (row: object) => rigOf(fakeRun(args => (args[1] === 'show' ? ok(JSON.stringify({ qitemId: ID, destinationSession: 'qa-check@ledge-dev', ...row })) : reuse)))
+    .give(ORIGIN, 283, SEAT, BRIEF);
+  it.each(['done', 'handed-off'])('a row for another seat closed as %s is this issue already dealt with', async state => {
+    expect(await closed({ state, pickup: { state: 'terminal' } })).toEqual({ ok: true, qitem: ID });
+  });
+  it.each(['canceled', 'failed', 'denied'])('a row for another seat closed as %s is refused: the work was not done, and the two ways out are said', async state => {
+    const given = await closed({ state, pickup: { state: 'terminal' } });
+    expect(given).toMatchObject({ ok: false, reason: expect.stringContaining('sans que le travail soit fait') });
+    expect(given).toMatchObject({ reason: expect.stringContaining(`ledge issues edit ${ORIGIN} --to qa-check@ledge-dev`) });
+    expect(given).toMatchObject({ reason: expect.stringContaining('comme faite') });
+  });
+  it('a row for another seat is not dealt with because its pickup is over', async () => {
+    expect(await closed({ state: 'in-progress', pickup: { state: 'terminal' } })).toMatchObject({ ok: false });
   });
   it('a row that cannot be read back is not counted as given', async () => {
     const run = fakeRun(args => (args[1] === 'show' ? gone : reuse));

@@ -30,6 +30,24 @@ export interface CommandDeps {
   /** Whether the seat's agent cannot work for want of a sign-in. */ signedOut: (nodes: unknown, seat: string) => Promise<boolean>;
 }
 
+/** One word of a command to paste in a shell. */
+const word = (s: string): string => (/^[\p{L}\p{N}@%+=:,./_-]+$/u.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
+/** The command that makes a watch again under the name `origin`, with the settings that are not the defaults. */
+function addCommand(origin: string, w: IssueWatch): string {
+  const usual = newWatch({ origin, seat: w.seat }), options: string[] = [];
+  const option = (flag: string, value: string | number | undefined, dflt: string | number | undefined): void => {
+    if (value !== undefined && value !== dflt) options.push(flag, word(String(value)));
+  };
+  option('--authors', w.authors, usual.authors);
+  option('--checkout', w.checkout, undefined);
+  option('--features', w.featureLabels.join(','), usual.featureLabels.join(','));
+  option('--grace', w.graceMinutes, usual.graceMinutes);
+  option('--per-pass', w.perPass, usual.perPass);
+  option('--stale', w.staleHours, usual.staleHours);
+  option('--wake', w.wake, usual.wake);
+  return ['ledge issues add', origin, '--to', w.seat, ...options, '--paused'].join(' ');
+}
+
 /** Whether a command changes something: those are the owner's, never a session's, which may have read a hostile issue. */
 const changes = (cmd: IssuesCmd): boolean => !(cmd.op === 'list' || cmd.op === 'preview' || (cmd.op === 'give' && !cmd.confirm));
 
@@ -145,9 +163,10 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
       const note = 'La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer.';
       return { views: [await d.view(kept)], ...(open ? { reason: note } : {}) };
     }
+    if (!given && d.stopping()) return refused('failed', STOPPING);
     // Its brief is kept, since OpenRig may have the row: the next try sends the same one.
     const next = kept.watch.state === 'on' ? 'Ledge réessaie au prochain passage.' : 'Relance la même commande pour réessayer.';
-    return refused('failed', `L’issue #${n} n’est pas donnée : ${given ? oneLine(given.reason) : outbox.problem()?.text ?? STOPPING}\n${next}`);
+    return refused('failed', `L’issue #${n} n’est pas donnée : ${given ? oneLine(given.reason) : outbox.problem()?.text ?? ''}\n${next}`);
   }
 
   async function takeOver(kept: KeptWatch, raw: unknown, dryRun: boolean): Promise<Answer> {
@@ -161,7 +180,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
       // The ids of the rows are made from the name as written: another case would make a second row for an issue of the bot.
       return refused('invalid', `Le bot écrit ce dépôt ${named}, et cette surveillance ${origin} : une issue pourrait être donnée deux fois. ` +
         (Object.keys(kept.issues).length ? 'Elle a déjà des issues enregistrées sous ce nom, donc l’import est impossible.'
-          : `Recrée-la sous le nom exact : ledge issues rm ${origin}, puis ledge issues add ${named} --to ${kept.watch.seat} --paused`));
+          : `Recrée-la sous le nom exact : ledge issues rm ${origin}, puis ${addCommand(named, kept.watch)}`));
     }
     const into = dryRun ? structuredClone(kept) : kept;
     into.issues = { ...bot.issues, ...into.issues };

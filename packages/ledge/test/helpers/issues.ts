@@ -48,9 +48,9 @@ export function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> 
     /** Every row OpenRig holds; an id names one row. */ rows: new Map<string, Row>(),
     gives: [] as Array<{ n: number; origin: string; seat: string; title: string; text: string }>, asks: [] as number[],
     news: [] as Array<{ text: string; url: string; key: string }>, wakes: [] as Array<{ id: string; summary: string; body: string }>,
-    rowReads: [] as string[], newsOk: true, wakeOk: true, askOk: true, askRefused: undefined as number | undefined,
+    rowReads: [] as string[], rowsUnreadable: false, newsOk: true, wakeOk: true, askOk: true, askRefused: undefined as number | undefined,
     onGive: undefined as ((n: number) => Given | void) | undefined, onNodes: undefined as (() => void) | undefined,
-    flushFails: false, /** The state is written, then the daemon stops. */ flushBreaks: false, state: undefined as unknown as KeptState, service: undefined as unknown as IssueService
+    flushFails: false, /** The state is written, then the daemon stops. */ flushBreaks: false, state: undefined as unknown as KeptState, forge: undefined as unknown as ForgeRun, service: undefined as unknown as IssueService
   };
   const ok = (value: unknown): ForgeRunResult => ({ code: 0, stdout: typeof value === 'string' ? value : JSON.stringify(value), stderr: '' });
   const raw = (i: GhIssue, origin: string) => ({
@@ -95,9 +95,11 @@ export function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> 
       return { ok: true, qitem: askIdOf(n) };
     },
     async row(id) { w.rowReads.push(id); return w.rows.get(id) ?? null; },
+    async holds(id) { return w.rowsUnreadable ? undefined : w.rows.has(id); },
     async news(text, url, key) { w.news.push({ text, url, key }); return w.newsOk; },
     async wake(id, text) { w.wakes.push({ id, ...text }); return w.wakeOk; }
   };
+  w.forge = forge;
   const save = (state: KeptState): void => writeFileSync(file, JSON.stringify(state));
   save({ v: 1, watches: { [O]: { watch: newWatch({ origin: O, seat: SEAT, ...watch }), baseline: 10, issues: {}, told: {}, ...kept } } });
 

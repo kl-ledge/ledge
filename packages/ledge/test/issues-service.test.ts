@@ -324,6 +324,41 @@ describe('exactly once', () => {
     expect(t.kept().issues).toMatchObject({ 11: { status: 'given' }, 12: { status: 'closed' } });
   });
 
+  it('leaves an issue closed while its giving was unsure as it is, until OpenRig says whether it has its row', async () => {
+    const t = world();
+    const i = t.issue(11);
+    t.w.onGive = () => { t.w.rows.set(idOf(11), { state: 'pending', seat: SEAT }); return { ok: false, reason: 'délai' }; };
+    await t.pass();
+    i.closed = true;
+    t.w.rowsUnreadable = true;
+    await t.after(4);
+    expect(t.kept().issues['11']).toMatchObject({ status: 'giving', brief: { title: 'Issue GitHub #11 : Bug 11' } });
+    t.w.rowsUnreadable = false;
+    await t.after(2);
+    expect(t.kept().issues['11']).toMatchObject({ status: 'given', qitem: idOf(11) });
+    expect(t.given()).toEqual([11]);
+  });
+
+  it('keeps no brief composed while stopping, whose search for existing work may have been cut', async () => {
+    const t = world();
+    t.issue(11);
+    let stop: Promise<void> | undefined, cut = true;
+    t.boot({ forge: async (cli, args) => {
+      // The last call of the search: the others are already made.
+      if (!cut || !args.join(' ').includes('/branches')) return t.w.forge(cli, args);
+      stop ??= t.w.service.stop();
+      return { code: 1, stdout: '', stderr: 'killed' };
+    } });
+    await t.pass();
+    await stop;
+    expect([t.kept().issues, t.w.gives]).toEqual([{}, []]);
+    cut = false;
+    t.boot();
+    await t.pass();
+    expect(t.w.gives).toHaveLength(1);
+    expect(t.w.gives[0]!.text).not.toContain('killed');
+  });
+
   it('reads and writes nothing on an unreadable state, and says so once', async () => {
     const t = world();
     t.issue(11);
@@ -408,7 +443,12 @@ describe('features', () => {
   });
 
   it.each<[string, Row]>([
-    ['« Plus tard »', { state: 'done', answer: 'later' }], ['a row cancelled without an answer', { state: 'canceled' }], ['a row closed without an answer', { state: 'done' }]
+    ['« Plus tard »', { state: 'done', answer: 'later' }], ['a row cancelled without an answer', { state: 'canceled' }], ['a row closed without an answer', { state: 'done' }],
+    ['a row closed as done', { state: 'done' }],
+    ['a row closed as handed-off', { state: 'handed-off' }],
+    ['a row closed as canceled', { state: 'canceled' }],
+    ['a row closed as failed', { state: 'failed' }],
+    ['a row closed as denied', { state: 'denied' }]
   ])('never asks again after %s', async (_, row) => {
     const t = await asked();
     t.w.rows.set(askIdOf(11), row);
@@ -880,7 +920,7 @@ describe('news', () => {
     t.w.seat = 'absent';
     let saved: KeptState | undefined;
     const service = t.boot({ rig: {
-      nodes: async () => [], give: async () => ({ ok: false, reason: '' }), ask: async () => ({ ok: false, reason: '' }), row: async () => null, wake: async () => false,
+      nodes: async () => [], give: async () => ({ ok: false, reason: '' }), ask: async () => ({ ok: false, reason: '' }), row: async () => null, holds: async () => undefined, wake: async () => false,
       news: async (_text, _url, key) => { saved = JSON.parse(readFileSync(t.w.file, 'utf8')) as KeptState; expect(key).toContain(saved.watches[O]!.told['seat:absent']!.at); return true; }
     } });
     await service.pass();
@@ -1154,7 +1194,7 @@ describe('the timer', () => {
     const gate = new Promise<void>(r => { release = r; }), inside = new Promise<void>(r => { reached = r; });
     const calls: number[] = [];
     const rig: IssueRig = {
-      nodes: async () => nodesFor(SEAT, 'running', 'codex'), row: async () => null, news: async () => true, wake: async () => true,
+      nodes: async () => nodesFor(SEAT, 'running', 'codex'), row: async () => null, holds: async () => undefined, news: async () => true, wake: async () => true,
       ask: async () => ({ ok: true, qitem: 'x' }),
       give: async (_o, n) => { calls.push(n); reached(); await gate; return { ok: true, qitem: idOf(n) }; }
     };

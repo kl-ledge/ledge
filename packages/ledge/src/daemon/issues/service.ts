@@ -65,7 +65,8 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   };
   const forge = live(deps.forge), claudeAuth = live(deps.claudeAuth);
   const rig: IssueRig = {
-    nodes: live(deps.rig.nodes), give: live(deps.rig.give), ask: live(deps.rig.ask), row: live(deps.rig.row), news: live(deps.rig.news), wake: live(deps.rig.wake)
+    nodes: live(deps.rig.nodes), give: live(deps.rig.give), ask: live(deps.rig.ask), row: live(deps.rig.row), holds: live(deps.rig.holds),
+    news: live(deps.rig.news), wake: live(deps.rig.wake)
   };
   const state: KeptState = loaded.ok ? loaded.state : { v: 1, watches: {} };
   const outbox = createOutbox(deps.journal, state, now);
@@ -123,9 +124,10 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     for (const n of numbersOf(kept, e => e.status === 'giving')) {
       if (!fresh.issues.get(n)?.closed) ready.push(n);
       else if (Array.isArray(nodes)) {
-        // Closed since a try whose outcome is unknown: given if OpenRig has its row, else no longer to give.
-        const id = rowId('ext:github-issues', issueRid(kept.watch.origin, n));
-        if (await rig.row(id)) work.settle(kept, n, id);
+        // Closed since a try whose outcome is unknown: given if OpenRig has its row, no longer to give if it says it has none.
+        const id = rowId('ext:github-issues', issueRid(kept.watch.origin, n)), there = await rig.holds(id);
+        if (there === undefined) continue;
+        if (there) work.settle(kept, n, id);
         else kept.issues[n] = entryOf(fresh.issues.get(n)!, 'closed', now());
         outbox.save();
       }

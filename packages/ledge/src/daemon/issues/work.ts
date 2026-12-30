@@ -58,6 +58,8 @@ export function createWork(d: WorkDeps) {
       if (!issue) return undefined;
       const feature = entry?.feature === true || isFeature(kept.watch, issue);
       const { review, title, text } = await compose(kept, issue, { feature, chosen });
+      // Kept, it would be sent as it is: one composed while the daemon stops may have had its search for existing work cut.
+      if (!may()) return undefined;
       brief = { title, text };
       // Given by hand, it is no longer to ask, nor to tell as left out.
       const { asking: _, untold: __, ...known } = entry ?? {};
