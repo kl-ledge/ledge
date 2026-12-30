@@ -27,6 +27,7 @@ import { AgentNode, MOON_RADIUS, moonsOf, radiusOf, type AgentApi } from './Agen
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink, Taken } from './links';
 import { badgeOf, drawnOf, type BoardAgent } from './model';
+import { useBoardMotion } from './motion/useBoardMotion';
 import { PairPopup } from './PairPopup';
 import type { Spot } from './place';
 import type { Rect } from './speech';
@@ -51,8 +52,6 @@ export interface BoardProps extends AtelierProps {
   canShowScreen(s: Session): boolean;
   /** The archived sessions: a relay is followed through them. */
   archived?: readonly Session[];
-  /** Settles once the line of that key is drawn to its end: a pair's first message waits for it. At once by default. */
-  ready?(key: string): Promise<void>;
 }
 
 /** Where the zones moved by hand stand, on this machine. */
@@ -105,7 +104,7 @@ function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | 
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, renderChat, renderPair, onOpenTab, canShowScreen, ready }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, renderChat, renderPair, onOpenTab, canShowScreen }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -322,6 +321,11 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     return [session.id, { ...at, r: pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, waits: badgeOf(agent) !== null, ...takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
   })), [walk, pack, now, t, scale, far]);
 
+  const { ready, under, over } = useBoardMotion({
+    stage: cam.stageRef, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, linked: links !== null,
+    still: nav.paused || reduced, zoom: () => cam.live().s, relay: t.board.popup.relay
+  });
+
   const menuId = menu.menu?.target.kind === 'session' ? menu.menu.target.id : null;
   const chat = (id: string) => { setChosen(id); popup.chat(id); };
   const heir = reading && selected !== null && selected !== reading.id ? byId.get(selected)?.agent.session ?? null : null;
@@ -343,12 +347,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
-              return <AgentNode key={agent.seat} id={id} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} line={lineOf(agent, now, t)} helpers={agent.helpers}
+              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} line={lineOf(agent, now, t)} helpers={agent.helpers}
                 x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={pointed !== null && !friends.has(id)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>
         ))}
+        <div ref={under} className="board-motion" aria-hidden="true" />
         <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={popup.togglePair} api={countApi} />
+        <div ref={over} className="board-motion over" aria-hidden="true" />
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (

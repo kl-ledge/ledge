@@ -18,7 +18,6 @@ import type { PopupArea } from './usePopupPlace';
 const TRAVEL_MS = 1300, RING_MS = 900, JUMP_MS = 600;
 /** From a bubble's corner to the middle of its tail, at least. */
 const TAIL_ROOM = 18;
-const AT_ONCE = () => Promise.resolve();
 
 /** An envelope on its way to one agent. `from`, `to`: session ids, which a relay may follow to another circle. */
 interface Flight { key: string; from: string; to: string; task: boolean; up: boolean; /** Without a line by then, it never leaves. */ until: number }
@@ -45,7 +44,7 @@ export interface SpeechLayerProps {
   /** The agent carried by the pointer: its bubble is out of sight meanwhile. */
   carried: string | null;
   /** Settles once the line of that key (`BoardLink.key`) is drawn to its end; the envelope waits for it. */
-  ready?(key: string): Promise<void>;
+  ready(key: string): Promise<void>;
   /** An agent's element. */
   seat(id: string): HTMLElement | undefined;
   onOpen(target: PopupTarget): void;
@@ -62,7 +61,7 @@ export interface SpeechLayerProps {
  * The messages as they are sent: a bubble over the one who speaks, for 5 s and as big at any zoom, and an envelope to each one it
  * goes to. A bubble pointed at or focused stays until it is left. The camera's moves are followed without a draw.
  */
-export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, popup, clock, tasks, still, carried, ready = AT_ONCE, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
+export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, popup, clock, tasks, still, carried, ready, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
   const { t } = useI18n();
   const recent = useRecentTransmissions(tasks);
   const said = saidOf({ sessions, clock, tasks: recent, drawn, recipientsOf });

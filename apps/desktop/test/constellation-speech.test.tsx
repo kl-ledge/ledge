@@ -30,6 +30,10 @@ const letters = () => played.filter(p => p.el.classList.contains('board-fly'));
 const reduced = vi.hoisted(() => ({ on: false }));
 vi.mock('../src/motionPreferences', async original => ({ ...await original<typeof import('../src/motionPreferences')>(), useMotionPreferences: () => ({ reduced: reduced.on, app: reduced.on, setReduced() {} }) }));
 
+/** How long a line takes to be drawn is constellation-motion.test.tsx's: here every line is there at once, or when a test says so. */
+const line = vi.hoisted(() => ({ ready: (_key: string) => Promise.resolve() }));
+vi.mock('../src/atelier/constellation/motion/useBoardMotion', () => ({ useBoardMotion: () => ({ ready: (key: string) => line.ready(key), under: { current: null }, over: { current: null } }) }));
+
 const screenKeys: ScreenKeys = { current: null };
 const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
@@ -49,7 +53,7 @@ const agent = (name: string) => screen.getByRole('button', { name: new RegExp(`^
 const key = (k: string) => act(() => { screenKeys.current!({ key: k, target: document.body, repeat: false } as unknown as KeyboardEvent); });
 
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false;
+  localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false; line.ready = () => Promise.resolve();
   Element.prototype.animate = function (this: Element, frames: Keyframe[], o: KeyframeAnimationOptions) {
     const one: Played = { el: this, frames, ms: Number(o.duration), cancelled: false, onfinish: null, cancel() { this.cancelled = true; } };
     played.push(one);
@@ -251,10 +255,10 @@ describe('an envelope', () => {
 
   it('the envelope waits for ready', async () => {
     let open = () => {};
-    const ready = vi.fn(() => new Promise<void>(done => { open = done; }));
+    const ready = line.ready = vi.fn(() => new Promise<void>(done => { open = done; }));
     const before = team();
-    const { rerender } = render(board(before, { ready }));
-    rerender(board(wrote(before, 'ben', 'ada'), { ready }));
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ben', 'ada')));
     await settle();
     expect(ready).toHaveBeenCalledExactlyOnceWith('local:ada\nlocal:ben');
     expect(bubbles()).toHaveLength(1);
@@ -266,10 +270,10 @@ describe('an envelope', () => {
   it.each([['never settles', false], ['settles late', true]])('a ready that %s leaves nothing and flies nothing', async (_, late) => {
     vi.useFakeTimers();
     let open = () => {};
-    const ready = () => new Promise<void>(done => { open = done; });
+    line.ready = () => new Promise<void>(done => { open = done; });
     const before = team();
-    const { rerender } = render(board(before, { ready }));
-    rerender(board(wrote(before, 'ada', 'ben'), { ready }));
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
     await settle();
     expect(flights()).toHaveLength(1);
     await act(async () => { vi.advanceTimersByTime(5100); });
@@ -283,10 +287,10 @@ describe('an envelope', () => {
   it('one that left in time ends its way after the 5 s', async () => {
     vi.useFakeTimers();
     let open = () => {};
-    const ready = () => new Promise<void>(done => { open = done; });
+    line.ready = () => new Promise<void>(done => { open = done; });
     const before = team();
-    const { rerender } = render(board(before, { ready }));
-    rerender(board(wrote(before, 'ada', 'ben'), { ready }));
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
     await settle();
     await act(async () => { vi.advanceTimersByTime(4500); });
     open(); await settle();

@@ -79,13 +79,13 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
     .sort((x, y) => x.ranks[0] - y.ranks[0] || x.ranks[1] - y.ranks[1]);
   return <>
     <svg className="board-lines" width="1" height="1" aria-hidden="true">
-      {drawn.map(({ key, line, curve, lit }) => (
-        <path key={key} d={pathOf(curve)} vectorEffect="non-scaling-stroke"
+      {drawn.map(({ key, line, a, curve, lit }) => (
+        <path key={key} data-line={key} data-from={a.seat} d={pathOf(curve)} vectorEffect="non-scaling-stroke"
           className={cls(line.task && 'task', line.hot && 'hot', (lit || flying.has(line.key)) && 'lit', pointed !== null && !lit && !flying.has(line.key) && 'hushed')} />
       ))}
     </svg>
     {counts.map(({ key, line, a, b, spot, told }) => (
-      <button key={key} type="button" className={cls('board-chip', !told && 'unseen', line.task && 'task', line.key === pair && 'sel')} style={{ left: spot.x, top: spot.y }}
+      <button key={key} type="button" data-line={key} className={cls('board-chip', !told && 'unseen', line.task && 'task', line.key === pair && 'sel')} style={{ left: spot.x, top: spot.y }}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(true); }} onPointerLeave={() => api.hover(false)} onFocus={e => api.focus(line, spot, e)} onBlur={api.blur}
         aria-label={[t.board.pair(a.name, b.name, line.count), line.task && t.board.openTask(line.task.title), t.board.readPair].filter(Boolean).join(', ')}
         aria-haspopup="dialog" aria-expanded={line.key === pair} title={line.task ? t.board.openTask(line.task.title) : undefined} onClick={() => onPair(line)}>

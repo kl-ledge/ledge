@@ -11,7 +11,7 @@
 .board-world > * { position: absolute; }
 
 /* A project's zone: its ground under the lines, its title and its agents over them. */
-.board-ground, .board-zone { --ground: color-mix(in srgb, var(--c) 5%, color-mix(in srgb, var(--at-pane) 55%, var(--at-card))); }
+.board-ground, .board-zone, .board-gone { --ground: color-mix(in srgb, var(--c) 5%, color-mix(in srgb, var(--at-pane) 55%, var(--at-card))); }
 .board-ground { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); background: var(--ground); }
 .board-ground.over { border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--at-pane)); }
 /* --beside: how far a title may pass its zone, short of the next one's (ZONE_GAP_X in place.ts). */
@@ -125,6 +125,31 @@
 .board-fly.task { background: var(--warning); color: var(--at-warning-ink); }
 .board-fly.pack { width: 92px; height: 26px; offset-rotate: auto; background: none; filter: drop-shadow(0 5px 3px #0007); }
 .board-fly.pack > img { width: 100%; max-width: none; height: 100%; object-fit: contain; }
+
+/* What the animations draw (motion/play.ts), each only while it plays: copies of the lines under them, the rest over the agents. */
+.board-motion { left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; --tone: var(--at-coral); }
+.board-motion.over { z-index: 2; }
+:root[data-pack-floor] .board-motion { --tone: #ffd9a8; }
+.board-gone { pointer-events: none; }
+.board-gone > .board-face { position: absolute; left: 50%; top: 0; margin-left: 0; translate: -50%; border-color: transparent !important; background: none !important; box-shadow: none !important; }
+.board-gone > .board-face::after { display: none !important; }
+.board-wires { position: absolute; overflow: visible; }
+.board-wires path { fill: none; stroke: color-mix(in srgb, var(--at-coral) 24%, var(--at-ink)); stroke-width: 2.4; stroke-dasharray: 1; }
+.board-wires.line path { stroke: var(--tone); }
+.board-wires.task path { stroke: var(--warning); }
+.board-halo { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
+.board-halo.ink { --s: var(--at-ink); }
+.board-halo.line { --s: var(--at-coral); }
+:root[data-pack-floor] .board-halo.line { --s: #ffd9a8; }
+.board-halo.task { --s: var(--warning); }
+.board-halo > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.board-halo circle { fill: none; stroke: var(--s); stroke-width: 3; stroke-dasharray: 1; stroke-linecap: round; }
+.board-star { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; background: radial-gradient(circle, #fff 0 6%, color-mix(in srgb, var(--s) 70%, #fff) 14%, transparent 62%); clip-path: polygon(50% 0, 55% 45%, 100% 50%, 55% 55%, 50% 100%, 45% 55%, 0 50%, 45% 45%); }
+.board-traveller { --s: var(--tone); position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.board-traveller.task { --s: var(--warning); }
+.board-traveller > .board-star { filter: drop-shadow(0 0 8px var(--s)); }
+.board-pulse { position: absolute; left: 50%; z-index: -1; border-radius: 50%; background: color-mix(in srgb, var(--at-ink) 25%, transparent); pointer-events: none; }
+.board-relay { position: absolute; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 100%; padding: 1px 9px; border-radius: 7px; background: var(--at-ink); color: var(--at-pane); font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 
 /* What does not move with the board. */
 .board-stage > .ledge-corner { cursor: default; }

@@ -40,7 +40,7 @@ export interface AgentApi {
 
 /** Everything drawn, as plain values: an agent whose message, date or neighbour changed is not drawn again. */
 export interface AgentNodeProps {
-  id: string; name: string; label: string | undefined; tool: Session['tool'];
+  id: string; /** What outlives a relay. */ seat: string; name: string; label: string | undefined; tool: Session['tool'];
   state: BoardState;
   /** What waits for the user, whatever the agent does meanwhile. */
   badge: 'approval' | 'question' | null;
@@ -74,7 +74,7 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
   const word = state === 'free' && p.line ? p.line : t.board.state[state];
   const spoken = [shown, word, badge !== null && badge !== state ? t.board.state[badge] : null, p.line === word ? null : p.line, topic].filter(Boolean).join(', ');
   return (
-    <div className={cls('board-agent', `is-${state}`, p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} style={{ left: p.x, top: p.y - r }}>
+    <div className={cls('board-agent', `is-${state}`, p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
       <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected} title={topic ?? undefined}
         onClick={() => api.toggle(id)} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(id); }} onPointerLeave={() => api.hover(null)}
