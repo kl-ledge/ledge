@@ -39,7 +39,7 @@ export const PROJECTS: Projects = {
 export const TWO_PROJECTS: Projects = { ...PROJECTS, projects: PROJECTS.projects.slice(0, 2) };
 
 /** The New session form's fixture: PROJECTS with Ledge's two repositories on local (app on desktop, docs on main) and one on NAS,
- *  a rule keeping the /w/ledge sessions at the Ledge table, and Docs only on NAS (no repository on local). */
+ *  a rule keeping the /w/ledge sessions in the Ledge project, and Docs only on NAS (no repository on local). */
 export const LAUNCH_PROJECTS: Projects = {
   projects: [
     { ...PROJECTS.projects[0]!, repos: [{ machine: 'local', path: '/w/ledge/app' }, { machine: 'local', path: '/w/ledge/docs' }, { machine: 'nas', path: '/srv/ledge' }] },

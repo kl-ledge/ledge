@@ -57,7 +57,7 @@ export function followPress(e: ReactPointerEvent<HTMLElement>, on: PressMoves): 
     if (u.pointerId !== pointerId) return;
     if (phase !== 'pressed') {
       view.addEventListener('click', swallow, true);
-      setTimeout(() => view.removeEventListener('click', swallow, true), 0);
+      view.setTimeout(() => view.removeEventListener('click', swallow, true), 0);
     }
     finish(true);
   };

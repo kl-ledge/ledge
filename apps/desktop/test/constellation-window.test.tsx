@@ -15,6 +15,7 @@ import { SessionMenuHost } from '../src/manage/SessionMenu';
 import { useContextMenu } from '../src/manage/useContextMenu';
 import { useSessionActions } from '../src/manage/useSessionActions';
 import { useMessageClock } from '../src/atelier/MessageLayer';
+import { askedFrom, windowGone } from '../src/shell/askedFrom';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
 import { useCamera, type CameraApi } from '../src/atelier/constellation/useCamera';
 
@@ -168,7 +169,7 @@ const keys: ScreenKeys = { current: null };
 let listen: (view: Window) => void;
 
 /** The board with the app's own menu, confirmation and keys. */
-function Shell({ sessions = TEAM, children }: { sessions?: Session[]; children?: ReactNode }) {
+function Shell({ sessions = TEAM, links = [], children }: { sessions?: Session[]; links?: BoardProps['links']; children?: ReactNode }) {
   const [, dispatch] = useState(0);
   const machines = [{ id: 'local', label: 'Local', daemon: { version: '1.0.0', archive: true, sessionLabel: true } }] as never;
   const menu = useContextMenu({ client, sessions, archived: [], projects: PROJECTS.projects, onShowTerminal: () => {}, onRenameStart: sidebar });
@@ -176,7 +177,7 @@ function Shell({ sessions = TEAM, children }: { sessions?: Session[]; children?:
   const filing = { seated: null, carry: () => {}, canFile: () => true, file } as unknown as BoardProps['filing'];
   listen = useKeys(() => dispatch(n => n + 1), { state: LIVE, order: sessions, screen: keys, undo: () => false, atelier: true, confirming: actions.pending ? { cancel: actions.cancel } : null, asking: menu.asking ?? (actions.pending ? { cancel: actions.cancel, ...(actions.pending.page && { page: actions.pending.page }) } : null) });
   return <ScreenKeysContext value={keys}>
-    {createPortal(<Board nav={LIVE} dispatch={() => {}} sessions={sessions} projects={PROJECTS} order={mainOrder(sessions, PROJECTS)} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={menu} links={[]}
+    {createPortal(<Board nav={LIVE} dispatch={() => {}} sessions={sessions} projects={PROJECTS} order={mainOrder(sessions, PROJECTS)} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={menu} links={links}
       renderChat={() => <textarea aria-label="Reply" />} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} machines={[{ id: 'local', ready: true }]} />, tab)}
     <SessionMenuHost state={menu} actions={actions} filing={filing} projects={PROJECTS.projects} currentOf={projectIdOf} onOpen={() => {}} />
     {actions.pending && <ConfirmDialog c={actions.pending} onConfirm={actions.confirm} onCancel={actions.cancel} />}
@@ -275,6 +276,23 @@ describe('what is asked from a detached window is answered there', () => {
     expect(main().queryByRole('alertdialog')).toBeNull();
   });
 
+  it.each(['menu', 'confirm', 'rename'] as const)('a window destroyed without a word releases its %s, as soon as the main window hears the user or the dock drops it', async what => {
+    const ask = () => {
+      fireEvent.contextMenu(agent('Ada'), { clientX: 20, clientY: 20 });
+      if (what !== 'menu') fireEvent.click(here().getByRole('menuitem', { name: what === 'rename' ? 'Rename' : 'End and archive…' }));
+    };
+    const role = what === 'menu' ? 'menu' : what === 'rename' ? 'textbox' : 'alertdialog';
+    ask(); here().getByRole(role);
+    act(() => windowGone(other));
+    expect(here().queryAllByRole(role).length).toBe(0);
+    cleanup(); render(<Shell />); listen(other);
+    ask(); here().getByRole(role);
+    Object.defineProperty(other, 'closed', { value: true });
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    expect(askedFrom()).toBe(document);
+    expect(here().queryAllByRole(role).length).toBe(0);
+  });
+
   it('back in its tab, everything is asked in the main window again', async () => {
     await move(document);
     fireEvent.contextMenu(main().getByRole('button', { name: /^Ada,/ }), { clientX: 20, clientY: 20 });
@@ -292,7 +310,10 @@ describe('what is asked from a detached window is answered there', () => {
     const [, dx, dy, s] = /translate\((.+)px, (.+)px\) scale\((.+)\)/.exec(other.document.querySelector<HTMLElement>('.board-world')!.style.transform)!.map(Number);
     fireEvent.pointerDown(agent('Ada'), { pointerId: 1, button: 0, clientX: 5, clientY: 5 });
     fireEvent.pointerMove(other, { pointerId: 1, clientX: x * s! + dx!, clientY: y * s! + dy!, buttons: 1 });
+    const timer = vi.spyOn(other, 'setTimeout');
     fireEvent.pointerUp(other, { pointerId: 1 });
+    // The click that ends it is awaited in that window.
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), 0);
     expect(file).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'local:ada' }), 'docs');
   });
 });
@@ -313,5 +334,55 @@ describe.each(PLACES)('an animation, %s', (_, place) => {
     expect(parts()).toBe(0);
     expect(cancel).toHaveBeenCalled();
     delete (Element.prototype as { animate?: unknown }).animate;
+  });
+});
+
+describe('an envelope under way', () => {
+  const LINK = [{ a: 'local:ada', b: 'local:ben', n: 1, at: new Date().toISOString() }];
+  const told = () => [{ ...TEAM[0]!, lastMessage: { id: 'm1', to: 'Ben', peer: 'ben', summary: 'Hello', at: new Date().toISOString() } }, TEAM[1]!];
+  interface Played { el: Element; onfinish: (() => void) | null; cancelled: boolean; cancel(): void }
+  let played: Played[];
+  const settle = () => act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); });
+  const flying = () => played.filter(p => p.el.classList.contains('board-fly'));
+  const left = (page: Document) => ({ fly: page.querySelectorAll('.board-fly').length, lit: page.querySelectorAll('.board-lines .lit').length });
+  beforeEach(() => {
+    reduced.on = false; played = [];
+    for (const page of [document, other.document]) vi.spyOn(page, 'hidden', 'get').mockReturnValue(false);
+    const animate = function (this: Element) { const one: Played = { el: this, onfinish: null, cancelled: false, cancel() { this.cancelled = true; } }; played.push(one); return one as unknown as Animation; };
+    Element.prototype.animate = animate; other.Element.prototype.animate = animate;
+  });
+  afterEach(() => { delete (Element.prototype as { animate?: unknown }).animate; });
+  const send = async () => {
+    const { rerender } = render(<Shell links={LINK} />);
+    await settle();
+    return async () => { rerender(<Shell sessions={told()} links={LINK} />); await settle(); };
+  };
+
+  it.each([['detached', false], ['brought back', true]] as const)('is over when its tab is %s, the ring it opened too', async (_, back) => {
+    for (const landed of [false, true]) {
+      const write = await send();
+      if (back) await move(other.document);
+      await write();
+      const page = back ? other.document : document, next = back ? document : other.document;
+      expect(left(page)).toEqual({ fly: 1, lit: 1 });
+      if (landed) { act(() => flying()[0]!.onfinish!()); expect(left(page).fly).toBe(1); }
+      const last = played.at(-1)!;
+      await move(next); await settle();
+      expect(left(next)).toEqual({ fly: 0, lit: 0 });
+      expect(last.cancelled).toBe(true);
+      expect(flying()).toHaveLength(1);
+      cleanup(); played = []; await move(document);
+    }
+  });
+
+  it('lands and ends by itself when no end is ever told', async () => {
+    const write = await send();
+    vi.useFakeTimers();
+    await write();
+    expect(left(document)).toEqual({ fly: 1, lit: 1 });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(left(document).lit).toBe(0);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(left(document).fly).toBe(0);
   });
 });

@@ -67,6 +67,7 @@ import { useSidebarOpenRig } from './openrig/sidebarState';
 import { offersRigs, setGrouping, useGrouping } from './openrig/grouping';
 import { Modal } from './shell/Modal';
 import { ShortcutsHelp } from './shell/ShortcutsHelp';
+import { whenGone } from './shell/askedFrom';
 import { Toast, useToast } from './shell/Toast';
 import { MockupsContext } from './mockups/actions';
 import { MockupPreview } from './mockups/MockupPreview';
@@ -1279,7 +1280,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
             onClose={panelClose} onHide={() => onLayout({ type: 'show', panel: 'bottom', on: false })}
             onDockDrop={dockToPanel} onArrange={next => panelStore.update(() => next)} onRefused={() => notify(t.ide.panel.onlyTerms)} />
         }
-        editor={<IdeDock ws={ws} store={wsStore} title={title} body={body} label={label} alert={alert} onTabMenu={(tab, at, doc) => setTabMenu({ tab, at, doc })} onNewSession={gid => { wsStore.update(w => focusGroup(w, gid)); dispatch({ type: 'modal', modal: { kind: 'launch', from: 'plus' } }); }} emptyGroup={emptyGroup} onPanelDrop={panelToDock} windowTitle={windowTitle} onWindowClosed={n => notify(t.ide.windows.closed(n))} onWindow={w => { detached.current.add(w); w.addEventListener('pagehide', () => detached.current.delete(w)); listenTo(w); }} />}
+        editor={<IdeDock ws={ws} store={wsStore} title={title} body={body} label={label} alert={alert} onTabMenu={(tab, at, doc) => setTabMenu({ tab, at, doc })} onNewSession={gid => { wsStore.update(w => focusGroup(w, gid)); dispatch({ type: 'modal', modal: { kind: 'launch', from: 'plus' } }); }} emptyGroup={emptyGroup} onPanelDrop={panelToDock} windowTitle={windowTitle} onWindowClosed={n => notify(t.ide.windows.closed(n))} onWindow={w => { detached.current.add(w); whenGone(w, () => detached.current.delete(w)); listenTo(w); }} />}
         footer={<Footer dispatch={dispatch} localDown={localDown} island={isNative() ? undefined : island} machines={footMachines} />}
         // No amber in the IDE's status bar: the alert is told once, in a toast (red stays at 100 %).
         usage={showUsage ? <UsageFooter groups={usage.groups} threshold={Infinity} alertAt={usage.threshold} label={usage.label} now={usage.now} onSettings={() => dispatch({ type: 'settings', section: 'general' })} /> : undefined} />

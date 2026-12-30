@@ -3,7 +3,7 @@ import type { Session } from '@ledge/protocol';
 import type { NavAction, NavState } from './state';
 import type { ScreenKeys } from './screenKeys';
 import { termKey } from '../term/keys';
-import { watchPresses } from '../shell/askedFrom';
+import { watchPresses, whenGone } from '../shell/askedFrom';
 
 const typing = (el: Element | null): boolean => {
   if (!el) return false;
@@ -97,7 +97,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
     const page = view.document;
     watchPresses(view);
     // What it asked goes with it: nobody could answer any more.
-    view.addEventListener('pagehide', () => { const { asking } = latest.current.ctx; if (asking?.page === page) asking.cancel(); });
+    whenGone(view, () => { const { asking } = latest.current.ctx; if (asking?.page === page) asking.cancel(); });
     view.addEventListener('keydown', e => {
       const { state, screen, confirming, asking, toTerminal, atelier } = latest.current.ctx;
       if (e.isComposing || e.defaultPrevented || page.activeElement?.closest('[data-terminal]')) return;

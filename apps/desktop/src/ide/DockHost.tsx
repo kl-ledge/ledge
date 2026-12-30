@@ -12,6 +12,7 @@ import type { WorkspaceStore } from '../workspace/store';
 import { TabPlaceContext, type TabPlace } from '../workspace/tabPlace';
 import type { TabBody } from './tabs';
 import { panelDragRef, termDrag } from './termDrag';
+import { windowGone } from '../shell/askedFrom';
 import { boxAt, closeNative, mirrorRoot, outsideWindow, popoutLabel, popoutUrl, POPOUT_SIZE, type Box } from './popout';
 import { PopoutTitleBar } from './PopoutTitleBar';
 import { isTauri, setWindowTitle } from '../tauri/bridge';
@@ -541,7 +542,7 @@ export function DockHost({ ws, store, title, body, label, alert, onTabMenu, onNe
         const offMenus = handTabMenus(w);
         w.addEventListener('pagehide', offMenus, { once: true });
       }),
-      api.onWillClosePopoutWindow(e => { const w = e.window; if (!w) return; unmirror.get(w)?.(); unmirror.delete(w); setPopped(p => p.filter(x => x.win !== w)); closeNative(w); }),
+      api.onWillClosePopoutWindow(e => { const w = e.window; if (!w) return; unmirror.get(w)?.(); unmirror.delete(w); windowGone(w); setPopped(p => p.filter(x => x.win !== w)); closeNative(w); }),
       api.onDidRemovePopoutGroup(e => {
         const win = windowOfGroup(e.group);
         if (!win) return;

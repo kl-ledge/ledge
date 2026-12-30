@@ -16,7 +16,7 @@ import { alongFlight, besideMove, easingOf, facing, keyframesOf, moveMs, stripOf
 
 const OUT = 'cubic-bezier(.2,.8,.3,1)', IN = 'cubic-bezier(.5,0,.8,.4)', BOTH = 'ease-in-out';
 /** Past its end by this much, a part is over even if nobody said so: a window that is not drawn tells no end. */
-const GRACE_MS = 500;
+export const GRACE_MS = 500;
 /** An arrival's lines start here, each one this much after the one before. */
 const WIRES_AT = 620, WIRE_MS = 420, WIRE_STEP = 45;
 /** A first contact: the star lights up, then travels. */

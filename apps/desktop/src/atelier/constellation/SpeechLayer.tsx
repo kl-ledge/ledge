@@ -5,10 +5,12 @@ import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
 import { SHELL_ICONS } from '../../shell/icons';
+import { windowOf } from '../../shell/ownWindow';
 import { useTheme } from '../../shell/theme';
 import { BUBBLE_MS, useRecentTransmissions, type MessageClock } from '../MessageLayer';
 import { lineCurve, pathOf, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
+import { GRACE_MS } from './motion/play';
 import { bubblesOf, placeBubbles, saidOf, type Rect, type Said, type Side } from './speech';
 import type { PopupTarget } from './types';
 import type { CameraApi } from './useCamera';
@@ -91,6 +93,9 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
     if (leaving.length > 0) setFlights(now => [...now, ...leaving]);
   });
   useEffect(() => { if (still) setFlights(NO_FLIGHTS); }, [still]);
+  // An animation does not follow its element to another page, and never tells its end: what flew in the window left is over.
+  const { view } = camera;
+  useLayoutEffect(() => () => setFlights(NO_FLIGHTS), [view]);
 
   const airborne = (still ? NO_FLIGHTS : flights).map(flight => {
     const from = drawn.get(flight.from), to = drawn.get(flight.to);
@@ -227,7 +232,7 @@ function Envelope({ view, until, task, line, from, agents, ready, onUp, onLand, 
       if (left.current) live.current.onEnd();
       return;
     }
-    let gone = false, playing: Animation | null = null;
+    let gone = false, stop = () => {};
     const drawn = () => { const { ms, since } = drawing.current; if (since !== null) drawing.current = { ms: ms + Date.now() - since, since: null }; };
     // A moment later: whoever draws the line for the first time starts in this same draw.
     void Promise.resolve().then(() => {
@@ -240,15 +245,21 @@ function Envelope({ view, until, task, line, from, agents, ready, onUp, onLand, 
       const letter = el.current;
       if (!letter || letter.ownerDocument.hidden) { live.current.onEnd(); return; }
       left.current = true;
-      playing = letter.animate([{ offsetDistance: '0%', visibility: 'visible' }, { offsetDistance: '100%', visibility: 'visible' }], { duration: TRAVEL_MS });
-      live.current.onUp();
-      playing.onfinish = () => {
-        playing = live.current.onLand();
-        if (playing) playing.onfinish = () => live.current.onEnd();
-        else live.current.onEnd();
+      const page = windowOf(letter);
+      /** `then` when it ends, or a little after it should have: an end can be lost. */
+      const follow = (playing: Animation, ms: number, then: () => void) => {
+        const timer = page.setTimeout(() => { stop(); then(); }, ms + GRACE_MS);
+        stop = () => { stop = () => {}; page.clearTimeout(timer); playing.onfinish = null; playing.cancel(); };
+        playing.onfinish = () => { stop(); then(); };
       };
+      follow(letter.animate([{ offsetDistance: '0%', visibility: 'visible' }, { offsetDistance: '100%', visibility: 'visible' }], { duration: TRAVEL_MS }), TRAVEL_MS, () => {
+        const met = live.current.onLand();
+        if (met) follow(met, Math.max(RING_MS, JUMP_MS), () => live.current.onEnd());
+        else live.current.onEnd();
+      });
+      live.current.onUp();
     }, () => { if (!gone) live.current.onEnd(); });
-    return () => { gone = true; drawn(); check.current(); if (playing) { playing.onfinish = null; playing.cancel(); } };
+    return () => { gone = true; drawn(); check.current(); stop(); };
   }, [there]);
 
   if (path === null) return null;
