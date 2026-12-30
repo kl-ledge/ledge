@@ -5,11 +5,14 @@ import { test, expect, seedAtelier } from './fixtures';
 import { fakeDaemon, session, twoProjects } from './daemon';
 import { ottoThread } from './thread';
 import { ideReady } from './ide';
-import { appPolicy, OCEAN, OCEAN_ENTRY, oceanPacks } from './pack-fixture';
+import { appPolicy, OCEAN, OCEAN_ENTRY, OCEAN_MOVES_ENTRY, oceanPacks } from './pack-fixture';
+import { agent, calm, census, popup, pushLinks, settled, stage, watchArrivals } from './atelier-board';
 
 /** The packs on screen (docs/mockups/ledge-packs.html), under the Windows app's own rule for images. */
 const DAEMON = { version: '0.89.0', install: 'npm', systemd: true, packs: true } as DaemonInfo;
 const ASKS = { pending: { kind: 'permission', text: 'npm test', tool: 'Bash', source: 'hook' }, helpers: [{ id: 'h1', kind: 'Explore', task: 'Read the code', state: 'waiting_permission' }] };
+// The first page of a run pays Vite's first compile of the IDE.
+test.setTimeout(60_000);
 const S = (id: string, name: string, tool: string, state: string) => session(id, { name, tool, state, project: 'ledge', cwd: '/w/ledge', title: name } as never);
 const LIST = [S('otto', 'Otto', 'claude', 'waiting_permission'), S('nova', 'Nova', 'codex', 'working'), S('vera', 'Vera', 'claude', 'idle'), S('mila', 'Mila', 'claude', 'working'), S('hugo', 'Hugo', 'cursor', 'idle'), S('lina', 'Lina', 'omp', 'idle')];
 test.use({ viewport: { width: 1500, height: 950 }, reducedMotion: 'reduce' });
@@ -25,7 +28,7 @@ async function boot(page: Page, { theme = 'dark', worn = true, list = [OCEAN_ENT
   return daemon;
 }
 const html = (page: Page) => page.locator('html');
-const mascots = (page: Page) => page.locator('.ide-atelier button[data-agent] .bot image');
+const mascots = (page: Page) => page.locator('.board-ring .board-pet');
 async function appearance(page: Page) {
   await page.keyboard.press('Control+Comma');
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: /^Appearance/ }).click();
@@ -38,11 +41,16 @@ test('the pack kept dresses the Atelier at the start: its ground, its mascots by
   await boot(page);
   for (const place of [...Object.keys(PACK_SLOTS.atelier).filter(p => !['props', 'ink', 'walls', 'chairs', 'message'].includes(p)), 'no-walls', 'no-chairs']) await expect(html(page)).toHaveAttribute(`data-pack-${place}`, '');
   await expect(mascots(page)).toHaveCount(LIST.length);
-  expect(new Set(await decoded(page, '.ide-atelier button[data-agent] .bot image'))).toEqual(new Set([64]));
+  expect(new Set(await decoded(page, '.board-ring .board-pet'))).toEqual(new Set([64]));
   await expect(page.locator('.st-bot .pack-icon').first()).toBeVisible();
-  await expect(page.locator('.pack-prop img').first()).toBeVisible();
-  await expect(page.locator('.office-chair:visible')).toHaveCount(0);
-  await expect(page.locator('.overview-scroll.atelier')).toHaveCSS('background-image', /blob:/);
+  // Its ground under the whole board, its clouds over it, the zone's own card and plaque, its scenery behind the agents.
+  await expect(page.locator('.board-prop').first()).toBeVisible();
+  expect(new Set(await decoded(page, '.board-prop'))).toEqual(new Set([64]));
+  await expect(page.locator('.board-floor')).toHaveCSS('background-image', /blob:/);
+  await expect(page.locator('.board-sky')).toBeVisible();
+  await expect(page.locator('.board-ground').first()).toHaveCSS('border-image-source', /blob:/);
+  await expect(page.locator('.board-zone h2').first()).toHaveCSS('border-image-source', /blob:/);
+  await expect(page.locator('.board-ring svg')).toHaveCount(0);
 });
 
 test('a theme the pack has no colours for takes its mascots and icons only', async ({ page }) => {
@@ -51,7 +59,8 @@ test('a theme the pack has no colours for takes its mascots and icons only', asy
   await expect(page.locator('.st-bot .pack-icon').first()).toBeVisible();
   await expect(html(page)).not.toHaveAttribute('data-pack', '');
   await expect(html(page)).not.toHaveAttribute('data-pack-floor', '');
-  await expect(page.locator('.pack-prop')).toHaveCount(0);
+  await expect(page.locator('.board-prop')).toHaveCount(0);
+  await expect(page.locator('.board-floor')).toBeHidden();
 });
 
 test('chosen in Settings, it is worn at once, colours Ledge and is still there after a restart', async ({ page }) => {
@@ -108,8 +117,48 @@ test('every mark of an approval has the same red under a pack, never the pack’
 test('the pack’s own image flies with a message, and is gone once it has landed', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const daemon = await boot(page);
+  const seen = await watchArrivals(page, ['.board-fly.pack img', '.board-fly:not(.pack)']);
   daemon.upsert({ ...LIST[1]!, lastMessage: { id: 'm1', to: 'Vera', peer: 'vera', summary: 'Ready', at: new Date().toISOString() } });
-  await expect(page.locator('.pack-missile')).toHaveCount(1);
-  await expect(page.locator('.exchange-envelope')).toHaveCount(0);
-  await expect(page.locator('.pack-missile')).toHaveCount(0, { timeout: 8000 });
+  await expect.poll(seen).toContain('.board-fly.pack img');
+  expect(await seen()).not.toContain('.board-fly:not(.pack)');
+  await expect(page.locator('.board-fly')).toHaveCount(0, { timeout: 8000 });
+});
+
+for (const own of [true, false]) test(`pack ${own ? 'with' : 'without'} animations: an arrival, an exit and a first message play ${own ? 'its own' : 'Ledge’s'}, and leave nothing behind`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const daemon = await boot(page, { list: [own ? OCEAN_MOVES_ENTRY : OCEAN_ENTRY] });
+  await expect(mascots(page)).toHaveCount(LIST.length);
+  // The daemon's day of messages is known, and empty: what comes next is a first message.
+  pushLinks(daemon, []);
+  await settled(page);
+  const before = await census(page), swims = '.board-gone .board-face', turns = '.board-gone .board-halo', sparks = '.board-traveller .board-strip', gilded = '.board-traveller[style*="--tone: #ffe08a"]';
+  const seen = await watchArrivals(page, [swims, turns, sparks, gilded, '.board-fly.pack']);
+  daemon.upsert(S('zed', 'Zed', 'codex', 'working') as never);
+  await expect(agent(page, 'zed')).toBeVisible();
+  await expect.poll(seen).toContain(own ? '.board-strip' : '.board-halo');
+  // The agent answers a press while its mascot is still on its way.
+  await agent(page, 'zed').click();
+  await expect(popup(page)).toHaveAttribute('data-popup', 'local:zed');
+  await page.keyboard.press('Escape');
+  await calm(page);
+  expect((await seen()).includes('.board-halo'), 'Ledge’s star only without the pack’s own').toBe(!own);
+  expect((await seen()).includes('.board-face')).toBe(own);
+
+  daemon.remove('zed');
+  // Under a pack that swims, the mascot leaves with that image; under the other, it turns into Ledge's star.
+  await expect.poll(seen).toContain(swims);
+  await calm(page);
+  expect((await seen()).includes(turns)).toBe(!own);
+  await expect(mascots(page)).toHaveCount(LIST.length);
+  await page.mouse.move(5, 5);
+  await expect.poll(() => census(page)).toEqual(before);
+
+  daemon.upsert({ ...LIST[1]!, lastMessage: { id: 'm2', to: 'Vera', peer: 'vera', summary: 'Hello', at: new Date().toISOString() } });
+  pushLinks(daemon, [{ a: 'nova', b: 'vera', n: 1, at: new Date().toISOString() }]);
+  // A star draws the line, or the pack's strip, in the pack's colour; then its own image flies.
+  await expect.poll(seen).toContain('.board-traveller');
+  await expect.poll(seen).toContain('.board-fly.pack');
+  expect((await seen()).filter(k => k === sparks || k === gilded).sort()).toEqual(own ? [sparks, gilded].sort() : []);
+  await calm(page);
+  await expect(stage(page).locator('.board-lines path')).toHaveCount(1);
 });
