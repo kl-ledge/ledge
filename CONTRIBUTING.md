@@ -106,7 +106,8 @@ The release pull request builds and proves everything; the tag only signs and pu
    the GitHub release's notes and what Desktop's « Quoi de neuf » shows. Commit `chore: release vX.Y.Z` and open the pull
    request.
 3. Wait for its four workflows: `release-build.yml` (both Windows installers, unsigned, about 15 min), CI, Windows panes
-   and E2E (all three suites). Each one that passes keeps an artifact `tested-tree-<tree>`, the proof the tag will ask for.
+   and E2E (all three suites). Windows panes runs only on the paths it watches: the version `pnpm version:set` writes in
+   `packages/ledge/package.json` is what makes it run on a release pull request. Each one that passes keeps an artifact `tested-tree-<tree>`, the proof the tag will ask for.
 4. Merge with `pnpm release-merge <n>`, never GitHub's button. It merges only when GitHub's trial merge starts from `main`
    as it is now and the four workflows passed on that very tree, and always with a merge commit: the proof is read
    through the merge commit's second parent, so a squash or a rebase merge would leave nothing to publish.

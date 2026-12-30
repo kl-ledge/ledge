@@ -8,7 +8,9 @@
 # Fourth lot: the job `runtime` assembles the runtime the installer carries (scripts/windows-runtime/) and tries it as a
 # PC would run it: the CLI, a ConPTY pane through the shipped node-pty, Git Bash, then Desktop's native helpers
 # (crates/ledge-native) on Windows, an update moving a daemon from one build's copy to the next included.
-# Nothing is uploaded: no artifact, so no token or path of the runner is published.
+# Nothing is uploaded but the tree a passing pull request tested (tested-tree): no token or path of the runner is published.
+# It is one of the four workflows a release pull request must pass (scripts/release-gate.mjs): a release pull request
+# triggers it through the version `pnpm version:set` writes in packages/ledge/package.json, one of the paths below.
 name: Windows panes
 
 on:

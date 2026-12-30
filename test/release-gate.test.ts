@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM script without types
 import { gate, RELEASE_WORKFLOWS } from '../scripts/release-gate.mjs';
@@ -44,4 +46,21 @@ describe('release-gate: a tag publishes only a tree its release pull request pro
     expect(got.missing).toHaveLength(4);
     expect(got.build).toBeUndefined();
   });
+});
+
+// A workflow with path filters proves nothing on a pull request it does not run on: a release pull request must reach
+// every one of the four. `pnpm version:set` always writes these files.
+describe('every release pull request runs the four workflows', () => {
+  const STAMPED = ['packages/ledge/package.json', 'apps/desktop/src-tauri/tauri.conf.json', 'Cargo.lock'];
+  for (const w of ['release-build.yml', 'ci.yml', 'windows.yml', 'e2e.yml']) {
+    it(w, () => {
+      const text = readFileSync(resolve(__dirname, '..', '.github/workflows', w), 'utf8');
+      const pr = text.match(/^ {2}pull_request:\n((?: {4}.+\n)*)/m);
+      expect(pr, `${w} runs on pull requests`).toBeTruthy();
+      const paths = [...(pr![1]!.match(/^ {6}- (.+)$/gm) ?? [])].map(l => l.replace(/^ {6}- /, ''));
+      if (paths.length === 0) return;
+      const glob = (p: string) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`);
+      expect(STAMPED.some(f => paths.some(p => glob(p).test(f))), `${w}'s paths reach a file version:set writes`).toBe(true);
+    });
+  }
 });

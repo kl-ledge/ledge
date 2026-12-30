@@ -143,8 +143,8 @@ describe('the Windows release build', () => {
 
   it('keeps both unsigned installers 14 days, each its own artifact, and the tree only when it built them', () => {
     const w = build();
-    expect(w).toMatch(/name: desktop-unsigned\n\s+path: desktop-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n/);
-    expect(w).toMatch(/name: desktop-unsigned-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n/);
+    expect(w).toMatch(/name: desktop-unsigned\n\s+path: desktop-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n\s+overwrite: true\n/);
+    expect(w).toMatch(/name: desktop-unsigned-\$\{\{ env\.NO_WSL_NAME \}\}\n\s+path: desktop-no-wsl-out\/\*\n\s+if-no-files-found: error\n\s+retention-days: 14\n\s+overwrite: true\n/);
     expect(env(w, 'NO_WSL_NAME')).toBe('no-wsl');
     const tree = w.slice(w.indexOf('\n  tested-tree:\n'));
     expect(tree).toContain('    needs: windows-build\n');

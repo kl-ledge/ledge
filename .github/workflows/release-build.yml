@@ -195,6 +195,7 @@ jobs:
           "imports ok: vulkan-1.dll delay-loaded, no Visual C++ redistributable"
       - name: Rust tests
         run: cargo test --workspace
+      # A job run again writes over its earlier attempt's artifacts: the tree is the same, so are the installers.
       # Kept 14 days, as long as the proof: the tag's run signs them (release.yml, job sign), and a branch built by hand can
       # be tried on a PC (unsigned: an installed Desktop's updater would refuse them, a fresh install does not ask). Each
       # its own artifact, so a tester downloads only the one needed.
@@ -204,12 +205,14 @@ jobs:
           path: desktop-out/*
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-unsigned-${{ env.NO_WSL_NAME }}
           path: desktop-no-wsl-out/*
           if-no-files-found: error
           retention-days: 14
+          overwrite: true
 
   # The build passed on this release pull request: keep the tree it built, which the tag's release then finds. A skipped
   # build (an ordinary pull request) or a failed one leaves nothing.

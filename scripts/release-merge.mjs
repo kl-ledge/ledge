@@ -47,5 +47,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   // A merge commit, and only of the head that was checked: a push to the branch since makes GitHub refuse.
   execFileSync('gh', ['pr', 'merge', number, '--repo', repository, '--merge', '--match-head-commit', head], { stdio: 'inherit' });
-  console.log(`#${number} is merged: tag the merge commit now, before anything else enters main.`);
+  // main may have moved in the seconds between the check and the merge: the merge commit is asked again, as the tag will be.
+  const merged = gh(`repos/${repository}/pulls/${number}`).merge_commit_sha;
+  const { missing } = gate(gh, { repository, commit: merged });
+  if (missing.length > 0) {
+    console.error(`#${number} is merged as ${merged}, but its tree is not the one tested: do not tag it.\n${missing.map(m => `- ${m}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log(`#${number} is merged as ${merged}: tag that commit now, before anything else enters main.`);
 }
