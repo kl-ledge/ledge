@@ -1,0 +1,92 @@
+import { useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent } from 'react';
+import { isArchived, isOmpSeat, type Session } from '@ledge/protocol';
+import { ProviderLogo, providerOf } from '@ledge/ui/logos/ProviderLogo';
+import { Icon, ICONS } from '@ledge/ui/ui/icons';
+import { useI18n } from '../../i18n/lang';
+import { ScreenKeysContext, type ScreenKeys } from '../../nav/screenKeys';
+import { startViewOf } from '../../session/defaultView';
+import type { SessionView } from '../../session/prefs';
+import { cls } from '../../shell/cls';
+import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
+import { badgeOf, stateOf } from './model';
+import type { RenderChat } from './types';
+import { usePopupPlace, type PopupPlaceProps } from './usePopupPlace';
+
+export interface ChatPopupProps extends PopupPlaceProps {
+  /** The session being read, which may have ended, or have been relieved, since. */
+  session: Session;
+  /** One of its helpers: its thread. */
+  helper?: string;
+  /** Whether its agent's screen can be shown here. */
+  screen: boolean;
+  /** The session that took its seat meanwhile. */
+  heir: Session | null;
+  renderChat: RenderChat;
+  /** The keys of the page inside, which the board asks before its own. */
+  keys: ScreenKeys;
+  onHeir(): void;
+  onTab(view: SessionView, e: MouseEvent): void;
+  onClose(): void;
+}
+
+const VIEWS: readonly SessionView[] = ['thread', 'terminal'];
+
+/**
+ * An agent's real chat beside it: its session's page, compact, under a small header. The view starts on « Vue par défaut d'une session »
+ * and lasts until the popup closes; mount it again for another session.
+ */
+export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onHeir, onTab, onClose, ...place }: ChatPopupProps): JSX.Element {
+  const { t } = useI18n();
+  const el = useRef<HTMLElement>(null);
+  const [chosen, setView] = useState<SessionView>(() => (helper === undefined ? startViewOf(session, undefined, screen) : 'thread'));
+  const ended = isArchived(session) || session.state === 'exited';
+  // A stopped OMP seat has no terminal left, as on its page.
+  const gone = ended && isOmpSeat(session), view = gone ? 'thread' : chosen;
+  usePopupPlace(el, view, place);
+  // Before the page inside takes it for its field.
+  useLayoutEffect(() => { el.current?.focus({ preventScroll: true }); }, []);
+
+  // The page inside is a view of its own: it leaves the agent's screen to a tab that shows it, and says so.
+  const tab = useTabPlace();
+  const group = tab?.group ?? '', visible = tab?.visible ?? true, active = tab?.active ?? true;
+  const inside = useMemo(() => ({ key: `atelier-popup:${session.id}`, group, visible, active, asks: false }), [session.id, group, visible, active]);
+  const chat = useMemo(() => renderChat({ session, ...(helper !== undefined && { helper }), view, onView: setView }), [renderChat, session, helper, view]);
+
+  const state = stateOf(session), tone = badgeOf({ state, session }) ?? state;
+  const kid = helper === undefined ? undefined : session.helpers.find(h => h.id === helper);
+  const name = session.label ?? session.name;
+  const turn = (e: KeyboardEvent<HTMLElement>) => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || gone) return;
+    e.preventDefault();
+    setView(view === 'thread' ? 'terminal' : 'thread');
+  };
+  return (
+    <section ref={el} className="board-popup" role="dialog" aria-label={t.board.popup.chat(name)} tabIndex={-1} data-popup={session.id}>
+      <header className="board-popup-head">
+        <ProviderLogo provider={providerOf(session.tool)} size={16} />
+        <b title={session.label ? `${session.label} (${session.name})` : session.name}>{name}</b>
+        <span className={cls('board-popup-state', `is-${ended ? 'free' : tone}`)}>{helper !== undefined ? t.board.popup.helper(kid?.kind) : ended ? t.stateLabel.done : t.board.state[tone]}</span>
+        <div className="view-switch" role="tablist" aria-label={t.session.views.label} onKeyDown={turn}>
+          {VIEWS.map(v => (
+            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} {...(v === 'terminal' && gone && { 'aria-disabled': true, title: t.top.terminalGone })}
+              onClick={() => { if (v === 'thread' || !gone) setView(v); }}>
+              {t.session.views[v]}
+              {v === 'thread' && view === 'terminal' && session.pending && !session.offline && <span className="view-badge">1</span>}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="board-popup-act" aria-label={t.board.popup.tab} title={t.board.popup.tab} onClick={e => onTab(view, e)}><Icon d={ICONS.external.d} size={15} /></button>
+        <button type="button" className="board-popup-act" aria-label={t.board.popup.close} title={t.board.popup.closeKey} onClick={onClose}><Icon d={ICONS.close.d} size={15} /></button>
+      </header>
+      {heir && (
+        <div className="board-popup-relay" role="status">
+          <span><b>{t.board.popup.relay}</b> · {t.board.popup.relieved(heir.label ?? heir.name)}</span>
+          <button type="button" className="board-popup-go" onClick={onHeir}>{t.board.popup.open(heir.label ?? heir.name)}</button>
+        </div>
+      )}
+      <div className="board-popup-body">
+        <ScreenKeysContext value={keys}><TabPlaceContext value={inside}>{chat}</TabPlaceContext></ScreenKeysContext>
+      </div>
+    </section>
+  );
+}

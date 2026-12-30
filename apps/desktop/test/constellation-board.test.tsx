@@ -47,7 +47,7 @@ function board(sessions: readonly Session[] = TEAM, { wrap = n => n, ...o }: Giv
   return (
     <ScreenKeysContext value={screenKeys}>{wrap(
       <Board nav={initialNav({ helpers: false, paused: false } as Parameters<typeof initialNav>[0])} dispatch={dispatch} sessions={sessions} projects={PROJECTS} order={mainOrder([...sessions], PROJECTS)} projectIdOf={projectIdOf}
-        filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={[]} renderChat={() => null} {...o} />
+        filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={[]} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} {...o} />
     )}</ScreenKeysContext>
   );
 }
@@ -453,12 +453,11 @@ describe('the Tab key and the counts', () => {
 });
 
 describe('a relay', () => {
-  it('the agent chosen, focused or read stays so when another session takes its seat', () => {
+  it('the agent chosen or focused stays so when another session takes its seat', () => {
     const { rerender } = render(board());
-    key('j'); key('Enter'); expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
+    key('j');
     const next = [{ ...TEAM[0]!, state: 'exited' as const }, session('Abe', { relieves: { id: 'ada', name: 'Ada', at: soon() }, state: 'working' }), ...TEAM.slice(1)];
     rerender(board(next));
-    expect(agent('Abe')).toHaveAttribute('aria-expanded', 'true');
     expect(agent('Abe')).toHaveFocus();
     expect(node('Ben')).toHaveClass('dim');
     key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['abe']);
@@ -515,6 +514,7 @@ describe('the keys and the menu', () => {
     // A focused agent is a button: Entrée is its own click; from elsewhere it opens the chosen one.
     expect(key('Enter', agent('Cleo'))).toBe(false);
     expect(key('Enter')).toBe(true); expect(agent('Cleo')).toHaveAttribute('aria-expanded', 'true');
+    key('Escape'); expect(agent('Cleo')).toHaveAttribute('aria-expanded', 'false');
     key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['cleo']);
     key('Delete'); expect(actions.request).toHaveBeenLastCalledWith('delete', ['cleo']);
     key('F2'); expect(menu.rename).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'cleo' }));

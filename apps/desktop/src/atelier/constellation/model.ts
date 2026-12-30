@@ -26,7 +26,7 @@ export interface BoardZone { key: string; project: Project | null; rig?: RigRoom
 /** « Sans projet »'s key, the word the project filter uses for it. */
 export const NO_PROJECT = 'none';
 
-function stateOf(s: Session): BoardState {
+export function stateOf(s: Session): BoardState {
   // Even while its helpers still work: what it asked waits on the user.
   if (!s.offline && s.state === 'idle' && s.asks) return 'question';
   const state = sheetState(botState(s), s.offline);
@@ -125,16 +125,17 @@ const roomsOf = (scene: AtelierScene): Room[] => [
  */
 export function boardOf(scene: AtelierScene, o: {
   sessions: readonly Session[]; tasks: readonly Task[]; projectIdOf(s: Session): string | null; helpers: boolean;
-  held?: Session | null; projects?: Projects | null; seats?: ReadonlyMap<string, string>;
+  held?: Session | null; /** The rigs have zones of their own (default), for `held`'s. */ byRig?: boolean; projects?: Projects | null; seats?: ReadonlyMap<string, string>;
 }): BoardZone[] {
   const rooms = roomsOf(scene);
   const { held } = o;
   if (held && !rooms.some(r => r.sessions.some(s => s.id === held.id))) {
     const own = scene.rooms.filter(r => !r.rig).map(r => r.project);
-    const [room] = roomsOf(sceneOf([held], o.projects ?? { projects: own, rules: [] }, o.projectIdOf, 'all'));
-    const there = rooms.find(r => r.key === room!.key);
+    const [room] = roomsOf(sceneOf([held], o.projects ?? { projects: own, rules: [] }, o.projectIdOf, 'all', o.byRig));
+    // A seat has no zone while the rigs have none.
+    const there = room && rooms.find(r => r.key === room.key);
     if (there) there.sessions = [...there.sessions, held];
-    else rooms.push(room!);
+    else if (room) rooms.push(room);
   }
 
   const chains = chainsOf(rooms.flatMap(r => r.sessions), o.sessions, o.projectIdOf);

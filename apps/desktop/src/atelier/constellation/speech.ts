@@ -88,7 +88,7 @@ export type Placed = { at: Spot; side: Side | null };
 /**
  * Whole in the stage, and never on its own agent: null when there is no such place. A bubble with a `side` keeps it as long as it holds
  * there. Another takes the one that covers no agent waiting for the user, then the fewest circles and tags, then the fewest labels; off
- * the other bubbles and `fixed` (Ledge's corner, the zoom bar) if it can.
+ * the other bubbles and `fixed` (Ledge's corner, the zoom bar, the popup) if it can.
  */
 export function placeBubbles({ bubbles, agents, camera, stage, fixed }: {
   bubbles: readonly { from: string; w: number; h: number; side: Side | null }[]; agents: ReadonlyMap<string, Standing>;
@@ -125,9 +125,11 @@ export function placeBubbles({ bubbles, agents, camera, stage, fixed }: {
       for (const [id, other] of agents) {
         if (id === from) continue;
         const hit = other.taken.map(t => over(under, t));
-        if (!hit.includes(true)) continue;
+        // Its tag may be wider than its label.
+        const tag = other.badge !== null && meet(under, other.badge);
+        if (!tag && !hit.includes(true)) continue;
         const label = hit.pop();
-        cost += (other.waits ? WAITING : 0) + CIRCLE * (hit.filter(Boolean).length + (other.badge && meet(under, other.badge) ? 1 : 0)) + (label ? 1 : 0);
+        cost += (other.waits ? WAITING : 0) + CIRCLE * (hit.filter(Boolean).length + (tag ? 1 : 0)) + (label ? 1 : 0);
       }
       return cost;
     };

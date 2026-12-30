@@ -15,7 +15,9 @@ import { remoteOf, sayWho, Who, whoText } from './remote';
 export interface ConversationTabProps {
   self: Session; view: ConversationView;
   /** The pane's « Agrandir » / « Fermer ». */
-  buttons: ReactNode;
+  buttons?: ReactNode;
+  /** False where the pair is said around it (the Atelier's popup). */
+  head?: boolean;
   /** « dans le fil », or a click on the bubble: the message lit in this page's thread. */
   onLight(id: string): void;
   /** « voir son fil » in the head, or on a message only the peer's thread holds (`item`): the peer's page. */
@@ -24,7 +26,7 @@ export interface ConversationTabProps {
 
 /** The « Conversation » tab: its head (the pair, the count, the peer's thread), then the messages of both agents, one bubble
  *  each, in the order they were sent; live, following the end while the reader is there. */
-export function ConversationTab({ self, view, buttons, onLight, onOpenPeer }: ConversationTabProps): JSX.Element {
+export function ConversationTab({ self, view, buttons, head = true, onLight, onOpenPeer }: ConversationTabProps): JSX.Element {
   const { t } = useI18n();
   const tm = t.session.message;
   const tc = t.session.conversation;
@@ -96,7 +98,7 @@ export function ConversationTab({ self, view, buttons, onLight, onOpenPeer }: Co
 
   return (
     <>
-      <div className="side-head conv-head">
+      {head && <div className="side-head conv-head">
         <span className="side-title conv-title">
           <span className="conv-pair">
             <span className="conv-bot" aria-hidden="true"><SessionBot session={self} size={18} /></span><strong>{self.name}</strong>
@@ -107,7 +109,7 @@ export function ConversationTab({ self, view, buttons, onLight, onOpenPeer }: Co
         </span>
         {peer && <button type="button" className="lnk message-link conv-peer" title={tm.seeIn(whoText(peerName))} onClick={() => onOpenPeer()}>{tm.seeTheirs}</button>}
         {buttons}
-      </div>
+      </div>}
       {/* Said once and kept in view, above the messages: the reader comes in at the end. */}
       {!peer && (
         <div className="conv-note" role="note">

@@ -24,9 +24,11 @@ function useNow(news: readonly unknown[]): number {
  * The board, from what the daemons push: its zones, everyone's place, the lines. A message changes the lines and never a place:
  * the seats and the plans of the board before are kept, and `planZone` moves nobody while the same agents are there.
  */
-export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, kept, whole }: {
+export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, held, byRig, kept, whole }: {
   scene: AtelierScene; sessions: readonly Session[]; archived: readonly Session[]; projects: Projects | null; projectIdOf(s: Session): string | null;
   helpers: boolean; links: readonly SessionLink[] | null; tasks: readonly Task[];
+  /** The session read in the popup: it keeps its place once the scene dropped it. */
+  held: Session | null; byRig: boolean;
   /** The zones moved by hand. */
   kept: Readonly<Record<string, Spot>>;
   /** No filter hides a zone: one that is missing is gone. */
@@ -40,9 +42,11 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
   /** The plans know who talks to whom: at start, the agents come before the day's links. */
   const informed = useRef(false);
 
+  // Only one the scene dropped: opening the popup lays nothing again.
+  const extra = useMemo(() => (held && ![...scene.rooms.flatMap(r => r.tables.flatMap(t => t.mains)), ...scene.unassigned].some(s => s.id === held.id) ? held : null), [scene, held]);
   const zones = useMemo(
-    () => boardOf(scene, { sessions: [...sessions, ...archived], tasks, projectIdOf, helpers, projects, seats: seats.current }),
-    [scene, sessions, archived, tasks, projectIdOf, helpers, projects]);
+    () => boardOf(scene, { sessions: [...sessions, ...archived], tasks, projectIdOf, helpers, held: extra, byRig, projects, seats: seats.current }),
+    [scene, sessions, archived, tasks, projectIdOf, helpers, extra, byRig, projects]);
   const now = useNow([links, sessions, tasks]);
   const lines = useMemo(() => boardLinks({ links, sessions, tasks, drawn: drawnOf(zones), now }), [links, sessions, tasks, zones, now]);
 

@@ -1079,7 +1079,16 @@ export const fr = {
     says: (from: string, to: string) => `${from} à ${to}`,
     saysTask: { give: 'tâche', pass: 'tâche passée', done: 'tâche terminée', refuse: 'tâche refusée', cancel: 'tâche annulée' } satisfies Record<TransmissionOp, string>,
     saysLabel: (head: string, text: string, action: string) => `${head} : ${text}, ${action}`,
-    openChat: 'ouvrir le chat'
+    openChat: 'ouvrir le chat',
+    /** The popup beside an agent (its chat) or two (their exchange). */
+    popup: {
+      chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
+      helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
+      tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
+      open: (n: string) => `Ouvrir le chat ${deName(n)}`,
+      /** The session being read gave its place to another. */
+      relay: 'Relève', relieved: (n: string) => `${n} a pris la suite`
+    }
   },
   filing: {
     moveTo: 'Ranger dans…', newProject: 'Nouveau projet…', from: (folder: string) => `À partir de ${folder}`,

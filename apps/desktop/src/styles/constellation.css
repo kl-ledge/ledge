@@ -165,3 +165,37 @@
 :root[data-pack-floor] .board-says { --say: #fbf2df; --say-ink: #3a2417; }
 :root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
 :root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }
+
+/* The popup beside its agent, as big at any zoom: usePopupPlace.ts sets its place and its size. Over Ledge's corner (5): what is read is never covered. */
+.board-popup { position: absolute; left: 0; top: 0; z-index: 6; display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--at-ink) 35%, transparent); border-radius: 14px; background: var(--at-pane); color: var(--at-ink); box-shadow: 0 24px 70px #000c; touch-action: auto; user-select: text; cursor: default; animation: board-popup .24s cubic-bezier(.2, .8, .3, 1); --from: -14px; }
+.board-popup[data-side="left"] { --from: 14px; }
+.board-popup:focus { outline: none; }
+.board-popup:focus-visible { outline: 2px solid var(--at-coral); outline-offset: 1px; }
+@keyframes board-popup { from { opacity: 0; transform: translateX(var(--from)) scale(.97); } }
+:root[data-theme="light"] .board-popup { box-shadow: 0 24px 70px #0004; }
+.board-popup[data-tail]::after { content: ''; position: absolute; top: calc(var(--tip) - 7px); left: -8px; width: 14px; height: 14px; transform: rotate(45deg); border: solid color-mix(in srgb, var(--at-ink) 35%, var(--at-pane)); border-width: 0 0 1px 1px; background: var(--at-pane); clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.board-popup[data-tail][data-side="left"]::after { left: auto; right: -8px; border-width: 1px 1px 0 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.board-popup-head { flex: none; display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--at-line); border-radius: 13px 13px 0 0; background: var(--at-side); user-select: none; }
+.board-popup-head > :is(.logo, svg) { flex: none; display: grid; }
+.board-popup-head > b { min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-popup-state { --s: var(--at-ink2); flex: 1; min-width: 0; font-size: 12px; color: color-mix(in oklab, var(--s) 72%, var(--at-ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-popup-state:is(.is-work, .is-starting) { --s: var(--info); }
+.board-popup-state.is-approval { --s: var(--approval-text); }
+.board-popup-state.is-question { --s: var(--warning); }
+.board-popup-state.is-error { --s: var(--danger-text); }
+.board-popup-act { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--at-ink2); cursor: pointer; }
+.board-popup-act:hover { background: var(--at-raise); color: var(--at-ink); }
+.board-popup :is(.board-popup-act, .board-popup-go):focus-visible { outline: 2px solid var(--at-coral); outline-offset: 1px; }
+.board-popup .board-popup-go { height: 32px; text-align: center; padding: 0 12px; border: 1px solid var(--at-line2); border-radius: 9px; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.board-popup-go:hover { background: var(--at-raise); }
+.board-popup-relay { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 14px; border-bottom: 1px solid var(--at-line); font-size: 13px; line-height: 18px; }
+.board-popup-relay > span { flex: 1; min-width: 0; }
+.board-popup-foot { flex: none; display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--at-line); }
+.board-popup-foot > .board-popup-go { flex: 1; min-width: 0; }
+/* The page inside: the popup's height whatever the window's (session.css stacks it in a narrow one). */
+.board-popup-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0 0 13px 13px; overflow: hidden; container-type: inline-size; }
+.board-popup.is-pair .board-popup-body { border-radius: 0; }
+.board-popup .conversation-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.board-popup .conversation { flex: 1; min-height: 0; border: 0; background: var(--at-pane); }
+.board-popup :is(.messages, .session-thread) { max-height: none; }
+.board-popup .session-reply > .reply-note { margin-bottom: 12px; }

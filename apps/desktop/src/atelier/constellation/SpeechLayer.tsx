@@ -12,6 +12,7 @@ import type { BoardLink } from './links';
 import { bubblesOf, placeBubbles, saidOf, type Rect, type Said, type Side } from './speech';
 import type { PopupTarget } from './types';
 import type { CameraApi } from './useCamera';
+import type { PopupArea } from './usePopupPlace';
 
 /** An envelope's way along its line, then what its arrival does to the one it reaches. */
 const TRAVEL_MS = 1300, RING_MS = 900, JUMP_MS = 600;
@@ -35,6 +36,8 @@ export interface SpeechLayerProps {
   recipientsOf(s: Session): readonly string[];
   links: readonly BoardLink[];
   camera: CameraApi;
+  /** What the open popup covers. */
+  popup: PopupArea;
   clock: MessageClock;
   tasks: readonly Task[];
   /** Paused or motion reduced: the bubbles alone. */
@@ -59,7 +62,7 @@ export interface SpeechLayerProps {
  * The messages as they are sent: a bubble over the one who speaks, for 5 s and as big at any zoom, and an envelope to each one it
  * goes to. A bubble pointed at or focused stays until it is left. The camera's moves are followed without a draw.
  */
-export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, clock, tasks, still, carried, ready = AT_ONCE, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
+export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, popup, clock, tasks, still, carried, ready = AT_ONCE, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
   const { t } = useI18n();
   const recent = useRecentTransmissions(tasks);
   const said = saidOf({ sessions, clock, tasks: recent, drawn, recipientsOf });
@@ -114,7 +117,8 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
     const size = { w: stage.clientWidth, h: stage.clientHeight };
     // A hidden tab has no size, and nowhere to put them.
     if (size.w === 0 || size.h === 0) return;
-    const placed = placeBubbles({ bubbles: sizes.current.map(({ key, from, w, h }) => ({ from, w, h, side: sides.current.get(key) ?? null })), agents, camera: { x, y, s }, stage: size, fixed: fixed.current });
+    const open = popup.current?.();
+    const placed = placeBubbles({ bubbles: sizes.current.map(({ key, from, w, h }) => ({ from, w, h, side: sides.current.get(key) ?? null })), agents, camera: { x, y, s }, stage: size, fixed: open ? [...fixed.current, open] : fixed.current });
     sizes.current.forEach(({ el, key, from, w, h }, i) => {
       const to = placed[i];
       if (to) {
@@ -130,6 +134,7 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
       const seen = to && from !== carried;
       el.style.opacity = seen ? '' : '0';
       el.style.pointerEvents = seen ? '' : 'none';
+      el.tabIndex = seen ? 0 : -1;
     });
   };
   useLayoutEffect(() => {

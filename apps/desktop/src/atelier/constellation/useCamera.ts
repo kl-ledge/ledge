@@ -19,6 +19,8 @@ export interface CameraApi {
   /** The dotted floor, which only slides. */
   dotsRef: RefObject<HTMLDivElement | null>;
   live(): Camera;
+  /** Where the camera is going, or stands. */
+  heading(): Camera;
   /** Calls back at each move; returns what stops it. */
   onMove(listener: () => void): () => void;
   toScreen(p: Spot): Spot;
@@ -26,6 +28,8 @@ export interface CameraApi {
   toBoard(client: Spot): Spot;
   /** Also leaves the fit, whatever the distance: `panBy(0, 0)` holds the view still while the board changes under it. */
   panBy(dx: number, dy: number): void;
+  /** Slides by that much from where the camera is going, and leaves the fit. */
+  slide(dx: number, dy: number): void;
   /** `at`, a point of the stage, stays still; its centre by default. */
   zoomTo(s: number, at?: Spot): void;
   step(d: 1 | -1): void;
@@ -93,6 +97,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     let size = { w: 0, h: 0 };
     let whole = true;
     let frame = 0;
+    /** Where a glide ends. */
+    let end: Camera | null = null;
     let resting: ReturnType<typeof setTimeout> | undefined;
     const listeners = new Set<() => void>();
 
@@ -124,20 +130,21 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     };
     const move = (c: Camera) => { now = c; paint(); for (const l of listeners) l(); };
     const settle = () => { clearTimeout(resting); setCamera(c => (c.x === now.x && c.y === now.y && c.s === now.s ? c : now)); };
-    const halt = () => { cancelAnimationFrame(frame); clearTimeout(resting); };
+    const halt = () => { end = null; cancelAnimationFrame(frame); clearTimeout(resting); };
     const keepWhole = (on: boolean) => { whole = on; setFitted(on); };
 
     const jump = (c: Camera) => { halt(); move(inSight(c)); };
     const glide = (to: Camera) => {
       if (still.current || document.hidden) { jump(to); settle(); return; }
       halt();
-      const from = now, end = inSight(to);
+      const from = now, last = inSight(to);
+      end = last;
       const start = performance.now();
       const tick = (t: number) => {
         const k = Math.min(1, Math.max(0, (t - start) / GLIDE_MS)), e = 1 - (1 - k) ** 3;
-        move({ x: from.x + (end.x - from.x) * e, y: from.y + (end.y - from.y) * e, s: from.s + (end.s - from.s) * e });
+        move({ x: from.x + (last.x - from.x) * e, y: from.y + (last.y - from.y) * e, s: from.s + (last.s - from.s) * e });
         if (k < 1) frame = requestAnimationFrame(tick);
-        else settle();
+        else { end = null; settle(); }
       };
       frame = requestAnimationFrame(tick);
     };
@@ -158,6 +165,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
 
     return {
       live: () => now,
+      heading: () => end ?? now,
       onMove(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
       toScreen,
       toBoard({ x, y }: Spot): Spot {
@@ -165,6 +173,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
         return { x: (x - (r?.left ?? 0) - now.x) / now.s, y: (y - (r?.top ?? 0) - now.y) / now.s };
       },
       panBy(dx: number, dy: number) { keepWhole(false); jump({ s: now.s, x: now.x + dx, y: now.y + dy }); settle(); },
+      slide(dx: number, dy: number) { const c = end ?? now; keepWhole(false); glide({ s: c.s, x: c.x + dx, y: c.y + dy }); },
       zoomTo(s: number, at?: Spot) { keepWhole(false); glide(around(s, at)); },
       step(d: 1 | -1) { keepWhole(false); glide(around(stepZoom(now.s, d))); },
       fit() { keepWhole(true); glide(framing(box.current, FIT_MAX)); },

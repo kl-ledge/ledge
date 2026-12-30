@@ -23,6 +23,8 @@ import { useAgentScreen } from './useAgentScreen';
 export { createSurface } from '../term/surface';
 /** An IDE « Modifications » tab: its diffs come with this chunk too (ChangesPlace). */
 export { ChangesTab } from './ChangesTab';
+/** What two agents wrote to each other, for the Atelier's popup. */
+export { PairConversation } from './PairConversation';
 /** An IDE terminal tab of an agent. */
 export { AgentTerminalTab } from './AgentTerminalTab';
 // A bottom-panel shell (IDE lot 5): its xterm comes with this chunk.

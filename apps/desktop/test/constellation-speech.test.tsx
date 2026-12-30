@@ -39,7 +39,7 @@ const NAV = navOf(false), PAUSED = navOf(true);
 const board = (sessions: readonly Session[], o: Partial<BoardProps> = {}) => (
   <ScreenKeysContext value={screenKeys}>
     <Board nav={NAV} dispatch={vi.fn()} sessions={sessions} projects={PROJECTS} order={mainOrder([...sessions], PROJECTS)} projectIdOf={projectIdOf}
-      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={ALL} renderChat={() => null} {...o} />
+      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={ALL} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} {...o} />
   </ScreenKeysContext>
 );
 const bubbles = () => [...document.querySelectorAll<HTMLElement>('.board-say')];
@@ -414,6 +414,12 @@ describe('where a bubble stands', () => {
     expect(one({ me: at(400, 300), up: at(400, 210, { waits: true }), left: at(250, 300), right: at(560, 300), down: at(400, 460) }).side).not.toMatch(/^over/);
   });
 
+  it('a tag wider than its label counts too', () => {
+    // Over « me », only the tag's end: neither the circle nor the label.
+    const wide = { ...at(560, 170), taken: [{ x: 560, y: 170, r: 20 }, rect(550, 195, 570, 210)], badge: rect(480, 212, 640, 232) };
+    expect(one({ me: at(400, 300), it: wide }).side).not.toBe('over');
+  });
+
   // « Jardin partagé » and « Atelier vélo » of the main board, as drawn in a window of 1184 by 884.
   const drawn = (ring: Rect, label: Rect, o: Partial<Standing> = {}): Standing => {
     const x = (ring.x0 + ring.x1) / 2, y = (ring.y0 + ring.y1) / 2;
@@ -519,9 +525,11 @@ describe('where a bubble stands', () => {
     fireEvent.pointerDown(agent('Ada'), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 60, clientY: 60 });
     expect(seen()).toBe(false);
+    expect(bubbles()[0]).toHaveAttribute('tabindex', '-1');
     expect(bubbles()).toHaveLength(1);
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 60 });
     expect(seen()).toBe(true);
+    expect(bubbles()[0]).toHaveAttribute('tabindex', '0');
     for (const spy of sizes) spy.mockRestore();
     expect(declarations('constellation.css', '.board-world:has(.room-menu) ~ .board-says')).toContain('opacity:0');
   });
@@ -537,6 +545,30 @@ describe('where a bubble stands', () => {
     const y = Number(/, (-?\d+)px\)$/.exec(bubbles()[0]!.style.transform)![1]);
     for (const spy of [height, width, ...sizes]) spy.mockRestore();
     expect(y).toBeGreaterThanOrEqual(400);
+  });
+
+  it('keeps off the open popup, wherever the camera takes it', async () => {
+    // The drag of the test before swallows the clicks until the next task.
+    await new Promise(done => setTimeout(done, 0));
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-say') ? 60 : 0; });
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-say') ? 200 : 0; });
+    const sizes = (['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1000));
+    const before = team();
+    const { rerender } = render(board(before));
+    fireEvent.click(agent('Ada'));
+    rerender(board(wrote(before, 'ben', 'cleo')));
+    const pair = (el: HTMLElement, at: string) => /(-?\d+)px,? (-?\d+)px/.exec(at)!.slice(1).map(Number).concat(parseFloat(el.style.width) || 200, parseFloat(el.style.height) || 60) as [number, number, number, number];
+    const apart = () => {
+      const popup = document.querySelector<HTMLElement>('.board-popup')!, say = bubbles()[0]!;
+      const [x, y, w, h] = pair(popup, popup.style.translate), [a, b, c, d] = pair(say, say.style.transform);
+      return a >= x + w || a + c <= x || b >= y + h || b + d <= y;
+    };
+    expect(apart()).toBe(true);
+    for (const by of [120, -300, 90]) {
+      act(() => { document.querySelector('.board-stage')!.dispatchEvent(new WheelEvent('wheel', { deltaX: by, bubbles: true, cancelable: true })); });
+      expect(apart()).toBe(true);
+    }
+    for (const spy of [height, width, ...sizes]) spy.mockRestore();
   });
 
   it('follows the camera without a draw', () => {

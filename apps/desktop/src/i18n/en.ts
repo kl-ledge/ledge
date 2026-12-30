@@ -1010,7 +1010,14 @@ export const en: Messages = {
     says: (from, to) => `${from} to ${to}`,
     saysTask: { give: 'task', pass: 'task passed on', done: 'task done', refuse: 'task refused', cancel: 'task cancelled' },
     saysLabel: (head, text, action) => `${head}: ${text}, ${action}`,
-    openChat: 'open the chat'
+    openChat: 'open the chat',
+    popup: {
+      chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
+      helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
+      tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
+      open: (n: string) => `Open ${n}'s chat`,
+      relay: 'Handover', relieved: (n: string) => `${n} took over`
+    }
   },
   filing: {
     moveTo: 'Move to…', newProject: 'New project…', from: (folder) => `From ${folder}`,

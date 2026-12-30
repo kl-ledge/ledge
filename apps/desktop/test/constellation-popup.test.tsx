@@ -1,0 +1,459 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useCallback, useMemo, type JSX } from 'react';
+import { daemonStore, type DaemonClient } from '@ledge/fleet';
+import { fakeSession } from '@ledge/fleet/test/mockDaemon';
+import type { ClientMessage, Projects, Session, SessionLink, ThreadItem } from '@ledge/protocol';
+import './pointer';
+import { fakeBackend, fakeSurface, type FakeSurface } from './term-fakes';
+import type { Decisions } from '../src/fleet/decisions';
+import { LangProvider } from '../src/i18n/lang';
+import type { SessionActions } from '../src/manage/useSessionActions';
+import { mainOrder } from '../src/nav/agents';
+import { ScreenKeysContext, type ScreenKeys } from '../src/nav/screenKeys';
+import { initialNav, type NavState } from '../src/nav/state';
+import { useKeys } from '../src/nav/useKeys';
+import { setDefaultView } from '../src/session/defaultView';
+import { loadWorkspace, PairPlace, SessionPlace } from '../src/session/lazy';
+import { createSessionMemory, type SessionMemory } from '../src/session/memory';
+import type { SessionPrefs, SessionView } from '../src/session/prefs';
+import type { PtyBackend } from '../src/term/backend';
+import { agentTabId, TermStore } from '../src/term/store';
+import { TermStoreContext } from '../src/term/useTerms';
+import { TabPlaceContext } from '../src/workspace/tabPlace';
+import { Board, type BoardProps } from '../src/atelier/constellation/Board';
+import { popupPlace, popupSize } from '../src/atelier/constellation/popupPlace';
+
+const env = vi.hoisted(() => ({ backend: null as PtyBackend | null }));
+vi.mock('../src/term/backend', () => ({ ptyBackend: () => env.backend }));
+
+const PROJECTS: Projects = { projects: ['shop', 'docs'].map((id, i) => ({ id, name: id === 'shop' ? 'Shop' : 'Docs', color: i ? 'amber' as const : 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/${id}` }] })), rules: [] };
+const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
+const soon = () => new Date().toISOString();
+const session = (name: string, extra: Partial<Session> = {}) => fakeSession(`local:${name.toLowerCase()}`, { name, cwd: '/w/shop', state: 'idle', source: 'launcher', tmuxSession: `t-${name}`, topic: `${name}'s work`, lastActivityAt: soon(), ...extra });
+const TEAM = [session('Ada', { state: 'working' }), session('Ben'), session('Cleo', { cwd: '/w/docs' })];
+const LINKS: SessionLink[] = [{ a: 'local:ada', b: 'local:ben', n: 3, at: soon() }];
+const said = (id: string, text: string): ThreadItem => ({ kind: 'prompt', id, at: soon(), turn: 1, text });
+
+const sent: ClientMessage[] = [];
+const heard = new Set<unknown>();
+const MACHINES = [{ id: 'local', daemon: { version: '1', install: 'npm', systemd: true } }];
+const NO_HOLDERS = new Map<string, string>();
+const client = {
+  send: (m: ClientMessage) => { sent.push(m); }, on: () => () => {}, onStatus: () => () => {},
+  onMessage: (fn: unknown) => { heard.add(fn); return () => { heard.delete(fn); }; },
+  fleet: { machines: () => MACHINES, subscribe: () => () => {}, contextNear: () => 0.8, terminalHolders: () => NO_HOLDERS, releaseTerminal() {}, retry() {} }
+} as unknown as DaemonClient;
+const decisions = { busy: () => false, landed: null, decide: vi.fn(() => true), reply: vi.fn(() => true), answer: vi.fn() } as unknown as Decisions;
+const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
+const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
+const filing = { seated: null, canFile: () => true, file: vi.fn() };
+const dispatch = vi.fn(), onOpenTab = vi.fn();
+const HOME = initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]);
+const WAITS = new Map(), none = () => {};
+
+let keys: ScreenKeys, memory: SessionMemory, store: TermStore;
+const prefsOf = (view: SessionView): SessionPrefs => ({ view, terminal: false, split: 0.5, termWidth: 0.4 });
+/** A session's page, as the app mounts it in a tab or in the popup. */
+function Place({ session, helper, view, onView, compact }: { session: Session; helper?: string; view: SessionView; onView(v: SessionView): void; compact?: true }): JSX.Element {
+  const nav = useMemo((): NavState => ({ ...HOME, place: { kind: 'session', id: session.id, ...(helper !== undefined && { helper }), view: 'atelier', project: 'all' } }), [session.id, helper]);
+  const prefs = useMemo(() => prefsOf(view), [view]);
+  const setPrefs = useCallback((fn: (p: SessionPrefs) => SessionPrefs) => onView(fn(prefs).view), [prefs, onView]);
+  return <SessionPlace client={client} session={session} nav={nav} dispatch={dispatch} decisions={decisions} waits={WAITS} memory={memory} notify={none} actions={actions as unknown as SessionActions}
+    prefs={prefs} setPrefs={setPrefs} onRevealCurrent={none} {...(compact ? { compact } : { ide: true })} />;
+}
+const renderChat: BoardProps['renderChat'] = o => <Place {...o} compact />;
+const renderPair: BoardProps['renderPair'] = o => <PairPlace client={client} {...o} />;
+
+interface Given extends Partial<Omit<BoardProps, 'sessions'>> { /** This session is open in a tab beside the board. */ tab?: { session: Session; view: SessionView } }
+function Keys({ sessions }: { sessions: readonly Session[] }): null { useKeys(dispatch, { state: HOME, order: sessions, screen: keys, undo: () => false }); return null; }
+const TAB = { key: 'session:ada', group: 'g2', visible: true, active: false }, ATELIER = { key: 'atelier', group: 'g1', visible: true, active: true };
+const app = (sessions: readonly Session[] = TEAM, { tab, ...o }: Given = {}) => (
+  <LangProvider lang="en"><TermStoreContext.Provider value={store}><ScreenKeysContext value={keys}>
+    <Keys sessions={sessions} />
+    {tab && <TabPlaceContext value={TAB}><div data-testid="tab"><Place session={tab.session} view={tab.view} onView={none} /></div></TabPlaceContext>}
+    <TabPlaceContext value={ATELIER}>
+      <Board nav={HOME} dispatch={dispatch} sessions={sessions} projects={PROJECTS} order={mainOrder(sessions.filter(s => !s.archivedAt), PROJECTS)} projectIdOf={projectIdOf} filing={filing as unknown as BoardProps['filing']}
+        actions={actions} menu={menu as unknown as BoardProps['menu']} links={LINKS} renderChat={renderChat} renderPair={renderPair} onOpenTab={onOpenTab} canShowScreen={() => true} {...o} />
+    </TabPlaceContext>
+  </ScreenKeysContext></TermStoreContext.Provider></LangProvider>
+);
+const agent = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
+const popup = () => screen.queryByRole('dialog');
+const inside = () => within(screen.getByRole('dialog'));
+const field = () => inside().getByRole('textbox', { name: 'Reply to the agent' });
+const stage = () => screen.getByRole('region', { name: 'Atelier' });
+/** What a mouse does: the press takes the focus, the release clicks. */
+const click = (el: Element) => {
+  fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, clientX: 100, clientY: 100 });
+  const to = el.closest<HTMLElement>('button,textarea,[tabindex]');
+  act(() => { if (to) to.focus(); else (document.activeElement as HTMLElement | null)?.blur(); });
+  fireEvent.pointerUp(el, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+  fireEvent.click(el, { detail: 1, clientX: 100, clientY: 100 });
+};
+const press = (key: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more });
+const tick = () => act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+const threads = (map: Record<string, ThreadItem[]>) => act(() => { for (const [id, items] of Object.entries(map)) daemonStore.apply({ type: 'session.thread', id, items } as never); });
+
+beforeEach(async () => {
+  localStorage.clear(); sent.length = 0; heard.clear(); vi.clearAllMocks(); setDefaultView('thread');
+  keys = { current: null }; memory = createSessionMemory();
+  env.backend = fakeBackend();
+  store = new TermStore({ backend: env.backend, surface: fakeSurface, shellArgv: id => ['sh', id], agentArgv: id => ['ledge', 'attach', id], shellPlace: () => ({ dir: '~', remote: false }) });
+  await loadWorkspace();
+});
+afterEach(async () => { cleanup(); act(() => { daemonStore.reset(); }); await new Promise(done => setTimeout(done, 0)); });
+
+describe('one popup', () => {
+  it('opens beside the agent and closes on the same agent, the floor, the cross, Escape', () => {
+    render(app());
+    const ways = [() => click(agent('Ada')), () => click(document.querySelector('.board-dots')!), () => click(inside().getByRole('button', { name: 'Close the chat' })), () => press('Escape')];
+    for (const way of ways) {
+      click(agent('Ada'));
+      expect(popup()).toHaveAccessibleName("Ada's chat");
+      expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
+      way();
+      expect(popup()).toBeNull();
+      expect(agent('Ada')).toHaveAttribute('aria-expanded', 'false');
+    }
+  });
+
+  it('panning keeps it open', () => {
+    render(app());
+    click(agent('Ada'));
+    const floor = document.querySelector('.board-dots')!;
+    fireEvent.pointerDown(floor, { pointerId: 1, button: 0, buttons: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 160, clientY: 130 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    fireEvent.click(floor, { detail: 1 });
+    expect(popup()).not.toBeNull();
+  });
+
+  it('text selected in it and released on the floor keeps it open', () => {
+    render(app());
+    click(agent('Ada'));
+    fireEvent.pointerDown(popup()!, { pointerId: 1, button: 0, buttons: 1 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    // The browser's click goes to what holds both ends.
+    fireEvent.click(stage(), { detail: 1 });
+    expect(popup()).not.toBeNull();
+    click(document.querySelector('.board-dots')!);
+    expect(popup()).toBeNull();
+  });
+
+  it('another agent replaces it', () => {
+    render(app());
+    click(agent('Ada')); click(agent('Ben'));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(popup()).toHaveAccessibleName("Ben's chat");
+    expect(popup()).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('a message between the press and the release keeps the click', () => {
+    const { rerender } = render(app());
+    const el = agent('Ada');
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, clientX: 5, clientY: 5 });
+    rerender(app(TEAM.map(s => (s.name === 'Ada' ? { ...s, state: 'waiting_input' as const, lastMessage: { id: 'm1', to: 'Ben', peer: 'ben', summary: 'Ready', at: soon() } } : s))));
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    expect(agent('Ada')).toBe(el);
+    fireEvent.click(el, { detail: 1 });
+    expect(popup()).toHaveAccessibleName("Ada's chat");
+  });
+
+  it("a helper's thread, then its parent's with a click on the agent", () => {
+    render(app([session('Ada', { state: 'working', helpers: [{ id: 'h1', kind: 'Explore', task: 'Look', state: 'working' }] })]));
+    click(document.querySelector('button.board-moon')!);
+    expect(popup()).toHaveTextContent('Subagent Explore');
+    expect(document.querySelector('.session-page')).toHaveAttribute('data-helper', 'h1');
+    click(agent('Ada'));
+    expect(document.querySelector('.session-page')).not.toHaveAttribute('data-helper');
+    click(agent('Ada'));
+    expect(popup()).toBeNull();
+  });
+
+  it('a filter that hides its agent closes it for good', () => {
+    const { rerender } = render(app());
+    click(agent('Cleo'));
+    rerender(app(TEAM, { nav: { ...HOME, place: { kind: 'overview', view: 'atelier', project: 'shop' } } }));
+    expect(popup()).toBeNull();
+    rerender(app());
+    expect(popup()).toBeNull();
+  });
+
+  it('leaves nothing behind: no listener, no screen', async () => {
+    render(app());
+    const before = heard.size;
+    click(agent('Ada'));
+    expect(heard.size).toBeGreaterThan(before);
+    click(inside().getByRole('tab', { name: 'Terminal' }));
+    await tick();
+    expect(store.viewerOf('local:ada')).toBe('atelier-popup:local:ada');
+    click(agent('Ada'));
+    await act(async () => { await new Promise(done => setTimeout(done, 20)); });
+    expect(heard.size).toBe(before);
+    expect(store.viewerOf('local:ada')).toBeNull();
+  });
+});
+
+describe('the keyboard', () => {
+  it('Escape closes the slash menu first', () => {
+    render(app());
+    click(agent('Ben'));
+    fireEvent.change(field(), { target: { value: '/' } });
+    act(() => field().focus());
+    press('Escape');
+    expect(popup()).not.toBeNull();
+    press('Escape');
+    expect(popup()).toBeNull();
+    expect(memory.get('local:ben').draft).toBe('/');
+  });
+
+  it('Escape in Terminal does not close it', async () => {
+    render(app());
+    click(agent('Ada'));
+    click(inside().getByRole('tab', { name: 'Terminal' }));
+    await tick();
+    const { host } = store.surface(agentTabId('local:ada')) as FakeSurface;
+    expect(popup()).toContainElement(host);
+    host.tabIndex = -1;
+    act(() => host.focus());
+    press('Escape');
+    expect(popup()).not.toBeNull();
+  });
+
+  it('a held Escape closes one thing', () => {
+    render(app());
+    click(agent('Ben'));
+    press('Escape', { repeat: true });
+    expect(popup()).not.toBeNull();
+  });
+
+  it('focus goes in and comes back', () => {
+    render(app());
+    act(() => agent('Ada').focus());
+    click(agent('Ada'));
+    expect(field()).toHaveFocus();
+    press('Escape');
+    expect(agent('Ada')).toHaveFocus();
+  });
+
+  it('a focus that went elsewhere stays there', () => {
+    render(app());
+    click(agent('Ada'));
+    act(() => agent('Cleo').focus());
+    press('Escape');
+    expect(popup()).toBeNull();
+    expect(agent('Cleo')).toHaveFocus();
+  });
+
+  it("no key pressed in it is the board's", () => {
+    render(app());
+    click(agent('Ada'));
+    for (const key of ['e', 'j', 't', 'Delete', '+', '0']) press(key);
+    act(() => popup()!.focus());
+    const before = document.querySelector<HTMLElement>('.board-world')!.style.transform;
+    for (const key of ['e', 'j', 't', 'Delete', 'F2', '+']) press(key);
+    expect(actions.request).not.toHaveBeenCalled();
+    expect(menu.terminal).not.toHaveBeenCalled();
+    expect(popup()).toHaveFocus();
+    expect(document.querySelector<HTMLElement>('.board-world')!.style.transform).toBe(before);
+  });
+
+  it("a focus lost inside is not the board's either", () => {
+    render(app());
+    click(agent('Ada'));
+    act(() => (document.activeElement as HTMLElement).blur());
+    for (const key of ['e', 'j', 'Delete']) press(key);
+    expect(actions.request).not.toHaveBeenCalled();
+    expect(document.body).toHaveFocus();
+    press('Escape');
+    expect(popup()).toBeNull();
+  });
+
+  it("a decision waiting takes Y and N, as on its page", () => {
+    render(app([session('Ada', { state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } })]));
+    click(agent('Ada'));
+    press('y');
+    expect(decisions.decide).toHaveBeenCalledWith(expect.objectContaining({ id: 'local:ada' }), 'accept');
+  });
+});
+
+describe('the view and the draft', () => {
+  it('starts on the default view and forgets a change once closed', () => {
+    setDefaultView('terminal');
+    render(app());
+    const tab = (name: string) => inside().getByRole('tab', { name });
+    click(agent('Ada'));
+    expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
+    click(tab('Thread'));
+    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
+    click(agent('Ada')); click(agent('Ada'));
+    expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('« Open in a tab » takes the view with it and closes the popup', () => {
+    render(app());
+    click(agent('Ada'));
+    click(inside().getByRole('tab', { name: 'Terminal' }));
+    click(inside().getByRole('button', { name: 'Open in a tab' }));
+    expect(onOpenTab).toHaveBeenCalledWith({ session: expect.objectContaining({ id: 'local:ada' }), view: 'terminal' });
+    expect(popup()).toBeNull();
+  });
+
+  it('a draft typed in the popup shows in the open tab, and back', () => {
+    render(app(TEAM, { tab: { session: TEAM[0]!, view: 'thread' } }));
+    click(agent('Ada'));
+    const tab = within(screen.getByTestId('tab')).getByRole('textbox', { name: 'Reply to the agent' });
+    fireEvent.change(field(), { target: { value: 'Look here' } });
+    expect(tab).toHaveValue('Look here');
+    fireEvent.change(tab, { target: { value: 'Look there' } });
+    expect(field()).toHaveValue('Look there');
+    press('Escape'); click(agent('Ada'));
+    expect(field()).toHaveValue('Look there');
+  });
+
+  it('a terminal shown in a tab offers « Show here », and goes back to the tab at its size', async () => {
+    render(app(TEAM, { tab: { session: TEAM[0]!, view: 'terminal' } }));
+    await tick();
+    const surface = store.surface(agentTabId('local:ada')) as FakeSurface, tab = screen.getByTestId('tab');
+    expect(tab).toContainElement(surface.host);
+    click(agent('Ada'));
+    click(inside().getByRole('tab', { name: 'Terminal' }));
+    await tick();
+    expect(tab).toContainElement(surface.host);
+    // The popup's own arrival on the view has had its frame.
+    await act(async () => { await new Promise(done => setTimeout(done, 40)); });
+    const focused = surface.focuses;
+    click(inside().getByRole('button', { name: 'Show here' }));
+    await act(async () => { await new Promise(done => setTimeout(done, 40)); });
+    expect(popup()).toContainElement(surface.host);
+    expect(surface.focuses).toBeGreaterThan(focused);
+    const fits = surface.fits;
+    click(inside().getByRole('button', { name: 'Close the chat' }));
+    await act(async () => { await new Promise(done => setTimeout(done, 20)); });
+    expect(tab).toContainElement(surface.host);
+    expect(surface.fits).toBeGreaterThan(fits);
+  });
+});
+
+describe('the session read stays', () => {
+  const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+  it('the session ends while the reader types: the popup and the draft stay', () => {
+    const { rerender } = render(app());
+    click(agent('Ada')); type('One more thing');
+    rerender(app(TEAM.map(s => (s.name === 'Ada' ? { ...s, state: 'exited' as const } : s))));
+    expect(popup()).toHaveTextContent('Done');
+    expect(field()).toHaveValue('One more thing');
+    // Gone from every list, then archived.
+    rerender(app(TEAM.slice(1)));
+    expect(popup()).toHaveAccessibleName("Ada's chat");
+    expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
+    rerender(app(TEAM.slice(1), { archived: [{ ...TEAM[0]!, state: 'exited', archivedAt: soon() }] }));
+    expect(popup()).toHaveAccessibleName("Ada's chat");
+    expect(memory.get('local:ada').draft).toBe('One more thing');
+    press('Escape');
+    expect(screen.queryByRole('button', { name: /^Ada,/ })).toBeNull();
+  });
+
+  it('a relay arrives while the old session is read: one seat, the popup offers the new one', () => {
+    const { rerender } = render(app());
+    click(agent('Ada')); type('Wait');
+    const abe = session('Abe', { state: 'working', relieves: { id: 'local:ada', name: 'Ada', at: soon() } });
+    for (const left of [[{ ...TEAM[0]!, state: 'exited' as const }], []]) {
+      rerender(app([...left, abe, ...TEAM.slice(1)]));
+      expect(popup()).toHaveAccessibleName("Ada's chat");
+      expect(popup()).toHaveTextContent('Handover');
+      expect(screen.queryByRole('button', { name: /^Ada,/ })).toBeNull();
+      expect(document.querySelectorAll('.board-agent')).toHaveLength(3);
+      expect(agent('Abe')).toHaveAttribute('aria-expanded', 'true');
+    }
+    click(inside().getByRole('button', { name: "Open Abe's chat" }));
+    expect(popup()).toHaveAccessibleName("Abe's chat");
+    expect(inside().queryByRole('button', { name: /Open Abe/ })).toBeNull();
+  });
+
+  it('its machine goes offline: the popup says so and stays', () => {
+    const { rerender } = render(app());
+    click(agent('Ada'));
+    rerender(app(TEAM.map(s => (s.name === 'Ada' ? { ...s, offline: true } : s))));
+    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent('Offline');
+  });
+});
+
+describe('an exchange', () => {
+  const talk = () => threads({
+    'local:ada': [said('p', 'Go'), { kind: 'sent', id: 's1', at: '2026-12-30T10:00:00.000Z', turn: 1, to: 'Ben', peer: 'ben', summary: 'The list', text: 'It is ready.', status: 'read', received: 'r1' }],
+    'local:ben': [{ kind: 'received', id: 'r1', at: '2026-12-30T10:00:01.000Z', turn: 1, from: 'Ada', peer: 'ada', sent: 's1', text: 'It is ready.' }, { kind: 'sent', id: 's2', at: '2026-12-30T10:01:00.000Z', turn: 1, to: 'Ada', peer: 'ada', text: 'Thank you.', status: 'delivered' }]
+  });
+  it('a count opens the exchange of the two', async () => {
+    act(() => { daemonStore.apply({ type: 'snapshot', sessions: TEAM } as never); });
+    render(app());
+    talk();
+    const chip = document.querySelector<HTMLElement>('.board-chip')!;
+    click(chip);
+    expect(popup()).toHaveAccessibleName('Exchange between Ada and Ben');
+    await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
+    expect(popup()).toHaveTextContent('2 messages');
+    expect(inside().getAllByRole('article').map(a => a.textContent)).toEqual([expect.stringContaining('It is ready.'), expect.stringContaining('Thank you.')]);
+    press('Escape');
+    expect(popup()).toBeNull();
+    expect(chip).toHaveFocus();
+  });
+
+  it("leads to each one's chat", () => {
+    render(app());
+    click(document.querySelector('.board-chip')!);
+    click(inside().getByRole('button', { name: "Open Ben's chat" }));
+    expect(popup()).toHaveAccessibleName("Ben's chat");
+  });
+});
+
+describe('beside its agent', () => {
+  it('the board slides just enough, the popup follows the camera without a draw', () => {
+    const sizes = [vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700), vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)];
+    try {
+      const drawn = vi.fn(renderChat);
+      render(app(TEAM, { nav: { ...HOME, paused: true }, renderChat: drawn }));
+      click(agent('Cleo'));
+      const world = () => /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)!.slice(1).map(Number) as [number, number, number];
+      const place = () => /(-?\d+)px (-?\d+)px/.exec(popup()!.style.translate)!.slice(1).map(Number) as [number, number];
+      const middle = () => { const node = agent('Cleo').parentElement!, [x, , s] = world(); return (parseFloat(node.parentElement!.style.left) + parseFloat(node.style.left)) * s + x; };
+      const [x] = place(), at = middle();
+      expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
+      // Its circle, then the space for the tail.
+      expect(popup()!.dataset.side).toBe('right');
+      expect(x - at).toBeGreaterThanOrEqual(54);
+      const calls = drawn.mock.calls.length, env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+      env.IS_REACT_ACT_ENVIRONMENT = false;
+      // Towards the side with room: at the stage's edge it stays whole.
+      const seen = [40, -80].map(deltaX => { document.querySelector('.board-stage')!.dispatchEvent(new WheelEvent('wheel', { deltaX, bubbles: true, cancelable: true })); return place()[0]; });
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      expect(seen.some(to => to !== x)).toBe(true);
+      expect(drawn.mock.calls.length).toBe(calls);
+    } finally { for (const spy of sizes) spy.mockRestore(); }
+  });
+});
+
+describe('popupPlace', () => {
+  const view = { w: 800, h: 600 }, r = 40;
+  const corners = [[50, 50], [750, 50], [50, 550], [750, 550], [400, 300], [-200, 900]] as const;
+  it.each(['thread', 'terminal', 'pair'] as const)('%s stays inside an 800 × 600 stage at each corner, and off its agent where there is room', kind => {
+    const { width, height } = popupSize(kind, view);
+    for (const [x, y] of corners) for (const busier of ['left', 'right'] as const) {
+      const p = popupPlace({ agent: { x, y, r }, view, width, height, busier });
+      expect(p.side).not.toBe(busier);
+      expect(p.x).toBeGreaterThanOrEqual(14); expect(p.x + width).toBeLessThanOrEqual(786);
+      expect(p.y).toBeGreaterThanOrEqual(12); expect(p.y + height).toBeLessThanOrEqual(600 - 64);
+      const at = { x: x + p.pan.x, y: y + p.pan.y };
+      expect(at.x - r).toBeGreaterThanOrEqual(0); expect(at.x + r).toBeLessThanOrEqual(800);
+      expect(at.y - r).toBeGreaterThanOrEqual(0); expect(at.y + r).toBeLessThanOrEqual(600);
+      if (kind !== 'terminal') expect(p.side === 'right' ? at.x + r < p.x : at.x - r > p.x + width).toBe(true);
+    }
+  });
+
+  it('slides the board no more than needed', () => {
+    const o = { view: { w: 1400, h: 900 }, width: 440, height: 620, busier: 'left' as const };
+    expect(popupPlace({ ...o, agent: { x: 500, y: 400, r } }).pan).toEqual({ x: 0, y: 0 });
+    expect(popupPlace({ ...o, agent: { x: 1000, y: 400, r } })).toMatchObject({ side: 'right', pan: { x: 1400 - 14 - 440 - 14 - 40 - 1000, y: 0 } });
+  });
+});

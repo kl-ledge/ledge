@@ -2,6 +2,7 @@ import { lazy, Suspense, type JSX } from 'react';
 import { ChunkBoundary } from '../shell/ChunkBoundary';
 import type { WorkspaceProps } from './Workspace';
 import type { ChangesTabProps } from './ChangesTab';
+import type { PairConversationProps } from './PairConversation';
 import type { AgentTerminalTabProps } from './AgentTerminalTab';
 import type { FreeShellViewProps } from './FreeShellView';
 
@@ -26,6 +27,16 @@ const Page = lazy(() => (loaded
 /** The session place, behind a sober wait (an empty workspace) the first time its chunk is fetched; a chunk that fails to load leaves a note (ChunkBoundary). */
 export function SessionPlace(props: WorkspaceProps): JSX.Element {
   return <ChunkBoundary><Suspense fallback={<div className="conversation-workspace" aria-busy="true" />}><Page {...props} /></Suspense></ChunkBoundary>;
+}
+
+type PairLoaded = { default: WorkspaceModule['PairConversation'] };
+const PairPage = lazy(() => (loaded
+  ? { then: (ok: (m: PairLoaded) => void) => ok({ default: loaded!.PairConversation }) } as PromiseLike<PairLoaded> as Promise<PairLoaded>
+  : loadWorkspace().then(m => ({ default: m.PairConversation }))));
+
+/** The exchange of two agents in the Atelier's popup, from the session page's chunk (its Markdown), behind the same sober wait. */
+export function PairPlace(props: PairConversationProps): JSX.Element {
+  return <ChunkBoundary><Suspense fallback={<div className="conv-wrap" aria-busy="true" />}><PairPage {...props} /></Suspense></ChunkBoundary>;
 }
 
 type ChangesLoaded = { default: WorkspaceModule['ChangesTab'] };
