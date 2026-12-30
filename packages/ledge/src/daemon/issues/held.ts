@@ -44,9 +44,13 @@ export function pauseGivings(waits: Waits): void {
   }
 }
 
-/** The machine slept, or its clock was set: what counted starts again. */
+/** The machine slept, or its clock was set: what counted starts again, and so do the turns, since a try dated in the future
+ *  would leave its issue last until then. */
 export function restartWaits(waits: Waits, now: number): void {
-  for (const w of waits.values()) if (w.since !== undefined) w.since = w.from = now;
+  for (const w of waits.values()) {
+    w.tried = 0;
+    if (w.since !== undefined) w.since = w.from = now;
+  }
 }
 
 /** In the order to try them: those never refused, then the one refused the longest ago, so none holds back another. */
