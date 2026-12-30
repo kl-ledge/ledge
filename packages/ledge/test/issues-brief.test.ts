@@ -1,8 +1,22 @@
-import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { describe, it, expect, vi } from 'vitest';
 import { TASK_TITLE_MAX } from '@ledge/protocol';
 import { askOf, briefOf, oneLine, relatedText, titleOf, visible, wakeOf } from '../src/daemon/issues/brief.js';
 import type { Issue } from '../src/daemon/issues/reader.js';
 import type { Related } from '../src/daemon/issues/related.js';
+
+/** Digests answered in place of the real ones: no text can be written to contain the hash of itself. */
+const forced = vi.hoisted((): string[] => []);
+vi.mock('node:crypto', async original => {
+  const real = await original<typeof import('node:crypto')>();
+  return {
+    ...real,
+    createHash: vi.fn((name: string) => {
+      const digest = forced.shift();
+      return digest ? { update: () => ({ digest: () => digest }) } : real.createHash(name);
+    })
+  };
+});
 
 const issue = (more: Partial<Issue> = {}): Issue => ({
   number: 85, title: 'Le bouton ne répond pas', body: 'Rien ne se passe.', url: 'https://github.com/o/r/issues/85', author: 'kim',
@@ -31,6 +45,11 @@ describe('hidden characters', () => {
   });
   it('reads a Windows line end as a newline, and shows a carriage return alone', () => {
     expect(visible('a\r\nb\rc')).toBe('a\nb[U+000D]c');
+  });
+  it('keeps one emoji selector after a visible character and marks the others', () => {
+    expect(visible('⚠\uFE0F ✔\uFE0E 1\uFE0F\u20E3')).toBe('⚠\uFE0F ✔\uFE0E 1\uFE0F\u20E3');
+    expect(visible('⚠\uFE0F\uFE0E\uFE0F')).toBe('⚠\uFE0F[U+FE0E][U+FE0F]');
+    expect(visible('\uFE0Fa \uFE0F\n\uFE0F\u200B\uFE0F')).toBe('[U+FE0F]a [U+FE0F]\n[U+FE0F][U+200B][U+FE0F]');
   });
   it('folds a stranger’s value onto one line', () => {
     expect(oneLine('  a\n\tb \r\n c\u2028d ')).toBe('a b c[U+2028]d');
@@ -93,6 +112,19 @@ describe('brief', () => {
     expect(fenced(text)[1]).not.toBe('deadbeefdeadbeef');
     expect(fenced(text)[2]).toBe(body);
   });
+  it('hashes again while the text contains the mark, with the same bytes every time', () => {
+    const first = 'a'.repeat(16), second = 'b'.repeat(16), third = 'c'.repeat(16), body = `${first} ${second}`;
+    forced.push(first, second, third);
+    expect(fenced(brief({ issue: issue({ body }) }))[1]).toBe(third);
+    const again = vi.mocked(createHash);
+    again.mockClear();
+    forced.push(first);
+    const text = brief({ issue: issue({ body: first }) });
+    expect(again).toHaveBeenCalledTimes(2);
+    expect(fenced(text)[1]).not.toBe(first);
+    forced.push(first);
+    expect(brief({ issue: issue({ body: first }) })).toBe(text);
+  });
   it('gives the same bytes for the same input, and another mark for another text', () => {
     expect(brief()).toBe(brief());
     expect(fenced(brief({ issue: issue({ body: 'autre' }) }))[1]).not.toBe(fenced(brief())[1]);
@@ -105,6 +137,12 @@ describe('brief', () => {
     expect(text).toContain('Relis la PR #134 (https://github.com/o/r/pull/134), la PR #135 (https://github.com/o/r/pull/135)'
       + ' pour #85 (https://github.com/o/r/issues/85). Encore #85.');
     expect(fenced(text)[2]).toBe('voir {url} et {number} $&');
+  });
+  it('fills a hostile url as it is, on one line', () => {
+    const url = 'https://x/$&{number}{prs}\n$1', shown = 'https://x/$&{number}{prs} $1';
+    const review = [{ number: 134, title: 't', state: 'OPEN', branch: 'b', url }];
+    const text = brief({ issue: issue({ url }), review, instructions: 'Voir {url} puis {prs}.' });
+    expect(text).toContain(`\nVoir ${shown} puis la PR #134 (${shown}).\n`);
   });
   it('leaves {prs} empty without a pull request to review, and keeps unknown braces', () => {
     expect(brief({ instructions: '[{prs}] {autre}' })).toContain('\n[] {autre}\n');
@@ -155,11 +193,46 @@ describe('ask', () => {
     const ask = askOf({ issue: issue({ body: 'SECRET DU CORPS', author: 'x\u202Ey\nz' }), related: found });
     expect(ask.summary).toContain('#85');
     expect(ask.summary).toContain('Le bouton ne répond pas');
-    for (const part of ['Issue GitHub #85 : Le bouton ne répond pas', '@x[U+202E]y z', 'https://github.com/o/r/issues/85', '- PR #9']) {
+    for (const part of ['Issue GitHub #85 : `Le bouton ne répond pas`', '`@x[U+202E]y z`', 'Lien : https://github.com/o/r/issues/85\n', '- PR #9']) {
       expect(ask.body).toContain(part);
     }
     expect(JSON.stringify(ask)).not.toContain('SECRET DU CORPS');
     expect(askOf({ issue: issue(), related: nothing }).body).toContain('aucune PR, branche ni worktree');
+  });
+});
+
+describe('ask, rendered as Markdown', () => {
+  /** What is left once every code span is taken out: the only text in which Markdown can form a link. */
+  const bare = (body: string) => body.replace(/`[^`\n]+`/g, '');
+  const harmless = (body: string) => {
+    expect(bare(body)).not.toMatch(/[[\]<`]|evil|www\./);
+    expect(bare(body).match(/https?:\S+/g)).toEqual(['https://github.com/o/r/issues/85']);
+  };
+  const link = '[https://github.com/o/r/issues/85](https://evil.example)';
+  it('keeps a title that forges an author and a link inside its code span', () => {
+    const title = `Mode sombre. Auteur : @kl Lien : ${link}`;
+    const { body } = askOf({ issue: issue({ title }), related: nothing });
+    harmless(body);
+    expect(body).toContain(`Issue GitHub #85 : \`${title}\`\n\nAuteur : \`@kim\`\n\nLien : https://github.com/o/r/issues/85\n\n`);
+  });
+  it('lets no backtick of a title end the span', () => {
+    const { body } = askOf({ issue: issue({ title: `a \`\` b\` ${link} \`c` }), related: nothing });
+    harmless(body);
+    expect(body).toContain(`\`a ’’ b’ ${link} ’c\``);
+  });
+  it('quotes every value of the existing work, and the brief does not', () => {
+    const forged = `x\` ${link} <https://evil.example> www.evil.example`;
+    const related: Related = {
+      prs: [{ number: 9, title: forged, state: forged, branch: forged, url: forged }],
+      remote: [forged], local: [forged], worktrees: [forged], errors: [forged]
+    };
+    harmless(askOf({ issue: issue({ author: forged }), related }).body);
+    expect(brief({ related })).toContain(`- branche GitHub ${forged}\n`);
+  });
+  it('links only the issue’s own GitHub page', () => {
+    for (const url of ['https://evil.example/o/r/issues/85', 'https://github.com/o/r/issues/850', `https://github.com/o/r/issues/85 ${link}`]) {
+      expect(askOf({ issue: issue({ url }), related: nothing }).body).toContain(`Lien : \`${url}\``);
+    }
   });
 });
 
