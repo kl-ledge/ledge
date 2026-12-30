@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PushPayloadSchema, pendingKey, type HumanAsk, type Session } from '@ledge/protocol';
-import { decisionPayload, pushFor, resolvedFor, rigAskPayload, safeTag } from '../src/mobile/push/triggers.js';
+import { topicOf } from '../src/mobile/push/notifier.js';
+import { decisionPayload, issueAlertPayload, pushFor, resolvedFor, rigAskPayload, safeTag } from '../src/mobile/push/triggers.js';
 
 const T0 = '2026-10-09T18:00:00.000Z';
 const mk = (over: Partial<Session> = {}): Session => ({
@@ -89,6 +90,16 @@ describe('pushFor', () => {
   it('counts the sessions with a request as the badge', () => {
     const a = mk({ pending: req('x') }), b = mk({ id: 's2', pending: req('y') });
     expect(pushFor(mk(), a, [a, b, mk({ id: 's3' })])!.badge).toBe(2);
+  });
+});
+
+describe('a problem of the issue watch', () => {
+  it('has a tag of its own by repository, which fits a push\'s topic', () => {
+    const of = (scope: string, key: string) => PushPayloadSchema.parse(issueAlertPayload('L’équipe est arrêtée', scope, key, 0)).tag;
+    const tags = [of('github.com/a/b', 'seat'), of('github.com/a/c', 'seat'), of('github.com/a/b', 'seat:held'), of('github.com/a/b', 'stale:123456789'), of('github.com/a/b', 'stale:123456788')];
+    expect(new Set(tags).size).toBe(5);
+    expect(of('github.com/a/b', 'seat')).toBe(tags[0]);
+    for (const t of tags) expect(topicOf(t).length).toBeLessThanOrEqual(32);
   });
 });
 

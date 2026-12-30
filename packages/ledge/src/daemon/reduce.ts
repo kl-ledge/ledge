@@ -1,6 +1,7 @@
 import { ATTACHMENT_MAX, CAPTURE_RAW_MAX, IMAGE_LONG_SIDE, PREVIEW_LONG_SIDE, PREVIEW_MAX } from '@ledge/protocol';
 import { decode, encode } from 'jpeg-js';
 import { PNG } from 'pngjs';
+import { inflateSync } from 'node:zlib';
 import { imageInfo } from '../imageInfo.js';
 import { AttachmentError } from './attachments.js';
 
@@ -21,9 +22,22 @@ function flattenOnWhite(data: Uint8Array): Uint8Array {
   return data;
 }
 
+/** Refuses an interlaced PNG that holds more than its header announces: pngjs inflates those whole, so a small file could fill the memory. */
+function checkInterlaced(raw: Buffer): void {
+  if (raw[28] !== 1) return;
+  const width = raw.readUInt32BE(16), height = raw.readUInt32BE(20), data: Buffer[] = [];
+  for (let at = 8; at + 8 <= raw.length;) {
+    const length = raw.readUInt32BE(at);
+    if (raw.toString('latin1', at + 4, at + 8) === 'IDAT') data.push(raw.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  // Eight bytes a pixel at most, and one filter byte for each line of the seven passes.
+  inflateSync(Buffer.concat(data), { maxOutputLength: width * height * 8 + (height + 8) * 7 * 9 });
+}
+
 function decodeRaster(raw: Buffer, mime: string): Raster {
   try {
-    if (mime === 'image/png') { const p = PNG.sync.read(raw); return { width: p.width, height: p.height, data: flattenOnWhite(p.data) }; }
+    if (mime === 'image/png') { checkInterlaced(raw); const p = PNG.sync.read(raw); return { width: p.width, height: p.height, data: flattenOnWhite(p.data) }; }
     const j = decode(raw, { useTArray: true, formatAsRGBA: true });
     return { width: j.width, height: j.height, data: j.data };
   } catch { throw new AttachmentError('not_image'); }

@@ -1,5 +1,5 @@
 import type { BoardCard, BoardIssue } from '@ledge/protocol';
-import { visible } from './brief.js';
+import { oneLine, visible } from './brief.js';
 import type { Issue } from './reader.js';
 import type { KeptWatch } from './state.js';
 import { issueUrl } from './work.js';
@@ -32,7 +32,7 @@ export function heldIssues(kept: KeptWatch, left: number[], read: ReadonlyMap<nu
     const issue = read.get(number), known = kept.issues[number];
     const author = issue?.author ?? known?.author;
     return {
-      number, title: issue?.title ?? known?.title ?? `#${number}`, ...(author ? { author } : {}), ...(issue?.body.trim() ? { text: visible(issue.body).trim().slice(0, TEXT_MAX) } : {}),
+      number, title: (issue && oneLine(issue.title)) || known?.title || `#${number}`, ...(author ? { author } : {}), ...(issue?.body.trim() ? { text: visible(issue.body).trim().slice(0, TEXT_MAX) } : {}),
       since: before.find(h => h.number === number)?.since ?? now
     };
   });

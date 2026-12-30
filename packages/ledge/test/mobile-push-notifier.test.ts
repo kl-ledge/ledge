@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createECDH, randomBytes } from 'node:crypto';
 import { DEFAULT_DEVICE_PREFS, type DevicePrefs, type MobileState, type PushPayload, type PushSend, type PushSendResult } from '@ledge/protocol';
 import { createNotifier, topicOf, wanted } from '../src/mobile/push/notifier.js';
@@ -194,9 +194,32 @@ describe('push notifier', () => {
     expect(t.pushes.has('dev1')).toBe(true);
   });
 
+  it('insists for ten minutes at most while the relay cannot be reached, and stops once it answers', async () => {
+    vi.useFakeTimers();
+    try {
+      let result: PushSendResult = { result: 'failed' };
+      const t = setup({ result: async () => result }), done = t.n.insist(payload());
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(t.sent).toHaveLength(3);
+      result = { result: 'sent' };
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await done;
+      expect(t.sent).toHaveLength(4);
+      result = { result: 'failed' };
+      const never = t.n.insist(payload());
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await never;
+      expect(t.sent).toHaveLength(24);
+      // A refusal of the push service is an answer.
+      result = { result: 'failed', status: 400 };
+      await t.n.insist(payload());
+      expect(t.sent).toHaveLength(25);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('a sender that throws does not reject notify', async () => {
     const t = setup({ result: () => Promise.reject(new TypeError('boom ' + ENDPOINT)) });
-    await expect(t.n.notify(payload(), 'api')).resolves.toBeUndefined();
+    await expect(t.n.notify(payload(), 'api')).resolves.toEqual([]);
     expect(t.logs.join('\n')).not.toContain('SECRET-ENDPOINT-TOKEN');
   });
 
@@ -233,7 +256,7 @@ describe('push notifier', () => {
 
   it('a payload whose url exceeds the schema is skipped, not thrown', async () => {
     const t = setup();
-    await expect(t.n.notify(payload('request', { url: '/#/request/' + 'a'.repeat(400) }), 'api')).resolves.toBeUndefined();
+    await expect(t.n.notify(payload('request', { url: '/#/request/' + 'a'.repeat(400) }), 'api')).resolves.toEqual([]);
     expect(t.sent).toHaveLength(0);
     expect(t.logs.join('\n')).not.toContain(TEXT);
   });

@@ -521,7 +521,7 @@ export const askImageName = (i: AskImage): string => i.path.split(/[\\/]/).at(-1
 export function withoutImagePaths(text: string, images: readonly AskImage[] | undefined): string {
   if (!images?.length) return text;
   const paths = new Set(images.map(i => i.path));
-  const lines = text.split('\n'), kept = lines.filter(l => !paths.has(l.replace(/^\s*(?:[-*•]\s+)?`?/, '').replace(/`?[\s.,;]*$/, '')));
+  const lines = text.split('\n'), kept = lines.filter(l => l.length > 1100 || !paths.has(l.replace(/^\s*(?:[-*•]\s+)?`?/, '').replace(/`?[\s.,;]*$/, '')));
   return kept.length === lines.length ? text : kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 

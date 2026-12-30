@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { pendingKey, type DecidedBy, type HumanAsk, type PushPayload, type Session, type Task } from '@ledge/protocol';
 
 const TAG_MAX = 32;
@@ -66,9 +67,9 @@ export function decisionPayload(t: Task, badge: number): PushPayload {
 }
 
 /** A problem of the issue watch, such as a team that did not come back (docs/mockups/ledge-issue-cards.html, 6 A). It opens the Rigs
- *  tab, where its news waits. */
-export function issueAlertPayload(text: string, key: string, badge: number): PushPayload {
-  return { v: 1, kind: 'request', title: 'Ledge', name: 'Ledge', body: cut(text.trim(), BODY_MAX), url: '/#/rigs', badge: Math.max(0, Math.min(999, badge)), tag: safeTag(`issues-${key}`) };
+ *  tab, where its news waits. `scope`: the watch, so that two repositories' problems do not replace each other. */
+export function issueAlertPayload(text: string, scope: string, key: string, badge: number): PushPayload {
+  return { v: 1, kind: 'request', title: 'Ledge', name: 'Ledge', body: cut(text.trim(), BODY_MAX), url: '/#/rigs', badge: Math.max(0, Math.min(999, badge)), tag: safeTag(`issues-${createHash('sha256').update(scope).digest('hex').slice(0, 8)}-${key}`) };
 }
 
 /**

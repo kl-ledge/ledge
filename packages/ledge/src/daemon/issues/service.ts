@@ -37,7 +37,7 @@ export interface IssueService {
   /** One pass of every watch, or of `origin` alone; never rejects. */ pass(origin?: string): Promise<void>;
   views(): IssueWatchView[];
   /** What the Missions board shows of the watches. */ board(): IssueBoard;
-  /** `call` gets the first line of each problem that starts, once OpenRig has its news: the phone's push. */ onAlert(call: (text: string, key: string) => void): void;
+  /** `call` gets the first line of each problem that starts, once OpenRig has its news: the phone's push. */ onAlert(call: (text: string, scope: string, key: string) => void): void;
   /** Answers a command; never rejects. */ run(cmd: IssuesCmd): Promise<IssuesResult>;
 }
 
@@ -64,8 +64,8 @@ type Login = () => Promise<Problem[] | null>;
 
 export function createIssueService(deps: IssueServiceDeps): IssueService {
   const { loaded } = deps, now = deps.now ?? Date.now;
-  let heard: ((text: string, key: string) => void) | undefined;
-  const alert = (text: string, key: string): void => heard?.(text, key);
+  let heard: ((text: string, scope: string, key: string) => void) | undefined;
+  const alert = (text: string, scope: string, key: string): void => heard?.(text, scope, key);
   let stopping = false;
   /** A call that is not made once the daemon stops: throwing ends the pass there, where an answer could pass for a fact. */
   const live = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
@@ -312,7 +312,10 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   /** The state could not be read, so nothing is kept: told once for each start of the daemon. */
   async function tellUnreadable(error: string): Promise<void> {
     const path = paths().issues;
-    if (!unreadableTold && !stopping) unreadableTold = await rig.news(unreadableState(path, error), path, `state:${startedAt}`);
+    if (unreadableTold || stopping) return;
+    const text = unreadableState(path, error);
+    unreadableTold = await rig.news(text, path, `state:${startedAt}`);
+    if (unreadableTold) alert(text.split('\n')[0]!, 'state', 'unreadable');
   }
 
   async function passOf(origin: string | undefined): Promise<void> {
@@ -387,7 +390,8 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     },
     pass,
     onAlert(call) { heard = call; },
-    board: () => issueBoard(Object.values(state.watches).filter(kept => !kept.removed).map(kept => ({ kept, held: isOn(kept) ? runOf(kept.watch.origin).stopped : [] }))),
+    // A watch removed leaves its team at work on the issues it gave.
+    board: () => issueBoard(Object.values(state.watches).map(kept => ({ kept, held: isOn(kept) ? runOf(kept.watch.origin).stopped : [] }))),
     views: () => Object.values(state.watches).filter(kept => !kept.removed).map(viewOf)
   };
 }

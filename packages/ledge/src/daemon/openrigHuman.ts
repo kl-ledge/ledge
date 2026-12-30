@@ -32,7 +32,7 @@ export interface HumanChannelDeps {
   /** Answers as the app « ledge » through OpenRig's Core app API (#162), once the gate holds an app token. Without it, or on an
    *  OpenRig without `/api/apps/v1`, answers go through mission control as before. */
   gate?: CoreAnswerDeps;
-  /** Adds to an ask the images its text cites; `changed` is called when some came later. */ images?: (changed: () => void) => (ask: HumanAsk) => HumanAsk;
+  /** Adds to the asks listed the images their text cites; `changed` is called when some came later. */ images?: (changed: () => void) => (asks: HumanAsk[]) => HumanAsk[];
 }
 
 export interface CoreAnswerDeps {
@@ -472,11 +472,11 @@ export function createHumanChannel(deps: HumanChannelDeps): HumanChannelService 
   const seenAt = new Map<string, string>();
   const keep = (a: HumanAsk): HumanAsk => { const at = seenAt.get(a.id); return a.keptSince || !at ? a : { ...a, keptSince: at }; };
   const seen = ({ keptSince: _, ...a }: HumanAsk): HumanAsk => a;
-  const withImages = deps.images?.(() => { if (running) soon(); }) ?? ((a: HumanAsk) => a);
+  const withImages = deps.images?.(() => { if (running) soon(); }) ?? ((asks: HumanAsk[]) => asks);
   const sorted = (channel: HumanChannel, asks: HumanAsk[], partial: boolean): HumanList => {
     // The pressing first (critical, then urgent: the team's rule is `--priority urgent`, never `--alert`), then the most recent.
     asks.sort((x, y) => RANK[x.priority] - RANK[y.priority] || y.updatedAt.localeCompare(x.updatedAt));
-    return { channel, asks: asks.slice(0, HUMAN_ASKS_MAX).map(withImages), ...(asks.length > HUMAN_ASKS_MAX ? { truncated: true } : {}), ...(partial ? { partial: true } : {}) };
+    return { channel, asks: withImages(asks.slice(0, HUMAN_ASKS_MAX)), ...(asks.length > HUMAN_ASKS_MAX ? { truncated: true } : {}), ...(partial ? { partial: true } : {}) };
   };
 
   const read = async (): Promise<HumanList> => {

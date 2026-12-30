@@ -472,7 +472,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     images: ready => {
       const made = createAskImages({ ready, dirsOf: seat => seatDirs(seat), reduce: raw => reducer.reduce(raw), put: (image, preview) => attachments.put(image, preview, ATTACHMENT_LOCAL_MAX), has: id => attachments.ref(id) !== null });
       askImages = made;
-      return made.withImages;
+      return made.list;
     },
     // Answers as the app « ledge » once the gate holds its token (#162); mission control otherwise.
     gate: { appToken: () => gate.appToken(), answersPath: join(paths().dir, 'openrig', 'answers.jsonl') } });
@@ -2981,9 +2981,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
       void notifier.notify(boardPushPayload(e, badge), undefined).catch(err => log(`push failed (${err instanceof Error ? err.name : 'error'})`));
     };
-    opts.issues?.onAlert((text, key) => {
+    opts.issues?.onAlert((text, scope, key) => {
       const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
-      void notifier.notify(issueAlertPayload(text, key, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
+      void notifier.insist(issueAlertPayload(text, scope, key, badge)).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     });
     notifyAsks = asks => {
       const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;

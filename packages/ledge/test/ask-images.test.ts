@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { crc32, deflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,6 +31,12 @@ const write = (path: string, data: Buffer) => { mkdirSync(join(path, '..'), { re
 describe('the image paths of a text', () => {
   it('are read out of prose, lists and backticks, once each', () => {
     expect(citedImages('Voir /a/b.png, `~/c d/e.jpg`, docs/x-dark.PNG.\n- /a/b.png\n(./f.webp)')).toEqual(['~/c d/e.jpg', '/a/b.png', 'd/e.jpg', 'docs/x-dark.PNG', './f.webp']);
+  });
+  it('are found in no time, whatever the text', () => {
+    const start = performance.now();
+    for (const c of ['.', ':', '!', '`', '/', ' ', 'a.png ']) citedImages(`${c.repeat(2_000_000)}x`);
+    // The pattern that trimmed the end took 94 s for a tenth of the first one.
+    expect(performance.now() - start).toBeLessThan(2000);
   });
   it('are no URL, share, page nor wildcard', () => {
     for (const t of ['https://x.test/a.png', 'file:///a.png', '//srv/a.png', '\\\\srv\\a.png', '/a/page.html', 'rien']) expect([t, citedImages(t)]).toEqual([t, []]);
@@ -78,6 +85,48 @@ describe('an ask that cites images', () => {
     await vi.waitFor(() => expect(t.ready).toHaveBeenCalledTimes(2));
     expect(t.images.withImages(a).images![0]!.id).not.toBe(first.images![0]!.id);
   });
+});
+
+it('an image stays while its question is listed, its file gone or not, and goes a day after', async () => {
+  const p = write(join(dir, 'a.png'), png(1)), store = new AttachmentStore(join(dir, 'store')), ready = vi.fn();
+  let now = 0;
+  const images = createAskImages({ dirsOf: () => [], reduce: async raw => reduceCapture(raw), put: (i, v) => store.put(i, v, 2_000_000), has: id => store.ref(id) !== null, ready, home: dir, now: () => now });
+  const a = ask(p);
+  images.list([a]);
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled());
+  rmSync(p);
+  images.list([a]);
+  await new Promise(r => setTimeout(r, 30));
+  expect(images.list([a])[0]!.images).toMatchObject([{ path: p }]);
+  images.list([]);
+  expect(images.ids()).toHaveLength(1);
+  now = 24 * 3_600_000;
+  images.list([]);
+  expect(images.ids()).toEqual([]);
+});
+
+it('a picture that cannot be stored is not reduced again at each list', async () => {
+  const p = write(join(dir, 'a.png'), png(1)), reduce = vi.fn(async (raw: Buffer) => reduceCapture(raw));
+  let now = 0;
+  const images = createAskImages({ dirsOf: () => [], reduce, put: async () => { throw new Error('ENOSPC'); }, has: () => false, ready: () => {}, home: dir, now: () => now });
+  const again = async () => { images.list([ask(p)]); await new Promise(r => setTimeout(r, 40)); return reduce.mock.calls.length; };
+  expect([await again(), await again()]).toEqual([1, 1]);
+  now = 60_000;
+  expect(await again()).toBe(2);
+});
+
+it('an interlaced PNG that holds more than it announces is refused before it fills the memory', () => {
+  const chunk = (type: string, data: Buffer) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4, 'latin1'); data.copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; };
+  const file = (inflated: Buffer) => {
+    const head = Buffer.alloc(13); head.writeUInt32BE(100, 0); head.writeUInt32BE(100, 4); head.set([8, 6, 0, 0, 1], 8);
+    return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(inflated)), chunk('IEND', Buffer.alloc(0))]);
+  };
+  const bomb = file(Buffer.alloc(450_000_000));
+  expect(bomb.length).toBeGreaterThan(400_000);
+  expect(() => reduceCapture(bomb)).toThrow('not_image');
+  // An honest one is still read: its seven passes hold a line's filter byte each.
+  const passes = [[13, 13], [12, 13], [25, 12], [25, 25], [50, 25], [50, 50], [100, 50]].map(([w, h]) => h! * (1 + w! * 4)).reduce((x, y) => x + y);
+  expect(reduceCapture(file(Buffer.alloc(passes))).preview).toBeDefined();
 });
 
 it('the text loses the lines that only give a path shown as an image, and keeps the others', async () => {

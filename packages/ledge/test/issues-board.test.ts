@@ -75,6 +75,39 @@ describe('an issue given to a seat', () => {
     expect(await read(boardOf([work], issues))).toMatchObject([{ id: 'q43', asks: [] }]);
   });
 
+  it.each([[], ['issue:43'], ['mission:issue-43']])('stays the issue\'s card when its own row, tagged %j, is parked on the person', async (...tags) => {
+    const parked = given('blocked', { blockedOn: 'ledge@external', claimedAt: t('19:01'), tags: tags.flat() });
+    const cards = await read(boardOf([parked], issues, [{ ...question, id: 'q43', kind: 'parked' }]));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ column: 'mine', title: 'La date a un jour de retard', issue: ISSUE });
+  });
+
+  it('carries a tagged question once its row was handed on, and keeps it in its panel once answered', async () => {
+    const rows = [given('handed-off', { claimedAt: t('19:01'), handedOffTo: 'next' }), row('next', LEAD, BACK, 'in-progress', '19:10', { handedOffFrom: 'q43', claimedAt: t('19:11') }),
+      row('ask1', LEAD, 'ledge@external', 'pending', '19:30', { tags: ['issue:43'] })];
+    let asks = [question];
+    const board = createBoard({ state: async () => state(), http: fakeRig({ rows }).http, now: () => NOW, asks: async () => asks, journal: async () => [], seen: () => undefined, issues: () => issues });
+    const cards = await read(board);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ id: 'q43', column: 'mine', asks: ['ask1'], issue: ISSUE });
+    expect((await board.detail('q43')).thread).toContainEqual(expect.objectContaining({ kind: 'ask', text: 'Corriger ?' }));
+    asks = [{ ...question, questions: [{ ...question.questions[0]!, answer: { kind: 'words', text: 'Oui' } }] }];
+    expect((await board.detail('q43')).thread.some(x => x.kind === 'ask')).toBe(true);
+  });
+
+  it('two issues under one mission keep a card each, with their own question and their own work', async () => {
+    const two = kept({ issues: { 43: { status: 'given', at: t('18:00'), qitem: 'q43', title: 'Un' }, 44: { status: 'given', at: t('18:00'), qitem: 'q44', title: 'Deux' } } });
+    const both = issueBoard([{ kept: two, held: [] }]), tags = ['mission:bugs'];
+    const rows = (first: string, more: Partial<Row> = {}) => [given(first, { claimedAt: t('19:01'), tags, ...more }), row('q44', FROM, LEAD, 'in-progress', '19:02', { claimedAt: t('19:03'), tags }),
+      row('ask1', LEAD, 'ledge@external', 'pending', '19:30', { tags: ['issue:44'] })];
+    const board = boardOf(rows('in-progress'), both, [question]), cards = await read(board);
+    expect(cards.map(c => [c.id, c.title, c.issue!.number, c.asks]).sort()).toEqual([['q43', 'Un', 43, []], ['q44', 'Deux', 44, ['ask1']]]);
+    expect((await board.detail('q43')).thread.some(x => x.kind === 'ask')).toBe(false);
+    // One delivered does not hide behind the other.
+    const later = await read(boardOf(rows('done', { closureReason: 'no-follow-on', tsUpdated: t('19:40') }), both, [question]));
+    expect(later.map(c => [c.id, c.column]).sort()).toEqual([['q43', 'delivered'], ['q44', 'mine']]);
+  });
+
   it('leaves on their own card a question of another issue, of another rig, or with no tag', async () => {
     const work = given('in-progress', { claimedAt: t('19:01') });
     const cases: Array<[string[], string]> = [[['issue:44'], LEAD], [['issue:43'], 'lead@other'], [[], LEAD]];
@@ -123,6 +156,10 @@ describe('an issue kept while its team is stopped', () => {
     expect([detail.error, detail.request?.text]).toEqual([undefined, 'Il se ferme.']);
     // It keeps the time it began to wait.
     expect(heldIssues(k, [45], new Map([[45, issue]]), held, t('19:59'))[0]!.since).toBe(t('19:40'));
+  });
+
+  it('shows no invisible character of the title', () => {
+    expect(heldIssues(kept(), [45], new Map([[45, { ...issue, title: 'Plan\u202Etage\nici' }]]), [], t('19:40'))[0]!.title).not.toMatch(/[\u202E\n]/);
   });
 
   it('does not say the coordinator was asked before OpenRig took the request', () => {
