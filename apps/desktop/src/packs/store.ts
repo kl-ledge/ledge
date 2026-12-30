@@ -98,6 +98,8 @@ const animatedFiles = ({ mascots, atelier }: PackManifest): Set<string> => new S
 ]);
 /** The same images of the pack worn, decoded once and kept: an animation is too short to wait for its own. */
 let decoded: HTMLImageElement[] = [];
+/** The pack is worn without those that take longer than this, and again with them once they are all there. */
+const DECODE_MS = 1_500;
 /** The image ready to be drawn; null when its bytes are no picture after all, which the daemon does not look into. */
 async function decode(url: string): Promise<HTMLImageElement | null> {
   const picture = new Image();
@@ -110,23 +112,27 @@ let turn = 0;
 /** What the pack on screen was made from, to leave it alone when the daemon comes back with the same. */
 let wornFrom = '';
 async function wear(entry: WearableEntry): Promise<void> {
-  const mine = ++turn, files = packFiles(entry.manifest), urls = new Map<string, string>(), animated = animatedFiles(entry.manifest), pictures: HTMLImageElement[] = [];
+  const mine = ++turn, files = packFiles(entry.manifest), urls = new Map<string, string>(), animated = animatedFiles(entry.manifest), pictures: HTMLImageElement[] = [], decoding: Promise<void>[] = [];
   let next = 0, silent = false;
   const worker = async () => {
     while (next < files.length && !silent && mine === turn) {
       const file = files[next++]!, url = await imageOf(entry.id, file);
       if (url === undefined) { silent = true; continue; }
-      const picture = url && animated.has(file) ? await decode(url) : undefined;
-      if (picture) pictures.push(picture);
-      if (url && picture !== null) urls.set(file, url);
+      if (url && animated.has(file)) decoding.push(decode(url).then(picture => { if (picture) { pictures.push(picture); urls.set(file, url); } }));
+      else if (url) urls.set(file, url);
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   // The daemon left meanwhile: Ledge keeps its look, and reads the packs again when it comes back.
   if (silent || mine !== turn) return;
+  const all = Promise.all(decoding).then(() => true);
+  const ready = await Promise.race([all, new Promise<false>(done => { setTimeout(() => done(false), DECODE_MS); })]);
+  if (mine !== turn) return;
+  const dress = () => setPack(dressed(entry.id, entry.manifest, urls));
   wornFrom = JSON.stringify(entry);
   decoded = pictures;
-  setPack(dressed(entry.id, entry.manifest, urls));
+  dress();
+  if (!ready) void all.then(() => { if (mine === turn) dress(); });
 }
 function undress(): void { turn++; wornFrom = ''; decoded = []; setPack(null); }
 

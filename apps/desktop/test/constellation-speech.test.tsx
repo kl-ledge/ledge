@@ -31,7 +31,7 @@ const reduced = vi.hoisted(() => ({ on: false }));
 vi.mock('../src/motionPreferences', async original => ({ ...await original<typeof import('../src/motionPreferences')>(), useMotionPreferences: () => ({ reduced: reduced.on, app: reduced.on, setReduced() {} }) }));
 
 /** How long a line takes to be drawn is constellation-motion.test.tsx's: here every line is there at once, or when a test says so. */
-const line = vi.hoisted(() => ({ ready: (_key: string) => Promise.resolve() }));
+const line = vi.hoisted(() => ({ ready: (_key: string): Promise<void> | null => null }));
 vi.mock('../src/atelier/constellation/motion/useBoardMotion', () => ({ useBoardMotion: () => ({ ready: (key: string) => line.ready(key), under: { current: null }, over: { current: null } }) }));
 
 const screenKeys: ScreenKeys = { current: null };
@@ -53,7 +53,7 @@ const agent = (name: string) => screen.getByRole('button', { name: new RegExp(`^
 const key = (k: string) => act(() => { screenKeys.current!({ key: k, target: document.body, repeat: false } as unknown as KeyboardEvent); });
 
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false; line.ready = () => Promise.resolve();
+  localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false; line.ready = () => null;
   Element.prototype.animate = function (this: Element, frames: Keyframe[], o: KeyframeAnimationOptions) {
     const one: Played = { el: this, frames, ms: Number(o.duration), cancelled: false, onfinish: null, cancel() { this.cancelled = true; } };
     played.push(one);
@@ -276,12 +276,49 @@ describe('an envelope', () => {
     rerender(board(wrote(before, 'ada', 'ben')));
     await settle();
     expect(flights()).toHaveLength(1);
-    await act(async () => { vi.advanceTimersByTime(5100); });
+    // The line is being drawn all that time: it has twice as long.
+    await act(async () => { vi.advanceTimersByTime(9900); });
+    expect(flights()).toHaveLength(1);
+    await act(async () => { vi.advanceTimersByTime(200); });
     expect(flights()).toHaveLength(0);
     if (late) open();
     await settle();
     expect(played).toHaveLength(0);
     expect(document.querySelector('.board-lines path.lit')).toBeNull();
+  });
+
+  it('one whose line takes longer than 5 s to be drawn leaves once it is there', async () => {
+    vi.useFakeTimers();
+    let open = () => {};
+    line.ready = () => new Promise<void>(done => { open = done; });
+    const before = team();
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
+    await settle();
+    await act(async () => { vi.advanceTimersByTime(6500); });
+    open(); await settle();
+    expect(letters()).toHaveLength(1);
+  });
+
+  it('the time its lines were being drawn does not count, the time without a line does', async () => {
+    vi.useFakeTimers();
+    line.ready = () => new Promise<void>(() => {});
+    const before = team();
+    const { rerender } = render(board(before));
+    const after = wrote(before, 'ada', 'Ben, Cleo');
+    rerender(board(after));
+    await settle();
+    await act(async () => { vi.advanceTimersByTime(2000); });
+    // They drop: only the daemon's links draw the lines of a message to several.
+    rerender(board(after, { links: [] }));
+    await settle();
+    await act(async () => { vi.advanceTimersByTime(4900); });
+    rerender(board(after, { links: ALL })); await settle();
+    expect(flights()).toHaveLength(2);
+    rerender(board(after, { links: [] })); await settle();
+    await act(async () => { vi.advanceTimersByTime(200); });
+    rerender(board(after, { links: ALL })); await settle();
+    expect(flights()).toHaveLength(0);
   });
 
   it('one that left in time ends its way after the 5 s', async () => {

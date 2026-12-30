@@ -91,6 +91,21 @@ it('a strip that is no picture is left out before it is worn, and each is read o
   } finally { delete (Image.prototype as { decode?: unknown }).decode; }
 }, 20_000);
 
+it('a strip that is long to read does not keep the pack from being worn, and plays once it is there', async () => {
+  let there = () => {};
+  Image.prototype.decode = () => new Promise<void>(done => { const before = there; there = () => { before(); done(); }; });
+  try {
+    const { user } = await withPacks([PARADE]);
+    await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));
+    await waitFor(() => expect(wornPack()?.id).toBe('ocean'), { timeout: 5000 });
+    expect(movingOf(wornPack(), 'claude', 'x')).toBeNull();
+    expect(packAnimations(wornPack())!.arrive).not.toHaveProperty('effect');
+    there();
+    await waitFor(() => expect(movingOf(wornPack(), 'claude', 'x')).toMatch(/^blob:/));
+    expect(packAnimations(wornPack())!.arrive!.effect).toBeDefined();
+  } finally { delete (Image.prototype as { decode?: unknown }).decode; }
+}, 20_000);
+
 it('an image that does not come is left out, the rest of the pack is worn', async () => {
   const { user } = await withPacks([{ ...OCEAN, manifest: { ...OCEAN.manifest, atelier: { floor: 'gone.png' } } } as PackEntry]);
   await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));

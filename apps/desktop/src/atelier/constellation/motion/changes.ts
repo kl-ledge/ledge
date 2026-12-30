@@ -77,19 +77,17 @@ export interface Memory {
   day: string;
   /** The pairs of seats that have talked, a task given today included. */
   met: Set<string>;
-  /** The pairs of seats that share a task, whenever it was given: they may still talk for the first time today. */
-  sharing: Set<string>;
   /** Session → its latest exchange the board was told of, by its daemon's clock. */
   latest: Map<string, number>;
   /** The machines whose links of the day are known: what they add is new. */
   heard: Set<string>;
 }
-export const newMemory = (): Memory => ({ day: '', met: new Set(), sharing: new Set(), latest: new Map(), heard: new Set() });
+export const newMemory = (): Memory => ({ day: '', met: new Set(), latest: new Map(), heard: new Set() });
 
 /** A new day forgets the pairs; a machine out of reach will tell its whole day again. Before `newsOf`. */
 export function refresh(memory: Memory, { online }: Sight, now: number): void {
   const day = new Date(now).toDateString();
-  if (memory.day !== day) { memory.day = day; memory.met.clear(); memory.sharing.clear(); memory.latest.clear(); }
+  if (memory.day !== day) { memory.day = day; memory.met.clear(); memory.latest.clear(); }
   for (const id of memory.heard) if (!online.has(id)) memory.heard.delete(id);
 }
 
@@ -102,7 +100,6 @@ export function remember(memory: Memory, { shot, homes, online }: Sight, lines: 
   for (const line of lines) {
     const seats = seatsOfLine(line.key, seatOf);
     if (!seats) continue;
-    if (line.count === 0) memory.sharing.add(pairOf(...seats));
     // Yesterday's lines stay until their daemon counts anew: they say nothing of today. A task given today will be counted by it.
     if (new Date(line.count === 0 ? givenAt(line.task) : line.at).toDateString() === memory.day) memory.met.add(pairOf(...seats));
   }
@@ -127,7 +124,8 @@ export function newsOf(before: Sight | null, after: Sight, { memory, spoken, lin
     if (c.kind === 'connect') {
       const line = byKey.get(c.key), seats = seatsOfLine(c.key, seatOf), machines = endsOf(c.key).map(machine);
       if (!line || !seats || memory.met.has(pairOf(...seats)) || !machines.every(m => before.online.has(m))) return false;
-      if (line.count === 0) return !memory.sharing.has(pairOf(...seats)) && Date.parse(line.task?.updatedAt ?? '') > now - FRESH_MS;
+      // A note on an older task may bring its line back: only a task just handed over is a contact.
+      if (line.count === 0) return Date.parse(givenAt(line.task)) > now - FRESH_MS;
       // Its message was just sent, or a machine whose day was known adds a pair to it.
       const message = spoken.get(c.key);
       if (message !== undefined && !before.said.has(message)) return true;

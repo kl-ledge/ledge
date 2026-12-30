@@ -292,6 +292,14 @@ describe('a first contact', () => {
     expect(left()).toBe(1);
   });
 
+  it('a new task between two whose older one is over is their first contact of the day', () => {
+    const older = given(ago(2 * 24 * 60));
+    const { rerender } = render(board(team(), LINKS, { tasks: [older] }));
+    rerender(board(team(), LINKS));
+    rerender(board(team(), LINKS, { tasks: [{ ...given(ago()), id: 'new' }] }));
+    expect(left()).toBe(1);
+  });
+
   it('a task given today, then counted by the daemon, plays once', () => {
     const { rerender } = render(board(team()));
     rerender(board(team(), LINKS, { tasks: [given(ago())] }));
@@ -440,6 +448,23 @@ describe('a pack', () => {
     atRest();
     expect(everyExtra()).toBe(0);
     expect(agent('Eve').querySelector('img')).toHaveAttribute('src', url('rest'));
+  });
+
+  it.each([['moving', true], ['as it is', false]])('its mascot %s turns the way it looks, on both sides', (_, shown) => {
+    wear({ leave: { moves: [{ at: 1, x: 100, rotate: 30 }], ...(shown ? { image: 'moving' as const } : {}) } });
+    const { rerender } = render(board(team()));
+    rerender(board([]));
+    const gone = figures().map(f => /translate\((-?)100px, 0px\) rotate\((.+?)deg/.exec(String(played.find(p => p.el === f)!.frames.at(-1)!.transform))!.slice(1).join('|'));
+    expect(new Set(gone)).toEqual(new Set(shown ? ['|30', '-|-30'] : ['|30', '-|30']));
+  });
+
+  it.each([['another pack', { id: 'q', name: 'Q', mascots: { claude: { rest: url('other') } } } as Pack], ['Ledge’s own look', null]])('%s put on meanwhile ends what the former one plays', async (_, next) => {
+    wear(WALK);
+    eveComes();
+    expect(figures()).toHaveLength(1);
+    act(() => setPack(next));
+    atRest();
+    expect(everyExtra()).toBe(0);
   });
 
   it('plays its strip over the agent, once, from its moment', async () => {

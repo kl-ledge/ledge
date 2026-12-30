@@ -37,9 +37,11 @@ const FLIP: Keyframe[] = [{ transform: 'none' }, { transform: 'rotateY(90deg)', 
 
 const REST = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
 
-/** A movement's keyframes. Whatever the pack says, an arrival ends at the agent's place, an exit starts there, a relay does both. */
-export function keyframesOf(m: PackMove, moment: Moment, side: Side): Keyframe[] {
+/** A movement's keyframes. Whatever the pack says, an arrival ends at the agent's place, an exit starts there, a relay does both.
+ *  `moving`: that image is shown. Mirrored, it turns the other way too, so that the same step lowers its nose on both sides. */
+export function keyframesOf(m: PackMove, moment: Moment, side: Side, moving = false): Keyframe[] {
   if (m.moves === 'flip') return FLIP;
+  const turns = moving ? facing(moment, side) : 1;
   let steps = typeof m.moves === 'string' ? NAMED[m.moves][moment] ?? [] : m.moves;
   if (moment !== 'leave') steps = [...steps.filter(s => s.at < 1), { at: 1, ...REST }];
   if (moment !== 'arrive') steps = [{ at: 0, ...REST }, ...steps.filter(s => s.at > 0)];
@@ -49,16 +51,19 @@ export function keyframesOf(m: PackMove, moment: Moment, side: Side): Keyframe[]
   let now = REST;
   return steps.map(({ at, ...said }) => {
     now = { ...now, ...said };
-    return { offset: at, opacity: now.opacity, transform: `translate(${now.x * side}px, ${now.y}px) rotate(${now.rotate}deg) scale(${now.scale})` };
+    return { offset: at, opacity: now.opacity, transform: `translate(${now.x * side}px, ${now.y}px) rotate(${now.rotate * turns}deg) scale(${now.scale})` };
   });
 }
 
 /** When a strip plays: how long after the movement starts, one pass, and how many. */
 export interface Passes { delay: number; ms: number; times: number }
-/** Beside a movement of `ms`: once, or as often as it takes to reach its end. */
+/** Beside a movement of `ms`: once, or in whole passes that end with it, a little faster or slower for that. */
 export function besideMove(effect: PackEffect, ms: number): Passes {
-  const delay = ms * (effect.at ?? 0);
-  return { delay, ms: STRIP_MS, times: effect.loop ? Math.max(1, Math.round((ms - delay) / STRIP_MS)) : 1 };
+  const delay = ms * (effect.at ?? 0), left = ms - delay;
+  // Too late for a whole pass, it plays one all the same.
+  if (!effect.loop || left < STRIP_MS) return { delay, ms: STRIP_MS, times: 1 };
+  const times = Math.round(left / STRIP_MS);
+  return { delay, ms: left / times, times };
 }
 /** All along a flight of `ms`: once, or in whole passes, so that it is there until the line is drawn. */
 export function alongFlight(effect: PackEffect, ms: number): Passes {

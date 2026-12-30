@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, 
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { ZodIssue } from 'zod';
-import { PACK_ID, PACK_IMAGE_MAX, PACK_IMAGES_MAX, PACK_MANIFEST_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackFileSchema, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackProblem, type PackReason } from '@ledge/protocol';
+import { PACK_ID, PACK_IMAGE_MAX, PACK_IMAGES_MAX, PACK_MANIFEST_MAX, PACK_MOVING_SIDE_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackFileSchema, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackProblem, type PackReason } from '@ledge/protocol';
 import { imageInfo, type ImageInfo } from '../imageInfo.js';
 import { readZipEntries, readZipEntry, writeZip, ZipError, type ZipEntry } from './zip.js';
 
@@ -73,12 +73,18 @@ async function readImage(folder: string, name: string): Promise<ImageInfo & { da
   return { ...info, data };
 }
 
-/** The strips whose image is not as wide as its frames, squares of its height: each would show pieces of two. `images`: those read. */
-function wrongStrips({ atelier }: PackManifest, images: ReadonlyMap<string, ImageInfo>): PackError[] {
-  return Object.entries(atelier?.animations ?? {}).flatMap(([moment, animation]) => {
+/** The images that do not suit the field that names them. `images`: those read. */
+function misfits({ mascots, atelier }: PackManifest, images: ReadonlyMap<string, ImageInfo>): PackError[] {
+  const moving = Object.entries(mascots ?? {}).flatMap(([tool, own]) => (Array.isArray(own) ? own : own ? [own] : []).flatMap((mascot, i) => {
+    const image = images.get(mascot.moving ?? '');
+    return image && Math.max(image.width, image.height) > PACK_MOVING_SIDE_MAX ? [new PackError('image_too_wide', `mascots.${tool}.${Array.isArray(own) ? `${i}.` : ''}moving`)] : [];
+  }));
+  // A strip not as wide as its frames, squares of its height, would show pieces of two at once.
+  const strips = Object.entries(atelier?.animations ?? {}).flatMap(([moment, animation]) => {
     const effect = animation?.effect, image = effect && images.get(effect.image);
     return image && image.width !== effect.frames * image.height ? [new PackError('bad_manifest', `atelier.animations.${moment}.effect.frames`)] : [];
   });
+  return [...moving, ...strips];
 }
 
 async function readPack(dir: string, id: string): Promise<PackEntry> {
@@ -94,7 +100,7 @@ async function readPack(dir: string, id: string): Promise<PackEntry> {
       total += data.length;
       if (total > PACK_TOTAL_MAX) throw new PackError('pack_too_large');
     }
-    const [wrong] = wrongStrips(manifest, images);
+    const [wrong] = misfits(manifest, images);
     if (wrong) throw wrong;
     const origin = await originOf(folder);
     return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...origin };
@@ -180,7 +186,7 @@ export async function checkFolder(folder: string, more: string[] = []): Promise<
       total += data.length;
     } catch (e) { problems.push(problemOf(e)); }
   }
-  problems.push(...wrongStrips(read.manifest, images).map(problemOf));
+  problems.push(...misfits(read.manifest, images).map(problemOf));
   if (total > PACK_TOTAL_MAX) problems.push({ reason: 'pack_too_large' });
   return { problems: problems.slice(0, PROBLEMS_MAX), manifest: read.manifest, ...(read.ignored.length ? { ignored: read.ignored } : {}), images: images.size, bytes: total };
 }

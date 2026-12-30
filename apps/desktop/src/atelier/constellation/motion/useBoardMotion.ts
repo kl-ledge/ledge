@@ -23,8 +23,8 @@ interface Drawn {
 interface Run { change: Change; playing: Playing; /** Its lines, by their seats, until they are drawn. */ pairs: Set<string>; /** When an arrival is complete. */ until: number }
 
 export interface BoardMotion {
-  /** Settles once the line of that key (`BoardLink.key`) is drawn to its end; at once when nothing is drawing it. */
-  ready(key: string): Promise<void>;
+  /** Settles once the line of that key (`BoardLink.key`) is drawn to its end; null when nothing is drawing it. */
+  ready(key: string): Promise<void> | null;
   /** Two empty layers of the world, under the lines and over the agents, for what the animations draw apart. */
   under: RefObject<HTMLDivElement | null>; over: RefObject<HTMLDivElement | null>;
 }
@@ -89,8 +89,11 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
   /** When the next arrival or exit may start. */
   const next = useRef(0);
   const pack = usePack(), theme = useTheme();
-  const described = packWears(pack, theme) ? packAnimations(pack) : null;
+  const worn = packWears(pack, theme), described = worn ? packAnimations(pack) : null;
   const cut = (which: (run: Run) => boolean = () => true) => { for (const run of [...runs]) if (which(run)) { runs.delete(run); run.playing.cancel(); } };
+
+  // What plays shows the former pack's images, over mascots that are no longer those. Before what this draw may start.
+  useLayoutEffect(() => cut(), [pack, worn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const el = stage.current, before = last.current;
@@ -185,11 +188,11 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
     return () => { page?.removeEventListener('visibilitychange', hide); cut(); last.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ready = useRef((key: string): Promise<void> => {
+  const ready = useRef((key: string): Promise<void> | null => {
     const seatOf = last.current ? seatsBySession(last.current.sight.shot) : new Map<string, string>();
     const [a, b] = endsOf(key).map(id => seatOf.get(id));
     const run = a === undefined || b === undefined ? undefined : [...runs].find(r => r.pairs.has(pairOf(a, b)));
-    return run?.playing.drawn ?? Promise.resolve();
+    return run?.playing.drawn ?? null;
   }).current;
   return { ready, under, over };
 }

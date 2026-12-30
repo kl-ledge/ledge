@@ -76,6 +76,17 @@ describe('listPacks', () => {
       for (const [id, animations, mascot] of refused) pack(id, animated(animations, mascot));
       expect((await listPacks(dir)).map(p => (p.ok ? [p.id] : [p.id, p.reason, p.where]))).toEqual(refused.map(([id, , , reason, where]) => [id, reason, where]));
     });
+    it('refuses a moving image wider than a mascot needs, naming the field', async () => {
+      const files = { 'boat.png': png(2000, 2000), 'sail.png': png(1024, 1025) };
+      const folder = pack('a', animated({}, { moving: 'sail.png' }), files);
+      pack('b', { ...MANIFEST, mascots: { claude: [{ rest: 'boat.png' }, { rest: 'boat.png', moving: 'sail.png' }] } }, files);
+      const refused = [{ reason: 'image_too_wide', where: 'mascots.claude.moving' }, { reason: 'image_too_wide', where: 'mascots.claude.1.moving' }];
+      expect(await listPacks(dir)).toEqual([{ ok: false, id: 'a', ...refused[0] }, { ok: false, id: 'b', ...refused[1] }]);
+      expect((await checkFolder(folder)).problems).toEqual([refused[0]]);
+      writeFileSync(join(folder, 'sail.png'), png(1024, 1024));
+      expect((await listPacks(dir))[0]!.ok).toBe(true);
+      expect((await checkFolder(folder)).problems).toEqual([]);
+    });
     it('tells a field it does not know, and plays the rest', async () => {
       pack('port', animated({ arive: {}, leave: { moves: [{ at: 1, z: 3 }] } }));
       expect(await only()).toMatchObject({ ok: true, ignored: ['atelier.animations.arive', 'atelier.animations.leave.moves.0.z'] });

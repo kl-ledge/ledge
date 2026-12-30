@@ -14,6 +14,8 @@ export const PACK_IMAGE_MAX = 2_000_000;
 export const PACK_TOTAL_MAX = 12_000_000;
 /** The longest side of an image (pixels): a small file can still unfold into a huge picture. */
 export const PACK_SIDE_MAX = 4_096;
+/** The longest side of a mascot's `moving` image: up to forty of them are kept ready to be drawn. */
+export const PACK_MOVING_SIDE_MAX = 1_024;
 export const PACK_MANIFEST_MAX = 64_000;
 /** Folders read under `~/.ledge/packs`. */
 export const PACKS_MAX = 50;

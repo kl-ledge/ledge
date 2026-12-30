@@ -23,6 +23,15 @@ describe("a pack's movement", () => {
     expect([last(1), last(-1)]).toEqual(['translate(400px, 0px) rotate(0deg) scale(3)', 'translate(-400px, 0px) rotate(0deg) scale(3)']);
     expect(keyframesOf({ moves: 'walk' }, 'arrive', -1)[0]!.transform).toMatch(/^translate\(-210px/);
   });
+  it('turns the other way with a moving image that is mirrored, so that its nose goes down on both sides', () => {
+    const nose: PackMove = { moves: [{ at: 0, x: 100, rotate: 30 }, { at: 1, x: 100, rotate: 30 }], image: 'moving' };
+    const turn = (moment: Moment, side: 1 | -1, shown: boolean) => /rotate\((.+?)deg/.exec(String(keyframesOf(nose, moment, side, shown).at(moment === 'arrive' ? 0 : -1)!.transform))![1];
+    // Towards the right as drawn: out on the right, in from the left.
+    expect([turn('leave', 1, true), turn('arrive', -1, true)]).toEqual(['30', '30']);
+    expect([turn('leave', -1, true), turn('arrive', 1, true)]).toEqual(['-30', '-30']);
+    // The mascot as it is, never mirrored, turns clockwise everywhere.
+    expect((['arrive', 'leave'] as const).flatMap(m => [turn(m, 1, false), turn(m, -1, false)])).toEqual(['30', '30', '30', '30']);
+  });
   it('covers the whole movement, in order, each step keeping what it does not say', () => {
     for (const moment of ['arrive', 'leave', 'relay'] as Moment[]) {
       const frames = keyframesOf({ moves: [{ at: 0.2, y: -50 }, { at: 0.5, opacity: 0.5 }] }, moment, 1), at = frames.map(f => f.offset as number);
@@ -39,8 +48,12 @@ describe("a pack's movement", () => {
 describe("a pack's strip", () => {
   it('plays once from its moment, or in whole passes to the end of the movement', () => {
     expect(besideMove(effect({ at: 0.5 }), 900)).toEqual({ delay: 450, ms: 700, times: 1 });
-    expect(besideMove(effect({ loop: true }), 2000)).toEqual({ delay: 0, ms: 700, times: 3 });
-    expect(besideMove(effect({ loop: true, at: 1 }), 2000).times).toBe(1);
+    expect(besideMove(effect({ loop: true, at: 1 }), 2000)).toEqual({ delay: 2000, ms: 700, times: 1 });
+  });
+  it.each([[800, 0], [1000, 0], [2000, 0], [900, 0.2]])('repeated beside a movement of %i ms from %d, it is there until the end', (ms, at) => {
+    const { delay, ms: pass, times } = besideMove(effect({ loop: true, at }), ms);
+    expect(delay + pass * times).toBeCloseTo(ms);
+    expect(Number.isInteger(times)).toBe(true);
   });
   it('is there all along the line it draws', () => {
     expect(alongFlight(effect(), 920)).toEqual({ delay: 0, ms: 920, times: 1 });

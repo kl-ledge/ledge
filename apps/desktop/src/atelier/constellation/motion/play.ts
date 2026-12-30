@@ -6,7 +6,8 @@ import { alongFlight, besideMove, easingOf, facing, keyframesOf, moveMs, stripOf
 
 /**
  * « Étoile », the approved mockup's animations (docs/mockups/atelier-constellation/constellation/app.js: arrive, leave, relay, connect),
- * on the elements the board has drawn. Only transforms, opacities and dash offsets move. Each part, once over or cut short, takes its
+ * on the elements the board has drawn. Only transforms, opacities and dash offsets move, and the
+ * background of a pack's strip, whose images pass one by one behind its square. Each part, once over or cut short, takes its
  * animations and its own elements away: what remains is what the CSS already says.
  *
  * A pack may describe a moment instead (packMoves.ts): it changes how the mascot moves and what is played beside it, the rest is the same.
@@ -171,10 +172,11 @@ function figureOf(it: Parts): HTMLElement {
 /** The figure's movement, as the pack says. */
 function going(figure: HTMLElement, m: PackMove, moment: Moment, stood: ReturnType<PlayContext['stood']>, delay: number): Move {
   const side = stood?.side ?? 1, pet = figure.querySelector<HTMLImageElement>('.board-pet');
-  if (m.image === 'moving' && stood?.moving && pet) { pet.src = stood.moving; pet.style.scale = `${facing(moment, side)} 1`; }
+  const moving = m.image === 'moving' && pet ? stood?.moving : null;
+  if (pet && moving) { pet.src = moving; pet.style.scale = `${facing(moment, side)} 1`; }
   // One that comes after others waits its turn out of sight.
   if (moment === 'arrive') figure.style.opacity = '0';
-  return move(figure, keyframesOf(m, moment, side), moveMs(m), delay, easingOf(m, moment), { fill: moment === 'arrive' ? 'forwards' : 'both' });
+  return move(figure, keyframesOf(m, moment, side, !!moving), moveMs(m), delay, easingOf(m, moment), { fill: moment === 'arrive' ? 'forwards' : 'both' });
 }
 
 /** A strip of the pack inside `parent`, `top` under its top. Unseen but while it plays. */

@@ -20,7 +20,7 @@ const TRAVEL_MS = 1300, RING_MS = 900, JUMP_MS = 600;
 const TAIL_ROOM = 18;
 
 /** An envelope on its way to one agent. `from`, `to`: session ids, which a relay may follow to another circle. */
-interface Flight { key: string; from: string; to: string; task: boolean; up: boolean; /** Without a line by then, it never leaves. */ until: number }
+interface Flight { key: string; from: string; to: string; task: boolean; up: boolean; /** Without a line by then, it never leaves (`Envelope`). */ until: number }
 const NO_FLIGHTS: readonly Flight[] = [];
 /** No line with a message on it. */
 export const NO_LINES: ReadonlySet<string> = new Set();
@@ -43,8 +43,8 @@ export interface SpeechLayerProps {
   still: boolean;
   /** The agent carried by the pointer: its bubble is out of sight meanwhile. */
   carried: string | null;
-  /** Settles once the line of that key (`BoardLink.key`) is drawn to its end; the envelope waits for it. */
-  ready(key: string): Promise<void>;
+  /** Settles once the line of that key (`BoardLink.key`) is drawn to its end, and the envelope waits for it; null when nothing is drawing it. */
+  ready(key: string): Promise<void> | null;
   /** An agent's element. */
   seat(id: string): HTMLElement | undefined;
   onOpen(target: PopupTarget): void;
@@ -190,7 +190,7 @@ function greet(agent: HTMLElement | undefined): Animation | null {
 /** An envelope, or the pack's own image, from one circle to the other. Once on its way it is over without its line, whatever took the line away. */
 function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd }: {
   until: number; task: boolean; line: BoardLink | undefined; from: string | undefined; agents: ReadonlyMap<string, LinkEnd>;
-  ready(key: string): Promise<void>; onUp(): void; onLand(): Animation | null; onEnd(): void;
+  ready(key: string): Promise<void> | null; onUp(): void; onLand(): Animation | null; onEnd(): void;
 }): JSX.Element | null {
   const pack = usePack(), theme = useTheme();
   const image = packWears(pack, theme) ? packMessage(pack) : null;
@@ -203,10 +203,19 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
   }, [line, from, agents]);
 
   const there = path !== null, left = useRef(false);
-  // Not gone in time, for want of a line (the daemon counts a message to several, and so gives it one, only as each one reads it) or
-  // because `ready` keeps it waiting: it never leaves.
+  /** How long its line has been in the drawing, and since when it is now. */
+  const drawing = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
+  // Not gone in time for want of a line (the daemon counts a message to several, and so gives it one, only as each one reads it): it never
+  // leaves. The time its line takes to be drawn is not counted, up to as much again: a pack may make it long.
   useEffect(() => {
-    const timer = setTimeout(() => { if (!left.current) live.current.onEnd(); }, Math.max(0, until - Date.now()));
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      if (left.current) return;
+      const now = Date.now(), { ms, since } = drawing.current;
+      const end = until + Math.min(BUBBLE_MS, ms + (since === null ? 0 : now - since));
+      if (now >= end) live.current.onEnd(); else timer = setTimeout(check, end - now);
+    };
+    check();
     return () => clearTimeout(timer);
   }, [until]);
   useEffect(() => {
@@ -216,9 +225,15 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
       return;
     }
     let gone = false, playing: Animation | null = null;
+    const drawn = () => { const { ms, since } = drawing.current; if (since !== null) drawing.current = { ms: ms + Date.now() - since, since: null }; };
     // A moment later: whoever draws the line for the first time starts in this same draw.
-    void Promise.resolve().then(() => (gone ? undefined : live.current.ready(live.current.line!.key))).then(() => {
+    void Promise.resolve().then(() => {
+      const ready = gone ? null : live.current.ready(live.current.line!.key);
+      if (ready) drawing.current.since = Date.now();
+      return ready;
+    }).then(() => {
       if (gone) return;
+      drawn();
       const letter = el.current;
       if (!letter || letter.ownerDocument.hidden) { live.current.onEnd(); return; }
       left.current = true;
@@ -230,7 +245,7 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
         else live.current.onEnd();
       };
     }, () => { if (!gone) live.current.onEnd(); });
-    return () => { gone = true; if (playing) { playing.onfinish = null; playing.cancel(); } };
+    return () => { gone = true; drawn(); if (playing) { playing.onfinish = null; playing.cancel(); } };
   }, [there]);
 
   if (path === null) return null;
