@@ -46,9 +46,9 @@ Same sections, same order, same design language (the Atelier's floor, coloured r
 | Section | Change |
 | --- | --- |
 | Top bar | « Installer » opens the setup page. |
-| Hero | Copy kept. Video and phone re-recorded. Agents shown: Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP. |
+| Hero | Copy kept. Video and phone re-recorded. Agents shown: Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP (Antigravity CLI is missing today and needs its mascot captured). |
 | States | Unchanged. |
-| « Une journée dans Ledge » | Five moments instead of three: Lancer, Décider, Relire, **Prendre la main** (the agent's browser, 0.92) and **Personnaliser** (packs and their gallery). « Décider » shows the decision card and the agent's mode; « Lancer » mentions dictation. |
+| « Une journée dans Ledge » | Five moments instead of three: Lancer, Décider, Relire, **Prendre la main** (the agent's browser, 0.92: only for agents on this machine, while the live view is on, and the copy says so) and **Personnaliser** (packs and their gallery). « Décider » shows the decision card and the agent's mode; « Lancer » mentions dictation. |
 | OpenRig | Rewritten around **Missions**: ask for something, one card follows it from « À toi » to « Livré », answer from the card. Facts: Missions, Topologie, Spécifications, Infrastructure. New video on Missions. The phone still shows its Rigs tab, which is current. The note that OpenRig installs separately stays. |
 | « Vos agents se parlent » | Kept; adds that an agent also writes to an agent on another machine (`ledge send VM:Otto`). |
 | « Ledge s'occupe du reste » | Becomes the complete list, in four groups (below). |
@@ -76,18 +76,18 @@ there is one, links to « Ça ne marche pas ».
 
 | # | Setup (anchor en / fr) | Content | Source of truth |
 | --- | --- | --- | --- |
-| 1 | Windows PC with WSL (`#windows` / `#windows`) | The common case. WSL2 with systemd, Node 22.13+, tmux, Git, an agent; `npm i -g @paradow/ledge && ledge setup`; the installer and its SmartScreen warning; `ledge claude`. Codex asks to trust the new hooks. Corporate proxy. Check: `ledge status`, « Local » online in Réglages › Machines. | `README.md`, How to install |
+| 1 | Windows PC with WSL (`#windows` / `#windows`) | The common case. WSL2 with systemd, Node 22.13+, tmux, Git, an agent, Windows Terminal; `npm i -g @paradow/ledge && ledge setup`; the installer and its SmartScreen warning; `ledge claude`. Codex asks to trust the new hooks. Corporate proxy. Check: `ledge status`, « Local » online in Réglages › Machines. | `README.md`, How to install |
 | 2 | Phone or tablet (`#phone` / `#telephone`) | Réglages › Accès mobile, choose the relay, sign in with GitHub; open the relay's address on the phone with the same account; compare the six-digit code; add to the home screen. Said first: the hosted relay is by invitation, otherwise setup 4. The phone acts on the PC it is linked to. | `docs/guides/ledge-guide.md`, Ledge mobile |
-| 3 | A server over SSH (`#server` / `#serveur`) | Node 22.13+, tmux and Ledge on the server, `ledge setup` there; test `ssh <alias> 'bash -lc "command -v ledge"'` from WSL; Réglages › Machines › Ajouter une machine. No port to open, no password typed. Each machine updates its own Ledge. | `docs/guides/multi-machine.md` |
+| 3 | A server over SSH (`#server` / `#serveur`) | Node 22.13+, tmux and Ledge on the server, `ledge setup` there; test `ssh <alias> 'bash -lc "command -v ledge"'` from WSL; Réglages › Machines › Ajouter une machine. SSH must already work without a question: a key that needs no typing and the server's host key accepted once (`BatchMode=yes`, `StrictHostKeyChecking=yes`). No port to open. | `docs/guides/multi-machine.md`, except its settings path and its line on remote updates, both out of date |
 | 4 | Your own relay (`#relay` / `#relais`) | Domain, HTTPS proxy (Caddy example), GitHub OAuth App, `ledge-relay launch`, systemd unit, letting someone else in. | `apps/relay/README.md`, Run your own relay |
 | 5 | Linux alone, in a terminal (`#terminal` / `#terminal`) | A Linux server without Windows: the same install command, then `ledge tui`; the phone can be linked from it. | guide, Ledge dans un terminal |
-| 6 | OpenRig (`#openrig` / `#openrig`) | OpenRig is installed separately (link to openrig.dev); Ledge finds it, starts it, then « Connecter Ledge à OpenRig » in Missions, and optionally Ledge as coordinator. Updates and backups from Infrastructure. | guide, page OpenRig |
+| 6 | OpenRig (`#openrig` / `#openrig`) | OpenRig is installed separately (link to openrig.dev), then `ledge setup` is run again so it gets its own service; the Missions connection needs OpenRig 0.8.1 or later; Ledge finds it, starts it, then « Connecter Ledge à OpenRig » in Missions, and optionally Ledge as coordinator. Updates and backups from Infrastructure. | guide, page OpenRig |
 | 7 | Dictation (`#dictation` / `#dictee`) | Réglages › Dictée, model « Précis » 1.6 GB or « Léger » 490 MB, `Ctrl+Espace`. Needs a processor with AVX2; a graphics card helps. | guide, Dictée; `CHANGELOG.md` 0.82.x |
 | 8 | Windows without WSL, preview (`#no-wsl` / `#sans-wsl`) | The second installer, for Claude Code and Codex. Labelled « Aperçu », with what the changelog says: not yet tried on a real PC without WSL. | `CHANGELOG.md` 0.84.0 |
 
 Then two sections that are not setups:
 
-- **Mettre à jour et désinstaller** (`#update` / `#mise-a-jour`): Desktop's button and the daemon's button, by hand, `ledge uninstall` and what it leaves.
+- **Mettre à jour et désinstaller** (`#update` / `#mise-a-jour`): Desktop's button, which also updates the older daemons it is connected to, servers included; by hand, for a git clone or a machine without systemd; `ledge uninstall` and what it leaves.
 - **Ça ne marche pas** (`#help` / `#aide`): Ledge Desktop does not find the daemon (wrong default distribution, WSL opened as root, port blocked), no systemd, corporate proxy, a server that does not connect, a session shown read-only.
 
 Setup 1 is written for someone who has never opened Ledge. Setup 4 assumes someone who runs a server.
@@ -119,6 +119,8 @@ English. The « What's up ? » clips are not reused: their French captions are b
 - `pnpm --filter @ledge/site typecheck` and `build` pass, and every internal link and anchor resolves in the four pages.
 - Every command and setting name on the setup page was compared with its source of truth, and with the code where they disagree.
 - Setups 1, 3 and 5's commands were run in a throwaway environment where possible; what could not be run is listed in the pull request.
+- The setups that need a real phone, domain, PC or account (2, 4, 6, 7, 8, and the Windows half of 1) are compared with their sources, not
+  replayed. They do not hold back publication; the owner gets the list and can try any of them.
 - Screenshots at phone, tablet and desktop widths were checked, and the owner approved the pages locally.
 
 ## Left to the builder
@@ -131,4 +133,5 @@ capture work, the length of videos (as short as the story allows).
 1. Two pages, with setups as sections of one page rather than one page each.
 2. Five moments in « Une journée dans Ledge », packs and the browser being the two new ones.
 3. Mockups, dictation and routines are in the list, without a large capture of their own on the home page.
-4. The installer without WSL is on the setup page as a preview, not on the home page.
+4. Setups that need real hardware or accounts are checked against the sources only.
+5. The installer without WSL is on the setup page as a preview, not on the home page.
