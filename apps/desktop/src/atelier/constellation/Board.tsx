@@ -26,6 +26,7 @@ import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink, Taken } from './links';
 import { badgeOf, drawnOf, type BoardAgent } from './model';
 import type { Spot } from './place';
+import type { Rect } from './speech';
 import { NO_LINES, SpeechLayer } from './SpeechLayer';
 import type { PopupTarget, RenderChat } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
@@ -61,6 +62,9 @@ const PET = { half: 84, top: 52 }, PET_SMALL = { half: 66, top: 42 };
 /** The pointer's time to go from an agent to one of the counts only it shows. */
 const REACH_MS = 400;
 
+/** A state's tag under a label, the space over it included. */
+const TAG = { w: 92, h: 26 };
+
 /** What an agent does, in words, when it is not the tag's to say. */
 function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
   if (state === 'work') return doing ?? t.board.state.work;
@@ -69,18 +73,20 @@ function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages)
 }
 
 /** The circle (or the mascot), its moons and the label's box, from its text: near enough for a count to keep off it, without measuring sixty labels. */
-function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | null, at: Spot, r: number, scale: number, far: boolean, pet: boolean): Taken[] {
+function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | null, at: Spot, r: number, scale: number, far: boolean, pet: boolean): { taken: Taken[]; badge: Rect | null } {
   const name = (session.label ? `${session.label} (${session.name})` : session.name).length * 8.4;
-  const width = far ? name : Math.max(name, (topic?.length ?? 0) * 6.3, (line?.length ?? 0) * 6, badgeOf({ state, session }) ? 92 : 0);
+  const width = far ? name : Math.max(name, (topic?.length ?? 0) * 6.3, (line?.length ?? 0) * 6, badgeOf({ state, session }) ? TAG.w : 0);
   const half = Math.min(100 * scale, 111, (width / 2 + 2) * scale);
-  const rows = far ? 0 : (topic ? Math.min(2, Math.ceil(topic.length * 6.3 / 190)) * 18 : 0) + (line ? 18 : 0);
-  const tall = 22 + rows + (badgeOf({ state, session }) || state === 'error' ? 26 : 0);
-  const { half: wide, top } = r === radiusOf('free') ? PET_SMALL : PET;
-  return [
-    pet ? { x0: at.x - wide, x1: at.x + wide, y0: at.y - top, y1: at.y + r } : { ...at, r: r + 2 },
+  const rows = far ? 0 : (topic ? Math.min(2, Math.ceil(topic.length * 6.3 / (Math.min(200, 222 / scale) - 10))) * 18 : 0) + (line ? 18 : 0);
+  const tagged = badgeOf({ state, session }) !== null || state === 'error';
+  const top = at.y + r + 7, bottom = top + (22 + rows + (tagged ? TAG.h : 0)) * scale;
+  const { half: wide, top: head } = r === radiusOf('free') ? PET_SMALL : PET;
+  const taken = [
+    pet ? { x0: at.x - wide, x1: at.x + wide, y0: at.y - head, y1: at.y + r } : { ...at, r: r + 2 },
     ...moonsOf(helpers.length, r).map(moon => ({ x: at.x + moon.x, y: at.y + moon.y, r: MOON_RADIUS + 2 })),
-    { x0: at.x - half, x1: at.x + half, y0: at.y + r + 7, y1: at.y + r + 7 + tall * scale }
+    { x0: at.x - half, x1: at.x + half, y0: top, y1: bottom }
   ];
+  return { taken, badge: tagged ? { x0: at.x - TAG.w / 2 * scale, x1: at.x + TAG.w / 2 * scale, y0: bottom - TAG.h * scale, y1: bottom } : null };
 }
 
 /** The same choice once relays changed the sessions drawn; null when what it showed is gone. A helper is its own session's. */
@@ -320,7 +326,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     const { session, state } = agent;
     const r = radiusOf(state);
     const pet = mascotOf(pack, session.tool, session.id, state === 'work') !== null;
-    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, taken: takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
+    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, waits: badgeOf(agent) !== null, ...takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
   })), [walk, pack, now, t, scale, far]);
 
   const menuId = menu.menu?.target.kind === 'session' ? menu.menu.target.id : null;
@@ -349,7 +355,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
         ))}
         <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={onPair} api={countApi} />
       </div>
-      <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} clock={clock} tasks={tasks} still={nav.paused || reduced} ready={ready}
+      <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} clock={clock} tasks={tasks} still={nav.paused || reduced} carried={carried?.id ?? null} ready={ready}
         seat={seat} onOpen={setTarget} onFlying={setFlying} onFocus={(el, agents) => { holder.current = { el, agents }; chooseAmong(agents); }} onBlur={blur} settleFocus={settleFocus} />
       <LedgeDesk count={activeCount(sessions)} requests={requests} paused={nav.paused} onRequests={() => onRequests?.()} />
       {scene.empty && zones.length === 0 && <EmptyProject project={scene.empty} dispatch={dispatch} />}

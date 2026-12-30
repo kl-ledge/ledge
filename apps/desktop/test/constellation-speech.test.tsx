@@ -11,7 +11,7 @@ import { mainOrder } from '../src/nav/agents';
 import { LangProvider } from '../src/i18n/lang';
 import { recipientsOf } from '../src/atelier/peer';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
-import { placeBubbles, type Rect } from '../src/atelier/constellation/speech';
+import { placeBubbles, type Rect, type Side, type Standing } from '../src/atelier/constellation/speech';
 
 const PROJECTS: Projects = { projects: ['shop', 'docs'].map((id, i) => ({ id, name: id === 'shop' ? 'Shop' : 'Docs', color: i ? 'amber' as const : 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/${id}` }] })), rules: [] };
 const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
@@ -120,18 +120,85 @@ describe('a bubble', () => {
     expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('that had the focus gives it back to its speaker, whom the keys then act on', () => {
+  it('says nothing of a message already old when it comes, after a machine was out of reach', async () => {
     vi.useFakeTimers();
     const before = team();
     const { rerender } = render(board(before));
+    rerender(board(before.map(s => ({ ...s, offline: true }))));
+    await act(async () => { vi.advanceTimersByTime(600_000); });
+    const voice = document.querySelector('.board-says')!, spoken: string[] = [];
+    const watch = new MutationObserver(all => { for (const m of all) for (const n of m.addedNodes) spoken.push(n.textContent ?? ''); });
+    watch.observe(voice, { childList: true, subtree: true });
+    rerender(board(wrote(before, 'ada', 'ben', 'Old news', soon(-300_000))));
+    await settle();
+    expect(bubbles()).toHaveLength(0);
+    expect(spoken).toEqual([]);
+    expect(played).toHaveLength(0);
+    // One from a clock ahead of this one still counts from its arrival.
+    rerender(board(wrote(before, 'ben', 'cleo', 'Ahead', soon(300_000))));
+    await settle();
+    expect(spoken).toHaveLength(1);
+    expect(letters()).toHaveLength(1);
+    watch.disconnect();
+  });
+
+  it.each([
+    ['hovered', (el: Element) => fireEvent.pointerEnter(el, { pointerType: 'mouse' }), (el: Element) => fireEvent.pointerLeave(el)],
+    ['focused', (el: Element) => act(() => (el as HTMLElement).focus()), (el: Element) => act(() => (el as HTMLElement).blur())]
+  ])('stays while %s, and at least its 5 s', (_, hold, release) => {
+    vi.useFakeTimers();
+    const before = team();
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
+    const el = bubbles()[0]!;
+    hold(el); release(el);
+    expect(bubbles()).toHaveLength(1);
+    hold(el);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(bubbles()).toEqual([el]);
+    // Its speaker's next words wait for their turn.
+    rerender(board(wrote(before, 'ada', 'cleo', 'And then')));
+    expect(bubbles()).toEqual([el]);
+    release(el);
+    expect(bubbles().map(b => b.querySelector('span')!.textContent)).toEqual(['And then']);
+    act(() => { vi.advanceTimersByTime(5100); });
+    expect(bubbles()).toHaveLength(0);
+  });
+
+  it('held, counts among the three: the oldest one not held leaves', () => {
+    let now = team();
+    const { rerender } = render(board(now));
+    const say = (from: string, to: string, ms: number) => { now = wrote(now, from, to, `from ${from}`, soon(ms)); rerender(board(now)); };
+    say('ada', 'ben', -900); say('ben', 'cleo', -800);
+    fireEvent.pointerEnter(bubbles()[0]!, { pointerType: 'mouse' });
+    say('cleo', 'dan', -700); say('dan', 'eli', -600);
+    expect(bubbles().map(b => b.querySelector('span')!.textContent)).toEqual(['from ada', 'from cleo', 'from dan']);
+  });
+
+  it('a held one goes with its speaker, and does not come back with it', () => {
+    vi.useFakeTimers();
+    const before = team(), after = wrote(before, 'ada', 'ben');
+    const { rerender } = render(board(before));
+    rerender(board(after));
+    fireEvent.pointerEnter(bubbles()[0]!, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(6000); });
+    rerender(board(after.filter(s => s.id !== 'local:ada')));
+    expect(bubbles()).toHaveLength(0);
+    rerender(board(after));
+    expect(bubbles()).toHaveLength(0);
+  });
+
+  it('that had the focus gives it back to the other agent when its speaker leaves, and the keys act on that one', () => {
+    const before = team(), after = wrote(before, 'ada', 'ben');
+    const { rerender } = render(board(before));
     for (let i = 0; i < 6 && document.activeElement !== agent('Cleo'); i++) key('j');
     expect(agent('Cleo')).toHaveFocus();
-    rerender(board(wrote(before, 'ada', 'ben')));
+    rerender(board(after));
     act(() => bubbles()[0]!.focus());
     key('e'); expect(actions.request).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(5100); });
-    expect(agent('Ada')).toHaveFocus();
-    key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['local:ada']);
+    rerender(board(after.filter(s => s.id !== 'local:ada')));
+    expect(agent('Ben')).toHaveFocus();
+    key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['local:ben']);
   });
 });
 
@@ -194,6 +261,38 @@ describe('an envelope', () => {
     expect(letters()).toHaveLength(0);
     open(); await settle();
     expect(letters()).toHaveLength(1);
+  });
+
+  it.each([['never settles', false], ['settles late', true]])('a ready that %s leaves nothing and flies nothing', async (_, late) => {
+    vi.useFakeTimers();
+    let open = () => {};
+    const ready = () => new Promise<void>(done => { open = done; });
+    const before = team();
+    const { rerender } = render(board(before, { ready }));
+    rerender(board(wrote(before, 'ada', 'ben'), { ready }));
+    await settle();
+    expect(flights()).toHaveLength(1);
+    await act(async () => { vi.advanceTimersByTime(5100); });
+    expect(flights()).toHaveLength(0);
+    if (late) open();
+    await settle();
+    expect(played).toHaveLength(0);
+    expect(document.querySelector('.board-lines path.lit')).toBeNull();
+  });
+
+  it('one that left in time ends its way after the 5 s', async () => {
+    vi.useFakeTimers();
+    let open = () => {};
+    const ready = () => new Promise<void>(done => { open = done; });
+    const before = team();
+    const { rerender } = render(board(before, { ready }));
+    rerender(board(wrote(before, 'ada', 'ben'), { ready }));
+    await settle();
+    await act(async () => { vi.advanceTimersByTime(4500); });
+    open(); await settle();
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(letters()[0]!.cancelled).toBe(false);
+    expect(flights()).toHaveLength(1);
   });
 
   it.each([['paused', { nav: PAUSED }, false], ['motion reduced', {}, true]])('no envelope while still, the bubble stays: %s', async (_, o, less) => {
@@ -283,52 +382,148 @@ describe('an envelope', () => {
 
 describe('where a bubble stands', () => {
   const stage = { w: 800, h: 600 }, size = { w: 200, h: 60 };
-  const at = (x: number, y: number) => ({ agent: { x0: x - 40, y0: y - 40, x1: x + 40, y1: y + 80 }, x, ...size });
-  const boxOf = (p: { x: number; y: number }): Rect => ({ x0: p.x, y0: p.y, x1: p.x + size.w, y1: p.y + size.h });
+  const rect = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
+  /** A circle of 40 and its label under it. */
+  const at = (x: number, y: number, o: Partial<Standing> = {}): Standing => ({ x, y, taken: [{ x, y, r: 40 }, rect(x - 50, y + 45, x + 50, y + 80)], badge: null, waits: false, ...o });
   const meet = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const partsOf = (a: Standing): Rect[] => a.taken.map(t => ('r' in t ? rect(t.x - t.r, t.y - t.r, t.x + t.r, t.y + t.r) : t));
+  type Bubble = { from: string; w: number; h: number; side?: Side | null };
+  const place = (bubbles: readonly Bubble[], agents: Record<string, Standing>, o: { camera?: { x: number; y: number; s: number }; stage?: { w: number; h: number }; fixed?: Rect[] } = {}) =>
+    placeBubbles({ bubbles: bubbles.map(b => ({ side: null, ...b })), agents: new Map(Object.entries(agents)), camera: { x: 0, y: 0, s: 1 }, stage, fixed: [], ...o })
+      .map((p, i) => p && { side: p.side, box: rect(p.at.x, p.at.y, p.at.x + bubbles[i]!.w, p.at.y + bubbles[i]!.h) });
+  const one = (agents: Record<string, Standing>, o: Parameters<typeof place>[2] & { side?: Side } = {}) => place([{ from: 'me', ...size, side: o.side ?? null }], agents, o)[0]!;
 
-  it('over its agent', () => { expect(placeBubbles([at(400, 300)], stage)).toEqual([{ x: 300, y: 192 }]); });
+  it('over its agent, in the middle', () => { expect(one({ me: at(400, 300) })).toEqual({ side: 'over', box: rect(300, 192, 500, 252) }); });
 
-  it('whole in the stage and never over its agent, wherever the agent is, out of sight too', () => {
+  it('shifted, it keeps the edge of its agent’s circle; beside, its height', () => {
+    // The agents in the way, one after the other.
+    const busy: Record<string, Standing> = { me: at(400, 300) };
+    const next = (name: string, x: number, y: number) => { busy[name] = at(x, y); return one(busy); };
+    expect(next('a', 300, 160)).toEqual({ side: 'over-right', box: rect(360, 192, 560, 252) });
+    expect(next('b', 540, 150)).toMatchObject({ side: 'right', box: { x0: 448, y1: 330 } });
+    expect(next('c', 600, 300)).toMatchObject({ side: 'left', box: { x1: 352, y1: 330 } });
+    expect(next('d', 200, 300)).toMatchObject({ side: 'under', box: { x0: 300, y0: 388 } });
+  });
+
+  it('covers a label rather than a circle or a badge, and any of them rather than an agent waiting for the user', () => {
+    // Everywhere but over it and at its right, two circles.
+    const walls = { up: at(300, 200), left: at(250, 300), down: at(400, 460), up2: at(520, 200) };
+    const label = at(560, 230), badge = at(560, 230, { badge: rect(510, 285, 610, 310) });
+    expect(one({ me: at(400, 300), ...walls, it: label }).side).toBe('right');
+    expect(one({ me: at(400, 300), ...walls, it: badge }).side).not.toBe('right');
+    expect(one({ me: at(400, 300), up: at(400, 210, { waits: true }), left: at(250, 300), right: at(560, 300), down: at(400, 460) }).side).not.toMatch(/^over/);
+  });
+
+  // « Jardin partagé » and « Atelier vélo » of the main board, as drawn in a window of 1184 by 884.
+  const drawn = (ring: Rect, label: Rect, o: Partial<Standing> = {}): Standing => {
+    const x = (ring.x0 + ring.x1) / 2, y = (ring.y0 + ring.y1) / 2;
+    return { x, y, taken: [{ x, y, r: (ring.x1 - ring.x0) / 2 }, label], badge: null, waits: false, ...o };
+  };
+  const THREE: Record<string, Standing> = {
+    iris: drawn(rect(274, 306, 337, 370), rect(232, 374, 378, 440)),
+    milo: drawn(rect(400, 199, 463, 262), rect(373, 267, 489, 322), { badge: rect(391, 303, 471, 320), waits: true }),
+    zoe: drawn(rect(400, 413, 463, 477), rect(358, 481, 504, 567), { badge: rect(391, 548, 471, 566), waits: true }),
+    noe: drawn(rect(156, 421, 203, 469), rect(117, 473, 242, 523)),
+    lea: drawn(rect(156, 207, 203, 254), rect(116, 259, 243, 309)),
+    basile: drawn(rect(702, 171, 765, 234), rect(661, 239, 807, 304)),
+    capucine: drawn(rect(854, 171, 917, 234), rect(812, 239, 958, 310), { badge: rect(845, 291, 925, 308), waits: true })
+  };
+
+  it('on the board of three talks, none stands over an agent waiting for the user, nor over a circle', () => {
+    const said: Bubble[] = [{ from: 'iris', w: 250, h: 70 }, { from: 'basile', w: 250, h: 88 }, { from: 'milo', w: 85, h: 52 }];
+    const placed = place(said, THREE, { stage: { w: 1184, h: 884 } });
+    expect(placed.map(p => p!.side)).toEqual(['left', 'over', 'over']);
+    placed.forEach((p, i) => {
+      for (const [name, a] of Object.entries(THREE)) {
+        const [ring, label] = partsOf(a);
+        expect(meet(p!.box, ring!), `${said[i]!.from} ${name}`).toBe(false);
+        if (a.waits || name === said[i]!.from) expect(meet(p!.box, label!), `${said[i]!.from} ${name}`).toBe(false);
+      }
+    });
+  });
+
+  it('keeps its side while the camera moves, whatever comes under it, until it would leave the stage', () => {
+    const agents = { me: at(400, 300), other: at(400, 210) };
+    expect(one(agents, { side: 'over' })).toMatchObject({ side: 'over', box: { y0: 192 } });
+    expect(one(agents, { side: 'over', camera: { x: 30, y: -100, s: 1 } }).side).toBe('over');
+    // Along the top, there is no more room over it.
+    expect(one(agents, { side: 'over', camera: { x: 0, y: -240, s: 1 } }).side).not.toMatch(/^over/);
+  });
+
+  it('whole in the stage and never on its agent, wherever that one is, out of sight too', () => {
     for (let x = -300; x <= 1100; x += 50) for (let y = -300; y <= 900; y += 50) {
-      const one = at(x, y), box = boxOf(placeBubbles([one], stage)[0]!);
-      expect(meet(box, one.agent), `${x} ${y}`).toBe(false);
+      const me = at(x, y), { box } = one({ me });
+      expect(partsOf(me).some(p => meet(box, p)), `${x} ${y}`).toBe(false);
       expect(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= 800 && box.y1 <= 600, `${x} ${y}`).toBe(true);
     }
   });
 
+  it('an agent larger than its small window leaves it a corner, or it is not shown at all', () => {
+    const me = at(0, 0), small = { w: 420, h: 300 };
+    let hidden = 0;
+    for (let x = 0; x <= 420; x += 20) for (let y = 0; y <= 300; y += 20) {
+      const camera = { x, y, s: 3 }, placed = one({ me }, { camera, stage: small });
+      if (!placed) { hidden++; continue; }
+      expect(partsOf(me).some(p => meet(placed.box, rect(p.x0 * 3 + x, p.y0 * 3 + y, p.x1 * 3 + x, p.y1 * 3 + y))), `${x} ${y}`).toBe(false);
+    }
+    expect(hidden).toBeGreaterThan(0);
+  });
+
   it('three close ones do not cover one another, and a new one moves none', () => {
-    const three = [at(300, 300), at(400, 300), at(500, 300)];
-    const boxes = placeBubbles(three, stage).map(boxOf);
-    expect([meet(boxes[0]!, boxes[1]!), meet(boxes[0]!, boxes[2]!), meet(boxes[1]!, boxes[2]!)]).toEqual([false, false, false]);
-    expect(placeBubbles(three.slice(0, 2), stage).map(boxOf)).toEqual(boxes.slice(0, 2));
+    const agents = { a: at(300, 300), b: at(400, 300), c: at(500, 300) };
+    const three = ['a', 'b', 'c'].map((from): Bubble => ({ from, ...size }));
+    const placed = place(three, agents).map(p => p!);
+    const [x, y, z] = placed.map(p => p.box) as [Rect, Rect, Rect];
+    expect([meet(x, y), meet(x, z), meet(y, z)]).toEqual([false, false, false]);
+    const two = place(three.slice(0, 2), agents).map(p => p!);
+    expect(two).toEqual(placed.slice(0, 2));
+    expect(place(three.map((b, i) => ({ ...b, side: two[i]?.side ?? null })), agents)).toEqual(placed);
   });
 
   it('off what stands still over the board, its agent in sight or not', () => {
-    const corner: Rect = { x0: 0, y0: 0, x1: 240, y1: 100 }, bar: Rect = { x0: 560, y0: 540, x1: 800, y1: 600 };
+    const corner = rect(0, 0, 240, 100), bar = rect(560, 540, 800, 600);
     for (const [x, y] of [[100, 120], [-200, -200], [100, -300], [780, 700], [700, 560]] as const) {
-      const one = at(x, y), box = boxOf(placeBubbles([one], stage, [corner, bar])[0]!);
-      expect([meet(box, corner), meet(box, bar), meet(box, one.agent)], `${x} ${y}`).toEqual([false, false, false]);
+      const me = at(x, y), { box } = one({ me }, { fixed: [corner, bar] });
+      expect([meet(box, corner), meet(box, bar), ...partsOf(me).map(p => meet(box, p))], `${x} ${y}`).toEqual([false, false, false, false]);
     }
-  });
-
-  it('beside its agent rather than far over it', () => {
-    const wall: Rect = { x0: 200, y0: 100, x1: 600, y1: 250 };
-    expect(placeBubbles([at(400, 300)], stage, [wall])[0]).toEqual({ x: 448, y: 290 });
   });
 
   it('never on its agent, even with no free place left', () => {
-    const everywhere: Rect = { x0: 0, y0: 0, x1: 800, y1: 600 };
     for (let x = 0; x <= 800; x += 50) for (let y = 0; y <= 600; y += 50) {
-      const one = at(x, y);
-      expect(meet(boxOf(placeBubbles([one], stage, [everywhere])[0]!), one.agent), `${x} ${y}`).toBe(false);
+      const me = at(x, y);
+      expect(partsOf(me).some(p => meet(one({ me }, { fixed: [rect(0, 0, 800, 600)] }).box, p)), `${x} ${y}`).toBe(false);
     }
   });
 
-  it('rather over something else than on its agent', () => {
-    // At the top edge, with every side but its own place taken.
-    const one = at(400, 30), sides: Rect[] = [{ x0: 0, y0: 0, x1: 355, y1: 600 }, { x0: 445, y0: 0, x1: 800, y1: 600 }, { x0: 0, y0: 112, x1: 800, y1: 600 }];
-    expect(meet(boxOf(placeBubbles([{ ...one, w: 80 }], stage, sides)[0]!), one.agent)).toBe(false);
+  it('points at its agent from the side it is on', () => {
+    const sizes = (['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1000));
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-say') ? 200 : 0; });
+    const before = team();
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
+    for (const spy of [...sizes, width]) spy.mockRestore();
+    const el = bubbles()[0]!, [x] = /-?\d+/.exec(el.style.transform)!, world = /translate\((-?[\d.]+)px, .*scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)!;
+    const node = agent('Ada').parentElement!, zone = node.parentElement!;
+    expect(el.dataset.side).toMatch(/^(over|under)/);
+    const middle = (parseFloat(zone.style.left) + parseFloat(node.style.left)) * Number(world[2]) + Number(world[1]);
+    expect(Math.abs(Number(x) + parseFloat(el.style.getPropertyValue('--tip')) - middle)).toBeLessThanOrEqual(1);
+  });
+
+  it('out of sight while its agent is carried, or a zone’s menu is open', () => {
+    const sizes = (['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1000));
+    const before = team();
+    const { rerender } = render(board(before));
+    rerender(board(wrote(before, 'ada', 'ben')));
+    const seen = () => bubbles()[0]!.style.opacity !== '0';
+    expect(seen()).toBe(true);
+    fireEvent.pointerDown(agent('Ada'), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 60, clientY: 60 });
+    expect(seen()).toBe(false);
+    expect(bubbles()).toHaveLength(1);
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 60 });
+    expect(seen()).toBe(true);
+    for (const spy of sizes) spy.mockRestore();
+    expect(declarations('constellation.css', '.board-world:has(.room-menu) ~ .board-says')).toContain('opacity:0');
   });
 
   it("measures Ledge's corner and the zoom bar, and stays off them", () => {

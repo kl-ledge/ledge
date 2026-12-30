@@ -9,12 +9,14 @@ import { useTheme } from '../../shell/theme';
 import { BUBBLE_MS, useRecentTransmissions, type MessageClock } from '../MessageLayer';
 import { lineCurve, pathOf, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
-import { boxOf, bubblesOf, placeBubbles, saidOf, type Rect } from './speech';
+import { bubblesOf, placeBubbles, saidOf, type Rect, type Said, type Side } from './speech';
 import type { PopupTarget } from './types';
 import type { CameraApi } from './useCamera';
 
 /** An envelope's way along its line, then what its arrival does to the one it reaches. */
 const TRAVEL_MS = 1300, RING_MS = 900, JUMP_MS = 600;
+/** From a bubble's corner to the middle of its tail, at least. */
+const TAIL_ROOM = 18;
 const AT_ONCE = () => Promise.resolve();
 
 /** An envelope on its way to one agent. `from`, `to`: session ids, which a relay may follow to another circle. */
@@ -37,6 +39,8 @@ export interface SpeechLayerProps {
   tasks: readonly Task[];
   /** Paused or motion reduced: the bubbles alone. */
   still: boolean;
+  /** The agent carried by the pointer: its bubble is out of sight meanwhile. */
+  carried: string | null;
   /** Settles once the line of that key (`BoardLink.key`) is drawn to its end; the envelope waits for it. */
   ready?(key: string): Promise<void>;
   /** An agent's element. */
@@ -53,13 +57,21 @@ export interface SpeechLayerProps {
 
 /**
  * The messages as they are sent: a bubble over the one who speaks, for 5 s and as big at any zoom, and an envelope to each one it
- * goes to. The camera's moves are followed without a draw.
+ * goes to. A bubble pointed at or focused stays until it is left. The camera's moves are followed without a draw.
  */
-export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, clock, tasks, still, ready = AT_ONCE, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
+export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, clock, tasks, still, carried, ready = AT_ONCE, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
   const { t } = useI18n();
   const recent = useRecentTransmissions(tasks);
   const said = saidOf({ sessions, clock, tasks: recent, drawn, recipientsOf });
-  const bubbles = bubblesOf(said).filter(b => agents.has(b.from));
+  /** What the pointer and the focus are on: it stays past its 5 s. */
+  const [held, setHeld] = useState<{ pointer: Said | null; focus: Said | null }>({ pointer: null, focus: null });
+  const release = (by: 'pointer' | 'focus') => setHeld(now => ({ ...now, [by]: null }));
+  const bubbles = bubblesOf(said, [held.pointer, held.focus].flatMap(h => (h ? [{ ...h, from: drawn.get(h.speaker) }] : []))).filter(b => agents.has(b.from));
+  // Gone with its speaker, it tells nobody that it is left.
+  useEffect(() => {
+    const here = (h: Said | null) => (h && drawn.has(h.speaker) ? h : null);
+    setHeld(now => (here(now.pointer) === now.pointer && here(now.focus) === now.focus ? now : { pointer: here(now.pointer), focus: here(now.focus) }));
+  }, [drawn]);
 
   const [flights, setFlights] = useState(NO_FLIGHTS);
   const says = useRef<HTMLDivElement>(null), sky = useRef<HTMLDivElement>(null);
@@ -86,7 +98,9 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
   useEffect(() => onFlying(lit === '' ? NO_LINES : new Set(lit.split('\t'))), [lit, onFlying]);
 
   /** Each bubble's size, measured once a draw: a move of the camera only places them. */
-  const sizes = useRef<{ el: HTMLElement; from: string; w: number; h: number }[]>([]);
+  const sizes = useRef<{ el: HTMLElement; key: string; from: string; w: number; h: number }[]>([]);
+  /** The side each one took when it appeared. */
+  const sides = useRef(new Map<string, Side | null>());
   /** What stands still over the board, measured with them. */
   const fixed = useRef<Rect[]>([]);
   const follow = useRef(() => {});
@@ -97,15 +111,31 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
       sky.current.style.setProperty('--z', String(s));
     }
     if (!stage || sizes.current.length === 0) return;
-    const spots = placeBubbles(sizes.current.map(({ from, w, h }) => {
-      const { x: at, taken } = agents.get(from)!, box = boxOf(taken);
-      return { agent: { x0: box.x0 * s + x, y0: box.y0 * s + y, x1: box.x1 * s + x, y1: box.y1 * s + y }, x: at * s + x, w, h };
-    }), { w: stage.clientWidth, h: stage.clientHeight }, fixed.current);
-    sizes.current.forEach(({ el }, i) => { el.style.transform = `translate(${Math.round(spots[i]!.x)}px, ${Math.round(spots[i]!.y)}px)`; });
+    const size = { w: stage.clientWidth, h: stage.clientHeight };
+    // A hidden tab has no size, and nowhere to put them.
+    if (size.w === 0 || size.h === 0) return;
+    const placed = placeBubbles({ bubbles: sizes.current.map(({ key, from, w, h }) => ({ from, w, h, side: sides.current.get(key) ?? null })), agents, camera: { x, y, s }, stage: size, fixed: fixed.current });
+    sizes.current.forEach(({ el, key, from, w, h }, i) => {
+      const to = placed[i];
+      if (to) {
+        sides.current.set(key, to.side);
+        el.style.transform = `translate(${Math.round(to.at.x)}px, ${Math.round(to.at.y)}px)`;
+        // Its tail, towards the circle's centre.
+        const agent = agents.get(from)!, beside = to.side === 'left' || to.side === 'right';
+        const tip = beside ? agent.y * s + y - to.at.y : agent.x * s + x - to.at.x;
+        el.dataset.side = to.side?.split('-')[0] ?? '';
+        el.style.setProperty('--tip', `${Math.round(Math.max(TAIL_ROOM, Math.min((beside ? h : w) - TAIL_ROOM, tip)))}px`);
+      }
+      // Still there for a screen reader, which must not be told twice.
+      const seen = to && from !== carried;
+      el.style.opacity = seen ? '' : '0';
+      el.style.pointerEvents = seen ? '' : 'none';
+    });
   };
   useLayoutEffect(() => {
     const drawnNow = [...(says.current?.children ?? [])] as HTMLElement[];
-    sizes.current = drawnNow.map((el, i) => ({ el, from: bubbles[i]!.from, w: el.offsetWidth, h: el.offsetHeight }));
+    sizes.current = drawnNow.map((el, i) => ({ el, key: bubbles[i]!.key, from: bubbles[i]!.from, w: el.offsetWidth, h: el.offsetHeight }));
+    for (const key of [...sides.current.keys()]) if (!bubbles.some(b => b.key === key)) sides.current.delete(key);
     const stage = camera.stageRef.current;
     fixed.current = bubbles.length === 0 || !stage ? [] : [...stage.querySelectorAll<HTMLElement>(':scope > :is(.ledge-corner, .board-zoom)')]
       .map(({ offsetLeft: x0, offsetTop: y0, offsetWidth: w, offsetHeight: h }) => ({ x0, y0, x1: x0 + w, y1: y0 + h }));
@@ -130,7 +160,8 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
         const head = [t.board.says(speaker?.label ?? speaker?.name ?? agents.get(b.from)!.name, b.names), b.op && t.board.saysTask[b.op]].filter(Boolean).join(' · ');
         return (
           <button key={b.key} type="button" className="board-say" aria-haspopup="dialog" aria-label={t.board.saysLabel(head, b.text, other === undefined ? t.board.openChat : t.board.readPair)}
-            onFocus={e => onFocus(e.currentTarget, other === undefined ? [b.from] : [b.from, other])} onBlur={onBlur}
+            onPointerEnter={e => { if (e.pointerType !== 'touch') setHeld(now => ({ ...now, pointer: b })); }} onPointerLeave={() => release('pointer')}
+            onFocus={e => { setHeld(now => ({ ...now, focus: b })); onFocus(e.currentTarget, other === undefined ? [b.from] : [b.from, other]); }} onBlur={() => { release('focus'); onBlur(); }}
             onClick={() => {
               if (other === undefined) { onOpen({ kind: 'agent', id: b.from }); return; }
               const [a, z] = [b.from, other].sort() as [string, string];
@@ -166,13 +197,17 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
     return curve ? pathOf(line.a === from ? curve : { from: curve.to, mid: curve.mid, to: curve.from }) : null;
   }, [line, from, agents]);
 
-  const there = path !== null, begun = useRef(false);
+  const there = path !== null, begun = useRef(false), left = useRef(false);
+  // Not gone in time, for want of a line (the daemon counts a message to several, and so gives it one, only as each one reads it) or
+  // because `ready` keeps it waiting: it never leaves.
+  useEffect(() => {
+    const timer = setTimeout(() => { if (!left.current) live.current.onEnd(); }, Math.max(0, until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [until]);
   useEffect(() => {
     if (!there) {
-      if (begun.current) { live.current.onEnd(); return; }
-      // The daemon counts a message to several, and so gives it a line, only as each one reads it.
-      const timer = setTimeout(() => live.current.onEnd(), Math.max(0, until - Date.now()));
-      return () => clearTimeout(timer);
+      if (begun.current) live.current.onEnd();
+      return;
     }
     begun.current = true;
     let gone = false, playing: Animation | null = null;
@@ -181,6 +216,7 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
       if (gone) return;
       const letter = el.current;
       if (!letter || letter.ownerDocument.hidden) { live.current.onEnd(); return; }
+      left.current = true;
       playing = letter.animate([{ offsetDistance: '0%', visibility: 'visible' }, { offsetDistance: '100%', visibility: 'visible' }], { duration: TRAVEL_MS });
       live.current.onUp();
       playing.onfinish = () => {
@@ -190,7 +226,7 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
       };
     }, () => { if (!gone) live.current.onEnd(); });
     return () => { gone = true; if (playing) { playing.onfinish = null; playing.cancel(); } };
-  }, [there, until]);
+  }, [there]);
 
   if (path === null) return null;
   return (

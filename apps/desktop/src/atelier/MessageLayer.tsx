@@ -25,17 +25,14 @@ type Sent = NonNullable<Session['lastMessage']>;
  *  it: a date ahead of the clock (another machine's skew) counts from its arrival, so it shows at once and for 5 s; a message
  *  first seen already old keeps its own date. */
 export interface MessageClock {
+  /** When it was last read: a new value is a new render, once a bubble ends. */
   now: number;
   /** The session's last message's time (ms), or null without one. */
   timeOf(s: Session): number | null;
 }
 const seenKey = (s: Session) => `${s.id}\n${s.lastMessage!.id}`;
-/** The age of the session's last message on `clock` (never negative), or null without one. */
-const ageOf = (s: Session, clock: MessageClock): number | null => {
-  const at = clock.timeOf(s);
-  return at === null ? null : Math.max(0, clock.now - at);
-};
-export const isRecent = (s: Session, clock: MessageClock, ms: number) => { const age = ageOf(s, clock); return age !== null && age < ms; };
+/** Judged at the time of the render: `clock.now` is still the previous change's when a machine out of reach comes back with old messages. */
+export const isRecent = (s: Session, clock: MessageClock, ms: number): boolean => { const at = clock.timeOf(s); return at !== null && Date.now() - at < ms; };
 
 /** Re-read when the sessions change, and at the next moment a bubble ends (a timeout to that moment, none while nothing is due). */
 export function useMessageClock(sessions: readonly Session[]): MessageClock {
@@ -67,7 +64,6 @@ export function useMessageClock(sessions: readonly Session[]): MessageClock {
       const end = at + BUBBLE_MS;
       if (end > n && end < next) next = end;
     }
-    // Always: the render must judge the ages with the clock the deadline was chosen with (an idle atelier's clock is stale).
     setNow(n);
     if (next === Infinity) return;
     const t = setTimeout(() => setTick(k => k + 1), next - n);

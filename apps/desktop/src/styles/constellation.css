@@ -110,6 +110,15 @@
 .board-say:focus-visible { outline: 2px solid var(--at-coral); outline-offset: 2px; }
 .board-say > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .board-say > b { -webkit-line-clamp: 2; font-size: 12px; font-weight: 600; color: color-mix(in oklab, var(--say-ink, var(--at-pane)) 68%, var(--say, var(--at-ink))); }
+/* The tail, towards the one who speaks: a bubble that had to step aside may stand over another agent. */
+.board-say::after { content: ''; position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 2px; background: inherit; transform: rotate(45deg); display: none; }
+.board-say[data-side="over"]::after { display: block; left: var(--tip); top: 100%; }
+.board-say[data-side="under"]::after { display: block; left: var(--tip); top: 0; }
+.board-say[data-side="right"]::after { display: block; left: 0; top: var(--tip); }
+.board-say[data-side="left"]::after { display: block; left: 100%; top: var(--tip); }
+/* An open menu of a zone is in the world, under them: they leave it the place. */
+.board-world:has(.room-menu) ~ .board-says, .board-world:has(.room-menu) ~ .board-flights { opacity: 0; }
+.board-world:has(.room-menu) ~ .board-says > .board-say { pointer-events: none; }
 @keyframes board-say { from { opacity: 0; translate: 0 8px; } }
 /* Seen only while its animation runs. */
 .board-fly { position: absolute; left: 0; top: 0; width: 24px; height: 18px; display: grid; place-items: center; offset-anchor: 50% 50%; offset-rotate: 0deg; transform: scale(calc(1 / var(--z))); border-radius: 4px; background: var(--at-coral); color: var(--at-coral-ink); visibility: hidden; }

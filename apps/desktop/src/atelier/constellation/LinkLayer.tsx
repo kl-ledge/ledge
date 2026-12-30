@@ -3,13 +3,14 @@ import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
 import { SHELL_ICONS } from '../../shell/icons';
-import { CHIP_HALF, chipSpot, curveOf, pointOn, type BoardLink, type Curve, type Taken } from './links';
+import { CHIP_HALF, chipSpot, curveOf, pointOn, type BoardLink, type Curve } from './links';
 import type { Spot } from './place';
+import type { Standing } from './speech';
 
 /** What a count does to the board while it is pointed at or focused; one object for the board's whole life. */
 export interface CountApi { hover(on: boolean): void; focus(line: BoardLink, spot: Spot, e: FocusEvent<HTMLElement>): void; blur(): void }
 /** An agent as the lines see it: its circle, its seat, its zone, and what a count must keep off. */
-export interface LinkEnd extends Spot { r: number; seat: string; zone: string; name: string; taken: readonly Taken[] }
+export interface LinkEnd extends Standing { r: number; seat: string; zone: string; name: string }
 /** A line's name for as long as both seats are there, whoever holds them; undefined when an end is not drawn. */
 export function lineSeats({ a, b }: Pick<BoardLink, 'a' | 'b'>, ends: ReadonlyMap<string, LinkEnd>): string | undefined {
   const x = ends.get(a)?.seat, y = ends.get(b)?.seat;
