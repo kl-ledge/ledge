@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -34,9 +34,12 @@ export type KeptState = z.infer<typeof KeptStateSchema>;
 
 export type Loaded = { ok: true; state: KeptState } | { ok: false; error: string };
 
+/** The file holds strangers' issue text and what the owner works on: it is theirs alone to read. */
+const PRIVATE = 0o600;
+
 /** Only a missing file is an empty state: one that cannot be read, or is half-written, is an error, since starting over would
  *  take a new baseline and drop the issues in between without a word. The owner reads the reason, so it is French and never
- *  quotes the file, which holds strangers' issue text. */
+ *  quotes the file, which holds strangers' issue text. A file others could read is tightened. */
 export function loadIssues(path: string): Loaded {
   let text: string;
   try {
@@ -46,6 +49,8 @@ export function loadIssues(path: string): Loaded {
     if (code === 'ENOENT') return { ok: true, state: { v: 1, watches: {} } };
     return { ok: false, error: `lecture impossible (${code})` };
   }
+  // Its rights are no reason to stop the watch.
+  try { chmodSync(path, PRIVATE); } catch { /* the next write sets them */ }
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { ok: false, error: 'JSON invalide' }; }
   const read = KeptStateSchema.safeParse(raw);
@@ -55,7 +60,7 @@ export function loadIssues(path: string): Loaded {
 
 /** The writer of that file. A caller reads through `loadIssues` first and saves nothing when it failed. */
 export function issuesJournal(path: string): Journal<KeptState> & { flush(): Promise<void> } {
-  return jsonJournal<KeptState>(path, 'issues', raw => KeptStateSchema.safeParse(raw).data);
+  return jsonJournal<KeptState>(path, 'issues', raw => KeptStateSchema.safeParse(raw).data, { mode: PRIVATE });
 }
 
 /** A watch with the defaults of the spec (§5) for what `input` leaves out. */

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { instructions, issuesJournal, loadIssues, newWatch, normalOrigin, type KeptState } from '../src/daemon/issues/state.js';
 import { paths } from '../src/paths.js';
+import { linuxOnly } from './platform.js';
 
 const ORIGIN = 'github.com/kl-ledge/ledge';
 const AT = '2026-12-30T07:00:00.000Z';
@@ -78,6 +79,24 @@ describe('issue watch state', () => {
     await journal.flush();
     expect(loadIssues(path)).toEqual({ ok: true, state: kept });
     expect(journal.load()).toEqual(kept);
+  });
+
+  linuxOnly('posix-modes')('is the user’s alone to read, a file already there included', async () => {
+    const path = join(await fresh(), 'issues.json'), mode = async (file: string): Promise<number> => (await stat(file)).mode & 0o777;
+    const journal = issuesJournal(path);
+    // A temporary file left by a daemon stopped while writing keeps its own mode when written again.
+    await writeFile(`${path}.tmp`, 'x');
+    await chmod(`${path}.tmp`, 0o644);
+    journal.save(kept);
+    await journal.flush();
+    expect(await mode(path)).toBe(0o600);
+    await chmod(path, 0o644);
+    expect(loadIssues(path)).toMatchObject({ ok: true });
+    expect(await mode(path)).toBe(0o600);
+    await writeFile(path, '{"v":1,');
+    await chmod(path, 0o644);
+    expect(loadIssues(path)).toMatchObject({ ok: false });
+    expect(await mode(path)).toBe(0o600);
   });
 
   it('gives the default instructions when the owner has written none', async () => {
