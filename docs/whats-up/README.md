@@ -89,7 +89,7 @@ later release than planned, the folder is renamed with it.
 
 The marketing site's capture pipeline is reused as is: `apps/site/capture/zz-rec.ts` provides `installCursor`, `Pointer` and
 `record(page, name)`, a CDP screencast that ffmpeg turns into `<name>.mp4` (H.264, 30 fps, no audio) and `<name>-poster.png`, written
-into `ZZ_OUT` (default `$SITE_CAPTURE_OUT/video/`). `apps/site/capture/run-rig.sh` and `zz-rig-video.spec.ts` are the closest
+into `ZZ_OUT` (default `$SITE_CAPTURE_OUT/video/`). `apps/site/capture/run-day.sh` and `zz-day-video.spec.ts` are the closest
 example of a Desktop story; `run-phone.sh` and `zz-phone-video.spec.ts` for the phone.
 
 The story is a temporary Playwright spec. Its master copy is committed in the release folder (`docs/whats-up/<version>/<id>.spec.ts`,

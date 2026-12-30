@@ -298,7 +298,7 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .do p { margin: 0; color: var(--ink-soft); max-width: 680px; }
 .do .pill { align-self: flex-start; min-height: 46px; padding: 0 20px; color: var(--ink-inverse); }
 .do details { border: 1px solid var(--line-strong); border-radius: var(--radius-field); padding: 0 16px; }
-.do summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.do summary { padding: 11px 0; cursor: pointer; font-weight: 600; } /* no `display`: the browser's triangle says it unfolds */
 .do details[open] { padding-bottom: 16px; }
 .do details > * + * { margin-top: 10px; }
 .cb { background: var(--black); border: 1px solid var(--line-strong); border-radius: var(--radius-field); min-width: 0; }

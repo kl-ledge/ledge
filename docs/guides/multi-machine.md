@@ -9,7 +9,7 @@ Design validé : une liste par projet, provenance discrète dans les sessions, s
 - Les lectures de documents et les commandes de session conservent leur machine d'origine. Un serveur indisponible ne déclenche jamais un repli silencieux vers le local.
 - Les dépôts sont regroupés par origine Git normalisée quand elle existe ; sans origine commune prouvée, les chemins restent propres à chaque machine.
 - Les projets appartiennent au daemon du PC (`~/.ledge/projects.json`) : les autres machines n'en envoient pas. Un projet range aussi les sessions des clones de ses dépôts sur les autres machines, reconnus par leur origine Git normalisée (`git@hôte:o/r` = `https://hôte/o/r`, casse ignorée) : Ledge les ajoute au projet comme « trouvés par leur origine » et les garde quand leur machine se déconnecte. Un fork (autre origine) ou un dossier sans origine n'est jamais rattaché tout seul. Chaque projet a un interrupteur pour couper ce rangement, et un clone peut en être exclu.
-- La mise à jour automatique existante vise uniquement le daemon local. Les daemons distants se mettent à jour séparément.
+- « Installer », dans Réglages › Général de Ledge Desktop, met à jour l'application et les daemons connectés plus anciens qu'elle, serveurs compris. Une machine hors ligne à ce moment-là se met à jour plus tard, ou à la main.
 
 ## Connexion distante
 
@@ -19,7 +19,7 @@ Installer Node 22.13+, tmux et une version de Ledge avec `ledge bridge` sous le 
 ssh dev-server 'bash -lc "command -v ledge"'
 ```
 
-Dans **Réglages → Affichage → Machines → Ajouter une machine**, renseigner un nom et l'alias SSH. Répéter pour chaque serveur. Aucun nom de serveur n'est imposé, aucun mot de passe ou clé privée n'est stocké par le front. L'alias est résolu par la configuration SSH du compte WSL qui exécute le daemon local (identité et ProxyCommand inclus). L'accès doit fonctionner sans interaction : `BatchMode=yes` et `StrictHostKeyChecking=yes` sont imposés. Une erreur de connexion est affichée dans les réglages.
+Dans **Réglages → Machines → Ajouter une machine**, renseigner un nom et l'alias SSH. Répéter pour chaque serveur. Aucun nom de serveur n'est imposé, aucun mot de passe ou clé privée n'est stocké par le front. L'alias est résolu par la configuration SSH du compte WSL qui exécute le daemon local (identité et ProxyCommand inclus). L'accès doit fonctionner sans interaction : `BatchMode=yes` et `StrictHostKeyChecking=yes` sont imposés. Une erreur de connexion est affichée dans les réglages.
 
 La liste des machines vit dans `~/.ledge/machines.json`, tenue par le daemon local et partagée par toutes les fenêtres Ledge ; la liste gardée par l'île dans le navigateur est remise au daemon au premier message `machines`, et seulement si la liste du daemon se réduit à `local` ; sinon, la liste du daemon l'emporte. Avec un daemon plus ancien que cette version, l'île garde sa propre liste dans le navigateur.
 

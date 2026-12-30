@@ -136,7 +136,6 @@ async function boot(page: Page) {
   await expect(page.locator('.agent-seat').first()).toBeVisible({ timeout: 30_000 });
   return daemon;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: L('Barre d’activité', 'Activity bar') });
 const tree = (page: Page) => page.locator('.ide-explorer');
 const openSession = async (page: Page, name: string) => {
   await tree(page).getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
@@ -178,11 +177,4 @@ test('launch', async ({ page }) => {
   await expect(form).toBeVisible();
   await form.getByRole('textbox').first().fill(L('Ajoute un test pour la reconnexion ssh du fleet quand la machine revient après une heure', 'Add a test for the fleet\'s ssh reconnect when the machine comes back after an hour'));
   await shot(page, 'launch');
-});
-test('rigs', async ({ page }) => {
-  await boot(page);
-  await nav(page).getByRole('button', { name: L('Rigs OpenRig', 'OpenRig rigs') }).click();
-  await page.getByRole('complementary', { name: 'Rigs' }).locator('.ide-rigs-row').filter({ hasText: RIG }).getByRole('button', { name: RIG, exact: true }).click();
-  await expect(page.locator('.ide-rig .ide-rig-node')).toHaveCount(5);
-  await shot(page, 'rigs');
 });
