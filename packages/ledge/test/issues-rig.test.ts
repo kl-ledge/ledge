@@ -140,6 +140,42 @@ describe('a row already there', () => {
   });
 });
 
+/** What `execRun` answers for a call it killed, or one that printed nothing: Node's message, which echoes the whole command. */
+const echo = (said: string): Out => ({ code: 1, stdout: '', stderr: `Command failed: /usr/bin/rig queue create --summary ${said} --body first\nECONNREFUSED ${said}` });
+const killed = (said: string): Out => ({ ...echo(said), timedOut: true }) as Out;
+const TRAPS = ['qitem_id_reuse', 'qitem_body_not_saved', 'already exists with a different body'];
+
+describe('a call that did not go through', () => {
+  const late = { ok: false, reason: "OpenRig n'a pas répondu à temps" };
+
+  it('killed, is no success for any method, whatever the echoed command says', async () => {
+    for (const said of TRAPS) {
+      const rig = rigOf(fakeRun(killed(said)));
+      expect(await rig.ask(ORIGIN, 283, ASK, URL)).toEqual(late);
+      expect(await rig.news(said, URL, 'k')).toBe(false);
+      expect(await rig.wake('id', WAKE)).toBe(false);
+      expect(await rig.give(ORIGIN, 283, SEAT, BRIEF)).toEqual(late);
+      expect(await rig.nodes('ledge-dev')).toBeUndefined();
+      expect(await rig.row(ID)).toBeNull();
+    }
+    expect(readdirSync(tmp)).toEqual([]);
+  });
+  it('never gives the echoed command as its reason', async () => {
+    const rig = rigOf(fakeRun(echo('qitem_id_reuse')));
+    const failed = { ok: false, reason: 'OpenRig a refusé : rig a fini en erreur (1)' };
+    expect(await rig.ask(ORIGIN, 283, ASK, URL)).toEqual(failed);
+    expect(await rig.give(ORIGIN, 283, SEAT, BRIEF)).toEqual(failed);
+  });
+  it('a refusal of another kind that quotes those words is no success', async () => {
+    for (const said of TRAPS) {
+      const rig = rigOf(fakeRun({ code: 1, stdout: JSON.stringify({ error: 'invalid_input', message: `summary says ${said}` }), stderr: said }));
+      expect((await rig.ask(ORIGIN, 283, ASK, URL)).ok).toBe(false);
+      expect(await rig.news('x', URL, 'k')).toBe(false);
+      expect(await rig.wake('id', WAKE)).toBe(false);
+    }
+  });
+});
+
 describe('row', () => {
   const show = (over: object) => rigOf(fakeRun(ok(JSON.stringify({ qitemId: ID, state: 'done', destinationSession: 'ledge@external', ...over })))).row(ID);
 

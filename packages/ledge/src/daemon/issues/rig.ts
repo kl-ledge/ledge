@@ -18,8 +18,9 @@ const SOURCE = `${SENDER}@external`;
 const OWNER_SEAT = 'ledge@external';
 /** What the row ids are derived from, with each row's rid. */
 const BY = `ext:${SENDER}`;
-/** OpenRig's words for a create whose id it already holds, with another body or for another party. */
-const ROW_EXISTS = /qitem_body_not_saved|qitem_id_reuse|already exists with a different/;
+/** OpenRig's refusals of a create whose id it already holds, with another body or for another party. Read from the `error` of
+ *  its JSON only: other output can quote the command, and so a stranger's title. */
+const ROW_EXISTS = new Set<unknown>(['qitem_body_not_saved', 'qitem_id_reuse']);
 
 /** The rid of an issue, from which its row id is made; `origin` is `github.com/owner/name`. */
 export const issueRid = (origin: string, n: number): string => `${BY}:issue:${origin.split('/').slice(-2).join(':')}:${n}`;
@@ -61,7 +62,7 @@ export function createIssueRig(run: RigRun, forward: SeatForwarder, tmp: string 
         given.push(flag, path);
       }
       const r = await run(['queue', 'create', '--source', SOURCE, '--destination', destination, '--id', id, '--summary', summary, ...given, ...more, '--json'], FORWARD_MS);
-      if (r.code === 0 || (r.code !== null && ROW_EXISTS.test(`${r.stdout}\n${r.stderr}`))) return { ok: true, qitem: id };
+      if (r.code === 0 || ROW_EXISTS.has(obj(json(r.stdout)).error)) return { ok: true, qitem: id };
       return { ok: false, reason: redact(failure(r)) };
     } catch (e) {
       return { ok: false, reason: redact(`fichier temporaire impossible (${(e as NodeJS.ErrnoException).code ?? (e as Error).message})`) };
