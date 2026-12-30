@@ -187,7 +187,7 @@ function greet(agent: HTMLElement | undefined): Animation | null {
   return agent?.querySelector('.board-ring')?.animate([{}, { boxShadow: '0 0 0 9px color-mix(in srgb, var(--at-ink) 25%, transparent)', offset: 0.3 }, {}], { duration: RING_MS, easing: 'ease' }) ?? null;
 }
 
-/** An envelope, or the pack's own image, from one circle to the other. Without its line it is over, whatever took the line away. */
+/** An envelope, or the pack's own image, from one circle to the other. Once on its way it is over without its line, whatever took the line away. */
 function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd }: {
   until: number; task: boolean; line: BoardLink | undefined; from: string | undefined; agents: ReadonlyMap<string, LinkEnd>;
   ready(key: string): Promise<void>; onUp(): void; onLand(): Animation | null; onEnd(): void;
@@ -202,7 +202,7 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
     return curve ? pathOf(line.a === from ? curve : { from: curve.to, mid: curve.mid, to: curve.from }) : null;
   }, [line, from, agents]);
 
-  const there = path !== null, begun = useRef(false), left = useRef(false);
+  const there = path !== null, left = useRef(false);
   // Not gone in time, for want of a line (the daemon counts a message to several, and so gives it one, only as each one reads it) or
   // because `ready` keeps it waiting: it never leaves.
   useEffect(() => {
@@ -211,10 +211,10 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
   }, [until]);
   useEffect(() => {
     if (!there) {
-      if (begun.current) live.current.onEnd();
+      // Before it left, its line may only have dropped until the daemon counts the message.
+      if (left.current) live.current.onEnd();
       return;
     }
-    begun.current = true;
     let gone = false, playing: Animation | null = null;
     // A moment later: whoever draws the line for the first time starts in this same draw.
     void Promise.resolve().then(() => (gone ? undefined : live.current.ready(live.current.line!.key))).then(() => {

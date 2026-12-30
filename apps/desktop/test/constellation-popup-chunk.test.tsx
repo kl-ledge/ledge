@@ -23,7 +23,7 @@ async function show(): Promise<ScreenKeys> {
   const place = { ...nav, place: { kind: 'session', id: ada.id, view: 'atelier', project: 'all' } } as typeof nav;
   render(<LangProvider lang="en"><ScreenKeysContext value={keys}>
     <Board nav={nav} dispatch={none} sessions={[ada, ben]} projects={PROJECTS} order={[ada, ben]} projectIdOf={() => 'shop'} filing={{ seated: null, canFile: () => true, file: none } as never} actions={{ request: none } as never}
-      menu={{ menu: null } as never} links={[{ a: ada.id, b: ben.id, n: 1, at }]} onOpenTab={none} canShowScreen={() => true} renderPair={o => <PairPlace client={client} {...o} />}
+      menu={{ menu: null } as never} links={[{ a: ada.id, b: ben.id, n: 1, at }]} onOpenTab={none} canShowScreen={() => true} machines={[{ id: 'local', ready: true }]} renderPair={o => <PairPlace client={client} {...o} />}
       renderChat={({ session }) => <SessionPlace client={client} session={session} nav={place} dispatch={none} decisions={decisions} waits={waits} memory={memory} notify={none} actions={{} as never} prefs={prefs} setPrefs={none} onRevealCurrent={none} compact />} />
   </ScreenKeysContext></LangProvider>);
   return keys;

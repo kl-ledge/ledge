@@ -50,6 +50,8 @@ export interface BoardProps extends AtelierProps {
   onOpenTab(o: { session: Session; helper?: string; view: SessionView; where?: 'right' }): void;
   /** Whether a session's own screen can be shown here: without one, its chat opens on its thread. */
   canShowScreen(s: Session): boolean;
+  /** The fleet's machines: the agents of one that comes, or goes, neither arrive nor leave. */
+  machines: readonly { id: string; ready: boolean }[];
   /** The archived sessions: a relay is followed through them. */
   archived?: readonly Session[];
 }
@@ -104,7 +106,7 @@ function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | 
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, renderChat, renderPair, onOpenTab, canShowScreen }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -322,7 +324,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   })), [walk, pack, now, t, scale, far]);
 
   const { ready, under, over } = useBoardMotion({
-    stage: cam.stageRef, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, linked: links !== null,
+    stage: cam.stageRef, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, links, machines,
     still: nav.paused || reduced, zoom: () => cam.live().s, relay: t.board.popup.relay
   });
 

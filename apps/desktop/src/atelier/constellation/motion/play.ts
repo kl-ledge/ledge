@@ -121,7 +121,7 @@ function tell(reel: Reel, seat: string, r: number, ctx: PlayContext, delay: numb
   follow();
   reel.followers.push(follow);
   ctx.over.append(tag);
-  reel.part([move(tag, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 2200, delay)], [tag]);
+  reel.part([move(tag, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 2200, delay, 'linear')], [tag]);
 }
 
 /** Copies of these lines, each to be drawn from `seat`'s end or taken back from it, for `followers` to keep on theirs. */

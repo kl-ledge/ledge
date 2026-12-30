@@ -75,7 +75,7 @@ const app = (sessions: readonly Session[] = TEAM, { tab, ...o }: Given = {}) => 
     {tab && <TabPlaceContext value={TAB}><div data-testid="tab"><Place session={tab.session} view={tab.view} onView={none} /></div></TabPlaceContext>}
     <TabPlaceContext value={ATELIER}>
       <Board nav={HOME} dispatch={dispatch} sessions={sessions} projects={PROJECTS} order={mainOrder(sessions.filter(s => !s.archivedAt), PROJECTS)} projectIdOf={projectIdOf} filing={filing as unknown as BoardProps['filing']}
-        actions={actions} menu={menu as unknown as BoardProps['menu']} links={LINKS} renderChat={renderChat} renderPair={renderPair} onOpenTab={onOpenTab} canShowScreen={() => true} {...o} />
+        actions={actions} menu={menu as unknown as BoardProps['menu']} links={LINKS} renderChat={renderChat} renderPair={renderPair} onOpenTab={onOpenTab} canShowScreen={() => true} machines={[{ id: 'local', ready: true }]} {...o} />
     </TabPlaceContext>
   </ScreenKeysContext></TermStoreContext.Provider></LangProvider>
 );

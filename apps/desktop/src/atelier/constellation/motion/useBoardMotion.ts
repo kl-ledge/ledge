@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import type { Session } from '@ledge/protocol';
+import type { Session, SessionLink } from '@ledge/protocol';
 import type { LinkEnd } from '../LinkLayer';
 import type { BoardLink } from '../links';
 import type { PlacedZone } from '../useBoardModel';
 import type { Spot } from '../place';
 import { zoneColor } from '../Zone';
-import { endsOf, newsOf, pairOf, seatsBySession, sightOf, type Change, type Sight } from './changes';
+import { endsOf, newMemory, newsOf, pairOf, refresh, remember, saidBy, seatsBySession, sightOf, type Change, type Sight } from './changes';
 import { arrivalMs, playChange, type Playing } from './play';
 
 /** What comes together follows closely: each arrival, or each exit, this long after the one before. */
@@ -26,19 +26,23 @@ export interface BoardMotion {
   under: RefObject<HTMLDivElement | null>; over: RefObject<HTMLDivElement | null>;
 }
 
-/** The last to write on each line: its latest message's sender, else who gave its task. */
-function talkersOf(lines: readonly BoardLink[], sessions: readonly Session[], drawn: ReadonlyMap<string, string>, recipientsOf: (s: Session) => readonly string[]): Map<string, string> {
-  const last = new Map<string, { from: string; at: number }>();
+/** Each line's latest message: who sent it, and which it is. */
+function messagesOf(sessions: readonly Session[], drawn: ReadonlyMap<string, string>, recipientsOf: (s: Session) => readonly string[]): Map<string, { from: string; at: number; said: string }> {
+  const last = new Map<string, { from: string; at: number; said: string }>();
   for (const s of sessions) {
     const from = drawn.get(s.id);
     if (from === undefined || !s.lastMessage) continue;
     const at = Date.parse(s.lastMessage.at);
     for (const id of recipientsOf(s)) {
       const to = drawn.get(id), key = to === undefined ? '' : pairOf(from, to);
-      if (key !== '' && at >= (last.get(key)?.at ?? 0)) last.set(key, { from, at });
+      if (key !== '' && at >= (last.get(key)?.at ?? 0)) last.set(key, { from, at, said: saidBy(s) });
     }
   }
-  return new Map(lines.flatMap(l => { const from = last.get(l.key)?.from ?? drawn.get(l.task?.giver ?? ''); return from === undefined ? [] : [[l.key, from] as const]; }));
+  return last;
+}
+/** The last to write on each line, else who gave its task. */
+function talkersOf(lines: readonly BoardLink[], messages: ReturnType<typeof messagesOf>, drawn: ReadonlyMap<string, string>): Map<string, string> {
+  return new Map(lines.flatMap(l => { const from = messages.get(l.key)?.from ?? drawn.get(l.task?.giver ?? ''); return from === undefined ? [] : [[l.key, from] as const]; }));
 }
 
 /** Whether a session of the same seat ended today: an agent that comes after it takes over from it. */
@@ -51,7 +55,7 @@ const takesOver = (chain: readonly string[], id: string, all: readonly Session[]
  * Plays what changes on the board, after each draw: an agent that arrives, leaves or takes over, two that talk for the first time.
  * The board is always drawn at its final state; the animations go over it, and end there whatever interrupts them.
  */
-export function useBoardMotion({ stage, zones, lines, ends, order, sessions, archived, drawn, recipientsOf, view, linked, still, zoom, relay }: {
+export function useBoardMotion({ stage, zones, lines, ends, order, sessions, archived, drawn, recipientsOf, view, links, machines, still, zoom, relay }: {
   stage: RefObject<HTMLElement | null>;
   zones: readonly PlacedZone[]; lines: readonly BoardLink[]; ends: ReadonlyMap<string, LinkEnd>;
   /** Every session the board could draw, whatever the filter. */
@@ -62,8 +66,9 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
   recipientsOf(s: Session): readonly string[];
   /** The filter and the grouping, as one word. */
   view: string;
-  /** The day's links came. */
-  linked: boolean;
+  /** The day's links, null while none came. */
+  links: readonly SessionLink[] | null;
+  machines: readonly { id: string; ready: boolean }[];
   /** Paused, or motion reduced. */
   still: boolean;
   zoom(): number;
@@ -72,6 +77,8 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
 }): BoardMotion {
   const under = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null);
   const last = useRef<Drawn | null>(null);
+  const memory = useRef(newMemory()).current;
+  const online = machines.flatMap(m => (m.ready ? [m.id] : [])).join('\n');
   const runs = useRef(new Set<Run>()).current;
   /** When the next arrival or exit may start. */
   const next = useRef(0);
@@ -81,22 +88,29 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
     const el = stage.current, before = last.current;
     if (!el || !under.current || !over.current) return;
     const placed = new Map(zones.flatMap(({ zone, box, agents }) => agents.map(({ agent, slot }) => [agent.seat, { agent, at: { x: box.x + slot.x, y: box.y + slot.y }, color: zoneColor(zone) }] as const)));
+    const messages = messagesOf(sessions, drawn, recipientsOf);
     const now: Drawn = {
       sight: sightOf({
-        shot: { seats: new Map([...placed].map(([seat, { agent }]) => [seat, agent.session.id])), links: new Set(lines.map(l => l.key)), talkers: talkersOf(lines, sessions, drawn, recipientsOf) },
-        view, order, linked
+        shot: { seats: new Map([...placed].map(([seat, { agent }]) => [seat, agent.session.id])), links: new Set(lines.map(l => l.key)), talkers: talkersOf(lines, messages, drawn) },
+        view, order, shown: [...placed.values()].map(p => p.agent.session), sessions, machines
       }),
       agents: new Map([...el.querySelectorAll<HTMLElement>('.board-agent[data-seat]')].flatMap(node => { const it = placed.get(node.dataset.seat!); return it ? [[node.dataset.seat!, { el: node, at: it.at, color: it.color }] as const] : []; })),
       lines: new Map([...el.querySelectorAll<SVGPathElement>('.board-lines path[data-line]')].map(path => [path.dataset.line!, path]))
     };
     last.current = now;
     const { seats } = now.sight.shot;
+    // Whether it plays or not, what is drawn has been seen.
+    const clock = Date.now();
+    refresh(memory, now.sight, clock);
+    const news = newsOf(before?.sight ?? null, now.sight, { memory, spoken: new Map([...messages].map(([key, m]) => [key, m.said])), lines, now: clock });
+    remember(memory, now.sight, lines, links);
 
     // What a run is about may be gone, or back.
     const interrupted = new Set<string>(), undrawn = new Set([...runs].flatMap(run => [...run.pairs]));
     cut(({ change, pairs, until }) => {
       if (before?.sight.view !== view) return true;
-      if (change.kind === 'connect') return [...pairs].some(pair => !now.lines.has(pair));
+      // Its line may drop for a moment, between a message and the count that tells it: only its agents matter.
+      if (change.kind === 'connect') return [...pairs].some(pair => !endsOf(pair).every(seat => seats.has(seat)));
       if (change.kind === 'leave') return seats.has(change.seat);
       if (seats.has(change.seat)) return false;
       if (change.kind === 'arrive' && performance.now() < until) interrupted.add(change.seat);
@@ -106,7 +120,6 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
     if (still || typeof Element.prototype.animate !== 'function' || el.ownerDocument.hidden || el.checkVisibility?.() === false) { cut(); return; }
     for (const run of runs) run.playing.follow();
 
-    const news = newsOf(before?.sight ?? null, now.sight, { sessions, lines, now: Date.now() });
     if (news.length === 0) return;
     const seatOf = seatsBySession(now.sight.shot);
     const arriving = new Map([...runs].flatMap(run => (run.change.kind === 'arrive' ? [[run.change.seat, run.until] as const] : [])));
@@ -156,7 +169,7 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
         arriving.set(seat, start(change, now, own, turn(ARRIVAL_STEP), tag).until);
       } else if (![...runs].some(run => run.change.kind !== 'connect' && run.change.seat === seat)) start(change, now, [], 0, relay);
     }
-  }, [zones, lines, ends, order, view, linked, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [zones, lines, ends, order, view, links, online, still]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const page = stage.current?.ownerDocument;

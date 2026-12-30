@@ -43,7 +43,7 @@ const NAV = navOf(false), PAUSED = navOf(true);
 const board = (sessions: readonly Session[], o: Partial<BoardProps> = {}) => (
   <ScreenKeysContext value={screenKeys}>
     <Board nav={NAV} dispatch={vi.fn()} sessions={sessions} projects={PROJECTS} order={mainOrder([...sessions], PROJECTS)} projectIdOf={projectIdOf}
-      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={ALL} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} {...o} />
+      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={ALL} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} machines={[{ id: 'local', ready: true }]} {...o} />
   </ScreenKeysContext>
 );
 const bubbles = () => [...document.querySelectorAll<HTMLElement>('.board-say')];

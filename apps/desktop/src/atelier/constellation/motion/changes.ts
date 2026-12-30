@@ -1,4 +1,4 @@
-import type { Session } from '@ledge/protocol';
+import type { Session, SessionLink } from '@ledge/protocol';
 import type { BoardLink } from '../links';
 
 /** What changed on the board from one draw to the next, and which of it is news worth an animation. Pure. */
@@ -39,7 +39,7 @@ export function changesOf(before: BoardShot | null, after: BoardShot): Change[] 
   ];
 }
 
-/** A session started, or a message sent, this long ago is still news; older, it was only learnt late. */
+/** A task given this long ago is still news; older, it was only learnt late. One dated ahead of the clock counts from its arrival. */
 const FRESH_MS = 60_000;
 
 /** A shot, and what tells news from a filter, a file moved or a machine that comes back. */
@@ -49,41 +49,80 @@ export interface Sight {
   view: string;
   /** The sessions no filter hides: those the board could draw. */
   known: ReadonlySet<string>;
-  /** The machines with a session that is online. */
+  /** Every session drawn or that could be → its machine: one read in the popup stays after it closed. */
+  homes: ReadonlyMap<string, string>;
+  /** The machines whose sessions are there. */
   online: ReadonlySet<string>;
   /** The sessions whose machine is out of reach. */
   offline: ReadonlySet<string>;
-  /** The day's links came. */
-  linked: boolean;
+  /** Every session's last message (`saidBy`). */
+  said: ReadonlySet<string>;
 }
 
-const machineOf = (s: Session): string => s.machineId ?? '';
-export const sightOf = (o: { shot: BoardShot; view: string; order: readonly Session[]; linked: boolean }): Sight => ({
-  shot: o.shot, view: o.view, linked: o.linked,
+const machineOf = (s: Session): string => s.machineId ?? 'local';
+/** A session's last message, as one word. */
+export const saidBy = (s: Session): string => `${s.id}\n${s.lastMessage?.id ?? ''}`;
+export const sightOf = (o: { shot: BoardShot; view: string; order: readonly Session[]; shown: readonly Session[]; sessions: readonly Session[]; machines: readonly { id: string; ready: boolean }[] }): Sight => ({
+  shot: o.shot, view: o.view,
   known: new Set(o.order.map(s => s.id)),
-  online: new Set(o.order.flatMap(s => (s.offline ? [] : [machineOf(s)]))),
-  offline: new Set(o.order.flatMap(s => (s.offline ? [s.id] : [])))
+  homes: new Map([...o.order, ...o.shown].map(s => [s.id, machineOf(s)])),
+  online: new Set(o.machines.flatMap(m => (m.ready ? [m.id] : []))),
+  offline: new Set(o.order.flatMap(s => (s.offline ? [s.id] : []))),
+  said: new Set(o.sessions.map(saidBy))
 });
 
-/** The changes that happened just now. The board opening, a filter, a session filed elsewhere and a machine's return change what is drawn too: nothing plays then. */
-export function newsOf(before: Sight | null, after: Sight, { sessions, lines, now }: { sessions: readonly Session[]; lines: readonly BoardLink[]; now: number }): Change[] {
+/** What the board has already seen today, drawn at rest or not. */
+export interface Memory {
+  /** The local date it is about. */
+  day: string;
+  /** The pairs of seats that have talked, or share a task. */
+  met: Set<string>;
+  /** The machines whose links of the day are known: what they add is new. */
+  heard: Set<string>;
+}
+export const newMemory = (): Memory => ({ day: '', met: new Set(), heard: new Set() });
+
+/** A new day forgets the pairs; a machine out of reach will tell its whole day again. Before `newsOf`. */
+export function refresh(memory: Memory, { online }: Sight, now: number): void {
+  const day = new Date(now).toDateString();
+  if (memory.day !== day) { memory.day = day; memory.met.clear(); }
+  for (const id of memory.heard) if (!online.has(id)) memory.heard.delete(id);
+}
+
+/** Keeps what this draw shows. After `newsOf`. */
+export function remember(memory: Memory, { shot, homes, online }: Sight, lines: readonly BoardLink[], links: readonly SessionLink[] | null): void {
+  const seatOf = seatsBySession(shot);
+  for (const line of lines) {
+    const seats = seatsOfLine(line.key, seatOf);
+    // Yesterday's lines stay until their daemon counts anew: they say nothing of today.
+    if (seats && (line.count === 0 || new Date(line.at).toDateString() === memory.day)) memory.met.add(pairOf(...seats));
+  }
+  if (!links) return;
+  // The links come merged: a machine that told none is only recognised when it is alone.
+  if (online.size === 1) for (const id of online) memory.heard.add(id);
+  for (const id of links.flatMap(l => [l.a, l.b])) { const machine = homes.get(id); if (machine !== undefined && online.has(machine)) memory.heard.add(machine); }
+}
+
+/** The changes that happened just now. The board opening, a filter, a session filed elsewhere, a machine's return or loss change what is drawn too: nothing plays then.
+ *  `spoken`: a line's key → its latest message (`saidBy`). */
+export function newsOf(before: Sight | null, after: Sight, { memory, spoken, lines, now }: { memory: Memory; spoken: ReadonlyMap<string, string>; lines: readonly BoardLink[]; now: number }): Change[] {
   if (!before || before.view !== after.view) return [];
-  const fresh = (at: number) => Math.abs(now - at) < FRESH_MS;
-  const byId = new Map(sessions.map(s => [s.id, s]));
-  const byKey = new Map(lines.map(l => [l.key, l]));
-  const changes = changesOf(before.shot, after.shot);
-  const arriving = changes.flatMap(c => (c.kind === 'arrive' ? byId.get(after.shot.seats.get(c.seat)!) ?? [] : []));
-  // A machine nobody saw online brings its whole list; the first agent launched there comes alone, and has just started.
-  const returned = new Set(arriving.filter(s => !before.online.has(machineOf(s)) && !fresh(Date.parse(s.startedAt))).map(machineOf));
-  const news = new Set(arriving.filter(s => !before.known.has(s.id) && !returned.has(machineOf(s))).map(s => s.id));
-  return changes.filter(c => {
-    if (c.kind === 'arrive') return news.has(after.shot.seats.get(c.seat)!);
+  const byKey = new Map(lines.map(l => [l.key, l])), seatOf = seatsBySession(after.shot);
+  const machine = (id: string) => after.homes.get(id) ?? before.homes.get(id) ?? '';
+  return changesOf(before.shot, after.shot).filter(c => {
+    if (c.kind === 'arrive') {
+      const id = after.shot.seats.get(c.seat)!;
+      return !before.known.has(id) && before.online.has(machine(id));
+    }
     if (c.kind === 'connect') {
-      const line = byKey.get(c.key);
-      // Several messages at once are a day learnt late, not a first one.
-      return before.linked === after.linked && line !== undefined && line.count <= 1 && fresh(line.count > 0 ? line.at : Date.parse(line.task?.updatedAt ?? ''));
+      const line = byKey.get(c.key), seats = seatsOfLine(c.key, seatOf), machines = endsOf(c.key).map(machine);
+      if (!line || !seats || memory.met.has(pairOf(...seats)) || !machines.every(m => before.online.has(m))) return false;
+      if (line.count === 0) return Date.parse(line.task?.updatedAt ?? '') > now - FRESH_MS;
+      // Its message was just sent, or a machine whose day was known adds a pair to it.
+      const message = spoken.get(c.key);
+      return (message !== undefined && !before.said.has(message)) || machines.every(m => memory.heard.has(m));
     }
     const was = before.shot.seats.get(c.seat)!;
-    return !before.offline.has(was) && (c.kind === 'relay' || !after.known.has(was));
+    return !before.offline.has(was) && (c.kind === 'relay' || (!after.known.has(was) && after.online.has(machine(was))));
   });
 }

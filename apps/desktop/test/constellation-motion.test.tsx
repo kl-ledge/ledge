@@ -20,7 +20,7 @@ const EVE = [link('ada', 'eve'), link('ben', 'eve'), link('cleo', 'eve')];
 const wrote = (sessions: readonly Session[], from: string, to: string): Session[] =>
   sessions.map(s => (s.id === `local:${from}` ? { ...s, lastMessage: { id: `m-${from}-${to}`, to, peer: to, summary: 'Hello', at: ago() } } : s));
 
-interface Played { el: Element; frames: Keyframe[]; ms: number; delay: number; cancelled: boolean; onfinish: (() => void) | null; cancel(): void }
+interface Played { el: Element; frames: Keyframe[]; ms: number; delay: number; easing: string | undefined; cancelled: boolean; onfinish: (() => void) | null; cancel(): void }
 let played: Played[] = [];
 /** Ends what plays, in the order of its times, and what follows. */
 const finish = () => act(async () => {
@@ -41,11 +41,12 @@ const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: 
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
 const filing = { seated: null, canFile: vi.fn(() => true), file: vi.fn() };
 const navOf = (paused: boolean, project = 'all') => { const nav = initialNav({ helpers: false, paused } as Parameters<typeof initialNav>[0]); return { ...nav, place: { ...nav.place, project } } as typeof nav; };
+const machines = (...ids: string[]) => ids.map(id => ({ id, ready: true }));
 const NAV = navOf(false), PAUSED = navOf(true), ONLY_SHOP = navOf(false, 'shop');
 const board = (sessions: readonly Session[], links: readonly SessionLink[] | null = LINKS, o: Partial<BoardProps> = {}) => (
   <ScreenKeysContext value={screenKeys}>
     <Board nav={NAV} dispatch={vi.fn()} sessions={sessions} projects={PROJECTS} order={mainOrder([...sessions], PROJECTS)} projectIdOf={projectIdOf}
-      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={links} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} {...o} />
+      filing={filing as unknown as BoardProps['filing']} actions={actions} menu={menu as unknown as BoardProps['menu']} links={links} renderChat={() => null} renderPair={() => null} onOpenTab={() => {}} canShowScreen={() => true} machines={machines('local')} {...o} />
   </ScreenKeysContext>
 );
 const agent = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
@@ -62,7 +63,7 @@ const atRest = () => { expect(extras()).toHaveLength(0); expect(running()).toHav
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false;
   Element.prototype.animate = function (this: Element, frames: Keyframe[], o: KeyframeAnimationOptions) {
-    const one: Played = { el: this, frames, ms: Number(o.duration), delay: Number(o.delay ?? 0), cancelled: false, onfinish: null, cancel() { this.cancelled = true; } };
+    const one: Played = { el: this, frames, ms: Number(o.duration), delay: Number(o.delay ?? 0), easing: o.easing, cancelled: false, onfinish: null, cancel() { this.cancelled = true; } };
     played.push(one);
     return one as unknown as Animation;
   } as unknown as typeof Element.prototype.animate;
@@ -228,10 +229,70 @@ describe('a first contact', () => {
     expect(stars()[0]).toHaveClass('task');
   });
 
-  it("the day's links that come after the agents are no contact, nor is a day's talk learnt late", () => {
+  /** Every star that has left so far. */
+  const left = () => played.filter(p => p.el.matches('.board-traveller')).length;
+  const say = (sessions: readonly Session[], to: string, id: string) => wrote(sessions, 'ada', to).map(s => (s.id === 'local:ada' ? { ...s, lastMessage: { ...s.lastMessage!, id } } : s));
+
+  it.each([['a daemon that sends no links', null], ['links that say nothing yet', []]])('is the first of the day only, whoever else is written to between: %s', async (_, links) => {
+    const { rerender } = render(board(team(), links));
+    const stars: number[] = [];
+    for (const [i, to] of ['ben', 'cleo', 'ben', 'cleo', 'ben'].entries()) {
+      rerender(board(say(team(), to, `m${i}`), links));
+      await settle(); await finish();
+      stars.push(left());
+    }
+    expect(stars).toEqual([1, 2, 2, 2, 2]);
+    expect(letters()).toHaveLength(5);
+  });
+
+  it('two written to at once, before their links come: one star each, and both messages travel', async () => {
+    const { rerender } = render(board(team(), []));
+    rerender(board(say(team(), 'ben', 'm1'), []));
+    await settle();
+    rerender(board(say(team(), 'cleo', 'm2'), []));
+    await settle();
+    rerender(board(say(team(), 'cleo', 'm2'), [link('ada', 'ben', 1), link('ada', 'cleo', 1)]));
+    await settle();
+    await finish();
+    expect(left()).toBe(2);
+    expect(letters()).toHaveLength(2);
+    expect(extras()).toHaveLength(0);
+  });
+
+  it('one drawn while paused has been seen; the next day, it is a first one again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 12) });
+    const { rerender } = render(board(team(), [], { nav: PAUSED }));
+    rerender(board(say(team(), 'ben', 'm1'), [], { nav: PAUSED }));
+    rerender(board(say(team(), 'cleo', 'm2'), []));
+    rerender(board(say(team(), 'ben', 'm3'), []));
+    expect(left()).toBe(1);
+    vi.setSystemTime(new Date(2026, 11, 31, 9));
+    rerender(board(team(), []));
+    rerender(board(say(team(), 'ben', 'm4'), []));
+    expect(left()).toBe(2);
+  });
+
+  it.each([['late', 30], ['ahead', -30]])("plays whatever another machine's clock says: %s", (_, min) => {
+    const { rerender } = render(board(team(), []));
+    rerender(board(team(), [link('ada', 'ben', 2, min)]));
+    expect(stars()).toHaveLength(1);
+  });
+
+  it("a machine's first links come in silence, what follows is new", () => {
+    const far = ['Eve', 'Fay', 'Gus'].map(n => ({ ...session(n, { machineId: 'far' }), id: `far:${n.toLowerCase()}` })), all = [...team(), ...far];
+    const there = (a: string, b: string): SessionLink => ({ a: `far:${a}`, b: `far:${b}`, n: 1, at: ago() });
+    const both = { machines: machines('local', 'far') };
+    const { rerender } = render(board(all, LINKS, both));
+    rerender(board(all, [...LINKS, there('eve', 'fay')], both));
+    expect(played).toHaveLength(0);
+    rerender(board(all, [...LINKS, there('eve', 'fay'), there('fay', 'gus')], both));
+    expect(stars()).toHaveLength(1);
+  });
+
+  it("the day's links that come after the agents are no contact, nor are the open tasks", () => {
     const { rerender } = render(board(team(), null));
     rerender(board(team(), [link('ada', 'ben', 1)]));
-    rerender(board(team(), [link('ada', 'ben', 1), link('ben', 'cleo', 12), link('cleo', 'dan', 1, 30)]));
+    rerender(board(team(), [link('ada', 'ben', 1)], { tasks: [{ id: 't', title: 'Read', giver: 'local:dan', giverName: 'Dan', owner: 'local:ben', ownerName: 'Ben', state: 'open', at: ago(30), updatedAt: ago(30), log: [] }] }));
     expect(played).toHaveLength(0);
   });
 
@@ -280,9 +341,65 @@ describe('a relay', () => {
     expect(ghosts()).toHaveLength(0);
     expect(stars()).toHaveLength(0);
     expect(tags()).toEqual(['Handover']);
+    // Its times are its own: eased, it would be half gone after 0.9 s.
+    expect(played.find(p => p.el.matches('.board-relay'))).toMatchObject({ ms: 2200, easing: 'linear' });
     expect(played.find(p => p.ms === 800)!.el.closest('.board-agent')).toBe(agent('Zed').parentElement);
     await finish();
     atRest();
+  });
+
+  const relieved = (all: readonly Session[], name: string, heir: string): Session[] => {
+    const old = all.find(s => s.name === name)!;
+    return [...all.map(s => (s === old ? { ...s, state: 'exited' as const } : s)), session(heir, { relieves: { id: old.id, name, at: ago() } })];
+  };
+
+  it('during its arrival, the arrival alone goes on', async () => {
+    const { rerender } = render(board(team()));
+    rerender(board([...team(), session('Eve')]));
+    rerender(board(relieved([...team(), session('Eve')], 'Eve', 'Zed')));
+    expect(played.filter(p => p.ms === 800)).toHaveLength(0);
+    expect(agent('Zed').parentElement!.querySelectorAll('.board-halo')).toHaveLength(1);
+    expect(ghosts()).toHaveLength(0);
+    await finish();
+    atRest();
+  });
+
+  it("in the same update as another agent's exit, each plays its own", async () => {
+    const { rerender } = render(board(team()));
+    rerender(board(relieved(team(), 'Ada', 'Zed').filter(s => s.name !== 'Ben')));
+    expect(ghosts()).toHaveLength(1);
+    expect(ghosts()[0]).toHaveTextContent('Ben');
+    expect(played.filter(p => p.ms === 800).map(p => p.el.closest('.board-agent'))).toEqual([agent('Zed').parentElement]);
+    await finish();
+    atRest();
+  });
+
+  it('the one relieved, resumed, arrives on a seat of its own and leaves its heir alone', async () => {
+    const all = relieved(team(), 'Ada', 'Zed');
+    const { rerender } = render(board(all.filter(s => s.name !== 'Ada'), LINKS, { archived: [{ ...all[0]!, archivedAt: ago() }] }));
+    rerender(board(all.map(s => (s.name === 'Ada' ? { ...s, state: 'idle' as const, handover: { state: 'done' as const, at: ago(), to: 'local:zed' } } : s)) as Session[]));
+    expect(agent('Ada').parentElement).toHaveAttribute('data-seat', 'local:ada#2');
+    expect(document.querySelectorAll('.board-halo')).toHaveLength(1);
+    expect(agent('Ada').parentElement).toContainElement(document.querySelector('.board-halo'));
+    expect(ghosts()).toHaveLength(0);
+    await finish();
+    atRest();
+  });
+});
+
+describe('the board goes away', () => {
+  it('in the middle of everything: nothing is left running, and what waits is told', async () => {
+    vi.useFakeTimers();
+    const { rerender, unmount } = render(board(team()));
+    rerender(board([...wrote(team(), 'dan', 'ben').slice(1), session('Eve')], [...LINKS, ...EVE]));
+    await settle();
+    expect(running().length).toBeGreaterThan(0);
+    unmount();
+    expect(running()).toHaveLength(0);
+    expect(extras()).toHaveLength(0);
+    await act(async () => { vi.advanceTimersByTime(6000); });
+    expect(letters()).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -290,7 +407,7 @@ describe('what plays nothing', () => {
   const inDocs = () => [...team(), session('Eve', { cwd: '/w/docs' })];
 
   it('opening animates nothing, the first snapshot included', () => {
-    const { rerender } = render(board([], null));
+    const { rerender } = render(board([], null, { machines: [{ id: 'local', ready: false }] }));
     rerender(board(team(), null));
     rerender(board(team()));
     expect(played).toHaveLength(0);
@@ -317,15 +434,21 @@ describe('what plays nothing', () => {
     expect(played).toHaveLength(0);
   });
 
-  it('a machine that goes and comes back, with others than it left, nor one just joined', () => {
-    const far = (name: string, extra: Partial<Session> = {}) => session(name, { machineId: 'far', ...extra });
-    const { rerender } = render(board([...team(), far('Eve'), far('Fay')]));
-    rerender(board([...team(), far('Eve', { offline: true }), far('Fay', { offline: true })]));
-    rerender(board([...team(), far('Eve'), far('Gus'), far('Hal')]));
-    rerender(board([...team(), far('Eve'), far('Gus'), far('Hal'), session('Ivy', { machineId: 'new' }), session('Jon', { machineId: 'new' })]));
+  it('a machine that goes and comes back with others than it left, one that joins, one that is lost', () => {
+    const far = (name: string, extra: Partial<Session> = {}): Session => ({ ...session(name, { machineId: 'far', ...extra }), id: `far:${name.toLowerCase()}` });
+    const both = { machines: machines('local', 'far') }, down = { machines: [{ id: 'local', ready: true }, { id: 'far', ready: false }] };
+    const { rerender } = render(board([...team(), far('Eve'), far('Fay')], LINKS, both));
+    rerender(board([...team(), far('Eve', { offline: true }), far('Fay', { offline: true })], LINKS, down));
+    rerender(board([...team(), far('Eve'), far('Gus'), far('Hal')], LINKS, both));
+    // Taken off the list of machines: it is there, then it is not.
+    rerender(board(team()));
+    rerender(board([...team(), far('Eve'), far('Gus')], LINKS, both));
     expect(played).toHaveLength(0);
-    // The first one launched on a machine that had none does arrive.
-    rerender(board([...team(), far('Eve'), far('Gus'), far('Hal'), session('Ivy', { machineId: 'new' }), session('Jon', { machineId: 'new' }), session('Kim', { machineId: 'other', startedAt: ago() })]));
+  });
+
+  it('but the only agent of a machine that was there does arrive, however long ago it first started', () => {
+    const { rerender } = render(board([], []));
+    rerender(board([session('Ada')], []));
     expect(document.querySelectorAll('.board-halo')).toHaveLength(1);
   });
 
