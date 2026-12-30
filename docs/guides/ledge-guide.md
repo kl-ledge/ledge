@@ -148,9 +148,9 @@ Le daemon surveille les issues d'un dépôt GitHub et donne chaque nouvelle, une
 
 **Ce qu'elle fait.**
 
-- Au premier passage d'une surveillance nouvelle, Ledge note le numéro de l'issue la plus récente et ne donne rien : les issues déjà là ne partent pas toutes seules. Ce n'est pas vrai d'un dépôt retiré puis ajouté à nouveau (voir `rm` plus bas).
+- `add` note le numéro de l'issue la plus récente, et ne donne rien : les issues déjà là ne partent pas toutes seules. Il dit combien sont ouvertes, et comment en donner une (`give`, plus bas). Tout ce qui s'ouvre ensuite est pris en compte, même avant le premier passage ou pendant une pause.
 - Ensuite, une nouvelle issue attend 15 minutes (`--grace`), le temps que son auteur ouvre sa PR. Puis, dans cet ordre : fermée entre-temps, elle n'est pas donnée ; d'un auteur qui n'est pas collaborateur du dépôt, elle est laissée de côté (sauf avec `--authors all`) et tu en es prévenu ; portant une étiquette de fonctionnalité, elle t'est demandée ; sinon elle est donnée au siège, au plus 3 par passage.
-- Le siège reçoit une ligne avec le lien, l'auteur, le travail déjà là (PR, branches, worktrees qui nomment l'issue, ou « non vérifié »), tes consignes, puis le texte de l'issue, marqué comme une donnée écrite par un tiers et coupé à 8 000 caractères.
+- Le siège reçoit une ligne avec le lien, l'auteur, tes consignes, les règles de sécurité, le travail déjà là (PR, branches, worktrees qui nomment l'issue, ou « non vérifié »), puis le texte de l'issue, marqué comme une donnée écrite par un tiers et coupé à 8 000 caractères.
 
 **Ce qu'elle ne fait pas.** Ledge ne commente, n'étiquette, ne ferme et ne fusionne rien sur GitHub. Une issue donnée sans encombre ne te vaut aucune nouvelle.
 
@@ -177,7 +177,7 @@ ledge issues give github.com/kl-ledge/ledge 283        # la donner maintenant (-
 ledge issues rm github.com/kl-ledge/ledge              # la retirer ; les issues déjà données restent notées
 ```
 
-`rm` garde le repère de départ et ce qui a été fait de chaque issue. Si tu ajoutes ce dépôt à nouveau, les issues déjà données ne le sont pas une deuxième fois, mais **celles ouvertes entre-temps partent comme des nouvelles**.
+`rm` garde ce qui a été fait de chaque issue. Si tu ajoutes ce dépôt à nouveau, ce qui était en cours reprend et les issues déjà données ne le sont pas une deuxième fois. **Celles ouvertes entre-temps, que Ledge n'avait pas notées, ne partent pas** : `add` dit combien, et tu en donnes une avec `give`. Pour ne rien laisser de côté, utilise `pause` et `resume` plutôt que `rm`.
 
 ### Les réglages
 
@@ -222,7 +222,7 @@ Une issue à étiquette de fonctionnalité t'est posée, sur le PC, l'île et le
 
 ### Un rig arrêté, et le coordinateur
 
-Quand des issues sont prêtes et que le siège est arrêté, Ledge les retient et demande au coordinateur (`coord-agent@ledge`) de relancer le rig : une seule ligne, étiquetée `ledge-wake`, avec le nom du rig, les numéros et la commande, sans un mot des issues. Le coordinateur démarre le rig ; Ledge donne les issues quand le siège tourne. Il ne redemande qu'après avoir revu le siège tourner, ou après une reprise (`resume`) ou un changement de siège.
+Quand des issues sont prêtes et que le rig est arrêté, par toi ou par un redémarrage de la machine (OpenRig dit alors ses sièges `detached`), Ledge les retient et demande au coordinateur (`coord-agent@ledge`) de relancer le rig : une seule ligne, étiquetée `ledge-wake`, avec le nom du rig, les numéros et la commande, sans un mot des issues. Le coordinateur démarre le rig ; Ledge donne les issues quand le siège tourne. Il ne redemande qu'après avoir revu le siège tourner, ou après une reprise (`resume`) ou un changement de siège.
 
 **Un rig que tu as arrêté exprès est donc relancé à la prochaine issue prête.** Pour l'éviter, mets la surveillance en pause avant, ou règle-la avec `--wake no` : Ledge te prévient seulement.
 
@@ -230,7 +230,21 @@ Quand des issues sont prêtes et que le siège est arrêté, Ledge les retient e
 ledge issues edit github.com/kl-ledge/ledge --wake no
 ```
 
+Si d'autres sièges du rig tournent encore, OpenRig refuse de relancer le rig : Ledge ne demande rien au coordinateur et te donne la commande qui relance ce siège seul.
+
+```
+rig launch ledge-dev pilot-lead@ledge-dev
+```
+
 Ledge ne démarre pas le coordinateur : s'il ne tourne pas, tu es prévenu. Aucune relance n'est demandée quand l'agent du siège s'est arrêté sur un problème de connexion ou de facturation, ni, pour un siège Claude Code, quand Claude est déconnecté.
+
+**Un siège arrêté sur la connexion ou la facturation.** Reconnecte son compte ou règle la facturation, puis écris n'importe quel message au siège : OpenRig le dit arrêté jusqu'à son prochain tour, et Ledge retient les issues jusque-là.
+
+```
+rig send pilot-lead@ledge-dev reprends
+```
+
+Tu peux aussi relancer tout le rig, ce qui arrête d'abord ses autres sièges : `rig down ledge-dev`, puis `rig up ledge-dev --existing --yes`.
 
 **Coordinateur déjà installé.** Une mise à jour ne réécrit jamais son rôle. Sans la ligne ci-dessous, il te demandera avant de relancer un rig. Ajoute-la sous « Ce que tu fais seul » dans `~/.ledge/rigs/ledge/agents/coordinator/guidance/role.md`, ajoute « (sauf une ligne `ledge-wake`) » après « lancer » dans la liste des demandes à la personne, puis relance son siège pour qu'il relise son rôle. Sinon, utilise `--wake no`.
 
@@ -242,13 +256,14 @@ Ledge ne démarre pas le coordinateur : s'il ne tourne pas, tu es prévenu. Aucu
 
 Ledge t'envoie une nouvelle (PC, île, téléphone) quand un problème commence, et pour la plupart quand il finit :
 
-- le rig est arrêté et personne ne le relance (`--wake no` ou coordinateur arrêté : tout de suite ; rig pas revenu : 30 minutes après la demande) ;
+- le rig est arrêté et personne ne le relance (`--wake no`, coordinateur arrêté ou seul ce siège arrêté : tout de suite ; rig pas revenu : 30 minutes après la demande) ;
 - le siège n'est pas dans le rig, ou son agent s'est arrêté sur la connexion ou la facturation ;
 - Claude est déconnecté, ou sa connexion expire dans moins de 3 jours, pour un siège Claude Code ;
-- une ligne donnée n'est pas prise après `--stale` heures ;
+- une ligne donnée n'est pas prise après `--stale` heures (Ledge regarde toutes les 10 minutes) ;
+- OpenRig n'a plus la ligne d'une issue donnée : Ledge le dit une fois, ne la suit plus et ne la redonne pas ;
 - des issues attendent depuis plus de 30 minutes (OpenRig les refuse, GitHub ne les donne plus, siège qui ne finit pas de démarrer) ;
 - les issues ne sont plus lues depuis 30 minutes (`gh` absent, déconnecté ou en erreur) ;
-- il y a trop d'issues et de PR pour tout lire en un passage (plus de 250) ;
+- il y a trop d'issues et de PR pour tout lire en un passage (plus de 250). Juste après l'import de l'ancien bot, cette nouvelle peut arriver sans que rien ne manque, si le bot avait traité les plus anciennes ;
 - une issue est laissée de côté à cause de son auteur ;
 - `/tmp` est plein à 60 % ou plus (fin sous 50 %) ;
 - le fichier d'état `~/.ledge/issues.json` est illisible : la surveillance s'arrête, sans rien reprendre de zéro. Répare-le, puis redémarre le daemon.
@@ -257,7 +272,7 @@ Les problèmes en cours se lisent aussi dans `ledge issues list`, y compris quan
 
 ### Donner à la main
 
-`ledge issues preview github.com/kl-ledge/ledge 283` montre le titre et le texte que le siège recevrait. `ledge issues give github.com/kl-ledge/ledge 283` montre le titre et le travail existant, demande confirmation, puis donne : ni l'âge, ni l'auteur, ni la pause ne l'en empêchent. Une issue fermée ou déjà donnée est refusée, et un siège arrêté aussi : `give` ne le relance pas.
+`ledge issues preview github.com/kl-ledge/ledge 283` montre le titre et le texte que le siège recevrait. `ledge issues give github.com/kl-ledge/ledge 283` montre le titre et le travail existant, demande confirmation, puis donne : ni l'âge, ni l'auteur, ni la pause ne l'en empêchent. Une issue fermée ou déjà donnée est refusée, et un siège arrêté aussi : `give` ne le relance pas. Un siège arrêté sur la connexion ou la facturation reçoit la ligne quand même : elle attend dans sa file, et `give` dit comment le faire repartir.
 
 ### Reprendre l'état de l'ancien bot
 
@@ -272,7 +287,7 @@ ledge issues preview github.com/kl-ledge/ledge 283
 ledge issues resume github.com/kl-ledge/ledge
 ```
 
-L'import reprend le repère de départ et les issues données, laissées de côté et proposées (sans les redemander) ; le fichier du bot n'est pas modifié. Le dépôt doit s'écrire avec les mêmes majuscules que dans le bot. La commande `/fonctionnalites` du pont Telegram lit l'état du bot : elle n'est plus à jour ensuite.
+L'import reprend le repère de départ du bot, plus ancien que celui que `add` vient de noter : une issue ouverte depuis, que le bot n'a pas traitée, est donnée après `resume`. Il reprend aussi les issues données, laissées de côté et proposées (sans les redemander) ; le fichier du bot n'est pas modifié. Le dépôt doit s'écrire avec les mêmes majuscules que dans le bot. La commande `/fonctionnalites` du pont Telegram lit l'état du bot : elle n'est plus à jour ensuite.
 
 ### Qui peut la changer
 

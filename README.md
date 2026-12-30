@@ -367,7 +367,7 @@ WSL side, under `~/.ledge` (or `$LEDGE_HOME`):
 | `daemon.pid` | PID of the running daemon, removed on a clean stop. |
 | `exit-<id>` | Transient: the agent's exit code, written by the launcher's wrapper and consumed by `ledge claude`. |
 | `tui.json` | `ledge tui`'s settings: `lang` (`fr` or `en`). Keys it does not know are kept. |
-| `issues.json` | The issue watches and what was done with each issue. Unreadable, the watch stops rather than start over. |
+| `issues.json` | The issue watches and what was done with each issue. Unreadable, the watch stops rather than start over. Mode `0600`. |
 | `issues/<owner>--<name>/` | The owner's instructions for a watched repository: `bug.md`, `feature.md`, `review.md`. |
 
 `~/.config/systemd/user/ledge-daemon.service` runs the daemon with the real node binary (resolved through the fnm symlink) and the built CLI; rerun `ledge setup` after changing the node version or moving the repository, it rewrites the unit and restarts the service.
