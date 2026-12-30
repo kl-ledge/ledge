@@ -21,19 +21,24 @@ type Heir = Pick<Session, 'id' | 'name' | 'state' | 'startedAt' | 'machineId' | 
  * after it closed. Both the daemon and Desktop call this, so that they give the same seats.
  */
 export function heirsOf(sessions: readonly Heir[], projectOf: (id: string) => string | null): Map<string, string> {
-  const known = new Set(sessions.map(s => s.id));
+  // Everything below walks the sessions in id order, so that a tie never depends on the order they came in.
+  const byId = [...sessions].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  const known = new Map(byId.map(s => [s.id, s]));
+  const ended = (s: Heir) => s.state === 'exited' || s.archivedAt !== undefined;
+  // The daemon marks a handover `done` only once the old session is closed: a live one was resumed, and has its seat back.
+  const resumed = (s: Heir) => !ended(s) && s.handover?.state === 'done';
   const next = new Map<string, string>();
-  for (const s of sessions) {
+  for (const s of byId) {
     const to = s.handover?.to;
-    if (to !== undefined && known.has(to)) next.set(s.id, to);
+    if (to !== undefined && known.has(to) && !resumed(s)) next.set(s.id, to);
   }
-  for (const s of sessions) {
-    const id = s.relieves?.id;
-    if (id !== undefined && known.has(id) && !next.has(id)) next.set(id, s.id);
+  for (const s of byId) {
+    const relieved = known.get(s.relieves?.id ?? '');
+    if (relieved && !resumed(relieved) && !next.has(relieved.id)) next.set(relieved.id, s.id);
   }
   const seat = (s: Heir) => JSON.stringify([projectNameKey(s.name), projectOf(s.id), s.machineId ?? null]);
   const seats = new Map<string, Heir[]>();
-  const byStart = [...sessions].sort((x, y) => Date.parse(x.startedAt) - Date.parse(y.startedAt));
+  const byStart = [...byId].sort((x, y) => Date.parse(x.startedAt) - Date.parse(y.startedAt));
   for (const s of byStart) {
     const key = seat(s);
     const same = seats.get(key);
@@ -41,7 +46,7 @@ export function heirsOf(sessions: readonly Heir[], projectOf: (id: string) => st
     else seats.set(key, [s]);
   }
   for (const s of sessions) {
-    if (next.has(s.id) || (s.state !== 'exited' && s.archivedAt === undefined)) continue;
+    if (next.has(s.id) || !ended(s)) continue;
     const closed = Date.parse(s.exitedAt ?? s.archivedAt ?? s.startedAt);
     const successor = seats.get(seat(s))?.find(o => o.id !== s.id && Date.parse(o.startedAt) > closed);
     if (successor) next.set(s.id, successor.id);

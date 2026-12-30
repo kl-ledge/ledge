@@ -20,9 +20,33 @@ describe('heirsOf', () => {
     expect([...heirsOf([s('a', { name: 'Otto', state: 'exited', handover: done('b') }), s('b', { name: 'Nova', relieves: from('a') })], one)]).toEqual([['a', 'b']]);
   });
 
-  it('follows either side of a relief, before the relieved session is closed', () => {
-    expect(heirsOf([s('a', { name: 'Otto', handover: done('b') }), s('b', { name: 'Nova' })], one)).toEqual(new Map([['a', 'b']]));
-    expect(heirsOf([s('a', { name: 'Otto' }), s('b', { name: 'Nova', relieves: from('a') })], one)).toEqual(new Map([['a', 'b']]));
+  it('follows either side of a relief', () => {
+    expect(heirsOf([s('a', { name: 'Otto', state: 'exited', handover: done('b') }), s('b', { name: 'Nova' })], one)).toEqual(new Map([['a', 'b']]));
+    expect(heirsOf([s('a', { name: 'Otto', state: 'exited' }), s('b', { name: 'Nova', relieves: from('a') })], one)).toEqual(new Map([['a', 'b']]));
+  });
+
+  it('merges while the relief is launching', () => {
+    const relieved = s('a', { name: 'Otto', handover: { state: 'launching', at: T1 } });
+    expect(heirsOf([relieved, s('b', { name: 'Nova', relieves: from('a') })], one)).toEqual(new Map([['a', 'b']]));
+  });
+
+  it('a relieved session resumed by the user is its own seat again', () => {
+    const heirs = heirsOf([s('a', { name: 'Otto', handover: done('b') }), s('b', { name: 'Nova', relieves: from('a') })], one);
+    expect(heirs.size).toBe(0);
+    expect(mergeLinks([l('a', 'b', 1, T1)], heirs)).toEqual([l('a', 'b', 1, T1)]);
+  });
+
+  it('breaks ties on the id, whatever the order given', () => {
+    const reliefs = [s('a', { name: 'Otto', state: 'exited' }), s('b', { name: 'Nova', relieves: from('a') }), s('c', { name: 'Iris', relieves: from('a') })];
+    const successors = [ended('x', 1), live('y', 2), live('z', 2)];
+    for (const order of [(all: Seat[]) => all, (all: Seat[]) => [...all].reverse()]) {
+      expect(heirsOf(order(reliefs), one)).toEqual(new Map([['a', 'b']]));
+      expect(heirsOf(order(successors), one)).toEqual(new Map([['x', 'y']]));
+    }
+  });
+
+  it('takes a session exited with no closing date as closed when it started', () => {
+    expect(heirsOf([s('a', { state: 'exited' }), live('b', 1)], one)).toEqual(new Map([['a', 'b']]));
   });
 
   it('ignores a relief whose other session is not known', () => {
