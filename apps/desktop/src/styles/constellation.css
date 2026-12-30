@@ -196,7 +196,7 @@
 /* Words over a picture: a dark edge keeps them readable on any ground; what is told of a state stands on the pane's colour. */
 :root[data-pack-floor] .board-label { background: none; }
 :root[data-pack-floor] .board-label > :is(b, .board-topic, .board-line), :root[data-pack-floor] .board-hint, :root[data-pack-floor] .board-label .sn-name { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000c; }
-:root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 70%, #fff); }
+:root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 62%, var(--at-ink)); }
 :root[data-pack-floor] .board-says { --say: #fbf2df; --say-ink: #3a2417; }
 :root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
 /* The animations' own lines and tag too: a light theme's ink would not show on the pack's ground. */

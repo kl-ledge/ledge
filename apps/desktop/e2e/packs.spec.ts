@@ -63,6 +63,29 @@ test('a theme the pack has no colours for takes its mascots and icons only', asy
   await expect(page.locator('.board-floor')).toBeHidden();
 });
 
+for (const theme of ['dark', 'light'] as const) test(`what waits for the user reads on the pack’s ground, ${theme}`, async ({ page }) => {
+  const both: PackEntry = { ok: true, id: 'ocean', manifest: { ...OCEAN, palette: { ...OCEAN.palette, light: { base: '#dfeef2', coral: '#0f6f86' } } } };
+  const daemon = await boot(page, { theme, list: [both] });
+  daemon.upsert({ ...LIST[1]!, state: 'waiting_input' });
+  await expect(html(page)).toHaveAttribute('data-pack-floor', '');
+  for (const kind of ['approval', 'question']) {
+    const contrast = await page.locator(`.board-badge.is-${kind}`).evaluate(el => {
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, { backgroundColor, color } = getComputedStyle(el);
+      // The tag hides its ground whole: its own two colours are all there is to compare.
+      const light = (colour: string) => {
+        c.clearRect(0, 0, 1, 1); c.fillStyle = colour; c.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = c.getImageData(0, 0, 1, 1).data;
+        if (a !== 255) throw new Error(`${colour} lets the ground through`);
+        const [x, y, z] = [r!, g!, b!].map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
+      };
+      const [low, high] = [light(backgroundColor), light(color)].sort((x, y) => x - y);
+      return (high! + 0.05) / (low! + 0.05);
+    });
+    expect.soft(contrast, kind).toBeGreaterThan(4.5);
+  }
+});
+
 test('chosen in Settings, it is worn at once, colours Ledge and is still there after a restart', async ({ page }) => {
   await boot(page, { worn: false, list: [OCEAN_ENTRY, { ok: false, id: 'tiger', reason: 'image_too_large', where: 'tiger.png' }] });
   await appearance(page);
