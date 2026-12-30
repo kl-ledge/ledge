@@ -93,7 +93,7 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     // one is corrected.
     const known = find(typed), { seat } = settings;
     const origin = known && (!known.removed || Object.keys(known.issues).length) ? known.watch.origin : typed;
-    if (known && !known.removed) return refused('exists', `${origin} est déjà surveillé. Pour changer ses réglages : ledge issues edit ${origin}`);
+    if (known && !known.removed) return refused('exists', `${origin} est déjà surveillé. Pour changer ses réglages, par exemple le siège : ledge issues edit ${origin} --to <siège>`);
     if (!seat) return refused('invalid', 'Indique le siège qui reçoit les issues : --to membre@rig');
     const checked = await checkSeat(origin, seat);
     if (checked.refusal) return checked.refusal;

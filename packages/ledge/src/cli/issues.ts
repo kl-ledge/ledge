@@ -7,9 +7,11 @@ import {
   IssueWatchSchema, type IssueStatus, type IssuesCmd, type IssuesResult, type IssueWatch, type IssueWatchView
 } from '@ledge/protocol';
 import { connect, type Client } from '../client.js';
+import { redact } from '../daemon/forge/run.js';
 import { oneLine, visible } from '../daemon/issues/brief.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
-import { cut, row, type Line } from '../tui/model/cells.js';
+import { MAX_FRAME } from '../transport/frames.js';
+import { cells, cut, row, type Line } from '../tui/model/cells.js';
 import { daemonDown } from './action.js';
 import { langOf, type Lang } from './routine.js';
 
@@ -18,7 +20,7 @@ import { langOf, type Lang } from './routine.js';
 const TEXT = {
   fr: {
     usage: `ledge issues add <hôte/propriétaire/nom> --to <siège> [options]   surveiller les issues d'un dépôt
-ledge issues list [--json]                les dépôts surveillés : dernière lecture, issues, problèmes
+ledge issues list [--json]                les surveillances : dernière lecture, issues, problèmes
 ledge issues show <dépôt> [--json]        réglages, fichiers de consignes, dernières issues
 ledge issues edit <dépôt> [options]       changer les réglages
 ledge issues pause|resume|rm <dépôt>      suspendre, reprendre, retirer
@@ -31,7 +33,10 @@ Seuls list, show et preview sont ouverts aux sessions Ledge et aux sièges OpenR
     noDaemon: 'Ledge ne tourne pas (lance une session avec `ledge claude`, ou `ledge daemon`)',
     noAnswer: (why: string) => `pas de réponse de Ledge : ${why}`,
     refused: (why: string) => `refusé : ${why}`,
+    failed: (why: string) => `la commande a échoué : ${why}`,
     update: 'ce Ledge ne surveille pas les issues : mets Ledge à jour (puis relance son daemon)',
+    windows: 'la surveillance des issues demande Ledge dans WSL ou Linux : ce Ledge tourne sur Windows natif',
+    tooBig: (path: string, size: string, max: string) => `${path} est trop gros pour être envoyé à Ledge : ${size} Mio, ${max} Mio au plus`,
     owner: (op: string) => `réservé au propriétaire : « ledge issues ${op} » ne se lance ni d'une session Ledge ni d'un siège OpenRig. Lance-la depuis ton propre terminal.`,
     waiting: 'En attente : Ledge finit d’abord le passage en cours…',
     maybeApplied: 'pas de réponse de Ledge : la commande peut encore être appliquée. Vérifie avec : ledge issues list',
@@ -81,7 +86,10 @@ Only list, show and preview are open to Ledge sessions and OpenRig seats.`,
     noDaemon: 'daemon not running (start a session with `ledge claude`, or run `ledge daemon`)',
     noAnswer: (why: string) => `no answer from Ledge: ${why}`,
     refused: (why: string) => `refused: ${why}`,
+    failed: (why: string) => `the command failed: ${why}`,
     update: 'this Ledge does not watch issues: update Ledge (then restart its daemon)',
+    windows: 'watching issues needs Ledge in WSL or Linux: this Ledge runs on native Windows',
+    tooBig: (path: string, size: string, max: string) => `${path} is too large to send to Ledge: ${size} MiB, ${max} MiB at most`,
     owner: (op: string) => `only the owner can do this: "ledge issues ${op}" does not run from a Ledge session or an OpenRig seat. Run it from your own terminal.`,
     waiting: 'Waiting: Ledge first finishes the pass it is running…',
     maybeApplied: 'no answer from Ledge: the command may still be applied. Check with: ledge issues list',
@@ -191,6 +199,38 @@ export function issuesArgs(args: string[], cwd = process.cwd()): Parsed | undefi
 // ── Printing ──
 
 const WIDTH = 100;
+/** A command the owner is told to type: it runs from after a colon, or « puis », to the end of its line. */
+const COMMAND = /(?<=^|: |puis )(ledge issues|rig up|rig ps|gh auth|gh repo) .*$/;
+/**
+ * A message wrapped between words. A URL stays whole, and so does a command, to be copied. Problem texts, instruction paths
+ * and the preview's brief are not passed through here: they are printed as they are, so their commands and paths copy whole.
+ */
+function wrap(message: string): string {
+  return message.split('\n').flatMap(line => {
+    const command = COMMAND.exec(line);
+    const before = command ? line.slice(0, command.index).trimEnd() : line;
+    const words = [...(before ? before.split(' ') : []), ...(command ? [command[0]] : [])];
+    const out: string[] = [];
+    let current: string | undefined;
+    for (const word of words) {
+      const joined = current === undefined ? word : `${current} ${word}`;
+      if (cells(joined) <= WIDTH) { current = joined; continue; }
+      if (current !== undefined) out.push(current.trimEnd());
+      current = current === undefined ? word : `  ${word}`;
+      // A word wider than a line is broken, unless it is there to be copied.
+      if (cells(current) > WIDTH && word !== command?.[0] && !word.startsWith('https://')) {
+        const pieces = row([], [{ text: word }], null, WIDTH - 2).map(text);
+        current = `  ${pieces.pop()!}`;
+        out.push(...pieces.map(p => `  ${p}`));
+      }
+    }
+    return [...out, current ?? ''];
+  }).join('\n');
+}
+const failed = (line: string): { line: string; code: number } => ({ line: wrap(line), code: 1 });
+/** Mebibytes to one decimal, rounded up so that a size over the limit never reads as the limit. */
+const mebibytes = (bytes: number, lang: Lang): string =>
+  (Math.ceil(bytes / 1024 / 1024 * 10) / 10).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB');
 const colon = (lang: Lang) => (lang === 'fr' ? ' : ' : ': ');
 /** « label : value », wrapped under itself past the width. */
 const field = (indent: string, label: string, value: string, lang: Lang): string[] =>
@@ -268,7 +308,7 @@ function formatShow(view: IssueWatchView, lang: Lang): string {
     ...summary(view, lang),
     title(t.lastIssues),
     ...(last.length
-      ? last.map(i => fit(`    ${`#${i.n}`.padEnd(6)} ${status(i.status).padEnd(pad)}  ${moment(i.at, lang)}  ${oneLine(i.title ?? '')}`))
+      ? last.map(i => fit(`    ${`#${i.n}`.padEnd(6)} ${status(i.status).padEnd(pad)}  ${moment(i.at, lang)}  ${oneLine(i.title ?? '?')}`))
       : [`    ${t.nothing}`]),
     ...problems(view, lang)
   ].join('\n');
@@ -311,14 +351,17 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
   const parsed = issuesArgs(args);
   if (!parsed) return { line: t.usage, code: 1 };
   const by = callerIn(o.env);
-  if (by && !(parsed.op === 'list' || parsed.op === 'show' || parsed.op === 'preview')) return { line: t.owner(parsed.op), code: 1 };
+  if (by && !(parsed.op === 'list' || parsed.op === 'show' || parsed.op === 'preview')) return failed(t.owner(parsed.op));
 
   let imported: unknown;
   if (parsed.op === 'import-bot') {
     let content: string;
     try { content = await o.readFile(parsed.file); }
-    catch (e) { return { line: t.noFile(parsed.file, (e as NodeJS.ErrnoException).code ?? '?'), code: 1 }; }
-    try { imported = JSON.parse(content); } catch { return { line: t.notJson(parsed.file), code: 1 }; }
+    catch (e) { return failed(t.noFile(parsed.file, (e as NodeJS.ErrnoException).code ?? '?')); }
+    try { imported = JSON.parse(content); } catch { return failed(t.notJson(parsed.file)); }
+    // The daemon drops a longer message without an answer, so the file is measured as the message will carry it.
+    const bytes = Buffer.byteLength(JSON.stringify({ type: 'issues.cmd', rid: randomUUID(), op: 'import', repo: parsed.repo, imported, dryRun: true }));
+    if (bytes > MAX_FRAME) return failed(t.tooBig(parsed.file, mebibytes(bytes, o.lang), mebibytes(MAX_FRAME, o.lang)));
   }
 
   /** One command and its answer. `changes`: it waits for the running pass, and says so when that takes a while. */
@@ -333,14 +376,15 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
       }
     } finally { clearTimeout(slow); }
   }
-  const failure = (r: IssuesResult) => (r.code ? { line: t.refused(visible(r.reason ?? r.code)), code: 1 } : undefined);
+  const failure = (r: IssuesResult) => (r.code ? failed(t.refused(visible(r.reason ?? r.code))) : undefined);
   // What the daemon adds to a success: the seat it could not check, the question that no longer counts.
-  const done = (r: IssuesResult, ...lines: string[]) => ({ line: [...lines, ...(r.reason ? [visible(r.reason)] : [])].join('\n'), code: 0 });
+  const note = (r: IssuesResult): string[] => (r.reason ? [wrap(visible(r.reason))] : []);
+  const done = (r: IssuesResult, ...lines: string[]) => ({ line: [...lines.map(wrap), ...note(r)].join('\n'), code: 0 });
 
   let changing = false;
   try {
     const snapshot = await client.next('snapshot', o.ms);
-    if (snapshot.daemon?.issues !== true) return { line: t.update, code: 1 };
+    if (snapshot.daemon?.issues !== true) return failed(snapshot.daemon?.platform === 'win32' ? t.windows : t.update);
 
     switch (parsed.op) {
       case 'list': case 'show': {
@@ -353,7 +397,8 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
       }
       case 'preview': {
         const r = await ask({ op: 'preview', repo: parsed.repo, number: parsed.number }, false);
-        return failure(r) ?? done(r, visible(r.brief?.title ?? ''), '', visible(r.brief?.text ?? ''));
+        // The brief is printed as the seat would receive it, not wrapped.
+        return failure(r) ?? { line: [visible(r.brief?.title ?? ''), '', visible(r.brief?.text ?? ''), ...note(r)].join('\n'), code: 0 };
       }
       case 'give': {
         const { repo, number } = parsed;
@@ -361,12 +406,14 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
           const r = await ask({ op: 'give', repo, number }, false);
           const refused = failure(r);
           if (refused) return refused;
-          const shown = [oneLine(r.brief?.title ?? ''), visible(r.related ?? '')].join('\n');
+          const title = row([], [{ text: oneLine(r.brief?.title ?? '') }], null, WIDTH, { indent: 2 }).map(text);
+          const shown = [...title, wrap(visible(r.related ?? ''))].join('\n');
           let yes: boolean;
-          try { yes = await o.confirm(`${shown}\n${t.ask(oneLine(repo), number)}`); }
+          // Wrapping trims the line's end, and the answer is typed one space after the question.
+          try { yes = await o.confirm(`${shown}\n${wrap(t.ask(oneLine(repo), number).trimEnd())} `); }
           catch (e) {
             if (!(e instanceof NoTerminal)) throw e;
-            return { line: `${shown}\n${t.needYes}`, code: 1 };
+            return { line: `${shown}\n${wrap(t.needYes)}`, code: 1 };
           }
           if (!yes) return { line: t.notGiven, code: 1 };
         }
@@ -403,15 +450,20 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
       }
     }
   } catch (e) {
-    return { line: changing ? t.maybeApplied : t.noAnswer((e as Error).message), code: 1 };
+    // Only the client's own timeout means that no answer came.
+    const why = redact(visible((e as Error).message));
+    if (!why.startsWith('timeout waiting for ')) return failed(t.failed(why));
+    return failed(changing ? t.maybeApplied : t.noAnswer(why));
   }
 }
 
-/** Asks on the terminal; anything but a yes, an end of input included, is a no. */
-async function confirmOnTerminal(q: string): Promise<boolean> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new NoTerminal();
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try { return /^(o|oui|y|yes)$/i.test((await rl.question(q)).trim()); }
+/** Asks on the terminal; anything but a yes, Ctrl-C and an end of input included, is a no. */
+export async function confirmOnTerminal(q: string, input: NodeJS.ReadStream = process.stdin, output: NodeJS.WriteStream = process.stdout): Promise<boolean> {
+  if (!input.isTTY || !output.isTTY) throw new NoTerminal();
+  const rl = createInterface({ input, output });
+  // Some Node versions leave the question unsettled when the interface closes: the close itself answers no.
+  const closed = new Promise<string>(res => rl.once('close', () => res('')));
+  try { return /^(o|oui|y|yes)$/i.test((await Promise.race([rl.question(q), closed])).trim()); }
   catch { return false; }
   finally { rl.close(); }
 }
@@ -422,7 +474,7 @@ export async function runIssues(args: string[]): Promise<{ line: string; code: n
   if (!issuesArgs(args)) return { line: TEXT[lang].usage, code: args.length && !args.every(a => a === '--help' || a === '-h') ? 1 : 0 };
   let client;
   try { client = await connect({ timeoutMs: 1500 }); }
-  catch { return { line: daemonDown(TEXT[lang].noDaemon), code: 1 }; }
+  catch { return failed(daemonDown(TEXT[lang].noDaemon)); }
   try {
     return await issuesOnClient(client, args, {
       env: process.env, ms: QUICK_MS, lang, confirm: confirmOnTerminal, readFile: p => readFile(p, 'utf8')

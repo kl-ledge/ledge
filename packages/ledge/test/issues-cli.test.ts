@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { PassThrough } from 'node:stream';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ClientMessage, IssuesCmd, IssuesResult, IssueWatch, IssueWatchView, ServerMessage } from '@ledge/protocol';
-import { issuesArgs, issuesOnClient, NoTerminal, type IssuesOptions } from '../src/cli/issues.js';
+import { confirmOnTerminal, issuesArgs, issuesOnClient, NoTerminal, runIssues, type IssuesOptions } from '../src/cli/issues.js';
 import type { Client } from '../src/client.js';
 import { createCommands, type CommandDeps } from '../src/daemon/issues/commands.js';
 import { absent, skipped, tooMany } from '../src/daemon/issues/notices.js';
@@ -17,7 +18,7 @@ const view = (over: Partial<IssueWatchView> = {}): IssueWatchView => ({
 
 type Answer = Omit<IssuesResult, 'type' | 'rid'>;
 /** A client whose daemon offers the watches unless `offers` is false, and answers each command with `answer`. */
-function fake(answer: (cmd: IssuesCmd) => Answer | Promise<Answer>, offers = true) {
+function fake(answer: (cmd: IssuesCmd) => Answer | Promise<Answer>, offers = true, daemon: Record<string, unknown> = {}) {
   const sent: IssuesCmd[] = [], limits: number[] = [];
   let last: Promise<Answer> | undefined, rid = '';
   const client: Client = {
@@ -29,7 +30,7 @@ function fake(answer: (cmd: IssuesCmd) => Answer | Promise<Answer>, offers = tru
       last.catch(() => {});
     },
     next: async <T extends ServerMessage['type']>(type: T, ms?: number) => {
-      if (type === 'snapshot') return { type: 'snapshot', sessions: [], recents: [], daemon: offers ? { issues: true } : {} } as never;
+      if (type === 'snapshot') return { type: 'snapshot', sessions: [], recents: [], daemon: { ...daemon, ...(offers ? { issues: true } : {}) } } as never;
       limits.push(ms!);
       return { type: 'issues.result', rid, ...(await last!) } as never;
     },
@@ -108,19 +109,22 @@ describe('ledge issues: the commands the daemon tells the owner to type', () => 
     }
   });
 
-  it('every other command it names parses', () => {
-    const texts = [absent(REPO, 'a@r', []).text, tooMany(REPO, 4).text, skipped(REPO, 9, 'x')];
+  it('every other command it names parses', async () => {
+    const run = createCommands({
+      state: { v: 1, watches: { [REPO]: { watch: newWatch({ origin: REPO, seat: 'a@r' }), issues: {}, told: {} } } }, loaded: { ok: true },
+      stopping: () => false, alone: (work: () => Promise<unknown>) => work()
+    } as unknown as CommandDeps);
+    const exists = (await run({ type: 'issues.cmd', rid: '1', op: 'add', repo: REPO, watch: { seat: 'a@r' } })).reason!;
+    const texts = [exists, absent(REPO, 'a@r', []).text, tooMany(REPO, 4).text, skipped(REPO, 9, 'x')];
     const named = [
       ...texts.flatMap(x => x.match(/ledge issues .*/g)!),
       // As commands.ts and rig.ts write them.
-      `ledge issues edit ${REPO}`, `ledge issues edit ${REPO} --to a@r`, `ledge issues pause ${REPO}`, `ledge issues rm ${REPO}`,
+      `ledge issues edit ${REPO} --to a@r`, `ledge issues pause ${REPO}`, `ledge issues rm ${REPO}`,
       `ledge issues add ${REPO} --to <siège>`
     ];
     for (const command of named) {
       const filled = command.replace('<siège>', 'a@r').replace('<numéro>', '9');
-      // The bare `edit` opens the sentence that names it: the owner adds what to change.
-      const words = shellWords(filled.endsWith(`edit ${REPO}`) ? `${filled} --grace 1` : filled);
-      expect(issuesArgs(words), command).toBeDefined();
+      expect(issuesArgs(shellWords(filled)), command).toBeDefined();
     }
   });
 });
@@ -224,7 +228,7 @@ describe('ledge issues: printing', () => {
     expect(sent[0]).toMatchObject({ op: 'list', repo: REPO });
     expect(line).toContain('    authors: collaborators\n    local folder: the project\'s\n');
     expect(line).toContain('    /h/bug.md (yours)\n    /h/feature.md (default)\n      error: EACCES');
-    expect(line).toMatch(/last issues:\n {4}#9 +\? +\?\n {4}#8 +given +29\/12.*Crash\n {4}#7 +proposed/);
+    expect(line).toMatch(/last issues:\n {4}#9 +\? +\? +\?\n {4}#8 +given +29\/12.*Crash\n {4}#7 +proposed/);
   });
 
   it('keeps to the last 10 issues, and shows « ? » for values it does not know', async () => {
@@ -283,6 +287,41 @@ describe('ledge issues: against the daemon', () => {
     }
   });
 
+  it('gives each change five minutes, the running pass included', async () => {
+    for (const args of [['add', REPO, '--to', 'a@r'], ['edit', REPO, '--grace', '1'], ['pause', REPO], ['resume', REPO], ['rm', REPO],
+      ['import-bot', 's.json', '--repo', REPO], ['import-bot', 's.json', '--repo', REPO, '--dry-run']]) {
+      const { client, limits } = fake(() => ({ views: [view()] }));
+      await issuesOnClient(client, args, options({ readFile: async () => '{}' }));
+      expect(limits, args.join(' ')).toEqual([expect.closeTo(300_000, -3)]);
+    }
+  });
+
+  it('says a failure that is not a missing answer as one, without the secrets it quotes', async () => {
+    const thrown = fake(() => Promise.reject(new Error('boom token abc123')));
+    expect(await issuesOnClient(thrown.client, ['list'], options())).toEqual({ line: 'la commande a échoué : boom token [redacted]', code: 1 });
+    const shapeless = fake(() => ({ views: [{ ...view(), held: undefined as never }] }));
+    const r = await issuesOnClient(shapeless.client, ['list'], options({ lang: 'en' }));
+    expect(r.code).toBe(1);
+    expect(r.line).toMatch(/^the command failed: /);
+  });
+
+  it('refuses a file too large for one message to the daemon, before sending', async () => {
+    const { client, sent } = fake(() => ({}));
+    const readFile = async () => JSON.stringify({ sent: 'x'.repeat(5 * 1024 * 1024) });
+    const r = await issuesOnClient(client, ['import-bot', '/s.json', '--repo', REPO], options({ readFile }));
+    expect(r).toEqual({ line: '/s.json est trop gros pour être envoyé à Ledge : 5,1 Mio, 4 Mio au plus', code: 1 });
+    expect(sent).toEqual([]);
+  });
+
+  it('on native Windows, says where the watches run instead of asking for an update', async () => {
+    const { client, sent } = fake(() => ({}), false, { platform: 'win32' });
+    const r = await issuesOnClient(client, ['list'], options());
+    expect(r.code).toBe(1);
+    expect(r.line).toContain('WSL ou Linux');
+    expect(r.line).not.toContain('à jour');
+    expect(sent).toEqual([]);
+  });
+
   it('says it waits for the running pass after a while, and that a change not answered may still apply', async () => {
     const warned: string[] = [];
     const late = fake(() => new Promise<Answer>(res => setTimeout(() => res({ views: [view()] }), 30)));
@@ -316,6 +355,125 @@ describe('ledge issues: against the daemon', () => {
       const { client, sent } = fake(() => ({}));
       expect(await issuesOnClient(client, ['import-bot', '/s.json', '--repo', REPO], options({ readFile }))).toEqual({ line: said, code: 1 });
       expect(sent).toEqual([]);
+    }
+  });
+});
+
+describe('ledge issues: width', () => {
+  const repo = 'github.com/kl-ledge/ledge-desktop-integration';
+  const seat = 'integration-pilot-lead@ledge-dev-integration';
+  const title = `Le mode sombre ${'ne suit plus le thème du système '.repeat(5)}`.slice(0, 200);
+  const problem = `PROBLEM ${'le rig est arrêté et personne ne le relance '.repeat(4)}`;
+  const file = `/home/owner/.ledge/issues/kl-ledge--ledge-desktop-integration/${'x'.repeat(60)}/bug.md`;
+  const brief = `BRIEF ${'vérifie le travail existant avant de commencer '.repeat(4)}`;
+  const long = view({
+    watch: newWatch({ origin: repo, seat }), held: Array.from({ length: 40 }, (_, i) => 100 + i),
+    issues: { '7': { status: 'proposed', at: '2026-12-29T10:00:00.000Z', title, qitem: 'qitem-ledge-task-4dae726c72fa082fcb565710' } },
+    problems: [{ key: 'seat', text: problem, since: 'x' }], instructions: [{ file, own: true }]
+  });
+  const answer: Answer = {
+    views: [long], brief: { title: `Issue GitHub #7 : ${title}`, text: brief },
+    related: `Travail existant :\n- PR #3 (open) ${title} — fix/dark — https://github.com/kl-ledge/ledge-desktop-integration/pull/3\n- worktree ${'x'.repeat(150)}`,
+    reason: 'La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer, rien d’autre n’est à faire.'
+  };
+  const exists: Answer = { code: 'exists', reason: `${repo} est déjà surveillé. Pour changer ses réglages, par exemple le siège : ledge issues edit ${repo} --to <siège>` };
+  const commands = [['list'], ['show', repo], ['preview', repo, '7'], ['give', repo, '7'], ['give', repo, '7', '--yes'],
+    ['add', repo, '--to', seat, '--paused'], ['edit', repo, '--grace', '1'], ['pause', repo], ['resume', repo], ['rm', repo],
+    ['import-bot', 's.json', '--repo', repo], ['import-bot', 's.json', '--repo', repo, '--dry-run'], ['frob']];
+  const within = (s: string, what: string) => {
+    for (const line of s.split('\n')) {
+      if (line.includes('PROBLEM') || line.includes(file) || line.includes('BRIEF')) continue;
+      // The preview's brief is its title and its text.
+      if (what.startsWith('preview ') && line === `Issue GitHub #7 : ${title}`) continue;
+      expect([...line].length, `${what}: ${line}`).toBeLessThanOrEqual(100);
+    }
+  };
+
+  it.each(['fr', 'en'] as const)('keeps every message within 100 columns (%s)', async lang => {
+    const run = async (args: string[], o: Partial<IssuesOptions> = {}, a: Answer | Error = answer, offers = true, daemon = {}) => {
+      const { client } = fake(() => (a instanceof Error ? Promise.reject(a) : a), offers, daemon);
+      const r = await issuesOnClient(client, args, options({ lang, readFile: async () => '{}', confirm: async q => { within(q, 'question'); return false; }, ...o }));
+      within(r.line, args.join(' '));
+      return r.line;
+    };
+    for (const args of commands) await run(args);
+    await run(['give', repo, '7'], { confirm: async () => { throw new NoTerminal(); } });
+    for (const args of commands.slice(3, 12)) await run(args, { env: { LEDGE_SESSION: 's' } });
+    await run(['list'], {}, answer, false);
+    await run(['list'], {}, answer, false, { platform: 'win32' });
+    await run(['pause', repo], {}, new Error('timeout waiting for issues.result'));
+    await run(['list'], {}, new Error(`boom ${'and again '.repeat(20)}`));
+    await run(['import-bot', 's.json', '--repo', repo], { readFile: async () => JSON.stringify('x'.repeat(5 * 1024 * 1024)) });
+
+    // A command the daemon tells the owner to type is moved to its own line, never split.
+    const refused = await run(['add', repo, '--to', seat], {}, exists);
+    expect(refused.split('\n').some(l => l.trim() === `ledge issues edit ${repo} --to <siège>`)).toBe(true);
+    // What is to be copied stays on one line.
+    expect(await run(['list'])).toContain(problem);
+    expect(await run(['show', repo])).toContain(file);
+    expect(await run(['preview', repo, '7'])).toContain(brief);
+    expect(await run(['give', repo, '7'], { confirm: async () => { throw new NoTerminal(); } })).toContain('https://github.com/kl-ledge/ledge-desktop-integration/pull/3');
+  });
+});
+
+describe('ledge issues: hostile text', () => {
+  const H = '\u001b[2J\u0007\u009b31m\u202e\rX';
+  const hostile: IssueWatchView = {
+    watch: { ...view().watch, origin: `${REPO}${H}`, seat: `a@r${H}`, checkout: `/c${H}`, featureLabels: [`l${H}`] },
+    baseline: 1, lastReadAt: `2026-12-30T13:05:00.000Z${H}`, held: [2],
+    issues: {
+      '7': { status: 'proposed', at: `x${H}`, title: `t${H}`, author: `a${H}`, association: `b${H}`, qitem: `q${H}`, ask: `k${H}` },
+      '12': { status: 'given', at: '2026-12-30T13:00:00.000Z', title: `u${H}`, qitem: `q${H}` }
+    },
+    problems: [{ key: `k${H}`, text: `p${H}`, since: `s${H}` }], instructions: [{ file: `/f${H}`, own: false, error: `e${H}` }]
+  };
+  const answer: Answer = { views: [hostile], brief: { title: `title${H}`, text: `text${H}` }, related: `related${H}`, reason: `reason${H}` };
+
+  it('never reaches the terminal raw', async () => {
+    const shown: string[] = [];
+    const run = async (args: string[], a: Answer = answer, confirm = async (q: string) => { shown.push(q); return false; }) => {
+      const { client } = fake(() => a);
+      shown.push((await issuesOnClient(client, args, options({ confirm, readFile: async () => '{}' }))).line);
+    };
+    for (const args of [['preview', REPO, '12'], ['give', REPO, '12'], ['give', REPO, '12', '--yes'], ['list'], ['show', REPO], ['list', '--json'],
+      ['show', REPO, '--json'], ['add', REPO, '--to', 'a@r'], ['import-bot', 's.json', '--repo', REPO]]) await run(args);
+    await run(['give', REPO, '12'], answer, async () => { throw new NoTerminal(); });
+    await run(['pause', REPO], { code: 'failed', reason: `reason${H}` });
+    for (const out of shown) expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202e]/);
+  });
+});
+
+describe('ledge issues: the terminal', () => {
+  const tty = () => Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => {} });
+  const typed = async (keys: string) => {
+    const input = tty(), output = tty();
+    output.resume();
+    const answer = confirmOnTerminal('? ', input as never, output as never);
+    setImmediate(() => input.write(keys));
+    return answer;
+  };
+
+  it('takes a yes in both languages, and anything else as no', async () => {
+    for (const yes of ['o', 'O', 'oui', 'y', 'yes', ' Oui ']) expect(await typed(`${yes}\r`), yes).toBe(true);
+    for (const no of ['', 'n', 'non', 'no', 'ok', 'yess']) expect(await typed(`${no}\r`), no).toBe(false);
+  });
+  it('reads Ctrl-C as a no', async () => {
+    expect(await typed('\u0003')).toBe(false);
+  });
+  it('has nobody to ask when either end is not a terminal', async () => {
+    for (const [input, output] of [[new PassThrough(), tty()], [tty(), new PassThrough()]]) {
+      await expect(confirmOnTerminal('? ', input as never, output as never)).rejects.toBeInstanceOf(NoTerminal);
+    }
+  });
+});
+
+describe('ledge issues: run', () => {
+  it('help exits 0 and a usage error 1', async () => {
+    for (const args of [[], ['--help'], ['-h']]) expect((await runIssues(args)).code, args.join(' ')).toBe(0);
+    for (const args of [['frob'], ['give', REPO]]) {
+      const r = await runIssues(args);
+      expect(r.code, args.join(' ')).toBe(1);
+      expect(r.line).toContain('ledge issues import-bot');
     }
   });
 });
