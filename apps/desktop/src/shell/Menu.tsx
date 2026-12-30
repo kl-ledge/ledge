@@ -90,7 +90,7 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
   return (
     // The focus leaving for a control outside (Tab, or a key like F that moves it) closes the menu, and stays where it went.
     // A contextmenu inside the menu (the menu key sends it after the menu took the focus, on Windows) never shows the webview's own.
-    <span className={className} ref={wrap} onContextMenu={e => { if (open) e.preventDefault(); }} onBlur={e => { if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) changeRef.current(false); }}>
+    <span className={className} ref={wrap} onContextMenu={e => { if (open) e.preventDefault(); }} onBlur={e => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) changeRef.current(false); }}>
       {trigger({ ref: button, 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => onOpenChange(!open) })}
       {open && (
         <CloseMenu.Provider value={() => closeRef.current()}>

@@ -1,4 +1,5 @@
-import { Fragment, useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Project, Session } from '@ledge/protocol';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { Kbd } from '@ledge/ui/ui/Kbd';
@@ -8,10 +9,10 @@ import { machineOf } from '../nav/agents';
 import { Menu, MenuItem } from '../shell/Menu';
 import { SHELL_ICONS } from '../shell/icons';
 import type { SessionActions } from './useSessionActions';
-import type { ContextMenuState } from './useContextMenu';
+import type { ContextMenuState, RenameThere } from './useContextMenu';
 import { useReorderCtl } from '../shell/sidebar/useReorder';
 import { SessionName } from '@ledge/ui/ui/SessionName';
-import { ProjectMachineTag } from '../shell/sidebar/Tree';
+import { ProjectMachineTag, RenameField } from '../shell/sidebar/Tree';
 import { isNative } from '../native/state';
 
 /** A session still runs when its machine answers and it has not exited. */
@@ -146,11 +147,33 @@ export function SessionMenuHost({ state, actions, filing, projects, projectMachi
   projectMachine?(projectId: string): string | null; currentOf(s: Session): string | null; onOpen(s: Session): void; onNewProject?(s: Session): void; onHandover?(s: Session): void;
   ide?: SessionMenuIde;
 }): JSX.Element {
-  const { menu, session } = state;
-  return (<>
-    {menu && session && (
+  const { t } = useI18n();
+  const { menu, session, renamingThere: there } = state;
+  // Asked from a detached window, the menu is drawn in that window's page.
+  const page = menu?.opener?.ownerDocument ?? document;
+  const shown = menu && session && (
       <SessionMenu session={session} at={menu.at} actions={actions} filing={filing} projects={projects} {...(projectMachine ? { projectMachine } : {})} current={currentOf(session)}
         onOpen={onOpen} onTerminal={state.terminal} onRename={state.rename} {...(onNewProject ? { onNewProject } : {})} {...(onHandover ? { onHandover } : {})} {...(ide ? { ide } : {})} onClose={state.close} />
-    )}
+  );
+  return (<>
+    {shown && (page === document ? shown : createPortal(shown, page.body))}
+    {there && createPortal(<RenameThereBox key={there.session.id} there={there} outdated={state.renameOutdated ? t.side.rename.outdated(state.renameOutdated) : null} onDone={label => { if (label !== null) state.sendRename(label); else state.closeRename(); }} />, there.page.body)}
   </>);
+}
+
+/** The sidebar's nickname field, under the agent of a detached Atelier: the menu's box, kept inside its window. */
+function RenameThereBox({ there: { session, page, at }, outdated, onDone }: { there: RenameThere; outdated: string | null; onDone(label: string | null): void }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  const [placed, setPlaced] = useState(at);
+  useLayoutEffect(() => {
+    const r = box.current!.getBoundingClientRect(), view = page.defaultView!;
+    setPlaced({ x: Math.max(0, Math.min(at.x, view.innerWidth - r.width)), y: Math.max(0, Math.min(at.y, view.innerHeight - r.height)) });
+  }, [page, at]);
+  return (
+    <span className="session-menu-wrap">
+      <div ref={box} className="session-menu rename-there" style={{ position: 'fixed', left: placed.x, top: placed.y, right: 'auto', bottom: 'auto', margin: 0 }}>
+        <div className="st-agent"><RenameField session={session} outdated={outdated} onDone={onDone} /></div>
+      </div>
+    </span>
+  );
 }

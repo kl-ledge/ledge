@@ -22,7 +22,7 @@ const setsOf = (d: MockDaemon) => d.received.filter((m): m is ProjectsSet => m.t
 const named = (name: string) => Object.assign(new Error(name), { name });
 const tick = () => new Promise(r => setTimeout(r, 50));
 
-/** Ledge holds /w/ledge (Otto) and remembers /w/scratch (Bix): two agents at its table, one rule. Payment Service has Nova, Docs nobody; Kit has no project. */
+/** Ledge holds /w/ledge (Otto) and remembers /w/scratch (Bix): two agents, one rule. Payment Service has Nova, Docs nobody; Kit has no project. */
 const LEDGE: Project = { id: 'ledge', name: 'Ledge', color: 'blue', description: '', repos: [{ machine: 'local', path: '/w/ledge' }] };
 const PAYMENT: Project = { id: 'payment', name: 'Payment Service', color: 'green', description: '', repos: [{ machine: 'local', path: '/w/pay' }] };
 const DOCS: Project = { id: 'docs', name: 'Docs', color: 'amber', description: '', repos: [{ machine: 'local', path: '/w/docs' }] };
@@ -154,7 +154,7 @@ describe('deleting a project', () => {
   });
 
   it('the project of the session page open, filtered on it: the page stays open, the agent has no project, the filter is All', async () => {
-    // Ledge has no repository on Local (only on NAS): Otto sits at its table through the rule, and the New session form offers « Edit the project ».
+    // Ledge has no repository on Local (only on NAS): Otto is in it through the rule, and the New session form offers « Edit the project ».
     const projects: Projects = { projects: [{ ...LEDGE, repos: [{ machine: 'nas', path: '/srv/ledge' }] }, PAYMENT], rules: [{ machine: 'local', path: '/w/ledge', project: 'ledge' }] };
     const env = await boot({ sessions: SESSIONS, projects, machines: LOCAL_AND_NAS });
     await env.user.click(env.side.getByRole('button', { name: /^Ledge/ }));
@@ -186,7 +186,7 @@ describe('deleting a project', () => {
     expect(items()).toEqual(['5 agents (Ana, Bo, Cy, Di…) will move to « No project ».', 'No remembered folder.', '1 repository leaves Ledge (the folders stay on your machines).']);
   });
 
-  it('no agent at the table says so (the dialog alone: a table without agent has no menu)', async () => {
+  it('no agent in the project says so (the dialog alone: a project without agent has no zone, nor menu)', async () => {
     const nova = SESSIONS.filter(s => s.name === 'Nova');
     render(<LangProvider lang="en"><ProjectDialog edit="ledge" projects={{ ...STATE, rules: [] }} sessions={nova} machines={[]} client={{} as DaemonClient} fleet={{ setProjects: vi.fn() }}
       projectIdOf={s => (s.cwd === '/w/pay' ? 'payment' : null)} onClose={vi.fn()} onSaved={vi.fn()} onDeleted={vi.fn()} /></LangProvider>);
@@ -235,7 +235,7 @@ describe('the deletion view: more', () => {
   });
 
   it('a project without repository has no repository line', async () => {
-    // Without /w/ledge, Otto is no longer at its table: Bix stays, through the remembered folder.
+    // Without /w/ledge, Otto is no longer in it: Bix stays, through the remembered folder.
     const { dialog } = await deleteLedge({ projects: { ...STATE, projects: [{ ...LEDGE, repos: [] }, PAYMENT, DOCS] } });
     expect(items()).toEqual(['1 agent (Bix) will move to « No project ».', '1 remembered folder will be forgotten.']);
     expect(dialog.getByRole('alert')).toHaveClass('pe-delete');

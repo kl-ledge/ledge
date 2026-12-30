@@ -19,8 +19,9 @@ const seenKey = (s: Session) => `${s.id}\n${s.lastMessage!.id}`;
 /** Judged at the time of the render: `clock.now` is still the previous change's when a machine out of reach comes back with old messages. */
 export const isRecent = (s: Session, clock: MessageClock, ms: number): boolean => { const at = clock.timeOf(s); return at !== null && Date.now() - at < ms; };
 
-/** Re-read when the sessions change, and at the next moment a bubble ends (a timeout to that moment, none while nothing is due). */
-export function useMessageClock(sessions: readonly Session[]): MessageClock {
+/** Re-read when the sessions change, and at the next moment a bubble ends (a timeout to that moment, none while nothing is due).
+ *  `view`: the window it is seen in, whose timers are not slowed while another one is hidden. */
+export function useMessageClock(sessions: readonly Session[], view: Window = window): MessageClock {
   const [now, setNow] = useState(() => Date.now());
   const [tick, setTick] = useState(0);
   // When each last message (by session and id) was first seen; dropped once no session carries it.
@@ -51,9 +52,9 @@ export function useMessageClock(sessions: readonly Session[]): MessageClock {
     }
     setNow(n);
     if (next === Infinity) return;
-    const t = setTimeout(() => setTick(k => k + 1), next - n);
-    return () => clearTimeout(t);
-  }, [sessions, timeOf, tick]);
+    const t = view.setTimeout(() => setTick(k => k + 1), next - n);
+    return () => view.clearTimeout(t);
+  }, [sessions, timeOf, tick, view]);
   return useMemo(() => ({ now, timeOf }), [now, timeOf]);
 }
 
@@ -61,7 +62,7 @@ export function useMessageClock(sessions: readonly Session[]): MessageClock {
 export type Recent = { task: Task; tr: TaskTransmission; at: number };
 /** Every transmission of a task in the last 5 s (its first sight counts when its date is ahead of the clock), and a render at
  *  the moment the next one ends. A give then a pass within 5 s are two. */
-export function useRecentTransmissions(tasks: readonly Task[]): Recent[] {
+export function useRecentTransmissions(tasks: readonly Task[], view: Window = window): Recent[] {
   const seen = useRef(new Map<string, number>());
   const [, setTick] = useState(0);
   const now = Date.now();
@@ -76,6 +77,6 @@ export function useRecentTransmissions(tasks: readonly Task[]): Recent[] {
     next = Math.min(next, end);
   }
   const due = next === Infinity ? 0 : next;
-  useEffect(() => { if (!due) return; const t = setTimeout(() => setTick(k => k + 1), Math.max(0, due - Date.now())); return () => clearTimeout(t); }, [due]);
+  useEffect(() => { if (!due) return; const t = view.setTimeout(() => setTick(k => k + 1), Math.max(0, due - Date.now())); return () => view.clearTimeout(t); }, [due, view]);
   return recent;
 }

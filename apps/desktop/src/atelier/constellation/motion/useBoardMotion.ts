@@ -61,8 +61,10 @@ const takesOver = (chain: readonly string[], id: string, all: readonly Session[]
  * Plays what changes on the board, after each draw: an agent that arrives, leaves or takes over, two that talk for the first time.
  * The board is always drawn at its final state; the animations go over it, and end there whatever interrupts them.
  */
-export function useBoardMotion({ stage, zones, lines, ends, order, sessions, archived, drawn, recipientsOf, view, links, machines, still, zoom, relay }: {
+export function useBoardMotion({ stage, page, zones, lines, ends, order, sessions, archived, drawn, recipientsOf, view, links, machines, still, zoom, relay }: {
   stage: RefObject<HTMLElement | null>;
+  /** The page the stage is in now. */
+  page: Document;
   zones: readonly PlacedZone[]; lines: readonly BoardLink[]; ends: ReadonlyMap<string, LinkEnd>;
   /** Every session the board could draw, whatever the filter. */
   order: readonly Session[];
@@ -182,11 +184,12 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
   }, [zones, lines, ends, order, view, links, online, still]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const page = stage.current?.ownerDocument;
-    const hide = () => { if (page?.hidden) cut(); };
-    page?.addEventListener('visibilitychange', hide);
-    return () => { page?.removeEventListener('visibilitychange', hide); cut(); last.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const hide = () => { if (page.hidden) cut(); };
+    page.addEventListener('visibilitychange', hide);
+    // What played in the page it leaves is over: an animation does not follow its element.
+    return () => { page.removeEventListener('visibilitychange', hide); cut(); };
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { last.current = null; }, []);
 
   const ready = useRef((key: string): Promise<void> | null => {
     const seatOf = last.current ? seatsBySession(last.current.sight.shot) : new Map<string, string>();

@@ -875,7 +875,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     },
     moveTab: step => wsStore.update(w => moveActive(w, step)), moveTabVertical: step => wsStore.update(w => moveActiveVertical(w, step)) }), [onLayout, wsStore, termStore, dispatch]);
   termPanel.current.group = n => ideKeys.focusGroup?.(n);
-  const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss } : null, toTerminal, atelier: front?.kind === 'atelier', ide: ideKeys });
+  const asked = sessionMenu.asking ?? (actions.pending ? { cancel: actions.cancel, ...(actions.pending.page && { page: actions.pending.page }) } : null);
+  const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss } : null, toTerminal, atelier: front?.kind === 'atelier', asking: asked, ide: ideKeys });
   const close = () => dispatch({ type: 'modal', modal: null });
   // Bumped by each broadcast that reached someone: the sidebar's selection, kept until then, is emptied.
   const [broadcastSent, setBroadcastSent] = useState(0);

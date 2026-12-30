@@ -1,6 +1,7 @@
-/** jsdom has no PointerEvent: a MouseEvent that carries the pointer's id and type stands in, so that a press keeps its coordinates. Imported for its effect. */
-if (typeof window.PointerEvent === 'undefined') {
-  window.PointerEvent = class extends MouseEvent {
+/** jsdom has no PointerEvent: a MouseEvent that carries the pointer's id and type stands in, so that a press keeps its coordinates. Each window has its own. */
+export function givePointer(view: Window & typeof globalThis): void {
+  if (typeof view.PointerEvent !== 'undefined') return;
+  view.PointerEvent = class extends view.MouseEvent {
     readonly pointerId: number;
     readonly pointerType: string;
     constructor(type: string, init: PointerEventInit = {}) {
@@ -10,3 +11,5 @@ if (typeof window.PointerEvent === 'undefined') {
     }
   } as unknown as typeof PointerEvent;
 }
+// Imported for its effect.
+givePointer(window);

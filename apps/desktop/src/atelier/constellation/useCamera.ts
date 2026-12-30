@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { clampZoom, FLOOR_KEEP, stepZoom, wheelZoom, ZOOM_MIN } from '@ledge/ui/atelier/zoom';
 import { useMotionPreferences } from '../../motionPreferences';
 import { elementOf, type ScreenKeyHandler } from '../../nav/screenKeys';
+import { useOwnWindow } from '../../shell/ownWindow';
 import type { Spot } from './place';
 
 /** Where the board stands in its stage: a board point `p` shows at `p * s + (x, y)`. */
@@ -18,6 +19,8 @@ export interface CameraApi {
   worldRef: RefObject<HTMLDivElement | null>;
   /** The dotted floor, which only slides. */
   dotsRef: RefObject<HTMLDivElement | null>;
+  /** The window the board is in: it follows its tab when that is detached, and back. */
+  view: Window & typeof globalThis;
   live(): Camera;
   /** Where the camera is going, or stands. */
   heading(): Camera;
@@ -85,6 +88,9 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
   const [camera, setCamera] = useState(HOME);
   const [fitted, setFitted] = useState(true);
   const { reduced } = useMotionPreferences();
+  const view = useOwnWindow(stageRef);
+  const own = useRef(view);
+  own.current = view;
 
   const box = useRef<Box>({ x: worldX, y: worldY, w: worldW, h: worldH });
   box.current = { x: worldX, y: worldY, w: worldW, h: worldH };
@@ -96,10 +102,11 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     let now = HOME;
     let size = { w: 0, h: 0 };
     let whole = true;
-    let frame = 0;
+    /** Stops the frame a glide waits for, in the window that owes it. */
+    let drop = () => {};
     /** Where a glide ends. */
     let end: Camera | null = null;
-    let resting: ReturnType<typeof setTimeout> | undefined;
+    let rested = () => {};
     const listeners = new Set<() => void>();
 
     const paint = () => {
@@ -130,24 +137,26 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       };
     };
     const move = (c: Camera) => { now = c; paint(); for (const l of listeners) l(); };
-    const settle = () => { clearTimeout(resting); setCamera(c => (c.x === now.x && c.y === now.y && c.s === now.s ? c : now)); };
-    const halt = () => { end = null; cancelAnimationFrame(frame); clearTimeout(resting); };
+    const settle = () => { rested(); setCamera(c => (c.x === now.x && c.y === now.y && c.s === now.s ? c : now)); };
+    const halt = () => { end = null; drop(); rested(); };
     const keepWhole = (on: boolean) => { whole = on; setFitted(on); };
 
     const jump = (c: Camera) => { halt(); move(inSight(c)); };
     const glide = (to: Camera) => {
-      if (still.current || document.hidden) { jump(to); settle(); return; }
+      const seen = own.current;
+      if (still.current || seen.document.hidden) { jump(to); settle(); return; }
       halt();
       const from = now, last = inSight(to);
       end = last;
-      const start = performance.now();
+      const start = seen.performance.now();
+      const ask = () => { const frame = seen.requestAnimationFrame(tick); drop = () => seen.cancelAnimationFrame(frame); };
       const tick = (t: number) => {
         const k = Math.min(1, Math.max(0, (t - start) / GLIDE_MS)), e = 1 - (1 - k) ** 3;
         move({ x: from.x + (last.x - from.x) * e, y: from.y + (last.y - from.y) * e, s: from.s + (last.s - from.s) * e });
-        if (k < 1) frame = requestAnimationFrame(tick);
+        if (k < 1) ask();
         else { end = null; settle(); }
       };
-      frame = requestAnimationFrame(tick);
+      ask();
     };
     const framing = (b: Box, max: number): Camera => {
       if (size.w === 0 || size.h === 0 || b.w <= 0 || b.h <= 0) return HOME;
@@ -187,7 +196,14 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       },
       // For the hook's own effects and gestures.
       hand: {
-        halt, settle, around, jump, wheel(c: Camera) { keepWhole(false); jump(c); resting = setTimeout(settle, WHEEL_REST_MS); },
+        halt, settle, around, jump, wheel(c: Camera) {
+          keepWhole(false);
+          jump(c);
+          const seen = own.current, timer = seen.setTimeout(settle, WHEEL_REST_MS);
+          rested = () => seen.clearTimeout(timer);
+        },
+        /** What was under way ends now where it was going: its window may give it no frame any more. */
+        land() { if (end) jump(end); settle(); },
         pan(c: Camera) { if (whole) keepWhole(false); jump(c); },
         /** The stage's size, read again; true when it changed. */
         measure(): boolean {
@@ -221,10 +237,12 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const observer = new ResizeObserver(() => { if (api.hand.measure()) api.hand.refit(false); });
+    // Each window tells sizes as it draws: a main window out of sight would tell nothing of a detached one.
+    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); });
     observer.observe(stage);
-    return () => { observer.disconnect(); api.hand.halt(); };
-  }, [api]);
+    return () => { observer.disconnect(); api.hand.land(); };
+  }, [api, view]);
+  useEffect(() => () => api.hand.halt(), [api]);
 
   const space = useRef(false);
   const arm = useCallback((on: boolean) => { space.current = on; stageRef.current?.classList.toggle('can-pan', on); }, []);
@@ -242,10 +260,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
 
   useEffect(() => {
     const stage = stageRef.current;
-    const view = stage?.ownerDocument.defaultView;
-    if (!stage || !view) return;
+    if (!stage) return;
     const { hand } = api;
-    const targetOf = (e: Event) => (e.target instanceof view.Element ? e.target : null);
     const inStage = (e: { clientX: number; clientY: number }): Spot => {
       const r = stage.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -253,7 +269,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
 
     const wheel = (e: WheelEvent) => {
       const zooming = e.ctrlKey || e.metaKey;
-      if (targetOf(e)?.closest('.board-popup')) { if (zooming) e.preventDefault(); return; }
+      if (elementOf(e.target)?.closest('.board-popup')) { if (zooming) e.preventDefault(); return; }
       e.preventDefault();
       const unit = e.deltaMode ? LINE_PX : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
       const c = api.live();
@@ -274,7 +290,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     };
     const down = (e: PointerEvent) => {
       if (held.size === 0 || e.pointerType !== 'touch') moved = false;
-      const target = targetOf(e);
+      const target = elementOf(e.target);
       if (e.button > 1 || target?.closest(NO_PAN) || (e.button === 0 && !space.current && target?.closest(GRIP))) return;
       // The middle button would start the browser's own scrolling.
       if (e.button === 1) e.preventDefault();
@@ -347,11 +363,13 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       view.removeEventListener('pointercancel', up);
       view.removeEventListener('keyup', keyup);
       view.removeEventListener('blur', blur);
+      // The window left keeps its releases for itself.
+      blur();
     };
-  }, [api, arm]);
+  }, [api, arm, view]);
 
   return useMemo(() => {
     const { hand: _hand, ...rest } = api;
-    return { ...rest, camera, fitted, stageRef, worldRef, dotsRef, keys };
-  }, [api, camera, fitted, keys]);
+    return { ...rest, view, camera, fitted, stageRef, worldRef, dotsRef, keys };
+  }, [api, view, camera, fitted, keys]);
 }

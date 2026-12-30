@@ -126,7 +126,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const [chosenId, setChosen] = useState<string | null>(null);
   /** The keys of the lines a message travels on. */
   const [flying, setFlying] = useState<ReadonlySet<string>>(NO_LINES);
-  const clock = useMessageClock(sessions);
+  const clock = useMessageClock(sessions, cam.view);
 
   const walk = useMemo(() => zones.flatMap(z => z.agents.map(({ agent, slot }) => ({ agent, zone: z, at: { x: z.box.x + slot.x, y: z.box.y + slot.y } }))), [zones]);
   const byId = useMemo(() => new Map(walk.map(w => [w.agent.session.id, w])), [walk]);
@@ -187,8 +187,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const seat = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('[data-agent]') ?? [])].find(el => el.dataset.agent === id);
   /** The zone of the agent under the pointer. */
   const hoveredIn = useRef<string | null>(null);
-  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(leaving.current), []);
+  const { view } = cam;
+  const leaving = useRef<number>(undefined);
+  // A pointer still over what another window shows tells nobody that it left.
+  useEffect(() => () => { view.clearTimeout(leaving.current); setHovered(null); }, [view]);
   // Asked only when the agents or their places change.
   useLayoutEffect(() => {
     // An agent that changes zone is another element: the browser forgets that it was hovered, without a word.
@@ -227,10 +229,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const chooseAmong = (ids: readonly string[]) => setChosen(now => (now !== null && ids.includes(drawn.get(now) ?? now) ? now : null));
   const blur = () => { holder.current = null; setFocused(null); setReached(null); };
   const point = (id: string | null) => {
-    clearTimeout(leaving.current);
+    view.clearTimeout(leaving.current);
     // A count that only this agent shows would vanish before the pointer reaches it.
     if (id === null && hovered !== null && lines.some(l => (l.a === hovered || l.b === hovered) && !l.hot && !l.task)) {
-      leaving.current = setTimeout(() => setHovered(null), REACH_MS);
+      leaving.current = view.setTimeout(() => setHovered(null), REACH_MS);
       return;
     }
     hoveredIn.current = id === null ? null : byId.get(id)?.zone.zone.key ?? null;
@@ -263,7 +265,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     },
     blur,
     count: {
-      hover(on: boolean) { if (on) clearTimeout(leaving.current); else point(null); },
+      hover(on: boolean) { if (on) view.clearTimeout(leaving.current); else point(null); },
       focus(line: BoardLink, spot: Spot, e: FocusEvent<HTMLElement>) {
         holder.current = { el: e.target, agents: [line.a, line.b] };
         chooseAmong([line.a, line.b]);
@@ -335,7 +337,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   })), [walk, placed, labels]);
 
   const { ready, under, over } = useBoardMotion({
-    stage: cam.stageRef, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, links, machines,
+    stage: cam.stageRef, page: view.document, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, links, machines,
     still: nav.paused || reduced, zoom: () => cam.live().s, relay: t.board.popup.relay
   });
 

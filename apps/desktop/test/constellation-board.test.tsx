@@ -543,7 +543,7 @@ describe('no label nor count covers a name, a circle or another count', () => {
       for (const o of [...labels, ...chips.slice(0, i)]) if (meet(c, o)) over.push(`${c.what} over ${o.what}`);
       for (const o of circles) if (onCircle(c, o)) over.push(`${c.what} over the circle of ${o.what}`);
     });
-    if (far) labels.forEach((l, i) => {
+    labels.forEach((l, i) => {
       labels.forEach((o, j) => { if (j < i && meet(l, o)) over.push(`the label of ${l.what} over ${o.what}'s`); });
       for (const o of circles) if (onCircle(l, o)) over.push(`the label of ${l.what} over the circle of ${o.what}`);
     });

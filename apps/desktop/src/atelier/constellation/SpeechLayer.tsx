@@ -63,7 +63,7 @@ export interface SpeechLayerProps {
  */
 export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, camera, popup, clock, tasks, still, carried, ready, seat, onOpen, onFlying, onFocus, onBlur, settleFocus }: SpeechLayerProps): JSX.Element {
   const { t } = useI18n();
-  const recent = useRecentTransmissions(tasks);
+  const recent = useRecentTransmissions(tasks, camera.view);
   const said = saidOf({ sessions, clock, tasks: recent, drawn, recipientsOf });
   /** What the pointer and the focus are on: it stays past its 5 s. */
   const [held, setHeld] = useState<{ pointer: Said | null; focus: Said | null }>({ pointer: null, focus: null });
@@ -153,7 +153,7 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
   return <>
     <div ref={sky} className="board-flights" aria-hidden="true">
       {airborne.map(({ flight, from, to, line }) => (
-        <Envelope key={flight.key} until={flight.until} task={flight.task} line={line} from={from} agents={agents} ready={ready}
+        <Envelope view={camera.view} key={flight.key} until={flight.until} task={flight.task} line={line} from={from} agents={agents} ready={ready}
           onUp={() => setFlights(now => now.map(f => (f.key === flight.key ? { ...f, up: true } : f)))}
           onLand={() => { setFlights(now => now.map(f => (f.key === flight.key ? { ...f, up: false } : f))); return to === undefined ? null : greet(seat(to)); }}
           onEnd={() => setFlights(now => now.filter(f => f.key !== flight.key))} />
@@ -188,8 +188,8 @@ function greet(agent: HTMLElement | undefined): Animation | null {
 }
 
 /** An envelope, or the pack's own image, from one circle to the other. Once on its way it is over without its line, whatever took the line away. */
-function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd }: {
-  until: number; task: boolean; line: BoardLink | undefined; from: string | undefined; agents: ReadonlyMap<string, LinkEnd>;
+function Envelope({ view, until, task, line, from, agents, ready, onUp, onLand, onEnd }: {
+  view: Window; until: number; task: boolean; line: BoardLink | undefined; from: string | undefined; agents: ReadonlyMap<string, LinkEnd>;
   ready(key: string): Promise<void> | null; onUp(): void; onLand(): Animation | null; onEnd(): void;
 }): JSX.Element | null {
   const pack = usePack(), theme = useTheme();
@@ -209,18 +209,18 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
   // leaves. The time its line takes to be drawn is not counted, up to as much again: a pack may make it long.
   const check = useRef(() => {});
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: number;
     check.current = () => {
-      clearTimeout(timer);
+      view.clearTimeout(timer);
       if (left.current) return;
       const { ms, since } = drawing.current;
       // While its line is being drawn, only that limit counts: the end of the drawing asks again.
       const rest = until + (since === null ? Math.min(BUBBLE_MS, ms) : BUBBLE_MS) - Date.now();
-      if (rest <= 0) live.current.onEnd(); else timer = setTimeout(() => check.current(), rest);
+      if (rest <= 0) live.current.onEnd(); else timer = view.setTimeout(() => check.current(), rest);
     };
     check.current();
-    return () => clearTimeout(timer);
-  }, [until]);
+    return () => view.clearTimeout(timer);
+  }, [until, view]);
   useEffect(() => {
     if (!there) {
       // Before it left, its line may only have dropped until the daemon counts the message.

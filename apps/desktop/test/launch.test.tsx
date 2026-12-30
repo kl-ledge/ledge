@@ -173,7 +173,7 @@ describe('LaunchComposer and its machines', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No project yet.');
   });
 
-  it('sends the launch message with the previewed name and table when complete', async () => {
+  it('sends the launch message with the previewed name and project when complete', async () => {
     const { client } = fakeClient();
     const user = userEvent.setup();
     const p = props(client, [local, nas]);

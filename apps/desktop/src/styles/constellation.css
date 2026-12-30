@@ -238,3 +238,6 @@
 .board-popup .conversation { flex: 1; min-height: 0; border: 0; background: var(--at-pane); }
 .board-popup :is(.messages, .session-thread) { max-height: none; }
 .board-popup .session-reply > .reply-note { margin-bottom: 12px; }
+
+/* A nickname given in a detached Atelier (SessionMenu.tsx): the sidebar's field, in the session menu's box. */
+.rename-there { padding: 6px 10px; }

@@ -1,3 +1,4 @@
+import { windowOf } from '../../../shell/ownWindow';
 import type { PackAnimations, PackEffect, PackMove } from '@ledge/protocol';
 import { pointOn, type Curve } from '../links';
 import type { Spot } from '../place';
@@ -64,9 +65,9 @@ export interface Playing {
   follow(): void;
 }
 
-interface Move { animation: Animation; end: number }
+interface Move { animation: Animation; end: number; view: Window }
 function move(el: Element, frames: Keyframe[], ms: number, delay = 0, easing = OUT, { times = 1, fill = 'both' }: { times?: number; fill?: FillMode } = {}): Move {
-  return { animation: el.animate(frames, { duration: ms, delay, easing, fill, iterations: times }), end: delay + ms * times };
+  return { animation: el.animate(frames, { duration: ms, delay, easing, fill, iterations: times }), end: delay + ms * times, view: windowOf(el) };
 }
 
 /** The parts of one change. */
@@ -82,16 +83,17 @@ class Reel {
   /** Moves that end together, and what they are drawn with. `then` comes only if nothing cut them short. */
   part(moves: readonly Move[], props: readonly Element[], then?: () => void): void {
     let left = moves.length;
+    const view = moves[0]?.view ?? window;
     const end = (cut: boolean) => {
       if (!this.parts.delete(end)) return;
-      clearTimeout(timer);
+      view.clearTimeout(timer);
       for (const { animation } of moves) { animation.onfinish = null; animation.cancel(); }
       for (const prop of props) prop.remove();
       if (!cut) then?.();
       this.check();
     };
     this.parts.add(end);
-    const timer = setTimeout(() => end(false), Math.max(...moves.map(m => m.end)) + GRACE_MS);
+    const timer = view.setTimeout(() => end(false), Math.max(...moves.map(m => m.end)) + GRACE_MS);
     for (const { animation } of moves) animation.onfinish = () => { if (--left === 0) end(false); };
   }
   linesDrawn(): void { this.settleDrawn(); }

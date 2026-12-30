@@ -86,7 +86,7 @@ function Grip({ title }: { title: string }): JSX.Element {
  *  the nickname selected at first (empty, « Surnom de Otto » greyed, when it has none). Enter or a click elsewhere keeps it, an emptied
  *  field removes it, Escape leaves it as it was. Nothing is refused, a nickname being only shown; the keys stay in the field (the
  *  tree's own E, Delete, H… would act on the row). */
-function RenameField({ session, outdated, onDone }: { session: Session; outdated: string | null; onDone(label: string | null): void }): JSX.Element {
+export function RenameField({ session, outdated, onDone }: { session: Session; outdated: string | null; onDone(label: string | null): void }): JSX.Element {
   const { t } = useI18n();
   const r = t.side.rename;
   const [value, setValue] = useState(session.label ?? '');
