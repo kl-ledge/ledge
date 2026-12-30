@@ -20,7 +20,7 @@ nothing, and `pnpm test` skips this package.
 - `src/config.ts`: public URL and the download, GitHub, guide and release-notes links. The footer version is read at
   build time from `packages/ledge/package.json` (`pnpm version:set` stamps this package too).
 - `src/i18n/fr.ts` is the typed catalogue (`Catalogue`) and the approved mockup's French, word for word
-  (`mockup/Main.dc.html`). `en.ts` is typed against it. `rich()` fills `{name}` holes; a hole with no markup fails the build.
+  (`mockup/Accueil.html`, `mockup/Installer.html`). `en.ts` is typed against it. `rich()` fills `{name}` holes; a hole with no markup fails the build.
 - `src/components/` is one component per section. `src/styles/tokens.css` then `site.css`. Do not invent a section the
   mockup does not have.
 - `public/media/` is real captures. `capture/` records them into `$SITE_CAPTURE_OUT` (default `/tmp/ledge-site-capture`)

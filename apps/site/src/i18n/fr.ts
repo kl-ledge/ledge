@@ -1,4 +1,4 @@
-// The French copy, word for word the text of the approved mockup (`mockup/Main.dc.html`).
+// The French copy, word for word the text of the approved mockup (`mockup/Accueil.html`, `mockup/Installer.html`).
 // A `{name}` hole is filled by the component with a piece of markup (a command in `<code>`, a coloured word) or a value.
 export const fr = {
   meta: {
