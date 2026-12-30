@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { fakeSession } from '@ledge/fleet/test/mockDaemon';
+import type { Helper, Projects, Session, Task } from '@ledge/protocol';
+import { sceneOf } from '../src/atelier/layout';
+import { badgeOf, boardOf, type BoardZone } from '../src/atelier/constellation/model';
+
+const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: id, color: 'blue' as const, description: '', repos: [] })), rules: [] };
+const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 9, min)).toISOString();
+const session = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'idle', ...extra });
+const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
+interface Given { sessions?: readonly Session[]; tasks?: readonly Task[]; helpers?: boolean; held?: Session; byRig?: boolean }
+const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
+  boardOf(sceneOf(order, PROJECTS, projectIdOf, 'all', o.byRig ?? true), {
+    sessions: o.sessions ?? order, tasks: o.tasks ?? [], projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {})
+  });
+const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
+const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
+const task = (id: string, extra: Partial<Task>): Task => ({ id, title: id, giver: 'x', giverName: 'x', owner: 'a', ownerName: 'a', state: 'open', at: at(0), updatedAt: at(0), log: [], ...extra });
+
+describe('state and badge', () => {
+  it('reads each state as the bots do', () => {
+    const states = (['starting', 'working', 'waiting_permission', 'waiting_input', 'idle', 'exited', 'error'] as const).map(state => only(session('a', { state })).state);
+    expect(states).toEqual(['starting', 'work', 'approval', 'question', 'free', 'free', 'error']);
+    expect(only(session('a', { state: 'waiting_permission', offline: true })).state).toBe('offline');
+    expect(only(session('a', { helpers: [{ id: 'h', kind: 'Explore', task: 't', state: 'working' }] })).state).toBe('work');
+  });
+
+  it('an idle agent that asks is a question', () => {
+    const a = only(session('a', { asks: true }));
+    expect([a.state, badgeOf(a)]).toEqual(['question', 'question']);
+  });
+
+  it('a working one keeps the badge', () => {
+    const a = only(session('a', { state: 'working', asks: true }));
+    expect([a.state, badgeOf(a)]).toEqual(['work', 'question']);
+    expect(badgeOf(only(session('a', { state: 'working' })))).toBeNull();
+    expect(badgeOf(only(session('a', { state: 'waiting_permission', asks: true })))).toBe('approval');
+    expect(badgeOf(only(session('a', { asks: true, offline: true })))).toBeNull();
+  });
+});
+
+describe('what an agent shows', () => {
+  it('its topic is the open task it holds, taken first then the latest, else the session\'s', () => {
+    const a = session('a', { topic: 'Subject' });
+    expect(only(a).topic).toBe('Subject');
+    expect(only(a, { tasks: [task('closed', { state: 'done' }), task('other', { owner: 'b' })] }).topic).toBe('Subject');
+    expect(only(a, { tasks: [task('old', {}), task('new', { updatedAt: at(5) })] }).topic).toBe('new');
+    expect(only(a, { tasks: [task('taken', { state: 'taken' }), task('new', { updatedAt: at(5) })] }).topic).toBe('taken');
+    expect(only(session('a', { title: '' })).topic).toBeNull();
+  });
+
+  it('says what it is running now', () => {
+    const running = [{ tool: 'Bash', label: 'pnpm test', since: at(0) }];
+    expect(only(session('a', { state: 'working', running })).doing).toBe('pnpm test');
+    expect(only(session('a', { running })).doing).toBeNull();
+  });
+
+  it('shows the helpers still at work, when asked to', () => {
+    const helpers: Helper[] = [{ id: 'h1', kind: 'Explore', task: 't', state: 'working' }, { id: 'h2', kind: 'Explore', task: 't', state: 'exited' }];
+    expect(only(session('a', { helpers }), { helpers: true }).helpers.map(h => h.id)).toEqual(['h1']);
+    expect(only(session('a', { helpers })).helpers).toEqual([]);
+  });
+});
+
+describe('zones', () => {
+  it('the most populated first, « Sans projet » is last', () => {
+    const none = ['n1', 'n2', 'n3'].map(id => session(id, { cwd: '/tmp' }));
+    const zones = board([session('a'), session('p1', { cwd: '/w/pay' }), session('p2', { cwd: '/w/pay' }), ...none]);
+    expect(seen(zones)).toEqual(['pay:p1,p2', 'ledge:a', 'none:n1,n2,n3']);
+    expect(zones.map(z => z.project?.id ?? null)).toEqual(['pay', 'ledge', null]);
+    expect(zones[2]!.agents[0]!.zone).toBe('none');
+  });
+
+  it('rigs grouping gives one zone per rig', () => {
+    const seat = (id: string, rig: string) => session(id, { source: 'rig', rig: { seat: `${id}@${rig}`, name: rig } });
+    const order = [session('a'), seat('x1', 'dev'), seat('x2', 'dev'), seat('y1', 'docs')];
+    const zones = board(order);
+    expect(seen(zones)).toEqual(['rig:dev:x1,x2', 'ledge:a', 'rig:docs:y1']);
+    expect(zones[0]!.rig).toMatchObject({ kind: 'rig', name: 'dev', project: 'ledge' });
+    expect(zones[1]!.rig).toBeUndefined();
+    expect(seen(board(order, { byRig: false }))).toEqual(['ledge:a']);
+  });
+});
+
+describe('the session read in the popup', () => {
+  const a = session('a'), gone = session('b', { state: 'exited', exitedAt: at(30), archivedAt: at(30) });
+
+  it('the session read in the popup stays when it ends', () => {
+    expect(seen(board([a], { sessions: [a, gone], held: gone }))).toEqual(['ledge:a,b']);
+    expect(seen(board([a], { sessions: [a, gone] }))).toEqual(['ledge:a']);
+    expect(seen(board([a, gone], { held: gone }))).toEqual(['ledge:a,b']);
+  });
+
+  it('brings its zone back when it was alone there', () => {
+    const zones = board([a], { held: { ...gone, cwd: '/w/pay' } });
+    expect(seen(zones)).toEqual(['ledge:a', 'pay:b']);
+    expect(zones[1]!.project?.name).toBe('pay');
+    expect(seen(board([a], { held: { ...gone, cwd: '/tmp' } }))).toEqual(['ledge:a', 'none:b']);
+    expect(seen(board([a], { held: { ...gone, rig: { seat: 'b@dev', name: 'dev' } } }))).toEqual(['ledge:a', 'rig:dev:b']);
+  });
+
+  it('is not added beside the session that took its seat', () => {
+    const next = session('b2', { name: 'b', startedAt: at(40) });
+    const zones = board([a, next], { sessions: [a, gone, next], held: gone });
+    expect(seen(zones)).toEqual(['ledge:a,b2']);
+    expect(zones[0]!.agents[1]!.seat).toBe('b');
+  });
+});
+
+describe('seats', () => {
+  const run = (id: string, from: number, to?: number) => session(id, { name: 'Otto', startedAt: at(from), ...(to === undefined ? {} : { state: 'exited' as const, exitedAt: at(to) }) });
+
+  it('is the first session of the relay chain, itself without one', () => {
+    const chain = [run('z1', 0, 1), run('y2', 2, 3), run('x3', 4)];
+    expect(board([chain[2]!], { sessions: chain })[0]!.agents.map(a => a.seat)).toEqual(['z1']);
+    expect(only(session('a')).seat).toBe('a');
+  });
+
+  it('follows a relief whose name changes, one circle while both sessions live', () => {
+    const old = session('a', { name: 'Otto', startedAt: at(0) });
+    const relief = session('b', { name: 'Nova', startedAt: at(5), relieves: { id: 'a', name: 'Otto', at: at(5) } });
+    const zones = board([old, relief]);
+    expect(zones[0]!.agents.map(x => [x.session.id, x.seat])).toEqual([['b', 'a']]);
+  });
+
+  it('two live sessions of one name have a seat each', () => {
+    expect(board([run('a', 0), run('b', 1)])[0]!.agents.map(x => x.seat)).toEqual(['a', 'b']);
+  });
+});
