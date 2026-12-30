@@ -7,7 +7,9 @@ import type { ClientMessage, IssuesCmd, IssuesResult, IssueWatch, IssueWatchView
 import { confirmOnTerminal, issuesArgs, issuesOnClient, NoTerminal, runIssues, type IssuesOptions } from '../src/cli/issues.js';
 import type { Client } from '../src/client.js';
 import { createCommands, type CommandDeps } from '../src/daemon/issues/commands.js';
-import { absent, skipped, tooMany } from '../src/daemon/issues/notices.js';
+import { wakeOf } from '../src/daemon/issues/brief.js';
+import { absent, notNow, refused, skipped, stale, stopped, stuck, stuckIssues, tooMany, unread } from '../src/daemon/issues/notices.js';
+import { createIssueRig } from '../src/daemon/issues/rig.js';
 import { newWatch } from '../src/daemon/issues/state.js';
 
 const REPO = 'github.com/kl-ledge/ledge';
@@ -373,7 +375,7 @@ describe('ledge issues: width', () => {
   });
   const answer: Answer = {
     views: [long], brief: { title: `Issue GitHub #7 : ${title}`, text: brief },
-    related: `Travail existant :\n- PR #3 (open) ${title} — fix/dark — https://github.com/kl-ledge/ledge-desktop-integration/pull/3\n- worktree ${'x'.repeat(150)}`,
+    related: `Travail existant :\n- PR #3 (open) ${title} — fix/dark — https://github.com/kl-ledge/ledge-desktop-integration/pull/3\n- worktree /home/owner/worktrees/${'x'.repeat(100)}/un dossier avec des espaces/${'y'.repeat(40)}`,
     reason: 'La question « Faire / Plus tard » posée pour cette issue n’a plus d’effet : tu peux l’ignorer, rien d’autre n’est à faire.'
   };
   const exists: Answer = { code: 'exists', reason: `${repo} est déjà surveillé. Pour changer ses réglages, par exemple le siège : ledge issues edit ${repo} --to <siège>` };
@@ -383,6 +385,8 @@ describe('ledge issues: width', () => {
   const within = (s: string, what: string) => {
     for (const line of s.split('\n')) {
       if (line.includes('PROBLEM') || line.includes(file) || line.includes('BRIEF')) continue;
+      // The existing work is branches and worktree paths, to be copied too.
+      if (answer.related!.split('\n').includes(line)) continue;
       // The preview's brief is its title and its text.
       if (what.startsWith('preview ') && line === `Issue GitHub #7 : ${title}`) continue;
       expect([...line].length, `${what}: ${line}`).toBeLessThanOrEqual(100);
@@ -412,7 +416,8 @@ describe('ledge issues: width', () => {
     expect(await run(['list'])).toContain(problem);
     expect(await run(['show', repo])).toContain(file);
     expect(await run(['preview', repo, '7'])).toContain(brief);
-    expect(await run(['give', repo, '7'], { confirm: async () => { throw new NoTerminal(); } })).toContain('https://github.com/kl-ledge/ledge-desktop-integration/pull/3');
+    const work = await run(['give', repo, '7'], { confirm: async () => { throw new NoTerminal(); } });
+    for (const line of answer.related!.split('\n')) expect(work.split('\n')).toContain(line);
   });
 });
 
@@ -474,6 +479,76 @@ describe('ledge issues: run', () => {
       const r = await runIssues(args);
       expect(r.code, args.join(' ')).toBe(1);
       expect(r.line).toContain('ledge issues import-bot');
+    }
+  });
+});
+
+describe('ledge issues: commands in the daemon texts', () => {
+  const repo = 'github.com/some-rather-long-organisation/ledge-desktop-integration';
+  const seat = 'integration-pilot-lead@ledge-dev-integration', rig = 'ledge-dev-integration';
+  const short = 'some-rather-long-organisation/ledge-desktop-integration';
+  type Named = [text: string, commands: string[]];
+
+  /** What commands.ts answers to `cmd` about a watch set as `over` says. */
+  async function answered(cmd: Partial<IssuesCmd>, over: Partial<IssueWatch> = {}, at = repo): Promise<string> {
+    const run = createCommands({
+      state: { v: 1, watches: at ? { [at]: { watch: newWatch({ ...over, origin: at, seat }), issues: {}, told: {} } } : {} },
+      loaded: { ok: true }, stopping: () => false, alone: (work: () => Promise<unknown>) => work(), signedIn: async () => new Set<string>()
+    } as unknown as CommandDeps);
+    return (await run({ type: 'issues.cmd', rid: '1', op: 'add', repo, ...cmd })).reason!;
+  }
+  /** What rig.ts says when OpenRig keeps the issue's row for another seat. */
+  async function kept(state: string): Promise<string> {
+    const there = `other-${seat}`;
+    const rigs = createIssueRig(
+      (async () => ({ code: 0, stdout: JSON.stringify({ state, destinationSession: there }) })) as never,
+      { task: async () => ({ ok: false, reused: true, reason: 'qitem_id_reuse' }) } as never
+    );
+    const r = await rigs.give(repo, 7, seat, { title: 't', text: 'b' });
+    return r.ok ? '' : r.reason;
+  }
+
+  async function texts(): Promise<Named[]> {
+    const start = `rig up ${rig} --existing --yes`, look = `rig ps --nodes --rig ${rig}`;
+    const edit = `ledge issues edit ${repo} --to <siège>`, give = `ledge issues give ${repo} <numéro>`;
+    const back = `ledge issues edit ${repo} --to other-${seat}`;
+    const added = await answered(
+      { op: 'import', imported: { repo: 'Some-Rather-Long-Organisation/ledge-desktop-integration', baseline: 1, sent: {} } },
+      { state: 'paused', checkout: "/home/o/l'atelier, (vieux) travail", featureLabels: ['good first', 'fonctionnalit'] }
+    );
+    return [
+      ...(['no-wake', 'no-coordinator', 'not-asked', 'not-back'] as const).map((why): Named => [stopped(repo, seat, [1, 2], why).text, [start]]),
+      [stuck(repo, seat, [1], 'le siège démarre').text, [look]],
+      [stuckIssues(repo, 'held:1', [1], 'x', `Pour voir l’état du rig : ${look}`).text, [look]],
+      [absent(repo, seat, [1]).text, [edit]],
+      [refused(repo, seat, [1], 'auth').text, [start]], [refused(repo, seat, [], 'billing').text, [start]],
+      [notNow(repo, seat, { state: 'stopped' })!, [start]], [notNow(repo, seat, { state: 'unreadable' })!, [look]],
+      [notNow(repo, seat, { state: 'absent' })!, [edit]],
+      [unread(repo, 'unauthenticated', 'x').text, ['gh auth login']], [unread(repo, 'error', 'x').text, [`gh repo view ${short}`]],
+      [tooMany(repo, 4).text, [give]], [stale(repo, seat, 1, 2).text, [look]],
+      [skipped(repo, 9, 'x'), [`ledge issues give ${repo} 9`]],
+      [wakeOf({ rig, numbers: [1], origin: repo }).body, [start]],
+      [await kept('failed'), [back]], [await kept('pending'), [back]],
+      [await answered({ watch: { seat } }), [`ledge issues edit ${repo} --to <siège>`]],
+      [await answered({ op: 'import', imported: {} }), [`ledge issues pause ${repo}`]],
+      [await answered({ op: 'pause' }, {}, ''), [`ledge issues add ${repo} --to <siège>`]],
+      [await answered({ op: 'preview', number: 7 }), ['gh auth login']],
+      // The second is as `addCommand` writes it, a quoted argument holding a quote, a comma and a parenthesis.
+      [added, [`ledge issues rm ${repo}`, added.slice(added.indexOf('puis ') + 5)]]
+    ];
+  }
+
+  it('keeps each one whole on a line, wherever it starts', async () => {
+    const named = await texts();
+    expect(named.at(-1)![1][1]).toMatch(/^ledge issues add .*'good first,fonctionnalit'.* --paused$/);
+    for (const [text, commands] of named) {
+      expect(text.match(/ledge issues|rig up|rig ps|gh auth|gh repo/g), text).toHaveLength(commands.length);
+      // Padding walks the commands across every column.
+      for (let pad = 0; pad < 100; pad += 3) {
+        const { client } = fake(() => ({ code: 'failed', reason: `${'x '.repeat(pad / 2 | 0)}${pad % 2 ? 'y' : ''}${text}` }));
+        const lines = (await issuesOnClient(client, ['give', repo, '7', '--yes'], options())).line.split('\n');
+        for (const command of commands) expect(lines.some(l => l.includes(command)), `${pad}: ${command}\n${lines.join('\n')}`).toBe(true);
+      }
     }
   });
 });

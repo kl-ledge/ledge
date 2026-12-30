@@ -199,26 +199,30 @@ export function issuesArgs(args: string[], cwd = process.cwd()): Parsed | undefi
 // ── Printing ──
 
 const WIDTH = 100;
-/** A command the owner is told to type: it runs from after a colon, or « puis », to the end of its line. */
-const COMMAND = /(?<=^|: |puis )(ledge issues|rig up|rig ps|gh auth|gh repo) .*$/;
 /**
- * A message wrapped between words. A URL stays whole, and so does a command, to be copied. Problem texts, instruction paths
- * and the preview's brief are not passed through here: they are printed as they are, so their commands and paths copy whole.
+ * A command the owner is told to type, wherever it stands in a sentence: it runs to the end of its line, or to the comma,
+ * parenthesis or closing quote that ends it. A quoted argument is part of it, whatever it holds.
+ */
+const COMMAND = /(?<![\w-])(?:ledge (?:issues|claude|daemon)|rig (?:up|ps)|gh (?:auth|repo))(?![\w-])(?:'[^']*'|\\.|,(?!\s|$)|[^'\\,)"`»])*/g;
+/**
+ * A message wrapped between words. A URL stays whole, and so does a command, to be copied. Problem texts, instruction paths,
+ * the existing work and the preview's brief are not passed through here: they are printed as they are, so their commands and
+ * paths copy whole.
  */
 function wrap(message: string): string {
   return message.split('\n').flatMap(line => {
-    const command = COMMAND.exec(line);
-    const before = command ? line.slice(0, command.index).trimEnd() : line;
-    const words = [...(before ? before.split(' ') : []), ...(command ? [command[0]] : [])];
+    // A command's spaces are held by NUL, which `visible` lets no text of the daemon carry, so that it is one word.
+    const held = line.replace(COMMAND, c => c.trimEnd().replaceAll(' ', '\0') + c.slice(c.trimEnd().length));
     const out: string[] = [];
     let current: string | undefined;
-    for (const word of words) {
+    for (const part of held.split(' ')) {
+      const word = part.replaceAll('\0', ' ');
       const joined = current === undefined ? word : `${current} ${word}`;
       if (cells(joined) <= WIDTH) { current = joined; continue; }
       if (current !== undefined) out.push(current.trimEnd());
       current = current === undefined ? word : `  ${word}`;
       // A word wider than a line is broken, unless it is there to be copied.
-      if (cells(current) > WIDTH && word !== command?.[0] && !word.startsWith('https://')) {
+      if (cells(current) > WIDTH && word === part && !word.startsWith('https://')) {
         const pieces = row([], [{ text: word }], null, WIDTH - 2).map(text);
         current = `  ${pieces.pop()!}`;
         out.push(...pieces.map(p => `  ${p}`));
@@ -407,7 +411,7 @@ export async function issuesOnClient(client: Client, args: string[], o: IssuesOp
           const refused = failure(r);
           if (refused) return refused;
           const title = row([], [{ text: oneLine(r.brief?.title ?? '') }], null, WIDTH, { indent: 2 }).map(text);
-          const shown = [...title, wrap(visible(r.related ?? ''))].join('\n');
+          const shown = [...title, visible(r.related ?? '')].join('\n');
           let yes: boolean;
           // Wrapping trims the line's end, and the answer is typed one space after the question.
           try { yes = await o.confirm(`${shown}\n${wrap(t.ask(oneLine(repo), number).trimEnd())} `); }
