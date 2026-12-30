@@ -1,6 +1,6 @@
 # The site tells all of Ledge, and how to set it up
 
-Date: 2026-12-30. Status: draft, waiting for the owner's approval. Target: `apps/site` (https://kl-ledge.dev), at Ledge 0.92.1.
+Date: 2026-12-30. Status: approved by the owner on 2026-12-30. Target: `apps/site` (https://kl-ledge.dev), at Ledge 0.92.1.
 
 ## Intent
 
@@ -135,3 +135,8 @@ capture work, the length of videos (as short as the story allows).
 3. Mockups, dictation and routines are in the list, without a large capture of their own on the home page.
 4. Setups that need real hardware or accounts are checked against the sources only.
 5. The installer without WSL is on the setup page as a preview, not on the home page.
+
+## Open, with the default used until the owner says otherwise
+
+- How to get invited to the hosted relay: no contact is known, so the page says « sur invitation » first and points to setup 4.
+- Whether the installer without WSL was tried on a real PC: not confirmed, so it stays « Aperçu ».
