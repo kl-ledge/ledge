@@ -2460,6 +2460,15 @@ export const fr = {
         defaultPerson: 'ledge · personne par défaut',
         coordinator: 'coordinateur', handling: (n: number) => `répartit ${n} ${n > 1 ? 'demandes' : 'demande'}`, coordinatorName: 'Ledge',
         write: 'Écrire à Ledge', hideDelivered: 'Masquer les livrées', newRequest: '+ Nouvelle demande',
+        /** The card of a GitHub issue (docs/mockups/ledge-issue-cards.html). */
+        issue: {
+          mark: (n: number) => `GitHub #${n}`, link: (n: number) => `Issue GitHub #${n}`, by: (author: string) => `ouverte par @${author}`,
+          woken: 'L’équipe est arrêtée : relance demandée au coordinateur', stopped: 'L’équipe est arrêtée', seatStopped: 'arrêté',
+          waiting: 'En attente', stoppedLead: 'L’équipe est arrêtée.',
+          wokenBody: (at: string, who: string) => `Ledge a demandé au coordinateur de la relancer à ${at}, et donnera l’issue dès que ${who} sera là.`,
+          stoppedBody: (who: string) => `Ledge donnera l’issue dès que ${who} sera là.`,
+          wokenEvent: 'Relance demandée au coordinateur', readyEvent: 'Issue prête à être donnée'
+        },
         /** #196: the « Autorisation » Ledge raises when Claude Code's auto mode refused a seat's action (docs/mockups/ledge-openrig-auto-denied.md,
          *  board-auto-denied/words.ts). « Le mode auto a refusé » and « Raison : » are the session thread's `autoDenied`. */
         denied: {

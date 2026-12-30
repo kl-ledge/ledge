@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createECDH, randomBytes } from 'node:crypto';
 import { DEFAULT_DEVICE_PREFS, type DevicePrefs, type MobileState, type PushPayload, type PushSend, type PushSendResult } from '@ledge/protocol';
-import { createNotifier, wanted } from '../src/mobile/push/notifier.js';
+import { createNotifier, topicOf, wanted } from '../src/mobile/push/notifier.js';
 import { resolvedFor } from '../src/mobile/push/triggers.js';
 
 // The point's push left the daemon with the chat (#40): the notifier still knows its kind, which the protocol keeps for older
@@ -57,10 +57,29 @@ describe('point push', () => {
     const t = setup();
     await t.n.notify(pointPush('Two things wait for you', 2), undefined, 'dev1');
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]).toMatchObject({ urgency: 'normal', topic: 'point' });
+    expect(t.sent[0]).toMatchObject({ urgency: 'normal', topic: 'point---' });
     const held = setup({ prefs: new Map([['dev1', off]]) });
     await held.n.notify(pointPush('x', 0), undefined, 'dev1');
     expect(held.sent).toHaveLength(0);
+  });
+});
+
+describe('the topic of a push', () => {
+  it('is always whole groups of four Base64 characters: Apple refuses any other length it cannot decode', async () => {
+    const t = setup();
+    // The evening summary's own tag: 13 characters, which no Base64 text has.
+    await t.n.notify(payload('point', { tag: 'board-evening' }), 'api');
+    expect(t.sent[0]!.topic).toBe('board-evening---');
+    for (let n = 1; n <= 32; n++) {
+      const topic = topicOf('a'.repeat(n));
+      expect([topic.length % 4, topic.length <= 32, /^[A-Za-z0-9_-]+$/.test(topic)]).toEqual([0, true, true]);
+    }
+  });
+
+  it('a refusal says the push service\'s own reason in the log', async () => {
+    const t = setup({ result: { result: 'failed', status: 400, reason: 'BadWebPushTopic' } });
+    await t.n.notify(payload(), 'api');
+    expect(t.logs).toEqual(['push: not sent to device dev1 (status 400, BadWebPushTopic)']);
   });
 });
 
@@ -73,7 +92,7 @@ describe('push notifier', () => {
     t.visible.clear();
     await t.n.notify(payload(), 'api');
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]).toMatchObject({ endpoint: ENDPOINT, ttl: 3600, urgency: 'high', topic: 'api' });
+    expect(t.sent[0]).toMatchObject({ endpoint: ENDPOINT, ttl: 3600, urgency: 'high', topic: 'api-' });
   });
 
   it('an offline device with a subscription is sent to (the phone is not in front)', async () => {
@@ -113,7 +132,7 @@ describe('push notifier', () => {
     const t = setup();
     await t.n.notify(payload('decision', { title: 'Otto attend votre décision', url: '/#/chat', tag: 't1a2b3c' }), undefined);
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]).toMatchObject({ urgency: 'high', topic: 't1a2b3c' });
+    expect(t.sent[0]).toMatchObject({ urgency: 'high', topic: 't1a2b3c-' });
   });
 
   it('requests are not held back by the finished delay', async () => {
@@ -137,7 +156,7 @@ describe('push notifier', () => {
     await t.n.notify(done, 'api');
     // dev2 never got the request, dev3's service worker does not know `resolved`.
     expect(t.sent.map(m => m.endpoint)).toEqual([ENDPOINT]);
-    expect(t.sent[0]).toMatchObject({ urgency: 'normal', topic: 'api' });
+    expect(t.sent[0]).toMatchObject({ urgency: 'normal', topic: 'api-' });
     await t.n.notify(done, 'api');
     expect(t.sent).toHaveLength(1);
   });
@@ -237,7 +256,7 @@ describe('push notifier', () => {
     t.visible.add('dev2');
     await t.n.notify(pointPush('Un point', 3), undefined, 'dev1');
     expect(t.sent).toHaveLength(1);
-    expect(t.sent[0]).toMatchObject({ endpoint: ENDPOINT, urgency: 'normal', topic: 'point' });
+    expect(t.sent[0]).toMatchObject({ endpoint: ENDPOINT, urgency: 'normal', topic: 'point---' });
     // Hidden or not, `only` names who may be told; the visible one gets nothing.
     await t.n.notify(pointPush('Un point', 3), undefined, 'dev2');
     expect(t.sent).toHaveLength(1);

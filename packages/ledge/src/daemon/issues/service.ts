@@ -3,6 +3,7 @@ import { log } from '../../log.js';
 import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
+import { heldIssues, issueBoard, type HeldIssue, type IssueBoard } from './board.js';
 import { createCommands } from './commands.js';
 import { createFeatures, numbersOf } from './features.js';
 import { gateOf, HELD_MS } from './gate.js';
@@ -35,6 +36,8 @@ export interface IssueService {
   /** Waits for the call in flight, whose result is saved; no other is made. */ stop(): Promise<void>;
   /** One pass of every watch, or of `origin` alone; never rejects. */ pass(origin?: string): Promise<void>;
   views(): IssueWatchView[];
+  /** What the Missions board shows of the watches. */ board(): IssueBoard;
+  /** `call` gets the first line of each problem that starts, once OpenRig has its news: the phone's push. */ onAlert(call: (text: string, key: string) => void): void;
   /** Answers a command; never rejects. */ run(cmd: IssuesCmd): Promise<IssuesResult>;
 }
 
@@ -50,6 +53,7 @@ export interface IssueServiceDeps {
 /** What is known of a watch since the daemon started. */
 interface Run extends Reading {
   held: number[]; files: IssueWatchView['instructions'];
+  /** Those kept because the team is stopped, as the board shows them. */ stopped: HeldIssue[];
   /** Since when the seat's state, which usually settles by itself, holds issues. */ heldSince?: number;
   waits: Waits;
   /** When the rows given were last read. */ rowsReadAt?: number;
@@ -60,6 +64,8 @@ type Login = () => Promise<Problem[] | null>;
 
 export function createIssueService(deps: IssueServiceDeps): IssueService {
   const { loaded } = deps, now = deps.now ?? Date.now;
+  let heard: ((text: string, key: string) => void) | undefined;
+  const alert = (text: string, key: string): void => heard?.(text, key);
   let stopping = false;
   /** A call that is not made once the daemon stops: throwing ends the pass there, where an answer could pass for a fact. */
   const live = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
@@ -85,7 +91,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const iso = (): string => new Date(now()).toISOString();
   const runOf = (origin: string): Run => {
     let run = runs.get(origin);
-    if (!run) runs.set(origin, run = { held: [], files: [], waits: new Map() });
+    if (!run) runs.set(origin, run = { held: [], stopped: [], files: [], waits: new Map() });
     return run;
   };
   /** Asked again before each thing done: a watch can be paused or removed in the middle of a pass. */
@@ -95,7 +101,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   /** Forgets what failed or waited since the daemon started. */
   function restart(origin: string): void {
     const lastReadAt = runs.get(origin)?.lastReadAt;
-    runs.set(origin, { held: [], files: [], waits: new Map(), ...(lastReadAt ? { lastReadAt } : {}) });
+    runs.set(origin, { held: [], stopped: [], files: [], waits: new Map(), ...(lastReadAt ? { lastReadAt } : {}) });
   }
 
   const readLogin: Login = () => claudeAuth().then(s => loginProblems(s, now()), () => null);
@@ -247,6 +253,8 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       const left = allGiven ? [] : ready.filter(n => kept.issues[n]?.status !== 'given');
       const asking = numbersOf(kept, e => e.asking === true);
       run.held = sorted([...left, ...run.waits.keys(), ...asking]);
+      // A team asked to start is still away until its seat runs.
+      run.stopped = !gate.open && (seen === 'stopped' || kept.wake) ? heldIssues(kept, left, fresh.issues, run.stopped, iso()) : [];
       if (!gate.open) problem = gate.problem;
       // An OpenRig that does not answer holds the asks too.
       const bySeat = gate.open ? [] : sorted([...left, ...(Array.isArray(nodes) ? [] : asking)]);
@@ -277,7 +285,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
         return rows.read.has(key);
       },
       url: key => (/^(?:stale|held):/.test(key) ? issueUrl(origin, Number(key.split(':')[1])) : issuesUrl(origin))
-    }, { rig, outbox, now });
+    }, { rig, outbox, now, alert });
     const pages = Object.keys(kept.told).find(key => key.startsWith('pages'));
     if (fresh?.truncated && pages && !kept.told[pages]!.untold) {
       delete kept.told[pages];
@@ -298,7 +306,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     await tell({
       told, scope: 'machine', may: () => watchesOn().length > 0, current: [...(signIn ?? []), ...full],
       read: key => (key === 'tmp' ? disk !== null : signIn !== null), url: () => issuesUrl(first.watch.origin)
-    }, { rig, outbox, now });
+    }, { rig, outbox, now, alert });
   }
 
   /** The state could not be read, so nothing is kept: told once for each start of the daemon. */
@@ -378,6 +386,8 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       if (loaded.ok) await deps.journal.flush().catch(e => log(`issues: state not saved at stop: ${redact((e as Error).message)}`));
     },
     pass,
+    onAlert(call) { heard = call; },
+    board: () => issueBoard(Object.values(state.watches).filter(kept => !kept.removed).map(kept => ({ kept, held: isOn(kept) ? runOf(kept.watch.origin).stopped : [] }))),
     views: () => Object.values(state.watches).filter(kept => !kept.removed).map(viewOf)
   };
 }

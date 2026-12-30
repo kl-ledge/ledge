@@ -596,10 +596,12 @@ describe('a stopped rig', () => {
     await t.after(18);
     expect([t.w.wakes.length, t.w.gives, t.w.news]).toEqual([1, [], []]);
     expect(t.w.service.views()[0]!.held).toEqual([11, 12]);
+    expect(t.w.service.board().held.map(c => [c.issue!.number, c.issue!.held])).toEqual([11, 12].map(n => [n, { wokenAt: new Date(T0).toISOString() }]));
 
     t.w.seat = 'running';
     await t.after(2);
     expect(t.given()).toEqual([11, 12]);
+    expect([t.w.service.board().held, [...t.w.service.board().given.values()].map(g => g.issue.number)]).toEqual([[], [11, 12]]);
     t.w.seat = 'stopped';
     await t.after(2);
     expect(t.w.wakes).toHaveLength(1);
@@ -644,14 +646,20 @@ describe('a stopped rig', () => {
   });
 
   it('lets a rig asked for come back seat by seat, then tells the owner of the seat still missing', async () => {
-    const t = stopped();
+    const t = stopped(), alerts: string[][] = [];
+    t.w.service.onAlert((text, key) => alerts.push([text, key]));
     await t.pass();
     t.w.others = ['second@dev'];
     await t.after(28);
-    expect(t.w.news).toEqual([]);
+    expect([t.w.news, alerts]).toEqual([[], []]);
     await t.after(4);
+    // The phone rings once, with the problem's first line, and not when it ends.
+    expect(alerts).toEqual([[t.w.news[0]!.text.split('\n')[0], expect.stringMatching(/^seat/)]]);
     expect(t.w.wakes).toHaveLength(1);
     expect(t.w.news.map(n => n.text)).toEqual([expect.stringContaining(`rig launch dev ${SEAT}`)]);
+    t.w.seat = 'running';
+    await t.after(4);
+    expect([t.w.news.length, alerts.length]).toEqual([2, 1]);
   });
 
   it('tries a wake that failed again under the same id', async () => {

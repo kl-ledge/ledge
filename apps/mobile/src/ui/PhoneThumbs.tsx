@@ -25,13 +25,18 @@ function Thumb({ store, image, onOpen }: { store: MobileStore; image: Attachment
 }
 
 /** A message's images as thumbnails (240 px at most), each opening the full-screen view. */
-export function PhoneThumbs({ store, refs, align = 'start' }: { store: MobileStore; refs: AttachmentRef[]; align?: 'start' | 'end' }) {
+export function PhoneThumbs({ store, refs, align = 'start', names, limit = refs.length }: { store: MobileStore; refs: AttachmentRef[]; align?: 'start' | 'end';
+  /** Each file's name, said under its thumbnail and in the full-screen view. */ names?: string[]; /** The thumbnails shown; « + n » opens the rest. */ limit?: number }) {
   const [open, setOpen] = useState<number | null>(null);
   if (refs.length === 0) return null;
   return (
     <div data-thumbs className={`flex max-w-full flex-wrap gap-2 ${align === 'end' ? 'justify-end' : ''}`}>
-      {refs.map((r, i) => <Thumb key={`${r.id}:${i}`} store={store} image={r} onOpen={() => setOpen(i)} />)}
-      {open !== null && <ImageViewer store={store} refs={refs} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+      {refs.slice(0, limit).map((r, i) => {
+        const thumb = <Thumb key={`${r.id}:${i}`} store={store} image={r} onOpen={() => setOpen(i)} />;
+        return names ? <figure key={`${r.id}:${i}`} className="m-0 max-w-full min-w-0">{thumb}<figcaption className="max-w-[240px] truncate text-small text-muted" title={names[i]}>{names[i]}</figcaption></figure> : thumb;
+      })}
+      {refs.length > limit && <button type="button" onClick={() => setOpen(limit)} className="min-h-11 min-w-11 self-center rounded-lg border border-line px-3 text-body text-muted">+ {refs.length - limit}</button>}
+      {open !== null && <ImageViewer store={store} refs={refs} {...(names ? { names } : {})} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </div>
   );
 }

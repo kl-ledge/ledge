@@ -65,8 +65,14 @@ export function decisionPayload(t: Task, badge: number): PushPayload {
   };
 }
 
+/** A problem of the issue watch, such as a team that did not come back (docs/mockups/ledge-issue-cards.html, 6 A). It opens the Rigs
+ *  tab, where its news waits. */
+export function issueAlertPayload(text: string, key: string, badge: number): PushPayload {
+  return { v: 1, kind: 'request', title: 'Ledge', name: 'Ledge', body: cut(text.trim(), BODY_MAX), url: '/#/rigs', badge: Math.max(0, Math.min(999, badge)), tag: safeTag(`issues-${key}`) };
+}
+
 /**
- * An urgent or critical question of a rig, pushed at once: titled « Ledge », the body
+ * A question of a rig, whatever its priority, pushed at once: titled « Ledge », the body
  * names the seat, and it opens the ask itself, « Retour » leading to the Rigs tab's requests (#40 D1, card 8). A question with options
  * asks; one without is still a request to read.
  */

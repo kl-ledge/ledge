@@ -34,7 +34,7 @@ function useShareable(url: string | null, name: string, mime: string): File | nu
  * One of a message's images, full screen. Two fingers zoom (1× to 4×), a vertical swipe of more than 120 px or ✕ closes.
  * Only the shown image is fetched whole. On a keyboard, Escape closes it. Always on black, whatever the theme: a photo's frame.
  */
-export function ImageViewer({ store, refs, index, onIndex, onClose }: { store: MobileStore; refs: AttachmentRef[]; index: number; onIndex(i: number): void; onClose(): void }) {
+export function ImageViewer({ store, refs, names, index, onIndex, onClose }: { store: MobileStore; refs: AttachmentRef[]; names?: string[]; index: number; onIndex(i: number): void; onClose(): void }) {
   const shown = refs[index]!;
   const { url, failed } = useImageUrl(store, shown.id, false);
   const name = `capture-${index + 1}.${EXT[shown.mime] ?? 'img'}`;
@@ -83,7 +83,7 @@ export function ImageViewer({ store, refs, index, onIndex, onClose }: { store: M
   return createPortal(
     <div ref={box} role="dialog" aria-modal="true" aria-label={C.view} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col bg-black/90 text-white outline-none" style={{ opacity: drag ? Math.max(0.4, 1 - Math.abs(drag) / 400) : 1 }}>
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="min-w-0 flex-1 text-small text-white/70">{shown.width}×{shown.height}{refs.length > 1 ? ` · ${index + 1}/${refs.length}` : ''}</span>
+        <span className="min-w-0 flex-1 text-small truncate text-white/70">{names?.[index] ?? `${shown.width}×${shown.height}`}{refs.length > 1 ? ` · ${index + 1}/${refs.length}` : ''}</span>
         {file && <button type="button" onPointerDown={stop} onClick={share} className={button}>{C.share}</button>}
         {url && <a href={url} download={name} onPointerDown={stop} className={button}>{C.save}</a>}
         <button type="button" aria-label={C.close} title={C.close} onPointerDown={stop} onClick={onClose} className="grid size-11 place-items-center rounded-full bg-white/15">

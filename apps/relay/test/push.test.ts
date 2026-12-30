@@ -74,6 +74,15 @@ describe('sendPush', () => {
     expect(await sendPush(fakeFetch(() => status(413)), vapid, MSG, () => NOW)).toEqual({ result: 'failed', status: 413 });
   });
 
+  it('gives the reason of a refusal, a plain word only', async () => {
+    const vapid = makeVapid();
+    const said = (body: string) => sendPush(fakeFetch(() => new Response(body, { status: 400 })), vapid, MSG, () => NOW);
+    expect(await said('{"reason":"BadWebPushTopic"}')).toEqual({ result: 'failed', status: 400, reason: 'BadWebPushTopic' });
+    for (const body of ['', 'oops', '{"reason":"<b>https://x</b>"}', '{"reason":7}', 'null', `{"pad":"${'x'.repeat(5000)}","reason":"Late"}`]) {
+      expect(await said(body)).toEqual({ result: 'failed', status: 400 });
+    }
+  });
+
   it('does not follow a redirect: a 301 is failed and nothing else is requested', async () => {
     const f = fakeFetch(() => new Response(null, { status: 301, headers: { location: 'https://evil.example/' } }));
     expect(await sendPush(f, makeVapid(), MSG, () => NOW)).toEqual({ result: 'failed', status: 301 });

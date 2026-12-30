@@ -12,6 +12,12 @@ const TTL_S = 3_600;
 /** At most one « finished » per session in this time. */
 const FINISHED_EVERY_MS = 60_000;
 
+/**
+ * The `Topic` a tag is sent under: whole groups of four characters, `-` filling the last one. Apple decodes a topic as Base64 and answers
+ * 400 to a length no Base64 has (`board-evening`, 13), so the notification was lost. The payload keeps its own tag.
+ */
+export const topicOf = (tag: string): string => tag.padEnd(Math.ceil(tag.length / 4) * 4, '-');
+
 export interface Notifier {
   /** `sessionId` paces `finished` (none for a chat end); `only` limits the targets to one device. */
   notify(p: PushPayload, sessionId: string | undefined, only?: string): Promise<void>;
@@ -87,7 +93,7 @@ export function createNotifier(deps: {
             body: Buffer.from(encryptPush(plain, { p256dh: sub.p256dh, auth: sub.auth }, { padTo: PAD_TO })).toString('base64url'),
             ttl: TTL_S,
             urgency: p.kind === 'finished' || p.kind === 'resolved' || p.kind === 'point' ? 'normal' : 'high',
-            topic: p.tag
+            topic: topicOf(p.tag)
           };
           const r = await mobile.sendPush(msg);
           if (p.kind === 'resolved') told.get(id)?.delete(p.tag);
@@ -96,7 +102,7 @@ export function createNotifier(deps: {
             log(`push: subscription of device ${id} is gone, removed`);
             mobile.setPush(id, null);
           } else if (r.result === 'failed') {
-            log(`push: not sent to device ${id}${r.status !== undefined ? ` (status ${r.status})` : ''}`);
+            log(`push: not sent to device ${id}${r.status !== undefined ? ` (status ${r.status}${r.reason ? `, ${r.reason}` : ''})` : ''}`);
           }
         } catch (e) {
           log(`push: not sent to device ${id} (${e instanceof Error ? e.name : 'error'})`);

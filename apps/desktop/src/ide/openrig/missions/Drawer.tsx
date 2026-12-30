@@ -1,10 +1,11 @@
 import { memo, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import { useCardDetail, type CardDetail } from '@ledge/fleet/openrigBoard';
-import { CARD_REPORTS_MAX, type BoardCard, type CardReport, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
+import { CARD_REPORTS_MAX, type BoardCard, type BoardIssue, type CardReport, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
 import type { Mockup } from '@ledge/protocol';
 import { MockupRow } from '../../../mockups/MockupRow';
 import { useMockupActions } from '../../../mockups/actions';
+import { openUrlChecked } from '../../../tauri/bridge';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { useI18n } from '../../../i18n/lang';
 import { actOf, useAge, useClock, useFact, useKindLabel } from './Card';
@@ -86,7 +87,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
   const holder = card.holder ? seatName(card.holder.seat) : '';
   const forms = useTaskForms({ client, machine, card, perTask, onSent: reread });
   const waiting = card.asks.map(id => asks.find(a => a.id === id)).filter((a): a is HumanAsk => a !== undefined);
-  const recipients = !live ? [] : recipientsOf({ card, tasks: detail?.tasks ?? [], asks: waiting, pending: seat => sessionOf(seat)?.pending, perTask });
+  const recipients = !live || card.issue?.held ? [] : recipientsOf({ card, tasks: detail?.tasks ?? [], asks: waiting, pending: seat => sessionOf(seat)?.pending, perTask });
 
   // What the card says it waits on, or why it ended; else the last word of its agent. What the block below asks is not said twice: the
   // agent's word then comes first, and the fact only for a silent agent that never said one.
@@ -117,7 +118,7 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
       <>
         {!!detail.reports?.length && <News reports={detail.reports} unseen={r => (unseen ? unseen.has(r.id) : !!r.unseen)} />}
         <Now tasks={detail.tasks ?? []} />
-        <History detail={detail} root={card.loose || card.id.startsWith('mission:') ? undefined : card.title} empty={whole ? m.noHistory : null} />
+        {card.issue?.held ? <HeldHistory held={card.issue.held} since={card.since} /> : <History detail={detail} root={card.loose || card.id.startsWith('mission:') ? undefined : card.title} empty={whole ? m.noHistory : null} />}
         <Tasks tasks={detail.tasks ?? []} all={allTasks} onAll={() => setAllTasks(x => !x)} opened={openTasks} onToggle={toggleTask}
           live={live} forms={perTask ? forms : undefined} seats={seats} />
       </>
@@ -143,9 +144,10 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
               <time dateTime={card.since}>{age(card.since)}</time>
             </div>
           )}
+        {card.issue && <IssueLine issue={card.issue} />}
         {/* A delivered request says what its team sent last, in green; with no report, its fact stays the summary's. */}
         {card.kind === 'delivered' && !!detail?.reports?.length && <Result report={detail.reports[0]!} />}
-        {summary && <p className="orb-sum">{summary}</p>}
+        {card.issue?.held ? <HeldIssue held={card.issue.held} seat={holder} /> : summary && <p className="orb-sum">{summary}</p>}
         <Need client={client} machine={machine} card={card} asks={asks} sessionOf={sessionOf} perTask={perTask} answer={answer} openSeat={openSeat} onSent={reread} />
         {!perTask && ((live && !card.sent && gesturesOf(card).some(g => g !== 'wake')) || !!forms.of(card.id).reason.trim()) && <CardActs card={card} forms={forms} seats={seats} />}
       </div>
@@ -163,6 +165,38 @@ export function Drawer({ client, machine, card, asks, answer, perTask, news = fa
       <WriteBar client={client} machine={machine} cardId={card.id} recipients={perTask ? recipients : recipients.filter(x => x === card.holder?.seat)} perSeat={perTask} onSent={reread} />
       {!live && card.holder && <RelaunchBar client={client} machine={machine} card={card} onSent={reread} />}
     </aside>
+  );
+}
+
+/** The card's GitHub issue (docs/mockups/ledge-issue-cards.html, 4): a link to it, and who opened it. */
+function IssueLine({ issue }: { issue: BoardIssue }): JSX.Element {
+  const m = useI18n().t.ide.openrigPage.missions.issue;
+  return (
+    <div className="orb-live orb-issue">
+      <button type="button" className="orb-issue-link" title={issue.url} onClick={() => { void openUrlChecked(issue.url); }}>{m.link(issue.number)} ↗</button>
+      {issue.author && <span>· {m.by(issue.author)}</span>}
+    </div>
+  );
+}
+
+type Held = NonNullable<BoardIssue['held']>;
+/** Why Ledge still holds an issue: its team is stopped. */
+function HeldIssue({ held, seat }: { held: Held; seat: string }): JSX.Element {
+  const m = useI18n().t.ide.openrigPage.missions.issue;
+  const clock = useClock();
+  return <div className="orb-need stall" role="status"><b>{m.stoppedLead}</b> {held.wokenAt ? m.wokenBody(clock(held.wokenAt), seat) : m.stoppedBody(seat)}</div>;
+}
+
+/** What Ledge did with an issue it holds, newest first, as OpenRig has no row of it. */
+function HeldHistory({ held, since }: { held: Held; since: string }): JSX.Element {
+  const { history, issue: m } = useI18n().t.ide.openrigPage.missions;
+  const clock = useClock();
+  return (
+    <>
+      <h4>{history}</h4>
+      {held.wokenAt && <div className="orb-event"><time dateTime={held.wokenAt}>{clock(held.wokenAt)}</time><span>{m.wokenEvent}</span></div>}
+      <div className="orb-event"><time dateTime={since}>{clock(since)}</time><span>{m.readyEvent}</span></div>
+    </>
   );
 }
 

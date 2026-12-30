@@ -59,15 +59,17 @@ export function groupByMission(chains: readonly ChainCard[], titles: ReadonlyMap
     if (!mission) return { card: { ...first.card, ...(first.row ? { row: first.row } : {}), ...(first.request ? { lead: leadOf(first.request, first, members, operators) } : {}) }, ids: first.ids, members };
     const request = members.filter(m => m.request).sort((a, b) => a.request!.at.localeCompare(b.request!.at) || a.request!.id.localeCompare(b.request!.id))[0];
     const named = titles.get(mission) ?? request?.request;
+    // An issue's work that its team tagged with a mission stays the issue's card.
+    const about = members.find(m => m.card.issue)?.card;
     const by = deciding(members, request), partial = members.some(m => m.card.partial);
     const { since, waitsOn, holder, stalledSince, sent, denied } = by.card;
     // A mission read in part may hide a task still open: it is never announced « Livré ».
     const unsure = partial && !members.some(m => m.open);
     const card: BoardCard = {
-      id: named?.id ?? `mission:${mission}`, column: unsure ? 'waiting' : by.card.column, kind: unsure ? 'blocked' : by.card.kind, since, title: named?.title ?? tasks.get(mission) ?? mission, mission,
+      id: named?.id ?? `mission:${mission}`, column: unsure ? 'waiting' : by.card.column, kind: unsure ? 'blocked' : by.card.kind, since, title: named?.title ?? about?.title ?? tasks.get(mission) ?? mission, mission, ...(about?.issue ? { issue: about.issue } : {}),
       asks: [...new Set([...members].sort(oldestFirst).flatMap(m => m.card.asks))], updates: 0,
       ...(waitsOn ? { waitsOn } : {}), ...(holder ? { holder } : {}), ...(stalledSince ? { stalledSince } : {}),
-      ...(named?.to ? { lead: leadOf({ to: named.to, ...(named.gave ? { gave: named.gave } : {}) }, by, members, operators) } : {}), ...(by.row ? { row: by.row } : {}), ...(partial ? { partial: true } : {}), ...(sent ? { sent } : {}),
+      ...(named?.to ? { lead: leadOf({ to: named.to, ...(named.gave ? { gave: named.gave } : {}) }, by, members, operators) } : about?.lead ? { lead: about.lead } : {}), ...(by.row ? { row: by.row } : {}), ...(partial ? { partial: true } : {}), ...(sent ? { sent } : {}),
       // #196: a refusal is its own chain's, so it is shown once that chain speaks, with its holder.
       ...(denied ? { denied } : {})
     };

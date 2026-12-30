@@ -1,3 +1,4 @@
+import { AttachmentRefSchema } from './attachments.js';
 import { MockupSchema, MOCKUPS_MAX } from './mockups.js';
 import { z } from 'zod';
 import { EffortSchema, ModelIdSchema } from './models.js';
@@ -509,6 +510,21 @@ export type TeamProposal = z.infer<typeof TeamProposalSchema>;
 
 /** One open OpenRig row for the person. `decision`: an ask addressed to them; `update`: a piece of news, closed by « Vu »;
  *  `parked`: a seat's own row blocked on them, settled with their words. `from.seat`: who asked (the parked row's owner). */
+/** The most images an ask carries. */
+export const ASK_IMAGES_MAX = 12;
+/** An image an ask cites, as its machine stored it, read with `attachment.get`. `path`: how the ask writes it. */
+export const AskImageSchema = AttachmentRefSchema.extend({ path: z.string().min(1).max(1024) });
+export type AskImage = z.infer<typeof AskImageSchema>;
+export const askImageName = (i: AskImage): string => i.path.split(/[\\/]/).at(-1) || i.path;
+
+/** An ask's text without the lines that only give the path of an image shown with it; a path inside a sentence stays. */
+export function withoutImagePaths(text: string, images: readonly AskImage[] | undefined): string {
+  if (!images?.length) return text;
+  const paths = new Set(images.map(i => i.path));
+  const lines = text.split('\n'), kept = lines.filter(l => !paths.has(l.replace(/^\s*(?:[-*•]\s+)?`?/, '').replace(/`?[\s.,;]*$/, '')));
+  return kept.length === lines.length ? text : kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export const HumanAskSchema = z.object({
   id: z.string(), kind: z.enum(['decision', 'update', 'parked']), alert: z.boolean(), priority: z.enum(['routine', 'urgent', 'critical']),
   from: z.object({ seat: z.string(), rig: z.string().nullable(), role: z.string().nullable() }),
@@ -521,7 +537,9 @@ export const HumanAskSchema = z.object({
   /** « Peut-être réglée » (docs/mockups/ledge-openrig-board-asks.md, 6): the ask was last listed by a read at this time (ISO), and the
    *  partial or failed reads since did not bring it back, so it may have been settled meanwhile. Absent: listed by the last read, or an
    *  older daemon. */
-  keptSince: z.string().optional()
+  keptSince: z.string().optional(),
+  /** The images its text cites, once its machine read them. Absent when there is none, and from an older daemon: the text keeps their paths. */
+  images: z.array(AskImageSchema).max(ASK_IMAGES_MAX).optional().catch(undefined)
 });
 export type HumanAsk = z.infer<typeof HumanAskSchema>;
 
@@ -733,6 +751,15 @@ export type BoardDenied = z.infer<typeof BoardDeniedSchema>;
 export const BoardSentSchema = z.object({ at: z.string(), seat: z.string(), what: z.enum(['answered', 'allowed', 'refused', 'woken', 'lifted']) });
 export type BoardSent = z.infer<typeof BoardSentSchema>;
 
+/** The GitHub issue a card is about (docs/mockups/ledge-issue-cards.html): one the issue watch gave to a seat, or holds for it. */
+export const BoardIssueSchema = z.object({
+  number: z.number().int().positive(), url: z.string().url().max(500), author: z.string().max(100).optional(),
+  /** The team is stopped, so Ledge keeps the issue: no row of OpenRig has it yet. `wokenAt`: when the coordinator was asked to start
+   *  the team; absent when it was not. */
+  held: z.object({ wokenAt: z.string().optional() }).optional()
+});
+export type BoardIssue = z.infer<typeof BoardIssueSchema>;
+
 /** One card of the board: a mission (#217), every row tagged with it or linked to its request, or a request with no mission, followed
  *  from its root row to where it is now. */
 export const BoardCardSchema = z.object({
@@ -757,7 +784,8 @@ export const BoardCardSchema = z.object({
    *  when every one was seen, and from an older daemon. `id` is the news row's. */
   news: z.object({ id: z.string(), by: z.string(), title: z.string().max(300), at: z.string() }).optional().catch(undefined),
   /** « ▣ n » (ouvrir les maquettes, 2A): the distinct mockup paths the card's rows give as evidence, missing ones too. Absent at 0. */
-  mockups: z.number().int().positive().optional().catch(undefined)
+  mockups: z.number().int().positive().optional().catch(undefined),
+  /** The card's GitHub issue. Absent for any other work, and from an older daemon. */ issue: BoardIssueSchema.optional().catch(undefined)
 });
 export type BoardCard = z.infer<typeof BoardCardSchema>;
 

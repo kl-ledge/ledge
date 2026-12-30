@@ -22,6 +22,31 @@ function vapidHeader(vapid: Vapid, endpoint: string, nowMs: number): string {
   return `vapid t=${head}.${claims}.${signature.toString('base64url')}, k=${vapid.publicKey}`;
 }
 
+/** At most this much of a refusal is read: a `reason` is one short word. */
+const REASON_BYTES = 1_024;
+
+/** The `reason` of a refusal's JSON body (Apple), a plain word only: anything else a push service writes is neither kept nor passed on. */
+async function reasonOf(res: Response): Promise<string | undefined> {
+  const reader = res.body?.getReader();
+  if (!reader) return undefined;
+  try {
+    let text = '';
+    const decoder = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > REASON_BYTES) return undefined;
+    }
+    const reason = (JSON.parse(text) as { reason?: unknown } | null)?.reason;
+    return typeof reason === 'string' && /^[A-Za-z]{1,40}$/.test(reason) ? reason : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 /**
  * Forwards a body the PC already encrypted (`aes128gcm`); the relay never reads it. 2xx is `sent`, 404 and 410 are
  * `gone` (the PC drops the subscription), anything else, an error or a timeout is `failed`. Redirects are not
@@ -49,10 +74,13 @@ export async function sendPush(
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs)
     });
+    const kept = (res.status >= 200 && res.status < 300) || res.status === 404 || res.status === 410;
+    if (!kept) {
+      const reason = await reasonOf(res);
+      return { result: 'failed', status: res.status, ...(reason ? { reason } : {}) };
+    }
     await res.body?.cancel().catch(() => {});
-    if (res.status >= 200 && res.status < 300) return { result: 'sent', status: res.status };
-    if (res.status === 404 || res.status === 410) return { result: 'gone', status: res.status };
-    return { result: 'failed', status: res.status };
+    return { result: res.status < 300 ? 'sent' : 'gone', status: res.status };
   } catch {
     return { result: 'failed' };
   }

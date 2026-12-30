@@ -2290,6 +2290,14 @@ export const en: Messages = {
       },
       /** #162: the Missions board (docs/mockups/ledge-openrig-gate-board-flow.html §1-8, ledge-openrig-gate-missions.html §2). */
       missions: {
+        issue: {
+          mark: (n: number) => `GitHub #${n}`, link: (n: number) => `GitHub issue #${n}`, by: (author: string) => `opened by @${author}`,
+          woken: 'The team is stopped: the coordinator was asked to start it', stopped: 'The team is stopped', seatStopped: 'stopped',
+          waiting: 'Waiting', stoppedLead: 'The team is stopped.',
+          wokenBody: (at: string, who: string) => `Ledge asked the coordinator to start it at ${at}, and gives the issue as soon as ${who} is there.`,
+          stoppedBody: (who: string) => `Ledge gives the issue as soon as ${who} is there.`,
+          wokenEvent: 'Start asked of the coordinator', readyEvent: 'Issue ready to be given'
+        },
         search: 'Search a mission, a task, a seat…',
         gateway: (version: string) => `Ledge gateway · relay (pull) · OpenRig ${version}`,
         live: (ago: string) => `live · last event ${ago} ago`, liveNow: 'live', offline: 'offline', partial: 'partial read',

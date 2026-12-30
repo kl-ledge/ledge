@@ -22,7 +22,7 @@ export const openOf = (told: Told): Told => Object.fromEntries(Object.entries(to
 /** What is kept of a problem besides its key. */
 const said = ({ key: _, ...p }: Telling['current'][number]): Omit<Telling['current'][number], 'key'> => p;
 
-export async function tell(t: Telling, d: { rig: IssueRig; outbox: Outbox; now: () => number }): Promise<void> {
+export async function tell(t: Telling, d: { rig: IssueRig; outbox: Outbox; now: () => number; /** Called once OpenRig took the news that a problem started, never for its end. */ alert?: (text: string, key: string) => void }): Promise<void> {
   const { told, scope } = t, at = new Date(d.now()).toISOString();
   const { raise, clear } = diffProblems(openOf(told), t.current, t.read);
   for (const p of raise) {
@@ -50,6 +50,7 @@ export async function tell(t: Telling, d: { rig: IssueRig; outbox: Outbox; now: 
     // OpenRig does not answer, or the watch was just paused: the rest would fail the same way.
     if (!taken) return;
     if (known.over) delete told[key]; else delete known.untold;
+    if (!known.over) d.alert?.(text.split('\n')[0]!, key);
     d.outbox.save();
   }
 }

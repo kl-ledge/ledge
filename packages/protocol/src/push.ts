@@ -30,7 +30,9 @@ export type PushSend = z.infer<typeof PushSendSchema>;
 
 export const PushSendResultSchema = z.object({
   result: z.enum(['sent', 'gone', 'failed']),
-  status: z.number().int().optional()
+  status: z.number().int().optional(),
+  /** The push service's own word for a refusal (Apple's `BadWebPushTopic`), when it gave one. Absent from an older relay. */
+  reason: z.string().regex(/^[A-Za-z]{1,40}$/).optional().catch(undefined)
 });
 export type PushSendResult = z.infer<typeof PushSendResultSchema>;
 

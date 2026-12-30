@@ -123,7 +123,8 @@ export function createBoardWatch(deps: BoardWatchDeps): BoardWatch {
       }
       if (c.kind === 'delivered' && !delivered.has(c.id)) {
         delivered.add(c.id);
-        if (!baseline) events.push({ kind: 'delivered', card: c });
+        // The person is told what waits on them or is stuck, not that an issue is done (docs/mockups/ledge-issue-cards.html, 6 A).
+        if (!baseline && !c.issue) events.push({ kind: 'delivered', card: c });
       }
     }
     const next: Said = { v: 1, stalled, delivered: [...delivered].slice(-KEPT_MAX), ...(s.evening ? { evening: s.evening } : {}), missions: true };
