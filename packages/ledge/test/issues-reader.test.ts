@@ -50,6 +50,18 @@ describe('readIssues', () => {
     expect(r).toMatchObject({ ok: true, value: { truncated: true } });
   });
 
+  it('stops at a page of pull requests only once one of them is reached', async () => {
+    const t = gh(() => answered(full(1000).map(e => ({ ...e, pull_request: {} }))));
+    expect(await readIssues(t.run, ORIGIN, n => n <= 960)).toEqual({ ok: true, value: { issues: [], truncated: false } });
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it('is not truncated when the list ends on a short page', async () => {
+    const t = gh(page => answered(page === 1 ? full(100) : [entry(50)]));
+    expect(await readIssues(t.run, ORIGIN, () => false)).toMatchObject({ ok: true, value: { truncated: false } });
+    expect(t.calls).toHaveLength(2);
+  });
+
   it('gives an issue once when a new one shifts it onto the next page', async () => {
     const t = gh(page => answered(page === 1 ? full(100) : [entry(51), entry(50)]));
     const r = await readIssues(t.run, ORIGIN, () => false);
@@ -68,6 +80,7 @@ describe('readIssues', () => {
     ['is signed out', { code: 1, stdout: '', stderr: 'gh: Bad credentials (HTTP 401)' }, 'unauthenticated'],
     ['gets a 404', { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' }, 'error'],
     ['answers no JSON', { code: 0, stdout: '<html>', stderr: '' }, 'error'],
+    ['lists a pull request without a number', answered([{ pull_request: {} }]), 'error'],
     ['answers no list', answered({ message: 'Moved' }), 'error'],
     ['answers one odd issue among good ones', answered([entry(2), entry(1, { title: null })]), 'error'],
     ['gives a date that is none', answered([entry(1, { created_at: 'yesterday' })]), 'error']

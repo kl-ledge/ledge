@@ -56,14 +56,15 @@ async function get<T>(run: ForgeRun, origin: string, path: (repo: ForgeRepo) => 
   return read.success ? { ok: true, value: read.data } : odd;
 }
 
-const PageSchema = z.array(EntrySchema).transform((entries, ctx) => {
+/** A page keeps the number of every entry: pull requests share the issues' numbering, so they too say how far back it goes. */
+const PageSchema = z.array(z.object({ number: z.number().int().positive() }).passthrough()).transform((entries, ctx) => {
   const issues = z.array(IssueSchema).safeParse(entries.filter(e => !isPull(e)));
-  if (issues.success) return { issues: issues.data, full: entries.length >= PER_PAGE };
+  if (issues.success) return { issues: issues.data, numbers: entries.map(e => e.number), full: entries.length >= PER_PAGE };
   ctx.addIssue({ code: z.ZodIssueCode.custom });
   return z.NEVER;
 });
 
-/** The newest issues, page after page until one satisfies `reached` or the list ends. */
+/** The newest issues, page after page until a number satisfies `reached` or the list ends. */
 export async function readIssues(run: ForgeRun, origin: string, reached: (n: number) => boolean): Promise<Read<{ issues: Issue[]; truncated: boolean }>> {
   // Keyed by number: an issue opened between two pages shifts one already read onto the next.
   const found = new Map<number, Issue>();
@@ -71,7 +72,7 @@ export async function readIssues(run: ForgeRun, origin: string, reached: (n: num
     const r = await get(run, origin, repo => `repos/${repo.path}/issues?state=all&sort=created&direction=desc&per_page=${PER_PAGE}&page=${page}`, PageSchema);
     if (!r.ok) return r;
     for (const i of r.value.issues) found.set(i.number, i);
-    if (!r.value.full || r.value.issues.some(i => reached(i.number))) return { ok: true, value: { issues: [...found.values()], truncated: false } };
+    if (!r.value.full || r.value.numbers.some(n => reached(n))) return { ok: true, value: { issues: [...found.values()], truncated: false } };
   }
   return { ok: true, value: { issues: [...found.values()], truncated: true } };
 }
