@@ -59,6 +59,10 @@ describe('createSeatForwarder', () => {
     const give = (out: Out) => createSeatForwarder(fakeRun(out)).task('s@r', { name: 'Eli', source: 'Eli' }, 't', undefined, 'q-1');
     expect(await give({ code: 1, stdout: JSON.stringify({ error: 'unknown_destination', message: 'no seat s@r' }), stderr: NOTE })).toEqual({ ok: false, reason: 'OpenRig a refusé : no seat s@r' });
     expect(await give({ code: 1, stdout: '', stderr: `${NOTE}\nError: daemon refused` })).toEqual({ ok: false, reason: 'OpenRig a refusé : Error: daemon refused' });
+    // What rig prints while it tries again, with numbers that change each time, is not the reason either.
+    const RETRY = '[openrig] Daemon request retry: attempt 2/3, waiting 137ms.\n[openrig] Gave up after 3 attempts over 1.4s; the last error follows.';
+    expect(await give({ code: 1, stdout: '', stderr: `${NOTE}\n${RETRY}\nError: daemon refused` })).toEqual({ ok: false, reason: 'OpenRig a refusé : Error: daemon refused' });
+    expect(await give({ code: 1, stdout: '', stderr: RETRY })).toEqual({ ok: false, reason: 'OpenRig a refusé : rig a fini en erreur (1)' });
     // The id reuse as OpenRig printed it: the key's refusal, not a failure.
     expect(await give({ code: 1, stdout: JSON.stringify({ error: 'qitem_id_reuse', message: 'qitem q-1 already exists with a different destination/source — id reuse is a caller bug, not an idempotent retry' }), stderr: NOTE })).toMatchObject({ ok: false, reused: true });
   });

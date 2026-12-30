@@ -45,6 +45,8 @@ arrêtée : `rig up ledge-dev --existing`.
   la spec, où qu'elle soit.
   `managed_blocks` met les blocs d'OpenRig des sièges Claude dans `CLAUDE.local.md`, ignoré par git.
 - `CULTURE.md` — règles communes à toute l'équipe.
+- `issues/{bug,feature,review}.md` — le flux « Issues GitHub » de l'équipe. Le daemon ne les lit pas ici : copie-les dans le
+  dossier que `ledge issues show <dépôt>` nomme (guide de Ledge, « La surveillance des issues »).
 - `agents/<rôle>/` — spec et consignes de rôle de chaque agent ; `agents/developer` sert aux deux devs.
 - `guidance/scope-*.md` — le périmètre propre à chaque dev.
 - `agents/shared/` — plugin `openrig-core` de l'installation du daemon et fragments runtime copiés d'OpenRig 0.7.7.

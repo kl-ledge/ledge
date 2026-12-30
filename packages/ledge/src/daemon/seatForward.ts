@@ -30,7 +30,9 @@ export const rowId = (by: string, rid: string): string => `qitem-ledge-task-${cr
 
 /** `rig queue create` prints this note on stderr before any answer, success or not: it is never the reason. */
 const REQUEST_NOTE = /^Queue create request ID:/;
-const firstLine = (t: string): string => t.split(/\r?\n/).map(l => l.trim()).find(l => l && !REQUEST_NOTE.test(l)) ?? '';
+/** Nor is what it says of its own tries (« Daemon request retry: attempt 2/3, waiting 137ms »), which differs each time. */
+const PROGRESS = /^\[openrig\] /;
+const firstLine = (t: string): string => t.split(/\r?\n/).map(l => l.trim()).find(l => l && !REQUEST_NOTE.test(l) && !PROGRESS.test(l)) ?? '';
 /** OpenRig's own refusal, when `--json` printed it on stdout (`{"error": "qitem_id_reuse", "message": "…"}`). */
 function jsonError(stdout: string): string | undefined {
   try {
@@ -38,12 +40,16 @@ function jsonError(stdout: string): string | undefined {
     return typeof e.message === 'string' && e.message ? e.message : typeof e.error === 'string' && e.error ? e.error : undefined;
   } catch { return undefined; }
 }
+/** What `rig` itself wrote on stderr. A call that printed nothing there has Node's message instead (`execRun`), which echoes the
+ *  whole command, and so a stranger's text: it is neither a reason nor something to decide from. */
+const said = (stderr: string): string => (stderr.startsWith('Command failed:') ? '' : stderr);
 /** Why `rig` failed, in the refusal's words. */
-function failure(r: { code: number | null; stdout: string; stderr: string }): string {
+export function failure(r: { code: number | null; stdout: string; stderr: string; timedOut?: true }): string {
   if (r.code === null) return "OpenRig n'est pas joignable (rig introuvable)";
-  const out = `${r.stderr}\n${r.stdout}`;
+  if (r.timedOut) return "OpenRig n'a pas répondu à temps";
+  const stderr = said(r.stderr), out = `${stderr}\n${r.stdout}`;
   if (/ECONNREFUSED|daemon (is )?not running/i.test(out)) return "OpenRig n'est pas joignable (son daemon ne répond pas)";
-  return `OpenRig a refusé : ${jsonError(r.stdout) || firstLine(r.stderr) || firstLine(r.stdout) || `rig a fini en erreur (${r.code})`}`;
+  return `OpenRig a refusé : ${jsonError(r.stdout) || firstLine(stderr) || firstLine(r.stdout) || `rig a fini en erreur (${r.code})`}`;
 }
 
 export function createSeatForwarder(run: RigRun): SeatForwarder {
@@ -60,7 +66,7 @@ export function createSeatForwarder(run: RigRun): SeatForwarder {
       // OpenRig answers an earlier try of the same give (same seat, source and body) with its row, as a success. It refuses
       // the id for another seat (`qitem_id_reuse`), and keeps the row unchanged for another body (`qitem_body_not_saved`).
       const reused = { ok: false as const, reason: `OpenRig garde la ligne ${id} pour un autre envoi`, reused: true as const };
-      if (r.code !== 0 && /qitem_id_reuse/.test(`${r.stdout}\n${r.stderr}`)) return reused;
+      if (r.code !== 0 && /qitem_id_reuse/.test(`${r.stdout}\n${said(r.stderr)}`)) return reused;
       if (r.code !== 0) return { ok: false, reason: failure(r) };
       let row: { qitemId?: unknown; createWarning?: { code?: unknown } } = {};
       try { row = JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))) as typeof row; } catch { /* not JSON */ }
