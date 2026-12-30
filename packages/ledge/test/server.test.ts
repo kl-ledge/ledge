@@ -18,6 +18,7 @@ import { connect } from '../src/client.js';
 import type { Tmux } from '../src/tmux.js';
 import { createDaemonUpdater } from '../src/update/run-update.js';
 import { History } from '../src/daemon/history.js';
+import { DayLinks } from '../src/daemon/dayLinks.js';
 import { authHeaders, until } from './helpers.js';
 import { paths } from '../src/paths.js';
 import { writeMachines } from '../src/daemon/machines.js';
@@ -1861,6 +1862,28 @@ describe('server', () => {
       expect(r.got.map(m => m.type)).toEqual(['snapshot', 'machines', 'projects', 'island', 'session.preview', 'context.prefs', 'operator.state']);
       expect(r.got[4]).toEqual({ type: 'session.preview', id: 'a', lines: ['● latest'] });
       r.ws.terminate();
+    });
+    it('sends links after the snapshot and again after a message', async () => {
+      await srv.close();
+      const dayLinks = new DayLinks({ file: join(tmpDir(), 'links.json') });
+      const history = new History({ dir: tmpDir(), peerOf: t => ({ 'a-bf': 'b' } as Record<string, string>)[t] });
+      srv = await startServer({ store, tmux, port: 0, history, dayLinks });
+      store.upsert(mk('a')); store.upsert(mk('b'));
+      const r = await recorder(); await r.until(7); await new Promise(res => setTimeout(res, 600));
+      expect(r.got.map(m => m.type)).toEqual(['snapshot', 'machines', 'projects', 'island', 'context.prefs', 'links', 'operator.state']);
+      expect(r.got[5]).toMatchObject({ links: [] });
+      const at = new Date().toISOString();
+      for (const id of ['toolu_1', 'toolu_2']) store.apply('a', { name: 'PreToolUse', at, source: 'hook', tool: 'SendMessage', toolUseId: id, toolInput: { to: 'a-bf', message: id } });
+      const links = () => r.got.filter(m => m.type === 'links');
+      await until(() => links().length === 2); await new Promise(res => setTimeout(res, 600));
+      expect(links()).toHaveLength(2);
+      expect(links()[1]).toMatchObject({ links: [{ a: 'a', b: 'b', n: 2, at }] });
+      // The relief of a session takes its count over: told without a new message.
+      store.upsert(mk('c', { relieves: { id: 'a', name: 'Otto', at } }));
+      store.upsert({ ...store.get('a')!, state: 'exited', exitedAt: at });
+      await until(() => links().length === 3);
+      expect(links()[2]).toMatchObject({ links: [{ a: 'b', b: 'c', n: 2, at }] });
+      r.ws.terminate(); dayLinks.stop();
     });
     it('a snapshot.request gets the previews again after the snapshot', async () => {
       store.upsert(mk('a')); srv.preview('a', ['● hi']);
