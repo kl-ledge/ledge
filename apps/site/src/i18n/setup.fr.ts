@@ -1,0 +1,165 @@
+import type { SetupCopy, SetupGroup, SetupId } from '../data/setups.ts';
+
+// The French copy of the setup page, the text of the approved mockup (`mockup/Installer.html`) plus the GitHub issues
+// step the owner asked for afterwards. Each guide
+// was written from `README.md`, `docs/guides/` and `apps/relay/README.md`: when one of them changes, so does its guide here.
+export const setupFr: {
+  lead: string;
+  which: string;
+  contents: string;
+  groups: Record<SetupGroup, string>;
+  needs: string;
+  works: string;
+  preview: string;
+  copy: string;
+  copied: string;
+  guides: Record<SetupId, SetupCopy>;
+} = {
+  lead: 'Choisissez votre cas. Chaque guide dit ce qu’il vous faut, quoi taper, et comment savoir que ça marche.',
+  which: 'Quel est votre cas ?',
+  contents: 'Sommaire',
+  groups: { start: 'Commencer', further: 'Aller plus loin', help: 'Besoin d’aide' },
+  needs: 'Ce qu’il vous faut',
+  works: 'Ça marche si',
+  preview: 'Aperçu',
+  copy: 'Copier',
+  copied: 'Copié',
+  guides: {
+    windows: {
+      title: 'Un PC Windows avec WSL',
+      card: 'Le cas courant. Commencez ici.',
+      gives: 'Le cas courant. Vos agents tournent dans WSL ; la fenêtre de Ledge et l’île sont sur Windows.',
+      needs: ['Windows 10 ou 11, avec Windows Terminal et une distribution WSL2.', 'Dans WSL : Node 22.13 ou plus récent, Git et tmux.', 'Au moins un agent déjà installé dans WSL : Claude Code, Codex, Cursor Agent, Antigravity CLI ou OMP.'],
+      steps: [
+        { title: 'Activez systemd dans WSL', blocks: ['Il garde Ledge en marche dès que WSL démarre. Ouvrez `/etc/wsl.conf` avec `sudo` et ajoutez ces lignes si elles n’y sont pas :', { command: 'systemd', where: '/etc/wsl.conf' }, 'Puis redémarrez WSL. Cette commande ferme tout ce qui y tourne :', { command: 'wslShutdown', where: 'PowerShell' }] },
+        { title: 'Installez le démon', blocks: ['Dans votre distribution WSL par défaut, avec votre utilisateur et non root.', { command: 'install', where: 'WSL' }, 'La commande branche vos agents en gardant les hooks que vous avez déjà, puis démarre le service. Sa dernière ligne dit si Ledge Desktop le trouvera.'] },
+        { title: 'Installez Ledge Desktop', blocks: [{ download: 'desktop', label: 'Télécharger pour Windows' }, 'Sans droits administrateur. L’installateur n’est pas signé : si Windows affiche un avertissement, choisissez « Informations complémentaires », puis « Exécuter quand même ».'] },
+        { title: 'Lancez votre première session', blocks: [{ command: 'claude', where: 'WSL' }, 'Ou `ledge codex`, `ledge cursor`, `ledge agy`. Vous pouvez aussi appuyer sur Ctrl+Alt+N, de n’importe où dans Windows. À son prochain démarrage, Codex vous demande de relire les nouveaux hooks : acceptez-les.'] }
+      ],
+      check: ['La session apparaît dans Ledge Desktop, et « Local » est connectée dans Réglages › Machines. Dans WSL, cette commande liste vos sessions :', { command: 'status', where: 'WSL' }],
+      note: 'Derrière un proxy d’entreprise, lancez `ledge setup` depuis un terminal où le proxy fonctionne : le démon le reprend. Relancez-le quand le proxy change.'
+    },
+    terminal: {
+      title: 'Linux, sans Windows',
+      card: 'Un serveur ou un poste, tout dans le terminal.',
+      gives: 'Un serveur ou un poste Linux, avec Ledge entièrement dans le terminal. Le téléphone peut s’y relier aussi.',
+      needs: ['Node 22.13 ou plus récent, Git et tmux.', 'systemd, pour que Ledge démarre avec la machine.', 'Au moins un agent installé.'],
+      steps: [
+        { title: 'Installez Ledge', blocks: [{ command: 'install', where: 'Linux' }] },
+        { title: 'Lancez un agent', blocks: [{ command: 'claude', where: 'Linux' }] },
+        { title: 'Ouvrez Ledge dans un autre terminal', blocks: [{ command: 'tui', where: 'Linux' }, '`tab` mène à la prochaine session qui attend. `y` autorise, `n` refuse, un chiffre répond à une question, `?` ouvre l’aide.'] }
+      ],
+      check: ['Votre session est dans la vue d’ensemble, et son état change quand l’agent travaille.'],
+      note: 'Pour relier un téléphone, ouvrez Réglages › Accès mobile dans `ledge tui`, puis suivez les étapes du [téléphone](#phone).'
+    },
+    noWsl: {
+      title: 'Windows sans WSL',
+      card: 'Quand WSL est interdit sur votre PC.',
+      gives: 'Un second installateur, pour les PC où WSL est interdit. Il apporte Ledge, Node et Git, et fait tourner Claude Code et Codex directement sur Windows.',
+      needs: ['Windows 10 ou 11.', 'Un compte Claude ou Codex.', 'Si vous avez WSL, prenez plutôt [l’installateur habituel](#windows).'],
+      steps: [
+        { title: 'Installez la version sans WSL', blocks: [{ download: 'noWsl', label: 'Télécharger la version sans WSL' }, 'Au premier lancement, Ledge se prépare dans votre dossier utilisateur. Cela peut prendre une minute.'] },
+        { title: 'Installez un agent', blocks: ['Dans Réglages › Général, la carte « Agents » installe Claude Code et Codex dans votre compte, sans droits administrateur.'] },
+        { title: 'Lancez une session', blocks: ['« Nouvelle session », puis connectez-vous à votre compte dans le terminal de la session.'] }
+      ],
+      check: ['La session apparaît dans Ledge Desktop et répond à votre premier message.'],
+      note: 'C’est un aperçu : cette version n’a pas encore été validée sur un vrai PC sans WSL. Elle ne lance que Claude Code et Codex, et n’a pas la vue MR et PR.'
+    },
+    phone: {
+      title: 'Un téléphone ou une tablette',
+      card: 'Répondre à vos agents de n’importe où.',
+      gives: 'Vos sessions, vos demandes et vos PR dans la poche, chiffrées de bout en bout.',
+      needs: ['Un Ledge qui tourne sur votre PC ou votre serveur.', 'Un compte GitHub, le même des deux côtés.', 'Un relais. Celui de Ledge, `app.kl-ledge.dev`, est sur invitation : sans invitation, [hébergez le vôtre](#relay).'],
+      steps: [
+        { title: 'Activez l’accès sur le PC', blocks: ['Dans Réglages › Accès mobile, activez l’accès, saisissez l’adresse du serveur relais, puis « Se connecter avec GitHub ».'] },
+        { title: 'Ouvrez la même adresse sur le téléphone', blocks: ['Connectez-vous avec le même compte GitHub.'] },
+        { title: 'Comparez le code', blocks: ['Le même code à six chiffres doit s’afficher sur les deux écrans. S’il est identique, « Approuver » sur le PC, puis confirmez sur le téléphone. S’il diffère, refusez.', { shot: 'phone', alt: 'Réglages › Accès mobile, avec le code à comparer' }] },
+        { title: 'Posez Ledge sur l’écran d’accueil', blocks: ['Depuis le menu de partage ou le menu du navigateur. Activez ensuite les notifications dans les Réglages de l’application.'] }
+      ],
+      check: ['Le nom de votre PC s’affiche en haut de l’application avec une pastille verte.'],
+      note: 'Le téléphone agit sur le PC auquel il est lié, pas sur vos autres machines. Un compte GitHub relie un seul PC. Un appareil lié peut tout faire : s’il est perdu, révoquez-le dans Réglages › Accès mobile.'
+    },
+    server: {
+      title: 'Un serveur, par SSH',
+      card: 'Suivre ses agents depuis votre PC.',
+      gives: 'Les agents d’un serveur à côté de ceux de votre PC, sans ouvrir de port. Jusqu’à 20 machines, la vôtre comprise.',
+      needs: ['Sur le serveur : Node 22.13 ou plus récent, Git, tmux et un agent.', 'Une clé SSH qui se connecte depuis WSL sans rien demander.'],
+      steps: [
+        { title: 'Installez Ledge sur le serveur', blocks: [{ command: 'install', where: 'Serveur' }] },
+        { title: 'Donnez-lui un alias SSH', blocks: ['Dans WSL, avec vos propres valeurs :', { command: 'sshConfig', where: '~/.ssh/config' }] },
+        { title: 'Connectez-vous une première fois', blocks: ['Acceptez la clé du serveur quand SSH la montre. La commande doit afficher le chemin de `ledge`, sans demander de mot de passe.', { command: 'sshTest', where: 'WSL' }] },
+        { title: 'Ajoutez la machine', blocks: ['Dans Réglages › Machines, « Ajouter une machine » : un nom et l’alias. « Tester la connexion » dit ce qui manque.', { shot: 'machines', alt: 'Réglages › Machines, avec un serveur connecté' }] }
+      ],
+      check: ['La machine est « Connectée » dans Réglages › Machines, et « Nouvelle session » la propose.']
+    },
+    relay: {
+      title: 'Votre propre relais',
+      card: 'Pour le téléphone, sans invitation.',
+      gives: 'Le relais transmet les messages entre votre PC et votre téléphone, sans pouvoir les lire. Il tient sur un petit serveur, sans base de données à installer.',
+      needs: ['Un serveur Linux joignable depuis internet, avec Node 22 ou plus récent.', 'Un nom de domaine qui pointe vers ce serveur, et un proxy HTTPS, Caddy par exemple.', 'Un compte GitHub, pour créer une OAuth App.'],
+      steps: [
+        { title: 'Installez le relais', blocks: ['Le relais tournera sous son propre compte : installez Node pour tout le système, et non avec nvm.', { command: 'relayInstall', where: 'Serveur du relais' }] },
+        { title: 'Mettez HTTPS devant', blocks: ['Avec Caddy, qui obtient le certificat tout seul si les ports 80 et 443 sont ouverts :', { command: 'caddy', where: 'Caddyfile' }] },
+        { title: 'Créez l’OAuth App sur GitHub', blocks: ['Dans GitHub, Settings › Developer settings › OAuth Apps. « Homepage URL » est l’adresse de votre relais. L’adresse de retour est celle de votre relais suivie de `/auth/github/callback`. Cochez « Enable Device Flow ».'] },
+        { title: 'Répondez aux questions, une seule fois', blocks: ['Le relais demande son adresse publique, les identifiants de l’OAuth App, le compte GitHub autorisé et un contact.', { command: 'relayLaunch', where: 'Serveur du relais' }, 'Quand il tourne, arrêtez-le avec Ctrl+C.'] },
+        { title: 'Faites-en un service', blocks: [{ summary: 'Voir le fichier du service', blocks: [{ command: 'relayUnit', where: '/etc/systemd/system/ledge-relay.service' }, 'Mettez dans `ExecStart` le chemin que donne `command -v ledge-relay`.'] }, { command: 'relayEnable', where: 'Serveur du relais' }] },
+        { title: 'Reliez votre téléphone', blocks: ['Reprenez les étapes du [téléphone](#phone), avec l’adresse de votre relais.'] }
+      ],
+      check: ['L’adresse de santé répond « ok » :', { command: 'relayHealth' }],
+      note: 'Pour inviter quelqu’un, ajoutez son identifiant GitHub numérique, entre guillemets, dans `/var/lib/ledge-relay/config.json` : `"allowedGithubIds": ["123", "456"]`. C’est le champ `id` de `https://api.github.com/users/son-compte`. Puis redémarrez le relais. Ce fichier contient des secrets : gardez-le privé.'
+    },
+    openrig: {
+      title: 'Une équipe, avec OpenRig',
+      card: 'Plusieurs agents, un seul tableau.',
+      gives: 'Plusieurs agents qui travaillent ensemble, et un tableau pour suivre ce que vous leur demandez.',
+      needs: ['Ledge installé sur la machine où l’équipe tournera, avec WSL ou Linux.', 'Ledge Desktop, relié à la machine : la suite se passe dans son écran OpenRig.', 'OpenRig 0.8.1 ou plus récent, qui s’installe à part.'],
+      steps: [
+        { title: 'Installez OpenRig', blocks: ['Suivez son guide sur [openrig.dev](openrig).'] },
+        { title: 'Relancez le setup de Ledge', blocks: ['Il donne à OpenRig son propre service, pour qu’une mise à jour de Ledge ne l’arrête pas.', { command: 'setup', where: 'WSL ou serveur' }] },
+        { title: 'Démarrez-le depuis Ledge', blocks: ['Ouvrez OpenRig dans la barre latérale, puis « Démarrer ». « Infrastructure » dit si tout va bien.'] },
+        { title: 'Branchez Ledge', blocks: ['Dans Missions, « Connecter Ledge à OpenRig », puis « Redémarrer OpenRig ». Ses questions et ses autorisations arrivent alors dans « À toi », sur l’île et sur le téléphone.'] },
+        { title: 'Choisissez qui répartit le travail', blocks: ['Facultatif : « Remplacer le kernel » met un seul coordinateur, Ledge, à la place de ceux d’OpenRig. « Revenir au kernel » défait tout.'] },
+        { title: 'Faites une demande', blocks: ['« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.'] },
+        { title: 'Confiez-lui vos issues GitHub', blocks: ['Facultatif. Il faut `gh` connecté à votre compte sur cette machine. Indiquez votre dépôt et le siège qui reçoit :', { command: 'issues', where: 'WSL ou serveur' }, 'Ledge donne les issues ouvertes ensuite par vous, les membres ou les collaborateurs du dépôt. Une demande de fonctionnalité attend votre accord. `ledge issues pause`, suivi du dépôt, suspend la surveillance.'] }
+      ],
+      check: ['Votre demande devient une carte dans Missions, puis passe dans « En cours ».']
+    },
+    dictation: {
+      title: 'La dictée',
+      card: 'Parler à vos agents, sur votre PC.',
+      gives: 'Parlez au lieu de taper. Whisper transcrit sur votre PC : aucun son n’est enregistré ni envoyé.',
+      needs: ['Ledge Desktop sur Windows, et un micro.', 'Un processeur avec AVX2. Une carte graphique compatible Vulkan rend la transcription plus rapide.', '1,6 Go libres pour le modèle « Précis », ou 490 Mo pour « Léger ».'],
+      steps: [
+        { title: 'Activez-la', blocks: ['Dans Réglages › Dictée, choisissez le modèle, puis activez la dictée. Il se télécharge une seule fois.', { shot: 'dictation', alt: 'Réglages › Dictée, avant de l’activer' }] },
+        { title: 'Parlez', blocks: ['Dans le champ de réponse ou de lancement, maintenez Ctrl+Espace, ou cliquez sur le micro. Échap annule.'] }
+      ],
+      check: ['Votre phrase s’écrit dans le champ pendant que vous parlez.'],
+      note: 'Dans Réglages › Dictée, vous choisissez aussi le micro, la langue, le raccourci et les mots à bien écrire.'
+    },
+    update: {
+      title: 'Mettre à jour, désinstaller',
+      card: 'D’un clic, ou à la main.',
+      gives: 'Ledge ne se met jamais à jour sans votre clic, et vos sessions continuent pendant ce temps.',
+      steps: [
+        { title: 'Depuis Ledge Desktop', blocks: ['Un point sur le bouton des réglages signale une nouvelle version. « Installer », dans Réglages › Général, met à jour l’application et les démons connectés, serveurs compris.'] },
+        { title: 'À la main', blocks: ['Pour une machine sans Ledge Desktop :', { command: 'update', where: 'WSL ou serveur' }] },
+        { title: 'Désinstaller', blocks: ['Sur chaque machine, cette commande retire les hooks de Ledge et son service, sans toucher aux vôtres :', { command: 'uninstall', where: 'WSL ou serveur' }, 'Ajoutez `--purge` pour effacer aussi `~/.ledge`, ses projets et son journal. Retirez ensuite le paquet avec `npm rm -g @paradow/ledge`. Si vous aviez branché OpenRig, son service reste : `systemctl --user disable openrig-daemon.service` l’empêche de redémarrer tout seul. Sur Windows, désinstallez Ledge Desktop depuis Paramètres › Applications.'] }
+      ]
+    },
+    help: {
+      title: 'Ça ne marche pas',
+      card: 'Les blocages connus, et quoi faire.',
+      gives: 'Commencez par relancer `ledge setup` : sa dernière ligne dit souvent quoi changer.',
+      steps: [
+        { title: 'Ledge Desktop ne trouve pas le démon', blocks: ['Il le cherche dans votre distribution WSL par défaut, avec son utilisateur par défaut. Vérifiez les deux :', { command: 'wslWhich', where: 'PowerShell' }, 'L’étoile doit être sur la distribution où vous avez installé Ledge. Sinon, changez-la, puis relancez Ledge Desktop :', { command: 'wslDefault', where: 'PowerShell' }] },
+        { title: 'WSL s’ouvre en root', blocks: ['Si `whoami` répond `root`, indiquez votre utilisateur, puis relancez la distribution avec `wsl --terminate`. Cela ferme tout ce qui y tourne.', { command: 'wslUser', where: '/etc/wsl.conf' }] },
+        { title: 'Le port est bloqué', blocks: ['`TcpTestSucceeded` doit valoir `True`. Sinon, regardez `localhostForwarding` et `networkingMode` dans `%USERPROFILE%\\.wslconfig`, puis votre VPN ou votre pare-feu.', { command: 'port', where: 'PowerShell' }] },
+        { title: 'Un serveur reste hors ligne', blocks: ['Dans Réglages › Machines, « Tester » donne la cause : alias introuvable, clé refusée, clé du serveur pas encore approuvée, Ledge absent ou arrêté.'] },
+        { title: 'Une session est en lecture seule', blocks: ['Elle a été lancée sans Ledge. « Rattacher à Ledge » vous permet d’y répondre, pour Claude Code et Codex.'] },
+        { title: 'Autre chose', blocks: ['Le journal du démon est dans `~/.ledge/daemon.log`. Relisez-le avant de le partager, puis ouvrez un ticket sur [GitHub](issues).'] }
+      ]
+    }
+  }
+};
+
+export type SetupCatalogue = typeof setupFr;

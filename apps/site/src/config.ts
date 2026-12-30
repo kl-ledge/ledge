@@ -11,7 +11,9 @@ export const site: {
   version: string;
   url: string;
   downloadUrl: string | null;
+  noWslDownloadUrl: string;
   githubUrl: string | null;
+  issuesUrl: string;
   guideUrl: string | null;
   releasesUrl: string | null;
   openrigUrl: string;
@@ -27,8 +29,12 @@ export const site: {
   /** The Ledge Desktop installer for Windows: the copy each release publishes without its version in the name, so this
    *  link always serves the latest one. While `null`, the button stays on the page and the marker above shows. */
   downloadUrl: 'https://github.com/kl-ledge/ledge/releases/latest/download/Ledge.Desktop_x64-setup.exe',
+  /** The installer for a PC without WSL, published the same way. */
+  noWslDownloadUrl: 'https://github.com/kl-ledge/ledge/releases/latest/download/Ledge.Desktop_x64-no-wsl-setup.exe',
   /** The GitHub repository. While `null`, the footer link goes back to the top of the page, as in the mockup. */
   githubUrl: 'https://github.com/kl-ledge/ledge',
+  /** Where a problem the setup page does not solve is reported. */
+  issuesUrl: 'https://github.com/kl-ledge/ledge/issues',
   /** The guided tour: the user guide as GitHub renders it. While `null`, the footer link goes back to the top of the page. */
   guideUrl: 'https://github.com/kl-ledge/ledge/blob/main/docs/guides/ledge-guide.md',
   /** The release notes behind « Nouveautés ». While `null`, the footer link goes back to the top of the page. */

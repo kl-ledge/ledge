@@ -6,13 +6,15 @@ import '../styles/tokens.css';
 import '../styles/site.css';
 import { site } from '../config.ts';
 import { local, mediaFor } from '../data/media.ts';
-import { defaultLocale, localeList, locales, type Locale } from '../i18n/index.ts';
+import { defaultLocale, localeList, locales, pathOf, type Locale, type PageKind } from '../i18n/index.ts';
 
 interface Props {
   lang: Locale;
+  page: PageKind;
 }
-const { lang } = Astro.props;
+const { lang, page } = Astro.props;
 const t = locales[lang].copy;
+const { title, description } = t.meta[page];
 const absolute = (path: string) => new URL(local(path), site.url).href;
 const media = mediaFor(lang);
 const ogImage = new URL(media('desktop-atelier.png'), site.url).href;
@@ -21,8 +23,8 @@ const software = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'Ledge',
-  description: t.meta.description,
-  url: absolute(locales[lang].path),
+  description: t.meta.home.description,
+  url: absolute(pathOf('home', lang)),
   inLanguage: lang,
   image: ogImage,
   applicationCategory: 'DeveloperApplication',
@@ -39,18 +41,18 @@ const software = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{t.meta.title}</title>
-    <meta name="description" content={t.meta.description} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
     <meta name="theme-color" content="#10120d" />
     <link rel="icon" type="image/svg+xml" href={local('/favicon.svg')} />
-    <link rel="canonical" href={absolute(locales[lang].path)} />
-    {localeList.map(l => <link rel="alternate" hreflang={l} href={absolute(locales[l].path)} />)}
-    <link rel="alternate" hreflang="x-default" href={absolute(locales[defaultLocale].path)} />
+    <link rel="canonical" href={absolute(pathOf(page, lang))} />
+    {localeList.map(l => <link rel="alternate" hreflang={l} href={absolute(pathOf(page, l))} />)}
+    <link rel="alternate" hreflang="x-default" href={absolute(pathOf(page, defaultLocale))} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Ledge" />
-    <meta property="og:title" content={t.meta.title} />
-    <meta property="og:description" content={t.meta.description} />
-    <meta property="og:url" content={absolute(locales[lang].path)} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={absolute(pathOf(page, lang))} />
     <meta property="og:locale" content={locales[lang].og} />
     {localeList.filter(l => l !== lang).map(l => <meta property="og:locale:alternate" content={locales[l].og} />)}
     <meta property="og:image" content={ogImage} />

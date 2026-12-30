@@ -1,15 +1,17 @@
 ---
-import { site } from '../config.ts';
-import { mediaFor } from '../data/media.ts';
-import { code, rich, type Catalogue } from '../i18n/index.ts';
+import { setups } from '../data/setups.ts';
+import { local, mediaFor } from '../data/media.ts';
+import { pathOf, type Catalogue, type Locale } from '../i18n/index.ts';
 import LoopVideo from './LoopVideo.astro';
 
-// OpenRig: whole teams of agents, driven from Ledge.
+// OpenRig: whole teams of agents, driven from Ledge. The video follows one request on the Missions board.
 interface Props {
   t: Catalogue;
+  lang: Locale;
 }
-const { t } = Astro.props;
-const facts = ['launch', 'tune', 'answer', 'control'] as const;
+const { t, lang } = Astro.props;
+const facts = ['missions', 'topology', 'specs', 'infrastructure'] as const;
+const guide = `${local(pathOf('install', lang))}#${setups.find(setup => setup.id === 'openrig')!.anchor[lang]}`;
 const media = mediaFor(Astro.currentLocale);
 ---
 
@@ -21,7 +23,7 @@ const media = mediaFor(Astro.currentLocale);
     </div>
     <div class="rig-wrap">
       <div class="scroller">
-        <LoopVideo class="wide rig__video" file="rig.mp4" poster="desktop-rigs.png" label={t.openrig.videoLabel} />
+        <LoopVideo class="wide rig__video" file="missions.mp4" poster="desktop-missions.png" label={t.openrig.videoLabel} />
       </div>
       <div class="rig-phone">
         <img src={media('phone-rig-detail.png')} alt={t.openrig.phoneAlt} width="1170" height="2532" loading="lazy" />
@@ -32,10 +34,10 @@ const media = mediaFor(Astro.currentLocale);
       {facts.map(fact => (
         <div class="rig__fact">
           <dt>{t.openrig[fact].term}</dt>
-          <dd set:html={rich(t.openrig[fact].text, fact === 'control' ? { rig: code('rig', 'amber') } : {})} />
+          <dd>{t.openrig[fact].text}</dd>
         </div>
       ))}
     </dl>
-    <p class="rig__note">{t.openrig.note} <a class="rig__link" href={site.openrigUrl}>{t.openrig.link}</a></p>
+    <p class="rig__note">{t.openrig.note} <a class="rig__link" href={guide}>{t.openrig.link}</a></p>
   </div>
 </section>

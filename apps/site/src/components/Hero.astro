@@ -1,7 +1,7 @@
 ---
 import { site } from '../config.ts';
-import { mediaFor } from '../data/media.ts';
-import type { Catalogue, Locale } from '../i18n/index.ts';
+import { local, mediaFor } from '../data/media.ts';
+import { pathOf, type Catalogue, type Locale } from '../i18n/index.ts';
 import LoopVideo from './LoopVideo.astro';
 import TopBar from './TopBar.astro';
 
@@ -15,6 +15,7 @@ const agents = [
   { name: 'Claude Code', bot: 'mascot-bot-claude.png' },
   { name: 'Codex', bot: 'mascot-bot-codex.png' },
   { name: 'Cursor Agent', bot: 'mascot-bot-cursor.png' },
+  { name: 'Antigravity CLI', bot: 'mascot-bot-agy.png' },
   { name: 'OMP', bot: 'mascot-bot-omp.png' }
 ];
 const media = mediaFor(Astro.currentLocale);
@@ -22,7 +23,7 @@ const media = mediaFor(Astro.currentLocale);
 
 <header class="hero">
   <div class="page stack hero__inner">
-    <TopBar t={t} lang={lang} />
+    <TopBar t={t} lang={lang} page="home" />
 
     <h1 id="top" class="hero__title">{t.hero.titleLines.map((line, i) => <>{i > 0 && <br />}{line}</>)}</h1>
     <div class="hero__row">
@@ -34,7 +35,7 @@ const media = mediaFor(Astro.currentLocale);
             <code class="cmd__text">{site.installCommand}</code>
             <span class="cmd__caret blink" aria-hidden="true"></span>
           </div>
-          <a class="hero__more" href="#journee">{t.hero.seeMore}</a>
+          <a class="hero__more" href={local(pathOf('install', lang))}>{t.hero.setups}</a>
         </div>
       </div>
       <ul class="agents" aria-label={t.hero.agentsLabel}>
