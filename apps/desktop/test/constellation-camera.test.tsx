@@ -7,12 +7,13 @@ import { labelScale, useCamera, type CameraApi } from '../src/atelier/constellat
 const VIEW = { w: 1000, h: 700 };
 let cam: CameraApi;
 let drawn = 0;
-function Stage({ world = { w: 2000, h: 1200 } }: { world?: { x?: number; y?: number; w: number; h: number } }) {
+function Stage({ world = { w: 2000, h: 1200 }, corner = false }: { world?: { x?: number; y?: number; w: number; h: number }; corner?: boolean }) {
   cam = useCamera(world);
   drawn++;
   return (
     <div ref={cam.stageRef} data-testid="stage">
       <div ref={cam.worldRef} data-testid="world"><button type="button">Ada</button><span data-agent="a" /><span className="board-chip" /><h2 data-grip="">Site</h2><i /></div>
+      {corner && <div className="ledge-corner" />}
     </div>
   );
 }
@@ -47,6 +48,22 @@ describe("the board's camera", () => {
     inside(2000, 1200);
     rerender(<Stage world={{ w: 2600, h: 1500 }} />);
     inside(2600, 1500);
+  });
+
+  it("stands beside Ledge's corner, whatever the length of what it says, which alone does not move the board", () => {
+    let width = 100;
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(18);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width);
+    // Tall enough for the place beside the corner to show more than the one under it.
+    const { rerender } = render(<Stage world={{ w: 400, h: 1200 }} corner />);
+    const middle = () => cam.toScreen({ x: 200, y: 600 }).x;
+    expect(middle()).toBeCloseTo((236 + VIEW.w - 24) / 2);
+    width = 282;
+    rerender(<Stage world={{ w: 400, h: 1200 }} corner />);
+    expect(middle()).toBeCloseTo((236 + VIEW.w - 24) / 2);
+    // The next fit leaves it its room.
+    key('0');
+    expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
   });
 
   it('wheel keeps the point under the pointer still', () => {

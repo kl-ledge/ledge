@@ -53,8 +53,10 @@ export const CLICK_SLOP = 8;
 /** Space on these keeps its own activation. */
 const OWN_SPACE = 'button,a,input,textarea,select,[role=button],[role=checkbox],[role=menuitem],[role=tab],[contenteditable=true]';
 
-/** What the fit and a framed zone leave around them: under Ledge's corner or beside it, whichever shows more, and above the zoom bar. */
-const ROOMS = [{ left: 24, top: 104 }, { left: 236, top: 21 }] as const;
+/** What the fit and a framed zone leave around them: under Ledge's corner or beside it, whichever shows more, and above the zoom bar.
+ *  Beside it, this much at least: what it says is longer in one language than in the other. */
+const UNDER = { left: 24, top: 104 }, BESIDE = { left: 236, top: 21 };
+const CORNER = ':scope > .ledge-corner';
 const ROOM_RIGHT = 24, ROOM_BOTTOM = 65;
 /** The most a fit and a framed zone enlarge. */
 const FIT_MAX = 1.15, FRAME_MAX = 1.3;
@@ -160,7 +162,10 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     };
     const framing = (b: Box, max: number): Camera => {
       if (size.w === 0 || size.h === 0 || b.w <= 0 || b.h <= 0) return HOME;
-      const [best] = ROOMS.map(({ left, top }) => {
+      // Read at each fit: what the corner says changes at any moment, and that alone does not move the board.
+      const desk = stageRef.current?.querySelector<HTMLElement>(CORNER);
+      const beside = { ...BESIDE, left: Math.max(BESIDE.left, desk ? desk.offsetLeft + desk.offsetWidth : 0) };
+      const [best] = [UNDER, beside].map(({ left, top }) => {
         const w = size.w - left - ROOM_RIGHT, h = size.h - top - ROOM_BOTTOM;
         const s = Math.max(ZOOM_MIN, Math.min(max, w / b.w, h / b.h));
         return { s, x: left + w / 2 - (b.x + b.w / 2) * s, y: top + h / 2 - (b.y + b.h / 2) * s };
