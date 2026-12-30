@@ -144,13 +144,23 @@ describe('the count\'s place', () => {
     expect(chipSpot(c, [{ x: 500 + CHIP_HALF.w + 22, y: CHIP_HALF.h + 22, r: 30 }])).toEqual({ x: 500, y: 0 });
   });
 
+  it('leaves what waits for the user in sight when one agent stands right under the other', () => {
+    // Zoomed out to 52 %: the first one's label and its « Your approval » fill what is between the two circles.
+    const scale = 0.85 / 0.52, circle = 47;
+    const above = { x0: -80 * scale, x1: 80 * scale, y0: circle, y1: circle + 66 * scale }, below = { x: 0, y: 227, r: circle };
+    const spot = chipSpot({ from: { x: 0, y: 53 }, mid: { x: 0, y: 113 }, to: { x: 0, y: 174 } }, [{ x: 0, y: 0, r: circle }, above, below], scale, 24);
+    const half = { w: 24 * scale, h: CHIP_HALF.h * scale };
+    expect(spot.x - half.w >= above.x1 || spot.x + half.w <= above.x0 || spot.y - half.h >= above.y1).toBe(true);
+    expect(Math.abs(spot.x), 'near enough to be that line’s').toBeLessThanOrEqual(110 * scale);
+  });
+
   it('covers the edge of a label rather than its middle, when it must cover one', () => {
     const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
     expect(chipSpot(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.8));
   });
 
   it('covers as little as it can, nearest the middle, when none is free', () => {
-    const all = { x0: -100, y0: -100, x1: 1100, y1: 100 };
+    const all = { x0: -100, y0: -200, x1: 1100, y1: 200 };
     expect(chipSpot(c, [all])).toEqual({ x: 500, y: 0 });
     expect(chipSpot(c, [all, around(0.5)])).toEqual(pointOn(c, 0.42));
   });
