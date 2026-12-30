@@ -38,8 +38,8 @@ const thread: ThreadItem[] = [
 ];
 const DAEMON = { version: '0.95.0', install: 'npm', systemd: true, archive: true, sessionLabel: true, terminalStream: true } as DaemonInfo;
 
-/** The app on its Atelier, the board drawn whole and at rest. */
-export async function openBoard(page: Page, { sessions = TEAM, links = LINKS(), storage = {}, ...extras }: { sessions?: Session[]; links?: SessionLink[]; storage?: Record<string, string> } & Parameters<typeof fakeDaemon>[2] = {}): Promise<Daemon> {
+/** The app on its Atelier, the board drawn whole and at rest; `drawn`, its lines when a task adds some to the exchanges. */
+export async function openBoard(page: Page, { sessions = TEAM, links = LINKS(), drawn = links.length, storage = {}, ...extras }: { sessions?: Session[]; links?: SessionLink[]; drawn?: number; storage?: Record<string, string> } & Parameters<typeof fakeDaemon>[2] = {}): Promise<Daemon> {
   await seedAtelier(page);
   await page.addInitScript(all => { try { for (const [k, v] of Object.entries(all)) if (localStorage.getItem(k) === null || k.startsWith('desktop.lang')) localStorage.setItem(k, v); } catch { /* about:blank */ } }, storage);
   const daemon = await fakeDaemon(page, sessions, { projects: twoProjects, daemon: DAEMON, threads: Object.fromEntries(sessions.map(s => [s.id, thread])), ...extras });
@@ -49,7 +49,7 @@ export async function openBoard(page: Page, { sessions = TEAM, links = LINKS(), 
   await expect(agents(page)).toHaveCount(sessions.length, { timeout: 45_000 });
   if (links.length > 0) {
     pushLinks(daemon, links);
-    await expect(page.locator('.board-lines path')).toHaveCount(links.length);
+    await expect(page.locator('.board-lines path')).toHaveCount(drawn);
   }
   await settled(page);
   return daemon;
