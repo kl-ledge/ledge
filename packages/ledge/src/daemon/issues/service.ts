@@ -1,8 +1,9 @@
-import { RIG_CLOSED_STATES, type IssueWatchView } from '@ledge/protocol';
+import type { IssueWatchView } from '@ledge/protocol';
 import { log } from '../../log.js';
 import { paths } from '../../paths.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import { rowId } from '../seatForward.js';
+import { closedRow, createFeatures, numbersOf } from './features.js';
 import { gateOf, HELD_MS } from './gate.js';
 import { heldOver, heldProblems, pauseGivings, refusedBy, settled, unreadIssue, type Waits } from './held.js';
 import { createIntake, PASS_MS, type Fresh, type Reading } from './intake.js';
@@ -58,6 +59,7 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
   const outbox = createOutbox(deps.journal, state, now);
   const work = createWork({ forge: deps.forge, rig, outbox, dir: deps.dir, checkoutOf: deps.checkoutOf, now });
   const intake = createIntake({ forge: deps.forge, signedIn: deps.signedIn, outbox, now });
+  const features = createFeatures({ rig, outbox, work, intake, isOn: kept => isOn(kept), now });
   const runs = new Map<string, Run>(), passes = new Map<string, Promise<void>>();
   const startedAt = new Date(now()).toISOString();
   let queue: Promise<void> = Promise.resolve();
@@ -86,67 +88,6 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
       }
     }
     lastPass = t;
-  }
-
-  /** The owner's answers to the feature requests put to them. */
-  async function readAnswers(kept: KeptWatch, nodes: unknown): Promise<void> {
-    for (const e of Object.values(kept.issues)) {
-      if (e.status !== 'proposed' || !e.ask || e.answer) continue;
-      if (!isOn(kept)) return;
-      const row = await rig.row(e.ask);
-      if (!row && !Array.isArray(nodes)) return;
-      // A row closed without an answer is left for later, never asked again.
-      const answer = row?.answer ?? (row && closedRow(row) ? 'later' : undefined);
-      if (!answer) continue;
-      e.answer = answer;
-      outbox.save();
-    }
-  }
-
-  const numbersOf = (kept: KeptWatch, test: (e: KeptWatch['issues'][string]) => boolean): number[] =>
-    Object.entries(kept.issues).filter(([, e]) => test(e)).map(([n]) => Number(n));
-
-  /** An issue closed before it was given, then opened again, is new. A feature is proposed again, under the same ask: one that
-   *  can no longer be answered is left for the owner to give by hand. */
-  async function reopen(kept: KeptWatch, fresh: Fresh): Promise<void> {
-    for (const n of numbersOf(kept, e => e.status === 'closed')) {
-      const issue = fresh.issues.get(n), { answer: _, ...e } = kept.issues[n]!;
-      if (!issue || issue.closed) continue;
-      if (e.ask) {
-        const row = await rig.row(e.ask);
-        if (!row) continue;
-        kept.issues[n] = { ...e, status: 'proposed', at: iso(), ...(row.answer || closedRow(row) ? { answer: 'later' } : {}) };
-      } else if (e.feature) kept.issues[n] = { ...e, status: 'proposed', at: iso(), asking: true };
-      else {
-        delete kept.issues[n];
-        // Newer entries may push it further than a read goes: it stays in reach until it is settled.
-        if (kept.floor !== undefined) kept.floor = Math.min(kept.floor, n - 1);
-      }
-      outbox.save();
-    }
-  }
-
-  /** Puts the new feature requests to the owner. */
-  async function askOwner(kept: KeptWatch, run: Run, fresh: Fresh, nodes: unknown): Promise<void> {
-    for (const n of numbersOf(kept, e => e.asking === true)) {
-      const read = await intake.current(kept.watch.origin, fresh, n);
-      if (!read.ok) {
-        unreadIssue(run.waits, kept, n, read.error, now());
-        continue;
-      }
-      if (read.value.closed) {
-        const { asking: _, ...e } = kept.issues[n]!;
-        kept.issues[n] = { ...e, status: 'closed', at: iso() };
-        outbox.save();
-        continue;
-      }
-      const asked = await work.ask(kept, read.value, () => isOn(kept));
-      if (!asked) return;
-      if (asked.ok) continue;
-      // OpenRig does not answer at all: that holds every issue, and is told as such.
-      if (!Array.isArray(nodes)) return;
-      refusedBy(run.waits, kept, n, { reason: asked.reason, giving: false }, now());
-    }
   }
 
   /** The issues that can be given now, oldest first: the new ones, those whose giving was cut short, the features picked. */
@@ -250,11 +191,11 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     }
     if (!able) pauseGivings(run.waits);
     let problem: Problem | undefined;
-    if (kept.baseline !== undefined) await readAnswers(kept, nodes);
+    if (kept.baseline !== undefined) await features.readAnswers(kept, nodes);
     if (fresh && isOn(kept)) {
-      await reopen(kept, fresh);
+      await features.reopen(kept, fresh);
       const toGive = intake.classify(kept, fresh);
-      await askOwner(kept, run, fresh, nodes);
+      await features.askOwner(kept, run.waits, fresh, nodes);
       const ready = await readyOf(kept, run, fresh, toGive, nodes);
       const gate = await gateOf(kept, { nodes, ready, signedOut: out, may: () => isOn(kept), wokeAt }, { rig, outbox, now });
       const allGiven = gate.open && await giveReady(kept, run, fresh, ready);
@@ -381,9 +322,6 @@ export function createIssueService(deps: IssueServiceDeps): IssueService {
     }
   };
 }
-
-const closedRow = (row: { state: string; pickup?: string }): boolean =>
-  row.pickup === 'terminal' || (RIG_CLOSED_STATES as readonly string[]).includes(row.state);
 
 const sorted = (numbers: number[]): number[] => [...new Set(numbers)].sort((a, b) => a - b);
 
