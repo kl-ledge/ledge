@@ -170,7 +170,7 @@
 ### Task 7: Documentation and rehearsal
 
 **Files:**
-- Modify: `CONTRIBUTING.md` (Dependencies, Releasing, Versions and releases), `AGENTS.md` (Commands, Commits), `docs/adr/0005-shared-release-contract.md` (dated amendment)
+- Modify: `CONTRIBUTING.md` (Pull request, Releasing, Versions and releases), `AGENTS.md` (Commands, Commits), `docs/adr/0005-shared-release-contract.md` (dated amendment)
 
 - [ ] **Step 1:** Rewrite the release steps: `pnpm version:set` on `release/vX.Y.Z`; pull request; wait for its checks; `pnpm release-merge <n>`, never GitHub's button; tag the merge commit. Say what to do when `main` moved (merge it into the branch, wait again) and when an E2E failed for a passing reason (run the failed job again). Dependabot's Cargo updates and trying a branch on a PC now use `gh workflow run release-build.yml --ref <branch>`.
 - [ ] **Step 2:** Commit `docs: a release is proved by its pull request`. Open the pull request from `release/v0.92.0-light`: its own checks run the new release build.
