@@ -87,6 +87,17 @@ La tâche est celle confiée en cours, sinon le sujet de la session. L'état ne 
 
 **Messages en direct.** La bulle de cinq secondes au-dessus de l'expéditeur et l'enveloppe qui voyage restent. Un message à plusieurs agents fait partir une enveloppe vers chacun, avec une seule bulle. Trois bulles au plus à la fois. Animations coupées par la pause et par le réglage du système.
 
+**Arrivées, sorties, connexions (style « Étoile », décidé)**
+
+| Moment | Ce qu'on voit | Durée environ |
+|---|---|---|
+| Un agent arrive | une étoile s'allume à sa place, le cercle se trace, le logo apparaît, puis ses traits se tirent vers les autres | 1 s |
+| Un agent part | ses traits se retirent, le logo se réduit en étoile et file | 1 s |
+| Relève | l'agent garde sa place, le logo se retourne, l'étiquette « Relève » reste 2 s | 0,8 s |
+| Deux agents se parlent pour la première fois du jour | une étoile quitte celui qui parle, tire le trait derrière elle et se pose chez l'autre ; le nombre apparaît, puis le premier message voyage sur le trait | 0,9 s |
+
+Rien ne s'anime à l'ouverture de l'Atelier, ni avec la pause ou le réglage du système : l'état change alors d'un coup. Plusieurs arrivées ensemble se suivent de près. Un agent se clique dès qu'il apparaît. Un agent dont la popup est ouverte ne part pas tant qu'on le lit.
+
 **Clic sur un nombre.** La popup montre l'échange entre les deux agents : la conversation fusionnée qui existe déjà (`useConversations`), avec « Ouvrir le chat de… » pour chacun.
 
 ## 6. La popup
@@ -126,6 +137,27 @@ C'est une estimation d'après le texte (choix de l'auteur) : le daemon la calcul
 | `mascots`, `icons` | la mascotte remplace le logo dans le cercle, l'icône partout ailleurs |
 | `table`, `note`, `ink`, `walls`, `chairs` | acceptés, sans effet sur Desktop ; le guide le dit |
 
+**Un pack peut apporter ses propres animations (décidé).** Un pack reste fait de couleurs et d'images, jamais de code : il décrit l'animation, Ledge la joue. Dans `pack.json` :
+
+```json
+"mascots": { "claude": { "rest": "a.webp", "working": "b.webp", "moving": "marche.webp" } },
+"atelier": { "animations": {
+  "arrive":  { "duration": 900, "moves": [ { "at": 0, "y": -260, "opacity": 0 }, { "at": 0.6, "y": 0, "opacity": 1 } ],
+               "effect": { "image": "feuilles.webp", "frames": 12, "size": 240, "at": 0.55 } },
+  "leave":   { "moves": "walk", "image": "moving" },
+  "relay":   { "moves": "flip" },
+  "connect": { "effect": { "image": "luciole.webp", "frames": 8, "size": 64, "loop": true }, "line": "#ffe08a" }
+} }
+```
+
+- `moves` : un mouvement tout fait (`walk`, `hop`, `flip`, `fade`), ou jusqu'à 12 étapes avec `at` (0 à 1), `x`, `y`, `scale`, `rotate`, `opacity`. `x` positif va vers l'extérieur de la constellation.
+- `effect` : une bande d'images carrées côte à côte, jouée à la place de l'agent ; pour `connect`, elle remplace l'étoile qui tire le trait.
+- `moving` : l'image de la mascotte en déplacement, dessinée vers la droite ; Ledge la retourne au besoin.
+- Ledge impose la vraie place à la fin d'une arrivée et au début d'une sortie : un pack ne peut pas décaler un agent.
+- Limites : 150 à 2000 ms, 400 px, 24 images par bande, et les limites actuelles de poids et de taille. La pause et le réglage du système s'appliquent aussi aux packs.
+- Un moment absent garde l'Étoile. Une valeur refusée fait refuser le pack, avec le champ en cause, comme aujourd'hui.
+- Le guide des packs, le pack modèle et la galerie présentent ces champs. « Pandas roux » reçoit les siennes.
+
 Aucun pack existant n'est refusé. Sous un pack, l'état « au travail » reste visible par une lueur sous la mascotte.
 
 ## 9. La relecture de la journée
@@ -136,12 +168,13 @@ La maquette permet aussi de rejouer la journée (frise, message précédent et s
 
 1. Les liens dans le protocole et le daemon.
 2. La scène : placement, traits, états, zoom, gestes, packs.
-3. La popup avec la page de session compacte et l'échange.
-4. Retrait des salles, tables, plantes et fiches de Desktop, et du réglage « agents autour d'une table » ; guides, captures et vidéo du site.
+3. Les animations de Ledge, puis celles des packs.
+4. La popup avec la page de session compacte et l'échange.
+5. Retrait des salles, tables, plantes et fiches de Desktop, et du réglage « agents autour d'une table » ; guides, captures et vidéo du site.
 
-Les lots 2 et 3 arrivent ensemble pour l'utilisateur : la constellation sans popup serait un recul.
+Les lots 2 et 4 arrivent ensemble pour l'utilisateur : la constellation sans popup serait un recul.
 
-**À vérifier sur la vraie app** : dix agents réels, clic pendant l'arrivée d'un message, terminal réel dans la popup et retour à la taille d'origine à sa fermeture, thèmes clair et sombre, pack actif, fenêtre étroite, plein écran, clavier seul, fluidité avec 30 agents.
+**À vérifier sur la vraie app** : dix agents réels, clic pendant l'arrivée d'un message, terminal réel dans la popup et retour à la taille d'origine à sa fermeture, thèmes clair et sombre, pack actif avec et sans animations, arrivée d'une équipe entière, fenêtre étroite, plein écran, clavier seul, fluidité avec 30 agents.
 
 ## 11. Laissé au constructeur
 
