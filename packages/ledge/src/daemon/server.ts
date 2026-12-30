@@ -111,6 +111,8 @@ import { bornShell } from '../term/shell.js';
 import { withIntegration } from '../term/shellIntegration.js';
 import type { UsageService } from './usage/service.js';
 import type { ForgeService } from './forge/service.js';
+import { issuesSchemaRefusal } from './issues/commands.js';
+import type { IssueService } from './issues/service.js';
 import { ForgeError, ForgeRefusal } from './forge/types.js';
 import { execForge, installedCli, redact, type ForgeRun } from './forge/run.js';
 import { signedInHosts } from './forge/hosts.js';
@@ -287,6 +289,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   report?: { run?: ForgeRun; ready?: () => Promise<boolean>; system?: () => Promise<string>; logFile?: string; login?: () => Promise<string | undefined> };
   /** Each harness's account limits (docs/mockups/ledge-harness-usage.html): the daemon's own, started with it; tests give one or none. */ usage?: UsageService;
   /** The pull and merge requests of the sessions' branches (lot 8a): the daemon's own, started with it; tests give one or none. */ forge?: ForgeService;
+  /** The watches of GitHub repositories' issues (spec 2026-12-30): the daemon's own, none on native Windows. */ issues?: IssueService;
   /** The daemon's own (#40, D11): OpenRig's asks followed from the start, for the island's notices and the urgent asks' push, and the
    *  retired operator's journal (`ledge.sqlite`) and the removed chat's data (`chat.json`, `chat/`, `mobile/chat/`) set aside, never
    *  deleted. Tests leave it out. */ followRigs?: boolean }): Promise<ServerHandle> {
@@ -1096,7 +1099,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2784,6 +2787,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         if (wrong || !session) return reply({ type: 'routine.result', rid: msg.rid, code: 'forbidden', reason: wrong ?? `session inconnue : ${msg.by}` });
         return reply(await routineList.run(msg, { kind: 'session', session }));
       }
+      // Answered to its sender alone, and never broadcast: only the front that asked has a use for the watches.
+      case 'issues.cmd':
+        return reply(await opts.issues?.run(msg) ?? { type: 'issues.result', rid: msg.rid, code: 'failed', reason: 'La surveillance des issues n’existe pas sur cette machine.' });
       case 'brain.answer': {
         return reply({ type: 'brain.result', rid: msg.rid, ...answerProposal(msg.task, msg.choice, msg.rid) });
       }
@@ -3058,8 +3064,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         // Only a session's id: a mobile.* id names a pairing or a device, never a session a front would fail.
         // A routine's command or preview is refused as the routine refuses, its field named: never a generic error, which a
         // front reads as a daemon too old for routines (issue #22).
-        const routine = routineSchemaRefusal(raw, e);
-        if (routine) return reply(routine);
+        const known = routineSchemaRefusal(raw, e) ?? issuesSchemaRefusal(raw, e);
+        if (known) return reply(known);
         const { type, id } = (raw ?? {}) as { type?: unknown; id?: unknown };
         const named = typeof type === 'string' && type.length <= 64 ? type : undefined;
         return reply({ type: 'error', message: 'invalid message', ...((named?.startsWith('session.') || named?.startsWith('term.')) && typeof id === 'string' && id.length <= 200 ? { id } : {}), ...(named ? { request: named } : {}), code: 'invalid' });

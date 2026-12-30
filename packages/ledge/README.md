@@ -43,6 +43,7 @@ ledge claude --name max # pick the session's Ledge name
 ledge status            # list bots and what they wait for
 ledge attach <id>       # put this terminal on a running session (what the overlay opens a tab with)
 ledge tui               # follow and answer every session (--notify bell|osc9|off); see below for Windows Terminal
+ledge issues            # give a GitHub repository's new issues to an OpenRig seat (no argument: its usage)
 ledge daemon            # run the daemon in the foreground (normally run by the systemd service)
 ledge uninstall         # undo ledge setup: hooks, service and ~/.local/bin/ledge (--purge: ~/.ledge too)
 ```
@@ -73,6 +74,8 @@ systemctl --user disable --now ledge-daemon.service   # back to on-demand start 
 ~/.ledge/{chat.json,chat,ledge.sqlite,mobile/chat}.bak-<date>   the removed chat's data and the operator's journal, set aside at start (#40), never deleted
 ~/.ledge/tui.json       ledge tui's settings (its language)
 ~/.ledge/daemon.pid     PID of the running daemon, removed when it stops cleanly
+~/.ledge/issues.json    the issue watches and what was done with each issue
+~/.ledge/issues/<owner>--<name>/{bug,feature,review}.md   your instructions for a watched repository
 ~/.config/systemd/user/ledge-daemon.service   user unit written by `ledge setup`
 ~/.ledge/exit-<id>      transient: the agent's exit code, written by the launcher's wrapper when the agent ends and read and deleted by `ledge claude`
 ```

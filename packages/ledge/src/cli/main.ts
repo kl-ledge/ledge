@@ -17,6 +17,7 @@ ledge brain [<nom>]                                          what Ledge knows of
 ledge brain propose|flag …                                   a session proposes a fact for a note, or flags one; the user decides
 ledge task <give|list|show|take|done|refuse|pass|cancel> …   give another session work, take it, close it (ledge task: details)
 ledge routine <add|once|list|show|run|pause|resume|edit|rm> … wake a standing session at set times (ledge routine: details)
+ledge issues <add|list|show|edit|pause|resume|rm|give|…>    give a repository's new issues to a rig (ledge issues: details)
 ledge report bug|feature "<titre>" "<détail>" | status <id> an agent reports a bug of Ledge or an idea; the user creates the issue
 ledge decide [<id> "<réponse>"]                               the decisions sessions wait for from you; answer one
 ledge handover "<bilan>" | show                              the relief brief, when Ledge asks for it; show: read your predecessor's
@@ -71,6 +72,7 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'read': { const { readMessage } = await import('./send.js'); const r = await readMessage(rest); console.log(r.line); return r.code; }
     case 'routine': { const { runRoutine } = await import('./routine.js'); const r = await runRoutine(rest); console.log(r.line); return r.code; }
+    case 'issues': { const { runIssues } = await import('./issues.js'); const r = await runIssues(rest); console.log(r.line); return r.code; }
     case 'task': { const { runTask } = await import('./task.js'); const r = await runTask(rest); console.log(r.line); return r.code; }
     case 'report': { const { runReport } = await import('./report.js'); const r = await runReport(rest); console.log(r.line); return r.code; }
     case 'decide': { const { runDecide } = await import('./decide.js'); const r = await runDecide(rest); console.log(r.line); return r.code; }

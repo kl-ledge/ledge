@@ -18,6 +18,7 @@ export * from './external.js';
 export * from './messages.js';
 export * from './tasks.js';
 export * from './routines.js';
+export * from './issues.js';
 export * from './brain.js';
 export * from './packs.js';
 export * from './names.js';

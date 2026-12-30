@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { chmod, writeFile } from 'node:fs/promises';
 import { renameRetry } from '../fs-retry.js';
 import { log } from '../log.js';
 
@@ -10,14 +10,21 @@ export interface Journal<T> { load(): T | undefined; save(state: T): void; flush
 /** A state kept in one JSON file: read once at startup (`read` checks its shape, undefined when unreadable), rewritten
  *  whole through a temporary file after each change, one write at a time, the latest state winning. A failed write is
  *  logged; `flush` then writes the last state again and rejects if that fails too, so a caller that must know the state
- *  is on disk can tell, and its retry saves it once the disk is back without a new change. */
-export function jsonJournal<T>(path: string, name: string, read: (raw: unknown) => T | undefined): Journal<T> & { flush(): Promise<void> } {
+ *  is on disk can tell, and its retry saves it once the disk is back without a new change. `mode`: the file's rights, the
+ *  umask's without it. */
+export function jsonJournal<T>(path: string, name: string, read: (raw: unknown) => T | undefined, opts: { mode?: number } = {}): Journal<T> & { flush(): Promise<void> } {
   let pending: T | undefined; let last: T | undefined; let writing: Promise<void> = Promise.resolve(); let failed: Error | undefined;
   const drain = async (): Promise<void> => {
     while (pending !== undefined) {
       const state = pending; pending = undefined;
       const tmp = `${path}.tmp`;
-      try { await writeFile(tmp, JSON.stringify(state)); await renameRetry(tmp, path); failed = undefined; }
+      try {
+        await writeFile(tmp, JSON.stringify(state), opts);
+        // One left there by a stop in the middle of a write kept its own rights.
+        if (opts.mode !== undefined) await chmod(tmp, opts.mode);
+        await renameRetry(tmp, path);
+        failed = undefined;
+      }
       catch (e) { failed = e as Error; log(`${name} journal not written: ${failed.message}`); }
     }
   };
