@@ -91,6 +91,48 @@ describe('planZone', () => {
     expect(places(planZone(['new', 'b', 'a'], silence, two))).toEqual({ ...places(two), new: { x: 610, y: 150 } });
   });
 
+  it('a row that grows moves nobody', () => {
+    const left = planZone(['b'], silence, planZone(['a', 'b'], silence));
+    const grown = planZone(['c', 'd', 'b'], silence, left);
+    expect(places(grown)).toEqual({ c: { x: 150, y: 150 }, b: spot(left, 'b'), d: { x: 610, y: 150 } });
+  });
+
+  it('a silent newcomer leaves the empty centre to one who talks', () => {
+    const p = planZone(names(6), silence);
+    const [hub, gone] = [p.hub!, names(6).find(s => s !== p.hub)!];
+    const holes = planZone(names(6).filter(s => s !== hub && s !== gone), silence, p);
+    const quiet = planZone([...holes.at.keys(), 'quiet'], silence, holes);
+    expect([quiet.hub, spot(quiet, 'quiet')]).toEqual([null, spot(p, gone)]);
+    // The centre is the only place left: it is taken rather than have everybody move.
+    expect(planZone([...quiet.at.keys(), 'other'], silence, quiet).hub).toBe('other');
+  });
+
+  it('keeps its promises through a day of arrivals and departures', () => {
+    let seed = 7;
+    const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const weight = (a: string, b: string) => (Number(a.slice(1)) * Number(b.slice(1)) * 31) % 5;
+    let here = names(1), next = 1, plan = planZone(here, weight), largest = 0;
+    for (let step = 0; step < 600; step++) {
+      // Up to thirty, then down to one, and again, by one to three at a time, one update in five mixing both.
+      const growing = Math.floor(step / 60) % 2 === 0;
+      const mixed = random(5) === 0;
+      if (!growing || mixed) for (let k = random(3) + 1; k > 0 && here.length > 1; k--) { const gone = random(here.length); here = here.filter((_, i) => i !== gone); }
+      if (growing || mixed) for (let k = random(3) + 1; k > 0 && here.length < 30; k--) here = [...here, `s${next++}`];
+      const was = plan;
+      plan = planZone(here, weight, was);
+      largest = Math.max(largest, here.length);
+      expect([...plan.at.keys()].sort()).toEqual([...here].sort());
+      expect(new Set(plan.at.values()).size).toBe(here.length);
+      const spots = here.map(s => spot(plan, s));
+      for (const [i, a] of spots.entries()) for (const b of spots.slice(0, i)) expect(apart(a, b)).toBeGreaterThanOrEqual(190);
+      if (here.length <= was.slots.length) {
+        expect(plan.slots).toBe(was.slots);
+        for (const s of here) if (was.at.has(s)) expect(plan.at.get(s)).toBe(was.at.get(s));
+      }
+    }
+    expect(largest).toBe(30);
+  });
+
   it('plans again when no place is free', () => {
     const p = planZone([...names(5), 'new'], talk({ 'new-s1': 5, 'new-s2': 5 }), planZone(names(5), silence));
     expect([p.slots.length, p.at.size, p.hub]).toEqual([6, 6, 'new']);

@@ -176,6 +176,34 @@ describe('seats', () => {
     expect(seatsOf(board([b, a], { seats: new Map([['a', 'x'], ['b', 'x']]) }))).toEqual(new Map([['b', 'b'], ['a', 'x']]));
   });
 
+  it('a live session whose relief died keeps its circle', () => {
+    const old = session('a', { startedAt: at(0), handover: { state: 'launching', at: at(5) } });
+    const relief = session('b', { startedAt: at(5), relieves: { id: 'a', name: 'a', at: at(5) }, state: 'exited', exitedAt: at(6) });
+    expect(seatsOf(board([old, relief]))).toEqual(new Map([['a', 'a']]));
+    // Both ended: the last one is drawn.
+    expect(seatsOf(board([{ ...old, state: 'exited', exitedAt: at(7) }, relief]))).toEqual(new Map([['b', 'a']]));
+  });
+
+  it('a filtered view loses no hidden seat', () => {
+    const a = session('a', { startedAt: at(0), handover: { state: 'done', to: 'b', at: at(5) } }), b = session('b', { startedAt: at(5) });
+    const other = session('p', { cwd: '/w/pay' });
+    const before = new Map([['b', 'a'], ['p', 'p']]);
+    // Only `p` is shown: `b` keeps its seat in the map, and gets it back with the whole view.
+    const hidden = seatsOf(board([other], { sessions: [b, other], seats: before }), before);
+    expect(hidden).toEqual(before);
+    expect(seatsOf(board([b, other], { seats: hidden }), hidden)).toEqual(before);
+    // `a`, resumed while `b` is hidden, does not take the seat `b` holds.
+    const resumed = seatsOf(board([a], { sessions: [a, b, other], seats: before }), before);
+    expect(resumed).toEqual(new Map([...before, ['a', 'a#2']]));
+  });
+
+  it('a seat is held by one session in the merged map', () => {
+    const old = run('a', 0), ended = run('a', 0, 5), next = run('b', 6);
+    const first = seatsOf(board([old]));
+    const second = seatsOf(board([next], { sessions: [ended, next], seats: first }), first);
+    expect(second).toEqual(new Map([['b', 'a']]));
+  });
+
   it('two live sessions of one name have a seat each', () => {
     expect(board([run('a', 0), run('b', 1)])[0]!.agents.map(x => x.seat)).toEqual(['a', 'b']);
   });

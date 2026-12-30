@@ -16,11 +16,16 @@ const GAIN_MIN = 1e-6;
 
 const distance = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-function planRow(seats: readonly string[]): ZonePlan {
+/** A row; those `placed` before stand where they did, the others fill the places left, from the start. */
+function planRow(seats: readonly string[], placed: ReadonlyMap<string, number>): ZonePlan {
+  const at = new Map(seats.flatMap(s => { const place = placed.get(s); return place === undefined ? [] : [[s, place] as const]; }));
+  const held = new Set(at.values());
+  const free = seats.map((_, i) => i).filter(i => !held.has(i));
+  for (const s of seats) if (!at.has(s)) at.set(s, free.shift()!);
   return {
     w: seats.length * ROW_STEP + ROW_MARGIN, h: ROW_HEIGHT, hub: null,
     slots: seats.map((_, i) => ({ x: ROW_START + i * ROW_STEP, y: ROW_START })),
-    at: new Map(seats.map((s, i) => [s, i]))
+    at
   };
 }
 
@@ -75,19 +80,19 @@ function planConstellation(seats: readonly string[], weight: (a: string, b: stri
 /**
  * The places of a zone's agents. Without `prev`, a full plan. With it nobody who is already placed moves, whatever the weights:
  * a leaver frees its place and a newcomer takes the free one closest to those it talks to; only a newcomer without any free place
- * has the zone planned again.
+ * has the zone planned again. The centre is for one who talks: a newcomer nobody wrote to yet takes it only when nothing else is free.
  */
 export function planZone(seats: readonly string[], weight: (a: string, b: string) => number, prev?: ZonePlan): ZonePlan {
   const known = prev ? seats.filter(s => prev.at.has(s)) : [];
   if (prev && known.length === seats.length && known.length === prev.at.size) return prev;
   if (!prev || seats.length > prev.slots.length) {
-    if (seats.length > ROW_MAX) return planConstellation(seats, weight);
-    // A row that grows keeps its agents where they are, the newcomer at its end.
-    known.sort((a, b) => prev!.at.get(a)! - prev!.at.get(b)!);
-    return planRow([...known, ...seats.filter(s => !known.includes(s))]);
+    // A row only grows out of a shorter one, whose places it keeps.
+    return seats.length > ROW_MAX ? planConstellation(seats, weight) : planRow(seats, prev?.at ?? new Map());
   }
 
   const { slots } = prev;
+  const hasCentre = slots.length > ROW_MAX;
+  const central = (place: number) => Number(hasCentre && place === CENTRE);
   const at = new Map(known.map(s => [s, prev.at.get(s)!]));
   const taken = new Set(at.values());
   const free = new Set([...slots.keys()].filter(place => !taken.has(place)));
@@ -97,11 +102,11 @@ export function planZone(seats: readonly string[], weight: (a: string, b: string
     const cost = (place: number) => lines.reduce((sum, l) => sum + l.w * distance(slots[place]!, l.to), 0);
     const best = [...free]
       .map(place => ({ place, cost: cost(place) }))
-      .sort((a, b) => a.cost - b.cost || a.place - b.place)[0]!.place;
+      .sort((a, b) => a.cost - b.cost || central(a.place) - central(b.place) || a.place - b.place)[0]!.place;
     at.set(seat, best);
     free.delete(best);
   }
-  const hub = slots.length > ROW_MAX ? [...at].find(([, place]) => place === CENTRE)?.[0] ?? null : null;
+  const hub = hasCentre ? [...at].find(([, place]) => place === CENTRE)?.[0] ?? null : null;
   return { ...prev, hub, at };
 }
 
