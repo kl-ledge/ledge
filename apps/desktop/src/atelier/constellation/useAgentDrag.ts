@@ -18,7 +18,7 @@ const released = (e: PointerEvent): boolean => e.pointerType !== 'touch' && e.bu
 /**
  * Follows a press that may become a drag, on the window: a render in between, or the pressed element gone, changes nothing.
  * Under CLICK_SLOP nothing is called and the click stays one; past it, the click that ends the press is swallowed, even when
- * Escape gave the drag up before. Returns what gives the drag up.
+ * Escape or another window gave the drag up before. Returns what gives the drag up.
  */
 export function followPress(e: ReactPointerEvent<HTMLElement>, on: PressMoves): () => void {
   const view = e.currentTarget.ownerDocument.defaultView ?? window;
@@ -29,7 +29,8 @@ export function followPress(e: ReactPointerEvent<HTMLElement>, on: PressMoves): 
     view.removeEventListener('pointermove', move);
     view.removeEventListener('pointerup', up);
     view.removeEventListener('pointercancel', cancel);
-    view.removeEventListener('blur', lose);
+    view.removeEventListener('blur', giveUp);
+    view.removeEventListener('pointerdown', again, true);
     view.removeEventListener('keydown', key, true);
   };
   /** Nothing more is heard of this press. */
@@ -61,17 +62,25 @@ export function followPress(e: ReactPointerEvent<HTMLElement>, on: PressMoves): 
     finish(true);
   };
   const cancel = (c: PointerEvent) => { if (c.pointerId === pointerId) lose(); };
-  const key = (k: KeyboardEvent) => {
-    if (k.key !== 'Escape' || phase !== 'dragging') return;
-    swallow(k);
-    // The button is still down: its release is waited for, to swallow its click.
+  // The button is still down: its release is waited for, to swallow its click.
+  const giveUp = () => {
+    if (phase === 'pressed') lose();
+    if (phase !== 'dragging') return;
     phase = 'given up';
     on.end(false);
   };
+  const key = (k: KeyboardEvent) => {
+    if (k.key !== 'Escape' || phase !== 'dragging') return;
+    swallow(k);
+    giveUp();
+  };
+  /** Another press: the release of this one was lost. */
+  const again = (d: PointerEvent) => { if (d.pointerId === pointerId && d !== e.nativeEvent) lose(); };
   view.addEventListener('pointermove', move);
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', cancel);
-  view.addEventListener('blur', lose);
+  view.addEventListener('blur', giveUp);
+  view.addEventListener('pointerdown', again, true);
   view.addEventListener('keydown', key, true);
   return lose;
 }

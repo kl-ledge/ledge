@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Project, Session, SessionLink } from '@ledge/protocol';
 import { mascotOf, packProps, packWears, usePack } from '@ledge/ui/pack';
+import { ZOOM_MIN } from '@ledge/ui/atelier/zoom';
 import { Button } from '@ledge/ui/ui/Button';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { ProjectMark } from '../../fleet/ProjectMark';
@@ -19,7 +20,7 @@ import { folderOf } from '../filing';
 import { sceneOf } from '../layout';
 import { LedgeDesk } from '../LedgeDesk';
 import { AgentNode, MOON_RADIUS, moonsOf, radiusOf, type AgentApi } from './AgentNode';
-import { LinkLayer, type CountApi, type LinkEnd } from './LinkLayer';
+import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink, Taken } from './links';
 import { badgeOf, drawnOf, type BoardAgent } from './model';
 import type { Spot } from './place';
@@ -105,8 +106,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
 
   const [wanted, setTarget] = useState<PopupTarget | null>(null);
   const [hoveredId, setHovered] = useState<string | null>(null);
-  /** The agent the keyboard is on, or on one of its counts. */
+  /** The agent the keyboard is on. */
   const [focusedId, setFocused] = useState<string | null>(null);
+  /** The line whose count the keyboard is on, by its seats. */
+  const [reached, setReached] = useState<string | null>(null);
   /** The agent the keys act on: the last one reached or clicked. */
   const [chosenId, setChosen] = useState<string | null>(null);
 
@@ -158,51 +161,42 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   };
 
   const seat = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('[data-agent]') ?? [])].find(el => el.dataset.agent === id);
-  /** The agent that holds the focus, by whatever means it came, and the zone of the one under the pointer. */
-  const holder = useRef<string | null>(null), hoveredIn = useRef<string | null>(null);
-  const restoring = useRef(false);
+  /** The zone of the agent under the pointer. */
+  const hoveredIn = useRef<string | null>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(leaving.current), []);
   // Asked only when the agents or their places change.
   useLayoutEffect(() => {
-    // An agent that changes zone is another element: the browser forgets that it was hovered or focused, without a word.
+    // An agent that changes zone is another element: the browser forgets that it was hovered, without a word.
     if (hovered !== null && byId.get(hovered)?.zone.zone.key !== hoveredIn.current) setHovered(null);
-    if (holder.current === null) return;
-    holder.current = shownOf(holder.current);
-    if (holder.current === null) { setFocused(null); return; }
-    const page = cam.stageRef.current?.ownerDocument;
-    if (page && (page.activeElement === null || page.activeElement === page.body)) {
-      restoring.current = true;
-      seat(holder.current)?.focus({ preventScroll: true });
-      restoring.current = false;
-    }
   }, [byId]);
 
-  const countsOf = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('.board-chip') ?? [])].filter(el => el.dataset.a === id || el.dataset.b === id);
-  /** From an agent to its counts and back, though they are drawn after every zone: Tab goes through them, then to what follows the agent. */
-  const tabToCounts = (e: KeyboardEvent) => {
-    const from = focused === null ? undefined : seat(focused);
-    if (e.key !== 'Tab' || !from) return;
-    const counts = countsOf(focused!), i = counts.indexOf(e.target as HTMLElement);
-    let to: HTMLElement | undefined;
-    if (e.target === from) to = e.shiftKey ? undefined : counts[0];
-    else if (i < 0) return;
-    else if (e.shiftKey) to = i === 0 ? from : counts[i - 1];
-    else {
-      const all = [...cam.stageRef.current!.querySelectorAll<HTMLElement>('.board-zone button:not(:disabled)')];
-      to = counts[i + 1] ?? all[all.indexOf(from) + 1];
-    }
-    if (!to) return;
-    e.preventDefault();
-    to.focus({ preventScroll: true });
-  };
-  const blur = (e: FocusEvent<HTMLElement>) => {
+  /** What holds the focus on the board, an agent or a count, and the agents it is about. */
+  const holder = useRef<{ el: Element; agents: readonly string[] } | null>(null);
+  const restoring = useRef(false);
+  // After every draw: what held the focus may be gone, and the browser tells nobody.
+  useLayoutEffect(() => {
+    const held = holder.current;
+    if (!held) return;
+    const agents = held.agents.map(id => drawn.get(id) ?? id);
+    if (held.el.isConnected) { holder.current = { el: held.el, agents }; return; }
     holder.current = null;
-    const next = e.relatedTarget;
-    // Its own counts keep an agent's lines lit.
-    if (focused !== null && next instanceof Element && (next === seat(focused) || countsOf(focused).some(el => el === next))) return;
-    setFocused(null);
-  };
+    const stage = cam.stageRef.current, page = stage?.ownerDocument;
+    const heir = agents.find(id => byId.has(id));
+    const el = heir === undefined ? undefined : seat(heir);
+    const lost = page?.activeElement === null || page?.activeElement === page?.body;
+    // Lit only if the keyboard was there.
+    const lit = focusedId !== null || reached !== null;
+    setReached(null);
+    setFocused(lost && lit && el && heir !== undefined ? heir : null);
+    if (!lost) return;
+    // The view stays where it is: the user went nowhere.
+    restoring.current = true;
+    (el ?? stage)?.focus({ preventScroll: true });
+    restoring.current = false;
+  });
+
+  const blur = () => { holder.current = null; setFocused(null); setReached(null); };
   const point = (id: string | null) => {
     clearTimeout(leaving.current);
     // A count that only this agent shows would vanish before the pointer reaches it.
@@ -234,7 +228,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     press(id: string, e: PointerEvent<HTMLElement>) { const s = byId.get(id)?.agent.session; if (s) press(s, e); },
     hover: point,
     focus(id: string, e: { target: Element }) {
-      holder.current = id;
+      holder.current = { el: e.target, agents: [id] };
       if (restoring.current) return;
       // A click focuses too: only the keyboard's focus lights the agent's lines and moves the view.
       if (!e.target.matches(':focus-visible')) return;
@@ -246,7 +240,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     blur,
     count: {
       hover(on: boolean) { if (on) clearTimeout(leaving.current); else point(null); },
-      focus(spot: Spot, e: FocusEvent<HTMLElement>) { if (e.target.matches(':focus-visible')) cam.reveal(spot); },
+      focus(line: BoardLink, spot: Spot, e: FocusEvent<HTMLElement>) {
+        holder.current = { el: e.target, agents: [line.a, line.b] };
+        if (!e.target.matches(':focus-visible')) return;
+        setReached(lineSeats(line, ends) ?? null);
+        cam.reveal(spot);
+      },
       blur
     } satisfies CountApi
   } satisfies AgentApi & { count: CountApi };
@@ -254,9 +253,9 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   latest.current = live;
   const api = useRef<AgentApi>({
     toggle: id => latest.current.toggle(id), helper: (id, h) => latest.current.helper(id, h), menu: (id, e) => latest.current.menu(id, e),
-    press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: e => latest.current.blur(e)
+    press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: () => latest.current.blur()
   }).current;
-  const countApi = useRef<CountApi>({ hover: on => latest.current.count.hover(on), focus: (spot, e) => latest.current.count.focus(spot, e), blur: e => latest.current.count.blur(e) }).current;
+  const countApi = useRef<CountApi>({ hover: on => latest.current.count.hover(on), focus: (line, spot, e) => latest.current.count.focus(line, spot, e), blur: () => latest.current.count.blur() }).current;
   const onPair = useCallback(({ a, b }: BoardLink) => setTarget(now => (now?.kind === 'pair' && now.a === a && now.b === b ? null : { kind: 'pair', a, b })), []);
 
   useScreenKeys(e => {
@@ -304,14 +303,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     const { session, state } = agent;
     const r = radiusOf(state);
     const pet = mascotOf(pack, session.tool, session.id, state === 'work') !== null;
-    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, taken: takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
+    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, taken: takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
   })), [walk, pack, now, t, scale, far]);
 
   const menuId = menu.menu?.target.kind === 'session' ? menu.menu.target.id : null;
   const onFloor = (e: MouseEvent) => e.target instanceof Element && !e.target.closest(NO_PAN);
   return (
-    <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" aria-label={t.side.atelier}
-      onClick={e => { if (onFloor(e)) setTarget(null); }} onKeyDown={tabToCounts}
+    <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
+      onClick={e => { if (onFloor(e)) setTarget(null); }}
       onDoubleClick={e => {
         if (!onFloor(e)) return;
         const zone = zoneAt({ x: e.clientX, y: e.clientY });
@@ -321,7 +320,6 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       <div ref={cam.worldRef} className="board-world">
         <Scenery world={world} zones={zones} still={nav.paused || reduced} />
         {zones.map(({ zone, box }) => <ZoneGround key={zone.key} zone={zone} box={box} over={carried?.over === zone.key} />)}
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} scale={scale} far={far} onPair={onPair} api={countApi} />
         {zones.map(({ zone, box, agents }) => (
           <Zone key={zone.key} zone={zone} box={box} lifted={carried !== null && agents.some(a => a.agent.session.id === carried.id)} dropping={carried?.over === zone.key ? carried.name : null}
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
@@ -332,10 +330,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             })}
           </Zone>
         ))}
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} scale={scale} far={far} onPair={onPair} api={countApi} />
       </div>
       <LedgeDesk count={activeCount(sessions)} requests={requests} paused={nav.paused} onRequests={() => onRequests?.()} />
       {scene.empty && zones.length === 0 && <EmptyProject project={scene.empty} dispatch={dispatch} />}
-      <p className="board-hint">{t.board.hint}</p>
+      {/* Under a whole board the fit leaves it a place; at the smallest zoom the board may pass its window. */}
+      {cam.fitted && zoom > ZOOM_MIN && <p className="board-hint">{t.board.hint}</p>}
       <ZoomBar cam={cam}>{tools}</ZoomBar>
     </div>
   );

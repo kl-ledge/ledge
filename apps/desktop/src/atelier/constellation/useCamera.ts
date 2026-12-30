@@ -272,14 +272,14 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       held.set(e.pointerId, inStage(e));
       regrip();
     };
-    /** A release this window never heard of: the board is let go where it is, and no click is owed. */
+    /** The window left, or a release it never heard of: the board is let go where it is. If the button is still down, the click of its
+     *  release is swallowed (`moved`); the next press starts afresh. */
     const letGo = () => {
       if (held.size === 0) return;
       held.clear();
       from = null;
       stage.classList.remove('panning');
       if (moved) hand.settle();
-      moved = false;
     };
     const move = (e: PointerEvent) => {
       if (!from || !held.has(e.pointerId)) return;

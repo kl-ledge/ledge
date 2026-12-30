@@ -131,6 +131,17 @@ describe("the board's camera", () => {
     expect(cam.live()).toEqual(from);
   });
 
+  it('the click of a pan the window left in the middle is swallowed, the next one is not', () => {
+    render(<Stage />);
+    const clicked = vi.fn(), floor = document.querySelector('i')!;
+    world().addEventListener('click', clicked);
+    press(floor, 40, 0); fireEvent.blur(window); release(floor);
+    fireEvent.click(floor, { detail: 1 });
+    expect(clicked).not.toHaveBeenCalled();
+    fireEvent.pointerDown(floor, { pointerId: 1, button: 0 }); release(floor); fireEvent.click(floor, { detail: 1 });
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
   it.each([['the window left', () => fireEvent.blur(window)], ['no button held any more', () => fireEvent.pointerMove(window, { pointerId: 1, buttons: 0, clientX: 500, clientY: 500 })]])('a pan whose release is lost ends: %s', (_, lose) => {
     render(<Stage />);
     const clicked = vi.fn(), floor = document.querySelector('i')!;

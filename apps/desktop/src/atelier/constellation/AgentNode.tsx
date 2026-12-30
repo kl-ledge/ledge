@@ -35,7 +35,7 @@ export interface AgentApi {
   press(id: string, e: PointerEvent<HTMLElement>): void;
   hover(id: string | null): void;
   focus(id: string, e: FocusEvent<HTMLElement>): void;
-  blur(e: FocusEvent<HTMLElement>): void;
+  blur(): void;
 }
 
 /** Everything drawn, as plain values: an agent whose message, date or neighbour changed is not drawn again. */
@@ -59,6 +59,9 @@ const sameLook = (a: AgentNodeProps, b: AgentNodeProps): boolean => (Object.keys
   k === 'helpers' ? a.helpers.length === b.helpers.length && a.helpers.every((h, i) => sameHelper(h, b.helpers[i])) : a[k] === b[k]);
 
 /** An agent: its provider's logo in a circle (or the pack's mascot), its name, its task, what it does, and its helpers beside it. */
+/** French puts a space before these marks: a line must not start with one. */
+const together = (text: string): string => text.replace(/ (?=[:;?!»])/g, '\u00a0');
+
 export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element {
   const { t } = useI18n();
   const { id, state, badge, topic, api } = p;
@@ -75,13 +78,13 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
       <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected} title={topic ?? undefined}
         onClick={() => api.toggle(id)} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(id); }} onPointerLeave={() => api.hover(null)}
-        onFocus={e => api.focus(id, e)} onBlur={e => api.blur(e)} className={cls(p.menuOpen && 'menu-open')}>
+        onFocus={e => api.focus(id, e)} onBlur={() => api.blur()} className={cls(p.menuOpen && 'menu-open')}>
         <span className={cls('board-ring', pet !== null && 'pet-on')} style={{ width: r * 2, height: r * 2 }}>
           {pet ? <img className="board-pet" src={pet} alt="" draggable={false} /> : <ProviderLogo provider={providerOf(p.tool)} size={Math.round(r * LOGO)} />}
         </span>
         <span className="board-label">
           <b><SessionName session={{ name: p.name, label: p.label }} /></b>
-          {topic && <span className="board-topic">{topic}</span>}
+          {topic && <span className="board-topic">{together(topic)}</span>}
           {p.line && <span className="board-line">{p.line}</span>}
           {tag && <span className={`board-badge is-${tag}`}>{t.board.state[tag]}</span>}
         </span>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Profiler, StrictMode, type ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -125,6 +126,11 @@ describe('the constellation', () => {
     expect([...document.querySelectorAll('.board-moon')].map(m => [m.textContent, m.getAttribute('title')])).toEqual([['', 'Look 0, Working'], ['!', 'Look 1, Your approval'], ['?', 'Look 2, A question']]);
   });
 
+  it('a mark that French sets apart never starts a line', () => {
+    render(board([session('Ada', { topic: 'Arrosage : relire la vanne ?' })]));
+    expect(node('Ada').querySelector('.board-topic')!.textContent).toBe('Arrosage\u00a0: relire la vanne\u00a0?');
+  });
+
   it('its helpers are buttons of their own', () => {
     const nav = { ...initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]) };
     render(board([session('Ada', { state: 'working', helpers: Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, kind: 'Explore', task: `Look ${i}`, state: 'working' as const })) })], { nav }));
@@ -236,6 +242,22 @@ describe('dropping an agent', () => {
     expect(agent('Ben')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('the click of a drag the window left in the middle closes nothing, the next one does', () => {
+    render(board());
+    fireEvent.click(agent('Ben'));
+    carry('Ada', middleOf('Docs')); fireEvent.blur(window); move(300, 300); up();
+    fireEvent.click(world(), { detail: 1 });
+    expect(agent('Ben')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a drag whose release was never heard owes nothing to the next press', async () => {
+    render(board());
+    carry('Ada', middleOf('Docs')); fireEvent.blur(window);
+    down(agent('Ben')); up();
+    fireEvent.click(agent('Ben'), { detail: 1 });
+    expect(agent('Ben')).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('a focused agent that changes project keeps the focus, one that leaves dims nobody', () => {
     const { rerender } = render(board());
     key('j'); expect(agent('Ada')).toHaveFocus();
@@ -300,8 +322,9 @@ describe('the lines', () => {
   it('an old line is drawn without its count until one of its agents is pointed at', () => {
     render(board(TEAM, { links: [{ ...link('ada', 'ben'), at: new Date(Date.now() - 3_600_000).toISOString() }] }));
     expect(document.querySelectorAll('.board-lines path')).toHaveLength(1);
-    expect(document.querySelector('.board-chip')).toBeNull();
+    expect(document.querySelector('.board-chip')).toHaveClass('unseen');
     fireEvent.pointerEnter(agent('Ben'));
+    expect(document.querySelector('.board-chip')).not.toHaveClass('unseen');
     expect(document.querySelector('.board-chip')).toHaveTextContent('2');
   });
 });
@@ -319,25 +342,97 @@ describe('the count of an old line', () => {
       act(() => { vi.advanceTimersByTime(200); });
       fireEvent.pointerEnter(chip()!);
       act(() => { vi.advanceTimersByTime(5000); });
+      expect(chip()).not.toHaveClass('unseen');
       fireEvent.click(chip()!);
       expect(chip()).toHaveAttribute('aria-expanded', 'true');
       fireEvent.click(chip()!);
       fireEvent.pointerLeave(chip()!);
       act(() => { vi.advanceTimersByTime(1000); });
-      expect(chip()).toBeNull();
+      expect(chip()).toHaveClass('unseen');
     } finally { vi.useRealTimers(); }
   });
 
-  it('follows its agent for the Tab key', () => {
-    render(board(TEAM, { links: [old, { ...old, b: 'cleo' }] }));
-    const tab = (shiftKey = false) => { const el = document.activeElement!; return !fireEvent.keyDown(el, { key: 'Tab', shiftKey }); };
-    key('j'); expect(agent('Ada')).toHaveFocus();
-    expect(tab()).toBe(true); expect(document.activeElement).toHaveAccessibleName(/^Ada and Ben/);
-    expect(tab()).toBe(true); expect(document.activeElement).toHaveAccessibleName(/^Ada and Cleo/);
-    expect(tab(true)).toBe(true); expect(tab(true)).toBe(true); expect(agent('Ada')).toHaveFocus();
-    tab(); tab(); expect(tab()).toBe(true); expect(agent('Ben')).toHaveFocus();
-    // Before the agent, the browser's own way.
-    expect(tab(true)).toBe(false);
+  it('is unseen and lets the pointer through, but not under the keyboard', () => {
+    const css = declarations('constellation.css', '.board-world > .board-chip.unseen:not(:focus-visible)');
+    expect(css).toContain('opacity:0');
+    expect(css).toContain('pointer-events:none');
+  });
+});
+
+describe('the Tab key and the counts', () => {
+  const old = (a: string, b: string): SessionLink => ({ ...link(a, b), at: new Date(Date.now() - 3_600_000).toISOString() });
+  const chip = (name: RegExp) => screen.getByRole('button', { name });
+  const AB = /^Ada and Ben/, AC = /^Ada and Cleo/;
+
+  it('goes through the agents, each count once, then the zoom bar, and back', async () => {
+    const user = userEvent.setup();
+    // The last agent has a line, fresh; the other line is old.
+    render(<>{board(TEAM, { links: [link('ada', 'cleo'), old('ada', 'ben')] })}<button type="button">After</button></>);
+    const seen: string[] = [];
+    for (let i = 0; i < 30 && document.activeElement?.textContent !== 'After'; i++) {
+      await user.tab();
+      seen.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!);
+    }
+    const only = (re: RegExp) => seen.filter(x => re.test(x));
+    expect(only(/^(Ada|Ben|Cleo)[, ]/).map(x => x.split(/, \d|, [A-Z]/)[0])).toEqual(['Ada', 'Ben', 'Cleo', 'Ada and Ben', 'Ada and Cleo']);
+    expect(seen.findIndex(x => /zoom/i.test(x))).toBeGreaterThan(seen.findIndex(x => AC.test(x)));
+    expect(seen.at(-1)).toBe('After');
+    const back: string[] = [];
+    for (let i = 0; i < seen.length - 1; i++) { await user.tab({ shift: true }); back.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!); }
+    expect(back.reverse()).toEqual(seen.slice(0, -1));
+  });
+
+  it('the focus shows an unseen count with its line, for as long as it is there', () => {
+    render(board(TEAM, { links: [old('ada', 'ben')] }));
+    act(() => chip(AB).focus());
+    expect(chip(AB)).not.toHaveClass('unseen');
+    expect(document.querySelector('.board-lines path')).toHaveClass('lit');
+    act(() => chip(AB).blur());
+    expect(chip(AB)).toHaveClass('unseen');
+    expect(document.querySelector('.board-lines path')).not.toHaveClass('lit');
+  });
+
+  it('a focused count stays while the pointer passes over another agent', () => {
+    render(board(TEAM, { links: [link('ada', 'ben')] }));
+    const el = chip(AB);
+    act(() => el.focus());
+    fireEvent.pointerEnter(agent('Cleo'));
+    expect(el).toBeInTheDocument(); expect(el).toHaveFocus(); expect(el).not.toHaveClass('unseen');
+    fireEvent.pointerLeave(agent('Cleo'));
+    act(() => el.blur());
+    expect(document.querySelector('.dim')).toBeNull();
+  });
+
+  it('a relay keeps the focused count', () => {
+    const { rerender } = render(board(TEAM, { links: [link('ada', 'ben')] }));
+    const el = chip(AB);
+    act(() => el.focus());
+    // The new name sorts after Ben: the line's own key turns round.
+    rerender(board([{ ...TEAM[0]!, state: 'exited' }, session('Zed', { relieves: { id: 'ada', name: 'Ada', at: soon() }, state: 'working' }), ...TEAM.slice(1)], { links: [link('ada', 'ben')] }));
+    expect(el).toHaveFocus();
+    expect(el).toHaveAccessibleName(/Zed/);
+    expect(el).not.toHaveClass('unseen');
+  });
+
+  it('a focused count that goes gives the focus to an agent left, else to the board', () => {
+    const { rerender } = render(board(TEAM, { links: [link('ada', 'ben')] }));
+    act(() => chip(AB).focus());
+    // Ada leaves, and the line with her.
+    rerender(board(TEAM.slice(1), { links: [link('ada', 'ben')] }));
+    expect(agent('Ben')).toHaveFocus();
+    act(() => agent('Ben').blur());
+    expect(document.querySelector('.dim')).toBeNull();
+    // Both leave at once.
+    rerender(board(TEAM, { links: [link('ada', 'ben')] }));
+    act(() => chip(AB).focus());
+    rerender(board(TEAM.slice(2), { links: [link('ada', 'ben')] }));
+    expect(document.querySelector('.board-stage')).toHaveFocus();
+    expect(document.querySelector('.dim')).toBeNull();
+    // The line alone.
+    rerender(board(TEAM, { links: [link('ada', 'ben')] }));
+    act(() => chip(AB).focus());
+    rerender(board(TEAM, { links: [] }));
+    expect(agent('Ada')).toHaveFocus();
   });
 });
 
@@ -380,7 +475,7 @@ describe('no count covers a name, a circle or another count', () => {
       const rows = 20 + (far ? 0 : (el.querySelector('.board-topic') ? 18 : 0) + (el.querySelector('.board-line') ? 18 : 0));
       labels.push({ what, x0: x - half, x1: x + half, y0: y + r + 9, y1: y + r + 7 + rows * k });
     }
-    const chips = [...document.querySelectorAll<HTMLElement>('.board-chip')].map((el): Rect => {
+    const chips = [...document.querySelectorAll<HTMLElement>('.board-chip:not(.unseen)')].map((el): Rect => {
       const w = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
       return { what: el.getAttribute('aria-label')!, x0: px(el, 'left') - w * k, x1: px(el, 'left') + w * k, y0: px(el, 'top') - 12.5 * k, y1: px(el, 'top') + 12.5 * k };
     });
@@ -466,6 +561,15 @@ describe('what is drawn again', () => {
     rerender(show([link('dan', 'fay', 9), link('ben', 'dan', 8), link('ada', 'eli', 90), link('ada', 'fay', 80)]));
     expect(places()).toEqual(settled);
   });
+});
+
+it('the hint is there while the board is whole, and only then', () => {
+  render(board());
+  const hint = () => document.querySelector('.board-hint');
+  expect(hint()).not.toBeNull();
+  key('+'); expect(hint()).toBeNull();
+  key('0'); expect(hint()).not.toBeNull();
+  down(world()); move(160, 160); up(); expect(hint()).toBeNull();
 });
 
 it('paused, nothing moves nor fades', () => {

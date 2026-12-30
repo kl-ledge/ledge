@@ -3,13 +3,18 @@ import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
 import { SHELL_ICONS } from '../../shell/icons';
-import { CHIP_HALF, chipSpot, curveOf, type BoardLink, type Curve, type Taken } from './links';
+import { CHIP_HALF, chipSpot, curveOf, pointOn, type BoardLink, type Curve, type Taken } from './links';
 import type { Spot } from './place';
 
 /** What a count does to the board while it is pointed at or focused; one object for the board's whole life. */
-export interface CountApi { hover(on: boolean): void; focus(spot: Spot, e: FocusEvent<HTMLElement>): void; blur(e: FocusEvent<HTMLElement>): void }
-/** An agent as the lines see it: its circle, its zone, and what a count must keep off. */
-export interface LinkEnd extends Spot { r: number; zone: string; name: string; taken: readonly Taken[] }
+export interface CountApi { hover(on: boolean): void; focus(line: BoardLink, spot: Spot, e: FocusEvent<HTMLElement>): void; blur(): void }
+/** An agent as the lines see it: its circle, its seat, its zone, and what a count must keep off. */
+export interface LinkEnd extends Spot { r: number; seat: string; zone: string; name: string; taken: readonly Taken[] }
+/** A line's name for as long as both seats are there, whoever holds them; undefined when an end is not drawn. */
+export function lineSeats({ a, b }: Pick<BoardLink, 'a' | 'b'>, ends: ReadonlyMap<string, LinkEnd>): string | undefined {
+  const x = ends.get(a)?.seat, y = ends.get(b)?.seat;
+  return x === undefined || y === undefined ? undefined : x < y ? `${x}\n${y}` : `${y}\n${x}`;
+}
 
 /** Half of a count's width: with its icon alone, and for each letter more. */
 const ICON_HALF = 18, LETTER_HALF = 3.9;
@@ -19,14 +24,17 @@ const pathOf = ({ from, mid, to }: Curve): string => `M${round(from)}Q${round(mi
 
 /**
  * The lines under the agents, and the day's counts over them. Only a fresh line and an open task are told; the others stay
- * pale, without a number. With an agent pointed at, its own lines alone are lit, each with its count.
+ * pale, their count unseen but there for the Tab key, after every agent. With an agent pointed at, its own lines alone are lit,
+ * each with its count. This comes after the zones in the page; z-index paints the lines under them (constellation.css).
  */
-export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, scale, far, onPair, api }: {
+export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, reached, scale, far, onPair, api }: {
   lines: readonly BoardLink[]; ends: ReadonlyMap<string, LinkEnd>;
   /** The agent hovered, focused or chosen. */
   pointed: string | null;
   /** The key of the exchange chosen. */
   pair: string | null;
+  /** The line whose count the keyboard is on (`lineSeats`). */
+  reached: string | null;
   /** How much the counts are enlarged. */
   scale: number;
   /** From afar, a task's count is its icon alone. */
@@ -40,29 +48,36 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, s
     const a = ends.get(line.a), b = ends.get(line.b);
     if (!a || !b) return [];
     const others = a.zone === b.zone ? [...ends.values()].filter(e => e !== a && e !== b && e.zone === a.zone) : [];
-    const lit = line.key === pair || (pointed !== null && (line.a === pointed || line.b === pointed));
-    const told = lit || (pointed === null && (line.hot || line.task !== null));
-    return [{ line, a, b, curve: curveOf(a, b, others), lit, told }];
+    const key = lineSeats(line, ends)!;
+    const lit = key === reached || line.key === pair || (pointed !== null && (line.a === pointed || line.b === pointed));
+    const own = pointed === null && (line.hot || line.task !== null);
+    return [{ key, line, a, b, curve: curveOf(a, b, others), lit, own, told: lit || own }];
   });
   const textOf = (line: BoardLink) => (line.count > 0 ? String(line.count) : t.board.task);
-  // Each count takes its place before the next one looks for its own.
-  const counts = drawn.filter(d => d.told).map(d => {
+  // Each count takes its place before the next one looks for its own; one that is only reached moves none of the others.
+  const spots = new Map<string, Spot>();
+  for (const d of [...drawn.filter(x => x.own), ...drawn.filter(x => x.told && !x.own)]) {
     const width = far && d.line.task ? ICON_HALF : ICON_HALF + 2 + textOf(d.line).length * LETTER_HALF;
     const spot = chipSpot(d.curve, taken, scale, width);
     const w = width * scale, h = CHIP_HALF.h * scale;
     taken.push({ x0: spot.x - w, y0: spot.y - h, x1: spot.x + w, y1: spot.y + h });
-    return { ...d, spot };
-  });
+    spots.set(d.key, spot);
+  }
+  // The Tab key goes from count to count as it went from agent to agent, whatever the sessions' ids.
+  const rank = new Map([...ends.keys()].map((id, i) => [id, i]));
+  const ranks = ({ a, b }: BoardLink) => [rank.get(a)!, rank.get(b)!].sort((x, y) => x - y) as [number, number];
+  const counts = drawn.map(d => ({ ...d, ranks: ranks(d.line), spot: spots.get(d.key) ?? pointOn(d.curve, 0.5) }))
+    .sort((x, y) => x.ranks[0] - y.ranks[0] || x.ranks[1] - y.ranks[1]);
   return <>
     <svg className="board-lines" width="1" height="1" aria-hidden="true">
-      {drawn.map(({ line, curve, lit }) => (
-        <path key={line.key} d={pathOf(curve)} vectorEffect="non-scaling-stroke"
+      {drawn.map(({ key, line, curve, lit }) => (
+        <path key={key} d={pathOf(curve)} vectorEffect="non-scaling-stroke"
           className={cls(line.task && 'task', line.hot && 'hot', lit && 'lit', pointed !== null && !lit && 'hushed')} />
       ))}
     </svg>
-    {counts.map(({ line, a, b, spot }) => (
-      <button key={line.key} type="button" className={cls('board-chip', line.task && 'task', line.key === pair && 'sel')} style={{ left: spot.x, top: spot.y }}
-        data-a={line.a} data-b={line.b} onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(true); }} onPointerLeave={() => api.hover(false)} onFocus={e => api.focus(spot, e)} onBlur={api.blur}
+    {counts.map(({ key, line, a, b, spot, told }) => (
+      <button key={key} type="button" className={cls('board-chip', !told && 'unseen', line.task && 'task', line.key === pair && 'sel')} style={{ left: spot.x, top: spot.y }}
+        onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(true); }} onPointerLeave={() => api.hover(false)} onFocus={e => api.focus(line, spot, e)} onBlur={api.blur}
         aria-label={[t.board.pair(a.name, b.name, line.count), line.task && t.board.openTask(line.task.title), t.board.readPair].filter(Boolean).join(', ')}
         aria-haspopup="dialog" aria-expanded={line.key === pair} title={line.task ? t.board.openTask(line.task.title) : undefined} onClick={() => onPair(line)}>
         <Icon d={line.task ? SHELL_ICONS.plan : SHELL_ICONS.mail} size={14} /><span>{textOf(line)}</span>
