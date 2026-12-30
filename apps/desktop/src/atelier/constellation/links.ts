@@ -90,16 +90,18 @@ export function pointOn({ from, mid, to }: Curve, t: number): Spot {
 export const CHIP_HALF = { w: 32, h: 15 };
 /** Where a count may sit along its line, the best first. */
 const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
-/** Against one more label covered (1), the distance from the middle only breaks ties. */
+/** Against a label covered (1, and up to 1 more for its part covered), the distance from the middle only breaks ties. */
 const OFF_CENTRE_COST = 0.5;
 
 /** The place of the line's count that covers the fewest of `taken` (labels, and counts already placed), nearest the middle.
  *  `scale`: how much the count is enlarged, once zoomed out. */
 export function chipSpot(c: Curve, taken: readonly { x0: number; y0: number; x1: number; y1: number }[], scale = 1): Spot {
   const half = { w: CHIP_HALF.w * scale, h: CHIP_HALF.h * scale };
-  const cost = (t: number, { x, y }: Spot) => taken.filter(box =>
-    x + half.w > box.x0 && x - half.w < box.x1 && y + half.h > box.y0 && y - half.h < box.y1
-  ).length + Math.abs(t - 0.5) * OFF_CENTRE_COST;
+  // One label more is worse than any part of one; with as many, the smaller part covered wins.
+  const cost = (t: number, { x, y }: Spot) => taken.reduce((sum, box) => {
+    const w = Math.min(x + half.w, box.x1) - Math.max(x - half.w, box.x0), h = Math.min(y + half.h, box.y1) - Math.max(y - half.h, box.y0);
+    return w > 0 && h > 0 ? sum + 1 + w * h / (4 * half.w * half.h) : sum;
+  }, Math.abs(t - 0.5) * OFF_CENTRE_COST);
   return CHIP_PLACES.map(t => { const spot = pointOn(c, t); return { spot, cost: cost(t, spot) }; })
     .reduce((best, next) => (next.cost < best.cost ? next : best)).spot;
 }

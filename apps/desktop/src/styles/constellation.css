@@ -1,0 +1,131 @@
+/* The Atelier's constellation (docs/mockups/atelier-constellation: sizes, colours and line styles are the approved mockup's).
+   The camera (useCamera.ts) moves .board-world by its transform and sets --k and --k2, what keeps the names and the titles
+   readable from afar; .far is under 62 %. */
+.board-stage { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: clip; touch-action: none; user-select: none; cursor: grab; background: color-mix(in srgb, var(--at-pane) 45%, var(--at-side)); }
+.board-stage.panning, .board-stage.panning *, .board-stage.carrying, .board-stage.carrying * { cursor: grabbing !important; }
+.board-stage.can-pan h2 { cursor: grab; }
+.board-stage.panning .board-world { will-change: transform; }
+.board-dots { position: absolute; inset: -120px; background: radial-gradient(color-mix(in srgb, var(--at-ink) 11%, transparent) 1.2px, transparent 1.3px); pointer-events: none; }
+.board-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; --k: 1; --k2: 1; }
+.board-world > * { position: absolute; }
+
+/* A project's zone: its ground under the lines, its title and its agents over them. */
+.board-ground, .board-zone { --ground: color-mix(in srgb, var(--c) 5%, color-mix(in srgb, var(--at-pane) 55%, var(--at-card))); }
+.board-ground { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 26%, transparent); background: var(--ground); }
+.board-ground.over { border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--at-pane)); }
+.board-zone { z-index: 1; }
+.board-zone.lifted { z-index: 3; }
+.board-zone h2 { position: absolute; left: 0; top: 0; transform: scale(var(--k2)); transform-origin: 0 0; max-width: calc(var(--w) / var(--k2)); margin: 0; padding: 11px 14px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: move; }
+/* Short of room, what the zone does gives way before its name. */
+.board-zone h2 > i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
+.board-zone h2 > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
+.board-zone h2 > span:not(.room-menu-wrap, .st-mtag) { font-weight: 400; font-size: 12.5px; color: var(--at-ink2); flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.board-zone .icon-action { opacity: 0; }
+.board-zone h2:hover .icon-action, .board-zone .icon-action:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
+.board-zone .room-menu { top: calc(100% + 6px); bottom: auto; right: auto; left: 0; font-weight: 400; cursor: default; }
+.far .board-zone h2 { padding: 4px 6px; gap: 5px; }
+/* From afar the name has all the room: the menu's button takes its own only when it is reached. */
+.far .board-zone h2:not(:hover, :focus-within) .room-menu-wrap { width: 0; margin-left: -5px; overflow: hidden; }
+
+/* An agent: a circle and what it says of itself. */
+.board-agent { --s: var(--at-ink2); position: absolute; width: 200px; margin-left: -100px; text-align: center; transition: opacity .2s; }
+.board-agent > button:first-child { display: block; width: 100%; padding: 0; border-radius: 12px; text-align: center; cursor: pointer; }
+.board-agent > button:first-child > * { pointer-events: none; }
+.board-agent > button:first-child:focus-visible { outline: 2px solid var(--at-coral); }
+.board-agent:is(.is-work, .is-starting) { --s: var(--info); }
+.board-agent.is-approval { --s: var(--approval); }
+.board-agent.is-question { --s: var(--warning); }
+.board-agent.is-error { --s: var(--danger-text); }
+.board-agent.dim { opacity: .25; }
+.board-agent.carried { z-index: 2; pointer-events: none; }
+.board-ring { position: relative; display: grid; place-items: center; margin: 0 auto 7px; border-radius: 50%; border: 2.5px solid var(--s); background: var(--at-side); color: var(--at-ink); box-shadow: 0 0 26px color-mix(in srgb, var(--s) 22%, transparent); transition: background-color .15s; }
+.board-ring .logo { display: grid; }
+.board-agent > button:hover .board-ring, .board-agent > .menu-open .board-ring { background: var(--at-raise); }
+.board-agent.sel .board-ring { background: var(--at-raise); box-shadow: 0 0 0 4px color-mix(in srgb, var(--at-ink) 85%, transparent); }
+/* At work: an arc turns on the ring. */
+.board-agent:is(.is-work, .is-starting) .board-ring { border-color: color-mix(in srgb, var(--s) 38%, transparent); }
+.board-agent:is(.is-work, .is-starting) .board-ring::after { content: ''; position: absolute; inset: -2.5px; border-radius: 50%; background: conic-gradient(var(--s) 0 26%, transparent 30%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: board-turn 2.6s linear infinite; }
+.board-agent:is(.is-free, .is-offline) .board-ring { border-color: var(--at-line2); box-shadow: none; }
+.board-agent:is(.is-free, .is-offline).sel .board-ring { box-shadow: 0 0 0 4px color-mix(in srgb, var(--at-ink) 85%, transparent); }
+.board-agent:is(.is-free, .is-offline) .board-ring > .logo { opacity: .5; filter: grayscale(.6); }
+.board-agent.is-offline .board-ring { border-style: dashed; }
+@keyframes board-turn { to { transform: rotate(1turn); } }
+
+.board-label { display: flex; flex-direction: column; align-items: center; width: max-content; max-width: min(200px, calc(222px / var(--k))); margin: 0 auto; padding: 0 5px 2px; border-radius: 8px; transform: scale(var(--k)); transform-origin: 50% 0; background: color-mix(in srgb, var(--ground) 85%, transparent); }
+/* Over the counts while its zone is lifted, or over a lit zone: the label's ground would show. */
+:is(.board-stage.carrying, .board-zone.lifted) .board-agent:not(.carried) .board-label { background: none; }
+/* A badge wider than its shortened label, from afar, stays centred under it. */
+.board-label > :not(.board-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.board-label > b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.board-topic { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.board-line { display: block; font-size: 12.5px; line-height: 18px; color: var(--at-ink2); white-space: nowrap; }
+.board-badge { flex: none; margin-top: 4px; padding: 1px 9px; border-radius: 7px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--b) 20%, transparent); color: var(--b); }
+.board-badge.is-approval { --b: var(--approval-text); }
+.board-badge.is-question { --b: var(--warning); }
+.board-badge.is-error { --b: var(--danger-text); }
+.far :is(.board-topic, .board-line) { display: none; }
+.far .board-badge { margin-top: 1px; }
+
+/* The helpers at work, above their parent. */
+.board-moon { --s: var(--info); position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--s) !important; background: var(--at-side) !important; color: var(--at-ink); }
+.board-moon .logo { display: grid; }
+.board-moon:hover { background: var(--at-raise) !important; }
+.board-moon.is-approval { --s: var(--approval); }
+.board-moon.is-question { --s: var(--warning); }
+.board-moon.is-error { --s: var(--danger-text); }
+.board-moon.more { --s: var(--at-line2); font-size: 11px; line-height: 1; font-weight: 600; color: var(--at-ink2); }
+
+/* The day's exchanges. */
+.board-lines { left: 0; top: 0; overflow: visible; pointer-events: none; }
+.board-lines path { fill: none; stroke: var(--at-ink2); stroke-width: 1.4; stroke-linecap: round; opacity: .2; transition: opacity .15s; }
+.board-lines path.hot { stroke-width: 2.2; opacity: .8; }
+.board-lines path.lit { stroke: var(--at-coral); stroke-width: 3.2; opacity: 1; }
+.board-lines path.task { stroke: var(--warning); stroke-dasharray: 6 7; opacity: .8; }
+.board-lines path.task.lit { opacity: 1; }
+.board-lines path.hushed { opacity: .08; }
+.board-world > .board-chip { z-index: 2; transform: translate(-50%, -50%) scale(var(--k)); display: flex; align-items: center; gap: 5px; height: 25px; padding: 0 9px; border: 1px solid var(--at-line2); border-radius: 13px; background: var(--at-pane); color: var(--at-ink); font-size: 12px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.board-world > .board-chip:hover { border-color: var(--at-ink2); }
+.board-world > .board-chip.task { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.board-world > .board-chip.sel { background: var(--at-ink); color: var(--at-pane); }
+.board-chip > * { pointer-events: none; }
+.far .board-chip.task > span { display: none; }
+
+/* What does not move with the board. */
+.board-stage > .ledge-corner { cursor: default; }
+.board-stage > .empty-project { position: absolute; left: 50%; top: 50%; width: max-content; margin: 0; transform: translate(-50%, -50%); background: var(--at-pane); cursor: default; }
+.board-stage > .board-zoom { right: 14px; bottom: 14px; padding: 4px; gap: 2px; border-color: var(--at-line2); border-radius: 12px; background: var(--at-card); cursor: default; }
+.board-hint { position: absolute; left: 18px; bottom: 22px; max-width: calc(100% - 300px); margin: 0; font-size: 12.5px; color: var(--at-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+@media (max-width: 900px) { .board-hint { display: none; } }
+
+/* Paused, or motion reduced: every state holds still. */
+.board-stage.still *, .board-stage.still *::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .board-stage *, .board-stage *::after { animation: none !important; transition: none !important; } }
+
+/* A pack: its mascot on a pool of the state's colour, in place of the logo and the ring. */
+.board-ring.pet-on, .board-agent:is(.is-free, .is-offline, .sel) .board-ring.pet-on { border: 0; box-shadow: none; background: radial-gradient(ellipse 62% 17% at 50% 88%, color-mix(in srgb, var(--s) 85%, transparent), transparent 100%); }
+.board-agent.board-agent .board-ring.pet-on::after { display: none; }
+.board-agent > button:hover .board-ring.pet-on, .board-agent.sel .board-ring.pet-on { background: radial-gradient(ellipse 62% 17% at 50% 88%, var(--s), transparent 100%); }
+.board-pet { position: absolute; left: 50%; bottom: 4%; width: 192px; max-width: none; height: 96px; margin-left: -96px; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 5px 4px #0007); }
+.board-agent:is(.is-free, .is-offline) .board-pet { width: 150px; height: 75px; margin-left: -75px; }
+.board-agent.sel .board-pet { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px #fff9); }
+.board-agent.is-work .board-pet { transform-origin: 50% 100%; animation: board-munch 4s ease-in-out infinite; }
+@keyframes board-munch { 0%, 70%, 100% { transform: none; } 78% { transform: scale(1.03, .97); } 86% { transform: scale(.98, 1.03); } 94% { transform: scale(1.02, .98); } }
+.board-floor { display: none; position: absolute; background: var(--pack-floor) center / 100% 100%; mask: linear-gradient(90deg, transparent, #000 6% 94%, transparent), linear-gradient(transparent, #000 6% 94%, transparent); mask-composite: intersect; }
+.board-prop { position: absolute; width: 104px; max-width: none; height: 104px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 5px 4px #0006); }
+:root[data-pack-floor] .board-floor { display: block; }
+:root[data-pack-floor] .board-dots { display: none; }
+:root[data-pack-clouds] .board-sky { inset: auto; opacity: .75; }
+:root[data-pack-zone] .board-ground { border: 34px solid transparent; border-image: var(--pack-zone) var(--pack-zone-cut) fill / 60px / 14px stretch; border-radius: 0; background: none; }
+:root[data-pack-zone] .board-ground.over { filter: brightness(1.25) drop-shadow(0 0 8px var(--c)); }
+:root[data-pack-plaque] .board-zone h2 { left: 20px; top: -18px; max-width: calc((var(--w) - 40px) / var(--k2)); padding: 7px 20px 8px; color: #f3efdf; text-shadow: 0 1px 2px #000d; border: 0 solid transparent; border-width: 0 14px; border-image: var(--pack-plaque) var(--pack-plaque-cut) fill / 0 14px stretch; filter: drop-shadow(0 3px 5px #0008); }
+:root[data-pack-plaque] .far .board-zone h2 { left: 8px; max-width: calc((var(--w) - 16px) / var(--k2)); padding: 4px 2px; }
+:root[data-pack-plaque] .board-zone h2 > span:not(.room-menu-wrap, .st-mtag), :root[data-pack-plaque] .board-zone h2 .icon-action { color: #e6dcc6; }
+:root[data-pack-plaque] .board-zone h2 > i { box-shadow: 0 0 0 2px #0006; }
+:root[data-pack-plaque] .board-zone .room-menu { text-shadow: none; color: var(--at-ink); }
+/* Words over a picture: a dark edge keeps them readable on any ground; what is told of a state stands on the pane's colour. */
+:root[data-pack-floor] .board-label { background: none; }
+:root[data-pack-floor] .board-label > :is(b, .board-topic, .board-line), :root[data-pack-floor] .board-hint, :root[data-pack-floor] .board-label .sn-name { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000c; }
+:root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 70%, #fff); }
+:root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
+:root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }

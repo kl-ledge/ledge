@@ -129,6 +129,11 @@ describe('the count\'s place', () => {
     expect(chipSpot(c, [label], 2)).toEqual(pointOn(c, 0.42));
   });
 
+  it('covers the edge of a label rather than its middle, when it must cover one', () => {
+    const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
+    expect(chipSpot(c, [{ x0: -20, y0: -20, x1: 50, y1: 20 }])).toEqual(pointOn(c, 0.73));
+  });
+
   it('covers as little as it can, nearest the middle, when none is free', () => {
     const all = { x0: -100, y0: -100, x1: 1100, y1: 100 };
     expect(chipSpot(c, [all])).toEqual({ x: 500, y: 0 });

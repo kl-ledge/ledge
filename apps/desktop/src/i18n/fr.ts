@@ -1062,6 +1062,20 @@ export const fr = {
     },
     legend: { working: 'En cours', approval: 'Votre accord', question: 'Une question', done: 'Terminé ou hors ligne', helper: 'Un petit bot est un sous-agent.' }
   },
+  /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
+  board: {
+    state: { work: 'Au travail', approval: 'Votre accord', question: 'Une question', free: 'Disponible', starting: 'Démarrage', error: 'Erreur', offline: 'Hors ligne' },
+    /** How long a free agent has been so, in whole minutes. */
+    free: (min: number) => (min < 1 ? 'Disponible à l’instant' : min < 60 ? `Disponible depuis ${min} min`
+      : min < 1440 ? `Disponible depuis ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Disponible depuis ${Math.floor(min / 1440)} j`),
+    working: (n: number) => `${n} au travail`, calm: 'au calme',
+    pair: (a: string, b: string, n: number) => (n === 0 ? `${a} et ${b}` : `${a} et ${b}, ${plural(n, `${n} message`, `${n} messages`)} aujourd’hui`),
+    readPair: 'lire l’échange',
+    task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,
+    hint: 'Ctrl + molette ou pincer pour zoomer, glisser le fond pour se déplacer, double-clic sur un projet pour le cadrer.',
+    empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.` },
+    isolate: 'Isoler ce projet'
+  },
   filing: {
     moveTo: 'Ranger dans…', newProject: 'Nouveau projet…', from: (folder: string) => `À partir de ${folder}`,
     grip: 'Glisser vers une table pour le ranger',
