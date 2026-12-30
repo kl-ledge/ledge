@@ -1,5 +1,5 @@
 import { refusedBy, unreadIssue, type Waits } from './held.js';
-import type { createIntake, Fresh } from './intake.js';
+import { isBack, type createIntake, type Fresh } from './intake.js';
 import type { Outbox } from './outbox.js';
 import { closedRow, type IssueRig } from './rig.js';
 import type { KeptWatch } from './state.js';
@@ -38,16 +38,15 @@ export function createFeatures(d: {
     for (const n of numbersOf(kept, e => e.status === 'closed')) {
       const issue = fresh.issues.get(n), { answer: _, ...e } = kept.issues[n]!;
       if (!issue || issue.closed) continue;
-      if (e.ask) {
+      if (isBack(e, issue)) {
+        // Newer entries may push it further than a read goes: it stays in reach until it is settled.
+        if (kept.floor === undefined || kept.floor < n) continue;
+        kept.floor = n - 1;
+      } else if (e.ask) {
         const row = await rig.row(e.ask);
         if (!row) continue;
         kept.issues[n] = { ...e, status: 'proposed', at: iso(), ...(row.answer || closedRow(row) ? { answer: 'later' } : {}) };
-      } else if (e.feature) kept.issues[n] = { ...e, status: 'proposed', at: iso(), asking: true };
-      else {
-        delete kept.issues[n];
-        // Newer entries may push it further than a read goes: it stays in reach until it is settled.
-        if (kept.floor !== undefined) kept.floor = Math.min(kept.floor, n - 1);
-      }
+      } else kept.issues[n] = { ...e, status: 'proposed', at: iso(), asking: true };
       outbox.save();
     }
   }

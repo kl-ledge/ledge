@@ -2,7 +2,7 @@ import { log } from '../../log.js';
 import { redact, type ForgeRun } from '../forge/run.js';
 import type { Outbox } from './outbox.js';
 import { githubRepo, readIssue, readIssues, type Issue, type Read } from './reader.js';
-import type { KeptWatch } from './state.js';
+import type { KeptEntry, KeptWatch } from './state.js';
 import { entryOf, isFeature } from './work.js';
 
 /** What a pass takes in from GitHub: the issues above the floor, read with a backoff, and what each new one is. */
@@ -21,6 +21,10 @@ export interface Reading {
 /** What one read found. `top` and `low`: the highest and lowest numbers seen, pull requests included.
  *  `oldest`: the last issue reached. */
 export interface Fresh { issues: Map<number, Issue>; truncated: boolean; top: number; low: number; oldest?: number }
+
+/** Whether an issue recorded as closed before it was given is open again, and so new, whatever its number. A feature is not: it is
+ *  proposed again. */
+export const isBack = (e: KeptEntry | undefined, issue: Issue): boolean => e?.status === 'closed' && !e.ask && !e.feature && !issue.closed;
 
 export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<string>>; outbox: Outbox; now: () => number }) {
   const { outbox, now } = d;
@@ -61,7 +65,7 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
   function classify(kept: KeptWatch, fresh: Fresh): number[] {
     const { watch, issues } = kept, toGive: number[] = [], t = now();
     for (const issue of fresh.issues.values()) {
-      if (issue.number <= kept.baseline! || issues[issue.number]) continue;
+      if (!isBack(issues[issue.number], issue) && (issue.number <= kept.baseline! || issues[issue.number])) continue;
       // Before anything else: an issue closed by mistake is often opened again at once.
       if (t - Date.parse(issue.createdAt) < watch.graceMinutes * 60_000) continue;
       if (issue.closed) issues[issue.number] = entryOf(issue, 'closed', t);
@@ -90,10 +94,10 @@ export function createIntake(d: { forge: ForgeRun; signedIn: () => Promise<Set<s
   /** Raises the floor to just under the first issue not settled. */
   function raiseFloor(kept: KeptWatch, fresh: Fresh): void {
     if (fresh.truncated) return;
-    const unsettled = [...fresh.issues.keys()].filter(n => {
+    const unsettled = [...fresh.issues].filter(([n, issue]) => {
       const e = kept.issues[n];
-      return n > kept.baseline! && (!e || e.status === 'giving' || e.asking);
-    });
+      return isBack(e, issue) || (n > kept.baseline! && (!e || e.status === 'giving' || e.asking));
+    }).map(([n]) => n);
     const floor = Math.max(kept.floor ?? kept.baseline!, unsettled.length ? Math.min(...unsettled) - 1 : fresh.top);
     if (floor === kept.floor) return;
     kept.floor = floor;

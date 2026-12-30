@@ -26,9 +26,45 @@ describe('add', () => {
     expect(r).toMatchObject({ type: 'issues.result', rid: 'r1', views: [{ watch: newWatch({ origin: O, seat: SEAT }), held: [], issues: {} }] });
     expect([r.code, r.reason]).toEqual([undefined, undefined]);
     expect(onDisk(t).watches[O]!.watch).toEqual(newWatch({ origin: O, seat: SEAT }));
-    t.issue(7);
+  });
+
+  it.each(['on', 'paused'] as const)('starts after the issues it has just read, says how many it leaves, and gives the next one (%s)', async state => {
+    const t = none();
+    t.issue(6, 20, { closed: true }); t.issue(7); t.issue(8, 1); t.issue(9, 20, { pull: true });
+    const r = await ask(t, 'add', { watch: { seat: SEAT, state } });
+    expect(r.views).toMatchObject([{ baseline: 8, issues: {} }]);
+    expect(r.reason).toBe(`2 issues déjà ouvertes ne seront pas données d’elles-mêmes. Pour en donner une : ledge issues give ${O} <numéro>`);
+    expect(onDisk(t).watches[O]).toMatchObject({ baseline: 8, floor: 8 });
+    // Opened before the first pass, which used to take it for one already there.
+    t.issue(10);
+    await ask(t, 'resume');
+    await t.after(20);
+    expect(t.given()).toEqual([10]);
+  });
+
+  it('gives the first issue of a repository that had none', async () => {
+    const t = none();
+    await ask(t, 'add', { watch: { seat: SEAT } });
+    expect(onDisk(t).watches[O]).toMatchObject({ baseline: 0, floor: 0 });
+    t.issue(1);
     await t.pass();
-    expect(t.kept().baseline).toBe(7);
+    expect(t.given()).toEqual([1]);
+  });
+
+  it('starts above the pull requests when the page it reads holds nothing else', async () => {
+    const t = none();
+    t.issue(3);
+    for (let n = 100; n < 150; n++) t.issue(n, 20, { pull: true });
+    expect((await ask(t, 'add', { watch: { seat: SEAT } })).views).toMatchObject([{ baseline: 149 }]);
+    await t.pass(2);
+    expect(t.given()).toEqual([]);
+  });
+
+  it('reads one page of a new repository, and says that there may be more', async () => {
+    const t = none();
+    for (let n = 1; n <= 60; n++) t.issue(n);
+    expect((await ask(t, 'add', { watch: { seat: SEAT } })).reason).toMatch(/^Au moins 50 issues déjà ouvertes /);
+    expect(t.lists()).toBe(1);
   });
 
   it('takes a remote URL, the settings, and a paused start that reads nothing', async () => {
@@ -93,11 +129,11 @@ describe('add', () => {
 });
 
 describe('rm', () => {
-  it('forgets nothing given: adding again takes the record back with the new settings', async () => {
+  it('forgets nothing given: adding again takes the record back with the new settings, and leaves out what came meanwhile', async () => {
     const t = world();
     t.issue(11);
     await t.pass();
-    const { baseline, floor } = t.kept();
+    const { baseline } = t.kept();
     expect(await ask(t, 'rm')).toEqual({ type: 'issues.result', rid: 'r1', views: [] });
     expect(t.w.service.views()).toEqual([]);
     expect(onDisk(t).watches[O]).toMatchObject({ removed: true, baseline, issues: { 11: { status: 'given' } } });
@@ -107,11 +143,47 @@ describe('rm', () => {
     expect(t.given()).toEqual([11]);
     t.w.others.push(OTHER);
     const r = await ask(t, 'add', { repo: 'github.com/O/r', watch: { seat: OTHER, authors: 'all' } });
-    expect(r.views).toMatchObject([{ watch: { origin: O, seat: OTHER, authors: 'all', state: 'on' }, baseline, issues: { 11: { qitem: idOf(11) } } }]);
-    expect(t.kept()).toMatchObject({ floor });
+    expect(r.views).toMatchObject([{ watch: { origin: O, seat: OTHER, authors: 'all', state: 'on' }, baseline: 12, issues: { 11: { qitem: idOf(11) } } }]);
+    expect(r.reason).toBe(`1 issue déjà ouverte ne sera pas donnée d’elle-même. Pour la donner : ledge issues give ${O} 12`);
+    expect(t.kept()).toMatchObject({ floor: 12 });
     expect(t.kept().removed).toBeUndefined();
     await t.pass();
+    expect(t.given()).toEqual([11]);
+    expect((await ask(t, 'give', { number: 12, confirm: true })).code).toBeUndefined();
     expect(t.w.gives.map(g => [g.n, g.seat])).toEqual([[11, SEAT], [12, OTHER]]);
+  });
+
+  it('goes on with what it had recorded: a giving cut short, an ask, a picked feature, an issue closed then opened again', async () => {
+    const t = world();
+    const closed = t.issue(11, 20, { closed: true });
+    for (const n of [12, 13]) t.issue(n, 20, { labels: ['feature'] });
+    t.issue(14);
+    t.w.onGive = () => ({ ok: false, reason: 'délai' });
+    await t.pass();
+    const before = structuredClone(t.kept().issues);
+    expect(Object.values(before).map(e => e.status)).toEqual(['closed', 'proposed', 'proposed', 'giving']);
+    await ask(t, 'rm');
+    for (let n = 15; n <= 90; n++) t.issue(n);
+    const r = await ask(t, 'add', { watch: { seat: SEAT } });
+    expect(r.reason).toMatch(/^76 issues déjà ouvertes /);
+    expect(t.kept()).toMatchObject({ baseline: 90, issues: before });
+    t.w.onGive = undefined;
+    t.w.gives.length = 0;
+    t.w.rows.set(askIdOf(12), { state: 'done', answer: 'do' });
+    closed.closed = false;
+    // Only what the list still shows can be seen opened again.
+    t.w.issues[O] = t.w.issues[O]!.filter(i => i.number < 15 || i.number > 60);
+    await t.after(6);
+    expect(t.given().sort()).toEqual([11, 12, 14]);
+    expect(t.kept().floor).toBe(90);
+  });
+
+  it('says how many at least when the list is too long to be read whole, and stops there', async () => {
+    const t = world({}, { removed: true });
+    for (let n = 11; n < 300; n++) t.issue(n);
+    expect((await ask(t, 'add', { watch: { seat: SEAT } })).reason).toMatch(/^Au moins 250 issues /);
+    await t.pass(3);
+    expect([t.given(), t.w.news]).toEqual([[], []]);
   });
 
   it('drops the problems and the wake request with the watch', async () => {
@@ -122,11 +194,12 @@ describe('rm', () => {
     expect([t.w.wakes.length, t.w.news.length]).toEqual([1, 1]);
     await ask(t, 'rm');
     await ask(t, 'add', { watch: { seat: SEAT } });
+    t.issue(12);
     await t.after(2);
     expect(t.w.wakes).toHaveLength(2);
     t.w.seat = 'running';
     await t.after(2);
-    expect(t.given()).toEqual([11]);
+    expect(t.given()).toEqual([12]);
     expect(t.w.news).toHaveLength(1);
   });
 });

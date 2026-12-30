@@ -88,6 +88,25 @@ describe('import', () => {
     expect(t.w.rowReads).not.toContain('qitem-ledge-task-4dae726c72fa082fcb565710');
   });
 
+  it('gives what the bot never saw when the watch is added paused, takes its state, then resumes', async () => {
+    const t = paused();
+    t.save({ v: 1, watches: {} });
+    t.boot();
+    for (const n of [50, 57, 60, 61, 63]) t.issue(n);
+    t.issue(65, 20, { labels: ['enhancement'] });
+    // Opened after the bot's last pass and before the watch was added.
+    t.issue(66);
+    const run = (op: IssuesCmd['op'], more: Partial<IssuesCmd> = {}) => t.w.service.run({ type: 'issues.cmd', rid: 'r2', op, repo: O, ...more });
+    expect((await run('add', { watch: { seat: 'lead@dev', authors: 'all', state: 'paused' } })).views).toMatchObject([{ baseline: 66 }]);
+    expect((await take(t, bot(), { dryRun: true })).views).toMatchObject([{ baseline: 57 }]);
+    expect(t.kept()).toMatchObject({ baseline: 66, floor: 66 });
+    await take(t);
+    expect(t.kept()).toMatchObject({ baseline: 57, floor: 57 });
+    await run('resume');
+    await t.pass(3);
+    expect([t.given(), t.w.asks, t.w.news]).toEqual([[66], [], []]);
+  });
+
   it('starts a feature of the bot by hand, though it has no label', async () => {
     const t = paused();
     t.issue(65);

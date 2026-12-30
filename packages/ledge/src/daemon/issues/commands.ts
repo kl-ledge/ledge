@@ -5,7 +5,7 @@ import { redact, type ForgeRun } from '../forge/run.js';
 import { oneLine } from './brief.js';
 import { othersLive, seatOf } from './health.js';
 import { importBot } from './importBot.js';
-import { absent, notNow, refused as refusedSeat, rigOf, SIGNED_OUT, unreadableState } from './notices.js';
+import { absent, leftOut, notNow, refused as refusedSeat, rigOf, SIGNED_OUT, unreadableState } from './notices.js';
 import type { Outbox } from './outbox.js';
 import { readIssue, readIssues, type Issue, type Read } from './reader.js';
 import type { IssueRig } from './rig.js';
@@ -98,15 +98,28 @@ export function createCommands(d: CommandDeps): (cmd: IssuesCmd) => Promise<Issu
     const checked = await checkSeat(origin, seat);
     if (checked.refusal) return checked.refusal;
     // What a pass reads, not the repository's own page: one whose issues are turned off is refused too.
-    const read = await onGithub(origin, () => readIssues(d.forge, origin, () => true));
+    // It is read down to where the watch had come, or one page of a new one; `more` when older ones may be left unread.
+    const from = known?.floor ?? known?.baseline;
+    let top = 0, more = false;
+    const read = await onGithub(origin, () => readIssues(d.forge, origin, n => {
+      top = Math.max(top, n);
+      more = from === undefined;
+      return from === undefined || n <= from + 1;
+    }));
     if (!read.ok) return refused('unreadable', `Ledge ne peut pas lire les issues de ${origin} : ${oneLine(read.error)}`);
+    const { issues, truncated } = read.value;
     const watch = newWatch({ ...settings, origin, seat });
     const kept: KeptWatch = known ?? { watch, issues: {}, told: {} };
     if (known) delete state.watches[known.watch.origin];
     kept.watch = watch;
     delete kept.removed;
+    // What is there now is not given, whenever the first pass comes: turning a watch on never floods the rig. What the watch had
+    // recorded goes on as it was.
+    kept.baseline = kept.floor = Math.max(kept.baseline ?? 0, issues.length ? Math.max(...issues.map(i => i.number)) : top);
     state.watches[origin] = kept;
-    return saved(async () => [await d.view(kept)], checked.note);
+    const left = issues.filter(i => !i.closed && i.number > (from ?? 0) && !kept.issues[i.number]).map(i => i.number);
+    const notes = [...(checked.note ? [checked.note] : []), ...(left.length ? [leftOut(origin, left, more || truncated)] : [])];
+    return saved(async () => [await d.view(kept)], notes.join('\n'));
   }
 
   async function edit(kept: KeptWatch, { origin: _, ...settings }: Partial<IssueWatch>): Promise<Answer> {

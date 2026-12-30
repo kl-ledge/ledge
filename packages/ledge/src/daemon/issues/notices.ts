@@ -103,6 +103,13 @@ export const tooMany = (origin: string, oldest: number | undefined): Problem => 
     `ledge issues give ${origin} <numéro>`
 });
 
+/** What `add` says of the issues open before it. `more`: older ones may not have been read. */
+export function leftOut(origin: string, numbers: number[], more: boolean): string {
+  const n = numbers.length, one = n === 1 && !more;
+  return `${more ? `Au moins ${n}` : n} ${n > 1 ? 'issues déjà ouvertes ne seront pas données d’elles-mêmes' : 'issue déjà ouverte ne sera pas donnée d’elle-même'}. ` +
+    `Pour ${one ? 'la donner' : 'en donner une'} : ledge issues give ${origin} ${one ? numbers[0] : '<numéro>'}`;
+}
+
 export const stale = (origin: string, seat: string, n: number, hours: number): Problem => ({
   key: `stale:${n}`,
   text: `L’issue #${n} de ${origin}, donnée à ${seat}, n’est toujours pas prise après ${hours.toLocaleString('fr-FR')} h.\n` +
