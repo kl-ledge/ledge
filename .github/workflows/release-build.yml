@@ -1,0 +1,227 @@
+# Builds both Windows installers of Ledge Desktop, unsigned, and keeps them: on a pull request from a release/v* branch,
+# beside CI, Windows panes and the whole E2E, so the Windows build breaks before the tag and not after it; and by hand
+# (workflow_dispatch) on any branch, to try it on a PC or to prove a Cargo update. An ordinary pull request runs it with
+# every job skipped, which proves nothing (scripts/release-proof.mjs reads the artifact tested-tree only a build leaves).
+#
+# The tag builds no installer: release.yml finds this workflow's run on the very tree it releases (scripts/release-gate.mjs),
+# signs its two installers with the updater's key, checks the signatures, and publishes. The key never reaches this
+# workflow. Every action is pinned by commit, its version in a comment, and checkouts do not keep the token in .git/config.
+name: Release build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the release branch makes the older build pointless.
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The installer for Windows without WSL is Ledge.Desktop_X.Y.Z_x64-<NO_WSL_NAME>-setup.exe, as in release.yml.
+  NO_WSL_NAME: no-wsl
+
+jobs:
+  # Builds Ledge Desktop twice bundled, with the tests and checks of the Windows build, and no signing key.
+  windows-build:
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/v')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # No tag here: the version is the repository's, the one the tag will have to match (release.yml, job version).
+      - name: Read the version
+        run: |
+          $v = node -p "require('./packages/ledge/package.json').version"
+          if ($LASTEXITCODE -ne 0 -or -not $v) { throw "no version in packages/ledge/package.json" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+          "version: $v"
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      # The Rust pinned in rust-toolchain.toml, not the stable of the day: a release builds with the version the repository names.
+      - name: Read the pinned Rust version
+        id: rust
+        run: |
+          $channel = (Select-String -Path rust-toolchain.toml -Pattern '^channel\s*=\s*"([^"]+)"').Matches | Select-Object -First 1
+          if (-not $channel) { throw "rust-toolchain.toml names no channel" }
+          "toolchain=$($channel.Groups[1].Value)" >> $env:GITHUB_OUTPUT
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - name: Check the Rust in use is the pinned one
+        run: |
+          $want = '${{ steps.rust.outputs.toolchain }}'
+          $got = (rustc --version)
+          $got
+          if ($got -notmatch "^rustc $([regex]::Escape($want)) ") { throw "rustc is not $want" }
+      # whisper.cpp's Vulkan shader generator nests its CMake try-compile deep enough under target\release\build to pass
+      # Windows' 260-character path limit: Cargo builds into a short folder next to the checkout instead. Tauri finds
+      # its output there too (bundle\nsis below), as it asks Cargo where the target folder is.
+      - name: Use a short target folder
+        run: |
+          $dir = Join-Path (Resolve-Path ..).Path 't'
+          "CARGO_TARGET_DIR=$dir" >> $env:GITHUB_ENV
+          "target folder: $dir"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: '. -> ../t'
+          # whisper-rs-sys does not rebuild when a GGML_* variable changes: this key leaves behind the caches that hold a
+          # whisper.cpp compiled for the runner's own CPU.
+          key: ggml-portable
+          # Only main writes the cache every branch reads: a release pull request's cache would serve that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The dictation engine (whisper.cpp through whisper-rs-sys, `engine` feature of crates/ledge-voice) compiles its
+      # Vulkan shaders with the SDK's glslc. Pinned: whisper-rs-sys 0.15.0's shaders fail to build with the SDK 1.4.370's
+      # stricter optimizer ("RoundingModeRTE execution mode must not be specified multiple times"); 1.4.341.1 builds them.
+      - name: Install the Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@a1ad645e5ad5074820eecac037d488aa236da65c # v1.8.2
+        with:
+          vulkan_version: 1.4.341.1
+      # cl, link, dumpbin and the Ninja that ships with Visual Studio on PATH for the steps below. Ninja rather than the
+      # Visual Studio generator: MSBuild's own path limit breaks the shader generator's nested project even in a short
+      # target folder.
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+      # bindgen needs libclang to generate whisper-rs-sys's bindings; the runner image ships LLVM.
+      - name: Check the engine's build tools
+        run: |
+          $clang = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path (Join-Path $clang 'libclang.dll'))) { throw "no libclang.dll under $clang" }
+          "LIBCLANG_PATH=$clang" >> $env:GITHUB_ENV
+          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
+          if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK is not set" }
+          "VULKAN_SDK=$env:VULKAN_SDK"
+          (Get-Command ninja).Source
+          (Get-Command cmake).Source
+          (Get-Command dumpbin).Source
+      - run: pnpm install --frozen-lockfile
+      # Ledge Desktop's build also builds the notch's web app (apps/overlay) into its dist/notch/.
+      - name: Typecheck the notch and Ledge Desktop
+        run: |
+          pnpm --filter overlay typecheck
+          pnpm --filter desktop typecheck
+      # What a PC without WSL runs Ledge with (scripts/windows-runtime/pins.mjs): a pinned Node, this commit's daemon with
+      # node-pty and the xterm modules, and PortableGit, each download checked against its publisher's SHA-256, then
+      # tried on this runner (the CLI, a real ConPTY pane, Git Bash). The dry run builds it too: its installer is the
+      # one a PC can be tested with.
+      - name: Assemble the Windows runtime
+        env:
+          # A pull request's github.sha is GitHub's trial merge, which disappears: the runtime names the branch's head.
+          BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          BUILD_RUN: ${{ github.run_id }}
+        run: |
+          $started = Get-Date
+          node scripts/windows-runtime/assemble.mjs apps/desktop/src-tauri/runtime
+          if ($LASTEXITCODE -ne 0) { throw "assemble.mjs failed" }
+          $size = (Get-ChildItem apps/desktop/src-tauri/runtime -Recurse -File | Measure-Object Length -Sum).Sum
+          "runtime: {0:N0} MB in {1:N0} s" -f ($size / 1MB), ((Get-Date) - $started).TotalSeconds
+      # One binary, two installers: the normal one as before (no runtime, what a PC with WSL installs and updates to), then
+      # the same build bundled again with the runtime as a resource (tauri.runtime.conf.json), for Windows without WSL.
+      # Each is named as its release asset as soon as it is made: the second bundle writes over the first's file.
+      # GitHub turns the space of an uploaded asset name into a dot: the manifest url names the asset.
+      # Unsigned (tauri.unsigned.conf.json: no updater artifacts, so no key asked for): release.yml signs these very files.
+      - name: Build Ledge Desktop
+        run: |
+          function Save-Installer([string] $out, [string] $asset) {
+            $src = Get-ChildItem (Join-Path $env:CARGO_TARGET_DIR "release/bundle/nsis/Ledge Desktop_$($env:VERSION)_*-setup.exe") | Select-Object -First 1
+            if (-not $src) { throw "No Desktop installer for $env:VERSION under $env:CARGO_TARGET_DIR/release/bundle/nsis" }
+            $dir = Join-Path $env:GITHUB_WORKSPACE $out
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Copy-Item $src.FullName (Join-Path $dir $asset) -Force
+            "{0}: {1:N0} MB" -f $asset, ($src.Length / 1MB)
+            Remove-Item $src.FullName
+          }
+          pnpm tauri build --config src-tauri/tauri.unsigned.conf.json
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
+          Save-Installer desktop-out "Ledge.Desktop_$($env:VERSION)_x64-setup.exe"
+          $started = Get-Date
+          pnpm tauri bundle --bundles nsis --config src-tauri/tauri.runtime.conf.json --config src-tauri/tauri.unsigned.conf.json
+          if ($LASTEXITCODE -ne 0) { throw "tauri bundle (runtime) failed" }
+          Save-Installer desktop-no-wsl-out "Ledge.Desktop_$($env:VERSION)_x64-$($env:NO_WSL_NAME)-setup.exe"
+          "bundled with the runtime in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds
+        working-directory: apps/desktop
+      # A whisper.cpp compiled for the runner's own CPU (AVX-512) crashes Ledge on PCs without it (.cargo/config.toml).
+      - name: Check the dictation engine is not tied to the runner's CPU
+        run: |
+          # Searched for, as the layout of Cargo's build folder changes between versions. Only ggml's own caches name GGML_NATIVE.
+          $caches = @(Get-ChildItem $env:CARGO_TARGET_DIR -Recurse -Filter CMakeCache.txt -ErrorAction SilentlyContinue |
+            Where-Object { Select-String -LiteralPath $_.FullName -Pattern '^GGML_NATIVE:' -Quiet } | ForEach-Object FullName)
+          if (-not $caches) { throw "no CMakeCache.txt of ggml found under $env:CARGO_TARGET_DIR" }
+          foreach ($cache in $caches) {
+            if (-not (Select-String -LiteralPath $cache -Pattern '^GGML_NATIVE:\w+=OFF$' -Quiet)) { throw "GGML_NATIVE is not OFF in $cache" }
+            if (Select-String -LiteralPath $cache -Pattern '^GGML_AVX512\w*:\w+=ON$' -Quiet) { throw "AVX-512 is on in $cache" }
+          }
+          "ggml built for a generic x64 CPU with AVX2"
+      # Ledge must start on a PC without Vulkan and without the Visual C++ redistributable: the Vulkan loader is only
+      # delay-loaded (apps/desktop/src-tauri/build.rs), and the C and C++ runtimes are linked in (.cargo/config.toml),
+      # leaving only the UCRT, which is part of Windows.
+      - name: Check what Ledge Desktop needs to start
+        run: |
+          $exe = Join-Path $env:CARGO_TARGET_DIR 'release/ledge-desktop.exe'
+          $out = dumpbin /nologo /dependents $exe
+          if ($LASTEXITCODE -ne 0) { throw "dumpbin failed on $exe" }
+          $out
+          $section = ''
+          $hard = @(); $delayed = @()
+          foreach ($line in $out) {
+            if ($line -match 'following delay load dependencies') { $section = 'delay'; continue }
+            if ($line -match 'following dependencies') { $section = 'hard'; continue }
+            if ($line -match '^\s*Summary') { $section = '' }
+            $name = $line.Trim()
+            if ($section -and $name -match '\.dll$') {
+              if ($section -eq 'hard') { $hard += $name } else { $delayed += $name }
+            }
+          }
+          if (-not $hard) { throw "no dependencies read from dumpbin's output" }
+          if ($hard -contains 'vulkan-1.dll') { throw "vulkan-1.dll is a load-time import: Ledge would not start without Vulkan" }
+          if ($delayed -notcontains 'vulkan-1.dll') { throw "vulkan-1.dll is not among the delay-loaded imports: the dictation engine is missing or linked differently" }
+          $runtime = @($hard + $delayed) | Where-Object { $_ -match '^(msvcp|vcruntime|concrt|vccorlib|vcomp)\d|^ucrtbased' }
+          if ($runtime) { throw "Visual C++ redistributable or debug CRT imports: $($runtime -join ', ')" }
+          "imports ok: vulkan-1.dll delay-loaded, no Visual C++ redistributable"
+      - name: Rust tests
+        run: cargo test --workspace
+      # Kept 14 days, as long as the proof: the tag's run signs them (release.yml, job sign), and a branch built by hand can
+      # be tried on a PC (unsigned: an installed Desktop's updater would refuse them, a fresh install does not ask). Each
+      # its own artifact, so a tester downloads only the one needed.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-unsigned
+          path: desktop-out/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-unsigned-${{ env.NO_WSL_NAME }}
+          path: desktop-no-wsl-out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # The build passed on this release pull request: keep the tree it built, which the tag's release then finds. A skipped
+  # build (an ordinary pull request) or a failed one leaves nothing.
+  tested-tree:
+    needs: windows-build
+    if: github.event_name == 'pull_request' && needs.windows-build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/keep-tested-tree
