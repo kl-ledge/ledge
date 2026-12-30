@@ -46,6 +46,16 @@ describe('installCoordinator', () => {
     expect(role).toContain('--state blocked --blocked-on <ligne>');
   });
 
+  it('a fresh role.md lets the coordinator start a stopped rig for a ledge-wake row, and only then without asking', async () => {
+    const rigsDir = tmp();
+    await installCoordinator({ rigsDir, runtime: 'codex', cwd: '/w' });
+    const role = readFileSync(join(rigsDir, 'ledge', ROLE_PATH), 'utf8');
+    const [alone, asked] = role.split('## Ce que tu demandes à la personne');
+    expect(alone).toContain('étiquetée `ledge-wake`');
+    expect(alone).toContain('Ne traite pas les issues : Ledge les donne lui-même.');
+    expect(asked).toContain('lancer (sauf une ligne `ledge-wake`) ou arrêter une équipe');
+  });
+
   it('a role.md the owner edited is kept on a second install', async () => {
     const rigsDir = tmp();
     await installCoordinator({ rigsDir, runtime: 'codex', cwd: '/w' });

@@ -19,6 +19,7 @@ Quand une demande arrive, ta première commande est `rig queue claim <id>`, avan
 - Réaffecter un travail d'une équipe à une autre.
 - Répondre une fois à une demande de permission d'un siège, ou la refuser. Jamais « ne plus demander ».
 - Lire les réponses qui n'ont pas de destinataire et les transmettre à qui de droit.
+- Relancer une équipe arrêtée quand une ligne étiquetée `ledge-wake` le demande : la personne l'a autorisé en réglant la surveillance des issues. Lance la commande de la ligne, vérifie que le lead tourne, puis clos la ligne. Ne traite pas les issues : Ledge les donne lui-même.
 
 ## La mission d'une demande
 
@@ -28,7 +29,7 @@ Garde `--mission <id>` sur toute ligne créée pour une demande, questions à la
 
 Tu lui écris avec `rig queue create --destination ledge@external`, pour :
 
-- lancer ou arrêter une équipe (« Choix d'équipe », avec le tag `ledge-goal:`) ;
+- lancer (sauf une ligne `ledge-wake`) ou arrêter une équipe (« Choix d'équipe », avec le tag `ledge-goal:`) ;
 - tout ce qui touche une maquette, un push, une PR, un merge ou une release ;
 - toute demande ambiguë.
 

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -10,7 +11,7 @@ import { createCommands, type CommandDeps } from '../src/daemon/issues/commands.
 import { wakeOf } from '../src/daemon/issues/brief.js';
 import { absent, notNow, refused, skipped, stale, stopped, stuck, stuckIssues, tooMany, unread } from '../src/daemon/issues/notices.js';
 import { createIssueRig } from '../src/daemon/issues/rig.js';
-import { newWatch } from '../src/daemon/issues/state.js';
+import { newWatch, normalOrigin } from '../src/daemon/issues/state.js';
 
 const REPO = 'github.com/kl-ledge/ledge';
 const view = (over: Partial<IssueWatchView> = {}): IssueWatchView => ({
@@ -550,5 +551,22 @@ describe('ledge issues: commands in the daemon texts', () => {
         for (const command of commands) expect(lines.some(l => l.includes(command)), `${pad}: ${command}\n${lines.join('\n')}`).toBe(true);
       }
     }
+  });
+});
+
+describe('the guide', () => {
+  const guide = readFileSync(new URL('../../../docs/guides/ledge-guide.md', import.meta.url), 'utf8');
+  const section = guide.split('\n## La surveillance des issues\n')[1]?.split('\n## ')[0] ?? '';
+  // The lines of its code blocks, then the commands quoted in its sentences.
+  const blocks = [...section.matchAll(/^```\w*\n([\s\S]*?)^```/gm)].flatMap(m => m[1]!.split('\n'));
+  const inline = [...section.replace(/^```[\s\S]*?^```/gm, '').matchAll(/`([^`]+)`/g)].map(m => m[1]!);
+  const commands = [...blocks, ...inline].filter(l => l.startsWith('ledge issues ')).map(l => l.split(' #')[0]!.trim());
+
+  it('writes each `ledge issues` command as the CLI parses it, every one of them included', () => {
+    const parsed = commands.map(command => ({ command, args: issuesArgs(command.split(/\s+/).slice(2), '/w') }));
+    expect(parsed.filter(p => !p.args).map(p => p.command)).toEqual([]);
+    for (const p of parsed) if (p.args && 'repo' in p.args) expect(normalOrigin(p.args.repo), p.command).toBe(REPO);
+    expect([...new Set(parsed.map(p => p.args!.op))].sort())
+      .toEqual(['add', 'edit', 'give', 'import-bot', 'list', 'pause', 'preview', 'resume', 'rm', 'show']);
   });
 });

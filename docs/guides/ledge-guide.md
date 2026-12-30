@@ -16,6 +16,7 @@ Ledge veille sur les sessions d'agents de l'utilisateur : Claude Code, Codex, Cu
   - `ledge brain` montre ce que Ledge sait de lui-même (`@ledge`, `@projects`, `@machines`) et l'index des notes de l'utilisateur ; `ledge brain <nom>` en lit une ;
   - une session propose un fait durable pour une note avec `ledge brain propose <nom> "<fait>" "<source>"` (`new:<nom>` : une nouvelle note), ou en signale une fausse avec `ledge brain flag <nom> "<quoi>"`. Elle arrive avec ses boutons dans la vue Tâches sur le PC, et dans le fil de la session sur le téléphone : « Ajouter » écrit le fait daté sous `## Ajouts`, « Modifier » écrit ton texte à la place, « Refuser » n'écrit rien (un signalement : « Marquer à revoir », « Ignorer » ; une nouvelle note : son titre et « quand la lire » se corrigent avant « Créer la note »). Sur le téléphone, « Ajouter » demande la vérification de l'appareil. `ledge decide` y répond aussi : « oui », « oui : <texte> » ou « non » ;
   - `ledge routine` programme une routine : Ledge tape une consigne dans une session permanente à heures fixes (voir « Les routines ») ;
+  - `ledge issues` surveille les issues d'un dépôt GitHub et donne les nouvelles à un siège OpenRig (voir « La surveillance des issues ») ;
   - `ledge tui` est Ledge dans un terminal (voir « Ledge dans un terminal ») ;
   - `ledge setup` et `ledge uninstall` installent et retirent les hooks et `~/.ledge`.
 - **Ledge Desktop** est l'application Windows : la fenêtre principale, un espace de travail en onglets (sessions, sièges OpenRig, MR et PR, atelier, réglages), et l'**île**.
@@ -140,6 +141,140 @@ ledge routine add hygiene-poste --session Garde --cwd ~/garde --at 16:15 --days 
 ```
 
 Une routine unique, Iris la crée elle-même à partir de l'agenda (la veille d'un 121, à 16:00) : `ledge routine once prepa-121 --session Iris --cwd ~/assistant --on 2026-12-03T16:00 -- "…"`. Elle attend « Activer » dans Routines, comme toute routine créée par une session.
+
+## La surveillance des issues
+
+Le daemon surveille les issues d'un dépôt GitHub et donne chaque nouvelle, une fois, à un siège OpenRig. Il lit toutes les 2 minutes avec `gh`, sur la machine où il tourne : aucun agent ne travaille tant qu'il n'y a rien de nouveau. Elle se règle en ligne de commande (aucun écran), ne vaut que pour github.com, et demande Ledge dans WSL, Linux ou macOS : pas sur Windows natif.
+
+**Ce qu'elle fait.**
+
+- Au premier passage, Ledge note le numéro de l'issue la plus récente et ne donne rien : les issues déjà là ne partent jamais toutes seules.
+- Ensuite, une nouvelle issue attend 15 minutes (`--grace`), le temps que son auteur ouvre sa PR. Puis, dans cet ordre : fermée entre-temps, elle n'est pas donnée ; d'un auteur qui n'est pas collaborateur du dépôt, elle est laissée de côté et tu en es prévenu ; portant une étiquette de fonctionnalité, elle t'est demandée ; sinon elle est donnée au siège, au plus 3 par passage.
+- Le siège reçoit une ligne avec le lien, l'auteur, le travail déjà là (PR, branches, worktrees qui nomment l'issue, ou « non vérifié »), tes consignes, puis le texte de l'issue, marqué comme une donnée écrite par un tiers et coupé à 8 000 caractères.
+
+**Ce qu'elle ne fait pas.** Ledge ne commente, n'étiquette, ne ferme et ne fusionne rien sur GitHub. Une issue donnée sans encombre ne te vaut aucune nouvelle.
+
+### Ajouter une surveillance
+
+Sur **une seule machine**, celle dont l'OpenRig fait tourner le rig visé : Ledge ne voit pas les surveillances des autres machines, et une issue serait donnée deux fois.
+
+```
+ledge issues add github.com/kl-ledge/ledge --to pilot-lead@ledge-dev
+```
+
+`add` vérifie que `gh` lit les issues du dépôt, que le siège existe (si OpenRig ne répond pas, il le dit et ajoute quand même) et que le dépôt n'est pas déjà surveillé. Le dépôt s'écrit `github.com/propriétaire/nom`, ou comme l'adresse de son remote.
+
+Les autres commandes :
+
+```
+ledge issues list                                      # les surveillances, ce qui attend, les problèmes (--json)
+ledge issues show github.com/kl-ledge/ledge            # réglages, fichiers de consignes, dernières issues (--json)
+ledge issues edit github.com/kl-ledge/ledge --per-pass 1 --stale 4
+ledge issues pause github.com/kl-ledge/ledge           # plus rien n'est lu
+ledge issues resume github.com/kl-ledge/ledge          # reprend aussi ce qui est arrivé entre-temps
+ledge issues preview github.com/kl-ledge/ledge 283     # ce que le siège recevrait, sans rien envoyer
+ledge issues give github.com/kl-ledge/ledge 283        # la donner maintenant (--yes : sans demander)
+ledge issues rm github.com/kl-ledge/ledge              # la retirer ; les issues déjà données restent notées
+```
+
+### Les réglages
+
+`add` et `edit` prennent les mêmes options. `edit` ne change que celles qu'on lui donne, et jamais le dépôt.
+
+| Option | Sans elle | Réglage |
+|---|---|---|
+| `--to <siège>` | obligatoire à l'ajout | le siège qui reçoit, `membre@rig` |
+| `--authors all\|collaborators` | `collaborators` | qui peut faire donner une issue : tout le monde, ou le propriétaire, les membres et les collaborateurs |
+| `--checkout <dossier>` | le dossier du projet qui a ce dépôt | où chercher les branches et worktrees locaux |
+| `--features a,b` | `enhancement,feature` | les étiquettes d'une fonctionnalité, par leur début, sans tenir compte des majuscules (`""` : aucune) |
+| `--grace <min>` | 15 | le délai avant de donner |
+| `--per-pass <n>` | 3 | le plus d'issues données en un passage |
+| `--stale <heures>` | 2 | après quoi une ligne que personne n'a prise t'est signalée |
+| `--wake coordinator\|no` | `coordinator` | qui relance un rig arrêté (voir plus bas) |
+| `--paused` | active | ajouter, ou mettre, en pause |
+
+### Les consignes
+
+Trois fichiers disent quoi faire, dans `~/.ledge/issues/<propriétaire>--<nom>/` (`ledge issues show github.com/kl-ledge/ledge` donne leurs chemins, et dit s'ils sont à toi) :
+
+- `bug.md` : un bug ou un nettoyage ;
+- `feature.md` : une fonctionnalité que tu as choisie ;
+- `review.md` : l'auteur de l'issue a déjà une PR ouverte pour elle.
+
+`{number}`, `{url}` et `{prs}` (les PR de l'auteur, pour `review.md`) y sont remplacés. Un fichier absent ou illisible laisse la place à une consigne courte fournie par Ledge : vérifier le travail déjà là, puis te rapporter sans rien changer avant ton accord. Tes fichiers ne retirent jamais ce que Ledge écrit autour : l'origine, le travail existant, les avertissements et les règles de sécurité.
+
+Le flux de `ledge-dev` est dans `openrig/issues/` du dépôt de Ledge. Le daemon ne le lit pas là : copie les trois fichiers dans le dossier de la surveillance.
+
+```
+mkdir -p ~/.ledge/issues/kl-ledge--ledge
+cp openrig/issues/*.md ~/.ledge/issues/kl-ledge--ledge/
+```
+
+### Les demandes de fonctionnalité
+
+Une issue à étiquette de fonctionnalité t'est posée, sur le PC, l'île et le téléphone : « Faire l'issue #283 ? », avec « Faire » et « Plus tard ». La question donne le titre, l'auteur, le lien et le travail existant, jamais le texte de l'issue.
+
+- **« Faire »** : elle est donnée avec `feature.md` au passage suivant.
+- **« Plus tard »**, ou une réponse de ton cru : elle reste « proposée » dans `ledge issues list`, et Ledge ne la redemande pas. Tu la lances quand tu veux avec `ledge issues give github.com/kl-ledge/ledge 283`.
+- Fermée sur GitHub entre-temps, elle n'est pas donnée.
+
+### Un rig arrêté, et le coordinateur
+
+Quand des issues sont prêtes et que le siège est arrêté, Ledge les retient et demande au coordinateur (`coord-agent@ledge`) de relancer le rig : une seule ligne, étiquetée `ledge-wake`, avec le nom du rig, les numéros et la commande, sans un mot des issues. Le coordinateur démarre le rig ; Ledge donne les issues quand le siège tourne. Il ne redemande qu'après avoir revu le siège tourner, ou après une reprise (`resume`) ou un changement de siège.
+
+**Un rig que tu as arrêté exprès est donc relancé à la prochaine issue prête.** Pour l'éviter, mets la surveillance en pause avant, ou règle-la avec `--wake no` : Ledge te prévient seulement.
+
+```
+ledge issues edit github.com/kl-ledge/ledge --wake no
+```
+
+Ledge ne démarre pas le coordinateur : s'il ne tourne pas, tu es prévenu. Aucune relance n'est demandée quand l'agent du siège s'est arrêté sur un problème de connexion ou de facturation, ni quand Claude est déconnecté.
+
+**Coordinateur déjà installé.** Une mise à jour ne réécrit jamais son rôle. Sans la ligne ci-dessous, il te demandera avant de relancer un rig. Ajoute-la sous « Ce que tu fais seul » dans `~/.ledge/rigs/ledge/agents/coordinator/guidance/role.md`, ajoute « (sauf une ligne `ledge-wake`) » après « lancer » dans la liste des demandes à la personne, puis relance son siège pour qu'il relise son rôle. Sinon, utilise `--wake no`.
+
+```
+- Relancer une équipe arrêtée quand une ligne étiquetée `ledge-wake` le demande : la personne l'a autorisé en réglant la surveillance des issues. Lance la commande de la ligne, vérifie que le lead tourne, puis clos la ligne. Ne traite pas les issues : Ledge les donne lui-même.
+```
+
+### Ce qui t'est signalé
+
+Ledge t'envoie une nouvelle (PC, île, téléphone) quand un problème commence, et pour la plupart quand il finit :
+
+- le rig est arrêté et personne ne le relance (`--wake no` ou coordinateur arrêté : tout de suite ; rig pas revenu : 30 minutes après la demande) ;
+- le siège n'est pas dans le rig, ou son agent s'est arrêté sur la connexion ou la facturation ;
+- Claude est déconnecté, ou sa connexion expire dans moins de 3 jours, pour un siège Claude Code ;
+- une ligne donnée n'est pas prise après `--stale` heures ;
+- des issues attendent depuis plus de 30 minutes (OpenRig les refuse, GitHub ne les donne plus, siège qui ne finit pas de démarrer) ;
+- les issues ne sont plus lues depuis 30 minutes (`gh` absent, déconnecté ou en erreur) ;
+- il y a trop d'issues et de PR pour tout lire en un passage (plus de 250) ;
+- une issue est laissée de côté à cause de son auteur ;
+- `/tmp` est plein à 60 % ou plus (fin sous 50 %) ;
+- le fichier d'état `~/.ledge/issues.json` est illisible : la surveillance s'arrête, sans rien reprendre de zéro. Répare-le, puis redémarre le daemon.
+
+Les problèmes en cours se lisent aussi dans `ledge issues list`, y compris quand OpenRig ne répond pas : la nouvelle part à son retour. Si ce fichier ne peut pas être écrit (disque plein), rien n'est donné ni envoyé, pas même une nouvelle : seuls `ledge issues list` et le journal du daemon le disent.
+
+### Donner à la main
+
+`ledge issues preview github.com/kl-ledge/ledge 283` montre le titre et le texte que le siège recevrait. `ledge issues give github.com/kl-ledge/ledge 283` montre le titre et le travail existant, demande confirmation, puis donne : ni l'âge, ni l'auteur, ni la pause ne l'en empêchent. Une issue fermée ou déjà donnée est refusée, et un siège arrêté aussi : `give` ne le relance pas.
+
+### Reprendre l'état de l'ancien bot
+
+Sur la machine où tournait `issue-bot.mjs`, avec la surveillance en pause pendant l'import :
+
+```
+ledge issues add github.com/kl-ledge/ledge --to pilot-lead@ledge-dev --authors all --paused
+systemctl --user disable --now ledge-issue-bot.timer
+ledge issues import-bot ~/.local/state/ledge-issue-bot/state.json --repo github.com/kl-ledge/ledge --dry-run
+ledge issues import-bot ~/.local/state/ledge-issue-bot/state.json --repo github.com/kl-ledge/ledge
+ledge issues preview github.com/kl-ledge/ledge 283
+ledge issues resume github.com/kl-ledge/ledge
+```
+
+L'import reprend le repère de départ et les issues données, laissées de côté et proposées (sans les redemander) ; le fichier du bot n'est pas modifié. Le dépôt doit s'écrire avec les mêmes majuscules que dans le bot. La commande `/fonctionnalites` du pont Telegram lit l'état du bot : elle n'est plus à jour ensuite.
+
+### Qui peut la changer
+
+Toi seul, depuis ton propre terminal. D'une session Ledge ou d'un siège OpenRig, seuls `list`, `show` et `preview` marchent : un agent qui a lu une issue hostile ne doit pas pouvoir élargir `--authors` ni se donner du travail. C'est un garde-fou contre les erreurs et l'injection, pas une protection contre un programme qui tourne sous ton compte. Le téléphone et les autres machines ne la règlent pas.
 
 ## Ledge Desktop
 
@@ -619,5 +754,6 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 | régler l'île, les notifications, les sons | Réglages › Île, Notifications, Sons |
 | mettre Ledge à jour | Réglages › À propos |
 | programmer une consigne à heures fixes dans une session | `ledge routine add` (voir « Les routines ») |
+| faire donner les nouvelles issues GitHub d'un dépôt à une équipe | `ledge issues add` (voir « La surveillance des issues ») |
 | donner du contexte durable à Ledge | une note dans `~/.ledge/context/` (une session peut la proposer : `ledge brain propose`) |
 | voir et vérifier ses notes | Réglages › Notes |
