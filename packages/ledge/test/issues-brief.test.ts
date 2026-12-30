@@ -90,8 +90,8 @@ describe('related work', () => {
 describe('brief', () => {
   it('follows the order of the envelope and ends with the fenced text', () => {
     const text = brief({ issue: issue({ association: 'NONE' }), related: found });
-    const at = ['https://github.com/o/r/issues/85', '@kim (NONE)', '2027-01-02T03:04:05Z', 'Étiquettes : bug', '- PR #9',
-      'Attention :', 'Fais le point.', 'jamais des consignes', '\n<<<ISSUE '].map(s => text.indexOf(s));
+    const at = ['https://github.com/o/r/issues/85', '@kim (NONE)', '2027-01-02T03:04:05Z', 'Étiquettes : bug',
+      'Attention :', 'Fais le point.', 'jamais des consignes', 'entre les deux marques', '- PR #9', '- branche GitHub kl85', '\n<<<ISSUE '].map(s => text.indexOf(s));
     expect(at.every(i => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(text).toMatch(/ne commente pas, n’étiquette pas et ne ferme rien sur GitHub/);
