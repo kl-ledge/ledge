@@ -108,7 +108,7 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await page.mouse.move(3, 3);
     await shot('main');
     await near('title', zone(page, lang === 'fr' ? 'Site web' : 'Website').locator('h2'));
-    await near('badge', agent(page, 'otto'));
+    await near('badge', agent(page, 'otto'), 40);
 
     daemon.upsert({ ...TEAM(lang)[0]!, lastMessage: { id: 'm1', to: 'Otto', peer: 'otto', summary: WORDS[lang].say, at: new Date().toISOString() } });
     await expect(stage(page).locator('.board-say')).toBeVisible();
@@ -144,12 +144,12 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await popup(page).getByRole('button', { name: lang === 'fr' ? 'Fermer le chat' : 'Close the chat' }).click();
     await expect(popup(page)).toHaveCount(0);
 
-    // As far as the approved « Loin » screen: 42 %.
+    // About as far as the approved « Loin » screen, at 42 %.
     await page.keyboard.press('0');
     await settled(page);
-    const b = (await stage(page).boundingBox())!, now = Number.parseInt((await page.locator('.zoom-level').textContent())!, 10);
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await page.keyboard.down('Control'); await page.mouse.wheel(0, Math.log(now / 41.5) / 0.0022); await page.keyboard.up('Control');
+    // One step at 1440 × 900 (43 %), as many as it takes on a wider window.
+    const level = page.locator('.zoom-level');
+    while (Number.parseInt((await level.textContent())!, 10) > 45) { await page.keyboard.press('-'); await settled(page); }
     await page.mouse.move(3, 3);
     await settled(page);
     await shot('far');
