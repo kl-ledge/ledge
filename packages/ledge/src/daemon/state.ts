@@ -402,6 +402,16 @@ export function taskNotifications(text: string): Array<{ taskId?: string; toolUs
   return out;
 }
 
+/**
+ * Whether a prompt was written by a harness and not by the user: Claude Code's `<task-notification>` blocks with nothing of the
+ * user's after them, or the OpenRig watchdog's wake-up.
+ */
+export function isHarnessPrompt(text: string): boolean {
+  const said = text.trim();
+  if (said.startsWith('[OpenRig watchdog scheduler ')) return true;
+  return said.startsWith('<task-notification>') && !said.replace(/<task-notification>[\s\S]*?(?:<\/task-notification>|$)/g, '').trim();
+}
+
 function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
   if (background.length) return { ...s, background };
   if (!s.background) return s;

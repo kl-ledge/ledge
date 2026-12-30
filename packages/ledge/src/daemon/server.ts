@@ -23,7 +23,7 @@ import { Refusal, STALE, answersMessage, UNCHECKED, bottomLines, dialogMismatch,
 import { verifyGone } from '../adapters/verify.js';
 import { claudeGutter } from '../adapters/claude.js';
 import { DETECT_LINES } from './poller.js';
-import { answeredBy, codexAskOf, endsCodexAsk, isAsyncAsk, isCodexAsk, pendingTool, sameCodexAsk } from './state.js';
+import { answeredBy, codexAskOf, endsCodexAsk, isAsyncAsk, isCodexAsk, pendingTool, sameCodexAsk, isHarnessPrompt } from './state.js';
 import { claudeOpenCall, claudeOpenCommand, claudeToolAnswered, claudeVersion, labelTranscript, resumeLabel } from './transcript.js';
 import { SHELL_TOOLS, startShellWatch } from './shell.js';
 import { agyHookEdit } from './files.js';
@@ -795,10 +795,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   };
   const unsubscribeLinks = dayLinks ? [dayLinks.onChange(tellLinks), store.onChange(tellLinks)] : [];
   const unsubscribeHistory = history ? [
-    history.onItem((id, item) => {
+    history.onItem((id, item, added) => {
       dayLinks?.note(id, item);
       // The user's own words to the main agent answer its question; another agent's message is a `received` item.
-      if (item.kind === 'prompt' && !item.helperId) store.patch(id, { asks: undefined });
+      if (added && item.kind === 'prompt' && !item.helperId && !isHarnessPrompt(item.text)) store.patch(id, { asks: undefined });
       broadcast({ type: 'session.thread.item', id, item });
       // A late result of an older parallel call (same `at` as its call) never takes the last message back; a failed send never flies.
       const cur = store.get(id)?.lastMessage;

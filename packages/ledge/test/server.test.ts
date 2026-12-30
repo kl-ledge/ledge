@@ -2781,10 +2781,10 @@ describe('session thread (spec 2026-10-13 §5)', () => {
 
 describe('a reply that ends with a question to the user', () => {
   const QUESTION_TEXT = 'Tout est prêt.\n\n**Tu approuves ce document ?**';
-  let asked: Store; let server: Awaited<ReturnType<typeof startServer>>;
+  let asked: Store; let history: History; let server: Awaited<ReturnType<typeof startServer>>;
   beforeEach(async () => {
     asked = new Store(); asked.upsert(mk('a'));
-    server = await startServer({ store: asked, tmux: fakeTmux({ 'ledge-a': [''] }), port: 0, history: new History({ dir: join(process.env.LEDGE_HOME!, 'history') }) });
+    server = await startServer({ store: asked, tmux: fakeTmux({ 'ledge-a': [''] }), port: 0, history: (history = new History({ dir: join(process.env.LEDGE_HOME!, 'history') })) });
     hook({ name: 'Stop', text: QUESTION_TEXT });
   });
   afterEach(async () => { await server.close(); });
@@ -2802,6 +2802,29 @@ describe('a reply that ends with a question to the user', () => {
   it('stays on a harness notice and on a Stop without text', () => {
     hook({ name: 'UserPromptSubmit', text: '[Cross-session idle notice] Nova finished.' });
     hook({ name: 'Stop' });
+    expect(asks()).toBe(true);
+  });
+  const NOTE = '<task-notification>\n<task-id>b1x</task-id>\n<status>completed</status>\n</task-notification>';
+  it('stays when a background command ends', () => {
+    hook({ name: 'UserPromptSubmit', text: `${NOTE}\n${NOTE}` });
+    expect(asks()).toBe(true);
+  });
+  it('stays on the OpenRig watchdog\'s prompt', () => {
+    hook({ name: 'UserPromptSubmit', text: '[OpenRig watchdog scheduler tick] Check your queue.' });
+    expect(asks()).toBe(true);
+  });
+  it('goes when the user writes after such a block', () => {
+    hook({ name: 'UserPromptSubmit', text: `${NOTE}\nOui, vas-y` });
+    expect(asks()).toBeUndefined();
+  });
+  it('a late decision on an older prompt leaves it', () => {
+    const at = (s: number) => `2026-10-09T18:00:0${s}.000Z`;
+    hook({ name: 'PermissionRequest', at: at(1), tool: 'Bash', text: 'rm -rf dist' });
+    hook({ name: 'UserPromptSubmit', at: at(2), text: 'Keep dist' });
+    // Set by hand: a Stop would mark the request as answered in the terminal, and the decision would then touch no prompt.
+    asked.patch('a', { asks: true });
+    hook({ name: 'Decided', at: at(4), source: 'daemon', decision: 'deny', note: 'Keep dist', notePrompt: true });
+    expect(history.items('a').find(i => i.kind === 'prompt')).toHaveProperty('noteOf');
     expect(asks()).toBe(true);
   });
   it('goes with the user\'s prompt', () => {
