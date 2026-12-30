@@ -22,7 +22,7 @@ const media = mediaFor(Astro.currentLocale);
 
 <header class="hero">
   <div class="page stack hero__inner">
-    <TopBar t={t} lang={lang} />
+    <TopBar t={t} lang={lang} page="home" />
 
     <h1 id="top" class="hero__title">{t.hero.titleLines.map((line, i) => <>{i > 0 && <br />}{line}</>)}</h1>
     <div class="hero__row">

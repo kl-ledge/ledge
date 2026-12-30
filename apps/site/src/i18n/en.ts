@@ -4,8 +4,14 @@ import type { Catalogue } from './fr.ts';
 // (public/media/en), so the labels it quotes are the English app's ("New session", "Allow").
 export const en: Catalogue = {
   meta: {
-    title: 'Ledge, the workshop for your coding agents',
-    description: 'A workshop for all your coding agents, on your PC and your servers. You see what each one is doing, and you answer its requests without opening its terminal.',
+    home: {
+      title: 'Ledge, the workshop for your coding agents',
+      description: 'A workshop for all your coding agents, on your PC and your servers. You see what each one is doing, and you answer its requests without opening its terminal.'
+    },
+    install: {
+      title: 'Install Ledge, step by step',
+      description: 'Install Ledge on Windows, WSL or Linux, pair a phone, add a server, host your own relay, connect OpenRig: what to type, and how to tell that it works.'
+    },
     imageAlt: 'The Ledge Desktop workshop: the agents at their tables, by project'
   },
   nav: {

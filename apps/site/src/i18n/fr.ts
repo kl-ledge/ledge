@@ -2,8 +2,14 @@
 // A `{name}` hole is filled by the component with a piece of markup (a command in `<code>`, a coloured word) or a value.
 export const fr = {
   meta: {
-    title: 'Ledge, l\'atelier de vos agents de code',
-    description: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.',
+    home: {
+      title: 'Ledge, l\'atelier de vos agents de code',
+      description: 'Un atelier pour tous vos agents de code, sur votre PC et vos serveurs. Vous voyez ce que fait chacun, et vous répondez à ses demandes sans ouvrir son terminal.'
+    },
+    install: {
+      title: 'Installer Ledge, pas à pas',
+      description: 'Installer Ledge sur Windows, WSL ou Linux, relier un téléphone, ajouter un serveur, héberger son relais, brancher OpenRig : quoi taper, et comment savoir que ça marche.'
+    },
     imageAlt: 'L\'atelier de Ledge Desktop : les agents à leur table, par projet'
   },
   nav: {

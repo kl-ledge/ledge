@@ -3,16 +3,26 @@ import { fr, type Catalogue } from './fr.ts';
 
 export type { Catalogue };
 export type Locale = 'fr' | 'en';
+/** The two pages of the site: the one that shows Ledge and the one that installs it. */
+export type PageKind = 'home' | 'install';
 
 /** English is the default language and lives at the root; every other language has its own prefix. */
 export const defaultLocale: Locale = 'en';
 
 /** What the page needs to know about a language besides its copy: the short code the switch shows, the name a screen
  *  reader announces (each in its own language, as a visitor looking for it would read it) and its Open Graph locale. */
-export const locales: Record<Locale, { code: string; name: string; og: string; path: string; copy: Catalogue }> = {
-  en: { code: 'EN', name: 'English', og: 'en_US', path: '/', copy: en },
-  fr: { code: 'FR', name: 'Français', og: 'fr_FR', path: '/fr/', copy: fr }
+export const locales: Record<Locale, { code: string; name: string; og: string; copy: Catalogue }> = {
+  en: { code: 'EN', name: 'English', og: 'en_US', copy: en },
+  fr: { code: 'FR', name: 'Français', og: 'fr_FR', copy: fr }
 };
+
+const paths: Record<PageKind, Record<Locale, string>> = {
+  home: { en: '/', fr: '/fr/' },
+  install: { en: '/install/', fr: '/fr/installer/' }
+};
+
+/** The address of a page in a language. */
+export const pathOf = (page: PageKind, locale: Locale): string => paths[page][locale];
 
 export const localeList = Object.keys(locales) as Locale[];
 
