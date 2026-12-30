@@ -183,4 +183,4 @@ Découpage des composants, forme exacte des messages du protocole, algorithme de
 ## Références
 
 - Prototype cliquable, données fictives : `docs/mockups/atelier-constellation/index.html` (local ; aucun artifact en ligne). Son placement en grille est dépassé par le §4 ; popup, apparence et packs font foi.
-- Maquette sur les vraies sessions : locale, hors du dépôt, car elle montre des conversations privées. Son placement en constellation est décrit au §4.
+- Maquette sur les vraies sessions : son code est dans `docs/mockups/atelier-constellation/constellation/` (`app.js` : placement, courbes, animations, packs), sans aucune donnée. `bash build.sh` puis `node server.mjs` la montre sur les sessions de la machine, en lecture seule. Elle fait foi pour le placement (§4) et les animations (§5, §8).
