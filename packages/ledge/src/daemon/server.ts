@@ -131,7 +131,7 @@ export function forFront(msg: ServerMessage, knows: ReadonlySet<string>): Server
 }
 
 function withoutHarness(s: Session): Session {
-  const { pending: _p, lastReply: _r, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
+  const { pending: _p, lastReply: _r, asks: _k, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
   return { ...rest, helpers: [] };
 }
 
@@ -797,6 +797,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   const unsubscribeHistory = history ? [
     history.onItem((id, item) => {
       dayLinks?.note(id, item);
+      // The user's own words to the main agent answer its question; another agent's message is a `received` item.
+      if (item.kind === 'prompt' && !item.helperId) store.patch(id, { asks: undefined });
       broadcast({ type: 'session.thread.item', id, item });
       // A late result of an older parallel call (same `at` as its call) never takes the last message back; a failed send never flies.
       const cur = store.get(id)?.lastMessage;

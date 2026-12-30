@@ -2779,6 +2779,53 @@ describe('session thread (spec 2026-10-13 §5)', () => {
   });
 });
 
+describe('a reply that ends with a question to the user', () => {
+  const QUESTION_TEXT = 'Tout est prêt.\n\n**Tu approuves ce document ?**';
+  let asked: Store; let server: Awaited<ReturnType<typeof startServer>>;
+  beforeEach(async () => {
+    asked = new Store(); asked.upsert(mk('a'));
+    server = await startServer({ store: asked, tmux: fakeTmux({ 'ledge-a': [''] }), port: 0, history: new History({ dir: join(process.env.LEDGE_HOME!, 'history') }) });
+    hook({ name: 'Stop', text: QUESTION_TEXT });
+  });
+  afterEach(async () => { await server.close(); });
+  const hook = (ev: Partial<SessionEvent> & Pick<SessionEvent, 'name'>) => asked.apply('a', { at: T0, source: 'hook', ...ev });
+  const asks = () => asked.get('a')?.asks;
+
+  it('is noted on the main agent\'s Stop, the state unchanged by it', () => {
+    expect(asked.get('a')).toMatchObject({ asks: true, state: 'idle' });
+  });
+  it('stays while another agent writes', () => {
+    hook({ name: 'UserPromptSubmit', text: '<cross-session-message from="uds:/tmp/x.sock" name="Nova">\nFini de mon côté.\n</cross-session-message>' });
+    hook({ name: 'Stop', text: 'Bien reçu.' });
+    expect(asks()).toBe(true);
+  });
+  it('stays on a harness notice and on a Stop without text', () => {
+    hook({ name: 'UserPromptSubmit', text: '[Cross-session idle notice] Nova finished.' });
+    hook({ name: 'Stop' });
+    expect(asks()).toBe(true);
+  });
+  it('goes with the user\'s prompt', () => {
+    hook({ name: 'UserPromptSubmit', text: 'Oui, vas-y' });
+    expect(asks()).toBeUndefined();
+  });
+  it.each(['SessionEnd', 'PaneGone'] as const)('goes when the session exits (%s)', name => {
+    hook({ name });
+    expect(asked.get('a')).toMatchObject({ state: 'exited' });
+    expect(asks()).toBeUndefined();
+  });
+  it('goes when /clear starts the conversation again', () => {
+    hook({ name: 'SessionStart', cleared: true });
+    expect(asks()).toBeUndefined();
+  });
+  it('is not set by a subagent\'s stop', () => {
+    hook({ name: 'UserPromptSubmit', text: 'Continue' });
+    hook({ name: 'SubagentStart', helperId: 'h1', tool: 'subagent' });
+    hook({ name: 'SubagentStop', helperId: 'h1', tool: 'subagent', text: QUESTION_TEXT });
+    hook({ name: 'Stop', helperId: 'h1', text: QUESTION_TEXT });
+    expect(asks()).toBeUndefined();
+  });
+});
+
 // Messages are recorded from the moment the socket is created: a snapshot can land while the test awaits a second connection.
 const inbox = new WeakMap<WebSocket, ServerMessage[]>();
 const open = (port: number, path = '') => new Promise<WebSocket>(r => {

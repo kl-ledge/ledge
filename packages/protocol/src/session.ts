@@ -207,6 +207,9 @@ export const SessionSchema =z.object({
   /** OMP: the instructions waiting in its own queue (typed while it works), as it reports them; left out when none. */
   queue: z.array(z.object({ text: z.string(), mode: z.enum(['steer', 'follow_up']) })).optional(),
   lastReply: ReplySchema.optional(),
+  /** Its main agent ended a reply with a question to the user (`asksUser`, an estimate), not answered yet: it goes with the
+   *  user's next prompt or the session's end, never with another agent's message. Never sent to the phone. */
+  asks: z.literal(true).optional(),
   /** The last request answered from Ledge (a decision, or a reply to a question): its key (pendingKey), who answered it
    *  (the PC or a device, its name then), when, and the decision when it was one. Absent until one is, and from an older daemon. */
   lastAnswer: z.object({ key: z.string().max(64), by: DecidedBySchema, at: z.string().datetime(), decision: DecisionSchema.optional() }).optional(),
