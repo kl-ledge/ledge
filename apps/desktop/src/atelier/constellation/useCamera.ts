@@ -42,6 +42,8 @@ export interface CameraApi {
   reveal(p: Spot): void;
   /** + (and =), −, 0, Space. */
   keys: ScreenKeyHandler;
+  /** Space is held: a press on a zone's title holds the board, not the zone. */
+  armed(): boolean;
 }
 
 /** A press here is never a hold on the board. */
@@ -251,6 +253,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
 
   const space = useRef(false);
   const arm = useCallback((on: boolean) => { space.current = on; stageRef.current?.classList.toggle('can-pan', on); }, []);
+  const armed = useCallback(() => space.current, []);
   const keys = useCallback<ScreenKeyHandler>(e => {
     if (e.key === ' ') {
       if (elementOf(e.target)?.closest(OWN_SPACE)) return false;
@@ -375,6 +378,6 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
 
   return useMemo(() => {
     const { hand: _hand, ...rest } = api;
-    return { ...rest, view, camera, fitted, stageRef, worldRef, dotsRef, keys };
-  }, [api, view, camera, fitted, keys]);
+    return { ...rest, view, camera, fitted, stageRef, worldRef, dotsRef, keys, armed };
+  }, [api, view, camera, fitted, keys, armed]);
 }

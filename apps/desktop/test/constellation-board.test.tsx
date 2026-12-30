@@ -205,6 +205,11 @@ describe('a press', () => {
     down(within(zone('Docs')).getByRole('heading')); move(300, 300); cleanup(); up();
     expect(JSON.parse(localStorage.getItem('desktop.atelier.zones')!)).toEqual({ docs: put });
     render(board());
+    // Space held, the title is floor: the board moves alone.
+    expect(key(' ')).toBe(true);
+    down(within(zone('Docs')).getByRole('heading')); move(300, 300); up();
+    fireEvent.keyUp(window, { key: ' ' });
+    expect(zone('Docs')).toHaveStyle({ left: `${put.x}px`, top: `${put.y}px` });
     // Given up by Escape: back where it was, and nothing kept.
     down(within(zone('Docs')).getByRole('heading')); move(300, 300); fireEvent.keyDown(window, { key: 'Escape' }); up();
     expect(zone('Docs')).toHaveStyle({ left: `${put.x}px`, top: `${put.y}px` });

@@ -170,6 +170,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const dropZone = useRef<(() => void) | null>(null);
   useEffect(() => () => dropZone.current?.(), []);
   const moveZone = (key: string, box: Box, e: PointerEvent<HTMLElement>) => {
+    if (cam.armed()) return;
     const before = kept;
     let next = kept;
     dropZone.current = followPress(e, {
