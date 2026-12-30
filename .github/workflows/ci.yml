@@ -1,7 +1,8 @@
 # Typecheck and unit tests on every pull request and on main, so main stays green without relying on review alone. A
 # pull request runs on its merge with the base branch, so a change that only breaks once combined with main shows before
 # the merge. Linux only: the Windows build (Desktop, Rust) runs in release.yml, whose dry run (workflow_dispatch) exercises it.
-# Playwright runs in its own workflow.
+# Playwright runs in its own workflow. A passing pull request run keeps the tree it tested (tested-tree); on a push to main,
+# the job tested skips the others when that very tree was already tested (scripts/main-tested.mjs).
 name: CI
 
 on:

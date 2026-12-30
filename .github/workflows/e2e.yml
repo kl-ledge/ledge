@@ -1,7 +1,9 @@
 # Runs the Playwright e2e of the web apps on a GitHub runner (#96, point 11).
-# Each app's suite runs on the pull requests that can change what it sees (scripts/e2e-changes.mjs reads that from the changed
-# files and the workspace's dependencies), every night on main, and when started by hand. A push to main runs the island's short
-# suite as before; Desktop's and the phone's (about 6 and 8 minutes a job) wait for the night. When the night's run fails, the
+# The island's short suite runs on the pull requests and pushes to main that can change what it sees (scripts/e2e-changes.mjs
+# reads that from the changed files and the workspace's dependencies). Desktop's and the phone's (about 6 and 8 minutes a job,
+# and red in none of the hundred runs before this rule) run every night on main, on pull requests from a release/v* branch, and
+# by hand on any branch: `gh workflow run e2e.yml --ref <branch>` for a change to a Desktop or phone screen. A passing pull
+# request run keeps the tree it tested (tested-tree); a push to main skips a tree already tested (scripts/main-tested.mjs). When the night's run fails, the
 # « E2E rouge sur main » issue is opened, or commented on if it is already open, with the failed tests (scripts/e2e-issue.mjs).
 # No check is required by the repository: whether a red run blocks a merge stays the owner's setting.
 name: E2E
@@ -67,22 +69,26 @@ jobs:
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          case "$EVENT" in
-            pull_request)
-              git diff --name-only "$BASE...$HEAD" | node scripts/e2e-changes.mjs | tee -a "$GITHUB_OUTPUT" ;;
-            push)
-              # A push whose previous head is unknown counts as touching everything.
-              { git diff --name-only "$BEFORE" "$AFTER" 2>/dev/null || echo package.json; } | node scripts/e2e-changes.mjs | grep '^island=' | tee -a "$GITHUB_OUTPUT"
+          case "$EVENT:$HEAD_REF" in
+            pull_request:release/v*)
+              printf 'island=true\ndesktop=true\nphone=true\n' | tee -a "$GITHUB_OUTPUT" ;;
+            pull_request:* | push:*)
+              if [ "$EVENT" = pull_request ]; then
+                git diff --name-only "$BASE...$HEAD" | node scripts/e2e-changes.mjs | tee -a "$GITHUB_OUTPUT"
+              else
+                # A push whose previous head is unknown counts as touching everything.
+                { git diff --name-only "$BEFORE" "$AFTER" 2>/dev/null || echo package.json; } | node scripts/e2e-changes.mjs | tee -a "$GITHUB_OUTPUT"
+              fi
               printf 'desktop=false\nphone=false\n' | tee -a "$GITHUB_OUTPUT" ;;
             *)
               printf 'island=true\ndesktop=true\nphone=true\n' | tee -a "$GITHUB_OUTPUT" ;;
           esac
-
   island:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.island == 'true' }}
