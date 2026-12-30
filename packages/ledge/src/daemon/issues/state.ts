@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { IssueEntrySchema, IssueWatchSchema, type IssueWatch, type IssueWatchView } from '@ledge/protocol';
+import { forgeOf, redact } from '../forge/run.js';
+import { jsonJournal, type Journal } from '../journal.js';
+
+/** What the issue watch keeps on disk (`~/.ledge/issues.json`) and reads of the owner's instruction files. */
+
+/** `told` holds the problems already told, by key; `wake` the request to start a stopped rig; a `removed` watch keeps its
+ *  record, so adding it again gives nothing twice. */
+const KeptWatchSchema = z.object({
+  watch: IssueWatchSchema, baseline: z.number().int().nonnegative().optional(), issues: z.record(z.string(), IssueEntrySchema),
+  told: z.record(z.string(), z.object({ at: z.string(), cleared: z.string().optional() })),
+  wake: z.object({ id: z.string(), at: z.string() }).optional(), removed: z.literal(true).optional()
+});
+/** `watches` is keyed by origin. */
+const KeptStateSchema = z.object({ v: z.literal(1), watches: z.record(z.string(), KeptWatchSchema) });
+export type KeptWatch = z.infer<typeof KeptWatchSchema>;
+export type KeptState = z.infer<typeof KeptStateSchema>;
+
+export type Loaded = { ok: true; state: KeptState } | { ok: false; error: string };
+
+/** Only a missing file is an empty state: one that cannot be read, or is half-written, is an error, since starting over would
+ *  take a new baseline and drop the issues in between without a word. */
+export function loadIssues(path: string): Loaded {
+  try {
+    return { ok: true, state: KeptStateSchema.parse(JSON.parse(readFileSync(path, 'utf8'))) };
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, state: { v: 1, watches: {} } };
+    return { ok: false, error: redact((e as Error).message) };
+  }
+}
+
+/** The writer of that file. A caller reads through `loadIssues` first and saves nothing when it failed. */
+export function issuesJournal(path: string): Journal<KeptState> & { flush(): Promise<void> } {
+  return jsonJournal<KeptState>(path, 'issues', raw => KeptStateSchema.safeParse(raw).data);
+}
+
+/** A watch with the defaults of the spec (§5) for what `input` leaves out. */
+export function newWatch(input: Partial<IssueWatch> & { origin: string; seat: string }): IssueWatch {
+  const asked = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
+  return IssueWatchSchema.parse({
+    authors: 'collaborators', featureLabels: ['enhancement', 'feature'], graceMinutes: 15, perPass: 3, staleHours: 2,
+    wake: 'coordinator', state: 'on', ...asked
+  });
+}
+
+/** A GitHub repository as a watch names it, `github.com/owner/name`, from a remote URL or that form; null for anything else. */
+export function normalOrigin(s: string): string | null {
+  const remote = s.trim();
+  const forge = forgeOf(/^github\.com\//i.test(remote) ? `https://${remote}` : remote);
+  return forge?.host === 'github.com' && forge.path.split('/').length === 2 ? `${forge.host}/${forge.path}` : null;
+}
+
+/** The instructions Ledge ships, French because the daemon knows no language. The owner's files replace them. */
+const DEFAULTS = {
+  bug: [
+    '1. Vérifie qu’aucun travail n’existe déjà pour l’issue #{number} ({url}) : PR, branches, worktrees, tâches en cours. S’il existe, repars de là ou signale-le.',
+    '2. Reproduis le problème à partir de la branche principale, avec un test qui échoue quand c’est possible.',
+    '3. Rapporte au propriétaire : reproduit ou non, la cause, le correctif proposé.',
+    '4. Ne change rien avant son accord.'
+  ].join('\n'),
+  feature: [
+    '1. Vérifie qu’aucun travail n’existe déjà pour l’issue #{number} ({url}) : PR, branches, worktrees, tâches en cours. S’il existe, repars de là ou signale-le.',
+    '2. Lis l’issue et le code, puis découpe le travail en étapes.',
+    '3. Rapporte au propriétaire le plan et les questions ouvertes.',
+    '4. Ne change rien avant son accord.'
+  ].join('\n'),
+  review: [
+    '1. Vérifie qu’aucun autre travail que {prs} n’existe pour l’issue #{number} ({url}) : PR, branches, worktrees, tâches en cours.',
+    '2. Relis {prs} : le diff, ses tests, et si l’issue est vraiment réglée.',
+    '3. Rapporte au propriétaire un verdict : à fusionner, ou les points à corriger.',
+    '4. Ne change rien et ne publie rien sur GitHub avant son accord.'
+  ].join('\n')
+};
+
+/** A watch's three instruction texts, from `<dir>/<owner>--<name>/`, `origin` being normalized. A missing file gives the
+ *  default; so does an unreadable one, which `files` then says. */
+export async function instructions(dir: string, origin: string): Promise<{ bug: string; feature: string; review: string; files: IssueWatchView['instructions'] }> {
+  const [, owner, name] = origin.split('/');
+  const read = async (kind: keyof typeof DEFAULTS): Promise<{ text: string; file: IssueWatchView['instructions'][number] }> => {
+    const file = join(dir, `${owner}--${name}`, `${kind}.md`);
+    try {
+      return { text: await readFile(file, 'utf8'), file: { file, own: true } };
+    } catch (e) {
+      const missing = (e as NodeJS.ErrnoException).code === 'ENOENT';
+      return { text: DEFAULTS[kind], file: { file, own: false, ...(missing ? {} : { error: redact((e as Error).message) }) } };
+    }
+  };
+  const [bug, feature, review] = await Promise.all([read('bug'), read('feature'), read('review')]);
+  return { bug: bug.text, feature: feature.text, review: review.text, files: [bug.file, feature.file, review.file] };
+}
