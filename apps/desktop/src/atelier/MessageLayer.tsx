@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode, type RefObject } from 'react';
-import { qualify, splitId } from '@ledge/fleet';
 import { LEDGE_GIVER, transmissions, type Session, type Task, type TaskTransmission } from '@ledge/protocol';
 import { Icon } from '@ledge/ui/ui/icons';
 import { packMessage, packWears, usePack } from '@ledge/ui/pack';
@@ -7,6 +6,9 @@ import { useTheme } from '../shell/theme';
 import { useI18n } from '../i18n/lang';
 import type { NavAction } from '../nav/state';
 import { SHELL_ICONS } from '../shell/icons';
+import { peerIdOf } from './peer';
+
+export { peerIdOf };
 
 /** Messages between agents in the atelier (exchange.tsx, AtelierExchanges): the sender's bubble for 5 s and a dotted line to the
  *  receiver's seat with an envelope travelling along it (#27: no tag on the seats afterwards, the session's thread says it better).
@@ -18,10 +20,6 @@ const RING_MS = 1600;
 const PACK_TRAVEL_MS = 2200;
 
 type Sent = NonNullable<Session['lastMessage']>;
-
-/** The receiver's fleet id: `peer` is a raw daemon id, on the sender's machine. */
-export const peerIdOf = (s: Session): string | undefined =>
-  s.lastMessage?.peer === undefined ? undefined : qualify(splitId(s.id)?.machine ?? 'local', s.lastMessage.peer);
 
 /** The atelier's clock for the messages. A message's time is the earlier of its date and the moment the atelier first saw
  *  it: a date ahead of the clock (another machine's skew) counts from its arrival, so it shows at once and for 5 s; a message

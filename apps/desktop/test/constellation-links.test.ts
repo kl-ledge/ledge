@@ -26,6 +26,11 @@ describe('the lines of the board', () => {
     expect([old!.count, old!.hot]).toEqual([2, false]);
   });
 
+  it('a date ahead of the clock is hot only within ten minutes', () => {
+    const [near, far] = lines({ links: [link(A, B, 3, 1 - HOT_MS), link(A, C, 2, -HOT_MS)] });
+    expect([near!.hot, far!.hot]).toEqual([true, false]);
+  });
+
   it('an open task has its line without any message', () => {
     const open = task('t', B, A, { state: 'taken' });
     expect(lines({ tasks: [open] })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 0, at: 0, hot: false, task: open }]);
@@ -116,6 +121,12 @@ describe('the count\'s place', () => {
       const spot = chipSpot(c, taken);
       expect(taken.some(box => covers(spot, box))).toBe(false);
     }
+  });
+
+  it('leaves a label it only covers once enlarged', () => {
+    const label = { x0: 540, y0: -5, x1: 560, y1: 5 };
+    expect(chipSpot(c, [label])).toEqual({ x: 500, y: 0 });
+    expect(chipSpot(c, [label], 2)).toEqual(pointOn(c, 0.42));
   });
 
   it('covers as little as it can, nearest the middle, when none is free', () => {

@@ -1,10 +1,10 @@
 import { mergeLinks, taskClosed, type Session, type SessionLink, type Task } from '@ledge/protocol';
-import { peerIdOf } from '../MessageLayer';
+import { peerIdOf } from '../peer';
 import type { Spot } from './place';
 
 /** The lines between the constellation's agents: which exist, how fresh, their curve and where their count sits. Pure. */
 
-/** A line stays hot this long after the pair's last message. */
+/** A line stays hot this long after the pair's last message; one dated ahead of the clock (another machine's) is no hotter. */
 export const HOT_MS = 600_000;
 
 /** `a` and `b`: ids of the sessions drawn, `a < b`. `count`: today's messages, 0 and `at` 0 for a task nobody wrote about. */
@@ -48,7 +48,7 @@ export function boardLinks({ links, sessions, tasks, drawn, now }: {
   }
 
   return [...lines.values()]
-    .map(l => ({ ...l, hot: l.count > 0 && now - l.at < HOT_MS }))
+    .map(l => ({ ...l, hot: l.count > 0 && Math.abs(now - l.at) < HOT_MS }))
     .sort((x, y) => (x.key < y.key ? -1 : 1));
 }
 
@@ -93,10 +93,12 @@ const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
 /** Against one more label covered (1), the distance from the middle only breaks ties. */
 const OFF_CENTRE_COST = 0.5;
 
-/** The place of the line's count that covers the fewest of `taken` (labels, and counts already placed), nearest the middle. */
-export function chipSpot(c: Curve, taken: readonly { x0: number; y0: number; x1: number; y1: number }[]): Spot {
+/** The place of the line's count that covers the fewest of `taken` (labels, and counts already placed), nearest the middle.
+ *  `scale`: how much the count is enlarged, once zoomed out. */
+export function chipSpot(c: Curve, taken: readonly { x0: number; y0: number; x1: number; y1: number }[], scale = 1): Spot {
+  const half = { w: CHIP_HALF.w * scale, h: CHIP_HALF.h * scale };
   const cost = (t: number, { x, y }: Spot) => taken.filter(box =>
-    x + CHIP_HALF.w > box.x0 && x - CHIP_HALF.w < box.x1 && y + CHIP_HALF.h > box.y0 && y - CHIP_HALF.h < box.y1
+    x + half.w > box.x0 && x - half.w < box.x1 && y + half.h > box.y0 && y - half.h < box.y1
   ).length + Math.abs(t - 0.5) * OFF_CENTRE_COST;
   return CHIP_PLACES.map(t => { const spot = pointOn(c, t); return { spot, cost: cost(t, spot) }; })
     .reduce((best, next) => (next.cost < best.cost ? next : best)).spot;
