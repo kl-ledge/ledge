@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { classify, errorText, forgeOf, type ForgeRepo, type ForgeRun } from '../forge/run.js';
+
+/**
+ * GitHub issues through `gh api`. Everything in the answer is a stranger's: its shape is checked, and one odd issue fails
+ * the whole read, since leaving it out would pass it for one that does not exist.
+ */
+
+export interface Issue {
+  number: number; title: string; body: string; url: string; author: string; association: string;
+  createdAt: string; labels: string[]; closed: boolean;
+}
+export type Read<T> = { ok: true; value: T } | { ok: false; kind: 'missing' | 'unauthenticated' | 'error'; error: string };
+
+const PER_PAGE = 50;
+/** Past this many full pages the list is reported truncated, so a long absence loses nothing silently. */
+const MAX_PAGES = 5;
+
+/** `body` is null for an issue without text, `user` for a deleted account. */
+const IssueSchema = z.object({
+  number: z.number().int().positive(), title: z.string(), body: z.string().nullish(), html_url: z.string(),
+  user: z.object({ login: z.string() }).nullable(), author_association: z.string(),
+  created_at: z.string().refine(s => Number.isFinite(Date.parse(s))), state: z.enum(['open', 'closed']),
+  labels: z.array(z.union([z.string(), z.object({ name: z.string() })]))
+}).transform((i): Issue => ({
+  number: i.number, title: i.title, body: i.body ?? '', url: i.html_url, author: i.user?.login ?? '', association: i.author_association,
+  createdAt: i.created_at, labels: i.labels.map(l => (typeof l === 'string' ? l : l.name)), closed: i.state === 'closed'
+}));
+/** GitHub lists pull requests among the issues, told apart by this field. */
+const EntrySchema = z.record(z.string(), z.unknown());
+const isPull = (e: Record<string, unknown>): boolean => e.pull_request !== undefined;
+
+/** The GitHub repository of a watch's origin, or null. */
+export function githubRepo(origin: string): ForgeRepo | null {
+  const repo = forgeOf(`https://${origin}`);
+  return repo?.cli === 'gh' ? repo : null;
+}
+
+/** `gh api` on the repository's host, which only GitHub Enterprise has to name. */
+export function apiArgs(repo: ForgeRepo, args: string[]): string[] {
+  return repo.host === 'github.com' ? ['api', ...args] : ['api', '--hostname', repo.host, ...args];
+}
+
+const odd = { ok: false, kind: 'error', error: 'réponse inattendue de gh' } as const;
+
+/** One `gh api` call on the repository, its JSON checked against `schema`. */
+async function get<T>(run: ForgeRun, origin: string, path: (repo: ForgeRepo) => string, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<Read<T>> {
+  const repo = githubRepo(origin);
+  if (!repo) return { ok: false, kind: 'error', error: 'dépôt GitHub non reconnu' };
+  const r = await run('gh', apiArgs(repo, [path(repo)]));
+  const kind = classify(r);
+  if (kind !== 'ok') return { ok: false, kind, error: errorText(r, 'gh') };
+  let raw: unknown;
+  try { raw = JSON.parse(r.stdout); } catch { return odd; }
+  const read = schema.safeParse(raw);
+  return read.success ? { ok: true, value: read.data } : odd;
+}
+
+const PageSchema = z.array(EntrySchema).transform((entries, ctx) => {
+  const issues = z.array(IssueSchema).safeParse(entries.filter(e => !isPull(e)));
+  if (issues.success) return { issues: issues.data, full: entries.length >= PER_PAGE };
+  ctx.addIssue({ code: z.ZodIssueCode.custom });
+  return z.NEVER;
+});
+
+/** The newest issues, page after page until one satisfies `reached` or the list ends. */
+export async function readIssues(run: ForgeRun, origin: string, reached: (n: number) => boolean): Promise<Read<{ issues: Issue[]; truncated: boolean }>> {
+  // Keyed by number: an issue opened between two pages shifts one already read onto the next.
+  const found = new Map<number, Issue>();
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const r = await get(run, origin, repo => `repos/${repo.path}/issues?state=all&sort=created&direction=desc&per_page=${PER_PAGE}&page=${page}`, PageSchema);
+    if (!r.ok) return r;
+    for (const i of r.value.issues) found.set(i.number, i);
+    if (!r.value.full || r.value.issues.some(i => reached(i.number))) return { ok: true, value: { issues: [...found.values()], truncated: false } };
+  }
+  return { ok: true, value: { issues: [...found.values()], truncated: true } };
+}
+
+/** One issue by its number; a pull request's number is refused. */
+export async function readIssue(run: ForgeRun, origin: string, n: number): Promise<Read<Issue>> {
+  const r = await get(run, origin, repo => `repos/${repo.path}/issues/${n}`, EntrySchema);
+  if (!r.ok) return r;
+  if (isPull(r.value)) return { ok: false, kind: 'error', error: `#${n} est une pull request, pas une issue` };
+  const read = IssueSchema.safeParse(r.value);
+  return read.success ? { ok: true, value: read.data } : odd;
+}
