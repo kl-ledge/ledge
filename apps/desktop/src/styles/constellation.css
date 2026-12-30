@@ -63,7 +63,8 @@
 .board-label > b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
 .board-topic { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .board-line { display: block; font-size: 12.5px; line-height: 18px; color: var(--at-ink2); white-space: nowrap; }
-.board-badge { flex: none; margin-top: 4px; padding: 1px 9px; border-radius: 7px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--b) 20%, transparent); color: var(--b); }
+/* The text goes towards the ink until it reads at 4.5:1 or more on every zone, in both themes. */
+.board-badge { flex: none; margin-top: 4px; padding: 1px 9px; border-radius: 7px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--b) 20%, transparent); color: color-mix(in oklab, var(--b) 62%, var(--at-ink)); }
 .board-badge.is-approval { --b: var(--approval-text); }
 .board-badge.is-question { --b: var(--warning); }
 .board-badge.is-error { --b: var(--danger-text); }
@@ -77,6 +78,7 @@
 .board-moon.is-approval { --s: var(--approval); }
 .board-moon.is-question { --s: var(--warning); }
 .board-moon.is-error { --s: var(--danger-text); }
+.board-moon > i { position: absolute; right: -6px; top: -6px; min-width: 15px; height: 15px; border-radius: 8px; font-style: normal; font-size: 11px; line-height: 15px; font-weight: 700; text-align: center; background: color-mix(in oklab, var(--s) 78%, var(--at-ink)); color: var(--at-pane); }
 .board-moon.more { --s: var(--at-line2); font-size: 11px; line-height: 1; font-weight: 600; color: var(--at-ink2); }
 
 /* The day's exchanges. */
@@ -102,7 +104,7 @@
 @media (max-width: 900px) { .board-hint { display: none; } }
 
 /* Paused, or motion reduced: every state holds still. */
-.board-stage.still *, .board-stage.still *::after { animation: none !important; }
+.board-stage.still *, .board-stage.still *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .board-stage *, .board-stage *::after { animation: none !important; transition: none !important; } }
 
 /* A pack: its mascot on a pool of the state's colour, in place of the logo and the ring. */

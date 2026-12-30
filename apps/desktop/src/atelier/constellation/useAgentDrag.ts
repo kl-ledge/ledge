@@ -8,58 +8,72 @@ export interface PressMoves {
   start?(): void;
   /** `dx`, `dy`: window pixels since the press; `at`: where the pointer is. */
   move(dx: number, dy: number, at: Spot): void;
-  /** Released after a move, or given up (Escape, a lost pointer). */
+  /** Released after a move, or given up (Escape, a lost pointer, a release this window never heard of). */
   end(dropped: boolean): void;
 }
 
+/** A mouse moving with no button held: its release was lost, outside the window or under another one. */
+const released = (e: PointerEvent): boolean => e.pointerType !== 'touch' && e.buttons === 0;
+
 /**
  * Follows a press that may become a drag, on the window: a render in between, or the pressed element gone, changes nothing.
- * Under CLICK_SLOP nothing is called and the click stays one; past it, the click that ends the press is swallowed.
- * Returns what gives the drag up.
+ * Under CLICK_SLOP nothing is called and the click stays one; past it, the click that ends the press is swallowed, even when
+ * Escape gave the drag up before. Returns what gives the drag up.
  */
 export function followPress(e: ReactPointerEvent<HTMLElement>, on: PressMoves): () => void {
   const view = e.currentTarget.ownerDocument.defaultView ?? window;
   const { pointerId, clientX, clientY } = e;
-  let dragging = false;
+  let phase: 'pressed' | 'dragging' | 'given up' = 'pressed';
+  const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+  const stop = () => {
+    view.removeEventListener('pointermove', move);
+    view.removeEventListener('pointerup', up);
+    view.removeEventListener('pointercancel', cancel);
+    view.removeEventListener('blur', lose);
+    view.removeEventListener('keydown', key, true);
+  };
+  /** Nothing more is heard of this press. */
+  const finish = (dropped: boolean) => {
+    stop();
+    const dragging = phase === 'dragging';
+    phase = 'given up';
+    if (dragging) on.end(dropped);
+  };
+  const lose = () => finish(false);
   const move = (m: PointerEvent) => {
     if (m.pointerId !== pointerId) return;
+    if (released(m)) { lose(); return; }
+    if (phase === 'given up') return;
     const dx = m.clientX - clientX, dy = m.clientY - clientY;
-    if (!dragging) {
+    if (phase === 'pressed') {
       if (Math.hypot(dx, dy) < CLICK_SLOP) return;
-      dragging = true;
+      phase = 'dragging';
       on.start?.();
     }
     on.move(dx, dy, { x: m.clientX, y: m.clientY });
   };
-  const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-  const finish = (dropped: boolean) => {
-    view.removeEventListener('pointermove', move);
-    view.removeEventListener('pointerup', up);
-    view.removeEventListener('pointercancel', cancel);
-    view.removeEventListener('keydown', key, true);
-    if (!dragging) return;
-    dragging = false;
-    on.end(dropped);
-  };
   const up = (u: PointerEvent) => {
     if (u.pointerId !== pointerId) return;
-    if (dragging) {
+    if (phase !== 'pressed') {
       view.addEventListener('click', swallow, true);
       setTimeout(() => view.removeEventListener('click', swallow, true), 0);
     }
     finish(true);
   };
-  const cancel = (c: PointerEvent) => { if (c.pointerId === pointerId) finish(false); };
+  const cancel = (c: PointerEvent) => { if (c.pointerId === pointerId) lose(); };
   const key = (k: KeyboardEvent) => {
-    if (k.key !== 'Escape' || !dragging) return;
+    if (k.key !== 'Escape' || phase !== 'dragging') return;
     swallow(k);
-    finish(false);
+    // The button is still down: its release is waited for, to swallow its click.
+    phase = 'given up';
+    on.end(false);
   };
   view.addEventListener('pointermove', move);
   view.addEventListener('pointerup', up);
   view.addEventListener('pointercancel', cancel);
+  view.addEventListener('blur', lose);
   view.addEventListener('keydown', key, true);
-  return () => finish(false);
+  return lose;
 }
 
 /** The agent being carried, and the zone under it that would take it. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Project, Session, SessionLink } from '@ledge/protocol';
 import { mascotOf, packProps, packWears, usePack } from '@ledge/ui/pack';
 import { Button } from '@ledge/ui/ui/Button';
@@ -18,10 +18,10 @@ import type { AtelierProps } from '../Atelier';
 import { folderOf } from '../filing';
 import { sceneOf } from '../layout';
 import { LedgeDesk } from '../LedgeDesk';
-import { AgentNode, radiusOf, type AgentApi } from './AgentNode';
-import { LinkLayer, type LinkEnd, type Taken } from './LinkLayer';
-import type { BoardLink } from './links';
-import { badgeOf, type BoardAgent } from './model';
+import { AgentNode, MOON_RADIUS, moonsOf, radiusOf, type AgentApi } from './AgentNode';
+import { LinkLayer, type CountApi, type LinkEnd } from './LinkLayer';
+import type { BoardLink, Taken } from './links';
+import { badgeOf, drawnOf, type BoardAgent } from './model';
 import type { Spot } from './place';
 import type { PopupTarget, RenderChat } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
@@ -50,6 +50,11 @@ const NO_TASKS: NonNullable<AtelierProps['tasks']> = [];
 /** A mascot is wider than its circle: the lines stop further from it. */
 const PET_ROOM = 24;
 
+/** A mascot's box, as drawn (constellation.css, .board-pet): half its width, how far it stands over its circle's centre. */
+const PET = { half: 84, top: 52 }, PET_SMALL = { half: 66, top: 42 };
+/** The pointer's time to go from an agent to one of the counts only it shows. */
+const REACH_MS = 400;
+
 /** What an agent does, in words, when it is not the tag's to say. */
 function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
   if (state === 'work') return doing ?? t.board.state.work;
@@ -57,19 +62,29 @@ function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages)
   return state === 'starting' || state === 'offline' ? t.board.state[state] : null;
 }
 
-/** The circle's box and the label's, from its text: near enough for a count to keep off it, without measuring sixty labels. */
-function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | null, at: Spot, r: number, scale: number, far: boolean): Taken[] {
+/** The circle (or the mascot), its moons and the label's box, from its text: near enough for a count to keep off it, without measuring sixty labels. */
+function takenBy({ session, state, topic, helpers }: BoardAgent, line: string | null, at: Spot, r: number, scale: number, far: boolean, pet: boolean): Taken[] {
   const name = (session.label ? `${session.label} (${session.name})` : session.name).length * 8.4;
   const width = far ? name : Math.max(name, (topic?.length ?? 0) * 6.3, (line?.length ?? 0) * 6, badgeOf({ state, session }) ? 92 : 0);
   const half = Math.min(100 * scale, 111, (width / 2 + 2) * scale);
   const rows = far ? 0 : (topic ? Math.min(2, Math.ceil(topic.length * 6.3 / 190)) * 18 : 0) + (line ? 18 : 0);
   const tall = 22 + rows + (badgeOf({ state, session }) || state === 'error' ? 26 : 0);
-  // The corners of the circle's square are free.
-  const core = r * 0.75;
+  const { half: wide, top } = r === radiusOf('free') ? PET_SMALL : PET;
   return [
-    { x0: at.x - core, x1: at.x + core, y0: at.y - core - (helpers.length > 0 ? 56 : 0), y1: at.y + core },
+    pet ? { x0: at.x - wide, x1: at.x + wide, y0: at.y - top, y1: at.y + r } : { ...at, r: r + 2 },
+    ...moonsOf(helpers.length, r).map(moon => ({ x: at.x + moon.x, y: at.y + moon.y, r: MOON_RADIUS + 2 })),
     { x0: at.x - half, x1: at.x + half, y0: at.y + r + 7, y1: at.y + r + 7 + tall * scale }
   ];
+}
+
+/** The same choice once relays changed the sessions drawn; null when what it showed is gone. A helper is its own session's. */
+function follow(target: PopupTarget, drawn: ReadonlyMap<string, string>): PopupTarget | null {
+  if (target.kind === 'agent') {
+    const id = drawn.get(target.id);
+    return id === target.id ? target : id === undefined ? null : { kind: 'agent', id };
+  }
+  const [a, b] = [drawn.get(target.a), drawn.get(target.b)].sort();
+  return a === target.a && b === target.b ? target : a === undefined || b === undefined || a === b ? null : { kind: 'pair', a, b };
 }
 
 /**
@@ -88,15 +103,29 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, kept, whole: filter === 'all' });
   const cam = useCamera(world);
 
-  const [target, setTarget] = useState<PopupTarget | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
-  /** The agent the keyboard is on. */
-  const [focused, setFocused] = useState<string | null>(null);
+  const [wanted, setTarget] = useState<PopupTarget | null>(null);
+  const [hoveredId, setHovered] = useState<string | null>(null);
+  /** The agent the keyboard is on, or on one of its counts. */
+  const [focusedId, setFocused] = useState<string | null>(null);
   /** The agent the keys act on: the last one reached or clicked. */
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosenId, setChosen] = useState<string | null>(null);
 
   const walk = useMemo(() => zones.flatMap(z => z.agents.map(({ agent, slot }) => ({ agent, zone: z, at: { x: z.box.x + slot.x, y: z.box.y + slot.y } }))), [zones]);
   const byId = useMemo(() => new Map(walk.map(w => [w.agent.session.id, w])), [walk]);
+
+  // A relay gives a seat to another session: what was chosen, read or pointed at is then that one.
+  const drawn = useMemo(() => drawnOf(zones.map(z => z.zone)), [zones]);
+  const shownOf = (id: string | null) => (id === null ? null : drawn.get(id) ?? null);
+  const hovered = shownOf(hoveredId), focused = shownOf(focusedId), chosen = shownOf(chosenId);
+  const target = useMemo(() => (wanted ? follow(wanted, drawn) : null), [wanted, drawn]);
+  // Kept under the new name, for the day the first session of the seat is deleted.
+  useEffect(() => {
+    const next = (id: string | null) => (id === null ? null : drawn.get(id) ?? id);
+    setHovered(next);
+    setFocused(next);
+    setChosen(next);
+    setTarget(now => (now ? follow(now, drawn) ?? now : null));
+  }, [drawn]);
 
   /** The zone under a point of the window, the one drawn last first. */
   const zoneAt = (client: Spot): PlacedZone | undefined => {
@@ -109,12 +138,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       return zone?.project && !zone.rig && projectIdOf(s) !== zone.key && filing.canFile(s, zone.key) ? zone.key : null;
     },
     scale: () => cam.live().s,
-    drop: (s, zone) => filing.file(s, zone)
+    drop: (s, zone) => filing.file(byId.get(shownOf(s.id) ?? '')?.agent.session ?? s, zone)
   });
+  const dropZone = useRef<(() => void) | null>(null);
+  useEffect(() => () => dropZone.current?.(), []);
   const moveZone = (key: string, box: Box, e: PointerEvent<HTMLElement>) => {
     const before = kept;
     let next = kept;
-    followPress(e, {
+    dropZone.current = followPress(e, {
       // The board must not fit itself again under the hand.
       start: () => cam.panBy(0, 0),
       move(dx, dy) {
@@ -127,6 +158,61 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   };
 
   const seat = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('[data-agent]') ?? [])].find(el => el.dataset.agent === id);
+  /** The agent that holds the focus, by whatever means it came, and the zone of the one under the pointer. */
+  const holder = useRef<string | null>(null), hoveredIn = useRef<string | null>(null);
+  const restoring = useRef(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  // Asked only when the agents or their places change.
+  useLayoutEffect(() => {
+    // An agent that changes zone is another element: the browser forgets that it was hovered or focused, without a word.
+    if (hovered !== null && byId.get(hovered)?.zone.zone.key !== hoveredIn.current) setHovered(null);
+    if (holder.current === null) return;
+    holder.current = shownOf(holder.current);
+    if (holder.current === null) { setFocused(null); return; }
+    const page = cam.stageRef.current?.ownerDocument;
+    if (page && (page.activeElement === null || page.activeElement === page.body)) {
+      restoring.current = true;
+      seat(holder.current)?.focus({ preventScroll: true });
+      restoring.current = false;
+    }
+  }, [byId]);
+
+  const countsOf = (id: string) => [...(cam.stageRef.current?.querySelectorAll<HTMLElement>('.board-chip') ?? [])].filter(el => el.dataset.a === id || el.dataset.b === id);
+  /** From an agent to its counts and back, though they are drawn after every zone: Tab goes through them, then to what follows the agent. */
+  const tabToCounts = (e: KeyboardEvent) => {
+    const from = focused === null ? undefined : seat(focused);
+    if (e.key !== 'Tab' || !from) return;
+    const counts = countsOf(focused!), i = counts.indexOf(e.target as HTMLElement);
+    let to: HTMLElement | undefined;
+    if (e.target === from) to = e.shiftKey ? undefined : counts[0];
+    else if (i < 0) return;
+    else if (e.shiftKey) to = i === 0 ? from : counts[i - 1];
+    else {
+      const all = [...cam.stageRef.current!.querySelectorAll<HTMLElement>('.board-zone button:not(:disabled)')];
+      to = counts[i + 1] ?? all[all.indexOf(from) + 1];
+    }
+    if (!to) return;
+    e.preventDefault();
+    to.focus({ preventScroll: true });
+  };
+  const blur = (e: FocusEvent<HTMLElement>) => {
+    holder.current = null;
+    const next = e.relatedTarget;
+    // Its own counts keep an agent's lines lit.
+    if (focused !== null && next instanceof Element && (next === seat(focused) || countsOf(focused).some(el => el === next))) return;
+    setFocused(null);
+  };
+  const point = (id: string | null) => {
+    clearTimeout(leaving.current);
+    // A count that only this agent shows would vanish before the pointer reaches it.
+    if (id === null && hovered !== null && lines.some(l => (l.a === hovered || l.b === hovered) && !l.hot && !l.task)) {
+      leaving.current = setTimeout(() => setHovered(null), REACH_MS);
+      return;
+    }
+    hoveredIn.current = id === null ? null : byId.get(id)?.zone.zone.key ?? null;
+    setHovered(id);
+  };
   const toggle = (id: string) => {
     setChosen(id);
     setTarget(now => (now?.kind === 'agent' && now.id === id && !now.helper ? null : { kind: 'agent', id }));
@@ -146,8 +232,10 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       menu.open(id, pointer ? { x: e.clientX, y: e.clientY } : { x: r.left, y: r.bottom + 4 }, el);
     },
     press(id: string, e: PointerEvent<HTMLElement>) { const s = byId.get(id)?.agent.session; if (s) press(s, e); },
-    hover: setHovered,
+    hover: point,
     focus(id: string, e: { target: Element }) {
+      holder.current = id;
+      if (restoring.current) return;
       // A click focuses too: only the keyboard's focus lights the agent's lines and moves the view.
       if (!e.target.matches(':focus-visible')) return;
       setChosen(id);
@@ -155,14 +243,20 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       const at = byId.get(id)?.at;
       if (at) cam.reveal(at);
     },
-    blur(id: string) { setFocused(f => (f === id ? null : f)); }
-  } satisfies AgentApi;
-  const latest = useRef<AgentApi>(live);
+    blur,
+    count: {
+      hover(on: boolean) { if (on) clearTimeout(leaving.current); else point(null); },
+      focus(spot: Spot, e: FocusEvent<HTMLElement>) { if (e.target.matches(':focus-visible')) cam.reveal(spot); },
+      blur
+    } satisfies CountApi
+  } satisfies AgentApi & { count: CountApi };
+  const latest = useRef(live);
   latest.current = live;
   const api = useRef<AgentApi>({
     toggle: id => latest.current.toggle(id), helper: (id, h) => latest.current.helper(id, h), menu: (id, e) => latest.current.menu(id, e),
-    press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: id => latest.current.blur(id)
+    press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: e => latest.current.blur(e)
   }).current;
+  const countApi = useRef<CountApi>({ hover: on => latest.current.count.hover(on), focus: (spot, e) => latest.current.count.focus(spot, e), blur: e => latest.current.count.blur(e) }).current;
   const onPair = useCallback(({ a, b }: BoardLink) => setTarget(now => (now?.kind === 'pair' && now.a === a && now.b === b ? null : { kind: 'pair', a, b })), []);
 
   useScreenKeys(e => {
@@ -198,9 +292,9 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const { reveal } = cam;
   useEffect(() => { if (newX !== undefined && newY !== undefined) reveal({ x: newX, y: newY }); }, [newX, newY, reveal]);
 
-  const selected = target?.kind === 'agent' && byId.has(target.id) ? target.id : null;
+  const selected = target?.kind === 'agent' ? target.id : null;
   const pair = target?.kind === 'pair' ? target : null;
-  const pointed = carried ? null : [hovered, focused, selected].find(id => id !== null && byId.has(id)) ?? null;
+  const pointed = carried ? null : [hovered, focused, selected].find(id => id !== null) ?? null;
   const friends = useMemo(() => new Set(pointed === null ? [] : [pointed, ...lines.flatMap(l => (l.a === pointed ? [l.b] : l.b === pointed ? [l.a] : []))]), [pointed, lines]);
 
   const pack = usePack();
@@ -210,14 +304,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     const { session, state } = agent;
     const r = radiusOf(state);
     const pet = mascotOf(pack, session.tool, session.id, state === 'work') !== null;
-    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, zone: zone.zone.key, name: session.name, taken: takenBy(agent, lineOf(agent, now, t), at, r, scale, far) }];
+    return [session.id, { ...at, r: pet ? r + PET_ROOM : r, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, taken: takenBy(agent, lineOf(agent, now, t), at, r, scale, far, pet) }];
   })), [walk, pack, now, t, scale, far]);
 
   const menuId = menu.menu?.target.kind === 'session' ? menu.menu.target.id : null;
   const onFloor = (e: MouseEvent) => e.target instanceof Element && !e.target.closest(NO_PAN);
   return (
     <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" aria-label={t.side.atelier}
-      onClick={e => { if (onFloor(e)) setTarget(null); }}
+      onClick={e => { if (onFloor(e)) setTarget(null); }} onKeyDown={tabToCounts}
       onDoubleClick={e => {
         if (!onFloor(e)) return;
         const zone = zoneAt({ x: e.clientX, y: e.clientY });
@@ -227,7 +321,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       <div ref={cam.worldRef} className="board-world">
         <Scenery world={world} zones={zones} still={nav.paused || reduced} />
         {zones.map(({ zone, box }) => <ZoneGround key={zone.key} zone={zone} box={box} over={carried?.over === zone.key} />)}
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} scale={scale} onPair={onPair} />
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} scale={scale} far={far} onPair={onPair} api={countApi} />
         {zones.map(({ zone, box, agents }) => (
           <Zone key={zone.key} zone={zone} box={box} lifted={carried !== null && agents.some(a => a.agent.session.id === carried.id)} dropping={carried?.over === zone.key ? carried.name : null}
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>

@@ -129,9 +129,24 @@ describe('the count\'s place', () => {
     expect(chipSpot(c, [label], 2)).toEqual(pointOn(c, 0.42));
   });
 
+  it('stands beside its line, as near as it can, when every place on it is covered', () => {
+    const wall = { x0: -100, y0: -10, x1: 1100, y1: 10 };
+    const spot = chipSpot(c, [wall]);
+    expect(covers(spot, wall)).toBe(false);
+    expect(spot.x).toBe(500);
+    expect(Math.abs(spot.y)).toBeLessThanOrEqual(40);
+  });
+
+  it('keeps off a circle, but not off the empty corners around it', () => {
+    const round = { x: 500, y: 40, r: 30 };
+    const spot = chipSpot(c, [round]);
+    expect(spot).not.toEqual({ x: 500, y: 0 });
+    expect(chipSpot(c, [{ x: 500 + CHIP_HALF.w + 22, y: CHIP_HALF.h + 22, r: 30 }])).toEqual({ x: 500, y: 0 });
+  });
+
   it('covers the edge of a label rather than its middle, when it must cover one', () => {
     const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
-    expect(chipSpot(c, [{ x0: -20, y0: -20, x1: 50, y1: 20 }])).toEqual(pointOn(c, 0.73));
+    expect(chipSpot(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.73));
   });
 
   it('covers as little as it can, nearest the middle, when none is free', () => {

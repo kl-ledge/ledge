@@ -12,7 +12,7 @@ function Stage({ world = { w: 2000, h: 1200 } }: { world?: { x?: number; y?: num
   drawn++;
   return (
     <div ref={cam.stageRef} data-testid="stage">
-      <div ref={cam.worldRef} data-testid="world"><button type="button" data-agent="a">Ada</button><h2 data-grip="">Site</h2><i /></div>
+      <div ref={cam.worldRef} data-testid="world"><button type="button">Ada</button><span data-agent="a" /><span className="board-chip" /><h2 data-grip="">Site</h2><i /></div>
     </div>
   );
 }
@@ -25,7 +25,7 @@ const key = (k: string, target: Element = document.body) => {
 };
 const press = (el: Element, dx: number, dy: number, o: object = {}) => {
   fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 300, clientY: 300, ...o });
-  fireEvent.pointerMove(el, { pointerId: 1, clientX: 300 + dx, clientY: 300 + dy, ...o });
+  fireEvent.pointerMove(el, { pointerId: 1, clientX: 300 + dx, clientY: 300 + dy, buttons: 1, ...o });
 };
 const release = (el: Element) => fireEvent.pointerUp(el, { pointerId: 1 });
 
@@ -108,9 +108,9 @@ describe("the board's camera", () => {
     const floor = document.querySelector('i')!, from = cam.live();
     press(floor, 7, 0);
     expect(cam.live()).toEqual(from);
-    fireEvent.pointerMove(floor, { pointerId: 1, clientX: 320, clientY: 300 });
+    fireEvent.pointerMove(floor, { pointerId: 1, buttons: 1, clientX: 320, clientY: 300 });
     const count = drawn;
-    for (let i = 21; i < 60; i++) fireEvent.pointerMove(floor, { pointerId: 1, clientX: 300 + i, clientY: 310 });
+    for (let i = 21; i < 60; i++) fireEvent.pointerMove(floor, { pointerId: 1, buttons: 1, clientX: 300 + i, clientY: 310 });
     expect(drawn).toBe(count);
     expect(seen).toHaveBeenCalledTimes(40);
     expect(world().style.transform).toBe(`translate(${from.x + 59}px, ${from.y + 10}px) scale(${from.s})`);
@@ -122,13 +122,30 @@ describe("the board's camera", () => {
     expect(clicked).toHaveBeenCalledTimes(1);
   });
 
-  it('a press on an agent never pans, not even with Space or the middle button', () => {
+  it.each(['[data-agent]', '.board-chip'])('a press on %s never pans, not even with Space or the middle button', selector => {
     render(<Stage />);
-    const agent = document.querySelector('[data-agent]')!, from = cam.live();
-    press(agent, 60, 0); release(agent);
-    press(agent, 60, 0, { button: 1 }); release(agent);
-    key(' '); press(agent, 60, 0); release(agent);
+    const el = document.querySelector(selector)!, from = cam.live();
+    press(el, 60, 0); release(el);
+    press(el, 60, 0, { button: 1 }); release(el);
+    key(' '); press(el, 60, 0); release(el);
     expect(cam.live()).toEqual(from);
+  });
+
+  it.each([['the window left', () => fireEvent.blur(window)], ['no button held any more', () => fireEvent.pointerMove(window, { pointerId: 1, buttons: 0, clientX: 500, clientY: 500 })]])('a pan whose release is lost ends: %s', (_, lose) => {
+    render(<Stage />);
+    const clicked = vi.fn(), floor = document.querySelector('i')!;
+    world().addEventListener('click', clicked);
+    press(floor, 40, 0);
+    const from = cam.live();
+    lose();
+    expect(stage()).not.toHaveClass('panning');
+    fireEvent.pointerMove(floor, { pointerId: 1, buttons: 1, clientX: 600, clientY: 600 });
+    expect(cam.live()).toEqual(from);
+    expect(cam.camera).toEqual(from);
+    // The next click is a click.
+    fireEvent.pointerDown(document.querySelector('[data-agent]')!, { pointerId: 1, button: 0 });
+    fireEvent.click(document.querySelector('[data-agent]')!, { detail: 1 });
+    expect(clicked).toHaveBeenCalledTimes(1);
   });
 
   it('two fingers pinch around their middle', () => {

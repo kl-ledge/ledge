@@ -5,11 +5,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Projects, Session, SessionLink, Task } from '@ledge/protocol';
+import { declarations } from './helpers';
 import './pointer';
 import { ScreenKeysContext, type ScreenKeys } from '../src/nav/screenKeys';
 import { initialNav } from '../src/nav/state';
 import { LangProvider } from '../src/i18n/lang';
 import { mainOrder } from '../src/nav/agents';
+import { BOARDS, PROJECTS as BOARD_PROJECTS, projectIdOf as boardProjectOf } from './constellation-boards';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
 
 // How many times each agent's name was drawn: the node draws its own only when something it shows changed.
@@ -17,6 +19,13 @@ const draws = vi.hoisted(() => new Map<string, number>());
 vi.mock('@ledge/ui/ui/SessionName', async original => {
   const real = await original<typeof import('@ledge/ui/ui/SessionName')>();
   return { ...real, SessionName: (p: Parameters<typeof real.SessionName>[0]) => { draws.set(p.session.name, (draws.get(p.session.name) ?? 0) + 1); return real.SessionName(p); } };
+});
+
+// How many times the zones were laid: a message must not.
+const laid = vi.hoisted(() => ({ times: 0 }));
+vi.mock('../src/atelier/constellation/place', async original => {
+  const real = await original<typeof import('../src/atelier/constellation/place')>();
+  return { ...real, placeZones: (...a: Parameters<typeof real.placeZones>) => { laid.times++; return real.placeZones(...a); } };
 });
 
 const PROJECTS: Projects = { projects: ['shop', 'docs'].map((id, i) => ({ id, name: id === 'shop' ? 'Shop' : 'Docs', color: i ? 'amber' as const : 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/${id}` }] })), rules: [] };
@@ -51,7 +60,7 @@ const key = (k: string, target: Element = document.body) => {
   return taken;
 };
 const down = (el: Element, x = 100, y = 100) => fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: x, clientY: y });
-const move = (x: number, y: number) => fireEvent.pointerMove(window, { pointerId: 1, clientX: x, clientY: y });
+const move = (x: number, y: number, buttons = 1) => fireEvent.pointerMove(window, { pointerId: 1, buttons, clientX: x, clientY: y });
 const up = () => fireEvent.pointerUp(window, { pointerId: 1 });
 /** The middle of a zone, in window points: jsdom's stage has no size, so the board stands at its own scale. */
 const middleOf = (name: string) => {
@@ -99,6 +108,21 @@ describe('the constellation', () => {
     expect(screen.getByRole('heading', { name: 'No agent in Docs' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'New session' }));
     expect(dispatch).toHaveBeenCalledWith({ type: 'modal', modal: { kind: 'launch', project: 'docs' } });
+  });
+
+  it('a nickname comes first in the accessible name, then what the agent does or since when it is free', () => {
+    render(board([
+      session('Ada', { label: 'The editor', state: 'working', running: [{ tool: 'Bash', label: 'pnpm test', since: soon() }] }),
+      session('Ben', { lastActivityAt: new Date(Date.now() - 12 * 60_000).toISOString() })
+    ]));
+    expect(screen.getByRole('button', { name: "The editor (Ada), Working, pnpm test, Ada's work" })).toBeVisible();
+    expect(screen.getByRole('button', { name: "Ben, Available for 12 min, Ben's work" })).toBeVisible();
+  });
+
+  it("a helper's state is a mark and a word, not a colour alone", () => {
+    const states = ['working', 'waiting_permission', 'waiting_input'] as const;
+    render(board([session('Ada', { state: 'working', helpers: states.map((state, i) => ({ id: `h${i}`, kind: 'Explore', task: `Look ${i}`, state })) })], { nav: initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]) }));
+    expect([...document.querySelectorAll('.board-moon')].map(m => [m.textContent, m.getAttribute('title')])).toEqual([['', 'Look 0, Working'], ['!', 'Look 1, Your approval'], ['?', 'Look 2, A question']]);
   });
 
   it('its helpers are buttons of their own', () => {
@@ -171,6 +195,10 @@ describe('a press', () => {
     unmount();
     render(board());
     expect(zone('Docs')).toHaveStyle({ left: `${put.x}px`, top: `${put.y}px` });
+    // The board gone during the gesture: nothing is kept.
+    down(within(zone('Docs')).getByRole('heading')); move(300, 300); cleanup(); up();
+    expect(JSON.parse(localStorage.getItem('desktop.atelier.zones')!)).toEqual({ docs: put });
+    render(board());
     // Given up by Escape: back where it was, and nothing kept.
     down(within(zone('Docs')).getByRole('heading')); move(300, 300); fireEvent.keyDown(window, { key: 'Escape' }); up();
     expect(zone('Docs')).toHaveStyle({ left: `${put.x}px`, top: `${put.y}px` });
@@ -188,6 +216,41 @@ describe('dropping an agent', () => {
     up();
     expect(filing.file).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'ada' }), 'docs');
     expect(agent('Ada').style.translate).toBe('');
+  });
+
+  it.each([['the window left', () => fireEvent.blur(window)], ['no button held any more', () => move(0, 0, 0)], ['the board gone', cleanup]])('a drag whose release is lost files nothing: %s', (_, lose) => {
+    render(board());
+    carry('Ada', middleOf('Docs'));
+    const carried = agent('Ada'), to = middleOf('Docs');
+    lose();
+    expect(carried.style.translate).toBe('');
+    move(...to); up();
+    expect(filing.file).not.toHaveBeenCalled();
+  });
+
+  it('the click of a drag given up by Escape closes nothing', () => {
+    render(board());
+    fireEvent.click(agent('Ben'));
+    carry('Ada', middleOf('Docs')); fireEvent.keyDown(window, { key: 'Escape' }); up();
+    fireEvent.click(world(), { detail: 1 });
+    expect(agent('Ben')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('a focused agent that changes project keeps the focus, one that leaves dims nobody', () => {
+    const { rerender } = render(board());
+    key('j'); expect(agent('Ada')).toHaveFocus();
+    rerender(board([{ ...TEAM[0]!, cwd: '/w/docs' }, ...TEAM.slice(1)]));
+    expect(within(zone('Docs')).getByRole('button', { name: /^Ada,/ })).toHaveFocus();
+    rerender(board(TEAM.slice(1)));
+    expect(document.querySelector('.dim')).toBeNull();
+  });
+
+  it('an agent hovered when it is filed is not hovered any more', () => {
+    const { rerender } = render(board());
+    fireEvent.pointerEnter(agent('Ada'));
+    expect(node('Ben')).toHaveClass('dim');
+    rerender(board([{ ...TEAM[0]!, cwd: '/w/docs' }, ...TEAM.slice(1)]));
+    expect(document.querySelector('.dim')).toBeNull();
   });
 
   it('its own project, the floor and Escape file nothing', () => {
@@ -243,6 +306,94 @@ describe('the lines', () => {
   });
 });
 
+describe('the count of an old line', () => {
+  const old = { ...link('ada', 'ben'), at: new Date(Date.now() - 3_600_000).toISOString() };
+  const chip = () => document.querySelector<HTMLElement>('.board-chip');
+
+  it('stays while the pointer goes from the agent to it', () => {
+    vi.useFakeTimers();
+    try {
+      render(board(TEAM, { links: [old] }));
+      fireEvent.pointerEnter(agent('Ada'));
+      fireEvent.pointerLeave(agent('Ada'));
+      act(() => { vi.advanceTimersByTime(200); });
+      fireEvent.pointerEnter(chip()!);
+      act(() => { vi.advanceTimersByTime(5000); });
+      fireEvent.click(chip()!);
+      expect(chip()).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(chip()!);
+      fireEvent.pointerLeave(chip()!);
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(chip()).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('follows its agent for the Tab key', () => {
+    render(board(TEAM, { links: [old, { ...old, b: 'cleo' }] }));
+    const tab = (shiftKey = false) => { const el = document.activeElement!; return !fireEvent.keyDown(el, { key: 'Tab', shiftKey }); };
+    key('j'); expect(agent('Ada')).toHaveFocus();
+    expect(tab()).toBe(true); expect(document.activeElement).toHaveAccessibleName(/^Ada and Ben/);
+    expect(tab()).toBe(true); expect(document.activeElement).toHaveAccessibleName(/^Ada and Cleo/);
+    expect(tab(true)).toBe(true); expect(tab(true)).toBe(true); expect(agent('Ada')).toHaveFocus();
+    tab(); tab(); expect(tab()).toBe(true); expect(agent('Ben')).toHaveFocus();
+    // Before the agent, the browser's own way.
+    expect(tab(true)).toBe(false);
+  });
+});
+
+describe('a relay', () => {
+  it('the agent chosen, focused or read stays so when another session takes its seat', () => {
+    const { rerender } = render(board());
+    key('j'); key('Enter'); expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
+    const next = [{ ...TEAM[0]!, state: 'exited' as const }, session('Abe', { relieves: { id: 'ada', name: 'Ada', at: soon() }, state: 'working' }), ...TEAM.slice(1)];
+    rerender(board(next));
+    expect(agent('Abe')).toHaveAttribute('aria-expanded', 'true');
+    expect(agent('Abe')).toHaveFocus();
+    expect(node('Ben')).toHaveClass('dim');
+    key('e'); expect(actions.request).toHaveBeenLastCalledWith('archive', ['abe']);
+  });
+});
+
+describe('no count covers a name, a circle or another count', () => {
+  const box = { w: 1184, h: 884 };
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box.w);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box.h);
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+  type Rect = { what: string; x0: number; y0: number; x1: number; y1: number };
+  const px = (el: HTMLElement, side: 'left' | 'top') => parseFloat(el.style[side]);
+
+  it.each(['main', 'many', 'long'] as const)('at the opening of the board « %s »', name => {
+    const { sessions, links, tasks } = BOARDS[name];
+    render(<LangProvider lang="fr">{board(sessions, { projects: BOARD_PROJECTS, projectIdOf: boardProjectOf, order: mainOrder(sessions, BOARD_PROJECTS), links, tasks, nav: initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]) })}</LangProvider>);
+    const s = Number(/scale\((.+)\)/.exec(world().style.transform)![1]), k = Math.max(1, 0.86 / s), far = s < 0.62;
+    const labels: Rect[] = [], circles: { what: string; x: number; y: number; r: number }[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('.board-agent')) {
+      const at = el.closest<HTMLElement>('.board-zone')!, r = parseFloat(el.querySelector<HTMLElement>('.board-ring')!.style.width) / 2;
+      const x = px(at, 'left') + px(el, 'left'), y = px(at, 'top') + px(el, 'top') + r, what = el.querySelector('b')!.textContent!;
+      circles.push({ what, x, y, r });
+      for (const moon of el.querySelectorAll<HTMLElement>('.board-moon')) circles.push({ what: `a helper of ${what}`, x: x + parseFloat(/([-\d.]+)px/.exec(moon.style.left)![1]!), y: y - r + px(moon, 'top'), r: 14 });
+      // The app's font: 7 px a letter at 13 px, the name's a little wider.
+      const texts: [string | null | undefined, number][] = [[what, 8], ...(far ? [] : [[el.querySelector('.board-topic')?.textContent, 6], [el.querySelector('.board-line')?.textContent, 5.8]] as [string | null | undefined, number][])];
+      const half = Math.min(100 * k, 111, Math.max(...texts.map(([text, w]) => (text?.length ?? 0) * w)) / 2 * k);
+      const rows = 20 + (far ? 0 : (el.querySelector('.board-topic') ? 18 : 0) + (el.querySelector('.board-line') ? 18 : 0));
+      labels.push({ what, x0: x - half, x1: x + half, y0: y + r + 9, y1: y + r + 7 + rows * k });
+    }
+    const chips = [...document.querySelectorAll<HTMLElement>('.board-chip')].map((el): Rect => {
+      const w = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
+      return { what: el.getAttribute('aria-label')!, x0: px(el, 'left') - w * k, x1: px(el, 'left') + w * k, y0: px(el, 'top') - 12.5 * k, y1: px(el, 'top') + 12.5 * k };
+    });
+    expect(chips.length).toBeGreaterThan(1);
+    const over: string[] = [];
+    chips.forEach((c, i) => {
+      for (const o of [...labels, ...chips.slice(0, i)]) if (c.x0 < o.x1 && o.x0 < c.x1 && c.y0 < o.y1 && o.y0 < c.y1) over.push(`${c.what} over ${o.what}`);
+      for (const o of circles) if (Math.hypot(o.x - Math.min(c.x1, Math.max(c.x0, o.x)), o.y - Math.min(c.y1, Math.max(c.y0, o.y))) < o.r) over.push(`${c.what} over the circle of ${o.what}`);
+    });
+    expect(over).toEqual([]);
+  });
+});
+
 describe('the keys and the menu', () => {
   it('J, Entrée, E, F2 act on the chosen agent', () => {
     render(board());
@@ -283,10 +434,12 @@ describe('what is drawn again', () => {
     draws.clear();
     rerender(board(many.map((s, i) => (i === 7 ? { ...s, state: 'waiting_permission' as const } : { ...s }))));
     expect([...draws]).toEqual([['Bot7', 1]]);
-    // A message draws a line, and no agent.
+    // A message draws a line, and no agent; the zones are not even laid again.
     draws.clear();
+    const before = laid.times;
     rerender(board(many.map((s, i) => ({ ...s, state: i === 7 ? 'waiting_permission' as const : s.state, ...(i === 3 ? { lastMessage: { id: 'm', to: 'Bot4', peer: 'bot4', summary: 's', at: soon() } } : {}) })), { links: [link('bot3', 'bot4', 1)] }));
     expect(draws.size).toBe(0);
+    expect(laid.times).toBe(before);
     expect(document.querySelectorAll('.board-lines path')).toHaveLength(1);
   });
 
@@ -313,6 +466,12 @@ describe('what is drawn again', () => {
     rerender(show([link('dan', 'fay', 9), link('ben', 'dan', 8), link('ada', 'eli', 90), link('ada', 'fay', 80)]));
     expect(places()).toEqual(settled);
   });
+});
+
+it('paused, nothing moves nor fades', () => {
+  const css = declarations('constellation.css', '.board-stage.still *');
+  expect(css).toContain('animation:none!important');
+  expect(css).toContain('transition:none!important');
 });
 
 it('under .62 only name and badge', () => {

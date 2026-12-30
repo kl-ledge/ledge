@@ -263,7 +263,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
         : { camera: api.live(), at: a, apart: 0 };
     };
     const down = (e: PointerEvent) => {
-      if (held.size === 0) moved = false;
+      if (held.size === 0 || e.pointerType !== 'touch') moved = false;
       const target = targetOf(e);
       if (e.button > 1 || target?.closest(NO_PAN) || (e.button === 0 && !space.current && target?.closest(GRIP))) return;
       // The middle button would start the browser's own scrolling.
@@ -272,8 +272,19 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       held.set(e.pointerId, inStage(e));
       regrip();
     };
+    /** A release this window never heard of: the board is let go where it is, and no click is owed. */
+    const letGo = () => {
+      if (held.size === 0) return;
+      held.clear();
+      from = null;
+      stage.classList.remove('panning');
+      if (moved) hand.settle();
+      moved = false;
+    };
     const move = (e: PointerEvent) => {
       if (!from || !held.has(e.pointerId)) return;
+      // A mouse moving with no button held.
+      if (e.pointerType !== 'touch' && e.buttons === 0) { letGo(); return; }
       held.set(e.pointerId, inStage(e));
       const [a, b] = [...held.values()];
       const { camera: c, at, apart } = from;
@@ -308,7 +319,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       e.preventDefault();
     };
     const keyup = (e: KeyboardEvent) => { if (e.key === ' ') arm(false); };
-    const blur = () => arm(false);
+    const blur = () => { arm(false); letGo(); };
     stage.addEventListener('wheel', wheel, { passive: false });
     stage.addEventListener('pointerdown', down);
     stage.addEventListener('click', click, true);

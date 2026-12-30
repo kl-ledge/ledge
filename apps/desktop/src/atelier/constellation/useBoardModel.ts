@@ -35,6 +35,8 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
   const seats = useRef<ReadonlyMap<string, string>>(new Map());
   const plans = useRef<ReadonlyMap<string, ZonePlan>>(new Map());
   const rows = useRef<ZoneRows>(undefined);
+  /** The zones' plans as last drawn. */
+  const drawnPlans = useRef<ReadonlyMap<string, ZonePlan>>(new Map());
   /** The plans know who talks to whom: at start, the agents come before the day's links. */
   const informed = useRef(false);
 
@@ -49,14 +51,18 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
     const talk = new Map(lines.map(l => [[seatOf.get(l.a), seatOf.get(l.b)].sort().join('\n'), l.count]));
     const weight = (a: string, b: string) => talk.get([a, b].sort().join('\n')) ?? 0;
     const again = links !== null && !informed.current;
-    return new Map(zones.map(z => [z.key, planZone(z.agents.map(a => a.seat), weight, again ? undefined : plans.current.get(z.key))]));
+    const next = zones.map(z => [z.key, planZone(z.agents.map(a => a.seat), weight, again ? undefined : plans.current.get(z.key))] as const);
+    // The same plans in the same order: the same map, so that a message lays no zone again.
+    const last = [...drawnPlans.current];
+    return next.length === last.length && next.every(([key, plan], i) => key === last[i]![0] && plan === last[i]![1]) ? drawnPlans.current : new Map(next);
   }, [zones, lines, links]);
 
   // Alone under a filter, a zone is laid by itself: the whole board's rows wait for its return.
-  const laid = useMemo(() => placeZones(zones.map(({ key }) => ({ key, w: planned.get(key)!.w, h: planned.get(key)!.h })), kept, whole ? rows.current : undefined), [zones, planned, kept, whole]);
+  const laid = useMemo(() => placeZones([...planned].map(([key, { w, h }]) => ({ key, w, h })), kept, whole ? rows.current : undefined), [planned, kept, whole]);
 
   useLayoutEffect(() => {
     seats.current = seatsOf(zones, seats.current);
+    drawnPlans.current = planned;
     plans.current = whole ? planned : new Map([...plans.current, ...planned]);
     if (whole) rows.current = laid.rows;
     if (links !== null && zones.length > 0) informed.current = true;
