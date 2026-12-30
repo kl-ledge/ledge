@@ -24,6 +24,8 @@
 .board-title > span { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .board-title b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; }
 .board-title small { font-weight: 400; font-size: 12.5px; color: var(--at-ink2); }
+/* The menu opens over the zone's agents. */
+.board-zone h2:has(.room-menu) { z-index: 3; }
 /* The menu's button takes its room only when it is reached. */
 .board-zone h2:not(:hover, :focus-within) .room-menu-wrap { width: 0; margin-left: -8px; overflow: hidden; }
 .board-zone .icon-action { opacity: 0; }

@@ -20,18 +20,12 @@ import { ATELIER_TAB, WORKSPACE_KEY } from '../src/workspace/store';
 
 /** jsdom loads no stylesheet: the declarations of the top-level rules naming `selector` in one of the app's sheets (@media and @container blocks removed). */
 /** The Atelier's sheets live in @ledge/ui (shared with the mobile app's Atelier, iPad lot 1). */
-const SHARED_SHEETS = new Set(['atelier.css', 'rig-rooms.css']);
+const SHARED_SHEETS = new Set(['atelier.css']);
 export function declarations(sheet: string, selector: string): string {
   const css = readFileSync(resolve(__dirname, SHARED_SHEETS.has(sheet) ? '../../../packages/ui/src/atelier' : '../src/styles', sheet), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/@(?:media|container)[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '');
   return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(m => m[1]!.split(',').map(x => x.trim().replace(/\s+/g, ' ')).includes(selector)).map(m => m[2]!.replace(/\s+/g, '')).join(';');
-}
-
-/** jsdom has no DataTransfer. */
-export function transfer(): { setData(k: string, v: string): void; getData(k: string): string; effectAllowed: string; dropEffect: string } {
-  const data: Record<string, string> = {};
-  return { setData: (k, v) => { data[k] = v; }, getData: k => data[k] ?? '', effectAllowed: '', dropEffect: '' };
 }
 
 export const PROJECTS: Projects = {
@@ -147,7 +141,7 @@ export async function closeDaemons(): Promise<void> {
  *  `daemon`: what the local daemon's snapshot says of itself, its version and install).
  *  `list` is ignored: the atelier is the only overview (a stored `view: 'list'` is read as the atelier).
  *  Ready once the Atelier counter shows the active sessions, the last project's row is in the sidebar and, with sessions,
- *  the first one is shown on its atelier seat. */
+ *  the first one is shown on the Atelier's board. */
 /** The app's lazy chunks, loaded as once preloaded in the app: the session page's, the New session form's, the project
  *  editor's, the Settings page's, the IDE's (lot 12b: the only interface) and its right panel's chat. A file calls it in a
  *  `beforeAll` with a long timeout so its first test does not pay their first import, which takes seconds on a loaded machine. */
@@ -177,9 +171,9 @@ export async function boot({ sessions = DEFAULT_SESSIONS, projects = PROJECTS, l
   const last = projects.projects.filter(p => sessions.some(s => !s.archivedAt && !s.rig && p.repos.some(r => s.cwd === r.path || s.cwd.startsWith(`${r.path}/`)))).at(-1);
   if (last) await side.findByRole('button', { name: new RegExp(`^${last.name}`) }, { timeout: 5000 });
   void home;
-  // The Atelier tab seats the agents.
+  // The Atelier's board shows the agents, a nickname before the name.
   const seated = sessions.find(s => !s.archivedAt);
-  if (seated) await screen.findByRole('button', { name: new RegExp(`^${seated.name},`) }, { timeout: 5000 });
+  if (seated) await screen.findByRole('button', { name: new RegExp(`^(.*\\()?${seated.name}\\)?,`) }, { timeout: 5000 });
   return { d, side, view, client, user: userEvent.setup() };
 }
 
@@ -194,6 +188,20 @@ export async function openLaunch(opts: { repoInfo?: Map<string, RepoInfo>; list?
   const env = await boot({ sessions: listSessions(), list: opts.list ?? true, projects: LAUNCH_PROJECTS, machines: LOCAL_AND_NAS, repoInfo: opts.repoInfo ?? LAUNCH_REPOS() });
   await env.user.keyboard('n');
   return { ...env, form: within(await screen.findByRole('dialog', { name: 'New session' })) };
+}
+
+/** A session's row in the sidebar's tree: a click opens its page in a tab (in the Atelier, it opens its chat over the board). */
+const sidebar = () => within(screen.getByRole('complementary', { name: /^(Sidebar|Barre latérale)$/ }));
+export const sessionRow = (name: string): HTMLElement => sidebar().getByRole('button', { name: new RegExp(`^${name}\\b`) });
+export const findSessionRow = (name: string): Promise<HTMLElement> => sidebar().findByRole('button', { name: new RegExp(`^${name}\\b`) });
+
+/** The Atelier's board: its agents, its projects, and a session opened in a tab of its own from its chat. */
+export const boardAgent = (name: string): HTMLElement => within(document.querySelector<HTMLElement>('.board-stage')!).getByRole('button', { name: new RegExp(`^${name},`) });
+export const boardZone = (name: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('.board-stage .board-zone')].find(z => z.getAttribute('aria-label') === name) ?? null;
+export async function openFromBoard(name: string): Promise<void> {
+  fireEvent.click(boardAgent(name));
+  const chat = await waitFor(() => { const c = document.querySelector<HTMLElement>('.board-popup'); expect(c).not.toBeNull(); return c!; });
+  fireEvent.click(within(chat).getByRole('button', { name: /^(Open in a tab|Ouvrir dans un onglet)$/ }));
 }
 
 /** Opens the New project dialog from Settings › Projects (same dialog as the explorer's +). */

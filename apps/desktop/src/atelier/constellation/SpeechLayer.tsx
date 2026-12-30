@@ -207,15 +207,18 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
   const drawing = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
   // Not gone in time for want of a line (the daemon counts a message to several, and so gives it one, only as each one reads it): it never
   // leaves. The time its line takes to be drawn is not counted, up to as much again: a pack may make it long.
+  const check = useRef(() => {});
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const check = () => {
+    check.current = () => {
+      clearTimeout(timer);
       if (left.current) return;
-      const now = Date.now(), { ms, since } = drawing.current;
-      const end = until + Math.min(BUBBLE_MS, ms + (since === null ? 0 : now - since));
-      if (now >= end) live.current.onEnd(); else timer = setTimeout(check, end - now);
+      const { ms, since } = drawing.current;
+      // While its line is being drawn, only that limit counts: the end of the drawing asks again.
+      const rest = until + (since === null ? Math.min(BUBBLE_MS, ms) : BUBBLE_MS) - Date.now();
+      if (rest <= 0) live.current.onEnd(); else timer = setTimeout(() => check.current(), rest);
     };
-    check();
+    check.current();
     return () => clearTimeout(timer);
   }, [until]);
   useEffect(() => {
@@ -245,7 +248,7 @@ function Envelope({ until, task, line, from, agents, ready, onUp, onLand, onEnd 
         else live.current.onEnd();
       };
     }, () => { if (!gone) live.current.onEnd(); });
-    return () => { gone = true; drawn(); if (playing) { playing.onfinish = null; playing.cancel(); } };
+    return () => { gone = true; drawn(); check.current(); if (playing) { playing.onfinish = null; playing.cancel(); } };
   }, [there]);
 
   if (path === null) return null;

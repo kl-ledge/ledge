@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ClientMessage, Project, Projects, Session } from '@ledge/protocol';
 import type { DaemonClient } from '@ledge/fleet';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, LOCAL_AND_NAS, type MockDaemon } from './helpers';
+import { boot, closeDaemons, LOCAL_AND_NAS, type MockDaemon, sessionRow, boardAgent, boardZone } from './helpers';
 import { LangProvider } from '../src/i18n/lang';
 import { MESSAGES } from '../src/i18n/messages';
 import { ProjectDialog } from '../src/projects/ProjectDialog';
@@ -37,7 +37,7 @@ const SESSIONS: Session[] = [
   fakeSession('kit', { name: 'Kit', cwd: '/tmp', state: 'waiting_input' })
 ];
 
-/** The app on the Atelier, then the Ledge table's « Edit project », then « Delete the project ». */
+/** The app on the Atelier, then the Ledge zone's « Edit project », then « Delete the project ». */
 async function deleteLedge(opts: Parameters<typeof boot>[0] = {}) {
   const env = await boot({ sessions: SESSIONS, projects: STATE, ...opts });
   await env.user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
@@ -91,7 +91,7 @@ describe('deleting a project', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(notice()).toHaveTextContent('Ledge deleted. 2 agents move to « No project ».');
     expect(side.queryByRole('button', { name: /^Ledge/ })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Ledge table' })).toBeNull();
+    expect(boardZone('Ledge')).toBeNull();
     const none = within(screen.getByRole('region', { name: 'No project' }));
     for (const n of ['Otto', 'Bix', 'Kit']) expect(none.getByRole('button', { name: new RegExp(`^${n},`) })).toBeVisible();
   });
@@ -120,9 +120,7 @@ describe('deleting a project', () => {
       rules: [{ machine: 'local', path: '/w/scratch', project: 'payment' }, { machine: 'local', path: '/w/billing', project: 'payment' }]
     });
     expect(notice()).toHaveTextContent('Ledge deleted. 2 agents join Payment Service.');
-    const table = within(screen.getByRole('region', { name: 'Payment Service table' }));
-    for (const n of ['Otto', 'Bix', 'Nova']) expect(table.getByRole('button', { name: new RegExp(`^${n},`) })).toBeVisible();
-    expect(within(screen.getByRole('region', { name: 'No project' })).queryByRole('button', { name: /^Otto,/ })).toBeNull();
+    for (const n of ['Otto', 'Bix', 'Nova']) expect(boardZone('Payment Service')).toContainElement(boardAgent(n));
   });
 
   it('a refusal (the local daemon offline) is said in the dialog, which stays on the deletion', async () => {
@@ -151,8 +149,8 @@ describe('deleting a project', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(top.queryByRole('button', { name: 'Remove the filter: show every project' })).toBeNull();
     expect(top.getByText('Atelier')).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Payment Service table' })).toBeVisible();
-    expect(within(screen.getByRole('region', { name: 'No project' })).getByRole('button', { name: /^Otto,/ })).toBeVisible();
+    expect(boardZone('Payment Service')).toBeVisible();
+    expect(boardZone('No project')).toContainElement(boardAgent('Otto'));
   });
 
   it('the project of the session page open, filtered on it: the page stays open, the agent has no project, the filter is All', async () => {
@@ -160,7 +158,7 @@ describe('deleting a project', () => {
     const projects: Projects = { projects: [{ ...LEDGE, repos: [{ machine: 'nas', path: '/srv/ledge' }] }, PAYMENT], rules: [{ machine: 'local', path: '/w/ledge', project: 'ledge' }] };
     const env = await boot({ sessions: SESSIONS, projects, machines: LOCAL_AND_NAS });
     await env.user.click(env.side.getByRole('button', { name: /^Ledge/ }));
-    await env.user.click(screen.getByRole('button', { name: /^Otto,/ }));
+    await env.user.click(sessionRow('Otto'));
     await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:otto'));
     // The IDE's New session has no « Edit the project »: the project's own menu, from the explorer, opens the editor.
     fireEvent.contextMenu(env.side.getByRole('button', { name: /^Ledge/ }));
@@ -176,7 +174,7 @@ describe('deleting a project', () => {
     await env.user.click(screen.getByRole('button', { name: 'Atelier (tab)' }));
     const top = within(await screen.findByRole('toolbar', { name: 'Atelier' }));
     expect(top.queryByRole('button', { name: 'Remove the filter: show every project' })).toBeNull();
-    expect(within(screen.getByRole('region', { name: 'No project' })).getByRole('button', { name: /^Otto,/ })).toBeVisible();
+    expect(boardZone('No project')).toContainElement(boardAgent('Otto'));
   });
 
   it('the only project: « Move to… » is disabled; more than four agents are named four, then « … »; no rule', async () => {

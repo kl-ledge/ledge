@@ -588,9 +588,7 @@ export const fr = {
       scale: 'Échelle de l’interface', scaleHint: 'Taille du texte et des contrôles de Ledge Desktop. Auto suit la mise à l’échelle de Windows.',
       percent: (n: number) => `${Math.round(n * 100)} %`, auto: 'Auto', autoAt: (pct: string) => `Auto (${pct})`, scaleSaved: (label: string) => `Échelle de l’interface ${label}`, scaleFailed: 'L’échelle n’a pas pu être appliquée.',
       reduced: 'Mouvements réduits', reducedHint: 'Les mascottes s’immobilisent ; les états restent lisibles sans animation. La préférence de Windows reste prioritaire.',
-      reducedOff: 'Animations',
-      seats: 'Agents autour d’une table', seatsHint: 'Au-delà, les autres agents du projet se rangent dans « +N ».',
-      seatsSaved: (n: number) => `${n} agents autour d’une table`
+      reducedOff: 'Animations'
     },
     notifications: {
       dnd: 'Ne pas déranger', dndHint: 'Suspend les bulles, les notifications Windows et les sons. Les demandes restent visibles dans l’île et dans les sessions.',
@@ -835,7 +833,7 @@ export const fr = {
     projects: {
       title: 'Projets',
       onThisPc: 'Sur ce PC', onMachine: (m: string) => `Sur ${m}`, takeOver: 'Reprendre',
-      note: 'Un projet regroupe des dépôts de travail, sur une ou plusieurs machines, et leurs conversations. Sa table apparaît dans l’atelier dès qu’un agent y travaille.',
+      note: 'Un projet regroupe des dépôts de travail, sur une ou plusieurs machines, et leurs conversations. Il apparaît dans l’atelier dès qu’un agent y travaille.',
       /** A clone found by its Git origin (#160, docs/mockups/ledge-same-repo-machines.html, card 5). */
       autoChip: 'auto',
       noRepo: 'Aucun dossier : à compléter', addFolder: 'Ajouter un dossier', addFolderLabel: (n: string) => `Ajouter un dossier à ${n}`, edit: 'Modifier', editLabel: (n: string) => `Modifier ${n}`, delete: 'Supprimer', deleteLabel: (n: string) => `Supprimer ${n}`,
@@ -1035,32 +1033,12 @@ export const fr = {
     close: 'Fermer'
   },
   atelier: {
-    table: (name: string) => `Table ${name}`,
-    conversations: (name: string) => `Conversations du projet ${name}`,
     actions: (name: string) => `Actions du projet ${name}`, actionsTitle: 'Actions du projet',
-    edit: 'Modifier le projet',
-    newSession: 'Nouvelle session', newSessionAt: (name: string) => `Nouvelle session à la table ${name}`,
-    isolate: (name: string) => `Isoler le projet ${name}`, isolateLabel: 'Isoler cette table', showAll: 'Voir tous les projets',
-    more: (n: number) => `+${n} à cette table`, moreTitle: 'Voir tous les agents du projet',
-    seat: (name: string, task: string, machine: string) => `${name}, ${task}, ${machine}`,
+    edit: 'Modifier le projet', newSession: 'Nouvelle session', showAll: 'Voir tous les projets',
     helperSeat: (kind: string, parent: string, task: string) => `${kind}, sous-agent de ${parent} : ${task}`,
     offline: 'Hors ligne',
-    taskTo: { give: (n: string) => `Tâche → ${n}`, pass: (n: string) => `Passée → ${n}`, done: (n: string) => `Terminée → ${n}`, refuse: (n: string) => `Refusée → ${n}`, cancel: (n: string) => `Annulée → ${n}` } satisfies Record<TransmissionOp, (n: string) => string>,
-    taskLabel: (op: TransmissionOp, from: string, to: string, title: string) => `${{
-      give: `${from} confie « ${title} » à ${to}`, pass: `${from} passe « ${title} » à ${to}`, done: `${from} rend « ${title} » à ${to}, terminée`,
-      refuse: `${from} refuse « ${title} », rendue à ${to}`, cancel: `${from} annule « ${title} » pour ${to}`
-    }[op]}. Voir la tâche`,
-    messageTo: (n: string) => `à ${n}`,
-    messageLabel: (sender: string, n: string, summary: string) => `${sender} écrit à ${n} : ${summary}. Ouvrir l’échange`,
     watching: (n: number) => plural(n, `Je veille sur ${n} agent.`, `Je veille sur ${n} agents.`),
-    assistant: 'Votre assistant',
-    unassignedHint: 'Ledge ne relie ces sessions à aucun projet. Glissez-les vers une table, ou utilisez « Ranger dans… ».',
-    empty: {
-      title: (name: string) => `Aucun agent à la table ${name}`,
-      body: (where: string) => `La table apparaîtra dès qu'une session démarre dans ${where}.`,
-      noRepo: 'ce projet'
-    },
-    legend: { working: 'En cours', approval: 'Votre accord', question: 'Une question', done: 'Terminé ou hors ligne', helper: 'Un petit bot est un sous-agent.' }
+    assistant: 'Votre assistant'
   },
   /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
   board: {
@@ -1073,7 +1051,7 @@ export const fr = {
     readPair: 'lire l’échange',
     task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,
     hint: 'Ctrl + molette ou pincer pour zoomer, glisser le fond pour se déplacer, double-clic sur un projet pour le cadrer.',
-    empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.` },
+    empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.`, noRepo: 'ce projet' },
     isolate: 'Isoler ce projet',
     /** The bubble of a message, or of a task handed over, above the agent it comes from. */
     says: (from: string, to: string) => `${from} à ${to}`,
@@ -1094,12 +1072,9 @@ export const fr = {
   },
   filing: {
     moveTo: 'Ranger dans…', newProject: 'Nouveau projet…', from: (folder: string) => `À partir de ${folder}`,
-    grip: 'Glisser vers une table pour le ranger',
-    dropHelp: (name: string) => `Déposez sur un projet pour y ranger ${name}.`,
-    dropHere: 'Déposer ici', dropNow: (name: string) => `Lâcher pour asseoir ${name}`,
-    joined: (name: string, table: string) => `${name} rejoint la table ${table}. Ledge s'en souviendra pour ce dossier.`,
+    joined: (name: string, project: string) => `${name} rejoint le projet ${project}. Ledge s'en souviendra pour ce dossier.`,
     /** Issue #127: the session alone, its folder left where it was. */
-    joinedAlone: (name: string, table: string) => `${name} rejoint la table ${table}.`,
+    joinedAlone: (name: string, project: string) => `${name} rejoint le projet ${project}.`,
     withFolder: (project: string) => `${project} avec son dossier`, withFolderShort: '…avec son dossier',
     withFolderHint: 'Les autres sessions de ce dossier suivront.',
     offline: (name: string) => `Impossible de ranger ${name} : le daemon Ledge local n'est pas joignable.`,
@@ -1153,16 +1128,10 @@ export const fr = {
     relievedBy: (name: string) => `relevée par ${name}`, relieves: (name: string) => `relève de ${name}`,
     refused: (why: string) => `Relève refusée : ${why}`, auto: 'par Ledge'
   },
-  rooms: { rigRoom: (kind: 'rig' | 'kernel', name: string) => (kind === 'kernel' ? (name === 'ledge' ? 'Salle de la coordination' : 'Salle du kernel OpenRig') : `Salle du rig ${name}`), kernel: 'Kernel', coordination: 'Coordination', coordinationWhere: 'OpenRig · Ledge, coordinateur', kernelWhere: 'OpenRig · opérateur, advisor, file', rigWhere: (folder: string, project: string | null) => `rig · ${folder}${project ? ` · projet ${project}` : ''}`, manageRig: 'Gérer', 
-    room: (name: string) => `Pièce ${name}`,
-    plaqueCounts: (sessions: number) => plural(sessions, `${sessions} session`, `${sessions} sessions`),
-    waiting: (n: number) => plural(n, `${n} attend`, `${n} attendent`), working: (n: number) => plural(n, `${n} au travail`, `${n} au travail`),
-    roomMenu: (name: string) => `Actions de la pièce ${name}`, roomMenuTitle: 'Actions de la pièce',
-    newSessionHere: 'Nouvelle session ici', entrance: 'ENTRÉE'
-  },
+  rooms: { kernel: 'Kernel', coordination: 'Coordination', manageRig: 'Gérer' },
   zoom: {
     bar: "Zoom de l'atelier", out: 'Dézoomer', outTitle: 'Dézoomer (−)', in: 'Zoomer', inTitle: 'Zoomer (+)',
-    reset: 'Revenir à 100 %', fit: 'Ajuster', fitTitle: 'Tout voir (0)', hint: 'Ctrl + molette ou pincer · glisser le sol · double-clic sur une table'
+    reset: 'Revenir à 100 %', fit: 'Ajuster', fitTitle: 'Tout voir (0)'
   },
   list: {
     buckets: { decide: 'À décider', running: 'En cours', done: 'Terminés', offline: 'Hors ligne' } as Record<Bucket, string>,

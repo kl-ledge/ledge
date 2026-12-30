@@ -38,7 +38,7 @@ export interface SessionMenuIde {
 
 export interface SessionMenuProps {
   session: Session;
-  /** Where the pointer was (a right click), or under the seat's « … »: the menu is fixed there. */
+  /** Where the pointer was (a right click), or under what opened it: the menu is fixed there. */
   at: { x: number; y: number };
   actions: SessionActions;
   filing: Filing;
@@ -50,6 +50,8 @@ export interface SessionMenuProps {
   onOpen(s: Session): void;
   onTerminal(s: Session): void;
   onRename(s: Session): void;
+  /** « Nouveau projet… » in « Ranger dans… »: the project editor, this session to be filed in what it makes. */
+  onNewProject?(s: Session): void;
   /** « Passer le relais » (context handover spec §3.3): offered for a session Ledge can ask for its brief. */
   onHandover?(s: Session): void;
   /** The menu closed (a choice, Escape, a click outside): the caller gives the focus back where it came from. */
@@ -58,9 +60,9 @@ export interface SessionMenuProps {
   ide?: SessionMenuIde;
 }
 
-/** The menu of one session (manage.tsx's `SessionMenu`), opened from a seat or a card of the atelier: open, terminal, rename, file, end or resume,
+/** The menu of one session (manage.tsx's `SessionMenu`), opened from an agent of the atelier: open, terminal, rename, file, end or resume,
  *  archive, delete. A machine whose daemon cannot archive keeps Archiver, Supprimer and Reprendre disabled, with the reason. */
-export function SessionMenu({ session: s, at, actions, filing, projects, projectMachine, current, onOpen, onTerminal, onRename, onHandover, onClose, ide }: SessionMenuProps): JSX.Element {
+export function SessionMenu({ session: s, at, actions, filing, projects, projectMachine, current, onOpen, onTerminal, onRename, onNewProject, onHandover, onClose, ide }: SessionMenuProps): JSX.Element {
   const { t } = useI18n();
   const m = t.manage.menu;
   const [filingOpen, setFilingOpen] = useState(false);
@@ -109,6 +111,8 @@ export function SessionMenu({ session: s, at, actions, filing, projects, project
               </MenuItem>
             </Fragment>
           ))}
+          {/* A session of no project can start one, from its folder. */}
+          {current === null && onNewProject && <MenuItem title={t.filing.from(s.cwd)} onSelect={() => onNewProject(s)}><span>{t.filing.newProject}</span></MenuItem>}
         </div>
       )}
       {ro && (<>
@@ -136,17 +140,17 @@ export function SessionMenu({ session: s, at, actions, filing, projects, project
 }
 
 /** The session menu of a `useContextMenu`, once for the page that owns it: only for a session target. */
-export function SessionMenuHost({ state, actions, filing, projects, projectMachine, currentOf, onOpen, onHandover, ide }: {
+export function SessionMenuHost({ state, actions, filing, projects, projectMachine, currentOf, onOpen, onNewProject, onHandover, ide }: {
   state: ContextMenuState; actions: SessionActions; filing: Filing; projects: readonly Project[];
   /** Another machine's project: that machine's label, its mark in « Ranger dans… » (#160 follow-up); null for this PC's. */
-  projectMachine?(projectId: string): string | null; currentOf(s: Session): string | null; onOpen(s: Session): void; onHandover?(s: Session): void;
+  projectMachine?(projectId: string): string | null; currentOf(s: Session): string | null; onOpen(s: Session): void; onNewProject?(s: Session): void; onHandover?(s: Session): void;
   ide?: SessionMenuIde;
 }): JSX.Element {
   const { menu, session } = state;
   return (<>
     {menu && session && (
       <SessionMenu session={session} at={menu.at} actions={actions} filing={filing} projects={projects} {...(projectMachine ? { projectMachine } : {})} current={currentOf(session)}
-        onOpen={onOpen} onTerminal={state.terminal} onRename={state.rename} {...(onHandover ? { onHandover } : {})} {...(ide ? { ide } : {})} onClose={state.close} />
+        onOpen={onOpen} onTerminal={state.terminal} onRename={state.rename} {...(onNewProject ? { onNewProject } : {})} {...(onHandover ? { onHandover } : {})} {...(ide ? { ide } : {})} onClose={state.close} />
     )}
   </>);
 }

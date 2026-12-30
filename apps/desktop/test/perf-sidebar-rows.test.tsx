@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, within } from '@testing-library/react';
 import { boot, closeDaemons, listSessions } from './helpers';
 
-// Issue #126: a daemon push used to draw every row of the sidebar and every seat of the Atelier again, whichever session it was
-// about. AutoMark is drawn by the tree's rows alone, SessionBot by the Atelier: their renders, by session, count what is drawn.
+// Issue #126: a daemon push used to draw every row of the sidebar and every agent of the Atelier again, whichever session it was
+// about. AutoMark is drawn by the tree's rows, AgentNode by the Atelier: their renders, by session, count what is drawn.
 const drawn = vi.hoisted(() => new Map<string, number>());
 const seated = vi.hoisted(() => new Map<string, number>());
 vi.mock('../src/shell/SessionBot', async importOriginal => {
@@ -14,12 +14,13 @@ vi.mock('../src/shell/SessionBot', async importOriginal => {
       const id = (p.session as unknown as { id: string }).id;
       drawn.set(id, (drawn.get(id) ?? 0) + 1);
       return real.AutoMark(p);
-    },
-    SessionBot: (p: Parameters<typeof real.SessionBot>[0]) => {
-      seated.set(p.session.id, (seated.get(p.session.id) ?? 0) + 1);
-      return real.SessionBot(p);
     }
   };
+});
+// The board gives a name and a nickname only, the sidebar the whole session.
+vi.mock('@ledge/ui/ui/SessionName', async importOriginal => {
+  const real = await importOriginal<typeof import('@ledge/ui/ui/SessionName')>();
+  return { ...real, SessionName: (p: Parameters<typeof real.SessionName>[0]) => { if (!('id' in p.session)) seated.set(p.session.name, (seated.get(p.session.name) ?? 0) + 1); return real.SessionName(p); } };
 });
 
 afterEach(async () => { cleanup(); localStorage.clear(); await closeDaemons(); });
@@ -61,17 +62,16 @@ describe('the sidebar and the Atelier draw only what a push changes (#126)', () 
     for (const s of rest) expect([...drawn.keys()].filter(id => id.endsWith(s.id))).toEqual([]);
   });
 
-  it('an update of one session draws its Atelier seat again, not the others', async () => {
+  it('an update of one session draws it again in the Atelier, not the others', async () => {
     const sessions = listSessions();
     const { d } = await boot({ sessions });
     await screen.findAllByRole('treeitem');
     await pause(300);
     expect(seated.size).toBeGreaterThan(1);
-    const [one, ...rest] = sessions;
+    const [one] = sessions;
     seated.clear();
     d.upsert({ ...one!, topic: 'Autre chose', lastActivityAt: new Date().toISOString() });
     await pause(300);
-    expect([...seated.keys()].some(id => id.endsWith(one!.id))).toBe(true);
-    for (const s of rest) expect([...seated.keys()].filter(id => id.endsWith(s.id))).toEqual([]);
+    expect([...seated.keys()]).toEqual([one!.name]);
   });
 });

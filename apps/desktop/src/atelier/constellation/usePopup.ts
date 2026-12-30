@@ -23,8 +23,8 @@ export interface PopupReading {
 }
 
 /** What is read. It comes before the board's zones, which keep a place for it. */
-export function usePopupReading({ sessions, archived, projects, projectIdOf, filter, byRig }: {
-  sessions: readonly Session[]; archived: readonly Session[]; projects: Projects | null; projectIdOf(s: Session): string | null; filter: string; byRig: boolean;
+export function usePopupReading({ sessions, archived, projects, projectIdOf, filter, byRig, machines }: {
+  sessions: readonly Session[]; archived: readonly Session[]; projects: Projects | null; projectIdOf(s: Session): string | null; filter: string; byRig: boolean; machines: readonly { id: string; ready: boolean }[];
 }): PopupReading {
   const [wanted, setTarget] = useState<PopupTarget | null>(null);
   const id = wanted?.kind === 'agent' ? wanted.id : null;
@@ -36,8 +36,8 @@ export function usePopupReading({ sessions, archived, projects, projectIdOf, fil
     // A session leaves every list when it is deleted, or with its machine's connection, which marks it offline first. Its machine
     // back without it, it is gone too.
     const before = last.current;
-    return before?.id === id && before.offline && !sessions.some(s => s.machineId === before.machineId && !s.offline) ? before : null;
-  }, [id, sessions, archived]);
+    return before?.id === id && before.offline && machines.some(m => m.id === (before.machineId ?? 'local') && !m.ready) ? before : null;
+  }, [id, sessions, archived, machines]);
   useLayoutEffect(() => { last.current = reading; }, [reading]);
   const held = useMemo(() => {
     if (!reading) return null;

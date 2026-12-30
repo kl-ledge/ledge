@@ -541,9 +541,7 @@ export const en: Messages = {
       scale: 'Interface scale', scaleHint: 'Size of Ledge Desktop’s text and controls. Auto follows Windows’ scaling.',
       percent: (n) => `${Math.round(n * 100)}%`, auto: 'Auto', autoAt: (pct) => `Auto (${pct})`, scaleSaved: (label) => `Interface scale ${label}`, scaleFailed: 'The scale could not be applied.',
       reduced: 'Reduced motion', reducedHint: 'The mascots stand still; states stay readable without animation. The Windows setting wins.',
-      reducedOff: 'Animations',
-      seats: 'Agents around a table', seatsHint: 'Beyond that, the project’s other agents go into « +N ».',
-      seatsSaved: (n) => `${n} agents around a table`
+      reducedOff: 'Animations'
     },
     notifications: {
       dnd: 'Do not disturb', dndHint: 'Holds the bubbles, the Windows notifications and the sounds. Requests stay visible in the island and in the sessions.',
@@ -780,7 +778,7 @@ export const en: Messages = {
     projects: {
       title: 'Projects',
       onThisPc: 'On this PC', onMachine: (m) => `On ${m}`, takeOver: 'Take over',
-      note: 'A project groups working repositories, on one or more machines, and their conversations. Its table shows in the atelier as soon as an agent works there.',
+      note: 'A project groups working repositories, on one or more machines, and their conversations. It shows in the atelier as soon as an agent works there.',
       /** A clone found by its Git origin (#160, docs/mockups/ledge-same-repo-machines.html, card 5). */
       autoChip: 'auto',
       noRepo: 'No folder: to complete', addFolder: 'Add a folder', addFolderLabel: (n) => `Add a folder to ${n}`, edit: 'Edit', editLabel: (n) => `Edit ${n}`, delete: 'Delete', deleteLabel: (n) => `Delete ${n}`,
@@ -969,32 +967,12 @@ export const en: Messages = {
     close: 'Close'
   },
   atelier: {
-    table: (name) => `${name} table`,
-    conversations: (name) => `Conversations of project ${name}`,
     actions: (name) => `Actions of project ${name}`, actionsTitle: 'Project actions',
-    edit: 'Edit project',
-    newSession: 'New session', newSessionAt: (name) => `New session at the ${name} table`,
-    isolate: (name) => `Isolate project ${name}`, isolateLabel: 'Isolate this table', showAll: 'Show every project',
-    more: (n) => `+${n} at this table`, moreTitle: 'See every agent of the project',
-    seat: (name, task, machine) => `${name}, ${task}, ${machine}`,
+    edit: 'Edit project', newSession: 'New session', showAll: 'Show every project',
     helperSeat: (kind, parent, task) => `${kind}, subagent of ${parent}: ${task}`,
     offline: 'Offline',
-    taskTo: { give: n => `Task → ${n}`, pass: n => `Passed → ${n}`, done: n => `Done → ${n}`, refuse: n => `Refused → ${n}`, cancel: n => `Cancelled → ${n}` },
-    taskLabel: (op, from, to, title) => `${{
-      give: `${from} gives “${title}” to ${to}`, pass: `${from} passes “${title}” to ${to}`, done: `${from} hands “${title}” back to ${to}, done`,
-      refuse: `${from} refuses “${title}”, back to ${to}`, cancel: `${from} cancels “${title}” for ${to}`
-    }[op]}. See the task`,
-    messageTo: (n) => `to ${n}`,
-    messageLabel: (sender, n, summary) => `${sender} writes to ${n}: ${summary}. Open the conversation`,
     watching: (n) => pluralEn(n, `I'm watching over ${n} agent.`, `I'm watching over ${n} agents.`),
-    assistant: 'Your assistant',
-    unassignedHint: 'Ledge links these sessions to no project. Drag them onto a table, or use “Move to…”.',
-    empty: {
-      title: (name) => `No agent at the ${name} table`,
-      body: (where) => `The table will appear as soon as a session starts in ${where}.`,
-      noRepo: 'this project'
-    },
-    legend: { working: 'Running', approval: 'Your approval', question: 'A question', done: 'Done or offline', helper: 'A small bot is a subagent.' }
+    assistant: 'Your assistant'
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
@@ -1005,7 +983,7 @@ export const en: Messages = {
     readPair: 'read the exchange',
     task: 'Task', openTask: title => `Open task: ${title}`,
     hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
-    empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.` },
+    empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.`, noRepo: 'this project' },
     isolate: 'Isolate this project',
     says: (from, to) => `${from} to ${to}`,
     saysTask: { give: 'task', pass: 'task passed on', done: 'task done', refuse: 'task refused', cancel: 'task cancelled' },
@@ -1022,11 +1000,8 @@ export const en: Messages = {
   },
   filing: {
     moveTo: 'Move to…', newProject: 'New project…', from: (folder) => `From ${folder}`,
-    grip: 'Drag onto a table to move it there',
-    dropHelp: (name) => `Drop on a project to move ${name} there.`,
-    dropHere: 'Drop here', dropNow: (name) => `Release to seat ${name}`,
-    joined: (name, table) => `${name} joins the ${table} table. Ledge will remember this folder.`,
-    joinedAlone: (name, table) => `${name} joins the ${table} table.`,
+    joined: (name, project) => `${name} joins the ${project} project. Ledge will remember this folder.`,
+    joinedAlone: (name, project) => `${name} joins the ${project} project.`,
     withFolder: (project) => `${project} with its folder`, withFolderShort: '…with its folder',
     withFolderHint: 'The other sessions in this folder will follow.',
     offline: (name) => `${name} could not be moved: the local Ledge daemon is not reachable.`,
@@ -1075,16 +1050,10 @@ export const en: Messages = {
     relievedBy: (name: string) => `relieved by ${name}`, relieves: (name: string) => `relieves ${name}`,
     refused: (why: string) => `Relief refused: ${why}`, auto: 'by Ledge'
   },
-  rooms: { rigRoom: (kind, name) => (kind === 'kernel' ? (name === 'ledge' ? 'The coordination room' : 'The OpenRig kernel’s room') : `The rig ${name}’s room`), kernel: 'Kernel', coordination: 'Coordination', coordinationWhere: 'OpenRig · Ledge, coordinator', kernelWhere: 'OpenRig · operator, advisor, queue', rigWhere: (folder, project) => `rig · ${folder}${project ? ` · project ${project}` : ''}`, manageRig: 'Manage', 
-    room: (name: string) => `${name} room`,
-    plaqueCounts: (sessions: number) => `${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
-    waiting: (n: number) => `${n} waiting`, working: (n: number) => `${n} working`,
-    roomMenu: (name: string) => `Actions of the ${name} room`, roomMenuTitle: 'Room actions',
-    newSessionHere: 'New session here', entrance: 'ENTRANCE'
-  },
+  rooms: { kernel: 'Kernel', coordination: 'Coordination', manageRig: 'Manage' },
   zoom: {
     bar: 'Atelier zoom', out: 'Zoom out', outTitle: 'Zoom out (−)', in: 'Zoom in', inTitle: 'Zoom in (+)',
-    reset: 'Back to 100 %', fit: 'Fit', fitTitle: 'See everything (0)', hint: 'Ctrl + wheel or pinch · drag the floor · double-click a table'
+    reset: 'Back to 100 %', fit: 'Fit', fitTitle: 'See everything (0)'
   },
   list: {
     buckets: { decide: 'To decide', running: 'Running', done: 'Done', offline: 'Offline' },

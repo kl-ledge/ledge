@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DaemonClient } from './client';
 import type { DaemonError } from './store';
 import { NOTE_MAX, NOTE_NOT_TYPED, offers, offersAutoMode, pendingKey, type Decision, type Session } from '@ledge/protocol';
@@ -145,7 +145,8 @@ export function useDecisions(o: { client: Pick<DaemonClient, 'send'>; sessions: 
     return true;
   };
 
-  return {
+  // The same object while nothing it answers changes: everything else is read through refs.
+  return useMemo((): Decisions => ({
     busy: id => inFlight.has(id),
     landed: landed?.id ?? null,
     decide(s, decision, note, onRefused, toAuto) {
@@ -170,5 +171,5 @@ export function useDecisions(o: { client: Pick<DaemonClient, 'send'>; sessions: 
       if (s.offline || s.source === 'hook_only' || (!text.trim() && !attachments) || live.current.has(s.id) || (s.pending && s.pending.kind !== 'question')) return false;
       return send(s, 'session.reply', { type: 'session.reply', id: s.id, text, ...(attachments ? { attachments } : {}), ...(how?.steer ? { steer: true } : {}) }, { text, onRefused });
     }
-  };
+  }), [inFlight, landed]);
 }

@@ -5,7 +5,7 @@ import type { ClientMessage, ServerMessage, ThreadItem } from '@ledge/protocol';
 import { DOCUMENT_TIMEOUT_MS, useDocument } from '../src/session/useDocument';
 import { docRefs } from '../src/session/exchanges';
 import { besideDoc } from '../src/session/SidePane';
-import { boot, closeDaemons, listSessions, ottoThread, unfoldPast, toolRow } from './helpers';
+import { boot, closeDaemons, listSessions, ottoThread, unfoldPast, toolRow, sessionRow } from './helpers';
 
 afterEach(async () => { cleanup(); localStorage.clear(); vi.useRealTimers(); await closeDaemons(); });
 
@@ -15,7 +15,7 @@ async function openOtto(extra: ThreadItem[] = withDoc) {
   const env = await boot({ sessions: listSessions(), list: true });
   env.d.thread('otto', [...ottoThread(), ...extra]);
   env.d.documents.set('docs/guide.md', '---\ntitle: Guide de Ledge\n---\n# Guide\n\nBonjour.');
-  await env.user.click(screen.getByRole('button', { name: /^Otto,/ }));
+  await env.user.click(sessionRow('Otto'));
   await unfoldPast(env.user);
   return env;
 }

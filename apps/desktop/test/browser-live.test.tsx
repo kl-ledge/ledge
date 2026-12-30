@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { BrowserLive, Session, ThreadItem } from '@ledge/protocol';
-import { boot, closeDaemons } from './helpers';
+import { boot, closeDaemons, openFromBoard } from './helpers';
 import { actionOf, pillOf, resetBrowserLive, sideOnOpen, markOffSeen } from '../src/session/browserLive';
 import { clock } from '../src/session/exchanges';
 
@@ -271,7 +271,7 @@ describe('an OMP seat’s browser', () => {
     const MIA = omp('rig-mia', 'Mia');
     const { d, user } = await boot({ sessions: [MIA], daemon: { version: '0.41.0', install: 'npm', systemd: true, browserLive: true } });
     d.browser(live('rig-mia', { url: 'about:blank' }));
-    await user.click(screen.getByRole('button', { name: /^Mia,/ }));
+    await openFromBoard('Mia');
     await waitFor(() => expect(screen.getByRole('region', { name: 'Terminal' })).toBeVisible());
     await waitFor(() => expect(pill()).toHaveClass('ide-bar-browser-live'));
     expect(pill()).toHaveTextContent(/^Browser$/);
@@ -297,7 +297,7 @@ describe('an OMP seat’s browser', () => {
     const { d, user } = await boot({ sessions: [omp('rig-ana', 'Ana', { tmuxSession: 'analysis-analyst@dev-omp', rig: { seat: 'analysis-analyst@dev-omp', name: 'dev-omp', role: 'analysis.analyst' } }), MIA], daemon: { version: '0.41.0', install: 'npm', systemd: true, browserLive: true } });
     d.browser(closed('rig-mia', { url: 'about:blank', closed: 'stopped' }));
     d.lastImage({ id: 'rig-mia', data: 'TEFTVA==', at: SHOT });
-    await user.click(screen.getByRole('button', { name: /^Mia,/ }));
+    await openFromBoard('Mia');
     await waitFor(() => expect(pill()).toHaveClass('ide-bar-browser-closed'));
     await user.click(pill()!);
     expect(page()!.querySelector('.session-thread')).not.toHaveAttribute('hidden');
@@ -310,7 +310,7 @@ describe('an OMP seat’s browser', () => {
     const MIA = omp('rig-mia', 'Mia');
     const { d, user } = await boot({ sessions: [MIA], daemon: { version: '0.41.0', install: 'npm', systemd: true, browserLive: true } });
     d.browser({ id: 'rig-mia', state: 'none', tabs: 0 });
-    await user.click(screen.getByRole('button', { name: /^Mia,/ }));
+    await openFromBoard('Mia');
     await screen.findByRole('region', { name: 'Terminal' });
     expect(pill()).toBeNull();
   });

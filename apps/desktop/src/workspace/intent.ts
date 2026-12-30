@@ -15,8 +15,8 @@ let current: Intent | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Clicks that never ask for a preview, even where lines do: a menu (« Ouvrir », « Ouvrir à droite » open kept tabs) and
- *  any control marked `data-keep` (« Nouvelle routine »). */
-const KEPT = '[role="menu"], [role="menuitem"], [data-keep]';
+ *  any control marked `data-keep` (« Nouvelle routine », « Ouvrir dans un onglet » of the Atelier's chat), which still keeps the tab it is in. */
+const MENU = '[role="menu"], [role="menuitem"]', KEPT = '[data-keep]';
 
 function set(i: Intent | null): void {
   current = i;
@@ -28,7 +28,7 @@ function set(i: Intent | null): void {
 /** Notes a click in a place whose lines open previews; `from`: the tab whose content was clicked. */
 export function noteClick(e: { detail: number; target: EventTarget | null }, from?: string): void {
   const el = e.target instanceof Element ? e.target : null;
-  set(el?.closest(KEPT) ? null : { preview: e.detail < 2, ...(from ? { from } : {}) });
+  set(el?.closest(MENU) ? null : { preview: !el?.closest(KEPT) && e.detail < 2, ...(from ? { from } : {}) });
 }
 
 /** The click being handled, if one was noted. */

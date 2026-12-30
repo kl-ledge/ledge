@@ -145,6 +145,23 @@ it('refreshed: new images are read, a pack broken since keeps the look on screen
   expect(localStorage.getItem('desktop.pack')).toBe('ocean');
 }, 20_000);
 
+it('refreshed, broken, while a strip is still read: the pack is not worn again with what is given back', async () => {
+  let there = () => {};
+  Image.prototype.decode = () => new Promise<void>(done => { const before = there; there = () => { before(); done(); }; });
+  try {
+    const { user, packs } = await withPacks([PARADE]);
+    await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));
+    await waitFor(() => expect(wornPack()?.id).toBe('ocean'), { timeout: 5000 });
+    const now = wornPack();
+    packs.list = [{ ok: false, id: 'ocean', reason: 'bad_manifest', where: 'pack.json' }];
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('ocean')).toBeVisible();
+    there();
+    await new Promise(done => setTimeout(done, 20));
+    expect(wornPack()).toBe(now);
+  } finally { delete (Image.prototype as { decode?: unknown }).decode; }
+}, 20_000);
+
 it('opens the packs’ folder, and says so when Windows does not answer', async () => {
   const opened: string[] = [];
   const w = window as unknown as { __ledgeOpenFolder?: (p: string) => string | null };

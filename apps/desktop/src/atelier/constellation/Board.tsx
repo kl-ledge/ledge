@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import type { Project, Session, SessionLink } from '@ledge/protocol';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import type { Project, Projects, Session, SessionLink, Task } from '@ledge/protocol';
 import { mascotOf, packProps, packWears, usePack } from '@ledge/ui/pack';
 import { ZOOM_MIN } from '@ledge/ui/atelier/zoom';
 import { Button } from '@ledge/ui/ui/Button';
@@ -9,15 +9,16 @@ import { useI18n, type Messages } from '../../i18n/lang';
 import { useMotionPreferences } from '../../motionPreferences';
 import { activeCount } from '../../nav/agents';
 import { useScreenKeys } from '../../nav/screenKeys';
-import { openClick, type NavAction } from '../../nav/state';
+import type { ContextMenuState } from '../../manage/useContextMenu';
+import type { SessionActions } from '../../manage/useSessionActions';
+import { openClick, type NavAction, type NavState } from '../../nav/state';
 import { useGrouping } from '../../openrig/grouping';
 import { ProjectSwatch } from '../../projects/ProjectSwatch';
 import type { SessionView } from '../../session/prefs';
 import { cls } from '../../shell/cls';
 import { useTheme } from '../../shell/theme';
 import { isRecord, readJson, writeJson } from '../../state/storage';
-import type { AtelierProps } from '../Atelier';
-import { folderOf } from '../filing';
+import { folderOf, type Filing } from '../filing';
 import { sceneOf } from '../layout';
 import { LedgeDesk } from '../LedgeDesk';
 import { useMessageClock } from '../MessageLayer';
@@ -39,7 +40,24 @@ import { useBoardModel, type PlacedZone } from './useBoardModel';
 import { FAR, labelScale, useCamera, type Box, type CameraApi } from './useCamera';
 import { Zone, ZoneGround } from './Zone';
 
-export interface BoardProps extends AtelierProps {
+export interface BoardProps {
+  nav: NavState; dispatch: (a: NavAction) => void;
+  sessions: readonly Session[]; projects: Projects | null; order: readonly Session[];
+  projectIdOf: (s: Session) => string | null;
+  /** Filing an agent in a project: the zones take it, and so do the sidebar's projects. */
+  filing: Filing;
+  /** The session menu and its keys (E, Suppr, F2, T): end, archive, resume and delete with their confirmation. */
+  actions: SessionActions;
+  /** The session menu's state, shared with the session page (the shell renders the menu). */
+  menu: ContextMenuState;
+  /** More buttons at the end of the zoom bar. */
+  tools?: ReactNode;
+  /** The tasks the daemon knows. */
+  tasks?: readonly Task[];
+  /** The local daemon takes a broadcast: each zone's menu offers to write to its project. */
+  broadcast?: boolean;
+  /** OpenRig's open requests (#40 D1): Ledge's desk gives their number, a click opens the Rigs view on them. */
+  requests?: number; onRequests?(): void;
   /** The day's exchanges, every machine's; null while none came. */
   links: readonly SessionLink[] | null;
   /** Draws a session's page in the popup. A new function draws it again: keep the same one while nothing it reads changed. */
@@ -65,7 +83,7 @@ function loadZones(): Record<string, Spot> {
     (isRecord(v) && Number.isFinite(v.x) && Number.isFinite(v.y) ? [[key, { x: v.x as number, y: v.y as number }]] : [])));
 }
 const NONE: readonly Session[] = [];
-const NO_TASKS: NonNullable<AtelierProps['tasks']> = [];
+const NO_TASKS: readonly Task[] = [];
 /** A mascot is wider than its circle: the lines stop further from it. */
 const PET_ROOM = 24;
 
@@ -113,7 +131,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const grouping = useGrouping();
   const scene = useMemo(() => sceneOf(order, projects, projectIdOf, filter, grouping === 'rigs'), [order, projects, projectIdOf, filter, grouping]);
 
-  const read = usePopupReading({ sessions, archived, projects, projectIdOf, filter, byRig: grouping === 'rigs' });
+  const read = usePopupReading({ sessions, archived, projects, projectIdOf, filter, byRig: grouping === 'rigs', machines });
   const { reading, held } = read;
 
   const [kept, setKept] = useState(loadZones);
@@ -153,12 +171,21 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   };
   const { carried, press } = useAgentDrag({
     zoneAt(client, s) {
-      const zone = zoneAt(client)?.zone;
-      return zone?.project && !zone.rig && projectIdOf(s) !== zone.key && filing.canFile(s, zone.key) ? zone.key : null;
+      const stage = cam.stageRef.current;
+      const on = stage?.ownerDocument.elementFromPoint?.(client.x, client.y);
+      // Outside the stage, whose zones go on unseen, a project of the sidebar takes it too.
+      const zone = on && !stage?.contains(on) ? null : zoneAt(client)?.zone;
+      const project = zone === null ? on?.closest<HTMLElement>('[data-project]')?.dataset.project : zone?.project && !zone.rig ? zone.key : undefined;
+      return project !== undefined && projectIdOf(s) !== project && filing.canFile(s, project) ? project : null;
     },
     scale: () => cam.live().s,
-    drop: (s, zone) => filing.file(byId.get(shownOf(s.id) ?? '')?.agent.session ?? s, zone)
+    // Gone meanwhile, there is nobody to file.
+    drop(s, zone) { const now = byId.get(shownOf(s.id) ?? '')?.agent.session; if (now) filing.file(now, zone); }
   });
+  const { carry } = filing;
+  const inHand = carried ? byId.get(shownOf(carried.id) ?? '')?.agent.session ?? null : null;
+  useEffect(() => { carry(inHand, carried?.over); }, [carry, inHand, carried?.over]);
+  useEffect(() => () => carry(null), [carry]);
   const dropZone = useRef<(() => void) | null>(null);
   useEffect(() => () => dropZone.current?.(), []);
   const moveZone = (key: string, box: Box, e: PointerEvent<HTMLElement>) => {
@@ -231,6 +258,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const toggle = (id: string, helper?: string) => { setChosen(id); popup.toggle(id, helper); };
   const live = {
     toggle,
+    beside(id: string) { dispatch(openClick(id, { ctrlKey: true, metaKey: false })); },
     helper: toggle,
     menu(id: string, e: MouseEvent<HTMLElement>) {
       e.preventDefault();
@@ -268,7 +296,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const latest = useRef(live);
   latest.current = live;
   const api = useRef<AgentApi>({
-    toggle: id => latest.current.toggle(id), helper: (id, h) => latest.current.helper(id, h), menu: (id, e) => latest.current.menu(id, e),
+    toggle: id => latest.current.toggle(id), beside: id => latest.current.beside(id), helper: (id, h) => latest.current.helper(id, h), menu: (id, e) => latest.current.menu(id, e),
     press: (id, e) => latest.current.press(id, e), hover: id => latest.current.hover(id), focus: (id, e) => latest.current.focus(id, e), blur: () => latest.current.blur()
   }).current;
   const countApi = useRef<CountApi>({ hover: on => latest.current.count.hover(on), focus: (line, spot, e) => latest.current.count.focus(line, spot, e), blur: () => latest.current.count.blur() }).current;
@@ -304,6 +332,12 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     return false;
   });
 
+  /** The app's keys are heard in its main window only: in a detached one, Échap still closes the popup. The terminal keeps every key for its shell. */
+  const detachedKeys = (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape' || e.currentTarget.ownerDocument === document || e.defaultPrevented || (e.target as Element).closest('[data-terminal]')) return;
+    if (popup.keys(e.nativeEvent)) e.preventDefault();
+  };
+
   // A session just launched or filed is brought into sight.
   const newcomer = filing.seated === null ? undefined : byId.get(filing.seated)?.at;
   const newX = newcomer?.x, newY = newcomer?.y;
@@ -333,7 +367,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const heir = reading && selected !== null && selected !== reading.id ? byId.get(selected)?.agent.session ?? null : null;
   const pairOf = pair && { a: byId.get(pair.a)?.agent.session, b: byId.get(pair.b)?.agent.session };
   return (
-    <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
+    <div ref={cam.stageRef} onKeyDown={detachedKeys} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
       {...popup.floor}
       onDoubleClick={e => {
         if (!popup.onFloor(e)) return;
@@ -397,7 +431,7 @@ function ZoomBar({ cam, children }: { cam: CameraApi; children: ReactNode }): JS
 /** The filtered project has no agent yet: where it will appear, and a session to start there. */
 function EmptyProject({ project, dispatch }: { project: Project; dispatch: (a: NavAction) => void }): JSX.Element {
   const { t } = useI18n();
-  const where = project.repos.map(r => folderOf(r.path)).join(' · ') || t.atelier.empty.noRepo;
+  const where = project.repos.map(r => folderOf(r.path)).join(' · ') || t.board.empty.noRepo;
   return (
     <div className="empty-project">
       <ProjectSwatch project={project} />

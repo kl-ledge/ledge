@@ -30,6 +30,8 @@ const LOGO = 1.02;
 /** What a press, a hover or a menu does; one object for the board's whole life, so that it never makes an agent draw again. */
 export interface AgentApi {
   toggle(id: string): void;
+  /** Ctrl or ⌘ + click, as on a session of the sidebar: its page in a tab, on the right. */
+  beside(id: string): void;
   helper(id: string, helper: string): void;
   menu(id: string, e: MouseEvent<HTMLElement>): void;
   press(id: string, e: PointerEvent<HTMLElement>): void;
@@ -76,7 +78,7 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
   return (
     <div className={cls('board-agent', `is-${state}`, p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
       <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected} title={topic ?? undefined}
-        onClick={() => api.toggle(id)} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
+        onClick={e => { if (e.ctrlKey || e.metaKey) api.beside(id); else api.toggle(id); }} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(id); }} onPointerLeave={() => api.hover(null)}
         onFocus={e => api.focus(id, e)} onBlur={() => api.blur()} className={cls(p.menuOpen && 'menu-open')}>
         <span className={cls('board-ring', pet !== null && 'pet-on')} style={{ width: r * 2, height: r * 2 }}>

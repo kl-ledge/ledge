@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ClientMessage, DaemonInfo } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, type MockDaemon } from './helpers';
+import { boardAgent, boardZone, boot, closeDaemons, type MockDaemon } from './helpers';
 
 beforeEach(() => localStorage.clear());
 afterEach(async () => { cleanup(); await closeDaemons(); });
@@ -23,15 +23,14 @@ const activeTab = () => screen.queryAllByRole('tab').filter(t => t.closest('.dv-
 const sent = (d: MockDaemon) => d.received.filter(m => m.type !== 'snapshot.request' && m.type !== 'openrig.status' && m.type !== 'client.hello');
 /** J walks the agents; stops on the one named. */
 async function walkTo(user: { keyboard(k: string): Promise<void> }, name: string) {
-  for (let i = 0; i < 6 && document.activeElement !== seat(name); i++) await user.keyboard('j');
-  expect(seat(name)).toHaveFocus();
+  for (let i = 0; i < 6 && document.activeElement !== boardAgent(name); i++) await user.keyboard('j');
+  expect(boardAgent(name)).toHaveFocus();
 }
-const seat = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
 
-describe('the session menu in the atelier', () => {
-  it('right click on a seat opens the session menu at the pointer; Archiver on a finished agent archives it', async () => {
+describe('the session menu on the board', () => {
+  it('right click on an agent opens the session menu at the pointer; Archiver on a finished agent archives it', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(seat('Bix'), { clientX: 120, clientY: 80 });
+    fireEvent.contextMenu(boardAgent('Bix'), { clientX: 120, clientY: 80 });
     const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
     expect(menu).toHaveStyle({ position: 'fixed' });
     expect(within(menu).getAllByRole('menuitem').map(i => i.getAttribute('aria-label'))).toEqual([
@@ -44,7 +43,7 @@ describe('the session menu in the atelier', () => {
 
   it('a live agent offers End and End and archive; the sub-agent note says who leaves with it', async () => {
     const { user } = await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(seat('Otto'));
+    fireEvent.contextMenu(boardAgent('Otto'));
     const menu = await screen.findByRole('menu', { name: 'Manage Otto' });
     expect(within(menu).getAllByRole('menuitem').map(i => i.getAttribute('aria-label'))).toEqual([
       'Open', 'Open to the right', 'Its terminal', 'Open in Cursor', 'Rename', 'Move to…', 'Move up', 'Move down', 'To the top of the project', 'Hand over', 'End session', 'End and archive…', 'Delete…'
@@ -54,21 +53,17 @@ describe('the session menu in the atelier', () => {
     expect(await screen.findByRole('alertdialog', { name: 'End and archive Otto?' })).toBeVisible();
   });
 
-  it('the seat « … » opens the same menu; Escape closes it and gives the focus back', async () => {
+  it('Escape closes it and gives the focus back to the agent', async () => {
     const { user } = await boot({ sessions: SESSIONS, daemon: CAN });
-    const more = screen.getByRole('button', { name: 'Manage Bix' });
-    expect(more).toHaveAttribute('aria-haspopup', 'menu');
-    await user.click(more);
-    const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
-    expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(within(menu).getByRole('menuitem', { name: 'Open' })).toHaveFocus();
+    await walkTo(user, 'Bix');
+    fireEvent.contextMenu(boardAgent('Bix'));
+    expect(within(await screen.findByRole('menu', { name: 'Manage Bix' })).getByRole('menuitem', { name: 'Open' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(more).toHaveFocus();
-    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(boardAgent('Bix')).toHaveFocus();
   });
 
-  it('E archives, Del asks to delete, F2 renames and T opens the terminal of the focused agent; a sub-agent seat has no menu', async () => {
+  it('E archives, Del asks to delete, F2 renames and T opens the terminal of the focused agent; a subagent has no menu', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, daemon: CAN });
     await walkTo(user, 'Bix');
     await user.keyboard('e');
@@ -89,7 +84,7 @@ describe('the session menu in the atelier', () => {
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.label', id: 'otto', label: 'Atelier' }));
     expect(screen.queryByRole('textbox', { name: /^Nickname for/ })).toBeNull();
 
-    // A sub-agent seat opens no menu.
+    // A subagent opens no menu.
     const helper = screen.getByRole('button', { name: /^Explore, subagent of Otto/ });
     fireEvent.contextMenu(helper);
     expect(screen.queryByRole('menu')).toBeNull();
@@ -106,7 +101,7 @@ describe('the session menu in the atelier', () => {
   it('a session launched outside Ledge cannot be ended from it: End is disabled with the reason, Archive archives it at once with Undo', async () => {
     const ext = fakeSession('ext', { name: 'Ext', cwd: '/w/ledge', state: 'working', source: 'hook_only', tmuxSession: null });
     const { d, user } = await boot({ sessions: [...SESSIONS, ext], daemon: CAN });
-    fireEvent.contextMenu(seat('Ext'));
+    fireEvent.contextMenu(boardAgent('Ext'));
     const menu = await screen.findByRole('menu', { name: 'Manage Ext' });
     const end = within(menu).getByRole('menuitem', { name: 'End session' });
     expect(end).toBeDisabled();
@@ -120,11 +115,11 @@ describe('the session menu in the atelier', () => {
 
   it('Rename is disabled for a finished session', async () => {
     await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(seat('Bix'));
+    fireEvent.contextMenu(boardAgent('Bix'));
     expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeDisabled();
   });
 
-  it('the table menu archives every finished principal of that table', async () => {
+  it('the zone menu archives every finished agent of that project', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, daemon: CAN });
     await user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
     await user.click(screen.getByRole('menuitem', { name: 'Archive finished' }));
@@ -133,7 +128,7 @@ describe('the session menu in the atelier', () => {
 
   it('Move to… moves that session alone into the chosen project: no rule, its folder stays where it was (#127)', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(seat('Bix'));
+    fireEvent.contextMenu(boardAgent('Bix'));
     const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
     await user.click(within(menu).getByRole('menuitem', { name: 'Move to…' }));
     expect(within(menu).queryByRole('menuitem', { name: 'Ledge' })).toBeNull();
@@ -143,14 +138,14 @@ describe('the session menu in the atelier', () => {
     const set = d.received.find(m => m.type === 'projects.set') as Extract<ClientMessage, { type: 'projects.set' }>;
     expect(set.projects.sessions).toEqual([{ machine: 'local', session: 'bix', project: 'docs' }]);
     expect(set.projects.rules).toEqual([]);
-    // Bix sits at Docs; Otto and Cleo, in the same folder, stay at Ledge.
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Docs table' })).getByRole('button', { name: /^Bix,/ })).toBeVisible());
-    expect(within(screen.getByRole('region', { name: 'Ledge table' })).getByRole('button', { name: /^Otto,/ })).toBeVisible();
+    // Bix moves to Docs, which appears; Otto and Cleo, in the same folder, stay in Ledge.
+    await waitFor(() => expect(boardZone('Docs')).toContainElement(boardAgent('Bix')));
+    expect(boardZone('Ledge')).toContainElement(boardAgent('Otto'));
   });
 
   it('« …with its folder » files the folder too: a rule, as before #127', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(seat('Bix'));
+    fireEvent.contextMenu(boardAgent('Bix'));
     const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
     await user.click(within(menu).getByRole('menuitem', { name: 'Move to…' }));
     await user.click(within(menu).getByRole('menuitem', { name: 'Docs with its folder' }));
@@ -160,15 +155,15 @@ describe('the session menu in the atelier', () => {
     expect(set.projects.sessions ?? []).toEqual([]);
   });
 
-  it('a card of No project has the menu too', async () => {
+  it('an agent of No project has the menu too', async () => {
     await boot({ sessions: SESSIONS, daemon: CAN });
-    fireEvent.contextMenu(within(screen.getByRole('region', { name: 'No project' })).getByRole('button', { name: /^Kit,/ }));
+    fireEvent.contextMenu(boardAgent('Kit'));
     expect(await screen.findByRole('menu', { name: 'Manage Kit' })).toBeVisible();
   });
 
   it('a machine that cannot archive: Archive, Delete and Resume are disabled and say to update Ledge there', async () => {
     const { d } = await boot({ sessions: SESSIONS, daemon: OLD });
-    fireEvent.contextMenu(seat('Bix'));
+    fireEvent.contextMenu(boardAgent('Bix'));
     const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
     for (const name of ['Resume session', 'Archive', 'Delete…']) {
       const item = within(menu).getByRole('menuitem', { name });
@@ -182,13 +177,13 @@ describe('the session menu in the atelier', () => {
   it('an offline session: Rename is disabled and F2 does nothing, but Terminal and T show its pane', async () => {
     const lost = fakeSession('lost', { name: 'Lost', cwd: '/w/ledge', state: 'working', offline: true });
     const { d, user } = await boot({ sessions: [...SESSIONS, lost], daemon: CAN });
-    fireEvent.contextMenu(seat('Lost'));
+    fireEvent.contextMenu(boardAgent('Lost'));
     const menu = await screen.findByRole('menu', { name: 'Manage Lost' });
     expect(within(menu).getByRole('menuitem', { name: 'Its terminal' })).toBeEnabled();
     expect(within(menu).getByRole('menuitem', { name: 'Rename' })).toBeDisabled();
     expect(within(menu).getByRole('menuitem', { name: 'Delete…' })).toHaveTextContent('Del');
     await user.keyboard('{Escape}');
-    // The menu hands the focus back without choosing the seat: J chooses it.
+    // The menu hands the focus back without choosing the agent: J chooses it.
     await user.keyboard('j');
     await walkTo(user, 'Lost');
     await user.keyboard('{F2}');

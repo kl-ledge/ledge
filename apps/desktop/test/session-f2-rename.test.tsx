@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { DaemonInfo } from '@ledge/protocol';
-import { boot, closeDaemons, listSessions, type MockDaemon } from './helpers';
+import { boot, closeDaemons, listSessions, type MockDaemon, sessionRow } from './helpers';
 
 beforeEach(() => localStorage.clear());
 afterEach(async () => { cleanup(); await closeDaemons(); });
@@ -17,7 +17,7 @@ const dvTab = (name: string) => screen.getAllByRole('tab').find(t => t.closest('
 
 async function open(name: string, id: string) {
   const env = await boot({ sessions: listSessions(), list: true, daemon: CAN });
-  await env.user.click(screen.getByRole('button', { name: new RegExp(`^${name},`) }));
+  await env.user.click(sessionRow(name));
   await waitFor(() => expect(shown()).toBe(`local:${id}`));
   return env;
 }
@@ -80,7 +80,7 @@ describe('F2 on a session page renames that session (#17)', () => {
   it('a finished session\'s page: F2 opens nothing (its menu greys Rename)', async () => {
     const { d, user } = await boot({ sessions: listSessions(), list: true, daemon: CAN });
     await user.click(screen.getByRole('button', { name: '+1 finished' }));
-    await user.click(screen.getByRole('button', { name: /^Bix,/ }));
+    await user.click(sessionRow('Bix'));
     await waitFor(() => expect(shown()).toBe('local:bix'));
     (document.activeElement as HTMLElement | null)?.blur();
     pressF2(document.body);

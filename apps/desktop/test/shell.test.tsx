@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { App } from '../src/App';
-import { boot, closeDaemons, declarations, openProjectEditor, TWO_PROJECTS } from './helpers';
+import { boot, closeDaemons, declarations, openProjectEditor, TWO_PROJECTS, boardZone } from './helpers';
 
 // « Open in Ledge » from the island, delivered by hand: the shell's event never fires outside Tauri.
 const island = vi.hoisted(() => ({ open: null as null | ((raw: string) => void) }));
@@ -55,13 +55,13 @@ describe('the Atelier shell', () => {
   it('there is no List tab; booting on a stored list shows the atelier', async () => {
     const { view, client } = await boot({ projects: TWO_PROJECTS, list: true });
     expect(screen.queryByRole('tab', { name: 'List' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+    expect(boardZone('Ledge')).toBeVisible();
     expect(JSON.parse(localStorage.getItem('desktop.overview')!)).toMatchObject({ view: 'atelier' });
     view.unmount();
     localStorage.setItem('desktop.overview', JSON.stringify({ view: 'list', helpers: true, paused: false }));
     render(<App client={client} />);
     // The IDE opens on its Atelier tab again, never a list.
-    expect(await screen.findByRole('region', { name: 'Ledge table' })).toBeVisible();
+    await waitFor(() => expect(boardZone('Ledge')).toBeVisible());
     expect(screen.queryByRole('tab', { name: 'List' })).toBeNull();
   });
 

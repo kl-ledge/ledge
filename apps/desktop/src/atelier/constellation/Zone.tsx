@@ -81,7 +81,7 @@ function rigItems({ rig, agents }: BoardZone, t: Messages, dispatch: (a: NavActi
   const operator = rig!.kind === 'kernel' ? seats.find(s => s.rig?.role === (coordinator ? COORDINATOR_ID : 'operator.agent')) : undefined;
   const machine = seats[0]?.machineId;
   return <>
-    {operator && <MenuItem onSelect={() => dispatch(openClick(operator.id, { ctrlKey: false, metaKey: false }))}><span><Icon d={SHELL_ICONS.mail} size={13} />{coordinator ? t.openrig.writeToLedge : t.openrig.talkToOperator}</span></MenuItem>}
+    {operator && <MenuItem onSelect={e => dispatch(openClick(operator.id, e))}><span><Icon d={SHELL_ICONS.mail} size={13} />{coordinator ? t.openrig.writeToLedge : t.openrig.talkToOperator}</span></MenuItem>}
     <MenuItem onSelect={() => dispatch({ type: 'openrig', ...(machine ? { machine } : {}) })}><span><Icon d={SHELL_ICONS.rig} size={13} />{t.rooms.manageRig}</span></MenuItem>
   </>;
 }

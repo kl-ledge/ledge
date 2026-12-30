@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import type { UserEvent } from '@testing-library/user-event';
 import type { ClientMessage, Projects, RepoInfo } from '@ledge/protocol';
 import type { DaemonClient } from '@ledge/fleet';
-import { boot, closeDaemons, openProjectEditor, PROJECTS, type MockDaemon } from './helpers';
+import { boot, closeDaemons, openProjectEditor, PROJECTS, type MockDaemon, boardAgent, boardZone } from './helpers';
 import { LangProvider } from '../src/i18n/lang';
 import { MESSAGES } from '../src/i18n/messages';
 import { ProjectDialog } from '../src/projects/ProjectDialog';
@@ -244,7 +244,7 @@ describe('the project editor: editing a project', () => {
   }
   const rowOf = (dialog: ReturnType<typeof within>, name: string, machine: string) => dialog.getByRole('button', { name: `Remove ${name} (${machine})` }).closest('li')!;
 
-  it('« Edit project » from a table: its repositories with their branch, « not found », « offline »; a rename keeps the id', async () => {
+  it('« Edit project » from its zone: its repositories with their branch, « not found », « offline »; a rename keeps the id', async () => {
     const { d, side, user, dialog, sent } = await editLedge();
     const name = dialog.getByRole('textbox', { name: 'Name' });
     expect(name).toHaveValue('Ledge');
@@ -279,7 +279,7 @@ describe('the project editor: editing a project', () => {
     expect(setsOf(d)[0]!.projects.projects[1]).toEqual(EDITED.projects[1]);
     expect(notice()).toHaveTextContent('Ledge Desktop saved.');
     expect(side.getByRole('button', { name: /^Ledge Desktop/ })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Ledge Desktop table' })).toBeVisible();
+    expect(boardZone('Ledge Desktop')).toBeVisible();
   });
 
   it('« Remove » takes a repository out of the draft; saving sends the list without it', async () => {
@@ -445,10 +445,10 @@ describe('the project editor: editing a project', () => {
 });
 
 describe('the project editor: « Move to › New project… »', () => {
-  it('the agent\'s folder and « Also file » are prefilled; once saved, the agent sits at the new table and the notice says so', async () => {
+  it('the agent\'s folder and « Also file » are prefilled; once saved, the agent is in the new project’s zone and the notice says so', async () => {
     const { d, user } = await boot();
-    const zone = within(screen.getByRole('region', { name: 'No project' }));
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
+    fireEvent.contextMenu(boardAgent('Kit'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to…' }));
     await user.click(screen.getByRole('menuitem', { name: /New project…/ }));
     const dialog = within(screen.getByRole('dialog', { name: 'New project' }));
     const row = dialog.getByRole('button', { name: 'Remove tmp (Local)' }).closest('li')!;
@@ -466,12 +466,13 @@ describe('the project editor: « Move to › New project… »', () => {
     expect(sent.projects.at(-1)).toEqual({ id: 'scratch', name: 'Scratch', color: 'violet', description: '', repos: [{ machine: 'local', path: '/tmp' }] });
     expect(sent.rules).toEqual([{ machine: 'local', path: '/tmp', project: 'scratch' }]);
     expect(notice()).toHaveTextContent('Project Scratch created. Kit joins its table.');
-    expect(within(screen.getByRole('region', { name: 'Scratch table' })).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+    expect(boardZone('Scratch')).toContainElement(boardAgent('Kit'));
   });
 
   it('an agent unchecked from « Also file » is not filed', async () => {
     const { d, user } = await boot();
-    await user.click(within(screen.getByRole('region', { name: 'No project' })).getByRole('button', { name: 'Move to…' }));
+    fireEvent.contextMenu(boardAgent('Kit'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to…' }));
     await user.click(screen.getByRole('menuitem', { name: /New project…/ }));
     const dialog = within(screen.getByRole('dialog', { name: 'New project' }));
     await user.click(dialog.getByRole('checkbox', { name: 'Kit' }));

@@ -69,7 +69,7 @@ describe('the IDE shell', () => {
     await mount();
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Atelier'));
     expect(tabs()).toHaveLength(1);
-    expect(document.querySelector('.ide-pane .atelier-floor')).not.toBeNull();
+    expect(document.querySelector('.ide-pane .board-stage')).not.toBeNull();
   });
 
   it('a session clicked in Projets opens a preview tab with its name; a second click opens no other', async () => {
@@ -81,7 +81,7 @@ describe('the IDE shell', () => {
     expect(preview('Otto')).toBe(true);
     // Only the tab in front draws its content: Otto's session page, not the atelier.
     await waitFor(() => expect(document.querySelector('.ide-pane .conversation-workspace')).not.toBeNull());
-    expect(document.querySelector('.ide-pane .atelier-floor')).toBeNull();
+    expect(document.querySelector('.ide-pane .board-stage')).toBeNull();
     await user.click(tree.getByRole('button', { name: /^Otto/ }));
     expect(tabs()).toHaveLength(2);
     // Spec 2026-11-26-preview-tabs: the next single click replaces the preview in place; a double click keeps it.
@@ -642,7 +642,7 @@ describe('preview tabs', () => {
     await waitFor(() => expect(within(pane()).getAllByRole('radio')[at]).toBeChecked());
   });
 
-  it('a click in a preview that opens another tab keeps the first; the new one is the preview', async () => {
+  it('a click in a preview that opens another tab keeps the first, from an agent’s chat too', async () => {
     const { user } = await mount();
     // The Atelier closed, then opened again from the activity bar: a preview.
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Atelier'));
@@ -652,9 +652,11 @@ describe('preview tabs', () => {
     await waitFor(() => expect(isPreview('Atelier')).toBe(true));
     const agent = await waitFor(() => { const a = pane().querySelector<HTMLElement>('[data-agent]'); expect(a).not.toBeNull(); return a!; });
     await user.click(agent);
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir dans un onglet' }));
     await waitFor(() => expect(names()).toHaveLength(2));
     expect(names()[0]).toBe('Atelier');
     expect(isPreview('Atelier')).toBe(false);
-    expect(isPreview(names()[1]!)).toBe(true);
+    // Asked for by its button, it stays; a row of the sidebar opens a preview.
+    expect(isPreview(names()[1]!)).toBe(false);
   });
 });

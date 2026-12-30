@@ -75,7 +75,7 @@ export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onH
             </button>
           ))}
         </div>
-        <button type="button" className="board-popup-act" aria-label={t.board.popup.tab} title={t.board.popup.tab} onClick={e => onTab(view, e)}><Icon d={ICONS.external.d} size={15} /></button>
+        <button type="button" className="board-popup-act" data-keep aria-label={t.board.popup.tab} title={t.board.popup.tab} onClick={e => onTab(view, e)}><Icon d={ICONS.external.d} size={15} /></button>
         <button type="button" className="board-popup-act" aria-label={t.board.popup.close} title={t.board.popup.closeKey} onClick={onClose}><Icon d={ICONS.close.d} size={15} /></button>
       </header>
       {heir && (

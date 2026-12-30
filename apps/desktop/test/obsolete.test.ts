@@ -3,8 +3,8 @@ import { OBSOLETE_KEYS, purgeObsolete } from '../src/state/obsolete';
 
 describe('purgeObsolete', () => {
   beforeEach(() => localStorage.clear());
-  it('removes the old Team / Meeting keys and keeps every other desktop key', () => {
-    expect(OBSOLETE_KEYS).toEqual(['desktop.view', 'desktop.selected', 'desktop.panel', 'desktop.drafts', 'desktop.thread', 'desktop.launch']);
+  it('removes the old Team / Meeting keys and the old Atelier’s seats and keeps every other desktop key', () => {
+    expect(OBSOLETE_KEYS).toEqual(['desktop.view', 'desktop.selected', 'desktop.panel', 'desktop.drafts', 'desktop.thread', 'desktop.launch', 'desktop.atelier.seats']);
     for (const k of OBSOLETE_KEYS) localStorage.setItem(k, '{"view":"room"}');
     const kept = ['desktop.lang', 'desktop.theme', 'desktop.accent', 'desktop.panelScale', 'desktop.sounds', 'desktop.notify', 'desktop.dnd', 'desktop.tool', 'desktop.update.auto', 'desktop.machines', 'ledge.lang'];
     for (const k of kept) localStorage.setItem(k, 'x');

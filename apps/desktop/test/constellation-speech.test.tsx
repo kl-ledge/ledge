@@ -37,7 +37,7 @@ vi.mock('../src/atelier/constellation/motion/useBoardMotion', () => ({ useBoardM
 const screenKeys: ScreenKeys = { current: null };
 const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
-const filing = { seated: null, canFile: vi.fn(() => true), file: vi.fn() };
+const filing = { seated: null, carry: vi.fn(), canFile: vi.fn(() => true), file: vi.fn() };
 const navOf = (paused: boolean) => initialNav({ helpers: false, paused } as Parameters<typeof initialNav>[0]);
 const NAV = navOf(false), PAUSED = navOf(true);
 const board = (sessions: readonly Session[], o: Partial<BoardProps> = {}) => (
@@ -319,6 +319,28 @@ describe('an envelope', () => {
     await act(async () => { vi.advanceTimersByTime(200); });
     rerender(board(after, { links: ALL })); await settle();
     expect(flights()).toHaveLength(0);
+  });
+
+  it('one whose line starts being drawn just before the 5 s wakes nobody until the drawing ends', async () => {
+    vi.useFakeTimers();
+    let open = () => {};
+    line.ready = () => new Promise<void>(done => { open = done; });
+    const before = team(), after = wrote(before, 'ada', 'Ben, Cleo');
+    const { rerender } = render(board(before));
+    rerender(board(after, { links: [] })); await settle();
+    await act(async () => { vi.advanceTimersByTime(4995); });
+    rerender(board(after, { links: ALL })); await settle();
+    const armed = vi.spyOn(globalThis, 'setTimeout');
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    // One for each of the two envelopes, when their 5 s end.
+    expect(armed.mock.calls.length).toBeLessThan(5);
+    expect(flights()).toHaveLength(2);
+    armed.mockRestore();
+    // The drawing stops for want of a line: what it lasted is given back, no more.
+    rerender(board(after, { links: [] })); await settle();
+    await act(async () => { vi.advanceTimersByTime(20); });
+    expect(flights()).toHaveLength(0);
+    open();
   });
 
   it('one that left in time ends its way after the 5 s', async () => {

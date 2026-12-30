@@ -40,7 +40,7 @@ vi.mock('../src/motionPreferences', async original => ({ ...await original<typeo
 const screenKeys: ScreenKeys = { current: null };
 const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
-const filing = { seated: null, canFile: vi.fn(() => true), file: vi.fn() };
+const filing = { seated: null, carry: vi.fn(), canFile: vi.fn(() => true), file: vi.fn() };
 const navOf = (paused: boolean, project = 'all') => { const nav = initialNav({ helpers: false, paused } as Parameters<typeof initialNav>[0]); return { ...nav, place: { ...nav.place, project } } as typeof nav; };
 const machines = (...ids: string[]) => ids.map(id => ({ id, ready: true }));
 const NAV = navOf(false), PAUSED = navOf(true), ONLY_SHOP = navOf(false, 'shop');

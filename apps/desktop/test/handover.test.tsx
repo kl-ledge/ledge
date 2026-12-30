@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, PROJECTS } from './helpers';
+import { boot, closeDaemons, PROJECTS, sessionRow, boardAgent } from './helpers';
 import { nearLimit } from '../src/tasks/useTasksApi';
 
 const AT = '2026-10-26T08:00:00.000Z';
@@ -22,20 +22,20 @@ describe('a session near its context limit (context handover spec §3.2)', () =>
     await waitFor(() => expect(gauge(/^Otto/)).toHaveTextContent('85 %'));
     expect(gauge(/^Pim/)).toBeNull();
     d.onMessage(m => { if (m.type === 'session.handover') d.push({ type: 'session.handover.result', rid: m.rid, ok: true }); });
-    await user.click(screen.getByRole('button', { name: /^Otto,/ }));
-    // The IDE's session bar carries the gauge; « Hand over » is in the session's « … » menu (its seat's, in the Atelier).
+    await user.click(sessionRow('Otto'));
+    // The IDE's session bar carries the gauge; « Hand over » is in the session's « … » menu (its agent's, in the Atelier).
     await waitFor(() => expect(document.querySelector('.ide-bar .ugauge')).not.toBeNull());
     expect(document.querySelector('.ide-bar')!.textContent).toContain('85\u00a0%');
     expect(document.querySelector('.ide-bar')!.textContent).not.toContain('Hand over');
     await user.click(screen.getByRole('button', { name: 'Atelier (tab)' }));
-    await user.click(screen.getByRole('button', { name: 'Manage Otto' }));
+    fireEvent.contextMenu(boardAgent('Otto'));
     const item = await screen.findByRole('menuitem', { name: 'Hand over' });
     expect(item).toHaveTextContent('context 85 %');
     await user.click(item);
     await waitFor(() => expect(d.received).toContainEqual({ type: 'session.handover', rid: expect.any(String), id: 'otto' }));
     // Under way: the page says so.
     d.push({ type: 'session.updated', session: fakeSession('otto', { name: 'Otto', cwd: '/w/ledge', state: 'idle', context: ctx(170_000), handover: { state: 'briefing', at: AT } }) });
-    await user.click(screen.getByRole('button', { name: /^Otto,/ }));
+    await user.click(sessionRow('Otto'));
     expect(await screen.findByText('relief: brief asked')).toBeVisible();
   });
 

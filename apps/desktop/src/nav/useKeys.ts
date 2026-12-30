@@ -119,9 +119,10 @@ function tabKeys(e: KeyboardEvent, ide: TabKeys, mod: boolean, free: boolean): b
   return true;
 }
 
-/** The terminal's Ctrl + ²: the keyboard goes back to the thread's scroller, or to the page's panel while « Modifications » hides it. */
-export function focusThread(): void {
-  const to = document.querySelector<HTMLElement>('[data-thread-focus]:not([hidden])') ?? document.querySelector<HTMLElement>('.session-body');
+/** The terminal's Ctrl + ²: the keyboard goes back to the thread's scroller, or to the page's panel while « Modifications » hides it.
+ *  `root`: the page among several (the Atelier's popup beside a session's tab). */
+export function focusThread(root: ParentNode = document): void {
+  const to = root.querySelector<HTMLElement>('[data-thread-focus]:not([hidden])') ?? root.querySelector<HTMLElement>('.session-body');
   to?.focus({ preventScroll: true });
 }
 

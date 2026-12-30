@@ -40,7 +40,7 @@ const TEAM = [session('Ada', { state: 'working' }), session('Ben'), session('Cle
 const screenKeys: ScreenKeys = { current: null };
 const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
-const filing = { seated: null, canFile: vi.fn(() => true), file: vi.fn() };
+const filing = { seated: null, carry: vi.fn(), canFile: vi.fn(() => true), file: vi.fn() };
 const dispatch = vi.fn();
 type Given = Partial<Omit<BoardProps, 'sessions'>> & { wrap?: (n: ReactNode) => ReactNode };
 function board(sessions: readonly Session[] = TEAM, { wrap = n => n, ...o }: Given = {}) {
@@ -273,6 +273,29 @@ describe('dropping an agent', () => {
     expect(node('Ben')).toHaveClass('dim');
     rerender(board([{ ...TEAM[0]!, cwd: '/w/docs' }, ...TEAM.slice(1)]));
     expect(document.querySelector('.dim')).toBeNull();
+  });
+
+  it("a project of the sidebar takes it too, and a zone that goes on under the sidebar does not", () => {
+    render(<>{board()}<div data-project="docs"><b data-testid="row" /></div><i data-testid="bar" /></>);
+    const on = (id: string | null) => { document.elementFromPoint = () => (id === null ? world() : screen.getByTestId(id)); };
+    try {
+      on('bar'); carry('Ada', middleOf('Docs'));
+      expect(filing.carry).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'ada' }), null);
+      up(); expect(filing.file).not.toHaveBeenCalled();
+      on('row'); carry('Ada', [-500, -500]);
+      expect(filing.carry).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'ada' }), 'docs');
+      up(); expect(filing.file).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'ada' }), 'docs');
+      expect(filing.carry).toHaveBeenLastCalledWith(null, undefined);
+    } finally { delete (document as { elementFromPoint?: unknown }).elementFromPoint; }
+  });
+
+  it('gone while it is carried: nobody is filed', () => {
+    const { rerender } = render(board());
+    carry('Ada', middleOf('Docs'));
+    rerender(board(TEAM.slice(1)));
+    expect(filing.carry).toHaveBeenLastCalledWith(null, 'docs');
+    up();
+    expect(filing.file).not.toHaveBeenCalled();
   });
 
   it('its own project, the floor and Escape file nothing', () => {

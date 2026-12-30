@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useCallback, useMemo, type JSX } from 'react';
@@ -48,7 +49,7 @@ const client = {
 const decisions = { busy: () => false, landed: null, decide: vi.fn(() => true), reply: vi.fn(() => true), answer: vi.fn() } as unknown as Decisions;
 const actions = { request: vi.fn(), resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: () => true };
 const menu = { menu: null, open: vi.fn(), rename: vi.fn(), terminal: vi.fn() };
-const filing = { seated: null, canFile: () => true, file: vi.fn() };
+const filing = { seated: null, carry: vi.fn(), canFile: () => true, file: vi.fn() };
 const dispatch = vi.fn(), onOpenTab = vi.fn();
 const HOME = initialNav({ helpers: true, paused: false } as Parameters<typeof initialNav>[0]);
 const WAITS = new Map(), none = () => {};
@@ -381,16 +382,34 @@ describe('the session read stays', () => {
     expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent('Offline');
   });
 
-  it('offline, then out of the lists: it stays, offline, until its machine is back without it', () => {
+  // Its machine answers for itself: it may come back with no session at all, or keep others of its own meanwhile.
+  it.each([['with others', TEAM.slice(1)], ['with nobody', []]])('offline, then out of the lists: it stays, offline, until its machine is back without it, %s', (_, left) => {
+    const away = { machines: [{ id: 'local', ready: false }, { id: 'dev', ready: true }] };
     const { rerender } = render(app());
     click(agent('Ada')); type('Later');
-    rerender(app(TEAM.map(s => ({ ...s, offline: true }))));
-    rerender(app(TEAM.slice(1).map(s => ({ ...s, offline: true }))));
+    rerender(app(TEAM.map(s => ({ ...s, offline: true })), away));
+    rerender(app(TEAM.slice(1).map(s => ({ ...s, offline: true })), away));
     expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent('Offline');
     expect(agent('Ada')).toHaveAttribute('aria-expanded', 'true');
-    rerender(app(TEAM.slice(1)));
+    rerender(app(left));
     expect(popup()).toBeNull();
     expect(memory.get('local:ada').draft).toBe('Later');
+  });
+
+  it('Escape closes it in a detached window too, where the app hears no key, but not from the terminal', () => {
+    const frame = document.body.appendChild(document.createElement('iframe')), other = frame.contentDocument!;
+    try {
+      render(createPortal(app(), other.body));
+      const open = () => other.querySelector('.board-popup');
+      fireEvent.click(other.querySelector('[data-agent="local:ada"], [data-agent="ada"]')!);
+      expect(open()).not.toBeNull();
+      const shell = open()!.appendChild(other.createElement('div'));
+      shell.setAttribute('data-terminal', '');
+      fireEvent.keyDown(shell, { key: 'Escape' });
+      expect(open()).not.toBeNull();
+      fireEvent.keyDown(open()!, { key: 'Escape' });
+      expect(open()).toBeNull();
+    } finally { cleanup(); frame.remove(); }
   });
 
   it('deleted, it closes for good, whether another session has its seat or not', () => {

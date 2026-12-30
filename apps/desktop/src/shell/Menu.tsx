@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type JSX, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type JSX, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 
 export interface MenuTrigger { ref: RefObject<HTMLButtonElement | null>; 'aria-haspopup': 'menu'; 'aria-expanded': boolean; onClick(): void }
 export interface MenuProps {
@@ -107,7 +107,7 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
 }
 
 /** A choice: closes the menu, gives the focus back to its button, then calls onSelect. */
-export function MenuItem({ onSelect, ...rest }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'role'> & { onSelect(): void }): JSX.Element {
+export function MenuItem({ onSelect, ...rest }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onSelect' | 'role'> & { onSelect(e: ReactMouseEvent): void }): JSX.Element {
   const close = useContext(CloseMenu);
-  return <button type="button" {...rest} role="menuitem" onClick={() => { close(); onSelect(); }} />;
+  return <button type="button" {...rest} role="menuitem" onClick={e => { close(); onSelect(e); }} />;
 }

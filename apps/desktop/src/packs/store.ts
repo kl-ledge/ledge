@@ -159,7 +159,10 @@ export async function refreshPacks(): Promise<void> {
   const old = made;
   images = new Map(); made = []; wornFrom = '';
   set({ round: state.round + 1 });
+  const before = turn;
   await follow();
+  // A broken pack stays as it is: the images it still waited for would come with URLs given back below.
+  if (turn === before) turn++;
   // The former URLs once nothing on screen names them any more; a broken pack keeps its own.
   const kept = JSON.stringify(wornPack() ?? {});
   setTimeout(() => { for (const url of old) if (!kept.includes(url)) URL.revokeObjectURL(url); }, PACKS_TIMEOUT_MS);
