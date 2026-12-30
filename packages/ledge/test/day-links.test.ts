@@ -6,12 +6,14 @@ import { LINKS_MAX, LinksMessageSchema, type Session, type ThreadItem } from '@l
 import { DayLinks } from '../src/daemon/dayLinks.js';
 
 type Sent = Extract<ThreadItem, { kind: 'sent' }>;
+type Notice = Extract<ThreadItem, { kind: 'notice' }>;
 type Received = Extract<ThreadItem, { kind: 'received' }>;
 /** A moment of the test's day, in the machine's own time zone as the daemon counts it. */
 const local = (h: number, m = 0, s = 0, day = 15) => new Date(2026, 9, day, h, m, s);
 const DAY = '2026-10-15';
 const sent = (id: string, peer: string | undefined, extra: Partial<Sent> = {}): Sent => ({ kind: 'sent', id, at: local(10).toISOString(), turn: 1, to: peer ?? 'all', ...(peer ? { peer } : {}), text: 'x', status: 'sending', ...extra });
 const received = (id: string, peer: string, extra: Partial<Received> = {}): Received => ({ kind: 'received', id, at: local(10).toISOString(), turn: 1, from: peer, peer, text: 'x', ...extra });
+const task = (id: string, peer: string, extra: Partial<Notice> = {}): Notice => ({ kind: 'notice', id, at: local(10).toISOString(), turn: 1, notice: 'other', task: 'k1', taskOp: 'give', outgoing: true, name: peer, peer, text: 'x', ...extra });
 const session = (id: string, extra: Partial<Session> = {}): Session => ({
   id, name: id, tool: 'claude', cwd: '/w', project: 'w', title: id, tmuxSession: `ledge-${id}`, state: 'working', helpers: [],
   startedAt: local(8).toISOString(), lastActivityAt: local(8).toISOString(), source: 'launcher', ...extra
@@ -74,6 +76,51 @@ describe('DayLinks', () => {
     expect(counts(links)).toEqual([['a', 'b', 1]]);
   });
 
+  it('counts a task given once, and not its return', async () => {
+    const links = await start();
+    links.note('a', task('task-k1-0', 'b')); links.note('a', task('task-k1-0', 'b'));
+    links.note('b', task('notice-1-0', 'a', { outgoing: undefined, taskOp: undefined })); // the other side of the same exchange
+    expect(counts(links)).toEqual([['a', 'b', 1]]);
+    for (const [i, taskOp] of (['done', 'refuse', 'cancel'] as const).entries()) links.note('b', task(`task-k1-${i + 1}`, 'a', { taskOp }));
+    expect(counts(links)).toEqual([['a', 'b', 1]]);
+    links.note('b', task('task-k1-9', 'c', { taskOp: 'pass' }));
+    expect(counts(links)).toEqual([['a', 'b', 1], ['b', 'c', 1]]);
+  });
+
+  it("counts an OpenRig handoff once, on the giver's side", async () => {
+    const links = await start();
+    const row = (id: string, peer: string, extra: Partial<Notice> = {}) => task(id, peer, { task: undefined, taskOp: undefined, rig: { kind: 'handoff', raw: 'rig queue handoff' }, ...extra });
+    links.note('a', row('t1', 'b')); links.note('a', row('t1', 'b', { status: 'delivered' }));
+    links.note('b', row('rig-1-0', 'a', { outgoing: undefined }));
+    expect(counts(links)).toEqual([['a', 'b', 1]]);
+    links.note('a', row('t2', 'b')); links.note('a', row('t2', 'b', { status: 'refused' }));
+    expect(counts(links)).toEqual([['a', 'b', 1]]);
+  });
+
+  it('counts once when the sender clears before the message is read', async () => {
+    const links = await start();
+    links.note('a', sent('t1', 'b')); links.note('a', sent('t1', 'b', { status: 'delivered' }));
+    const late = received('recv-1-0', 'a', { at: local(10, 1).toISOString() });
+    links.note('b', late); links.note('b', late);
+    expect(counts(links)).toEqual([['a', 'b', 1]]);
+    // Only one received item is that message; the next one, sent to several, is another.
+    links.note('b', received('recv-2-0', 'a', { at: local(10, 2).toISOString() }));
+    expect(counts(links)).toEqual([['a', 'b', 2]]);
+    // Neither is one once the sent card was read.
+    links.note('a', sent('t2', 'b')); links.note('a', sent('t2', 'b', { status: 'read' }));
+    links.note('b', received('recv-3-0', 'a', { at: local(10, 3).toISOString() }));
+    expect(counts(links)).toEqual([['a', 'b', 4]]);
+    // The histories read again at a restart add nothing.
+    await links.flush(); links.stop();
+    expect(counts(await start([['b', [late]]]))).toEqual([['a', 'b', 4]]);
+  });
+
+  it('remembers over a restart which message is not read yet', async () => {
+    const before = await start(); before.note('a', sent('t1', 'b')); await before.flush(); before.stop();
+    const after = await start(); after.note('b', received('recv-1-0', 'a'));
+    expect(counts(after)).toEqual([['a', 'b', 1]]);
+  });
+
   it('counts neither a message to oneself nor an unreadable date', async () => {
     const links = await start();
     links.note('a', sent('t1', 'a'));
@@ -97,6 +144,13 @@ describe('DayLinks', () => {
     await before.flush(); before.stop();
     const after = await start([['a', [sent('t1', 'b', { status: 'failed' }), sent('t2', 'b', { status: 'delivered' })]]]);
     expect(counts(after)).toEqual([['a', 'b', 1]]);
+  });
+
+  it('recovers what a hard kill left unsaved', async () => {
+    const before = await start(); before.note('a', sent('t1', 'b')); await before.flush();
+    before.note('a', sent('t2', 'b')); before.stop(); // killed before its save
+    const after = await start([['a', [sent('t1', 'b', { status: 'read' }), sent('t2', 'b', { status: 'delivered' })]]]);
+    expect(counts(after)).toEqual([['a', 'b', 2]]);
   });
 
   it('counts a session found again under its id, whose items start over', async () => {
@@ -148,6 +202,14 @@ describe('DayLinks', () => {
     await vi.waitFor(() => expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ day: DAY, links: [{ a: 'a', b: 'b', n: 2 }], seen: { 'a/t1': {}, 'a/t2': {} } }));
   });
 
+  it('saves under steady traffic', async () => {
+    const links = await start();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    for (let i = 0; i < 12; i++) { links.note('a', sent(`t${i}`, 'b')); await vi.advanceTimersByTimeAsync(500); }
+    links.stop(); vi.useRealTimers();
+    await vi.waitFor(() => expect(existsSync(file)).toBe(true));
+  });
+
   it('restarts at local midnight and tells it', async () => {
     vi.useFakeTimers({ now: local(23, 59, 59) });
     const links = new DayLinks({ file }); open.push(links);
@@ -174,7 +236,7 @@ describe('DayLinks', () => {
 
   it("adds a relay's messages under the session that remains", async () => {
     const links = await start();
-    links.note('old', sent('t1', 'b')); links.note('new', sent('t2', 'b')); links.note('old', sent('t3', 'new'));
+    links.note('old', sent('t1', 'b')); links.note('new', sent('t2', 'b')); links.note('old', sent('t3', 'new')); links.note('old', task('task-k1-1', 'new', { taskOp: 'pass' }));
     const sessions = [session('old', { state: 'exited', exitedAt: local(11).toISOString(), handover: { state: 'done', to: 'new' } as Session['handover'] }), session('new', { startedAt: local(11).toISOString() }), session('b')];
     expect(counts(links, sessions)).toEqual([['b', 'new', 2]]);
   });

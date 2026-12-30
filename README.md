@@ -362,7 +362,7 @@ WSL side, under `~/.ledge` (or `$LEDGE_HOME`):
 | --- | --- |
 | `tmux.conf` | Config of the dedicated tmux server: status bar off, mouse on, 20 000 lines of history, `set-titles` so the Windows Terminal tab follows `${name} · ${topic ?? project}`. Written if missing; an existing file without `set-titles` receives those lines on the next init. |
 | `sessions.json` | The journal, saved 200 ms after each change and reloaded on restart. |
-| `links.json` | How many messages each pair of sessions exchanged today, saved 1 s after each change. Starts over at local midnight. |
+| `links.json` | How many exchanges (messages, tasks handed over) each pair of sessions had today, saved 1 s after the last change, 5 s at most. Starts over at local midnight. |
 | `daemon.log` | Dropped hooks, refused origins, failed injections, poll errors. |
 | `daemon.pid` | PID of the running daemon, removed on a clean stop. |
 | `exit-<id>` | Transient: the agent's exit code, written by the launcher's wrapper and consumed by `ledge claude`. |
