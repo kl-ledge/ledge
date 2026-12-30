@@ -44,17 +44,48 @@ const heldTask = (id: string, tasks: readonly Task[]): Task | undefined => tasks
 const startOf = (s: Session): number => Date.parse(s.startedAt) || 0;
 const byStart = (a: Session, b: Session): number => startOf(a) - startOf(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** The sessions' seats: session id → the first session of its relay chain, and → the session now holding it. */
-function seatsOf(sessions: readonly Session[], projectIdOf: (s: Session) => string | null) {
-  const known = new Map(sessions.map(s => [s.id, s]));
-  const heirs = heirsOf(sessions, id => { const s = known.get(id); return s ? projectIdOf(s) : null; });
-  const first = new Map<string, Session>();
-  for (const [id, heir] of heirs) {
-    const s = known.get(id)!, before = first.get(heir);
-    if (!before || byStart(s, before) < 0) first.set(heir, s);
+/** The board's seats, session id → seat, for the next `boardOf`. The sessions shown are enough: a relay's chain holds the one before. */
+export const seatsOf = (zones: readonly BoardZone[]): Map<string, string> =>
+  new Map(zones.flatMap(z => z.agents.map(a => [a.session.id, a.seat] as const)));
+
+/** The sessions that follow one another in a seat, oldest first and the last heir at the end; `shown`: the one the board draws. */
+interface Chain { members: Session[]; shown: Session }
+
+/** The relay chains with a session on the board: one circle each, the last heir's when it is there, else the latest one's. */
+function chainsOf(onBoard: readonly Session[], sessions: readonly Session[], projectIdOf: (s: Session) => string | null): Chain[] {
+  const known = new Map([...onBoard, ...sessions].map(s => [s.id, s]));
+  const heirs = heirsOf([...known.values()], id => projectIdOf(known.get(id)!));
+  const heirOf = (s: Session) => heirs.get(s.id) ?? s.id;
+  const inOrder = (all: readonly Session[], heir: string) => [...all].sort((a, b) => Number(a.id === heir) - Number(b.id === heir) || byStart(a, b));
+  const byHeir = (all: Iterable<Session>) => {
+    const groups = new Map<string, Session[]>();
+    for (const s of all) groups.set(heirOf(s), [...(groups.get(heirOf(s)) ?? []), s]);
+    return groups;
+  };
+  const members = byHeir(known.values());
+  return [...byHeir(onBoard)].map(([heir, shown]) => ({ members: inOrder(members.get(heir)!, heir), shown: inOrder(shown, heir).at(-1)! }));
+}
+
+/**
+ * Shown session id → its seat, never the same for two chains. A chain keeps the seat one of its sessions had on the previous board,
+ * the oldest one's first; else it takes its first session's id. When two want one seat, the chain whose shown session had it wins,
+ * then one that had it through an earlier session, then the first started.
+ */
+function seatChains(chains: readonly Chain[], before: ReadonlyMap<string, string>): Map<string, string> {
+  const claims = chains.map(({ members, shown }) => {
+    const had = members.flatMap(s => before.get(s.id) ?? []);
+    return { shown, first: members[0]!, wants: [...had, ...members.map(s => s.id)], rank: had.length === 0 ? 2 : had[0] === before.get(shown.id) ? 0 : 1 };
+  }).sort((a, b) => a.rank - b.rank || byStart(a.first, b.first));
+  const taken = new Set<string>();
+  const seats = new Map<string, string>();
+  for (const { shown, wants } of claims) {
+    let seat = wants.find(id => !taken.has(id));
+    // A relieved session that was resumed finds its own id held by its heir: it gets a new one.
+    for (let n = 2; seat === undefined; n++) if (!taken.has(`${shown.id}#${n}`)) seat = `${shown.id}#${n}`;
+    taken.add(seat);
+    seats.set(shown.id, seat);
   }
-  const heirOf = (id: string) => heirs.get(id) ?? id;
-  return { heirOf, seatOf: (id: string) => first.get(heirOf(id))?.id ?? id };
+  return seats;
 }
 
 type Room = Pick<BoardZone, 'key' | 'project' | 'rig'> & { sessions: Session[] };
@@ -68,11 +99,12 @@ const roomsOf = (scene: AtelierScene): Room[] => [
  *
  * `sessions`: every session known, the archived ones included, since a relay is followed through those that ended. `held`: the
  * session read in the popup, kept in its zone once the scene dropped it. `projects`: names the zone of a `held` that was alone in
- * its project; without it that session goes to « Sans projet ».
+ * its project; without it that session goes to « Sans projet ». `seats`: the previous board's (`seatsOf`), so that a seat outlives
+ * the deletion of the session that gave it its id.
  */
 export function boardOf(scene: AtelierScene, o: {
   sessions: readonly Session[]; tasks: readonly Task[]; projectIdOf(s: Session): string | null; helpers: boolean;
-  held?: Session | null; projects?: Projects | null;
+  held?: Session | null; projects?: Projects | null; seats?: ReadonlyMap<string, string>;
 }): BoardZone[] {
   const rooms = roomsOf(scene);
   const { held } = o;
@@ -84,25 +116,19 @@ export function boardOf(scene: AtelierScene, o: {
     else rooms.push(room!);
   }
 
-  const { heirOf, seatOf } = seatsOf(held && !o.sessions.some(s => s.id === held.id) ? [...o.sessions, held] : o.sessions, o.projectIdOf);
-  // One circle per seat: a relieved session still shown gives way to the one that took its seat, else to the latest of its chain.
-  const holder = new Map<string, Session>();
-  for (const s of rooms.flatMap(r => r.sessions)) {
-    const seat = seatOf(s.id), other = holder.get(seat);
-    if (!other || heirOf(s.id) === s.id || (heirOf(other.id) !== other.id && byStart(s, other) > 0)) holder.set(seat, s);
-  }
+  const seats = seatChains(chainsOf(rooms.flatMap(r => r.sessions), o.sessions, o.projectIdOf), o.seats ?? new Map());
 
-  const agentOf = (session: Session, zone: string): BoardAgent => {
+  const agentOf = (session: Session, seat: string, zone: string): BoardAgent => {
     const doing = doingOf(session);
     return {
-      session, seat: seatOf(session.id), zone, state: stateOf(session),
+      session, seat, zone, state: stateOf(session),
       topic: (heldTask(session.id, o.tasks)?.title ?? taskOf(session)) || null,
       doing: doing ? doing.label || doing.tool : null,
       helpers: o.helpers ? liveHelpers(session) : []
     };
   };
   return rooms
-    .map(({ sessions, ...zone }) => ({ ...zone, agents: sessions.filter(s => holder.get(seatOf(s.id)) === s).map(s => agentOf(s, zone.key)) }))
+    .map(({ sessions, ...zone }) => ({ ...zone, agents: sessions.flatMap(s => { const seat = seats.get(s.id); return seat === undefined ? [] : [agentOf(s, seat, zone.key)]; }) }))
     .filter(z => z.agents.length > 0)
     .sort((a, b) => Number(a.key === NO_PROJECT) - Number(b.key === NO_PROJECT) || b.agents.length - a.agents.length);
 }

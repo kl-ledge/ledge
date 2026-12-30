@@ -75,8 +75,7 @@ function planConstellation(seats: readonly string[], weight: (a: string, b: stri
 /**
  * The places of a zone's agents. Without `prev`, a full plan. With it nobody who is already placed moves, whatever the weights:
  * a leaver frees its place and a newcomer takes the free one closest to those it talks to; only a newcomer without any free place
- * has the zone planned again. A place freed in this very call goes first: a seat takes the id of its next session when its first
- * one is deleted, which reads here as one leaving and one arriving at once.
+ * has the zone planned again.
  */
 export function planZone(seats: readonly string[], weight: (a: string, b: string) => number, prev?: ZonePlan): ZonePlan {
   const known = prev ? seats.filter(s => prev.at.has(s)) : [];
@@ -91,36 +90,58 @@ export function planZone(seats: readonly string[], weight: (a: string, b: string
   const { slots } = prev;
   const at = new Map(known.map(s => [s, prev.at.get(s)!]));
   const taken = new Set(at.values());
-  const free = new Set(slots.keys());
-  for (const place of taken) free.delete(place);
-  const justFreed = new Set([...prev.at.values()].filter(place => !taken.has(place)));
+  const free = new Set([...slots.keys()].filter(place => !taken.has(place)));
   for (const seat of seats) {
     if (at.has(seat)) continue;
     const lines = [...at].map(([other, place]) => ({ w: weight(seat, other), to: slots[place]! }));
     const cost = (place: number) => lines.reduce((sum, l) => sum + l.w * distance(slots[place]!, l.to), 0);
-    const best = [...(justFreed.size > 0 ? justFreed : free)]
+    const best = [...free]
       .map(place => ({ place, cost: cost(place) }))
       .sort((a, b) => a.cost - b.cost || a.place - b.place)[0]!.place;
     at.set(seat, best);
     free.delete(best);
-    justFreed.delete(best);
   }
   const hub = slots.length > ROW_MAX ? [...at].find(([, place]) => place === CENTRE)?.[0] ?? null : null;
   return { ...prev, hub, at };
 }
 
 const ZONE_GAP_X = 70, ZONE_GAP_Y = 60;
+interface Box extends Spot { w: number; h: number }
 
-/** Where each zone starts: the first at the origin, the others stacked at its right. One moved by hand (`kept`) stays where it was
- *  put; the others keep the place they would have had, so that moving a zone never moves another. */
+/** Nearer than the usual gaps, on both axes. */
+const crowds = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.w + ZONE_GAP_X && b.x < a.x + a.w + ZONE_GAP_X && a.y < b.y + b.h + ZONE_GAP_Y && b.y < a.y + a.h + ZONE_GAP_Y;
+
+/** `box` slid along one axis, just past whatever stands in its way. */
+function slide(box: Box, others: readonly Box[], axis: 'x' | 'y'): Box {
+  let at = box;
+  for (let hit = others.find(o => crowds(at, o)); hit; hit = others.find(o => crowds(at, o))) {
+    at = axis === 'x' ? { ...at, x: hit.x + hit.w + ZONE_GAP_X } : { ...at, y: hit.y + hit.h + ZONE_GAP_Y };
+  }
+  return at;
+}
+
+/**
+ * Where each zone starts: the first at the origin, the others stacked at its right. One moved by hand (`kept`) stays where it was
+ * put, whatever appears, even over another moved by hand; its default place stays empty, so that taking it away moves nobody.
+ * The others never land on a zone: one whose place is crowded slides down or right, whichever is shorter (down when equal).
+ */
 export function placeZones(zones: readonly { key: string; w: number; h: number }[], kept: Readonly<Record<string, Spot>>): Map<string, Spot> {
+  const own = (key: string): Spot | undefined => (Object.hasOwn(kept, key) ? kept[key] : undefined);
   const spots = new Map<string, Spot>();
+  const boxes: Box[] = zones.flatMap(({ key, w, h }) => { const o = own(key); return o ? [{ x: o.x, y: o.y, w, h }] : []; });
   const right = (zones[0]?.w ?? 0) + ZONE_GAP_X;
   let y = 0;
-  for (const [i, zone] of zones.entries()) {
-    const own = i === 0 ? { x: 0, y: 0 } : { x: right, y };
-    if (i > 0) y += zone.h + ZONE_GAP_Y;
-    spots.set(zone.key, Object.hasOwn(kept, zone.key) ? kept[zone.key]! : own);
+  for (const [i, { key, w, h }] of zones.entries()) {
+    const wanted: Box = { ...(i === 0 ? { x: 0, y: 0 } : { x: right, y }), w, h };
+    let box = wanted;
+    if (!own(key)) {
+      const down = slide(wanted, boxes, 'y'), aside = slide(wanted, boxes, 'x');
+      box = down.y - wanted.y <= aside.x - wanted.x ? down : aside;
+      boxes.push(box);
+    }
+    if (i > 0) y = box.y + h + ZONE_GAP_Y;
+    spots.set(key, own(key) ?? { x: box.x, y: box.y });
   }
   return spots;
 }

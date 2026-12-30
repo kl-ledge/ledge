@@ -86,17 +86,6 @@ describe('planZone', () => {
     expect(planZone(['s0', 's1', 's3', 'new'], silence, left).hub).toBe('new');
   });
 
-  it("a relay keeps its seat's place, also when its first session is deleted", () => {
-    // The seat id is the first session's: a relay changes nothing here. Once that session is deleted the seat takes another
-    // id, in the same update, and the place just freed goes to it although another one was free and closer to its friend.
-    const p = planZone(names(8), silence);
-    const ring = names(8).filter(s => s !== p.hub);
-    const hole = planZone(names(8).filter(s => s !== ring[0]), silence, p);
-    const seats = [...hole.at.keys()].map(s => (s === ring[3] ? 'heir' : s));
-    const after = planZone(seats, talk({ [`heir-${ring[1]!}`]: 50 }), hole);
-    expect(spot(after, 'heir')).toEqual(spot(p, ring[3]!));
-  });
-
   it('a row that grows keeps its first agents where they are', () => {
     const two = planZone(['a', 'b'], silence);
     expect(places(planZone(['new', 'b', 'a'], silence, two))).toEqual({ ...places(two), new: { x: 610, y: 150 } });
@@ -136,9 +125,26 @@ describe('placeZones', () => {
   it('a zone moved by hand stays', () => {
     const kept = { b: { x: -400, y: 25 } };
     expect(placeZones(zones, kept).get('b')).toEqual(kept.b);
-    // The others do not move because one was.
+    // The place it left stays empty: the others do not move.
     expect(placeZones(zones, kept).get('c')).toEqual({ x: 830, y: 370 });
-    expect(placeZones(zones, { a: { x: 5, y: 5 } }).get('b')).toEqual({ x: 830, y: 0 });
-    expect(placeZones([zones[2]!, zones[1]!], kept).get('b')).toEqual(kept.b);
+    // Another zone that appears, first or not, does not move it, nor does another one moved by hand onto it.
+    expect(placeZones([{ key: 'new', w: 900, h: 900 }, ...zones], kept).get('b')).toEqual(kept.b);
+    expect(placeZones(zones, { ...kept, a: { x: -380, y: 30 } })).toEqual(new Map([['a', { x: -380, y: 30 }], ['b', kept.b], ['c', { x: 830, y: 370 }]]));
+  });
+
+  it('a zone never lands on one moved by hand', () => {
+    const boxes = [...zones, { key: 'd', w: 300, h: 310 }];
+    // `d` stands across the three: each slides the shorter way, down for `a` and `c`, right for `b`.
+    expect([...placeZones(boxes, { d: { x: 700, y: 100 } })].slice(0, 3)).toEqual([['a', { x: 0, y: 470 }], ['b', { x: 1070, y: 0 }], ['c', { x: 830, y: 470 }]]);
+    // A small nudge of the first pushes its neighbour aside, not under it.
+    expect(placeZones(zones, { a: { x: 5, y: 0 } }).get('b')).toEqual({ x: 835, y: 0 });
+    const clear = (p: Map<string, Spot>, kept: Record<string, Spot>) => boxes.every((m, i) => boxes.slice(0, i).every(n => {
+      const s = p.get(m.key)!, t = p.get(n.key)!;
+      return (m.key in kept && n.key in kept) || s.x >= t.x + n.w + 70 || t.x >= s.x + m.w + 70 || s.y >= t.y + n.h + 60 || t.y >= s.y + m.h + 60;
+    }));
+    for (const key of ['a', 'b', 'c', 'd']) for (let x = -900; x <= 1500; x += 150) for (let y = -600; y <= 1500; y += 150) {
+      const kept = { [key]: { x, y }, ...(key === 'c' ? {} : { c: { x: 300, y: 200 } }) };
+      expect(clear(placeZones(boxes, kept), kept), `${key} at ${x}, ${y}`).toBe(true);
+    }
   });
 });

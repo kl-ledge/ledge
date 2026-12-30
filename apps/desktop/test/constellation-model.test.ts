@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Helper, Projects, Session, Task } from '@ledge/protocol';
 import { sceneOf } from '../src/atelier/layout';
-import { badgeOf, boardOf, type BoardZone } from '../src/atelier/constellation/model';
+import { badgeOf, boardOf, seatsOf, type BoardZone } from '../src/atelier/constellation/model';
+import { planZone } from '../src/atelier/constellation/place';
 
 const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: id, color: 'blue' as const, description: '', repos: [] })), rules: [] };
 const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 9, min)).toISOString();
 const session = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'idle', ...extra });
 const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
-interface Given { sessions?: readonly Session[]; tasks?: readonly Task[]; helpers?: boolean; held?: Session; byRig?: boolean }
+interface Given { sessions?: readonly Session[]; tasks?: readonly Task[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
 const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
   boardOf(sceneOf(order, PROJECTS, projectIdOf, 'all', o.byRig ?? true), {
-    sessions: o.sessions ?? order, tasks: o.tasks ?? [], projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {})
+    sessions: o.sessions ?? order, tasks: o.tasks ?? [], projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
   });
 const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
 const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
@@ -121,6 +122,58 @@ describe('seats', () => {
     const relief = session('b', { name: 'Nova', startedAt: at(5), relieves: { id: 'a', name: 'Otto', at: at(5) } });
     const zones = board([old, relief]);
     expect(zones[0]!.agents.map(x => [x.session.id, x.seat])).toEqual([['b', 'a']]);
+  });
+
+  /** Two boards in a row, the second told of the first one's seats: where each session stands on both. */
+  const twice = (first: Given & { order: readonly Session[] }, then: Given & { order: readonly Session[] }) => {
+    const was = board(first.order, first), now = board(then.order, { ...then, seats: seatsOf(was) });
+    const seats = (z: BoardZone[]) => z[0]!.agents.map(a => a.seat);
+    const plan = planZone(seats(was), () => 0), next = planZone(seats(now), () => 1, plan);
+    const places = (z: BoardZone[], p: typeof plan) => Object.fromEntries(z[0]!.agents.map(a => [a.session.id, p.at.get(a.seat)]));
+    return { was: places(was, plan), now: places(now, next), seats: Object.fromEntries(seatsOf(now)) };
+  };
+  const others = ['k1', 'k2', 'k3'].map(id => session(id));
+
+  it("a relay keeps its seat's place", () => {
+    const old = run('a', 0), ended = run('a', 0, 5), next = run('b', 6);
+    const t = twice({ order: [...others, old] }, { order: [...others, next], sessions: [...others, ended, next] });
+    expect([t.now.b, t.seats.b]).toEqual([t.was.a, 'a']);
+  });
+
+  it('a relief drawn on its own before it was known as one takes the seat it relieves', () => {
+    const old = session('a', { startedAt: at(0) }), fresh = session('b', { startedAt: at(5) });
+    const t = twice({ order: [old, fresh, ...others] }, { order: [old, { ...fresh, relieves: { id: 'a', name: 'a', at: at(5) } }, ...others] });
+    expect([t.now.b, t.seats.b]).toEqual([t.was.a, 'a']);
+  });
+
+  it('keeps the seat when the first session of a relay is deleted', () => {
+    const chain = [run('a', 0, 1), run('b', 2)];
+    const t = twice({ order: [...others, chain[1]!], sessions: [...others, ...chain] }, { order: [...others, chain[1]!] });
+    expect(t.now).toEqual(t.was);
+    expect(t.seats.b).toBe('a');
+    // Then relieved in turn, the seat goes on.
+    const ended = run('b', 2, 3), next = run('c', 4);
+    expect(seatsOf(board([next], { sessions: [ended, next], seats: new Map([['b', 'a']]) }))).toEqual(new Map([['c', 'a']]));
+  });
+
+  it('several deletions at once swap nobody', () => {
+    const chains = ['Otto', 'Nova', 'Kit', 'Bix', 'Lu'].map((name, i) => [
+      session(`old${i}`, { name, state: 'exited', startedAt: at(i), exitedAt: at(20) }), session(`new${9 - i}`, { name, startedAt: at(30 + i) })
+    ] as const);
+    const live = chains.map(c => c[1]);
+    const t = twice({ order: live, sessions: chains.flat() }, { order: [...live].reverse() });
+    expect(t.now).toEqual(t.was);
+    expect(t.seats.new9).toBe('old0');
+  });
+
+  it('two chains never share a seat: the one whose shown session had it wins', () => {
+    // `a` was relieved by `b`, then resumed: `b` still holds the seat named after `a`.
+    const a = session('a', { startedAt: at(0), handover: { state: 'done', to: 'b', at: at(5) } }), b = session('b', { startedAt: at(5) });
+    const seats = seatsOf(board([a, b], { seats: new Map([['b', 'a']]) }));
+    expect(seats).toEqual(new Map([['a', 'a#2'], ['b', 'a']]));
+    expect(seatsOf(board([a, b], { seats }))).toEqual(seats);
+    // Both had it (a stale map): the first started keeps it.
+    expect(seatsOf(board([b, a], { seats: new Map([['a', 'x'], ['b', 'x']]) }))).toEqual(new Map([['b', 'b'], ['a', 'x']]));
   });
 
   it('two live sessions of one name have a seat each', () => {
