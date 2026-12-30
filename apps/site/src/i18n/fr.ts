@@ -50,7 +50,7 @@ export const fr = {
     },
     decide: {
       tab: 'Décider',
-      text: 'Quand un agent demande un accord, autorisez, refusez, ou refusez en expliquant quoi faire à la place. Votre décision reste dans le fil, et vous changez le mode de l’agent sous le champ de réponse.',
+      text: 'Quand un agent demande un accord, autorisez, refusez, ou refusez en expliquant quoi faire à la place. Votre décision reste dans le fil, et vous changez le mode de Claude Code sous le champ de réponse.',
       media: 'Une session en vidéo : le fil d\'Otto avance, la demande d\'accord arrive, on clique Autoriser, la commande tourne et les tests passent'
     },
     review: {
@@ -60,7 +60,7 @@ export const fr = {
     },
     browser: {
       tab: 'Prendre la main',
-      text: 'L’agent bute sur une page de connexion ? Prenez la main dans son navigateur, connectez-vous, rendez-la-lui. Il continue, et ce que vous tapez ne va ni dans le fil ni dans un journal. Pour les agents de ce PC.',
+      text: 'L’agent bute sur une page de connexion ? Prenez la main dans son navigateur, connectez-vous, rendez-la-lui. Il continue, et ce que vous tapez ne va ni dans le fil ni dans un journal. Pour les agents de ce PC, quand le direct du navigateur est activé.',
       media: 'Le navigateur d\'un agent en vidéo : la page demande une connexion, on clique Prendre la main, on se connecte, on rend la main et l\'agent continue'
     },
     packs: {

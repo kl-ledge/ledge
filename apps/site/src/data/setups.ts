@@ -57,7 +57,7 @@ export const commands = {
   tui: both('ledge tui'),
   sshConfig: { en: sshHost('my-server', 'server.example.com', 'you'), fr: sshHost('mon-serveur', 'serveur.exemple.com', 'vous') },
   sshTest: { en: 'ssh my-server \'bash -lc "command -v ledge"\'', fr: 'ssh mon-serveur \'bash -lc "command -v ledge"\'' },
-  relayInstall: both('npm i -g @paradow/ledge-relay'),
+  relayInstall: both('sudo npm i -g @paradow/ledge-relay'),
   caddy: { en: 'relay.example.com {\n  reverse_proxy 127.0.0.1:8787\n}', fr: 'relais.exemple.com {\n  reverse_proxy 127.0.0.1:8787\n}' },
   relayLaunch: both('sudo useradd --system --no-create-home ledge-relay\nsudo install -d -m 0700 -o ledge-relay /var/lib/ledge-relay\nsudo -u ledge-relay "$(command -v ledge-relay)" launch --data /var/lib/ledge-relay'),
   relayUnit: both(relayUnit),

@@ -51,7 +51,7 @@ export const en: Catalogue = {
     },
     decide: {
       tab: 'Decide',
-      text: 'When an agent asks for approval, allow it, deny it, or deny it and say what to do instead. Your decision stays in the thread, and you change the agent\'s mode under the reply field.',
+      text: 'When an agent asks for approval, allow it, deny it, or deny it and say what to do instead. Your decision stays in the thread, and you change Claude Code\'s mode under the reply field.',
       media: 'A session on video: Otto\'s thread moves forward, the approval request arrives, "Allow" is clicked, the command runs and the tests pass'
     },
     review: {
@@ -61,7 +61,7 @@ export const en: Catalogue = {
     },
     browser: {
       tab: 'Take control',
-      text: 'The agent is stuck on a sign-in page? Take control in its browser, sign in, hand it back. It carries on, and what you type goes neither into the thread nor into a log. For the agents on this PC.',
+      text: 'The agent is stuck on a sign-in page? Take control in its browser, sign in, hand it back. It carries on, and what you type goes neither into the thread nor into a log. For the agents on this PC, once the browser\'s live view is on.',
       media: 'An agent\'s browser on video: the page asks to sign in, "Take control" is clicked, the visitor signs in, hands control back and the agent carries on'
     },
     packs: {

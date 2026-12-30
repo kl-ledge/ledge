@@ -31,7 +31,7 @@ export const setupFr: {
       gives: 'Le cas courant. Vos agents tournent dans WSL ; la fenêtre de Ledge et l’île sont sur Windows.',
       needs: ['Windows 10 ou 11, avec Windows Terminal et une distribution WSL2.', 'Dans WSL : Node 22.13 ou plus récent, Git et tmux.', 'Au moins un agent déjà installé dans WSL : Claude Code, Codex, Cursor Agent, Antigravity CLI ou OMP.'],
       steps: [
-        { title: 'Activez systemd dans WSL', blocks: ['Il garde Ledge en marche dès que WSL démarre. Ajoutez ces lignes à `/etc/wsl.conf` si elles n’y sont pas :', { command: 'systemd', where: '/etc/wsl.conf' }, 'Puis redémarrez WSL. Cette commande ferme tout ce qui y tourne :', { command: 'wslShutdown', where: 'PowerShell' }] },
+        { title: 'Activez systemd dans WSL', blocks: ['Il garde Ledge en marche dès que WSL démarre. Ouvrez `/etc/wsl.conf` avec `sudo` et ajoutez ces lignes si elles n’y sont pas :', { command: 'systemd', where: '/etc/wsl.conf' }, 'Puis redémarrez WSL. Cette commande ferme tout ce qui y tourne :', { command: 'wslShutdown', where: 'PowerShell' }] },
         { title: 'Installez le démon', blocks: ['Dans votre distribution WSL par défaut, avec votre utilisateur et non root.', { command: 'install', where: 'WSL' }, 'La commande branche vos agents en gardant les hooks que vous avez déjà, puis démarre le service. Sa dernière ligne dit si Ledge Desktop le trouvera.'] },
         { title: 'Installez Ledge Desktop', blocks: [{ download: 'desktop', label: 'Télécharger pour Windows' }, 'Sans droits administrateur. L’installateur n’est pas signé : si Windows affiche un avertissement, choisissez « Informations complémentaires », puis « Exécuter quand même ».'] },
         { title: 'Lancez votre première session', blocks: [{ command: 'claude', where: 'WSL' }, 'Ou `ledge codex`, `ledge cursor`, `ledge agy`. Vous pouvez aussi appuyer sur Ctrl+Alt+N, de n’importe où dans Windows. À son prochain démarrage, Codex vous demande de relire les nouveaux hooks : acceptez-les.'] }
@@ -77,7 +77,7 @@ export const setupFr: {
         { title: 'Posez Ledge sur l’écran d’accueil', blocks: ['Depuis le menu de partage ou le menu du navigateur. Activez ensuite les notifications dans les Réglages de l’application.'] }
       ],
       check: ['Le nom de votre PC s’affiche en haut de l’application avec une pastille verte.'],
-      note: 'Un compte GitHub relie un seul PC. Un appareil lié peut tout faire : s’il est perdu, révoquez-le dans Réglages › Accès mobile.'
+      note: 'Le téléphone agit sur le PC auquel il est lié, pas sur vos autres machines. Un compte GitHub relie un seul PC. Un appareil lié peut tout faire : s’il est perdu, révoquez-le dans Réglages › Accès mobile.'
     },
     server: {
       title: 'Un serveur, par SSH',
@@ -96,23 +96,23 @@ export const setupFr: {
       title: 'Votre propre relais',
       card: 'Pour le téléphone, sans invitation.',
       gives: 'Le relais transmet les messages entre votre PC et votre téléphone, sans pouvoir les lire. Il tient sur un petit serveur, sans base de données à installer.',
-      needs: ['Un serveur Linux joignable depuis internet, avec Node 22 ou plus récent.', 'Un nom de domaine et un proxy HTTPS, Caddy par exemple.', 'Un compte GitHub, pour créer une OAuth App.'],
+      needs: ['Un serveur Linux joignable depuis internet, avec Node 22 ou plus récent.', 'Un nom de domaine qui pointe vers ce serveur, et un proxy HTTPS, Caddy par exemple.', 'Un compte GitHub, pour créer une OAuth App.'],
       steps: [
-        { title: 'Installez le relais', blocks: [{ command: 'relayInstall', where: 'Serveur du relais' }, 'Pour en faire un service, installez Node pour tout le système et non avec nvm.'] },
-        { title: 'Mettez HTTPS devant', blocks: ['Avec Caddy, qui obtient le certificat tout seul :', { command: 'caddy', where: 'Caddyfile' }] },
-        { title: 'Créez l’OAuth App sur GitHub', blocks: ['Dans GitHub, Settings › Developer settings › OAuth Apps. L’adresse de retour est celle de votre relais suivie de `/auth/github/callback`. Cochez « Enable Device Flow ».'] },
+        { title: 'Installez le relais', blocks: ['Le relais tournera sous son propre compte : installez Node pour tout le système, et non avec nvm.', { command: 'relayInstall', where: 'Serveur du relais' }] },
+        { title: 'Mettez HTTPS devant', blocks: ['Avec Caddy, qui obtient le certificat tout seul si les ports 80 et 443 sont ouverts :', { command: 'caddy', where: 'Caddyfile' }] },
+        { title: 'Créez l’OAuth App sur GitHub', blocks: ['Dans GitHub, Settings › Developer settings › OAuth Apps. « Homepage URL » est l’adresse de votre relais. L’adresse de retour est celle de votre relais suivie de `/auth/github/callback`. Cochez « Enable Device Flow ».'] },
         { title: 'Répondez aux questions, une seule fois', blocks: ['Le relais demande son adresse publique, les identifiants de l’OAuth App, le compte GitHub autorisé et un contact.', { command: 'relayLaunch', where: 'Serveur du relais' }, 'Quand il tourne, arrêtez-le avec Ctrl+C.'] },
         { title: 'Faites-en un service', blocks: [{ summary: 'Voir le fichier du service', blocks: [{ command: 'relayUnit', where: '/etc/systemd/system/ledge-relay.service' }, 'Mettez dans `ExecStart` le chemin que donne `command -v ledge-relay`.'] }, { command: 'relayEnable', where: 'Serveur du relais' }] },
         { title: 'Reliez votre téléphone', blocks: ['Reprenez les étapes du [téléphone](#phone), avec l’adresse de votre relais.'] }
       ],
       check: ['L’adresse de santé répond « ok » :', { command: 'relayHealth' }],
-      note: 'Pour inviter quelqu’un, ajoutez son identifiant GitHub numérique à `allowedGithubIds` dans `config.json`, puis redémarrez le relais. Ce fichier contient des secrets : gardez-le privé.'
+      note: 'Pour inviter quelqu’un, ajoutez son identifiant GitHub numérique, entre guillemets, dans `/var/lib/ledge-relay/config.json` : `"allowedGithubIds": ["123", "456"]`. C’est le champ `id` de `https://api.github.com/users/son-compte`. Puis redémarrez le relais. Ce fichier contient des secrets : gardez-le privé.'
     },
     openrig: {
       title: 'Une équipe, avec OpenRig',
       card: 'Plusieurs agents, un seul tableau.',
       gives: 'Plusieurs agents qui travaillent ensemble, et un tableau pour suivre ce que vous leur demandez.',
-      needs: ['Ledge installé sur la machine où l’équipe tournera, avec WSL ou Linux.', 'OpenRig 0.8.1 ou plus récent, qui s’installe à part.'],
+      needs: ['Ledge installé sur la machine où l’équipe tournera, avec WSL ou Linux.', 'Ledge Desktop, relié à la machine : la suite se passe dans son écran OpenRig.', 'OpenRig 0.8.1 ou plus récent, qui s’installe à part.'],
       steps: [
         { title: 'Installez OpenRig', blocks: ['Suivez son guide sur [openrig.dev](openrig).'] },
         { title: 'Relancez le setup de Ledge', blocks: ['Il donne à OpenRig son propre service, pour qu’une mise à jour de Ledge ne l’arrête pas.', { command: 'setup', where: 'WSL ou serveur' }] },
@@ -143,7 +143,7 @@ export const setupFr: {
       steps: [
         { title: 'Depuis Ledge Desktop', blocks: ['Un point sur le bouton des réglages signale une nouvelle version. « Installer », dans Réglages › Général, met à jour l’application et les démons connectés, serveurs compris.'] },
         { title: 'À la main', blocks: ['Pour une machine sans Ledge Desktop :', { command: 'update', where: 'WSL ou serveur' }] },
-        { title: 'Désinstaller', blocks: ['Sur chaque machine, cette commande retire les hooks de Ledge et son service, sans toucher aux vôtres :', { command: 'uninstall', where: 'WSL ou serveur' }, 'Ajoutez `--purge` pour effacer aussi `~/.ledge`, ses projets et son journal. Sur Windows, désinstallez Ledge Desktop depuis Paramètres › Applications.'] }
+        { title: 'Désinstaller', blocks: ['Sur chaque machine, cette commande retire les hooks de Ledge et son service, sans toucher aux vôtres :', { command: 'uninstall', where: 'WSL ou serveur' }, 'Ajoutez `--purge` pour effacer aussi `~/.ledge`, ses projets et son journal. Retirez ensuite le paquet avec `npm rm -g @paradow/ledge`. Si vous aviez branché OpenRig, son service reste : `systemctl --user disable openrig-daemon.service` l’empêche de redémarrer tout seul. Sur Windows, désinstallez Ledge Desktop depuis Paramètres › Applications.'] }
       ]
     },
     help: {

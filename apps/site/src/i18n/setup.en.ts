@@ -18,7 +18,7 @@ export const setupEn: SetupCatalogue = {
       gives: 'The usual case. Your agents run in WSL; Ledge\'s window and the island are on Windows.',
       needs: ['Windows 10 or 11, with Windows Terminal and a WSL2 distribution.', 'In WSL: Node 22.13 or later, Git and tmux.', 'At least one agent already installed in WSL: Claude Code, Codex, Cursor Agent, Antigravity CLI or OMP.'],
       steps: [
-        { title: 'Turn on systemd in WSL', blocks: ['It keeps Ledge running from the moment WSL starts. Add these lines to `/etc/wsl.conf` if they are not there:', { command: 'systemd', where: '/etc/wsl.conf' }, 'Then restart WSL. This command closes everything running in it:', { command: 'wslShutdown', where: 'PowerShell' }] },
+        { title: 'Turn on systemd in WSL', blocks: ['It keeps Ledge running from the moment WSL starts. Open `/etc/wsl.conf` with `sudo` and add these lines if they are not there:', { command: 'systemd', where: '/etc/wsl.conf' }, 'Then restart WSL. This command closes everything running in it:', { command: 'wslShutdown', where: 'PowerShell' }] },
         { title: 'Install the daemon', blocks: ['In your default WSL distribution, as your own user, not root.', { command: 'install', where: 'WSL' }, 'The command hooks up your agents, keeps the hooks you already have, then starts the service. Its last line says whether Ledge Desktop will find it.'] },
         { title: 'Install Ledge Desktop', blocks: [{ download: 'desktop', label: 'Download for Windows' }, 'No administrator rights needed. The installer is not signed: if Windows shows a warning, choose "More info", then "Run anyway".'] },
         { title: 'Start your first session', blocks: [{ command: 'claude', where: 'WSL' }, 'Or `ledge codex`, `ledge cursor`, `ledge agy`. You can also press Ctrl+Alt+N from anywhere in Windows. The next time it starts, Codex asks you to review the new hooks: accept them.'] }
@@ -64,7 +64,7 @@ export const setupEn: SetupCatalogue = {
         { title: 'Add Ledge to the home screen', blocks: ['From the share menu or the browser\'s menu. Then turn on notifications in the app\'s Settings.'] }
       ],
       check: ['Your PC\'s name shows at the top of the app with a green dot.'],
-      note: 'A GitHub account links a single PC. A linked device can do everything: if it is lost, revoke it in Settings › Mobile access.'
+      note: 'The phone acts on the PC it is linked to, not on your other machines. A GitHub account links a single PC. A linked device can do everything: if it is lost, revoke it in Settings › Mobile access.'
     },
     server: {
       title: 'A server, over SSH',
@@ -83,23 +83,23 @@ export const setupEn: SetupCatalogue = {
       title: 'Your own relay',
       card: 'For the phone, without an invitation.',
       gives: 'The relay carries messages between your PC and your phone, and cannot read them. It fits on a small server, with no database to install.',
-      needs: ['A Linux server reachable from the internet, with Node 22 or later.', 'A domain name and an HTTPS proxy, Caddy for example.', 'A GitHub account, to create an OAuth App.'],
+      needs: ['A Linux server reachable from the internet, with Node 22 or later.', 'A domain name that points to this server, and an HTTPS proxy, Caddy for example.', 'A GitHub account, to create an OAuth App.'],
       steps: [
-        { title: 'Install the relay', blocks: [{ command: 'relayInstall', where: 'Relay server' }, 'To run it as a service, install Node system-wide, not with nvm.'] },
-        { title: 'Put HTTPS in front', blocks: ['With Caddy, which gets the certificate by itself:', { command: 'caddy', where: 'Caddyfile' }] },
-        { title: 'Create the OAuth App on GitHub', blocks: ['In GitHub, Settings › Developer settings › OAuth Apps. The callback URL is your relay\'s address followed by `/auth/github/callback`. Tick "Enable Device Flow".'] },
+        { title: 'Install the relay', blocks: ['The relay will run under its own account: install Node system-wide, not with nvm.', { command: 'relayInstall', where: 'Relay server' }] },
+        { title: 'Put HTTPS in front', blocks: ['With Caddy, which gets the certificate by itself when ports 80 and 443 are open:', { command: 'caddy', where: 'Caddyfile' }] },
+        { title: 'Create the OAuth App on GitHub', blocks: ['In GitHub, Settings › Developer settings › OAuth Apps. The Homepage URL is your relay\'s address. The callback URL is your relay\'s address followed by `/auth/github/callback`. Tick "Enable Device Flow".'] },
         { title: 'Answer the questions, once', blocks: ['The relay asks for its public address, the OAuth App\'s credentials, the GitHub account allowed in, and a contact.', { command: 'relayLaunch', where: 'Relay server' }, 'Once it runs, stop it with Ctrl+C.'] },
         { title: 'Make it a service', blocks: [{ summary: 'See the service file', blocks: [{ command: 'relayUnit', where: '/etc/systemd/system/ledge-relay.service' }, 'Put in `ExecStart` the path that `command -v ledge-relay` prints.'] }, { command: 'relayEnable', where: 'Relay server' }] },
         { title: 'Link your phone', blocks: ['Follow the steps for the [phone](#phone), with your relay\'s address.'] }
       ],
       check: ['The health address answers "ok":', { command: 'relayHealth' }],
-      note: 'To let someone else in, add their numeric GitHub id to `allowedGithubIds` in `config.json`, then restart the relay. This file holds secrets: keep it private.'
+      note: 'To let someone else in, add their numeric GitHub id, in quotes, in `/var/lib/ledge-relay/config.json`: `"allowedGithubIds": ["123", "456"]`. It is the `id` field of `https://api.github.com/users/their-login`. Then restart the relay. This file holds secrets: keep it private.'
     },
     openrig: {
       title: 'A team, with OpenRig',
       card: 'Several agents, a single board.',
       gives: 'Several agents working together, and a board to follow what you ask of them.',
-      needs: ['Ledge installed on the machine where the team will run, with WSL or Linux.', 'OpenRig 0.8.1 or later, installed separately.'],
+      needs: ['Ledge installed on the machine where the team will run, with WSL or Linux.', 'Ledge Desktop, connected to the machine: what follows happens in its OpenRig screen.', 'OpenRig 0.8.1 or later, installed separately.'],
       steps: [
         { title: 'Install OpenRig', blocks: ['Follow its guide on [openrig.dev](openrig).'] },
         { title: 'Run Ledge\'s setup again', blocks: ['It gives OpenRig a service of its own, so that updating Ledge does not stop it.', { command: 'setup', where: 'WSL or server' }] },
@@ -130,7 +130,7 @@ export const setupEn: SetupCatalogue = {
       steps: [
         { title: 'From Ledge Desktop', blocks: ['A dot on the settings button announces a new version. "Install", in Settings › General, updates the app and the connected daemons, servers included.'] },
         { title: 'By hand', blocks: ['For a machine without Ledge Desktop:', { command: 'update', where: 'WSL or server' }] },
-        { title: 'Uninstall', blocks: ['On each machine, this command removes Ledge\'s hooks and its service, and leaves yours alone:', { command: 'uninstall', where: 'WSL or server' }, 'Add `--purge` to also delete `~/.ledge`, its projects and its log. On Windows, uninstall Ledge Desktop from Settings › Apps.'] }
+        { title: 'Uninstall', blocks: ['On each machine, this command removes Ledge\'s hooks and its service, and leaves yours alone:', { command: 'uninstall', where: 'WSL or server' }, 'Add `--purge` to also delete `~/.ledge`, its projects and its log. Then remove the package with `npm rm -g @paradow/ledge`. If you had connected OpenRig, its service stays: `systemctl --user disable openrig-daemon.service` keeps it from starting again by itself. On Windows, uninstall Ledge Desktop from Settings › Apps.'] }
       ]
     },
     help: {
