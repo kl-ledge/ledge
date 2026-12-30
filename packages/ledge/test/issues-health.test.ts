@@ -20,8 +20,20 @@ describe('seatOf', () => {
     for (const nodes of [undefined, null, 'daemon down', { nodes: [node()] }]) expect(seatOf(nodes, SEAT)).toEqual({ state: 'unreadable' });
   });
 
-  it('reads a session status it does not know as unreadable', () => {
-    for (const sessionStatus of ['weird', null, undefined, 3]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'unreadable' });
+  it('reads an idle or attached session as live', () => {
+    for (const sessionStatus of ['idle', 'attached']) {
+      expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'running' });
+      expect(seatOf([node({ sessionStatus, startupStatus: 'attention_required' })], SEAT)).toEqual({ state: 'starting' });
+    }
+    expect(seatOf([node({ startupStatus: 'failed' })], SEAT)).toEqual({ state: 'starting' });
+  });
+
+  it('reads a stopped session, and a seat never started, as stopped', () => {
+    for (const sessionStatus of ['stopped', null]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'stopped' });
+  });
+
+  it('reads a session status it does not know, or none, as unreadable', () => {
+    for (const sessionStatus of ['weird', 'detached', undefined, 3]) expect(seatOf([node({ sessionStatus })], SEAT)).toEqual({ state: 'unreadable' });
   });
 
   it('skips entries that are not seats', () => {
@@ -77,6 +89,18 @@ describe('loginProblems', () => {
     expect(soon('2027-01-18T12:00:01Z')).toEqual([]);
     expect(loginProblems({ loggedIn: true, loginExpiresAt: null }, now)).toEqual([]);
     expect(loginProblems({ loggedIn: true }, now)).toEqual([]);
+  });
+
+  it('says a sign-in already over has expired, under the same key', () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland');
+    for (const at of ['2027-01-14T09:24:00.000Z', '2027-01-15T12:00:00.000Z']) {
+      const [p] = soon(at);
+      expect(p!.key).toBe(`login-expiry:${at}`);
+      expect(p!.text).toContain('La connexion de Claude a expiré le ');
+      expect(p!.text).toContain('les issues attendent');
+      expect(p!.text).toContain(howTo);
+    }
+    expect(soon('2027-01-14T09:24:00.000Z')[0]!.text).toContain('14/01 à 22:24');
   });
 
   it('puts only the date in the key, whatever else was written there', () => {

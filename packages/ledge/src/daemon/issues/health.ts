@@ -29,9 +29,11 @@ export function seatOf(nodes: unknown, seat: string): SeatState {
     if (activity.reason === 'provider_auth_error') return { state: 'refused', why: 'auth' };
     if (activity.reason === 'provider_billing_error') return { state: 'refused', why: 'billing' };
   }
-  // A stopped rig's seats keep `startupStatus: 'ready'`, so only a running session's startup says anything.
-  if (node.sessionStatus === 'running') return { state: node.startupStatus === 'ready' ? 'running' : 'starting' };
-  return { state: node.sessionStatus === 'exited' ? 'stopped' : 'unreadable' };
+  // A stopped rig's seats keep `startupStatus: 'ready'`, so only a live session's startup says anything.
+  const session = node.sessionStatus;
+  if (session === 'running' || session === 'idle' || session === 'attached') return { state: node.startupStatus === 'ready' ? 'running' : 'starting' };
+  // null is a seat never started.
+  return { state: session === 'exited' || session === 'stopped' || session === null ? 'stopped' : 'unreadable' };
 }
 
 export function runtimeOf(nodes: unknown, seat: string): string | undefined {
@@ -44,7 +46,7 @@ const SIGN_IN = 'Lance claude puis /login sur la machine où tourne Ledge.';
 const day = (d: Date): string => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 const time = (d: Date): string => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-/** Claude signed out, or a sign-in that ends soon, from `claude auth status --json`; null when that answer is unreadable. */
+/** Claude signed out, or a sign-in that ends soon or has ended, from `claude auth status --json`; null when that answer is unreadable. */
 export function loginProblems(status: unknown, now: number): Problem[] | null {
   const { loggedIn, loginExpiresAt } = obj(status);
   if (typeof loggedIn !== 'boolean') return null;
@@ -58,9 +60,12 @@ export function loginProblems(status: unknown, now: number): Problem[] | null {
   const end = typeof loginExpiresAt === 'string' ? Date.parse(loginExpiresAt) : NaN;
   if (!(end - now <= LOGIN_WARN_MS)) return [];
   const date = new Date(end);
+  const on = `le ${day(date)} à ${time(date)}`;
   return [{
     key: `login-expiry:${date.toISOString()}`,
-    text: `La connexion de Claude expire le ${day(date)} à ${time(date)}. Après, les sièges qui l’utilisent s’arrêtent et les issues attendent. ${SIGN_IN}`
+    text: end > now
+      ? `La connexion de Claude expire ${on}. Après, les sièges qui l’utilisent s’arrêtent et les issues attendent. ${SIGN_IN}`
+      : `La connexion de Claude a expiré ${on} : les sièges qui l’utilisent ne peuvent pas travailler et les issues attendent. ${SIGN_IN}`
   }];
 }
 
