@@ -45,7 +45,30 @@ permissions:
   contents: read
 
 jobs:
+  # On a push to main, whether its pull request already tested this very tree (scripts/main-tested.mjs): the other jobs
+  # then skip. Any doubt runs them, and so does this job failing. A pull request skips this job.
+  tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/main-tested.mjs windows.yml "$GITHUB_SHA"
+
   panes:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -67,6 +90,8 @@ jobs:
         run: pnpm exec vitest run test/panes- test/attach-panehost.test.ts test/adapters-claude-win.test.ts test/adapters-codex-win.test.ts
 
   suite:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 40
     env:
@@ -103,6 +128,8 @@ jobs:
           node -e "const r=require('./vitest-windows.json');const s=r.numPendingTests+r.numTodoTests;console.log('skipped:',s,'of',r.numTotalTests,'(ceiling',process.env.MAX_WINDOWS_SKIPS+')');if(s>Number(process.env.MAX_WINDOWS_SKIPS))process.exit(1)"
 
   runtime:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -130,3 +157,16 @@ jobs:
           TMP: ${{ runner.temp }}
           LEDGE_TEST_RUNTIME: ${{ runner.temp }}\ledge-runtime\runtime
         run: cargo test -p ledge-native
+
+  # Every other job passed on this pull request, a skipped one included: keep the tree it tested, which main then need not
+  # test again (scripts/release-proof.mjs).
+  tested-tree:
+    needs: [panes, suite, runtime]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/keep-tested-tree

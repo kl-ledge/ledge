@@ -1,0 +1,23 @@
+# Keeps the git tree this run tested as an artifact `tested-tree-<tree>`: scripts/release-proof.mjs reads it to know that a
+# commit of main, whose tree is the same, was already tested by its pull request. Used after a checkout, by the last job of a
+# workflow, which runs only when every other job passed.
+name: Keep the tested tree
+description: Upload an artifact naming the git tree of the checked-out commit.
+
+runs:
+  using: composite
+  steps:
+    - id: tree
+      shell: bash
+      run: |
+        tree="$(git rev-parse 'HEAD^{tree}')"
+        printf '%s\n' "$tree" > "$RUNNER_TEMP/tested-tree.txt"
+        echo "tree=$tree" >> "$GITHUB_OUTPUT"
+    # A failed job run again makes the run a success: its artifact must then exist, even if an earlier attempt wrote it.
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: tested-tree-${{ steps.tree.outputs.tree }}
+        path: ${{ runner.temp }}/tested-tree.txt
+        if-no-files-found: error
+        retention-days: 14
+        overwrite: true

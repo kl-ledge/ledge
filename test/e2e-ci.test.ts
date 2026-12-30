@@ -20,23 +20,23 @@ describe('e2e-changes', () => {
     expect(folders(ws, 'apps/mobile')).toEqual(['apps/mobile', 'packages/fleet', 'packages/protocol', 'packages/seal', 'packages/ui']);
   });
 
-  it("runs only the apps a change can reach", () => {
-    expect(touched('apps/desktop/src/App.tsx')).toEqual({ island: false, desktop: true, phone: false });
-    expect(touched('apps/mobile/src/copy.ts')).toEqual({ island: false, desktop: false, phone: true });
-    expect(touched('apps/overlay/src/main.tsx')).toEqual({ island: true, desktop: false, phone: false });
-    expect(touched('packages/seal/src/box.ts')).toEqual({ island: false, desktop: false, phone: true });
-    expect(touched('apps/relay/src/server.ts')).toEqual({ island: false, desktop: false, phone: true });
-    // The phone's fake PC signs and checks with the daemon's mobile code (review-qa).
-    expect(touched('packages/ledge/src/mobile/webauthn.ts')).toEqual({ island: false, desktop: false, phone: true });
-    expect(touched('packages/ui/src/bots/useBotMotion.ts')).toEqual({ island: true, desktop: true, phone: true });
-    expect(touched('docs/mockups/pasted-text/words.ts')).toEqual({ island: false, desktop: true, phone: true });
+  it('runs the island for what it can see, and only that: Desktop and the phone wait for the night and the release', () => {
+    for (const f of ['apps/overlay/src/main.tsx', 'packages/ui/src/bots/useBotMotion.ts', 'packages/fleet/src/index.ts', 'packages/protocol/src/messages.ts',
+      'pnpm-lock.yaml', '.github/workflows/e2e.yml']) expect(touched(f), f).toBe(true);
+    for (const f of ['apps/desktop/src/App.tsx', 'apps/mobile/src/copy.ts', 'packages/seal/src/box.ts', 'apps/relay/src/server.ts', 'README.md',
+      'packages/ledge/src/daemon/server.ts', 'apps/site/src/pages/index.astro', 'docs/mockups/x.html']) expect(touched(f), f).toBe(false);
+    expect(touched('README.md', 'apps/overlay/src/main.tsx')).toBe(true);
   });
 
-  it('runs every app for the files every run depends on, and none for the rest', () => {
-    expect(touched('pnpm-lock.yaml')).toEqual({ island: true, desktop: true, phone: true });
-    expect(touched('.github/workflows/e2e.yml')).toEqual({ island: true, desktop: true, phone: true });
-    expect(touched('README.md', 'packages/ledge/src/daemon/server.ts', 'apps/site/src/pages/index.astro', 'docs/mockups/x.html'))
-      .toEqual({ island: false, desktop: false, phone: false });
+  it('runs all three suites on a release pull request, at night and by hand, and Desktop and the phone nowhere else', () => {
+    const e2e = readFileSync(join(root, '.github/workflows/e2e.yml'), 'utf8');
+    const changes = e2e.slice(e2e.indexOf('\n  changes:\n'), e2e.indexOf('\n  island:\n'));
+    expect(changes).toContain('HEAD_REF: ${{ github.head_ref }}');
+    // The branch name comes through env, never pasted into the script: a branch may be named to run code.
+    expect(changes).not.toMatch(/run: \|[\s\S]*\$\{\{ github\.head_ref/);
+    expect(changes).toMatch(/pull_request:release\/v\*\)\n\s+printf 'island=true\\ndesktop=true\\nphone=true\\n'/);
+    expect(changes).toMatch(/\*\)\n\s+printf 'island=true\\ndesktop=true\\nphone=true\\n'/);
+    expect(changes.match(/printf 'desktop=false\\nphone=false\\n'/g)).toHaveLength(1);
   });
 });
 
