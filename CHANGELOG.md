@@ -4,6 +4,14 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.92.1 - 2026-12-30
+
+Rien ne change à l'écran : cette version ne touche ni Ledge Desktop, ni le téléphone, ni le démon.
+
+### Autres
+
+- **Des versions publiées plus vite.** Les installeurs sont construits et testés avant la publication, qui n'a plus qu'à les signer et à vérifier leur signature. Un installeur qui ne se construit pas bloque la version avant qu'elle soit annoncée.
+
 ## 0.92.0 - 2026-12-29
 
 ### Nouveautés
