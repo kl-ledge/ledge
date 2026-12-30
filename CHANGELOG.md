@@ -4,6 +4,16 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.93.0 - 2026-12-30
+
+### Nouveautés
+
+- **Ledge surveille les issues GitHub d'un dépôt et les confie à ton équipe.** `ledge issues add <hôte/propriétaire/nom> --to <siège>` : toutes les 2 minutes, Ledge lit les issues ouvertes et donne chaque nouvelle, une seule fois, au siège OpenRig choisi. Celles qui étaient déjà ouvertes au moment de l'ajout ne partent pas seules : `ledge issues give` en confie une à la main.
+- **Une demande de fonctionnalité attend ta réponse.** Ledge te demande « Faire » ou « Plus tard » avant de la confier.
+- **Une équipe arrêtée est relancée.** Quand une issue attend et que le rig est arrêté, Ledge demande au coordinateur de le relancer, et te prévient si l'équipe n'est pas revenue après 30 minutes. `--wake no` l'en empêche, `ledge issues pause` suspend la surveillance.
+
+Rien n'est surveillé tant que tu n'as pas ajouté un dépôt. Tout se règle dans le terminal, et un agent ne peut pas changer ces réglages.
+
 ## 0.92.1 - 2026-12-30
 
 Rien ne change à l'écran : cette version ne touche ni Ledge Desktop, ni le téléphone, ni le démon.
