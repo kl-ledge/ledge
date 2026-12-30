@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Projects, Session, SessionLink, Task } from '@ledge/protocol';
+import { setPack, type Pack } from '@ledge/ui/pack';
 import './pointer';
 import { ScreenKeysContext, type ScreenKeys } from '../src/nav/screenKeys';
 import { initialNav } from '../src/nav/state';
@@ -278,6 +279,29 @@ describe('a first contact', () => {
     expect(stars()).toHaveLength(1);
   });
 
+  const given = (at: string, extra: Partial<Task> = {}): Task => ({ id: 't', title: 'Read', giver: 'local:dan', giverName: 'Dan', owner: 'local:ben', ownerName: 'Ben', state: 'open', at, updatedAt: at, log: [], ...extra });
+  it('two that only share an older task still have their first contact of the day to come', () => {
+    const older = given(ago(2 * 24 * 60));
+    const { rerender } = render(board(team(), LINKS, { tasks: [older] }));
+    // Its note is no contact: neither is the line that comes back with it.
+    rerender(board(team(), LINKS));
+    rerender(board(team(), LINKS, { tasks: [{ ...older, updatedAt: ago() }] }));
+    expect(left()).toBe(0);
+    rerender(board(team(), LINKS));
+    rerender(board(team(), [...LINKS, link('ben', 'dan', 1)]));
+    expect(left()).toBe(1);
+  });
+
+  it('a task given today, then counted by the daemon, plays once', () => {
+    const { rerender } = render(board(team()));
+    rerender(board(team(), LINKS, { tasks: [given(ago())] }));
+    expect(left()).toBe(1);
+    // Done before the count comes: its line goes, then comes back.
+    rerender(board(team(), LINKS));
+    rerender(board(team(), [...LINKS, link('ben', 'dan', 1)]));
+    expect(left()).toBe(1);
+  });
+
   it("a machine's first links come in silence, what follows is new", () => {
     const far = ['Eve', 'Fay', 'Gus'].map(n => ({ ...session(n, { machineId: 'far' }), id: `far:${n.toLowerCase()}` })), all = [...team(), ...far];
     const there = (a: string, b: string): SessionLink => ({ a: `far:${a}`, b: `far:${b}`, n: 1, at: ago() });
@@ -384,6 +408,170 @@ describe('a relay', () => {
     expect(ghosts()).toHaveLength(0);
     await finish();
     atRest();
+  });
+});
+
+describe('a pack', () => {
+  const colours = { base: '#14222e', coral: '#4fc3d9' }, url = (n: string) => `blob:http://localhost/${n}`;
+  const strip = (extra: object = {}) => ({ image: url('leaves'), frames: 12, ...extra });
+  type Animations = NonNullable<NonNullable<Pack['atelier']>['animations']>;
+  const wear = (animations: Animations, extra: Partial<Pack> = {}) => act(() => setPack({ id: 'p', name: 'P', palette: { dark: colours, light: colours }, mascots: { claude: { rest: url('rest'), moving: url('moving') } }, atelier: { animations }, ...extra }));
+  afterEach(() => act(() => setPack(null)));
+  const strips = () => document.querySelectorAll<HTMLElement>('.board-strip');
+  const figures = () => [...document.querySelectorAll<HTMLElement>('.board-face')];
+  const everyExtra = () => document.querySelectorAll('.board-strip, .board-face').length + extras().length;
+  const WALK: Animations = { arrive: { moves: 'walk', image: 'moving', duration: 1000 }, leave: { moves: 'walk', image: 'moving', duration: 900 }, relay: { moves: 'hop', duration: 700 }, connect: { effect: strip({ size: 64, loop: true }), line: '#ffe08a', duration: 1100 } };
+  const FALL: Animations = { arrive: { duration: 900, moves: [{ at: 0, y: -260, opacity: 0 }, { at: 0.6, y: 0, opacity: 1 }], effect: strip({ size: 240, at: 0.55 }) } };
+  const eveComes = () => { const { rerender } = render(board(team())); rerender(board([...team(), session('Eve')], [...LINKS, ...EVE])); return rerender; };
+
+  it('moves its mascot in, then its lines are drawn and the real one is there', async () => {
+    wear(WALK);
+    eveComes();
+    const [figure] = figures(), walk = played.find(p => p.el === figure)!;
+    expect(agent('Eve')).toContainElement(figure!);
+    expect(figure!.querySelector('img')).toHaveAttribute('src', url('moving'));
+    expect([walk.ms, walk.frames.at(-1)!.transform]).toEqual([1000, 'translate(0px, 0px) rotate(0deg) scale(1)']);
+    // It comes from outside, turned towards its place.
+    const from = /translate\((-?210)px/.exec(String(walk.frames[0]!.transform))![1];
+    expect(figure!.querySelector<HTMLElement>('img')!.style.scale).toBe(from === '210' ? '-1 1' : '1 1');
+    expect(played.filter(p => p.el.matches('.board-wires path')).map(p => p.delay)).toEqual([950, 995, 1040]);
+    expect(document.querySelectorAll('.board-halo')).toHaveLength(0);
+    await finish();
+    atRest();
+    expect(everyExtra()).toBe(0);
+    expect(agent('Eve').querySelector('img')).toHaveAttribute('src', url('rest'));
+  });
+
+  it('plays its strip over the agent, once, from its moment', async () => {
+    wear(FALL);
+    eveComes();
+    expect(strips()).toHaveLength(1);
+    expect(strips()[0]!.style.backgroundImage).toContain(url('leaves'));
+    const passes = played.find(p => p.el === strips()[0] && p.frames[1]!.backgroundPosition)!;
+    expect([Math.round(passes.delay), passes.ms, passes.easing, passes.frames[1]!.backgroundPosition]).toEqual([495, 700, 'steps(12)', '-2880px 0px']);
+    await finish();
+    atRest();
+    expect(everyExtra()).toBe(0);
+  });
+
+  it('a missing moment plays Étoile', async () => {
+    wear({ leave: WALK.leave });
+    eveComes();
+    expect(document.querySelectorAll('.board-halo')).toHaveLength(1);
+    expect(figures()).toHaveLength(0);
+    await finish();
+    atRest();
+  });
+
+  it.each([
+    ['in a theme it has no colours for', WALK, { palette: {} }],
+    ['for a tool it gives no mascot', WALK, { mascots: { codex: { rest: url('c') } } }]
+  ])('%s, Étoile plays', (_, animations, extra) => {
+    wear(animations, extra);
+    eveComes();
+    expect(document.querySelectorAll('.board-halo')).toHaveLength(1);
+    expect(figures()).toHaveLength(0);
+  });
+
+  it('without its images, the movement plays with the mascot as it is, and no strip', () => {
+    wear({ arrive: { ...FALL.arrive!, image: 'moving', effect: strip({ image: 'leaves.webp' }) } }, { mascots: { claude: { rest: url('rest'), moving: 'moving.webp' } } });
+    eveComes();
+    expect(figures()[0]!.querySelector('img')).toHaveAttribute('src', url('rest'));
+    expect(strips()).toHaveLength(0);
+  });
+
+  it('takes its mascot out, whose copy goes even when its strip lasts longer', async () => {
+    wear({ leave: { moves: [{ at: 1, x: 100 }], duration: 200, effect: strip({ loop: true }) } });
+    const { rerender } = render(board(team()));
+    rerender(board(team().filter(s => s.name !== 'Ben')));
+    expect(ghosts()[0]!.querySelectorAll('.board-face, .board-strip')).toHaveLength(2);
+    // The figure is over after 150 + 200 ms.
+    expect(played.find(p => p.el === figures()[0])).toMatchObject({ delay: 150, ms: 200 });
+    await finish();
+    atRest();
+    expect(everyExtra()).toBe(0);
+  });
+
+  it('a relay keeps « Relève »', async () => {
+    wear(WALK);
+    const { rerender } = render(board(team()));
+    const [ada, ...rest] = team() as [Session, ...Session[]];
+    rerender(board([{ ...ada, state: 'exited' }, ...rest, session('Zed', { relieves: { id: ada.id, name: ada.name, at: ago() } })]));
+    expect(tags()).toEqual(['Handover']);
+    expect(played.find(p => p.el === figures()[0])).toMatchObject({ ms: 700, easing: 'linear' });
+    await finish();
+    atRest();
+    expect(everyExtra()).toBe(0);
+  });
+
+  it("its strip draws the line of a first contact, in the pack's colour until it is there; the envelope waits for it", async () => {
+    wear(WALK);
+    const { rerender } = render(board(team()));
+    rerender(board(wrote(team(), 'dan', 'ben')));
+    await settle();
+    const [star] = stars() as unknown as [HTMLElement];
+    expect(star.querySelector('.board-star')).toBeNull();
+    expect(star.querySelector('.board-strip')).not.toBeNull();
+    expect(star.style.getPropertyValue('--tone')).toBe('#ffe08a');
+    expect(document.querySelector<SVGElement>('.board-wires')!.style.getPropertyValue('--tone')).toBe('#ffe08a');
+    expect(played.find(p => p.el === star)).toMatchObject({ delay: 200, ms: 1100 });
+    expect(letters()).toHaveLength(0);
+    await finish();
+    expect(letters()).toHaveLength(1);
+    expect(everyExtra()).toBe(0);
+    // Nothing of it stays on the board's own line.
+    expect(document.querySelector('.board-lines')!.outerHTML).not.toContain('ffe08a');
+  });
+
+  it('a task given keeps the colour that says so', () => {
+    wear(WALK);
+    const { rerender } = render(board(team()));
+    rerender(board(team(), LINKS, { tasks: [{ id: 't', title: 'Read', giver: 'local:dan', giverName: 'Dan', owner: 'local:ben', ownerName: 'Ben', state: 'open', at: ago(), updatedAt: ago(), log: [] }] }));
+    expect((stars()[0] as HTMLElement).style.getPropertyValue('--tone')).toBe('');
+  });
+
+  it('pause stops a pack too', async () => {
+    wear({ ...WALK, arrive: FALL.arrive });
+    const rerender = eveComes();
+    const now = [...team(), session('Eve')];
+    rerender(board(wrote(now, 'dan', 'ben').filter(s => s.name !== 'Cleo'), [...LINKS, ...EVE]));
+    await settle();
+    expect(everyExtra()).toBeGreaterThan(4);
+    rerender(board(wrote(now, 'dan', 'ben').filter(s => s.name !== 'Cleo'), [...LINKS, ...EVE], { nav: PAUSED }));
+    atRest();
+    expect(everyExtra()).toBe(0);
+  });
+
+  it('an agent leaving during its arrival leaves nothing behind', () => {
+    wear(FALL);
+    eveComes()(board(team()));
+    atRest();
+    expect(everyExtra()).toBe(0);
+  });
+});
+
+describe('a relieved session resumed', () => {
+  const zed = session('Zed', { relieves: { id: 'local:ada', name: 'Ada', at: ago(20) } });
+  const ada = { ...session('Ada'), handover: { state: 'done' as const, at: ago(20), to: 'local:zed' } };
+  const others = team().slice(1), back = [ada, ...others, zed] as Session[];
+  // The day's exchanges are dated once, whoever's line they are on.
+  const last = ago(5), at = (min: number) => new Date(Date.parse(last) - min * 60_000).toISOString();
+  const day = (a: string, b: string, n: number, min: number) => ({ ...link(a, b, n), at: at(min) });
+  const before = [day('ben', 'zed', 7, 0), day('cleo', 'zed', 2, 25)];
+  const apart = [day('ada', 'ben', 5, 0), day('ben', 'zed', 2, 7), day('ada', 'cleo', 1, 26), day('cleo', 'zed', 1, 25)];
+  const old = { archived: [{ ...ada, state: 'exited' as const, archivedAt: ago(19) }] };
+
+  it('takes its old exchanges back from its heir: no first contact', async () => {
+    const { rerender } = render(board([...others, zed], before, old));
+    rerender(board(back, before));
+    expect(agent('Ada').parentElement).toHaveAttribute('data-seat', 'local:ada#2');
+    await finish();
+    // The daemon tells the shared count apart a moment later: Ada's own was even the latest.
+    rerender(board(back, apart));
+    expect(stars()).toHaveLength(0);
+    // What it says next is new.
+    rerender(board(back, [...apart, link('ada', 'dan', 1)]));
+    expect(stars()).toHaveLength(1);
   });
 });
 

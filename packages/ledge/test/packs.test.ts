@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PACK_IMAGE_MAX } from '@ledge/protocol';
-import { listPacks, packImage } from '../src/daemon/packs.js';
+import { checkFolder, listPacks, packImage } from '../src/daemon/packs.js';
 import { connect } from '../src/client.js';
 import { startServer } from '../src/daemon/server.js';
 import { Store } from '../src/daemon/store.js';
@@ -51,6 +51,35 @@ describe('listPacks', () => {
     pack('port', { ...MANIFEST, mascotes: {}, atelier: { flor: 'boat.png', walls: false }, mascots: { claude: [{ rest: 'boat.png', wroking: 'boat.png' }] } });
     const got = await only();
     expect(got.ok && got.ignored?.sort()).toEqual(['atelier.flor', 'mascotes', 'mascots.claude.0.wroking']);
+  });
+  describe('animations', () => {
+    const strip = (image: string, frames: number) => ({ image, frames });
+    const animated = (animations: unknown, mascot: object = {}) => ({ ...MANIFEST, mascots: { claude: { rest: 'boat.png', ...mascot } }, atelier: { animations } });
+    it('refuses a strip that does not match its frames, naming the field', async () => {
+      const folder = pack('port', animated({ arrive: { moves: 'walk', effect: strip('wave.png', 3) }, connect: { effect: strip('gull.png', 4) } }), { 'boat.png': png(), 'wave.png': png(30, 10), 'gull.png': png(30, 10) });
+      expect(await only()).toEqual({ ok: false, id: 'port', reason: 'bad_manifest', where: 'atelier.animations.connect.effect.frames' });
+      expect((await checkFolder(folder)).problems).toEqual([{ reason: 'bad_manifest', where: 'atelier.animations.connect.effect.frames' }]);
+      writeFileSync(join(folder, 'gull.png'), png(40, 10));
+      expect((await only()).ok).toBe(true);
+      expect((await checkFolder(folder)).problems).toEqual([]);
+    });
+    it('names the field at fault, however deep, and a strip or a moving image that is missing', async () => {
+      const refused: [string, unknown, object, string, string][] = [
+        ['a', { arrive: { moves: [{ at: 0 }, { at: 0.5, x: 900 }] } }, {}, 'bad_manifest', 'atelier.animations.arrive.moves.1.x'],
+        ['b', { arrive: { moves: [{ at: 0 }, { at: '1' }] } }, {}, 'bad_manifest', 'atelier.animations.arrive.moves.1.at'],
+        ['c', { arrive: { moves: [{ at: 0.5 }, { at: 0.1 }] } }, {}, 'bad_manifest', 'atelier.animations.arrive.moves.1.at'],
+        ['d', { relay: { moves: 'boom' } }, {}, 'bad_manifest', 'atelier.animations.relay.moves'],
+        ['e', {}, { moving: '../x.png' }, 'bad_manifest', 'mascots.claude.moving'],
+        ['f', {}, { moving: 'sail.png' }, 'missing_image', 'sail.png'],
+        ['g', { leave: { moves: 'fade', effect: strip('wave.png', 3) } }, {}, 'missing_image', 'wave.png']
+      ];
+      for (const [id, animations, mascot] of refused) pack(id, animated(animations, mascot));
+      expect((await listPacks(dir)).map(p => (p.ok ? [p.id] : [p.id, p.reason, p.where]))).toEqual(refused.map(([id, , , reason, where]) => [id, reason, where]));
+    });
+    it('tells a field it does not know, and plays the rest', async () => {
+      pack('port', animated({ arive: {}, leave: { moves: [{ at: 1, z: 3 }] } }));
+      expect(await only()).toMatchObject({ ok: true, ignored: ['atelier.animations.arive', 'atelier.animations.leave.moves.0.z'] });
+    });
   });
   it('refuses a pack whose images weigh too much together', async () => {
     const heavy = png(10, 10, PACK_IMAGE_MAX - 100);

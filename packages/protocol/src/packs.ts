@@ -22,8 +22,8 @@ const HexSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 /** The colours of one theme: `base` is the main background every surface is drawn from, `coral` the brand's colour. */
 export const PackColorsSchema = z.object({ base: HexSchema, coral: HexSchema });
 /** A tool's mascot: `rest` in every state, `working` in its place while the agent works; `backdrop` behind that agent's thread and
- *  terminal, in place of the surfaces' image. */
-export const PackMascotSchema = z.object({ rest: PackFileSchema, working: PackFileSchema.optional(), backdrop: PackFileSchema.optional() });
+ *  terminal, in place of the surfaces' image; `moving` while an animation of the pack asks for it, drawn going to the right. */
+export const PackMascotSchema = z.object({ rest: PackFileSchema, working: PackFileSchema.optional(), backdrop: PackFileSchema.optional(), moving: PackFileSchema.optional() });
 export const PACK_FAMILY_MAX = 8;
 /** One mascot for all of a tool's agents, or a family: each agent keeps the same member of it, picked from its id. */
 const mascot = z.union([PackMascotSchema, z.array(PackMascotSchema).min(1).max(PACK_FAMILY_MAX)]).optional();
@@ -45,14 +45,49 @@ export const PACK_SLOTS = {
     message: 'what flies from an agent to another with a message, drawn pointing right'
   }
 } as const;
+/** Images side by side in one strip, `frames` squares: played over the agent, or in place of the star of a first contact. */
+export const PackEffectSchema = z.object({
+  image: PackFileSchema, frames: z.number().int().min(2).max(24),
+  /** Its side on the board; 120 when absent. */ size: z.number().min(16).max(320).optional(),
+  /** When it starts, as a part of the movement; not read on `connect`. */ at: z.number().min(0).max(1).optional(),
+  /** Played again until the movement ends. */ loop: z.boolean().optional()
+});
+export type PackEffect = z.infer<typeof PackEffectSchema>;
+
+/** Where the agent is at one moment of a movement (`at`, 0 to 1), from its real place. What a step leaves out stays as the step before
+ *  said. `x` is positive outwards, away from the middle of its zone. */
+export const PackStepSchema = z.object({
+  at: z.number().min(0).max(1), x: z.number().min(-400).max(400).optional(), y: z.number().min(-400).max(400).optional(),
+  scale: z.number().min(0).max(3).optional(), rotate: z.number().min(-720).max(720).optional(), opacity: z.number().min(0).max(1).optional()
+});
+export type PackStep = z.infer<typeof PackStepSchema>;
+const steps = z.array(PackStepSchema).min(1).max(12).superRefine((all, ctx) => {
+  const late = all.findIndex((s, i) => i > 0 && s.at <= all[i - 1]!.at);
+  if (late > 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: '`at` must increase', path: [late, 'at'] });
+});
+const duration = z.number().min(150).max(2_000).optional();
+/** How an agent moves: a movement Ledge knows, among those that fit the moment, or steps. `duration`: 800 ms when absent. */
+const move = <M extends 'walk' | 'hop' | 'flip' | 'fade'>(...named: [M, ...M[]]) =>
+  z.object({ duration, moves: z.union([z.enum(named), steps]), /** The mascot's `moving` image meanwhile. */ image: z.literal('moving').optional(), effect: PackEffectSchema.optional() });
+export interface PackMove { duration?: number | undefined; moves: 'walk' | 'hop' | 'flip' | 'fade' | PackStep[]; image?: 'moving' | undefined; effect?: PackEffect | undefined }
+
+/** The Atelier's animations as a pack describes them; Ledge plays them, and its own where one is absent. */
+export const PackAnimationsSchema = z.object({
+  arrive: move('walk', 'hop', 'fade').optional(), leave: move('walk', 'hop', 'fade').optional(), relay: move('hop', 'flip', 'fade').optional(),
+  /** Two agents that write to each other for the first time today: `effect` draws their line, `line` is its colour meanwhile. */
+  connect: z.object({ duration, effect: PackEffectSchema.optional(), line: HexSchema.optional() }).optional()
+});
+export type PackAnimations = z.infer<typeof PackAnimationsSchema>;
+
 type Files<K extends string> = Record<K, z.ZodOptional<typeof PackFileSchema>>;
 const files = <K extends string>(slots: Record<K, string>) =>
   z.object(Object.fromEntries(Object.keys(slots).map(k => [k, PackFileSchema.optional()])) as Files<K>);
 
 /** The Atelier's scenery: its images, then `ink`, the colour of the text on `note`; `props`, what stands in the plants' place; `walls`
- *  and `chairs`, taken away by false. */
+ *  and `chairs`, taken away by false; `animations`, how its agents come, go, take over and meet. */
 export const PackAtelierSchema = files(PACK_SLOTS.atelier).extend({
-  ink: HexSchema.optional(), props: z.array(PackFileSchema).max(PACK_PROPS_MAX).optional(), walls: z.boolean().optional(), chairs: z.boolean().optional()
+  ink: HexSchema.optional(), props: z.array(PackFileSchema).max(PACK_PROPS_MAX).optional(), walls: z.boolean().optional(), chairs: z.boolean().optional(),
+  animations: PackAnimationsSchema.optional()
 });
 
 /** `pack.json`. Everything but the name is optional: what is missing keeps Ledge's own look. Keys this version does not know are dropped. */
@@ -133,10 +168,10 @@ export const PacksImageResultSchema = z.object({ type: z.literal('packs.image.re
 /** A .zip travels to the daemon in parts (a frame holds 4 MB, a pack up to 12 MB of images): raw bytes per part, and in all. */
 export const PACK_ZIP_PART = 2_500_000;
 export const PACK_ZIP_MAX = 13_000_000;
-/** The most images a manifest can name (every single place, every family member's three images, every prop): with `pack.json`,
+/** The most images a manifest can name (every single place, every family member's four images, every prop, every animation's strip): with `pack.json`,
  *  the most files a .zip may hold. */
 export const PACK_IMAGES_MAX = Object.values(PACK_SLOTS.icons).length + Object.values(PACK_SLOTS.surfaces).length + Object.values(PACK_SLOTS.atelier).length
-  + 5 * PACK_FAMILY_MAX * 3 + PACK_PROPS_MAX;
+  + 5 * PACK_FAMILY_MAX * 4 + PACK_PROPS_MAX + Object.keys(PackAnimationsSchema.shape).length;
 
 /** One refusal and the image, file or manifest field at fault. */
 export const PackProblemSchema = z.object({ reason: PackReasonSchema, where: z.string().max(200).optional() });

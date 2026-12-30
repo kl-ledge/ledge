@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type { DaemonInfo, PackEntry } from '@ledge/protocol';
-import { wornPack } from '@ledge/ui/pack';
+import { movingOf, packAnimations, wornPack } from '@ledge/ui/pack';
 import { resetPacksForTests } from '../src/packs/store';
 import { boot, closeDaemons, TWO_PROJECTS, type MockDaemon } from './helpers';
 
@@ -64,6 +64,31 @@ it('the pack kept is worn at the start, without opening Settings', async () => {
   localStorage.setItem('desktop.pack', 'ocean'); resetPacksForTests();
   await withPacks([OCEAN], { settings: false });
   await waitFor(() => expect(wornPack()?.id).toBe('ocean'), { timeout: 10_000 });
+}, 20_000);
+
+const PARADE = { ...OCEAN, manifest: { ...OCEAN.manifest, mascots: { claude: { rest: 'fish.png', moving: 'swim.png' } }, atelier: { animations: { arrive: { moves: 'walk', image: 'moving', effect: { image: 'foam.png', frames: 4 } }, connect: { effect: { image: 'gone.png', frames: 2 } } } } } } as PackEntry;
+it('nested strips get their blob URL', async () => {
+  const { user } = await withPacks([PARADE]);
+  await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));
+  await waitFor(() => expect(wornPack()).not.toBeNull());
+  const { mascots, atelier } = wornPack()!;
+  expect(atelier!.animations!.arrive!.effect!.image).toMatch(/^blob:/);
+  expect(mascots!.claude).toMatchObject({ moving: expect.stringMatching(/^blob:/) });
+  expect(packAnimations(wornPack())).toMatchObject({ arrive: { effect: { frames: 4 } }, connect: {} });
+  expect(packAnimations(wornPack())!.connect).not.toHaveProperty('effect');
+}, 20_000);
+
+it('a strip that is no picture is left out before it is worn, and each is read once', async () => {
+  const read: string[] = [];
+  Image.prototype.decode = function (this: HTMLImageElement) { read.push(this.src); return read.length === 1 ? Promise.reject(new DOMException('', 'EncodingError')) : Promise.resolve(); };
+  try {
+    const { user } = await withPacks([PARADE]);
+    await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));
+    await waitFor(() => expect(wornPack()).not.toBeNull());
+    // The moving image and the strip that came; not the mascot, drawn as any image is.
+    expect(read).toHaveLength(2);
+    expect([movingOf(wornPack(), 'claude', 'x'), packAnimations(wornPack())!.arrive!.effect].filter(Boolean)).toHaveLength(1);
+  } finally { delete (Image.prototype as { decode?: unknown }).decode; }
 }, 20_000);
 
 it('an image that does not come is left out, the rest of the pack is worn', async () => {

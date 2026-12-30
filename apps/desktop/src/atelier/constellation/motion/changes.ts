@@ -1,4 +1,4 @@
-import type { Session, SessionLink } from '@ledge/protocol';
+import type { Session, SessionLink, Task } from '@ledge/protocol';
 import type { BoardLink } from '../links';
 
 /** What changed on the board from one draw to the next, and which of it is news worth an animation. Pure. */
@@ -75,31 +75,41 @@ export const sightOf = (o: { shot: BoardShot; view: string; order: readonly Sess
 export interface Memory {
   /** The local date it is about. */
   day: string;
-  /** The pairs of seats that have talked, or share a task. */
+  /** The pairs of seats that have talked, a task given today included. */
   met: Set<string>;
+  /** The pairs of seats that share a task, whenever it was given: they may still talk for the first time today. */
+  sharing: Set<string>;
+  /** Session → its latest exchange the board was told of, by its daemon's clock. */
+  latest: Map<string, number>;
   /** The machines whose links of the day are known: what they add is new. */
   heard: Set<string>;
 }
-export const newMemory = (): Memory => ({ day: '', met: new Set(), heard: new Set() });
+export const newMemory = (): Memory => ({ day: '', met: new Set(), sharing: new Set(), latest: new Map(), heard: new Set() });
 
 /** A new day forgets the pairs; a machine out of reach will tell its whole day again. Before `newsOf`. */
 export function refresh(memory: Memory, { online }: Sight, now: number): void {
   const day = new Date(now).toDateString();
-  if (memory.day !== day) { memory.day = day; memory.met.clear(); }
+  if (memory.day !== day) { memory.day = day; memory.met.clear(); memory.sharing.clear(); memory.latest.clear(); }
   for (const id of memory.heard) if (!online.has(id)) memory.heard.delete(id);
 }
+
+/** When a task last changed hands: when it was given, unless it was passed on since. */
+const givenAt = (task: Task | null): string => task?.log.filter(e => e.op === 'give' || e.op === 'pass').at(-1)?.at ?? task?.at ?? '';
 
 /** Keeps what this draw shows. After `newsOf`. */
 export function remember(memory: Memory, { shot, homes, online }: Sight, lines: readonly BoardLink[], links: readonly SessionLink[] | null): void {
   const seatOf = seatsBySession(shot);
   for (const line of lines) {
     const seats = seatsOfLine(line.key, seatOf);
-    // Yesterday's lines stay until their daemon counts anew: they say nothing of today.
-    if (seats && (line.count === 0 || new Date(line.at).toDateString() === memory.day)) memory.met.add(pairOf(...seats));
+    if (!seats) continue;
+    if (line.count === 0) memory.sharing.add(pairOf(...seats));
+    // Yesterday's lines stay until their daemon counts anew: they say nothing of today. A task given today will be counted by it.
+    if (new Date(line.count === 0 ? givenAt(line.task) : line.at).toDateString() === memory.day) memory.met.add(pairOf(...seats));
   }
   if (!links) return;
   // The links come merged: a machine that told none is only recognised when it is alone.
   if (online.size === 1) for (const id of online) memory.heard.add(id);
+  for (const { a, b, at } of links) for (const id of [a, b]) memory.latest.set(id, Math.max(memory.latest.get(id) ?? 0, Date.parse(at)));
   for (const id of links.flatMap(l => [l.a, l.b])) { const machine = homes.get(id); if (machine !== undefined && online.has(machine)) memory.heard.add(machine); }
 }
 
@@ -117,10 +127,12 @@ export function newsOf(before: Sight | null, after: Sight, { memory, spoken, lin
     if (c.kind === 'connect') {
       const line = byKey.get(c.key), seats = seatsOfLine(c.key, seatOf), machines = endsOf(c.key).map(machine);
       if (!line || !seats || memory.met.has(pairOf(...seats)) || !machines.every(m => before.online.has(m))) return false;
-      if (line.count === 0) return Date.parse(line.task?.updatedAt ?? '') > now - FRESH_MS;
+      if (line.count === 0) return !memory.sharing.has(pairOf(...seats)) && Date.parse(line.task?.updatedAt ?? '') > now - FRESH_MS;
       // Its message was just sent, or a machine whose day was known adds a pair to it.
       const message = spoken.get(c.key);
-      return (message !== undefined && !before.said.has(message)) || machines.every(m => memory.heard.has(m));
+      if (message !== undefined && !before.said.has(message)) return true;
+      // Exchanges as old as what one of them was known for were on another line: a relieved session takes its own back from its heir.
+      return machines.every(m => memory.heard.has(m)) && endsOf(c.key).every(id => line.at > (memory.latest.get(id) ?? 0));
     }
     const was = before.shot.seats.get(c.seat)!;
     return !before.offline.has(was) && (c.kind === 'relay' || (!after.known.has(was) && after.online.has(machine(was))));

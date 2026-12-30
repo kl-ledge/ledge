@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Session, SessionLink } from '@ledge/protocol';
+import { movingOf, packAnimations, packWears, usePack } from '@ledge/ui/pack';
+import { useTheme } from '../../../shell/theme';
 import type { LinkEnd } from '../LinkLayer';
 import type { BoardLink } from '../links';
 import type { PlacedZone } from '../useBoardModel';
 import type { Spot } from '../place';
 import { zoneColor } from '../Zone';
 import { endsOf, newMemory, newsOf, pairOf, refresh, remember, saidBy, seatsBySession, sightOf, type Change, type Sight } from './changes';
-import { arrivalMs, playChange, type Playing } from './play';
+import type { Side } from './packMoves';
+import { playChange, type Playing } from './play';
 
 /** What comes together follows closely: each arrival, or each exit, this long after the one before. */
 const ARRIVAL_STEP = 110, EXIT_STEP = 90;
@@ -14,7 +17,7 @@ const ARRIVAL_STEP = 110, EXIT_STEP = 90;
 /** What the last draw put on the board, by seat and by pair of seats. The elements outlive it: an agent that left is copied from its own. */
 interface Drawn {
   sight: Sight;
-  agents: ReadonlyMap<string, { el: HTMLElement; at: Spot; color: string }>;
+  agents: ReadonlyMap<string, { el: HTMLElement; at: Spot; color: string; side: Side; session: Session }>;
   lines: ReadonlyMap<string, SVGPathElement>;
 }
 interface Run { change: Change; playing: Playing; /** Its lines, by their seats, until they are drawn. */ pairs: Set<string>; /** When an arrival is complete. */ until: number }
@@ -44,6 +47,9 @@ function messagesOf(sessions: readonly Session[], drawn: ReadonlyMap<string, str
 function talkersOf(lines: readonly BoardLink[], messages: ReturnType<typeof messagesOf>, drawn: ReadonlyMap<string, string>): Map<string, string> {
   return new Map(lines.flatMap(l => { const from = messages.get(l.key)?.from ?? drawn.get(l.task?.giver ?? ''); return from === undefined ? [] : [[l.key, from] as const]; }));
 }
+
+/** The side of its zone an agent is on: the one its mascot comes from, and leaves by. In the middle, the left. */
+const sideOf = ({ x, y }: Spot, { w, h }: { w: number; h: number }): Side => (x > w / 2 && Math.hypot(x - w / 2, y - h / 2) >= 30 ? 1 : -1);
 
 /** Whether a session of the same seat ended today: an agent that comes after it takes over from it. */
 const takesOver = (chain: readonly string[], id: string, all: readonly Session[]): boolean => {
@@ -82,19 +88,21 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
   const runs = useRef(new Set<Run>()).current;
   /** When the next arrival or exit may start. */
   const next = useRef(0);
+  const pack = usePack(), theme = useTheme();
+  const described = packWears(pack, theme) ? packAnimations(pack) : null;
   const cut = (which: (run: Run) => boolean = () => true) => { for (const run of [...runs]) if (which(run)) { runs.delete(run); run.playing.cancel(); } };
 
   useLayoutEffect(() => {
     const el = stage.current, before = last.current;
     if (!el || !under.current || !over.current) return;
-    const placed = new Map(zones.flatMap(({ zone, box, agents }) => agents.map(({ agent, slot }) => [agent.seat, { agent, at: { x: box.x + slot.x, y: box.y + slot.y }, color: zoneColor(zone) }] as const)));
+    const placed = new Map(zones.flatMap(({ zone, box, agents }) => agents.map(({ agent, slot }) => [agent.seat, { agent, at: { x: box.x + slot.x, y: box.y + slot.y }, color: zoneColor(zone), side: sideOf(slot, box) }] as const)));
     const messages = messagesOf(sessions, drawn, recipientsOf);
     const now: Drawn = {
       sight: sightOf({
         shot: { seats: new Map([...placed].map(([seat, { agent }]) => [seat, agent.session.id])), links: new Set(lines.map(l => l.key)), talkers: talkersOf(lines, messages, drawn) },
         view, order, shown: [...placed.values()].map(p => p.agent.session), sessions, machines
       }),
-      agents: new Map([...el.querySelectorAll<HTMLElement>('.board-agent[data-seat]')].flatMap(node => { const it = placed.get(node.dataset.seat!); return it ? [[node.dataset.seat!, { el: node, at: it.at, color: it.color }] as const] : []; })),
+      agents: new Map([...el.querySelectorAll<HTMLElement>('.board-agent[data-seat]')].flatMap(node => { const it = placed.get(node.dataset.seat!); return it ? [[node.dataset.seat!, { el: node, at: it.at, color: it.color, side: it.side, session: it.agent.session }] as const] : []; })),
       lines: new Map([...el.querySelectorAll<SVGPathElement>('.board-lines path[data-line]')].map(path => [path.dataset.line!, path]))
     };
     last.current = now;
@@ -130,14 +138,13 @@ export function useBoardMotion({ stage, zones, lines, ends, order, sessions, arc
     const linesAt = (seat: string, among: ReadonlyMap<string, SVGPathElement>) => [...among].filter(([pair]) => !given.has(pair) && endsOf(pair).includes(seat));
     const start = (change: Change, on: Drawn, own: readonly (readonly [string, SVGPathElement])[], delay: number, tag: string | null) => {
       const agentsOf = () => (change.kind === 'leave' ? on : last.current ?? on).agents;
-      const run: Run = {
-        change, pairs: new Set(change.kind === 'leave' ? [] : own.map(([pair]) => pair)), until: time + delay + arrivalMs(own.length),
-        playing: playChange(change, {
-          agent: id => agentsOf().get(change.kind === 'connect' ? seatOf.get(id) ?? id : id)?.el,
-          lines: own.map(([, path]) => path), count: path => counts.get(path.dataset.line!), stood: seat => agentsOf().get(seat),
-          under: under.current!, over: over.current!, delay, zoom: zoom(), relay: tag
-        })
-      };
+      const playing = playChange(change, {
+        agent: id => agentsOf().get(change.kind === 'connect' ? seatOf.get(id) ?? id : id)?.el,
+        lines: own.map(([, path]) => path), count: path => counts.get(path.dataset.line!),
+        stood: seat => { const it = agentsOf().get(seat); return it && { ...it, moving: movingOf(pack, it.session.tool, it.session.id) }; },
+        under: under.current!, over: over.current!, delay, zoom: zoom(), relay: tag, pack: described
+      });
+      const run: Run = { change, playing, pairs: new Set(change.kind === 'leave' ? [] : own.map(([pair]) => pair)), until: time + playing.lasts };
       runs.add(run);
       void run.playing.drawn.then(() => run.pairs.clear());
       void run.playing.done.then(() => runs.delete(run));

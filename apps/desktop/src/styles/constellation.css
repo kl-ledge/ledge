@@ -131,8 +131,12 @@
 .board-motion.over { z-index: 2; }
 :root[data-pack-floor] .board-motion { --tone: #ffd9a8; }
 .board-gone { pointer-events: none; }
-.board-gone > .board-face { position: absolute; left: 50%; top: 0; margin-left: 0; translate: -50%; border-color: transparent !important; background: none !important; box-shadow: none !important; }
-.board-gone > .board-face::after { display: none !important; }
+.board-face { position: absolute; left: 50%; top: 0; margin-left: 0; translate: -50%; border-color: transparent !important; background: none !important; box-shadow: none !important; }
+.board-face::after { display: none !important; }
+.board-face > .board-pet { animation: none !important; }
+/* A pack's strip of images, one square of it at a time. */
+.board-strip { position: absolute; left: 50%; opacity: 0; background-repeat: no-repeat; pointer-events: none; }
+.board-traveller > .board-strip { left: 0; }
 .board-wires { position: absolute; overflow: visible; }
 .board-wires path { fill: none; stroke: color-mix(in srgb, var(--at-coral) 24%, var(--at-ink)); stroke-width: 2.4; stroke-dasharray: 1; }
 .board-wires.line path { stroke: var(--tone); }
@@ -189,6 +193,10 @@
 :root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 70%, #fff); }
 :root[data-pack-floor] .board-says { --say: #fbf2df; --say-ink: #3a2417; }
 :root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
+/* The animations' own lines and tag too: a light theme's ink would not show on the pack's ground. */
+:root[data-pack-floor] .board-wires.new path { stroke: #f7d9c4; }
+:root[data-pack-floor] .board-halo.ink { --s: #f3eee6; }
+:root[data-pack-floor] .board-relay { background: #fbf2df; color: #3a2417; }
 :root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }
 
 /* The popup beside its agent, as big at any zoom: usePopupPlace.ts sets its place and its size. Over Ledge's corner (5): what is read is never covered. */

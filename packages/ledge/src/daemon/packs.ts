@@ -1,8 +1,9 @@
 import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import type { ZodIssue } from 'zod';
 import { PACK_ID, PACK_IMAGE_MAX, PACK_IMAGES_MAX, PACK_MANIFEST_MAX, PACK_SIDE_MAX, PACK_TOTAL_MAX, PACKS_MAX, PackFileSchema, PackManifestSchema, packFiles, unreadableColour, type ImageMime, type PackEntry, type PackManifest, type PackProblem, type PackReason } from '@ledge/protocol';
-import { imageInfo } from '../imageInfo.js';
+import { imageInfo, type ImageInfo } from '../imageInfo.js';
 import { readZipEntries, readZipEntry, writeZip, ZipError, type ZipEntry } from './zip.js';
 
 /** Why a pack or one of its images cannot be used; `where`: the image or the manifest's field. */
@@ -45,6 +46,11 @@ function ignoredFields(raw: unknown, kept: unknown, at = ''): string[] {
     Object.hasOwn(kept, k) ? ignoredFields(v, (kept as Record<string, unknown>)[k], `${at}${k}.`) : [`${at}${k}`.replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, 80)]);
 }
 
+/** The path of what `issue` is about. A field that can be one thing or another says it for each: the deepest is the one its author meant. */
+const faultIn = (issue: ZodIssue | undefined): (string | number)[] =>
+  issue?.code !== 'invalid_union' ? issue?.path ?? []
+    : issue.unionErrors.map(e => faultIn(e.issues[0])).reduce((deepest, path) => (path.length > deepest.length ? path : deepest), issue.path);
+
 async function readManifest(folder: string): Promise<{ manifest: PackManifest; ignored: string[] }> {
   const text = (await readInside(folder, 'pack.json', PACK_MANIFEST_MAX, 'no_manifest', 'bad_manifest')).toString('utf8').replace(/^\uFEFF/, '');
   let json: unknown;
@@ -52,19 +58,27 @@ async function readManifest(folder: string): Promise<{ manifest: PackManifest; i
   const version = (json as { ledgePack?: unknown } | null)?.ledgePack;
   if (typeof version === 'number' && version > 1) throw new PackError('newer');
   const parsed = PackManifestSchema.safeParse(json);
-  if (!parsed.success) throw new PackError('bad_manifest', parsed.error.issues[0]?.path.join('.') || undefined);
+  if (!parsed.success) throw new PackError('bad_manifest', faultIn(parsed.error.issues[0]).join('.') || undefined);
   const unreadable = unreadableColour(parsed.data);
   if (unreadable) throw new PackError('hard_to_read', unreadable);
   return { manifest: parsed.data, ignored: ignoredFields(json, parsed.data).slice(0, IGNORED_MAX) };
 }
 
 /** An image of a pack; its type is read from its bytes, not from its name. */
-async function readImage(folder: string, name: string): Promise<{ mime: ImageMime; data: Buffer }> {
+async function readImage(folder: string, name: string): Promise<ImageInfo & { data: Buffer }> {
   const data = await readInside(folder, name, PACK_IMAGE_MAX, 'missing_image', 'image_too_large');
   const info = imageInfo(data);
   if (!info || info.mime === 'image/gif') throw new PackError('not_image', name);
   if (Math.max(info.width, info.height) > PACK_SIDE_MAX) throw new PackError('image_too_wide', name);
-  return { mime: info.mime, data };
+  return { ...info, data };
+}
+
+/** The strips whose image is not as wide as its frames, squares of its height: each would show pieces of two. `images`: those read. */
+function wrongStrips({ atelier }: PackManifest, images: ReadonlyMap<string, ImageInfo>): PackError[] {
+  return Object.entries(atelier?.animations ?? {}).flatMap(([moment, animation]) => {
+    const effect = animation?.effect, image = effect && images.get(effect.image);
+    return image && image.width !== effect.frames * image.height ? [new PackError('bad_manifest', `atelier.animations.${moment}.effect.frames`)] : [];
+  });
 }
 
 async function readPack(dir: string, id: string): Promise<PackEntry> {
@@ -72,11 +86,16 @@ async function readPack(dir: string, id: string): Promise<PackEntry> {
     if (!PACK_ID.test(id)) throw new PackError('bad_folder');
     const folder = join(dir, id);
     const { manifest, ignored } = await readManifest(folder);
+    const images = new Map<string, ImageInfo>();
     let total = 0;
     for (const name of packFiles(manifest)) {
-      total += (await readImage(folder, name)).data.length;
+      const { data, ...info } = await readImage(folder, name);
+      images.set(name, info);
+      total += data.length;
       if (total > PACK_TOTAL_MAX) throw new PackError('pack_too_large');
     }
+    const [wrong] = wrongStrips(manifest, images);
+    if (wrong) throw wrong;
     const origin = await originOf(folder);
     return { ok: true, id, manifest, ...(ignored.length ? { ignored } : {}), ...origin };
   } catch (e) {
@@ -152,12 +171,18 @@ export async function checkFolder(folder: string, more: string[] = []): Promise<
   let read: { manifest: PackManifest; ignored: string[] };
   try { read = await readManifest(folder); } catch (e) { return { problems: [problemOf(e)] }; }
   const problems: PackProblem[] = [];
-  let total = 0, images = 0;
+  const images = new Map<string, ImageInfo>();
+  let total = 0;
   for (const name of [...new Set([...packFiles(read.manifest), ...more])]) {
-    try { total += (await readImage(folder, name)).data.length; images++; } catch (e) { problems.push(problemOf(e)); }
+    try {
+      const { data, ...info } = await readImage(folder, name);
+      images.set(name, info);
+      total += data.length;
+    } catch (e) { problems.push(problemOf(e)); }
   }
+  problems.push(...wrongStrips(read.manifest, images).map(problemOf));
   if (total > PACK_TOTAL_MAX) problems.push({ reason: 'pack_too_large' });
-  return { problems: problems.slice(0, PROBLEMS_MAX), manifest: read.manifest, ...(read.ignored.length ? { ignored: read.ignored } : {}), images, bytes: total };
+  return { problems: problems.slice(0, PROBLEMS_MAX), manifest: read.manifest, ...(read.ignored.length ? { ignored: read.ignored } : {}), images: images.size, bytes: total };
 }
 
 /** A folder name from a .zip's folder or file name: lowercase letters, digits and dashes, as `PACK_ID` wants. */
