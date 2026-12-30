@@ -166,6 +166,11 @@ describe('brief', () => {
     const emoji = fenced(brief({ issue: issue({ body: `a${'😀'.repeat(5000)}` }) }))[2]!;
     expect(emoji.split('\n')[0]).toBe(`a${'😀'.repeat(3999)}`);
   });
+  it('says that a text already cut when it was read is cut, however short what is left of it', () => {
+    for (const [body, shown] of [['a\r\nb', 'a\nb'], [' \n ', '(le début est vide)']] as const) {
+      expect(fenced(brief({ issue: issue({ body, cut: true }) }))[2]).toBe(`${shown}\n… (coupé : lis la suite sur GitHub)`);
+    }
+  });
   it('says when the issue has no text', () => {
     expect(fenced(brief({ issue: issue({ body: ' \n ' }) }))[2]).toBe('(issue sans texte)');
   });

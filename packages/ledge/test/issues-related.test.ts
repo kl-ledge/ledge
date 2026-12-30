@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ForgeRun, ForgeRunResult } from '../src/daemon/forge/run.js';
 import type { Issue } from '../src/daemon/issues/reader.js';
-import { authorPrs, findRelated, namesIssue, prNamesIssue, type Related } from '../src/daemon/issues/related.js';
+import { authorPrs, findRelated, namesIssue, prNamesIssue, prsFilter, type Related } from '../src/daemon/issues/related.js';
 
 const out = (stdout: string): ForgeRunResult => ({ code: 0, stdout, stderr: '' });
 const failed = (stderr: string): ForgeRunResult => ({ code: 1, stdout: '', stderr });
@@ -56,7 +56,7 @@ describe('findRelated', () => {
       remote: ['fix/issue85'], local: ['kl85'], worktrees: ['/src/kl85-send', '/src/other [fix/issue85]'], errors: []
     });
     expect(t.calls).toEqual({
-      prs: ['gh', 'pr', 'list', '-R', 'o/r', '--state', 'all', '--limit', '30', '--search', '85 in:title,body', '--json', 'number,title,state,headRefName,url,body,author'],
+      prs: ['gh', 'pr', 'list', '-R', 'o/r', '--state', 'all', '--limit', '30', '--search', '85 in:title,body', '--json', 'number,title,state,headRefName,url,body,author', '--jq', prsFilter(85)],
       remote: ['gh', 'api', '--paginate', 'repos/o/r/branches?per_page=100', '--jq', '.[].name'],
       local: ['git', '-C', '/src/r', 'for-each-ref', '--format=%(refname:short)', 'refs/heads'],
       worktrees: ['git', '-C', '/src/r', 'worktree', 'list', '--porcelain']

@@ -29,6 +29,10 @@ export const prNamesIssue = (pr: { title?: string; body?: string; headRefName?: 
 export const authorPrs = (r: Related, issue: Issue): RelatedPr[] =>
   r.prs.filter(p => p.state === 'OPEN' && p.author && p.author === issue.author);
 
+/** What `gh` prints of the pull requests (its `--jq`): of a text, only whether it names issue `n`. Whole, a few long ones anyone may
+ *  write would pass the bound on a run's output, and hide every pull request. */
+export const prsFilter = (n: number): string => `map(.body = (if (.body // "" | test("#${n}(?:[^0-9]|$)")) then "#${n}" else "" end))`;
+
 const PrsSchema = z.array(z.object({
   number: z.number().int().positive(), title: z.string(), state: z.string(), headRefName: z.string(), url: z.string(),
   body: z.string().nullable(), author: z.object({ login: z.string().optional() }).nullable()
@@ -75,7 +79,7 @@ export async function findRelated(run: ForgeRun, o: { origin: string; checkout?:
     checkout ? source(name, 'git', await run('git', ['-C', checkout, ...args]), parse) : { found: [] };
   const [prs, remote, local, worktrees] = await Promise.all([
     onGithub('PR', repo, async r => source('PR', 'gh', await run('gh', ['pr', 'list', '-R', r.repo, '--state', 'all', '--limit', '30',
-      '--search', `${n} in:title,body`, '--json', 'number,title,state,headRefName,url,body,author']), s => pulls(s, n))),
+      '--search', `${n} in:title,body`, '--json', 'number,title,state,headRefName,url,body,author', '--jq', prsFilter(n)]), s => pulls(s, n))),
     onGithub('branches GitHub', repo, async r => source('branches GitHub', 'gh',
       await run('gh', apiArgs(r, ['--paginate', `repos/${r.path}/branches?per_page=100`, '--jq', '.[].name'])), naming(n))),
     git('branches locales', ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], naming(n)),

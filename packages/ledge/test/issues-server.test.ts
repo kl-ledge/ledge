@@ -10,6 +10,7 @@ import type { IssuesCmd, IssuesResult } from '@ledge/protocol';
 import { bridge } from '../src/cli/bridge.js';
 import { startDaemon } from '../src/daemon/index.js';
 import { createMachineIssues, claudeStatus, tmpUse } from '../src/daemon/issues/machine.js';
+import { ISSUES_FILTER } from '../src/daemon/issues/reader.js';
 import { newWatch } from '../src/daemon/issues/state.js';
 import { writeProjects } from '../src/daemon/projects.js';
 import { createOutbox } from '../src/daemon/remote/outbox.js';
@@ -190,7 +191,7 @@ describe('the service the daemon makes', () => {
     const issues = createMachineIssues(p.env);
     await issues.pass();
     expect(p.calls()).toEqual(expect.arrayContaining([
-      'gh api repos/o/r/issues?state=all&sort=created&direction=desc&per_page=50&page=1', 'rig ps --nodes --json --full --rig dev', 'claude auth status --json'
+      `gh api --jq ${ISSUES_FILTER} repos/o/r/issues?state=all&sort=created&direction=desc&per_page=50&page=1`, 'rig ps --nodes --json --full --rig dev', 'claude auth status --json'
     ]));
     expect((await issues.run(list)).views).toMatchObject([{ lastReadAt: expect.any(String) }]);
     await issues.stop();
@@ -304,7 +305,7 @@ describe('the daemon', () => {
     process.env = { ...before, ...env };
     delete process.env.SHELL;
     const d = await startDaemon({ port: 0, tmux });
-    await until(() => p.calls().some(c => c.startsWith('gh api repos/o/r/issues')));
+    await until(() => p.calls().some(c => c.startsWith('gh api') && c.includes('repos/o/r/issues')));
     let doneAtLastWrite: boolean | undefined;
     lastWrite.seen = () => { doneAtLastWrite = p.calls().includes('gh done'); };
     cleanup.push(() => { lastWrite.seen = () => {}; });

@@ -48,13 +48,13 @@ const BODY_MAX = 8000;
 export function briefOf(o: { issue: Issue; origin: string; related: Related; instructions: string; review: RelatedPr[]; chosen: boolean }): string {
   const { issue } = o, author = `@${oneLine(issue.author) || '?'}`, url = oneLine(issue.url);
   const labels = issue.labels.map(oneLine).filter(Boolean);
-  let body = visible(issue.body).trim() || '(issue sans texte)';
+  let body = visible(issue.body).trim() || (issue.cut ? '(le début est vide)' : '(issue sans texte)');
   // The fence is a hash of the text it encloses, hashed again should the text contain it: the same on a retry, and never
   // in the text, so an issue cannot close it early and write instructions after it.
   const seed = `${o.origin}#${issue.number}\n${body}`, hash = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
   let fence = hash(seed);
   while (body.includes(fence)) fence = hash(`${fence}\n${seed}`);
-  if (body.length > BODY_MAX) body = `${head(body, BODY_MAX)}\n… (coupé : lis la suite sur GitHub)`;
+  if (issue.cut || body.length > BODY_MAX) body = `${head(body, BODY_MAX)}\n… (coupé : lis la suite sur GitHub)`;
   const values: Record<string, string> = {
     number: String(issue.number), url, prs: o.review.map(p => `la PR #${p.number} (${oneLine(p.url)})`).join(', ')
   };

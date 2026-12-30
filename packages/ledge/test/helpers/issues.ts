@@ -9,6 +9,7 @@ import { issueRid, type Given, type IssueRig } from '../../src/daemon/issues/rig
 import { createIssueService, PASS_MS, type IssueService, type IssueServiceDeps } from '../../src/daemon/issues/service.js';
 import { issuesJournal, loadIssues, newWatch, type KeptState, type KeptWatch } from '../../src/daemon/issues/state.js';
 import { rowId } from '../../src/daemon/seatForward.js';
+import { ghFilter } from './gh-filter.js';
 
 export const O = 'github.com/o/r', P = 'github.com/o/other', SEAT = 'lead@dev';
 export const MIN = 60_000, HOUR = 60 * MIN;
@@ -66,17 +67,18 @@ export function world(watch: Partial<IssueWatch> = {}, kept: Partial<KeptWatch> 
     const call = args.join(' ');
     w.gh.push(`${cli} ${call}`);
     if (cli === 'git') return ok('');
-    if (args[0] === 'pr') return ok(w.prs);
+    const at = args.indexOf('--jq'), filtered = (value: unknown): ForgeRunResult => ok(at < 0 ? value : ghFilter(args[at + 1]!, value));
+    if (args[0] === 'pr') return filtered(w.prs);
     if (call.includes('/branches')) return ok('');
     const [, path, rest] = /repos\/([^/]+\/[^/]+)\/issues(.*)/.exec(call)!, origin = `github.com/${path}`;
     if (w.ghFails[origin]) return w.ghFails[origin]!;
     const all = [...w.issues[origin]!].sort((a, b) => b.number - a.number), one = /^\/(\d+)/.exec(rest!)?.[1];
     if (one) {
       const found = all.find(i => i.number === Number(one));
-      return found ? ok(raw(found, origin)) : { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
+      return found ? filtered(raw(found, origin)) : { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
     }
     const p = Number(/&page=(\d+)/.exec(rest!)![1]);
-    return ok(all.slice((p - 1) * 50, p * 50).map(i => raw(i, origin)));
+    return filtered(all.slice((p - 1) * 50, p * 50).map(i => raw(i, origin)));
   };
   /** OpenRig's create: the same id is the same row. */
   const create = (id: string, row: Row): void => { if (!w.rows.has(id)) w.rows.set(id, row); };
