@@ -8,7 +8,7 @@ import { createForgeDesk, DESK_KEEP_MS } from '../src/daemon/forge/desk.js';
 import { createMandates, lineIn, LOOK_AGAIN_MS, MERGE_WAIT_MS, type StartRequest } from '../src/daemon/forge/mandates.js';
 import { holdsSecret } from '../src/daemon/forge/run.js';
 import { ForgeError, ForgeRefusal } from '../src/daemon/forge/types.js';
-import { prArgs } from '../src/cli/pr.js';
+import { PR_USAGE, prArgs } from '../src/cli/pr.js';
 import { parseLedgeCommand } from '../src/cli/send.js';
 
 const HEAD = 'a'.repeat(40), NEXT = 'b'.repeat(40), URL_ = 'https://gitlab.example/acme/shop/-/merge_requests/41', KEY = prKey(URL_), ID = 'gitlab.example/acme/shop#41';
@@ -87,7 +87,7 @@ describe('handing a request over', () => {
     const w = world(), { m, desk } = w.boot();
     expect(await m.delegate(ask({ launch: undefined, session: 'on-branch' }))).toEqual({ session: 'on-branch' }); await settle();
     expect([w.asked, w.told[0]![0], desk.mandate(KEY)]).toMatchObject([[], 'on-branch', { folder: '/w/on-branch', session: 'on-branch', state: 'working' }]);
-    expect(w.told[0]![1]).toContain('ledge pr show !41');
+    expect(w.told[0]![1]).toContain('ledge pr show 41,');
     dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-'));
     const x = world(), y = x.boot();
     await y.m.delegate(ask({ launch: undefined, session: 'elsewhere' })); await settle();
@@ -264,6 +264,13 @@ describe('the agent\'s texts', () => {
     await h.m.command('new', '!41', { op: 'propose', proposal: { checks: [{ threadId: 'd1', ok: true, body: 'fixed' }, { threadId: 'no', ok: true, body: 'x' }], startWith: 'src/a.ts' } });
     expect(h.mandate()).toMatchObject({ checks: [{ threadId: 'd1' }], startWith: 'src/a.ts' });
     expect(h.mandate().checks!.length).toBe(1);
+  });
+  it('the commands it is given can be typed as they are: a # would start a comment', async () => {
+    const h = await handed(), lines = h.w.starts[0]!.prompt.split('\n').filter(l => l.startsWith('- ledge pr '));
+    expect(lines.map(l => l.split(' ').slice(1, 5).join(' '))).toEqual(['ledge pr show 41', 'ledge pr propose 41', 'ledge pr done 41']);
+    for (const l of lines) expect(parseLedgeCommand(l.slice(2).split(' ').slice(0, 4).join(' '))).toMatchObject({ cmd: 'pr' });
+    expect((await h.m.command('new', '41', { op: 'show' })).show).toBeDefined();
+    expect(PR_USAGE).not.toMatch(/ #41/);
   });
   it('no command a session has publishes, approves, comments or merges', async () => {
     for (const { shape } of ForgeActionSchema.options) {

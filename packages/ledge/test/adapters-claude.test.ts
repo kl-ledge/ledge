@@ -518,6 +518,16 @@ describe('claude adapter: lowercase footers and checkbox questions (Claude Code 
     const p = { kind: 'permission' as const, text: 'Trust this folder? /home/dev/probe', source: 'pane' as const };
     expect(claudeAdapter.keysFor('accept', p, v('trust'))).toEqual([{ keys: ['Down', 'Enter'] }]);
   });
+  // A working copy of a repository not seen yet: what is trusted is the repository, not the folder.
+  it('2.1.358 asks to trust the repository a copy was opened from', () => {
+    const pane = readFileSync(new URL('./fixtures/panes/claude2-358-trust-repository.txt', import.meta.url), 'utf8');
+    expect(claudeAdapter.detectPrompt(pane)).toEqual({
+      kind: 'permission', text: 'Trust this repository? /home/dev/.ledge/repos/github.com/acme/shop', options: ['No, exit', 'Yes, I trust this repository']
+    });
+    expect(visible(pane)).toBe(true);
+    const p = { kind: 'permission' as const, text: 'Trust this repository?', source: 'pane' as const };
+    expect(claudeAdapter.keysFor('accept', p, pane)).toEqual([{ keys: ['Down', 'Enter'] }]);
+  });
   it('still takes chat quoting a 2.1.353 dialog above the idle input box for none', () => {
     const pane = `${v('question')}\n${fx('claude2-idle')}`;
     expect(claudeAdapter.detectPrompt(pane)).toBeNull();
