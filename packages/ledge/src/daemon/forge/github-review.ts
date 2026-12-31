@@ -21,6 +21,8 @@ const THREADS = 'reviewThreads(first: 100, after: $a) { pageInfo { hasNextPage e
 const FIRST = `id url state headRefOid viewerDidAuthor
   reviews(last: 100) { nodes { id state body createdAt viewerDidAuthor commit { oid } } } comments(last: 100) { nodes { id body createdAt viewerDidAuthor } } ${THREADS}`;
 const viewQuery = (fields: string): string => `query($o: String!, $r: String!, $n: Int!, $a: String) { repository(owner: $o, name: $r) { pullRequest(number: $n) { ${fields} } } }`;
+/** GitHub refuses a query that declares a variable and does not use it: the head has its own. */
+const HEAD = 'query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $n) { headRefOid } } }';
 /** Threads are read to the last: one just written comes at the end. */
 const THREAD_PAGES = 20;
 const EVENT: Record<PrVerdict, string> = { comment: 'COMMENT', changes: 'REQUEST_CHANGES', approve: 'APPROVE' };
@@ -77,7 +79,7 @@ export function githubReview(run: ForgeRun): ForgeReviewer<GithubView> {
   return {
     view,
     async head(repo, n) {
-      const sha = (await read<{ repository?: { pullRequest?: { headRefOid?: string } | null } | null }>(repo, viewQuery('headRefOid'), { ...place(repo, n), a: null })).repository?.pullRequest?.headRefOid;
+      const sha = (await read<{ repository?: { pullRequest?: { headRefOid?: string } | null } | null }>(repo, HEAD, place(repo, n))).repository?.pullRequest?.headRefOid;
       if (!sha) throw new ForgeRefusal('unavailable', 'the request is no longer there');
       return sha;
     },
