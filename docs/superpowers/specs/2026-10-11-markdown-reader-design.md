@@ -9,7 +9,7 @@ Quand un agent ou un skill cite un fichier `.md`, l’utilisateur doit pouvoir l
 La référence validée est la **seconde maquette, fondée sur les composants existants** :
 
 - [Maquette autonome](../../mockups/ledge-reader-existing.html), ouvrable dans un navigateur Windows sans serveur.
-- [Capture de la session](../../mockups/ledge-reader-existing-session.png) et [capture du lecteur](../../mockups/ledge-reader-existing-reader.png).
+- [Capture de la session](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-reader-existing-session.png) et [capture du lecteur](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-reader-existing-reader.png).
 - [Sources de la maquette](../../mockups/reader-existing/main.tsx). Reconstruction : `node docs/mockups/reader-existing/build.mjs`, depuis la racine du dépôt.
 - [Plan d’implémentation](../plans/2026-10-11-markdown-reader.md).
 
