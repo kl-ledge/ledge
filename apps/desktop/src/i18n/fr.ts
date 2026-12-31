@@ -1245,6 +1245,13 @@ export const fr = {
       waitsQuestion: 'Vous pose une question',
       openPage: 'Ouvrir en pleine page'
     },
+    // The commands the agent left running in the background (docs/mockups/ledge-shell-dock.md, approuvée le 2026-12-31).
+    commandsDock: {
+      label: 'Commandes en arrière-plan',
+      title: 'Commandes',
+      running: (n: number) => `${n} en arrière-plan`,
+      since: (at: string) => `lancée à ${at}`
+    },
     views: { label: 'Vue de la session', thread: 'Fil', terminal: 'Terminal', changes: 'Modifications' },
     /** The right panel (Fil | Terminal v3): « ± Modifications », then the shells. */
     panel: { label: 'Panneau : shells et modifications', resize: 'Largeur du panneau', max: 'Agrandir le panneau', unmax: 'Réduire le panneau' },
