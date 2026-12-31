@@ -77,7 +77,7 @@ for (const theme of ['dark', 'light'] as const) {
     await boot(page, theme, lang, ONE);
     await page.keyboard.press('Control+,');
     await page.locator('.settings-nav').getByRole('button', { name: lang === 'en' ? 'Workspace' : 'Espace de travail', exact: true }).click();
-    const card = page.getByRole('region', { name: lang === 'en' ? 'Tabs' : 'Onglets' });
+    const card = page.getByRole('region', { name: lang === 'en' ? 'Status bar and tabs' : 'Barre d’état et onglets' });
     await expect(card).toBeVisible();
     await card.screenshot({ path: shot(`settings-tabs-${theme}-${lang}.png`) });
     // The card in its place: after « Status bar ».

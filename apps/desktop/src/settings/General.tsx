@@ -96,13 +96,15 @@ export function General({ ctx }: { ctx: SettingsContext }): JSX.Element {
   return (
     <>
       {isNative() && localDaemon?.agents && <AgentsCard agents={agents} />}
-      <Card>
+      <Card title={g.blocks.start}>
         <Row label={g.lang} hint={g.langHint} error={langFailed ? g.langFailed : null}>
           {describedBy => <Segmented label={g.lang} value={ctx.lang} disabled={switching} describedBy={describedBy} onChange={chooseLang} options={LANGS.map(l => ({ value: l, label: g.langs[l], lang: l }))} />}
         </Row>
-        <SwitchRow label={t.ide.resumeSetting} hint={t.ide.resumeHint} checked={resumeOnStart} onChange={on => { setResumeOnStart(on); ctx.saved(on ? t.ide.resumeSetting : t.ide.resumeOff); }} />
         <SwitchRow label={g.autostart} hint={autostart === null ? g.autostartMissing : g.autostartHint} error={autostartFailed ? g.autostartFailed : null}
           checked={autostart === true} disabled={autostart == null || writing} onChange={chooseAutostart} />
+        <SwitchRow label={t.ide.resumeSetting} hint={t.ide.resumeHint} checked={resumeOnStart} onChange={on => { setResumeOnStart(on); ctx.saved(on ? t.ide.resumeSetting : t.ide.resumeOff); }} />
+      </Card>
+      <Card title={g.blocks.sessions}>
         <Row label={g.tool} hint={g.toolHint} stack>
           <Segmented label={g.tool} value={shownTool} onChange={v => { setTool(v); ctx.saved(g.toolSaved(t.launch.tools[v][0])); }}
             options={defaultTools.map(id => ({
@@ -122,6 +124,8 @@ export function General({ ctx }: { ctx: SettingsContext }): JSX.Element {
               options={[{ value: 'folded', label: g.pastChoices.folded }, { value: 'open', label: g.pastChoices.open }]} />
           )}
         </Row>
+      </Card>
+      <Card title={g.blocks.limits}>
         <Row label={g.context} hint={known ? g.contextHint : g.contextUnknown}>
           {describedBy => (
             <select className="set-input" aria-label={g.context} aria-describedby={describedBy} disabled={!known} value={Math.round(near * 100)} onChange={e => chooseNear(Number(e.target.value))}>

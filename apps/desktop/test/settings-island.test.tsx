@@ -73,7 +73,7 @@ describe('Settings › Island', () => {
       'Show the island', 'Screen', 'Island position', 'Island size',
       'Allow and answer from the island', 'Notice when an agent is done', 'Shortcut to reopen a request'
     ]);
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['What the island does']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Position', 'What the island does']);
     for (const name of ['Show the island', 'Allow and answer from the island', 'Notice when an agent is done']) expect(sw(name)).toHaveAttribute('aria-checked', 'true');
     expect(group('Screen').getByRole('radio', { name: 'Main' })).toBeChecked();
     expect(group('Island position').getByRole('radio', { name: 'Centre' })).toBeChecked();

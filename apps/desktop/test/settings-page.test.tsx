@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { boot, closeDaemons, TWO_PROJECTS } from './helpers';
@@ -7,6 +7,7 @@ import { DEFAULT_ISLAND_PREFS } from '@ledge/protocol';
 import { SHORTCUTS_STATUS_KEY } from '@ledge/ui/globalShortcuts';
 import { desktopKeyRows, takenByLedge } from '../src/settings/globalShortcuts';
 import { SECTIONS } from '../src/nav/state';
+import { Card, Row } from '../src/settings/controls';
 import { FAMILIES, shownFamilies } from '../src/settings/families';
 import { fr } from '../src/i18n/fr';
 import { en } from '../src/i18n/en';
@@ -204,6 +205,26 @@ describe('the Settings page', () => {
       'Ctrl W', 'Ctrl ⇧ T', 'Ctrl Tab / Ctrl ⇧ Tab', 'Ctrl Pg↓ / Pg↑', 'Ctrl 1…9', 'Ctrl ⇧ `', 'Ctrl Alt ← / →', 'Ctrl Alt ↑ / ↓', 'Ctrl \\', 'Ctrl B', 'Ctrl J', 'Ctrl /'
     ]);
     expect(takenByLedge('Ctrl Alt ArrowLeft', en)).toBe('Move the tab to the group on the left / right');
+  });
+
+  it('a card is named by its title, drawn above its box of rows', () => {
+    const { container } = render(<Card title="Limits" hint="Per account"><Row label="Max context">80 %</Row></Card>);
+    const card = screen.getByRole('region', { name: 'Limits' });
+    const box = container.querySelector('.set-box')!;
+    expect([...card.children].map(e => e.className || e.tagName)).toEqual(['H2', 'set-card-note', 'set-box']);
+    expect(box.contains(screen.getByRole('heading', { level: 2, name: 'Limits' }))).toBe(false);
+    expect(box.querySelector('.set-rows .set-label')).toHaveTextContent('Max context');
+  });
+
+  it('Appearance and Sounds are cut in the mockup’s blocks', async () => {
+    const { user } = await boot({ projects: TWO_PROJECTS });
+    await user.keyboard('{Control>},{/Control}');
+    await user.click(tab('Appearance'));
+    const labels = (name: string) => [...screen.getByRole('region', { name }).querySelectorAll('.set-label')].map(l => l.textContent);
+    expect(labels('Colors')).toEqual(['Theme', 'Ledge’s color']);
+    expect(labels('Readability')).toEqual(['Interface scale', 'Reduced motion']);
+    await user.click(tab('Sounds'));
+    expect(within(screen.getByRole('region', { name: 'Play a sound when' })).getAllByRole('checkbox').length).toBeGreaterThan(3);
   });
 
   it('a radio row answers the pointer: its circle takes the ring colour, its text the foreground', () => {

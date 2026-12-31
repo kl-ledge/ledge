@@ -388,11 +388,12 @@ export const fr = {
       several: (n: number) => `Accès mobile : ${n} points à vérifier`
     },
     workspace: {
+      opening: 'Ouverture', bars: 'Barre d’état et onglets',
       openSession: 'Ouvrir une session',
       active: 'Dans le groupe actif', right: 'À droite', saved: (where: string) => `Ouvrir une session : ${where}`,
-      statusBar: 'Barre d’état', usage: 'Limites d’usage des comptes',
+      usage: 'Limites d’usage des comptes',
       usageSaved: (on: boolean): string => (on ? 'Limites d’usage affichées dans la barre d’état' : 'Limites d’usage masquées de la barre d’état'),
-      tabs: 'Onglets', tabColour: 'Couleur du projet sur les onglets',
+      tabColour: 'Couleur du projet sur les onglets',
       tabColourHint: 'Une ligne à la couleur du projet en haut de l’onglet d’une session. Un onglet sans projet n’en a pas.',
       tabColourSaved: (on: boolean): string => (on ? 'Couleur du projet affichée sur les onglets' : 'Couleur du projet retirée des onglets'),
       alertBefore: 'Alerte à', alertAfter: '% d’une fenêtre (ambre au-delà)',
@@ -413,6 +414,7 @@ export const fr = {
       dispositions: 'Dispositions', apply: 'Appliquer', del: 'Supprimer'
     },
     general: {
+      blocks: { start: 'Démarrage', sessions: 'Sessions', limits: 'Limites' },
       lang: 'Langue', langHint: 'S’applique tout de suite, menu de la zone de notification compris.',
       langs: { fr: 'Français', en: 'English' } as Record<'fr' | 'en', string>,
       // The language that stays speaks: the other one is the language asked for, which did not load.
@@ -457,6 +459,7 @@ export const fr = {
       source: 'Sur les releases GitHub de kl-ledge/ledge.', check: 'Vérifier'
     },
     appearance: {
+      blocks: { colors: 'Couleurs', reading: 'Lisibilité' },
       profile: 'Profil', avatar: 'Photo de profil', avatarHint: 'À côté de « Vous » dans le fil d’une session. Choisissez une image ou déposez-la sur le rond. Elle reste sur ce PC.',
       avatarFile: 'Fichier de la photo de profil', avatarChoose: 'Choisir une image…', avatarRemove: 'Retirer la photo',
       avatarSaved: 'Photo de profil', avatarRemoved: 'Photo de profil retirée',
@@ -863,6 +866,7 @@ export const fr = {
       } as Record<'offline' | 'outdated' | 'invalid' | 'timeout', string>
     },
     island: {
+      place: 'Position',
       bannerTitle: 'L’île n’a plus de réglages à elle.',
       bannerBody: 'Elle vous prévient quand un agent a besoin de vous : autoriser ou répondre d’un geste, ou ouvrir la session dans Ledge Desktop.',
       outdated: 'Le daemon local est trop ancien pour les réglages de l’île : mettez-le à jour.',

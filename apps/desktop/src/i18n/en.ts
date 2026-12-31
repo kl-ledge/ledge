@@ -348,11 +348,12 @@ export const en: Messages = {
       several: (n: number) => `Mobile access: ${n} things to check`
     },
     workspace: {
+      opening: 'Opening', bars: 'Status bar and tabs',
       openSession: 'Open a session',
       active: 'In the active group', right: 'To the right', saved: (where: string) => `Open a session: ${where}`,
-      statusBar: 'Status bar', usage: 'Accounts’ usage limits',
+      usage: 'Accounts’ usage limits',
       usageSaved: (on: boolean) => (on ? 'Usage limits shown in the status bar' : 'Usage limits hidden from the status bar'),
-      tabs: 'Tabs', tabColour: 'Project colour on tabs',
+      tabColour: 'Project colour on tabs',
       tabColourHint: 'A line in the project’s colour on top of a session’s tab. A tab without a project has none.',
       tabColourSaved: (on: boolean) => (on ? 'Project colour shown on tabs' : 'Project colour removed from tabs'),
       alertBefore: 'Alert at', alertAfter: '% of a window (amber beyond)',
@@ -372,6 +373,7 @@ export const en: Messages = {
       dispositions: 'Layouts', apply: 'Apply', del: 'Delete'
     },
     general: {
+      blocks: { start: 'Start-up', sessions: 'Sessions', limits: 'Limits' },
       lang: 'Language', langHint: 'Applies at once, the notification area menu included.',
       langs: { fr: 'Français', en: 'English' },
       langFailed: 'English stays: French could not be loaded.',
@@ -413,6 +415,7 @@ export const en: Messages = {
       source: 'From the GitHub releases of kl-ledge/ledge.', check: 'Check'
     },
     appearance: {
+      blocks: { colors: 'Colors', reading: 'Readability' },
       profile: 'Profile', avatar: 'Profile photo', avatarHint: 'Beside « You » in a session’s thread. Choose an image or drop it on the disc. It stays on this PC.',
       avatarFile: 'Profile photo file', avatarChoose: 'Choose an image…', avatarRemove: 'Remove the photo',
       avatarSaved: 'Profile photo', avatarRemoved: 'Profile photo removed',
@@ -807,6 +810,7 @@ export const en: Messages = {
       }
     },
     island: {
+      place: 'Position',
       bannerTitle: 'The island has no settings of its own any more.',
       bannerBody: 'It lets you know when an agent needs you: allow or answer in one gesture, or open the session in Ledge Desktop.',
       outdated: 'The local daemon is too old for the island’s settings: update it.',

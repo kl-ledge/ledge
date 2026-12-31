@@ -42,7 +42,7 @@ describe('Settings › Workspace › Status bar', () => {
   it('comes between « Ouvrir une session » and « Terminaux »', () => {
     view(usageAt(0.8));
     const heads = screen.getAllByRole('heading').map(h => h.textContent);
-    expect(heads).toEqual(['Barre d’état', 'Onglets', 'Terminaux']);
+    expect(heads).toEqual(['Ouverture', 'Barre d’état et onglets', 'Terminaux']);
   });
 
   it('the usage limits box: checked by default, unchecking it hides them and says so', async () => {
@@ -110,14 +110,13 @@ describe('the tabColour preference', () => {
   });
 });
 
-describe('Settings › Workspace › Tabs', () => {
-  it('a titled card « Onglets » right after « Barre d’état », with the switch and its hint', () => {
+describe('Settings › Workspace › the tabs', () => {
+  it('the switch and its hint, in the block of the status bar', () => {
     view(usageAt(0.8));
-    const card = screen.getByRole('region', { name: 'Onglets' });
+    const card = screen.getByRole('region', { name: 'Barre d’état et onglets' });
     const sw = screen.getByRole('switch', { name: 'Couleur du projet sur les onglets' });
     expect(card).toContainElement(sw);
     expect(sw).toHaveAccessibleDescription('Une ligne à la couleur du projet en haut de l’onglet d’une session. Un onglet sans projet n’en a pas.');
-    expect(screen.getByRole('region', { name: 'Barre d’état' }).nextElementSibling).toBe(card);
   });
 
   it('on by default; turning it off stores false and says so, on again too', async () => {
@@ -139,12 +138,12 @@ describe('Settings › Workspace › Tabs', () => {
     expect(screen.getByRole('switch', { name: 'Couleur du projet sur les onglets' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('in English: « Tabs », « Project colour on tabs »', () => {
+  it('in English: « Status bar and tabs », « Project colour on tabs »', () => {
     const usage = usageAt(0.8);
     const client = { fleet: { subscribe: () => () => {}, usage: () => usage } } as unknown as DaemonClient;
     const ctx = { saved: vi.fn(), notify: vi.fn(), client, fleet: { setUsageAlert: vi.fn() } } as unknown as SettingsContext;
     render(<LangProvider lang="en"><WorkspaceSection ctx={ctx} /></LangProvider>);
-    expect(screen.getByRole('region', { name: 'Tabs' })).toContainElement(screen.getByRole('switch', { name: 'Project colour on tabs' }));
+    expect(screen.getByRole('region', { name: 'Status bar and tabs' })).toContainElement(screen.getByRole('switch', { name: 'Project colour on tabs' }));
     expect(screen.getByText('A line in the project’s colour on top of a session’s tab. A tab without a project has none.')).toBeInTheDocument();
   });
 });

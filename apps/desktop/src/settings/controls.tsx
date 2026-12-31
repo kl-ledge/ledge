@@ -53,14 +53,14 @@ export function Segmented<T extends string>({ label, value, options, disabled, d
   );
 }
 
-/** A card of rows, with an optional title (which names it) and a note under the title. */
+/** A block of rows: its optional title (which names it) and note stand above the bordered box that holds the rows. */
 export function Card({ title, hint, children }: { title?: string; hint?: ReactNode; children: ReactNode }): JSX.Element {
   const id = useId();
   return (
     <section className="set-card" aria-labelledby={title ? id : undefined}>
       {title && <h2 id={id}>{title}</h2>}
       {hint && <p className="set-card-note">{hint}</p>}
-      <div className="set-rows">{children}</div>
+      <div className="set-box"><div className="set-rows">{children}</div></div>
     </section>
   );
 }

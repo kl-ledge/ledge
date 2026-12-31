@@ -31,9 +31,13 @@ export function Sounds({ ctx }: { ctx: SettingsContext }): JSX.Element {
             </div>
             {refused && <span className="set-hint" role="status"><strong className="set-warn">{c.dndOn}</strong></span>}
           </Row>
+        </fieldset>
+      </Card>
+      <Card title={c.when}>
+        <fieldset className="set-fieldset" disabled={!sounds.enabled}>
+          <legend className="visually-hidden">{c.when}</legend>
           <div className="set-row stack">
-            <span className="set-label" id="play-when">{c.when}</span>
-            <div className="check-list" role="group" aria-labelledby="play-when">
+            <div className="check-list">
               {CATEGORIES.map(k => (
                 <label key={k}>
                   <input type="checkbox" checked={sounds.categories[k]} onChange={e => { setSounds({ categories: { [k]: e.target.checked } }); saved(c.categorySaved(c.categories[k], e.target.checked)); }} />{c.categories[k]}

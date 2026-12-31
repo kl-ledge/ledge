@@ -119,7 +119,7 @@ export function Island({ ctx, tryKeys = tryShortcut }: { ctx: SettingsContext; /
   return (
     <>
       <div className="set-banner" role="note"><Icon d={ICONS.gear.d} size={16} /><div><strong>{c.bannerTitle}</strong><span>{c.bannerBody}</span></div></div>
-      <Card>
+      <Card title={c.place}>
         {!localUp ? <div role="status" className="set-well"><span>{t.offline}</span></div>
           : island === undefined && <div role="status" className="set-well"><span>{c.outdated}</span></div>}
         <SwitchRow label={c.show} hint={c.showHint} error={errorOf('visible')} checked={p.visible} onChange={on => set('visible', { visible: on }, on ? c.shown : c.hidden)} />
