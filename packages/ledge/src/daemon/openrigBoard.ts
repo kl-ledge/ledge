@@ -18,6 +18,7 @@ import {
   type QueueReader
 } from './openrigMissions.js';
 import { isDrop, REROUTED, rerouteIn, SEEN } from './openrigWords.js';
+import type { Written } from './openrigWritten.js';
 
 /**
  * #162: the Missions board (docs/mockups/ledge-openrig-gate-board-flow.html, section 2; decisions D2, D5). One card per chain: the rows
@@ -80,6 +81,8 @@ const ISSUE_ASKS_MAX = 500;
 export interface BoardDeps {
   state: () => Promise<OpenRigState>;
   http: RigHttp;
+  /** What the person wrote to a seat from a card or about one of its rows (`openrigWritten.ts`): OpenRig keeps no trace of it. */
+  written?: (card: string, rows: ReadonlySet<string>) => Promise<readonly Written[]>;
   /** What waits on the person (`HumanChannelService.list()`'s asks). */ asks: () => Promise<HumanAsk[]>;
   /** The envelopes the gate received (`GateService.journal()`). */ journal: () => Promise<GateEnvelope[]>;
   now?: () => number;
@@ -991,6 +994,9 @@ export function createBoard(deps: BoardDeps): BoardService {
       last.set(e.text, at);
       if (before === undefined || !(at - before <= ONE_GESTURE_MS)) thread.push(e);
     }
+    // What the person wrote to a seat from this card (« Écrire »), said in their name with the seat it went to.
+    const written = await deps.written?.(id, new Set(chain.map(idOf))).catch(() => []) ?? [];
+    for (const w of written) thread.push({ at: w.at, by: PERSON, text: w.text, kind: 'note', to: w.to });
     for (const a of asks) {
       if (a.kind === 'update' || !(ids.has(a.id) || blockers.has(a.id))) continue;
       const questions = a.questions.length ? a.questions : [{ id: '', question: a.summary, options: [], answer: null }];

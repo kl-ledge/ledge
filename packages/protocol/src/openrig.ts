@@ -893,7 +893,8 @@ export const ProofStateSchema = z.enum(['open', 'merged', 'closed', 'passed', 'f
 export type ProofState = z.infer<typeof ProofStateSchema>;
 export const OpenRigCardDetailSchema = z.object({
   type: z.literal('openrig.cardDetail'), requestId: z.string(), machineId: z.string().optional(), id: z.string(),
-  thread: z.array(z.object({ at: z.string(), by: z.string(), text: z.string(), kind: z.enum(['note', 'ask', 'answer', 'handoff']).catch('note'), ...SettledPermission })),
+  /** `to`: the seat a note of the person's went to, when they wrote to it from the card (« Écrire »); absent on everything else. */
+  thread: z.array(z.object({ at: z.string(), by: z.string(), text: z.string(), kind: z.enum(['note', 'ask', 'answer', 'handoff']).catch('note'), to: z.string().optional(), ...SettledPermission })),
   proofs: z.array(z.object({ kind: z.enum(['branch', 'pr', 'ci', 'review', 'evidence']).catch('evidence'), label: z.string(), ref: z.string(),
     state: ProofStateSchema.optional().catch(undefined) })),
   /** The rows of the card's work, `to` being who has each now. */

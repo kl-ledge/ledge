@@ -220,6 +220,7 @@ function History({ detail, root, empty }: { detail: CardDetail; /** The first ro
     if (e.kind === 'attached') return e.as === 'new' ? w.attachedNew : w.attached(e.title);
     const me = e.by === PERSON, who = name(e.by);
     if (e.kind !== 'handoff') {
+      if (e.kind === 'note' && me && e.to) return w.youWrote(name(e.to), e.text);
       return e.kind === 'ask' ? w.asks(who, e.text) : e.kind === 'answer' ? answered(e) : w.said(me ? `${who.charAt(0).toUpperCase()}${who.slice(1)}` : who, e.text);
     }
     if (e.title === undefined) return me ? w.youMade(name(e.to ?? '')) : w.made(who, name(e.to ?? ''));
