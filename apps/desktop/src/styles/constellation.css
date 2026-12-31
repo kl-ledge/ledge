@@ -65,18 +65,13 @@
 /* A badge wider than its shortened label, from afar, stays centred under it. */
 .board-label > :not(.board-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .board-label > b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
-.board-topic { text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .board-line { display: block; font-size: 12.5px; line-height: 18px; color: var(--at-ink2); white-space: nowrap; }
 /* The text goes towards the ink until it reads at 4.5:1 or more on every zone, in both themes. */
 .board-badge { flex: none; margin-top: 4px; padding: 1px 9px; border-radius: 7px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--b) 20%, transparent); color: color-mix(in oklab, var(--b) 62%, var(--at-ink)); }
 .board-badge.is-approval { --b: var(--approval-text); }
 .board-badge.is-question { --b: var(--warning); }
 .board-badge.is-error { --b: var(--danger-text); }
-/* From afar the topic takes one line, as wide as its agent's surroundings leave it (labels.ts sets it), and may pass its name. */
-.far .board-topic { display: block; white-space: nowrap; }
-.far .board-label:has(.board-topic) { max-width: 200px; }
-.far .board-label > :is(b, .board-topic) { max-width: min(190px, calc(212px / var(--k))); }
-.far .board-line, .names .board-topic { display: none; }
+.names .board-line { display: none; }
 .far .board-badge { margin-top: 1px; }
 
 /* The helpers at work, above their parent. */
@@ -162,7 +157,6 @@
 .board-relay { position: absolute; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 100%; padding: 1px 9px; border-radius: 7px; background: var(--at-ink); color: var(--at-pane); font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 
 /* What does not move with the board. */
-.board-stage > .ledge-corner { cursor: default; }
 .board-stage > .empty-project { position: absolute; left: 50%; top: 50%; width: max-content; margin: 0; transform: translate(-50%, -50%); background: var(--at-pane); cursor: default; }
 .board-stage > .board-zoom { right: 14px; bottom: 14px; padding: 4px; gap: 2px; border-color: var(--at-line2); border-radius: 12px; background: var(--at-card); cursor: default; }
 .board-hint { position: absolute; left: 18px; bottom: 22px; max-width: calc(100% - 300px); margin: 0; font-size: 12.5px; color: var(--at-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -196,7 +190,7 @@
 :root[data-pack-plaque] .board-zone .room-menu { text-shadow: none; color: var(--at-ink); }
 /* Words over a picture: a dark edge keeps them readable on any ground; what is told of a state stands on the pane's colour. */
 :root[data-pack-floor] .board-label { background: none; }
-:root[data-pack-floor] .board-label > :is(b, .board-topic, .board-line), :root[data-pack-floor] .board-hint, :root[data-pack-floor] .board-label .sn-name { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000c; }
+:root[data-pack-floor] .board-label > :is(b, .board-line), :root[data-pack-floor] .board-hint, :root[data-pack-floor] .board-label .sn-name { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000c; }
 :root[data-pack-floor] .board-badge { background: color-mix(in srgb, var(--b) 24%, var(--at-pane)); color: color-mix(in oklab, var(--b) 62%, var(--at-ink)); }
 :root[data-pack-floor] .board-says { --say: #fbf2df; --say-ink: #3a2417; }
 :root[data-pack-floor] .board-lines path:not(.task) { stroke: #f7ead0; }
@@ -206,7 +200,7 @@
 :root[data-pack-floor] .board-relay { background: #fbf2df; color: #3a2417; }
 :root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }
 
-/* The popup beside its agent, as big at any zoom: usePopupPlace.ts sets its place and its size. Over Ledge's corner (5): what is read is never covered. */
+/* The popup beside its agent, as big at any zoom: usePopupPlace.ts sets its place and its size. What is read is never covered. */
 .board-popup { position: absolute; left: 0; top: 0; z-index: 6; display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--at-ink) 35%, transparent); border-radius: 14px; background: var(--at-pane); color: var(--at-ink); box-shadow: 0 24px 70px #000c; touch-action: auto; user-select: text; cursor: default; animation: board-popup .24s cubic-bezier(.2, .8, .3, 1); --from: -14px; }
 .board-popup[data-side="left"] { --from: 14px; }
 .board-popup:focus { outline: none; }
@@ -242,11 +236,6 @@
 
 /* A nickname given in a detached Atelier (SessionMenu.tsx): the sidebar's field, in the session menu's box. */
 .rename-there { padding: 6px 10px; }
-
-/* Ledge's words end in an ellipsis where the view was moved by hand and leaves them less room (`keepWhole` in useCamera.ts). */
-.board-stage > .ledge-corner > .ledge-desk { grid-template-columns: auto minmax(0, auto); max-width: 100%; }
-.board-stage > .ledge-corner .ledge-bubble { min-width: 0; max-width: 100%; }
-.board-stage > .ledge-corner .ledge-bubble > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* The bar's counters (docs/mockups/atelier-constellation, `.cnt`). They take what the bar's other buttons leave: their words go first, then all of them. */
 .board-counts { display: flex; gap: 8px; }

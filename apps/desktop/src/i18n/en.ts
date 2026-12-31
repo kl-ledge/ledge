@@ -35,7 +35,7 @@ export const en: Messages = {
       outdated: (n) => `Could not move ${n}: update the local Ledge daemon, it can't keep the order yet.`,
       stale: (n) => `${n} was not moved: the list changed meanwhile. Try again.`
     },
-    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name) => `The rig ${name} on the OpenRig page`, rigAsks: (n) => `${n} ${pluralEn(n, 'request', 'requests')}`, 
+    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name) => `The rig ${name} on the OpenRig page`, 
     label: 'Sidebar', newSession: 'New session', searchLabel: 'Search a session',
     views: 'Views', atelier: 'Atelier', projects: 'Projects', newProject: 'New project', unassigned: 'No project',
     machines: 'Machines', agents: (n) => pluralEn(n, `${n} agent`, `${n} agents`), offline: 'offline', seatStopped: 'stopped', daemonUpdating: 'daemon updating', settings: 'Settings', shortcuts: 'Keyboard shortcuts',
@@ -970,9 +970,7 @@ export const en: Messages = {
     actions: (name) => `Actions of project ${name}`, actionsTitle: 'Project actions',
     edit: 'Edit project', newSession: 'New session', showAll: 'Show every project',
     helperSeat: (kind, parent, task) => `${kind}, subagent of ${parent}: ${task}`,
-    offline: 'Offline',
-    watching: (n) => pluralEn(n, `I'm watching over ${n} agent.`, `I'm watching over ${n} agents.`),
-    assistant: 'Your assistant'
+    offline: 'Offline'
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
@@ -1804,11 +1802,6 @@ export const en: Messages = {
     prev: 'Previous', prevTitle: 'Previous (←)', skip: 'Skip', next: 'Next', nextTitle: 'Next (→)', finish: 'Done', finishTitle: 'Close', closeOne: 'Close',
     reopen: 'Replay What’s up?', palette: 'What’s up? — replay the new features', paletteHint: (v: string, n: number) => `${v} · ${pluralEn(n, `${n} video`, `${n} videos`)}`
   },
-  detached: {
-    detach: 'Detach the Atelier', detachTitle: 'Open the Atelier in its own window',
-    away: 'The Atelier is in its own window', awayBody: 'The sessions you open there show here.',
-    show: 'Show the Atelier', attach: 'Bring it back here', attachTitle: 'Put the Atelier back in the main window'
-  },
   time: { seconds: (n: number) => `${n}s`, minutes: (n: number) => `${n}m`, hours: (n: number) => `${n}h`, locale: 'en-US' },
   offline: 'The local daemon is offline.',
   stateLabel: { approval: 'Approval', question: 'Question', starting: 'Starting', idle: 'Available', working: 'Running', done: 'Done', error: 'Error', readonly: 'Read only' },
@@ -1820,9 +1813,6 @@ export const en: Messages = {
   /** The IDE interface (preview): its switch in Settings › General, then each lot's own copy. */
   ide: {
     setting: 'IDE interface (preview)',
-    /** The Atelier tab's bar (mockup atelierPage() `.abar`): its « Détacher ». */
-    atelierDetach: 'Detach',
-    atelierBack: 'Bring back',
     /** R2: the same session's screen is shown in another group; this tab brings it back. */
     agentElsewhere: 'Terminal shown in the other group', showHere: 'Show here',
     /** An agent's terminal tab: its title (mockup termFor()) and its kind chip (R3: a seat's is a read-only capture). */

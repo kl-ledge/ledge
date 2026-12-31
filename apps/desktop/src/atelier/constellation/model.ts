@@ -1,6 +1,5 @@
-import { doingOf, heirsOf, liveHelpers, taskClosed, type Helper, type Project, type Projects, type Session, type Task } from '@ledge/protocol';
+import { doingOf, heirsOf, liveHelpers, type Helper, type Project, type Projects, type Session } from '@ledge/protocol';
 import { botState } from '@ledge/ui/bots/poseFor';
-import { taskOf } from '../../nav/agents';
 import { sceneOf, sheetState, type AtelierScene, type RigRoomInfo } from '../layout';
 
 /** What the constellation shows, from the Atelier's scene: pure, its places are `place.ts`'s. */
@@ -15,7 +14,6 @@ export interface BoardAgent {
   /** Its zone's key. */
   zone: string;
   state: BoardState;
-  topic: string | null;
   /** What it is running now, one line. */
   doing: string | null;
   helpers: readonly Helper[];
@@ -49,10 +47,6 @@ export function tallyOf(zones: readonly Pick<BoardZone, 'agents'>[]): Record<Cou
   const agents = zones.flatMap(z => z.agents), of = (count: Count) => agents.filter(a => countedIn(a, count)).length;
   return { work: of('work'), wait: of('wait'), free: of('free') };
 }
-
-/** The open task a session holds: a taken one first, then the latest (as its page's header picks it). */
-const heldTask = (id: string, tasks: readonly Task[]): Task | undefined => tasks.filter(t => t.owner === id && !taskClosed(t))
-  .sort((a, b) => Number(b.state === 'taken') - Number(a.state === 'taken') || b.updatedAt.localeCompare(a.updatedAt))[0];
 
 const startOf = (s: Session): number => Date.parse(s.startedAt) || 0;
 const byStart = (a: Session, b: Session): number => startOf(a) - startOf(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -135,7 +129,7 @@ const roomsOf = (scene: AtelierScene): Room[] => [
  * the deletion of the session that gave it its id.
  */
 export function boardOf(scene: AtelierScene, o: {
-  sessions: readonly Session[]; tasks: readonly Task[]; projectIdOf(s: Session): string | null; helpers: boolean;
+  sessions: readonly Session[]; projectIdOf(s: Session): string | null; helpers: boolean;
   held?: Session | null; /** The rigs have zones of their own (default), for `held`'s. */ byRig?: boolean; projects?: Projects | null; seats?: ReadonlyMap<string, string>;
 }): BoardZone[] {
   const rooms = roomsOf(scene);
@@ -157,7 +151,6 @@ export function boardOf(scene: AtelierScene, o: {
     const doing = doingOf(session);
     return {
       session, seat, chain: chainIds.get(session.id)!, zone, state: stateOf(session),
-      topic: (heldTask(session.id, o.tasks)?.title ?? taskOf(session)) || null,
       doing: doing ? doing.label || doing.tool : null,
       helpers: o.helpers ? liveHelpers(session) : []
     };

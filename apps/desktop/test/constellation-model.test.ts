@@ -10,10 +10,10 @@ const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: i
 const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 9, min)).toISOString();
 const session = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'idle', ...extra });
 const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
-interface Given { sessions?: readonly Session[]; tasks?: readonly Task[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
+interface Given { sessions?: readonly Session[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
 const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
   boardOf(sceneOf(order, PROJECTS, projectIdOf, 'all', o.byRig ?? true), {
-    sessions: o.sessions ?? order, tasks: o.tasks ?? [], projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
+    sessions: o.sessions ?? order, projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
   });
 const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
 const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
@@ -57,15 +57,6 @@ describe('state and badge', () => {
 });
 
 describe('what an agent shows', () => {
-  it('its topic is the open task it holds, taken first then the latest, else the session\'s', () => {
-    const a = session('a', { topic: 'Subject' });
-    expect(only(a).topic).toBe('Subject');
-    expect(only(a, { tasks: [task('closed', { state: 'done' }), task('other', { owner: 'b' })] }).topic).toBe('Subject');
-    expect(only(a, { tasks: [task('old', {}), task('new', { updatedAt: at(5) })] }).topic).toBe('new');
-    expect(only(a, { tasks: [task('taken', { state: 'taken' }), task('new', { updatedAt: at(5) })] }).topic).toBe('taken');
-    expect(only(session('a', { title: '' })).topic).toBeNull();
-  });
-
   it('says what it is running now', () => {
     const running = [{ tool: 'Bash', label: 'pnpm test', since: at(0) }];
     expect(only(session('a', { state: 'working', running })).doing).toBe('pnpm test');

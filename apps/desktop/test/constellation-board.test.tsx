@@ -76,13 +76,13 @@ beforeEach(() => { localStorage.clear(); draws.clear(); vi.clearAllMocks(); fili
 afterEach(async () => { cleanup(); await new Promise(done => setTimeout(done, 0)); });
 
 describe('the constellation', () => {
-  it('a region per project, its agents real buttons that say their name, state and topic', () => {
+  it('a region per project, its agents real buttons that say their name and state', () => {
     render(board([...TEAM, session('Dot', { cwd: '/tmp' })]));
     expect(within(zone('Shop')).getAllByRole('button', { name: /,/ })).toHaveLength(2);
     expect(zone('Shop')).toHaveTextContent('1 working');
     expect(zone('Docs')).toHaveTextContent('quiet');
     expect(within(zone('No project')).getByRole('button', { name: /^Dot,/ })).toBeVisible();
-    expect(agent('Ada')).toHaveAccessibleName("Ada, Working, Ada's work");
+    expect(agent('Ada')).toHaveAccessibleName("Ada, Working");
   });
 
   it('each state says its word', () => {
@@ -102,9 +102,8 @@ describe('the constellation', () => {
     expect(agent('Ada')).toHaveAccessibleName(/Working, A question/);
   });
 
-  it('no agent at all: only Ledge; a filtered project without one offers a session', () => {
+  it('no agent at all: an empty board; a filtered project without one offers a session', () => {
     const { rerender } = render(board([]));
-    expect(document.querySelector('.ledge-desk')).toHaveTextContent("I'm watching over 0 agents.");
     expect(document.querySelector('.board-zone,.empty-project')).toBeNull();
     const nav = initialNav({ helpers: false, paused: false } as Parameters<typeof initialNav>[0]);
     rerender(board([], { nav: { ...nav, place: { kind: 'overview', view: 'atelier', project: 'docs' } } }));
@@ -118,8 +117,8 @@ describe('the constellation', () => {
       session('Ada', { label: 'The editor', state: 'working', running: [{ tool: 'Bash', label: 'pnpm test', since: soon() }] }),
       session('Ben', { lastActivityAt: new Date(Date.now() - 12 * 60_000).toISOString() })
     ]));
-    expect(screen.getByRole('button', { name: "The editor (Ada), Working, pnpm test, Ada's work" })).toBeVisible();
-    expect(screen.getByRole('button', { name: "Ben, Available for 12 min, Ben's work" })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'The editor (Ada), Working, pnpm test' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ben, Available for 12 min' })).toBeVisible();
   });
 
   it("a helper's state is a mark and a word, not a colour alone", () => {
@@ -128,9 +127,19 @@ describe('the constellation', () => {
     expect([...document.querySelectorAll('.board-moon')].map(m => [m.textContent, m.getAttribute('title')])).toEqual([['', 'Look 0, Working'], ['!', 'Look 1, Your approval'], ['?', 'Look 2, A question']]);
   });
 
-  it('a mark that French sets apart never starts a line', () => {
-    render(board([session('Ada', { topic: 'Arrosage : relire la vanne ?' })]));
-    expect(node('Ada').querySelector('.board-topic')!.textContent).toBe('Arrosage\u00a0: relire la vanne\u00a0?');
+  it('under an agent, its name, its state and its tag: neither its first prompt nor the task it holds', () => {
+    const task: Task = { id: 't', title: 'Write the page', giver: 'ben', giverName: 'Ben', owner: 'ada', ownerName: 'Ada', state: 'taken', at: soon(), updatedAt: soon(), log: [] };
+    render(board([session('Ada', { state: 'waiting_permission', topic: 'My first prompt', title: 'My title' }), session('Ben', { state: 'working', topic: 'Another prompt' })], { tasks: [task] }));
+    expect([...node('Ada').querySelectorAll('.board-label > *')].map(e => e.textContent)).toEqual(['Ada', 'Your approval']);
+    expect([...node('Ben').querySelectorAll('.board-label > *')].map(e => e.textContent)).toEqual(['Ben', 'Working']);
+    expect(agent('Ada')).toHaveAccessibleName('Ada, Your approval');
+    expect(agent('Ada')).not.toHaveAttribute('title');
+  });
+
+  it('nothing of Ledge stands in a corner of the board', () => {
+    render(board());
+    expect(document.querySelector('.ledge-corner, .ledge-desk')).toBeNull();
+    expect(document.querySelector('.board-stage')).not.toHaveTextContent('Ledge');
   });
 
   it('its helpers are buttons of their own', () => {
@@ -271,33 +280,6 @@ describe("the bar's counters", () => {
   });
 });
 
-describe("Ledge's longer words", () => {
-  let width = 100, tell = () => {};
-  beforeEach(() => {
-    width = 100;
-    vi.stubGlobal('ResizeObserver', class { constructor(private readonly fn: () => void) {} observe(el: Element) { if (el.matches('.ledge-corner')) tell = this.fn; } unobserve() {} disconnect() {} });
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(2000);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(520);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.ledge-corner') ? width : 0; });
-  });
-  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-  const longer = () => act(() => { width = 700; tell(); });
-
-  it.each([
-    ['a chat', () => { fireEvent.click(agent('Ada')); }, () => { fireEvent.click(agent('Ada')); }],
-    ['a carried agent', () => { fireEvent.pointerDown(agent('Ada'), { pointerId: 1, button: 0, clientX: 10, clientY: 10 }); fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 40, clientY: 10 }); }, () => { fireEvent.pointerUp(window, { pointerId: 1 }); }]
-  ])('wait for the end of %s before the board makes room for them', (_, begin, end) => {
-    render(board([{ ...TEAM[0]!, source: 'launcher' }, ...TEAM.slice(1)]));
-    const whole = world().style.transform;
-    begin();
-    expect(world().style.transform, 'the board had no need to slide').toBe(whole);
-    longer();
-    expect(world().style.transform).toBe(whole);
-    end();
-    expect(world().style.transform).not.toBe(whole);
-  });
-});
-
 describe('dropping an agent', () => {
   const carry = (name: string, to: readonly [number, number]) => { const [x, y] = middleOf('Shop'); down(agent(name), x, y); move(to[0], to[1]); };
 
@@ -393,6 +375,17 @@ describe('dropping an agent', () => {
     expect(filing.carry).toHaveBeenLastCalledWith(null, 'docs');
     up();
     expect(filing.file).not.toHaveBeenCalled();
+  });
+
+  it('no zone closes up under the hand: an agent that leaves meanwhile does it once the other is let go', () => {
+    const { rerender } = render(board());
+    const size = () => parseFloat(zone('Shop').style.width);
+    const whole = size();
+    carry('Ada', [-500, -500]);
+    rerender(board(TEAM.filter(s => s.name !== 'Ben')));
+    expect(size()).toBe(whole);
+    up();
+    expect(size()).toBe(whole - 230);
   });
 
   it('its own project, the floor and Escape file nothing', () => {
@@ -605,18 +598,12 @@ describe('no label nor count covers a name, a circle or another count', () => {
       const x = px(at, 'left') + px(el, 'left'), y = px(at, 'top') + px(el, 'top') + r, what = el.querySelector('b')!.textContent!;
       circles.push({ what, x, y, r });
       for (const moon of el.querySelectorAll<HTMLElement>('.board-moon')) circles.push({ what: `a helper of ${what}`, x: x + parseFloat(/([-\d.]+)px/.exec(moon.style.left)![1]!), y: y - r + px(moon, 'top'), r: 14 });
-      const topic = bare ? null : el.querySelector<HTMLElement>('.board-topic'), line = far ? null : el.querySelector('.board-line');
+      const line = bare ? null : el.querySelector('.board-line');
       // The app's font: 7 px a letter at 13 px, the name's a little wider.
-      const texts: [string | null | undefined, number][] = [[what, 8], ...(far ? [] : [[topic?.textContent, 6], [line?.textContent, 5.8]] as [string | null | undefined, number][])];
-      const named = Math.min(100 * k, 111, Math.max(...texts.map(([text, each]) => (text?.length ?? 0) * each)) / 2 * k);
-      // From afar the topic is one line, no wider than its own room.
-      const half = far && topic ? Math.max(named, Math.min(topic.textContent!.length * 6 / 2 + 5, parseFloat(topic.style.maxWidth) / 2 + 5) * k) : named;
-      const rows = 20 + (topic ? 18 : 0) + (line ? 18 : 0);
+      const texts: [string | null | undefined, number][] = [[what, 8], [line?.textContent, 5.8]];
+      const half = Math.min(100 * k, 111, Math.max(...texts.map(([text, each]) => (text?.length ?? 0) * each)) / 2 * k);
+      const rows = 20 + (line ? 18 : 0);
       labels.push({ what, x0: x - half, x1: x + half, y0: y + r + 9, y1: y + r + 7 + rows * k });
-      if (topic && far) {
-        const box = at.style;
-        expect(half, `${what} in its zone`).toBeLessThanOrEqual(Math.max(named, Math.min(px(el, 'left'), parseFloat(box.width) - px(el, 'left'))));
-      }
     }
     const chips = [...document.querySelectorAll<HTMLElement>('.board-chip:not(.unseen)')].map((el): Rect => {
       const half = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
@@ -685,17 +672,6 @@ describe('no label nor count covers a name, a circle or another count', () => {
     expect(place()).toEqual(before);
   });
 
-  it('an ordinary window opens on what each agent works on, one line each', () => {
-    const s = opening('ordinary', 1125, 757);
-    expect(s).toBeLessThan(0.62);
-    expect(s).toBeGreaterThanOrEqual(0.42);
-    const topics = [...document.querySelectorAll<HTMLElement>('.board-topic')];
-    expect(topics.length).toBe(10);
-    // Room for a dozen letters at least, or it says nothing.
-    for (const topic of topics) expect(parseFloat(topic.style.maxWidth), topic.textContent!).toBeGreaterThanOrEqual(Math.min(80, topic.textContent!.length * 6));
-    expect(agent('Pim')).toHaveAttribute('title', 'Mouvement des robots sur le tableau');
-    expect(agent('Pim')).toHaveAccessibleName(/Mouvement des robots sur le tableau/);
-  });
 });
 
 describe('the keys and the menu', () => {
@@ -794,20 +770,19 @@ it('paused, nothing moves nor fades, the chat popup aside; reduced motion holds 
   expect(readSheet()).toContain('@media (prefers-reduced-motion: reduce) { .board-stage *, .board-stage *::after { animation: none !important;');
 });
 
-it('three levels: everything, then the topic without what it does under .62, then the name and the badge under .42', () => {
+it('two levels: everything, then the name and the badge under .42', () => {
   // jsdom applies no sheet of ours: the classes the camera sets, and what the sheet hides under them.
   render(board([session('Ada', { state: 'waiting_permission' }), session('Ben', { state: 'working' })]));
   const style = document.createElement('style');
   style.textContent = readSheet();
   document.head.append(style);
-  const shown = () => (['topic', 'line'] as const).filter(what => { const el = node('Ben').querySelector(`.board-${what}`); return el !== null && getComputedStyle(el).display !== 'none'; });
+  const line = () => getComputedStyle(node('Ben').querySelector('.board-line')!).display;
   try {
-    expect(shown()).toEqual(['topic', 'line']);
+    expect(line()).toBe('block');
     for (let i = 0; i < 3; i++) key('-');
-    expect(shown()).toEqual(['topic']);
-    expect(getComputedStyle(node('Ben').querySelector('.board-topic')!).whiteSpace).toBe('nowrap');
+    expect(line(), 'an ordinary window opens near here').toBe('block');
     for (let i = 0; i < 3; i++) key('-');
-    expect(shown()).toEqual([]);
+    expect(line()).toBe('none');
     expect(node('Ada').querySelector('.board-label b')).toBeVisible();
     expect(node('Ada').querySelector('.board-badge')).toBeVisible();
     expect(node('Ada')).toHaveTextContent('Your approval');

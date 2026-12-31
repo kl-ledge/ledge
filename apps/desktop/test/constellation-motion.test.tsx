@@ -8,6 +8,7 @@ import { ScreenKeysContext, type ScreenKeys } from '../src/nav/screenKeys';
 import { initialNav } from '../src/nav/state';
 import { mainOrder } from '../src/nav/agents';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
+import { SHIFT_ID } from '../src/atelier/constellation/motion/useBoardShift';
 import { changesOf, type BoardShot } from '../src/atelier/constellation/motion/changes';
 
 const PROJECTS: Projects = { projects: ['shop', 'docs'].map((id, i) => ({ id, name: id === 'shop' ? 'Shop' : 'Docs', color: i ? 'amber' as const : 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/${id}` }] })), rules: [] };
@@ -23,6 +24,8 @@ const wrote = (sessions: readonly Session[], from: string, to: string): Session[
 
 interface Played { el: Element; frames: Keyframe[]; ms: number; delay: number; easing: string | undefined; cancelled: boolean; onfinish: (() => void) | null; cancel(): void }
 let played: Played[] = [];
+/** What slides to its new place (motion/useBoardShift.ts), apart from who comes and goes. */
+let slid: Played[] = [];
 /** Ends what plays, in the order of its times, and what follows. */
 const finish = () => act(async () => {
   for (let left = true; left;) {
@@ -62,10 +65,10 @@ const running = () => played.filter(p => !p.cancelled);
 const atRest = () => { expect(extras()).toHaveLength(0); expect(running()).toHaveLength(0); };
 
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks(); played = []; reduced.on = false;
+  localStorage.clear(); vi.clearAllMocks(); played = []; slid = []; reduced.on = false;
   Element.prototype.animate = function (this: Element, frames: Keyframe[], o: KeyframeAnimationOptions) {
     const one: Played = { el: this, frames, ms: Number(o.duration), delay: Number(o.delay ?? 0), easing: o.easing, cancelled: false, onfinish: null, cancel() { this.cancelled = true; } };
-    played.push(one);
+    (o.id === SHIFT_ID ? slid : played).push(one);
     return one as unknown as Animation;
   } as unknown as typeof Element.prototype.animate;
 });
@@ -687,5 +690,71 @@ describe('what plays nothing', () => {
     delete (Element.prototype as { animate?: unknown }).animate;
     rerender(board([...team(), session('Eve'), session('Fay')]));
     expect(extras()).toHaveLength(0);
+  });
+});
+
+describe('a zone that takes another size', () => {
+  const live = () => slid.filter(p => !p.cancelled);
+  const of = (el: Element | null) => live().filter(p => p.el === el);
+  const nodeOf = (name: string) => agent(name).parentElement!;
+  const zone = () => document.querySelector<HTMLElement>('.board-zone')!;
+  const at = (name: string) => [parseFloat(zone().style.left) + parseFloat(nodeOf(name).style.left), parseFloat(zone().style.top) + parseFloat(nodeOf(name).style.top)] as const;
+  const wire = () => [...document.querySelectorAll<SVGPathElement>('.board-lines path')].find(p => p.dataset.line === 'local:ada\nlocal:cleo')!;
+  const without = (name: string) => team().filter(s => s.name !== name);
+
+  it('its ground, its title, its agents and their lines go there in 480 ms, from where they stood', () => {
+    const { rerender } = render(board(team()));
+    const ground = document.querySelector<HTMLElement>('.board-ground')!, { width, height } = ground.style, before = at('Cleo');
+    const d = wire().getAttribute('d')!;
+    rerender(board(without('Ben')));
+    expect(ground.style.width).not.toBe(width);
+    expect(live().every(p => p.ms === 480)).toBe(true);
+    expect(of(ground)[0]!.frames.map(f => [f.width, f.height])).toEqual([[width, height], [ground.style.width, ground.style.height]]);
+    const now = at('Cleo');
+    expect(of(nodeOf('Cleo'))[0]!.frames).toEqual([{ translate: `${before[0] - now[0]}px ${before[1] - now[1]}px` }, { translate: '0px 0px' }]);
+    expect(of(zone().querySelector('h2'))).toHaveLength(1);
+    const line = wire();
+    expect(of(line)[0]!.frames).toEqual([{ d: `path("${d}")` }, { d: `path("${line.getAttribute('d')}")` }]);
+    // The one who leaves plays its exit where it was.
+    expect(ghosts()).toHaveLength(1);
+    act(() => { for (const p of slid) p.onfinish?.(); });
+    expect(live()).toHaveLength(0);
+  });
+
+  it('one still on its way goes on from where it is seen', () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const { rerender } = render(board(team()));
+    const from = at('Cleo');
+    rerender(board(without('Ben')));
+    const to = at('Cleo');
+    // Half of the time is seven eighths of the way.
+    clock.mockReturnValue(1240);
+    rerender(board(without('Ben').filter(s => s.name !== 'Dan')));
+    expect(of(nodeOf('Cleo'))).toHaveLength(1);
+    const now = at('Cleo'), [x, y] = String(of(nodeOf('Cleo'))[0]!.frames[0]!.translate).split(' ').map(parseFloat) as [number, number];
+    expect(x).toBeCloseTo(from[0] / 8 + to[0] * 7 / 8 - now[0]);
+    expect(y).toBeCloseTo(from[1] / 8 + to[1] * 7 / 8 - now[1]);
+  });
+
+  it('nothing slides for a relay, a message, a filter, the opening, nor under the hand', () => {
+    const [ada, ...rest] = team() as [Session, ...Session[]], docs = session('Eve', { cwd: '/w/docs' });
+    const { rerender } = render(board([...team(), docs], null));
+    rerender(board([...team(), docs]));
+    rerender(board([...wrote(team(), 'dan', 'ben'), docs]));
+    rerender(board([{ ...ada, state: 'exited' }, ...rest, docs, session('Zed', { relieves: { id: ada.id, name: ada.name, at: ago() } })]));
+    rerender(board([...team(), docs], LINKS, { nav: ONLY_SHOP }));
+    rerender(board([...team(), docs]));
+    fireEvent.pointerDown(document.querySelector('.board-zone h2')!, { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 90, clientY: 60 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(slid).toHaveLength(0);
+  });
+
+  it.each([['the pause', PAUSED, false], ['the setting', NAV, true]])('held still by %s, it is there at once', (_, nav, setting) => {
+    reduced.on = setting;
+    const { rerender } = render(board(team(), LINKS, { nav }));
+    rerender(board(without('Ben'), LINKS, { nav }));
+    expect(slid).toHaveLength(0);
+    expect(zone().style.width).toBe('800px');
   });
 });

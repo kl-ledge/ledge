@@ -55,17 +55,13 @@ for (const lang of ['fr', 'en'] as const) for (const theme of ['dark', 'light'] 
   const fr = lang === 'fr';
   test.describe(`${theme}, ${lang}`, () => {
     // #194 removed the Rigs view's « Demandes » block (and its fold/unfold): an ask is now answered in its card's drawer, on the
-    // Missions board. What D1 still guards: the badge, Ledge's desk opening the sidebar on them, an answer that goes and leaves.
-    test('D1: the requests badge; Ledge\'s desk opens the OpenRig menu; an answer from a card\'s drawer goes and leaves', async ({ page }) => {
+    // Missions board. What D1 still guards: the badge, its icon opening the sidebar on them, an answer that goes and leaves.
+    test('D1: the requests badge; its icon opens the OpenRig menu; an answer from a card\'s drawer goes and leaves', async ({ page }) => {
       const asks = [...ASKS];
       const daemon = await open(page, theme, lang, { board: true, asks });
       const rigsIcon = bar(page).getByRole('button', { name: 'Rigs OpenRig', exact: true }).or(bar(page).getByRole('button', { name: 'OpenRig rigs', exact: true }));
       await expect(rigsIcon.locator('.ide-badge.amber')).toHaveText('2');
-      // Ledge's desk, in the Atelier tab: their number; a click opens the sidebar's OpenRig menu.
-      const desk = page.locator('.ledge-desk');
-      await expect(desk).toContainText(fr ? '2 demandes' : '2 requests');
-      await desk.screenshot({ path: `${OUT}/desk-${theme}-${lang}.png` });
-      await desk.click();
+      await rigsIcon.click();
       const menu = page.getByRole('navigation', { name: fr ? 'Sections d’OpenRig' : 'OpenRig sections' });
       await expect(menu).toBeVisible();
       await menu.getByRole('button', { name: /^Missions/ }).click();

@@ -33,9 +33,6 @@ export interface AgentNodeProps {
   state: BoardState;
   /** What waits for the user, whatever the agent does meanwhile. */
   badge: 'approval' | 'question' | null;
-  topic: string | null;
-  /** From afar, how wide its one line may be, in pixels of the label: 0 when it has no room, null when it takes its usual lines. */
-  room: number | null;
   /** What it does, or since when it is free. */
   line: string | null;
   helpers: readonly Helper[];
@@ -49,13 +46,10 @@ const sameHelper = (a: Helper, b: Helper | undefined): boolean => a.id === b?.id
 const sameLook = (a: AgentNodeProps, b: AgentNodeProps): boolean => (Object.keys(b) as (keyof AgentNodeProps)[]).every(k =>
   k === 'helpers' ? a.helpers.length === b.helpers.length && a.helpers.every((h, i) => sameHelper(h, b.helpers[i])) : a[k] === b[k]);
 
-/** French puts a space before these marks: a line must not start with one. */
-const together = (text: string): string => text.replace(/ (?=[:;?!»])/g, '\u00a0');
-
-/** An agent: its provider's logo in a circle (or the pack's mascot), its name, its task, what it does, and its helpers beside it. */
+/** An agent: its provider's logo in a circle (or the pack's mascot), its name, what it does, and its helpers beside it. */
 export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element {
   const { t } = useI18n();
-  const { id, state, badge, topic, room, api } = p;
+  const { id, state, badge, api } = p;
   const r = radiusOf(state);
   const pet = mascotOf(usePack(), p.tool, id, state === 'work');
   // An error and what waits for the user stand out in a tag; the state is said in words in every case.
@@ -63,10 +57,10 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
   // As it is read on the board: the name shown, the state, what else is asked, what it does.
   const shown = p.label ? `${p.label} (${p.name})` : p.name;
   const word = state === 'free' && p.line ? p.line : t.board.state[state];
-  const spoken = [shown, word, badge !== null && badge !== state ? t.board.state[badge] : null, p.line === word ? null : p.line, topic].filter(Boolean).join(', ');
+  const spoken = [shown, word, badge !== null && badge !== state ? t.board.state[badge] : null, p.line === word ? null : p.line].filter(Boolean).join(', ');
   return (
     <div className={cls('board-agent', `is-${state}`, p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
-      <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected} title={topic ?? undefined}
+      <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected}
         onClick={e => { if (e.ctrlKey || e.metaKey) api.beside(id); else api.toggle(id); }} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(id); }} onPointerLeave={() => api.hover(null)}
         onFocus={e => api.focus(id, e)} onBlur={() => api.blur()} className={cls(p.menuOpen && 'menu-open')}>
@@ -75,7 +69,6 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
         </span>
         <span className="board-label">
           <b><SessionName session={{ name: p.name, label: p.label }} /></b>
-          {topic && room !== 0 && <span className="board-topic" style={room === null ? undefined : { maxWidth: room }}>{together(topic)}</span>}
           {p.line && <span className="board-line">{p.line}</span>}
           {tag && <span className={`board-badge is-${tag}`}>{t.board.state[tag]}</span>}
         </span>

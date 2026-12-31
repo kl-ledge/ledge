@@ -35,8 +35,6 @@
 .pack-shot i { width: 34px; height: 34px; border-radius: 50%; }
 
 /* The Atelier's scenery; the board's own part is in constellation.css. */
-/* Names over a picture: a dark edge keeps them readable on any ground. */
-:root[data-pack-floor] .ledge-desk > :is(strong, small) { color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px #000; }
 /* The clouds, their shadow drawn in the image, between the ground and the zones. The layer is one tile wider than the floor and slides
    by exactly one tile, so the loop has no seam; only `transform` moves, which the GPU does alone. */
 .pack-sky { display: none; }

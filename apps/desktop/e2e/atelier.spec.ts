@@ -197,18 +197,6 @@ test('a long project name is cut with an ellipsis, short of the next zone', asyn
   expect(heading.x + heading.width).toBeLessThanOrEqual(next.x);
 });
 
-test('fitted, no title nor agent stands under Ledge\'s corner, at every width', async ({ page }) => {
-  await openBoard(page);
-  for (const [width, height] of [[1920, 1080], [1600, 1000], [1180, 820], [900, 1100]] as const) {
-    await page.setViewportSize({ width, height });
-    await settled(page);
-    expect(await stage(page).evaluate(el => {
-      const c = el.querySelector('.ledge-corner')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.board-title, .board-ring, .board-label')].filter(e => { const r = e.getBoundingClientRect(); return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; }).map(e => e.textContent);
-    }), `${width} × ${height}`).toEqual([]);
-  }
-});
-
 test.describe('a press', () => {
   for (const zoom of [30, 100, 250]) test(`opens the chat of each of ten agents at ${zoom} %`, async ({ page }) => {
     await openBoard(page);
@@ -403,26 +391,20 @@ test('a message between agents: the bubble over Otto, an upright envelope to Nov
 });
 
 test('a recent count without a place shows once its agent is pointed at, and the mouse reaches it', async ({ page }) => {
-  const daemon = await openBoard(page);
-  await page.keyboard.press('+');
-  await settled(page);
-  // An arrival has the others stand elsewhere: Otto is then right over Nova, and his name and his tag fill what is between them.
-  daemon.upsert(session('zed', { name: 'Zed', cwd: '/w/ledge', project: 'ledge', topic: 'Read the logs', startedAt: new Date().toISOString() }));
-  pushLinks(daemon, [...LINKS(), { a: 'nova', b: 'zed', n: 1, at: new Date().toISOString() }]);
-  await expect(agent(page, 'zed')).toBeVisible();
-  await calm(page);
-  daemon.remove('zed');
-  await expect(agents(page)).toHaveCount(TEAM.length);
+  // All five of a project wrote to one another, and from further away the names take more of the board: some counts find no place.
+  const five = ['bix', 'echo', 'nova', 'otto', 'pim'];
+  await openBoard(page, { links: five.flatMap((a, i) => five.slice(i + 1).map((b, k) => ({ a, b, n: 11 + i + k, at: new Date().toISOString() }))) });
+  await wheelTo(page, 50);
   await calm(page);
   await untouched(page);
-  const count = stage(page).getByRole('button', { name: /^Nova and Otto, 5 messages/ });
+  const count = stage(page).getByRole('button', { name: /^Otto and Pim, 14 messages/ });
   await expect(count).toHaveClass(/unseen/);
-  const nova = await circle(page, 'nova');
-  await page.mouse.move(nova.x, nova.y);
+  const otto = await circle(page, 'otto');
+  await page.mouse.move(otto.x, otto.y);
   await expect(count).not.toHaveClass(/unseen/);
   const box = (await count.boundingBox())!, to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(to.x, to.y, { steps: 12 });
-  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/^Nova and Otto/);
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/^Otto and Pim/);
   await page.mouse.down();
   await page.mouse.up();
   await expect(popup(page)).toHaveClass(/is-pair/);
@@ -546,7 +528,7 @@ test('the bar counts who works, waits and is free; one pressed leaves its agents
   for (const width of [1440, 1000, 860, 760]) {
     await page.setViewportSize({ width, height: 800 });
     await settled(page);
-    const frame = (await bar.boundingBox())!, last = (await bar.getByRole('button', { name: 'Detach', exact: true }).boundingBox())!;
+    const frame = (await bar.boundingBox())!, last = (await bar.getByRole('button').last().boundingBox())!;
     expect(last.x + last.width, `${width} wide`).toBeLessThanOrEqual(frame.x + frame.width);
     const cut = await bar.locator('.board-count').evaluateAll(all => all.filter(e => { const b = e.getBoundingClientRect(), room = e.closest('.ide-abar-sp')!.getBoundingClientRect(); return b.width > 0 && b.right > room.right + 1; }).length);
     expect(cut, `${width} wide: no counter is cut`).toBe(0);
