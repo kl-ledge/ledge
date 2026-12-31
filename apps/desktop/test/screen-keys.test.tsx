@@ -37,6 +37,21 @@ describe('screen keys', () => {
     fireEvent.keyDown(document.body, { key: '1', altKey: true });
     expect(handler).not.toHaveBeenCalled();
   });
+  it('nothing leaves a dialog that is no nav.modal, wherever its keyboard is, but Ctrl K and Escape', () => {
+    const handler = vi.fn(() => true), dispatch = vi.fn();
+    const { rerender } = render(<><Harness state={base} keys={{ current: handler }} dispatch={dispatch} /><section role="dialog" aria-modal="true" tabIndex={-1} /></>);
+    screen.getByRole('dialog').focus();
+    for (const key of ['n', 'j', '?', '1']) fireEvent.keyDown(document.activeElement!, { key });
+    fireEvent.keyDown(document.activeElement!, { key: '1', altKey: true });
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'n', ctrlKey: true })).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement!, { key: 'k', ctrlKey: true });
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'modal', modal: { kind: 'search' } });
+    rerender(<Harness state={base} keys={{ current: null }} dispatch={dispatch} />);
+    fireEvent.keyDown(document.body, { key: 'n' });
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'modal', modal: { kind: 'launch' } });
+  });
   it('Escape goes to the screen after a dialog, before navigation; a screen that takes it keeps the place', () => {
     const handler = vi.fn((e: KeyboardEvent) => e.key === 'Escape');
     const dispatch = vi.fn();

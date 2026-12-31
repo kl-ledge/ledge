@@ -58,6 +58,7 @@ test('a review from its first comment to its publication, kept over a reload', a
   await review.getByRole('button', { name: 'Commenter la ligne 7', exact: true }).first().focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
   await page.keyboard.type('Et sans await ?');
   await page.keyboard.press('Control+Enter');
   const panel = review.getByRole('region', { name: 'Ta review' });
@@ -91,7 +92,6 @@ test('a slow daemon: what is typed right after « + » and « Modifier » is in 
   await expect(plus).toBeFocused();
   await review.getByRole('button', { name: 'Modifier' }).focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+End');
   await page.keyboard.type(' non');
   await expect(field).toHaveValue('non, pourquoi 5 ? non');
   await page.keyboard.press('Control+Enter');
@@ -105,6 +105,9 @@ test('a reviewer asked from the table', async ({ page }) => {
   const app = await boot(page);
   await app.row(LONELY.title).getByRole('button', { name: 'Choisir un relecteur' }).click();
   const box = page.getByRole('dialog', { name: 'Demander une review' });
+  // The keyboard is on the dialog, in no field: the app's shortcuts stay out.
+  for (const key of ['n', 'Control+n']) await page.keyboard.press(key);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await box.getByRole('searchbox').fill('sam');
   await expect(box.getByRole('radio')).toHaveCount(1);
   await box.getByRole('textbox', { name: 'Message, facultatif' }).fill('Quand tu peux.');

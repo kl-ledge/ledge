@@ -1,5 +1,5 @@
 import { githubVerdicts } from './github-review.js';
-import { prIdOf, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
+import { prIdOf, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrComment, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
 import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, pickFor, stageOf, ForgeError, ForgeRefusal, iso, JOB_ID, lastLine, notFound, ok, okJson, patchIn, patchOr, pipelineBlocks, seconds, SHA, shellJoin, sinceOf, THREAD_ID, withinBudget, type ForgeReader, type MinePr, type PrCore, type RawFile, type ReadDetail, type ReadPr } from './types.js';
@@ -96,7 +96,9 @@ interface GhPrView extends GhPr {
   comments?: Array<{ id: string; author?: { login?: string }; body: string; createdAt: string }>;
   reviews?: Array<{ id: string; author?: { login?: string }; body: string; submittedAt?: string; state?: string }>;
 }
-interface GhThread { id: string; isResolved: boolean; path?: string; line?: number | null; originalLine?: number | null; comments: { nodes: Array<{ id: string; author?: { login?: string } | null; body: string; createdAt: string; diffHunk?: string }> } }
+/** Who wrote a comment, a person or a program: `gh pr view` gives an app's name without its mark. */
+interface GhSaid { id: string; author?: { __typename?: string } | null }
+interface GhThread { id: string; isResolved: boolean; path?: string; line?: number | null; originalLine?: number | null; comments: { nodes: Array<{ id: string; author?: { login?: string; __typename?: string } | null; body: string; createdAt: string; diffHunk?: string }> } }
 interface GhRun { databaseId: number; workflowName: string; status: string; conclusion: string; headSha?: string }
 interface GhJob { databaseId: number; name: string; status: string; conclusion: string; startedAt?: string; completedAt?: string }
 interface GhFile { filename: string; previous_filename?: string; status?: string; sha?: string; additions: number; deletions: number; patch?: string }
@@ -354,19 +356,22 @@ export function githubReader(run: ForgeRun): ForgeReader {
 
     async detail(repo, n, opts) {
       const v = okJson<GhPrView>(await run('gh', ['pr', 'view', String(n), '-R', repo.repo, '--json', VIEW_FIELDS]), 'gh');
-      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} viewerLatestReview { commit { oid } } mergeCommit { statusCheckRollup { state } } commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
-      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { viewerLatestReview?: { commit?: { oid?: string } | null } | null; mergeCommit?: { statusCheckRollup?: GqlRollup | null } | null; closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
+      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} viewerLatestReview { commit { oid } } mergeCommit { statusCheckRollup { state } } commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login __typename } body createdAt diffHunk } } } }
+        saidBy: comments(last: 100) { nodes { id author { __typename } } } reviewedBy: reviews(last: 100) { nodes { id author { __typename } } } } } }`;
+      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { viewerLatestReview?: { commit?: { oid?: string } | null } | null; mergeCommit?: { statusCheckRollup?: GqlRollup | null } | null; closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] }; saidBy?: { nodes: GhSaid[] }; reviewedBy?: { nodes: GhSaid[] } };
       const g = await ask<{ data?: { viewer?: { login?: string }; repository?: { pullRequest?: Extra | null } | null }; errors?: Array<{ message?: string }> }>(
         repo.host, state => JSON.stringify({ query: q(state), variables: { o: ownerOf(repo), r: nameOf(repo), n: Math.trunc(n) } }));
       const gp = g.data?.repository?.pullRequest;
       if (!gp) throw new ForgeError('error', `pull request ${n} not found in ${repo.path}`);
+      const bots = new Set([...(gp.saidBy?.nodes ?? []), ...(gp.reviewedBy?.nodes ?? []), ...(gp.reviewThreads?.nodes ?? []).flatMap(t => t.comments.nodes)].filter(c => c.author?.__typename === 'Bot').map(c => c.id));
+      const bot = (id: string): Pick<PrComment, 'bot'> => (bots.has(id) ? { bot: true } : {});
       const reviewThreads: PrThread[] = (gp?.reviewThreads?.nodes ?? []).filter(t => t.comments.nodes.length).map(t => ({
         id: t.id, resolvable: true, resolved: t.isResolved, file: t.path, line: t.line ?? t.originalLine ?? undefined, code: lastLine(t.comments.nodes[0]!.diffHunk),
-        comments: t.comments.nodes.map(c => ({ id: c.id, author: c.author?.login ?? 'ghost', at: iso(c.createdAt), body: c.body }))
+        comments: t.comments.nodes.map(c => ({ id: c.id, author: c.author?.login ?? 'ghost', at: iso(c.createdAt), body: c.body, ...bot(c.id) }))
       }));
       const talk: PrThread[] = [
-        ...(v.comments ?? []).map(c => ({ id: c.id, resolvable: false, resolved: false, comments: [{ id: c.id, author: c.author?.login ?? 'ghost', at: iso(c.createdAt), body: c.body }] })),
-        ...(v.reviews ?? []).filter(r => r.body.trim()).map(r => ({ id: r.id, resolvable: false, resolved: false, comments: [{ id: r.id, author: r.author?.login ?? 'ghost', at: iso(r.submittedAt), body: r.body }] }))
+        ...(v.comments ?? []).map(c => ({ id: c.id, resolvable: false, resolved: false, comments: [{ id: c.id, author: c.author?.login ?? 'ghost', at: iso(c.createdAt), body: c.body, ...bot(c.id) }] })),
+        ...(v.reviews ?? []).filter(r => r.body.trim()).map(r => ({ id: r.id, resolvable: false, resolved: false, comments: [{ id: r.id, author: r.author?.login ?? 'ghost', at: iso(r.submittedAt), body: r.body, ...bot(r.id) }] }))
       ].sort((a, b) => a.comments[0]!.at.localeCompare(b.comments[0]!.at));
       const head = v.headRepositoryOwner?.login && v.headRepository?.name ? `${v.headRepositoryOwner.login}/${v.headRepository.name}` : '';
       // The pipeline as the list reads it (GitHub's summary over every check), never from the first contexts of `pr view`.

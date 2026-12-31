@@ -2877,7 +2877,8 @@ export const fr = {
     pipeState: { ok: 'Réussi', run: 'En cours', fail: 'Échoué', wait: 'En attente', skip: 'Annulé', none: 'Aucun' } as Record<'ok' | 'run' | 'fail' | 'wait' | 'skip' | 'none', string>,
     /** `prFact` in words. */
     fact: {
-      agent: (name: string) => `${name} corrige`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
+      agent: (name: string) => `${name} corrige`, reviews: (name: string) => `${name} relit`, waits: (name: string) => `${name} attend ta réponse`,
+      planned: (running: boolean, missing: number) => `Fusion prévue, ${running ? 'pipeline en cours' : missing ? `il manque ${plural(missing, `${missing} approbation`, `${missing} approbations`)}` : 'bientôt'}`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
       draft: 'Brouillon', conflict: (target: string) => `Conflit avec ${target}`,
       failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`, systemError: (job: string) => `${job} : erreur du système`,
       changes: (who: string) => (who ? `Changements demandés par ${who}` : 'Changements demandés'),
@@ -2923,6 +2924,13 @@ export const fr = {
     openCommit: (host: string) => `Ouvrir ce commit sur ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
     commentLine: (n: number) => `Commenter la ligne ${n}`, yourComment: 'Ton commentaire', commentText: 'Texte du commentaire', keep: 'Garder', drop: 'Jeter', edit: 'Modifier', inReview: 'Dans ta review', toWrite: 'À écrire',
+    // The texts an agent offers (« Fil », « Ta review »).
+    agentOffers: 'L’agent propose', level: { important: 'Important', remark: 'Remarque' } as Record<'important' | 'remark', string>, kept: '✓ Gardé', sortTexts: 'Relire', titleLabel: 'Titre',
+    replyOffer: (name: string | null) => (name ? `Réponse à ${name}, sous ton nom` : 'Réponse, sous ton nom'), generalOffer: 'Message général, sous ton nom', descriptionOffer: 'Description, sous ton nom',
+    followUpTitle: 'MR de suite proposée', followUpNote: 'Branche poussée. La MR n’existe pas encore.', threadGone: 'Ce fil n’est plus dans la MR.',
+    sortAgain: { answered: 'Quelqu’un a répondu depuis : relis ce texte avant de le garder.', moved: 'Cette ligne a changé depuis cette remarque.' } as Record<'answered' | 'moved', string>,
+    unseen: 'Personne ne les voit avant l’envoi.', unseenReview: (name: string) => `${name} ne voit rien tant que tu n’as pas publié.`, agentCannot: 'L’agent ne peut ni publier ni approuver.',
+    sendTexts: (n: number) => (n ? `Envoyer ${plural(n, `${n} texte`, `${n} textes`)}` : 'Envoyer'), sending: 'Envoi…', sentToast: 'Envoyé',
     lineGone: 'Cette ligne a changé depuis ton commentaire.', checkLine: 'La branche a bougé : vérifie que c’est toujours la bonne ligne.', fileLeft: 'n’est plus dans les fichiers modifiés',
     fileGone: 'Ce fichier n’est plus dans la demande : ton commentaire ne peut pas partir.', toGeneral: 'Reprendre dans le message général', nothingToSend: 'Garde un commentaire ou écris un message.', notSent: (reason: string) => `Non envoyé${reason ? ` : ${reason}` : ''}`, unsure: 'Envoi interrompu : Ledge vérifiera avant de renvoyer.', textNotKept: (reason: string) => `Texte non gardé${reason ? ` : ${reason}` : ''}`,
     yourReview: 'Ta review', keptOf: (n: number, of: number) => `${n} sur ${plural(of, `${of} gardé`, `${of} gardés`)}`, howToComment: 'Survole une ligne et clique sur + pour commenter.', youApproved: '✓ Tu as approuvé cette MR.',
@@ -2976,6 +2984,28 @@ export const fr = {
     emptyTitle: 'Aucune MR ni PR ouverte',
     emptyBody: 'Ledge suit les branches des sessions et des sièges. Une MR ou PR ouverte depuis l’une d’elles apparaît ici.',
     emptyUnread: 'Ledge ne peut lire aucune forge pour l’instant : voir ci-dessus.',
+    // Once handed to an agent.
+    waitsForYou: 'attend ta réponse',
+    mandate: { cloning: 'clone le dépôt', working: 'au travail', done: 'a fini', stopped: 's’est arrêté avant d’avoir fini', failed: '' } as Record<'cloning' | 'working' | 'done' | 'stopped' | 'failed', string>,
+    workNote: 'Tu peux faire autre chose, Ledge te préviendra.', agentCheck: 'Vérification de l’agent', handled: '✓ Traité', notHandled: '✕ Pas traité', brief: 'En bref', startWith: 'Commence par',
+    plannedNote: 'Ledge fusionnera quand tout sera réuni. Annulé si un collègue écrit, si le pipeline échoue ou si un autre commit arrive.', mergeHeld: (name: string) => `${name} s’est arrêté : la fusion attend.`, cancelMerge: 'Annuler la fusion', mergeThen: 'Fusion prévue ensuite', giveUp: 'Annuler', mergeCancelled: 'Fusion annulée',
+    mergeNotCancelled: (why: string) => `Fusion non annulée${why ? ` : ${why}` : ''}`, mergeGivenUp: (why: string) => `Fusion annulée${why ? ` : ${why}` : ''}.`, mergeUnsure: (host: string) => `Fusion demandée, mais ${host} ne l’a pas confirmée : vérifie sur ${host}. Ledge ne la redemandera pas.`,
+    copyKept: 'Sa copie de travail est gardée : elle peut contenir du travail non poussé.',
+    givenUp: { commented: 'un collègue a écrit', moved: 'un autre commit est arrivé', closed: 'elle a été fermée', expired: '7 jours ont passé', pipeline: 'le pipeline a échoué', conflict: 'un conflit est apparu', texts: 'des textes restent à relire' } as Record<string, string>,
+    // Handing a request to an agent (docs/mockups/mr-pr/index.html, the window).
+    deleg: {
+      title: 'Confier à un agent', check: 'Faire vérifier par un agent', present: 'Déjà sur cette branche', fresh: 'Nouvel agent', copyOf: (repo: string) => `Dans une copie à part de ${repo}`,
+      absent: 'Ce dépôt n’est pas sur ce PC : Ledge le clone d’abord dans son dossier, sans toucher aux tiens.',
+      where: 'Où corriger', inPlace: 'Corriger dans cette MR', next: 'Corriger dans une MR de suite, créée après ton accord',
+      prompt: 'Consigne', mergeAfter: 'Fusionner ensuite, quand tout est réuni',
+      reviewNote: (author: string | null) => `Il ne touche pas au code. ${author ?? 'L’auteur'} ne voit que ce que tu publies.`, /** `branch`: null, a new one, for a follow-up request. */ fixNote: (branch: string | null) => `Il pousse ses corrections sur ${branch === null ? 'une nouvelle branche' : `la branche ${branch}`}. Ses textes attendent ton accord.`,
+      refused: (kind: string, why: string) => `${kind} non confiée : ${why}`,
+      inCopy: (name: string, kind: string) => `${name} travaille encore dans la copie : confie-lui la ${kind}, ou termine sa session.`,
+      reviewText: (ref: string) => `Relis ${ref} : erreurs, cas oubliés, tests manquants.`, checkText: (ref: string) => `Vérifie que mon commentaire sur ${ref} est bien traité, puis relis ce qui a changé depuis.`,
+      threadsText: (n: number) => (n === 1 ? 'Traite la remarque ouverte. Ajoute un test.' : `Traite les ${n} remarques ouvertes. Ajoute un test pour chacune.`),
+      threadText: (who: string, where: string | null) => `Traite la remarque de ${who}${where ? ` (${where})` : ''}. Ajoute un test.`,
+      jobText: (job: string, ref: string) => `Le job ${job} échoue sur ${ref}. Trouve la cause et corrige.`, conflictText: (target: string) => `Résous le conflit avec ${target}.`
+    },
     prKind: { github: 'PR', gitlab: 'MR' } as Record<'github' | 'gitlab', string>
   },
   // Routines (spec 2026-11-23-routines-design, docs/mockups/ledge-routines.html: cards 1-14, 19-24), tutoiement as the routine cards had it.

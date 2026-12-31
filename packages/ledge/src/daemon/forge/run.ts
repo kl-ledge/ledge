@@ -81,6 +81,13 @@ export function redact(text: string): string {
     .replace(/(\w+:\/\/)[^\s/@]+@/g, '$1[redacted]@');
 }
 
+/** Whether a text carries what looks like a real secret. Narrower than `redact`, which may hide too much without harm: here a text that only
+ *  speaks of « the token cache » must pass. */
+export const holdsSecret = (text: string): boolean =>
+  /\b(?:gh[pousr]_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|glpat-[A-Za-z0-9_-]{10,}|gl[a-z]{1,5}-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})/.test(text)
+  || /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text) || /\b(?:Bearer|token|Basic)\s+(?=[^\s'"`]*\d)[A-Za-z0-9+/_.=-]{20,}/i.test(text)
+  || /\b(?:(?:access_|private_)?token|password|secret)=(?![$<{[])[^\s&'"`]{8,}/i.test(text) || /\w+:\/\/[^\s/@:]+:[^\s/@]+@/.test(text);
+
 const NOT_LOGGED = /auth login|not logged|authenticat|unauthori[sz]ed|\(HTTP 401\)/i;
 /** The HTTP status `glab api` / `gh api` print in stderr: `glab` exits 0 on an HTTP error (Task 0). */
 const HTTP_ERROR = /\(HTTP [45]\d\d\)/;

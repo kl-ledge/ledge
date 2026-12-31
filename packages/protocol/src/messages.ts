@@ -42,7 +42,7 @@ import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, Br
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
 import { AgentsInstallSchema, AgentsInstalledSchema, AgentsListingSchema, AgentsStatusSchema } from './agents.js';
-import { ForgeActReplySchema, ForgeActSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
+import { ForgeActReplySchema, ForgeActSchema, MergeEndSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeDelegateReplySchema, ForgeDelegateSchema, ForgeMandateReplySchema, ForgeMandateSetSchema, PrCmdSchema, PrResultSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
 import { LinksMessageSchema } from './links.js';
 
@@ -196,6 +196,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Sends `forge.state` and answers `forge.detail` and `forge.act`: the pull and merge requests of its sessions' branches (lot 8a). */ forge: z.boolean().optional(),
   /** Sends `forge.desk` and takes `forge.desk.set`: the requests hidden and the files seen (spec 2026-12-31-mr-pr). */ forgeDesk: z.boolean().optional(),
   /** Keeps the texts of a review (`forge.text.set`), publishes them, and answers `forge.reviewers`. */ forgeReview: z.boolean().optional(),
+  /** Hands a request to an agent (`forge.delegate`, `forge.mandate.set`) and sends the `mandates` of the desk. */ forgeMandates: z.boolean().optional(),
   /** Answers `routine.list`, `routine.cmd` and `routine.preview`, and sends `routine.changed` (spec 2026-11-23 routines). */ routines: z.boolean().optional(),
   /** Answers a grouped `routine.cmd` (`others`) all or nothing: a client sends one only to a daemon that says it. */ routineGroups: z.boolean().optional(),
   /** Watches GitHub issues: answers `issues.cmd` (spec 2026-12-30 issue watch). */ issues: z.boolean().optional(),
@@ -356,7 +357,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   ForgeStateMessageSchema,
   ForgeDetailReplySchema, ForgeFileReplySchema,
   ForgeActReplySchema,
-  ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeTextReplySchema, ForgeReviewersReplySchema,
+  ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeTextReplySchema, ForgeReviewersReplySchema, ForgeDelegateReplySchema, ForgeMandateReplySchema, PrResultSchema,
   HandoverResultSchema,
   TaskUpdatedSchema,
   BrainResultSchema,
@@ -378,7 +379,9 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('peer.identity.result'), requestId: z.string(), ok: z.boolean(), sent: z.number().int().min(0), dropped: z.number().int().min(0), code: z.string().optional() }),
   /** The operator's notices, broadcast on change and in the snapshot. */
   z.object({ type: z.literal('operator.state'), notices: z.array(OperatorNoticeSchema).max(50),
-    /** 3A: the delivered requests the island says once; absent from an older daemon. */ results: z.array(OperatorResultSchema).max(20).optional() }),
+    /** 3A: the delivered requests the island says once; absent from an older daemon. */ results: z.array(OperatorResultSchema).max(20).optional(),
+    /** How the merges asked for ahead ended, said once each; absent from an older daemon. One a front cannot read is left out. */
+    merges: z.preprocess(v => (Array.isArray(v) ? v.filter(m => MergeEndSchema.safeParse(m).success) : v), z.array(MergeEndSchema).max(20).optional()) }),
   z.object({ type: z.literal('error'), message: z.string(), id: z.string().optional(), /** Le type du message client refusé. */ request: z.string().optional(),
     /** Le `requestId` du message refusé, quand il en portait un : le front qui l'attend sait que sa demande a échoué. */ requestId: z.string().optional(),
     /** Ce que le front doit reconnaître au-delà du texte (NOTE_NOT_TYPED) ; une chaîne libre, qu'un front plus ancien ignore. */ code: z.string().optional() })
@@ -608,7 +611,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   UsageAckSchema,
   ForgeDetailSchema, ForgeFileSchema,
   ForgeActSchema,
-  ForgeDeskSetSchema, ForgeTextSetSchema, ForgeReviewersSchema,
+  ForgeDeskSetSchema, ForgeTextSetSchema, ForgeReviewersSchema, ForgeDelegateSchema, ForgeMandateSetSchema, PrCmdSchema,
   HandoverBriefSchema,
   HandoverShowSchema,
   BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainAddSchema,

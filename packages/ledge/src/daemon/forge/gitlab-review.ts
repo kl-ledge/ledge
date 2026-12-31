@@ -1,7 +1,7 @@
 import type { PrText, PrVerdict } from '@ledge/protocol';
 import { ForgeUnsure, leftAlready, peopleOf, written, type ForgeReviewer, type OwnText, type ReviewStep, type ReviewView } from './review.js';
 import type { ForgeRepo, ForgeRun } from './run.js';
-import { ForgeError, ForgeRefusal, iso, okJson, THREAD_ID } from './types.js';
+import { ForgeError, ForgeRefusal, iso, notFound, ok, okJson, THREAD_ID } from './types.js';
 
 /**
  * A review on GitLab: one call per text, then the verdict (GitLab's REST documentation and source, read 2026-12-31). An approval names the
@@ -115,6 +115,17 @@ export function gitlabReview(run: ForgeRun): ForgeReviewer<GitlabView> {
           return {};
         }
       }];
+    },
+    async open(repo, { branch, target, title, body }) {
+      const had = (await get<Mr[]>(repo, `${project(repo)}/merge_requests?state=opened&source_branch=${encodeURIComponent(branch)}`))[0]?.web_url;
+      if (had) return had;
+      const ref = await run('glab', ['api', '--hostname', repo.host, `${project(repo)}/repository/branches/${encodeURIComponent(branch)}`]);
+      if (notFound(ref)) throw new ForgeError('error', `the branch ${branch} is not on the forge`);
+      ok(ref, 'glab');
+      // GitLab runs the commands of a description too.
+      const url = (await send<Mr>(repo, 'POST', `${project(repo)}/merge_requests`, { source_branch: branch, target_branch: target, title, description: asText(body) }))?.web_url;
+      if (!url) throw new ForgeUnsure('GitLab did not say that it opened the request');
+      return url;
     },
     async people(repo, n, query) {
       const search = query?.trim() ? `&search=${encodeURIComponent(query.trim())}` : '';

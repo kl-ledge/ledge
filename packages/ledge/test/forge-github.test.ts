@@ -192,6 +192,17 @@ describe('GitHub detail', () => {
     expect(d.mergeCommand).toBe('gh pr merge 13506 -R cli/cli --squash --match-head-commit fdb4e47437a3140146e76d12c0f3b5dd23df34a1');
   });
 
+  it('says which comments a program wrote, whose name alone does not tell', async () => {
+    const answer = JSON.parse(fx('gh-graphql-13506.json')) as { data: { repository: { pullRequest: any } } }, p = answer.data.repository.pullRequest;
+    const talk = (JSON.parse(fx('gh-pr-view-13506.json')) as { comments: Array<{ id: string; author: { login: string } }> }).comments, robot = talk.find(c => c.author.login === 'github-actions')!;
+    p.saidBy = { nodes: talk.map(c => ({ id: c.id, author: { __typename: c === robot ? 'Bot' : 'User' } })) };
+    p.reviewThreads.nodes[0].comments.nodes[0].author.__typename = 'Bot';
+    const { run, calls } = fakeGh(c => (c.input?.includes('closingIssuesReferences') ? { stdout: JSON.stringify(answer) } : undefined));
+    const d = await githubReader(run).detail(repo, 13506, {}), bots = d.threads.flatMap(t => t.comments).filter(c => c.bot);
+    expect(bots.map(c => c.id).sort()).toEqual([robot.id, p.reviewThreads.nodes[0].comments.nodes[0].id].sort());
+    const q = calls.find(c => c.input?.includes('closingIssuesReferences'))!.input!;
+    expect(q).toMatch(/saidBy: comments\(last: 100\) \{ nodes \{ id author \{ __typename \} \} \}/);
+  });
   it('a merged one tells the target branch\'s pipeline on the merge\'s commit', async () => {
     const merged = fx('gh-pr-view-13506.json').replace('"state":"OPEN"', '"state":"MERGED"').replace('"state": "OPEN"', '"state": "MERGED"');
     const answer = JSON.parse(fx('gh-graphql-13506.json')) as { data: { repository: { pullRequest: Record<string, unknown> } } };

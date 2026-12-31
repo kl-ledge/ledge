@@ -2672,6 +2672,7 @@ export const en: Messages = {
     noComments: 'No comments', nothingOpen: 'Nothing open', commentsClosed: (n) => `${n} ${pluralEn(n, 'comment', 'comments')}, nothing open`,
     pipeState: { ok: 'Passed', run: 'Running', fail: 'Failed', wait: 'Pending', skip: 'Cancelled', none: 'None' },
     fact: {
+      reviews: (name) => `${name} is reviewing`, waits: (name) => `${name} is waiting for your answer`, planned: (running, missing) => `Merge planned, ${running ? 'pipeline running' : missing ? `${missing} ${pluralEn(missing, 'approval', 'approvals')} missing` : 'soon'}`,
       agent: (name) => `${name} is fixing it`, texts: (n) => `${n} ${pluralEn(n, 'text', 'texts')} to review`,
       draft: 'Draft', conflict: (target) => `Conflict with ${target}`,
       failed: 'The pipeline failed', failedJob: (job) => `${job} fails`, noRunner: (job) => `${job} found no runner`, systemError: (job) => `${job}: system error`,
@@ -2716,6 +2717,13 @@ export const en: Messages = {
     openCommit: (host) => `Open this commit on ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
     commentLine: (n) => `Comment on line ${n}`, yourComment: 'Your comment', commentText: 'Comment text', keep: 'Keep', drop: 'Discard', edit: 'Edit', inReview: 'In your review', toWrite: 'To write',
+    // The texts an agent offers (« Fil », « Ta review »).
+    agentOffers: 'The agent suggests', level: { important: 'Important', remark: 'Remark' }, kept: '✓ Kept', sortTexts: 'Read', titleLabel: 'Title',
+    replyOffer: (name) => (name ? `Reply to ${name}, in your name` : 'Reply, in your name'), generalOffer: 'General message, in your name', descriptionOffer: 'Description, in your name',
+    followUpTitle: 'Proposed follow-up MR', followUpNote: 'Branch pushed. The MR does not exist yet.', threadGone: 'This thread is no longer in the MR.',
+    sortAgain: { answered: 'Someone replied since: read this text again before keeping it.', moved: 'This line has changed since this remark.' },
+    unseen: 'Nobody sees them before they are sent.', unseenReview: (name) => `${name} sees nothing until you publish.`, agentCannot: 'The agent can neither publish nor approve.',
+    sendTexts: (n) => (n ? `Send ${n} ${pluralEn(n, 'text', 'texts')}` : 'Send'), sending: 'Sending…', sentToast: 'Sent',
     lineGone: 'This line has changed since your comment.', checkLine: 'The branch has moved: check that this is still the right line.', fileLeft: 'no longer in the changed files',
     fileGone: 'This file is no longer in the request: your comment cannot be sent.', toGeneral: 'Move to the general message', nothingToSend: 'Keep a comment or write a message.', notSent: (reason) => `Not sent${reason ? `: ${reason}` : ''}`, unsure: 'Sending was cut off: Ledge will check before sending again.', textNotKept: (reason) => `Text not kept${reason ? `: ${reason}` : ''}`,
     yourReview: 'Your review', keptOf: (n, of) => `${n} of ${of} kept`, howToComment: 'Hover a line and click + to comment.', youApproved: '✓ You approved this request.',
@@ -2767,6 +2775,27 @@ export const en: Messages = {
     emptyTitle: 'No open MR or PR',
     emptyBody: 'Ledge follows the branches of sessions and seats. An MR or PR opened from one of them shows up here.',
     emptyUnread: 'Ledge can’t read any forge for now: see above.',
+    // Once handed to an agent.
+    waitsForYou: 'waiting for your answer',
+    mandate: { cloning: 'cloning the repository', working: 'at work', done: 'has finished', stopped: 'stopped before finishing', failed: '' },
+    workNote: 'You can do something else, Ledge will tell you.', agentCheck: 'Checked by the agent', handled: '✓ Addressed', notHandled: '✕ Not addressed', brief: 'In short', startWith: 'Start with',
+    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', mergeHeld: (name) => `${name} stopped: the merge is waiting.`, cancelMerge: 'Cancel the merge', mergeThen: 'Merge planned afterwards', giveUp: 'Cancel', mergeCancelled: 'Merge cancelled',
+    mergeNotCancelled: (why) => `Merge not cancelled${why ? `: ${why}` : ''}`, mergeGivenUp: (why) => `Merge cancelled${why ? `: ${why}` : ''}.`, mergeUnsure: (host) => `Merge requested, but ${host} did not confirm it: check on ${host}. Ledge will not ask again.`,
+    copyKept: 'Its working copy is kept: it may hold work that was not pushed.',
+    givenUp: { commented: 'a colleague wrote', moved: 'another commit arrived', closed: 'it was closed', expired: '7 days went by', pipeline: 'the pipeline failed', conflict: 'a conflict appeared', texts: 'texts are still to read' },
+    deleg: {
+      title: 'Hand to an agent', check: 'Have an agent check it', present: 'Already on this branch', fresh: 'New agent', copyOf: (repo) => `In its own copy of ${repo}`,
+      absent: 'This repository is not on this PC: Ledge first clones it into its own folder, without touching yours.',
+      where: 'Where to fix', inPlace: 'Fix in this request', next: 'Fix in a follow-up request, created once you agree',
+      prompt: 'Instruction', mergeAfter: 'Merge afterwards, once everything is met',
+      reviewNote: (author) => `It does not touch the code. ${author ?? 'The author'} only sees what you publish.`, fixNote: (branch) => `It pushes its fixes to ${branch === null ? 'a new branch' : `the branch ${branch}`}. Its texts wait for your agreement.`,
+      refused: (kind, why) => `${kind} not handed over: ${why}`,
+      inCopy: (name, kind) => `${name} still works in the copy: hand it the ${kind}, or end its session.`,
+      reviewText: (ref) => `Review ${ref}: errors, forgotten cases, missing tests.`, checkText: (ref) => `Check that my comment on ${ref} has been dealt with, then review what changed since.`,
+      threadsText: (n) => (n === 1 ? 'Deal with the open remark. Add a test.' : `Deal with the ${n} open remarks. Add a test for each.`),
+      threadText: (who, where) => `Deal with ${who}’s remark${where ? ` (${where})` : ''}. Add a test.`,
+      jobText: (job, ref) => `The job ${job} fails on ${ref}. Find the cause and fix it.`, conflictText: (target) => `Resolve the conflict with ${target}.`
+    },
     prKind: { github: 'PR', gitlab: 'MR' }
   },
   routines: {

@@ -60,6 +60,8 @@ const rig = (l: Lang, options = true): OperatorNotice => ({ id: 'rig.ask:q1', ki
   text: l === 'fr' ? 'On publie la 0.62 ce soir ou on attend la revue de Codex ?' : 'Do we ship 0.62 tonight or wait for Codex’s review?',
   ...(options ? { options: l === 'fr' ? [{ id: 'tonight', label: 'Ce soir' }, { id: 'after', label: 'Après la revue' }] : [{ id: 'tonight', label: 'Tonight' }, { id: 'after', label: 'After the review' }] } : {}) });
 
+const mergeEnd = { id: 'end-1', key: 'https://gitlab.example/boutique/api/12', prId: 'gitlab.example/boutique/api#12', forge: 'gitlab' as const, ref: '!12', title: 'Garder le panier entre deux visites', at };
+
 type Daemon = Awaited<ReturnType<typeof fakeDaemon>>;
 interface Shot { name: string; sessions: Session[]; go: (d: Daemon, l: Lang, page: import('@playwright/test').Page) => Promise<void>; prefs?: Partial<IslandPrefs>; viewport?: { width: number; height: number } }
 
@@ -86,6 +88,10 @@ const SHOTS: Shot[] = [
   { name: 'ledge-routine-group', sessions: [], go: async d => { d.notices([decision('t2', 'Iris', '2026-11-27T01:58:00.000Z')]); } },
   { name: 'ledge-routine-edit', sessions: [], go: async d => { d.notices([decision('t3', 'Iris', '2026-11-27T02:40:00.000Z')]); } },
   { name: 'ledge-routine-failed', sessions: [], go: async d => { d.notices([decision('t4', 'Ledge', '2026-11-27T17:00:00.000Z')]); } },
+  // How a merge asked for ahead (« Fusionner ensuite ») ended, said once.
+  { name: 'ledge-merge-cancelled', sessions: [], go: async d => { d.emit({ type: 'operator.state', notices: [], merges: [{ ...mergeEnd, outcome: 'cancelled', reason: 'pipeline' }] }); } },
+  { name: 'ledge-merge-unsure', sessions: [], go: async d => { d.emit({ type: 'operator.state', notices: [], merges: [{ ...mergeEnd, outcome: 'cancelled', reason: 'forge' }] }); } },
+  { name: 'ledge-merged', sessions: [], go: async d => { d.emit({ type: 'operator.state', notices: [], merges: [{ ...mergeEnd, outcome: 'merged' }] }); } },
   // Suivi des demandes 3A (docs/mockups/ledge-suivi-demandes.html, card 3): a request delivered, said once.
   { name: 'ledge-result', sessions: [], go: async (d, l) => { d.emit({ type: 'operator.state', notices: [], results: [{ id: 'result:qitem-ledge-req-7', card: 'qitem-ledge-req-7', by: 'dev-front@ledge-dev', at,
     title: l === 'fr' ? 'Mettre à jour la page d’aide des routines' : 'Update the routines help page', text: l === 'fr' ? 'Page d’aide à jour, captures refaites.' : 'Help page updated, screenshots redone.' }] }); } },

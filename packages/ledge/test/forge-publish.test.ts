@@ -455,3 +455,50 @@ describe('reviewers', () => {
     }
   });
 });
+
+describe('a follow-up request', () => {
+  const at = (extra = {}): PrTextAt => ({ kind: 'request', branch: 'fix/next', target: 'main', title: 'Next', ...extra });
+  /** A forge that knows one branch, and keeps the requests opened from it. */
+  const place = (forge: 'gh' | 'glab') => {
+    const base = forge === 'gh' ? github() : gitlab(), opened: Array<Record<string, any>> = [], w = { lost: false, branches: ['fix/next'], posts: 0 };
+    const run: ForgeRun = async (file, args, opts = {}) => {
+      const path = args.find(a => /^(repos|projects)\//.test(a)) ?? '', post = args.includes('POST');
+      const url = (i: number) => (forge === 'gh' ? { html_url: `https://github.com/acme/shop/pull/${i + 8}` } : { web_url: `https://gitlab.example/acme/shop/-/merge_requests/${i + 8}` });
+      if (post && /\/(pulls|merge_requests)$/.test(path)) { w.posts++; opened.push(JSON.parse(opts.input!)); return w.lost ? LOST : OK(url(opened.length - 1)); }
+      if (/state=open/.test(path)) return OK(opened.map((_o, i) => url(i)));
+      const b = /\/branches\/(.+)$/.exec(path);
+      if (b) return w.branches.includes(decodeURIComponent(b[1]!)) ? OK({ name: b[1] }) : { code: forge === 'gh' ? 1 : 0, stdout: '{}', stderr: '404 Not Found (HTTP 404)' };
+      return base.run(file, args, opts);
+    };
+    return { base, opened, w, t: setup(forge, run) };
+  };
+  for (const forge of ['gh', 'glab'] as const) {
+    it(`${forge}: opened once kept and sent, with the owner's title and words; its address is kept`, async () => {
+      const { opened, w, t } = place(forge);
+      const id = await t.write(at({ title: 'My title' }), 'Mine\n/merge', { state: 'proposed' });
+      await expect(t.send([id])).rejects.toMatchObject({ code: 'invalid' });
+      expect(w.posts).toBe(0);
+      await t.desk.setText(forge === 'gh' ? GH : GL, { id, at: at({ title: 'My title' }), body: 'Mine\n/merge', state: 'kept', headSha: HEAD });
+      await t.send([id]); await t.send([id]);
+      expect(opened).toEqual([forge === 'gh' ? { title: 'My title', head: 'fix/next', base: 'main', body: 'Mine\n/merge' } : { title: 'My title', source_branch: 'fix/next', target_branch: 'main', description: 'Mine\n\\/merge' }]);
+      expect(t.texts()).toMatchObject([{ state: 'sent', forgeId: expect.stringMatching(/\/8$/) }]);
+    });
+    it(`${forge}: a missing branch fails and says so; one already open for it is shown, not doubled, also after a lost answer`, async () => {
+      const { w, t } = place(forge);
+      const id = await t.write(at(), 'x');
+      w.branches = [];
+      await expect(t.send([id])).rejects.toThrow('fix/next is not on the forge');
+      expect([w.posts, t.states()]).toEqual([0, ['failed']]);
+      w.branches = ['fix/next']; w.lost = true;
+      await expect(t.send([id])).rejects.toThrow('timed out');
+      expect(t.states()).toEqual(['unsure']);
+      await t.send([id]);
+      expect([w.posts, t.states()]).toEqual([1, ['sent']]);
+    });
+  }
+  it('never from a name git or a command would read otherwise', async () => {
+    const { w, t } = place('glab');
+    for (const branch of ['--upload-pack=x', 'a..b', 'main', 'a b', 'x.lock']) await expect(t.send([await t.write(at({ branch }), 'x')])).rejects.toMatchObject({ code: 'invalid' });
+    expect(w.posts).toBe(0);
+  });
+});

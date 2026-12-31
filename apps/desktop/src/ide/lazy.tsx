@@ -8,6 +8,7 @@ import type { RigsViewProps } from './rigs/RigsView';
 import type { RigViewProps } from './rig/RigView';
 import type { OpenRigViewProps } from './openrig/OpenRigView';
 import type { RigLaunchModalProps } from './launch-rig/RigLaunchModal';
+import type { DelegateProps } from '../forge/Delegate';
 import type { IdePaletteProps } from './palette/IdePalette';
 import type { RigOutputEntry } from '../openrig/rigOutput';
 import type { PrsViewProps } from '../forge/PrsView';
@@ -24,7 +25,7 @@ export function loadIde(): Promise<IdeModule> {
 }
 
 // A chunk already loaded is handed over synchronously: React.lazy then resolves within the same render, without suspending.
-function fromChunk<K extends 'IdeFrame' | 'DockHost' | 'BottomPanel' | 'OutputView' | 'AtelierBar' | 'RigsView' | 'RigView' | 'RigLaunchModal' | 'OpenRigView' | 'PrsView' | 'PrPage' | 'PrsStatus' | 'PrTabLabel' | 'IdePalette' | 'RoutinesView' | 'RoutinePage'>(key: K) {
+function fromChunk<K extends 'IdeFrame' | 'DockHost' | 'BottomPanel' | 'OutputView' | 'AtelierBar' | 'RigsView' | 'RigView' | 'RigLaunchModal' | 'OpenRigView' | 'PrsView' | 'Delegate' | 'PrPage' | 'PrsStatus' | 'PrTabLabel' | 'IdePalette' | 'RoutinesView' | 'RoutinePage'>(key: K) {
   type Loaded = { default: IdeModule[K] };
   return lazy(() => (loaded
     ? { then: (ok: (m: Loaded) => void) => ok({ default: loaded![key] }) } as PromiseLike<Loaded> as Promise<Loaded>
@@ -42,6 +43,7 @@ const Palette = fromChunk('IdePalette');
 const OpenRig = fromChunk('OpenRigView');
 const Prs = fromChunk('PrsView');
 const Pr = fromChunk('PrPage');
+const Hand = fromChunk('Delegate');
 const PrsCount = fromChunk('PrsStatus');
 const PrLabel = fromChunk('PrTabLabel');
 const Routines = fromChunk('RoutinesView');
@@ -96,6 +98,7 @@ export function IdeRigLaunch(props: RigLaunchModalProps): JSX.Element {
 /** Lot 8b: the « MR et PR » sidebar view, a request's tab, the status bar's count and a request tab's label. They render inside
  *  the frame, so its chunk (and forge.css) is already there. */
 export function IdePrs(props: PrsViewProps): JSX.Element { return <Prs {...props} />; }
+export function IdeDelegate(props: DelegateProps): JSX.Element { return <Hand {...props} />; }
 export function IdePr(props: PrPageProps): JSX.Element { return <Pr {...props} />; }
 export function IdePrsStatus(props: { prs: PrsViewProps['prs']; onShow(): void }): JSX.Element { return <PrsCount {...props} />; }
 export function IdePrTabLabel(props: { pr: PrPageProps['pr'] | undefined; title: string }): JSX.Element { return <PrLabel {...props} />; }

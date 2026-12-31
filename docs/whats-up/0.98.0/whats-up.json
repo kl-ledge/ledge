@@ -22,6 +22,17 @@
         "title": "Review a request without leaving Ledge",
         "text": "Comment on lines, write a message, then publish it all at once. You can also ask for a reviewer."
       }
+    },
+    {
+      "id": "hand-over",
+      "title": "Confie une MR à un agent",
+      "text": "Il corrige, pousse le code et prépare les réponses. Tu relis chaque réponse avant l’envoi.",
+      "video": "hand-over.mp4",
+      "poster": "hand-over-poster.png",
+      "en": {
+        "title": "Hand a request to an agent",
+        "text": "It fixes and pushes the code, and drafts the answers. You review each answer before it is sent."
+      }
     }
   ]
 }

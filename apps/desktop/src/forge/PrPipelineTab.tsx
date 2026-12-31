@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import type { FleetPullRequest } from '@ledge/fleet';
 import type { PipeStatus, PrDetail, PrJob } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { agoText, PIPE_TONE } from './bits';
+import { agoText, pipeEnd, PIPE_TONE } from './bits';
 
 const MARK: Record<PipeStatus, string> = { ok: '✓', fail: '✕', run: '', wait: '·', skip: '·', none: '·' };
 const Mark = ({ status }: { status: PipeStatus }): JSX.Element =>
@@ -34,10 +34,11 @@ export function PrPipelineTab({ pr, detail, now, down, why, busy, onRerun, readL
 
   if (!job) return <p className="prp-empty">{f.noPipeline}</p>;
   const stages = [...new Set(jobs.map(j => j.column))].sort((a, b) => a - b).map(c => jobs.filter(j => j.column === c));
+  const ended = pipeEnd(pr);
   const text = log?.id === job.id ? log.text : undefined;
   return <>
     <div className="prs-r wrap prp-pipe-h"><h2 className="prp-h bare">{f.pipeline} <span className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</span></h2>
-      {pr.pipelineEndedAt && <small>{agoText(t, pr.pipelineEndedAt, now)}</small>}
+      {ended && <small>{agoText(t, ended, now)}</small>}
       {pr.pipeline === 'fail' && pr.state !== 'merged' && pr.state !== 'closed' && <button type="button" className="prs-btn" disabled={down || busy} title={why} onClick={onRerun}>{f.rerun}</button>}</div>
     <div className="prp-pipe">{stages.map(s => (
       <div key={s[0]!.column}><h3>{s[0]!.columnName}</h3>{s.map(j => (

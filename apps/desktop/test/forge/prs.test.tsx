@@ -147,6 +147,11 @@ describe('a request\'s page', () => {
     expect(document.querySelector('.prp-main')!).toHaveTextContent('✓ avis favorable');
   });
 
+  it('a pipeline that runs again is not said to have ended', async () => {
+    await show(pr({ pipeline: 'run', pipelineEndedAt: ago(20) }));
+    expect(card(/^Pipeline/).textContent).not.toMatch(/terminé|il y a/); expect(card(/^Pipeline/)).toHaveTextContent('Pipeline En cours');
+    fireEvent.click(tab(/^Pipeline/)); expect(document.querySelector('.prp-pipe-h')?.textContent ?? '').not.toMatch(/il y a/);
+  });
   it('the column: who approved, the pipeline, the agent, the same ticket', async () => {
     const other = pr({ title: 'SHOP-142 Côté écran', repo: 'shop-web', ref: '!9', url: 'https://x/9', pipeline: 'run' });
     const { onOpenPr, onOpenAgent } = await show(pr(), {}, { others: [other], agent: { name: 'Otto', provider: 'anthropic' } });

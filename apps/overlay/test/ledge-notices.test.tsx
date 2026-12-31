@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { RoutineCmdSchema, type ClientMessage, type OpenRigAnswered, type OperatorNotice, type OperatorResult, type ServerMessage, type Task } from '@ledge/protocol';
+import { RoutineCmdSchema, type ClientMessage, type MergeEnd, type OpenRigAnswered, type OperatorNotice, type OperatorResult, type ServerMessage, type Task } from '@ledge/protocol';
 import type { FleetRoutine, RoutineAsk } from '@ledge/fleet/routines';
 import type { DaemonClient } from '../src/daemon/client';
 import { daemonStore } from '../src/daemon/store';
@@ -16,6 +16,7 @@ function fleetClient(o: { tasks?: Task[]; routines?: FleetRoutine[]; groups?: bo
   const rereads: string[] = [];
   let notices: ReadonlyMap<string, OperatorNotice[]> = new Map();
   let results: ReadonlyMap<string, OperatorResult[]> = new Map();
+  let merges: ReadonlyMap<string, MergeEnd[]> = new Map();
   const listeners = new Set<() => void>();
   const daemon = { version: '0.64.0', install: 'npm', systemd: true, routines: true, ...(o.groups === false ? {} : { routineGroups: true }), ...(o.news === false ? {} : { openrigNews: true }) };
   let machines = [{ id: 'local', label: 'Local', status: 'open', ready: true, daemon }, { id: 'dev', label: 'Devbox', status: 'open', ready: true, daemon }];
@@ -25,7 +26,7 @@ function fleetClient(o: { tasks?: Task[]; routines?: FleetRoutine[]; groups?: bo
   const fleet = {
     selected: () => 'local', select() {}, terminal: () => null, turnMachine: () => machines[0], configure() {}, probe: async () => ({}), retry() {},
     subscribe: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); },
-    machines: () => machines, operator: () => notices, operatorResults: () => results, tasks: () => tasks, routines: () => routines, onRoutines: () => () => {},
+    machines: () => machines, operator: () => notices, operatorResults: () => results, operatorMerges: () => merges, tasks: () => tasks, routines: () => routines, onRoutines: () => () => {},
     sendTo: (machine: string, msg: ClientMessage) => { sent.push({ machine, msg }); return true; },
     rereadRoutines: (machine: string) => { rereads.push(machine); },
     routineCmd: async (machine: string, ask: RoutineAsk) => { cmds.push({ machine, ask }); if (fail) throw fail; return { type: 'routine.result', rid: 'x' }; }
@@ -38,8 +39,9 @@ function fleetClient(o: { tasks?: Task[]; routines?: FleetRoutine[]; groups?: bo
   const hear = (m: ServerMessage) => act(() => { heard.forEach(fn => fn(m)); });
   const set = (next: Record<string, OperatorNotice[]>) => act(() => { notices = new Map(Object.entries(next)); listeners.forEach(fn => fn()); });
   const setResults = (next: Record<string, OperatorResult[]>) => act(() => { results = new Map(Object.entries(next)); listeners.forEach(fn => fn()); });
+  const setMerges = (next: Record<string, MergeEnd[]>) => act(() => { merges = new Map(Object.entries(next)); listeners.forEach(fn => fn()); });
   const ready = (id: string, on: boolean) => act(() => { machines = machines.map(m => (m.id === id ? { ...m, ready: on, status: on ? 'open' : 'closed' } : m)); listeners.forEach(fn => fn()); });
-  return { client, sent, direct, hear, cmds, rereads, set, setResults, ready, failWith: (message: string, code = 'not_pending') => { fail = { code, message }; } };
+  return { client, sent, direct, hear, cmds, rereads, set, setResults, setMerges, ready, failWith: (message: string, code = 'not_pending') => { fail = { code, message }; } };
 }
 
 const AT = '2026-11-13T14:32:00.000Z';
@@ -48,6 +50,7 @@ const rigAsk = (qitem: string, extra: Partial<OperatorNotice> = {}): OperatorNot
 const rigAsk40 = (qitem: string, extra: Partial<OperatorNotice> = {}): OperatorNotice => { const { qid: _q, ...n } = rigAsk(qitem, { questionId: 'q', ...extra }); return n; };
 const answered = (requestId: string, extra: Partial<OpenRigAnswered> = {}): OpenRigAnswered => ({ type: 'openrig.answered', requestId, machineId: 'dev', qitemId: 'q1', ok: true, outcome: 'answered', ...extra });
 const delivered = (card: string, extra: Partial<OperatorResult> = {}): OperatorResult => ({ id: `result:${card}`, card, title: 'Help page up to date', text: 'Help page updated, screenshots redone.', by: 'dev-front@ledge-dev', at: AT, ...extra });
+const merge = (extra: Partial<MergeEnd> = {}): MergeEnd => ({ id: 'end-1', key: 'https://gitlab.example/shop/12', prId: 'gitlab.example/shop#12', forge: 'gitlab', ref: '!12', outcome: 'cancelled', at: AT, ...extra });
 const point = (qid: string): OperatorNotice => ({ id: `point:${qid}`, kind: 'point', qid, text: 'Two things for you.', priority: 'routine', at: AT });
 const island = () => document.querySelector('.di-island') as HTMLElement | null;
 const card = () => document.querySelector('.di-card') as HTMLElement;
@@ -328,5 +331,46 @@ describe('a request delivered, said once on the island (suivi des demandes 3A, c
     const f = fleetClient(); mount(f);
     f.setResults({ local: [] });
     expect(island()).toBeNull();
+  });
+});
+
+describe('how a merge asked for ahead ended, said once on the island', () => {
+  const said = () => [card().querySelector('.di-sentence')?.textContent, card().querySelector('.di-meta')?.textContent ?? null];
+  it.each([
+    ['pipeline', {}, 'The pipeline failed.'], ['conflict', {}, 'A conflict appeared.'], ['commented', { who: 'lea.martin' }, 'lea.martin wrote a comment.'], ['moved', {}, 'A new commit arrived.'],
+    ['closed', {}, 'The request was closed.'], ['expired', {}, 'Nothing has moved for 7 days.'], ['commented', {}, null], ['something new', {}, null], [undefined, {}, null]
+  ] as const)('given up (%s)', (reason, extra, why) => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ ...(reason ? { reason } : {}), ...extra })] });
+    expect(said()).toEqual(['Merge cancelled: !12', why]); expect(island()).toHaveAttribute('data-ledge', 'bad');
+  });
+  it('not confirmed by the forge: never said to be cancelled', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ reason: 'forge' })] });
+    expect(said()).toEqual(['GitLab did not confirm the merge: check the MR.', '!12']);
+  });
+  it('a pull request of GitHub is named as one', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ reason: 'forge', forge: 'github', ref: '#12' })] });
+    expect(said()).toEqual(['GitHub did not confirm the merge: check the PR.', '#12']);
+  });
+  it.each([
+    [{ reason: 'pipeline' }, 'The pipeline failed.'], [{}, null], [{ reason: 'forge' }, '!12'], [{ outcome: 'merged' as const }, null]
+  ])('names the request on a line of its own, since two repositories may each have their !12 (%o)', (extra, under) => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ prId: 'gitlab.example/acme/shop#12', title: 'Keep the cart', ...extra })] });
+    expect(said()[1]).toBe(under); expect(card().querySelector('.di-about')?.textContent).toBe('shop · Keep the cart');
+  });
+  it('no title from an older daemon: no such line', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ reason: 'pipeline' })] }); expect(card().querySelector('.di-about')).toBeNull();
+  });
+  it('merged; « View » says it is seen on its machine and opens the request', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ dev: [merge({ outcome: 'merged' })] });
+    expect(said()).toEqual(['!12 is merged', null]); expect(island()).toHaveAttribute('data-ledge', 'done');
+    fireEvent.click(screen.getByRole('button', { name: 'View O' }));
+    expect(f.sent).toEqual([{ machine: 'dev', msg: { type: 'forge.mandate.set', requestId: expect.any(String), key: 'https://gitlab.example/shop/12', seen: 'end-1' } }]);
+    expect(opened).toEqual([{ kind: 'pr', id: 'gitlab.example/shop#12' }]);
+  });
+  it('« Later » says it is seen too, and it does not come back', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge()] });
+    fireEvent.click(screen.getByRole('button', { name: 'Later Esc' }));
+    expect(f.sent.map(x => x.msg)).toEqual([expect.objectContaining({ seen: 'end-1' })]); expect(opened).toEqual([]);
+    tick(320 + 240); f.setMerges({ local: [merge()] }); tick(1000); expect(island()).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { pendingKey, type DecidedBy, type HumanAsk, type PushPayload, type Session, type Task } from '@ledge/protocol';
+import { pendingKey, type DecidedBy, type HumanAsk, type MergeEnd, type PushPayload, type Session, type Task } from '@ledge/protocol';
 
 const TAG_MAX = 32;
 const TITLE_MAX = 80;
@@ -83,4 +83,18 @@ export function rigAskPayload(a: HumanAsk, badge: number): PushPayload {
     v: 1, kind, title: 'Ledge', name: cut(a.from.seat, NAME_MAX), body: cut(`${a.from.seat} · ${a.summary.trim()}`, BODY_MAX),
     url: `/#/ask/${encodeURIComponent(a.id)}`, badge: Math.max(0, Math.min(999, badge)), tag: safeTag(`ask-${a.id}`)
   };
+}
+
+/** Why a merge asked for ahead was given up, in the words the owner approved (2026-12-31). */
+const MERGE_WHY: Record<string, (e: MergeEnd) => string> = {
+  pipeline: () => 'Le pipeline a échoué.', conflict: () => 'Un conflit est apparu.', commented: e => `${e.who ?? 'Quelqu’un'} a écrit un commentaire.`,
+  moved: () => 'Un nouveau commit est arrivé.', closed: () => 'La demande a été fermée.', expired: () => 'Rien n’a bougé depuis 7 jours.'
+};
+/** How a merge asked for ahead ended (« Fusionner ensuite »): said once, it opens the request. Never the words of a comment. */
+export function mergeEndPayload(e: MergeEnd, badge: number): PushPayload {
+  const why = e.reason ? MERGE_WHY[e.reason]?.(e) : undefined;
+  const text = e.outcome === 'merged' ? `${e.ref} est fusionnée`
+    : e.reason === 'forge' ? `${e.ref} : ${e.forge === 'gitlab' ? 'GitLab n’a pas confirmé la fusion : vérifie la MR.' : 'GitHub n’a pas confirmé la fusion : vérifie la PR.'}`
+    : `Fusion annulée : ${e.ref}${why ? `. ${why}` : ''}`;
+  return { v: 1, kind: 'point', title: 'Ledge', body: cut(e.title ? `${text}\n${e.prId.slice(e.prId.lastIndexOf('/') + 1).split('#')[0]} · ${e.title}` : text, BODY_MAX), url: `/#/prs/${encodeURIComponent(e.prId)}`, badge: Math.max(0, Math.min(999, badge)), tag: safeTag(e.id) };
 }

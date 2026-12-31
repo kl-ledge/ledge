@@ -3,8 +3,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Socket } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir, hostname } from 'node:os';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, type RoleTarget, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
 import { ATTACHMENT_LOCAL_MAX, ATTACHMENT_MAX, DEFAULT_RELAY_URL, NOTE_NOT_TYPED, PROTOCOL_PORT, SshAliasSchema, offers, offersAutoMode, parseClientMessage, pendingKey, type AttachmentRef, type ImageUpload, type ClientMessage, type DaemonInfo, type MobileState, type Decision, type DecidedBy, type Pending, type ServerMessage, type Session, type SessionEvent, type Tool, type OmpApproval, type CloseHow, type ModelRefusal, type RefusalCode, type AdoptFailure, backendOf, type ModeRefusal, CLAUDE_SWITCH_MODES } from '@ledge/protocol';
@@ -40,7 +41,7 @@ import { inspectRepos } from './repos.js';
 import { extraRoots, scanRepos } from './scan.js';
 import { createFolder, listFolder, resolveFolder } from './folders.js';
 import { overlayEnv, userEnv } from '../shell-path.js';
-import { baseName, isWindowsPath, normalizePath, type AgentStatus, type InstallableTool } from '@ledge/protocol';
+import { baseName, isWindowsPath, normalizePath, type AgentStatus, type PrDetail, type MergeEnd, type InstallableTool } from '@ledge/protocol';
 import { agentStatus, createAgentInstaller, runAgentCommand, type Installed } from './agents.js';
 import { log } from '../log.js';
 import { paths } from '../paths.js';
@@ -110,7 +111,7 @@ import { createPhoneGateway, type PhoneGateway } from '../mobile/gateway.js';
 import { phoneLaunch } from '../mobile/launch.js';
 import { createNotifier } from '../mobile/push/notifier.js';
 import { phoneBadge } from '../mobile/project.js';
-import { decisionPayload, issueAlertPayload, rigAskPayload } from '../mobile/push/triggers.js';
+import { decisionPayload, issueAlertPayload, mergeEndPayload, rigAskPayload } from '../mobile/push/triggers.js';
 import { setAsideChatData, setAsideOperatorJournal } from './retired.js';
 import { createAskWatch, createNoticeFeed, noticesOf } from './notices.js';
 import { createAsides, type Asides } from './aside.js';
@@ -129,6 +130,8 @@ import { issuesSchemaRefusal } from './issues/commands.js';
 import type { IssueService } from './issues/service.js';
 import { ForgeError, ForgeRefusal } from './forge/types.js';
 import { createForgeDesk } from './forge/desk.js';
+import type { ForgeCopies } from './forge/copies.js';
+import { createMandates, LOOK_AGAIN_MS, type Mandates } from './forge/mandates.js';
 import { createPublisher } from './forge/publish.js';
 import { execForge, installedCli, redact, type ForgeRun } from './forge/run.js';
 import { signedInHosts } from './forge/hosts.js';
@@ -307,6 +310,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   report?: { run?: ForgeRun; ready?: () => Promise<boolean>; system?: () => Promise<string>; logFile?: string; login?: () => Promise<string | undefined> };
   /** Each harness's account limits (docs/mockups/ledge-harness-usage.html): the daemon's own, started with it; tests give one or none. */ usage?: UsageService;
   /** The pull and merge requests of the sessions' branches (lot 8a): the daemon's own, started with it; tests give one or none. */ forge?: ForgeService;
+  /** The copies its agents work in; without them no request is handed over. */ forgeCopies?: ForgeCopies;
   /** The watches of GitHub repositories' issues (spec 2026-12-30): the daemon's own, none on native Windows. */ issues?: IssueService;
   /** The daemon's own (#40, D11): OpenRig's asks followed from the start, for the island's notices and the urgent asks' push, and the
    *  retired operator's journal (`ledge.sqlite`) and the removed chat's data (`chat.json`, `chat/`, `mobile/chat/`) set aside, never
@@ -730,11 +734,22 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   // The requests hidden, the files seen and the texts of the reviews, told to the local clients only: the phone shows neither.
   const desk = createForgeDesk(join(paths().dir, 'forge-desk.json'));
   const publisher = forge ? createPublisher({ desk, forge }) : null;
+  /** The requests handed to an agent, once the mailbox and the launches exist below. */
+  let mandates: Mandates | undefined;
+  /** The owner's folder of a repository, the most recently used first: never one of the copies Ledge made. */
+  const folderOf = async (host: string, repo: string): Promise<string | undefined> => {
+    const id = `${host}/${repo}`.toLowerCase(), copies = join(paths().dir, 'worktrees') + sep;
+    const found = store.all().filter(s => s.repoId?.toLowerCase() === id).sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt)).map(s => s.workdir || s.cwd);
+    return found.find(d => !d.startsWith(copies) && existsSync(d));
+  };
+  /** Whether an agent needs the repository cloned first: the owner's folder, or the clone Ledge keeps. */
+  const withFolder = async (d: PrDetail): Promise<PrDetail> => (!mandates ? d
+    : { ...d, here: !!(await folderOf(d.pr.host, d.pr.repo)) || existsSync(join(paths().dir, 'repos', d.pr.host, ...d.pr.repo.toLowerCase().split('/'))) });
   desk.onChange(() => { for (const c of localClients) send(c, desk.state()); });
   const sweepDesk = (): void => { if (forge) { const st = forge.state(); desk.sync([...st.prs, ...(st.mine ?? [])], forge.readHosts()); } };
   const deskTimer = setInterval(sweepDesk, 60 * 60_000);
   deskTimer.unref();
-  const unsubscribeForge = forge?.onChange(() => { sweepDesk(); const m = forge.state(); for (const c of localClients) send(c, m); gateway?.forward(m); });
+  const unsubscribeForge = forge?.onChange(() => { sweepDesk(); void mandates?.tick(); const m = forge.state(); for (const c of localClients) send(c, m); gateway?.forward(m); });
   /** A forge request that failed: a refusal keeps its code; an error of gh or glab its (redacted) message. */
   const forgeFailure = (e: unknown): { message: string; code?: RefusalCode } =>
     e instanceof ForgeRefusal ? { code: e.code, message: e.message } : e instanceof ForgeError ? { message: e.message } : { message: redact(e instanceof Error ? e.message : String(e)).slice(0, 400) };
@@ -760,6 +775,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   let notifyDecision: ((task: Task) => void) | undefined;
   /** The urgent rig asks, pushed to every paired phone as they arrive (set once the notifier is). */
   let notifyAsks: ((asks: HumanAsk[]) => void) | undefined;
+  /** How a merge asked for ahead ended, pushed once (set once the notifier is). */
+  let notifyMerge: ((end: MergeEnd) => void) | undefined;
   /** The notices the island last got (`operator.state`), replayed after every snapshot: the daemon's own (#40, D11), told from the start. */
   const notices = createNoticeFeed(n => broadcast({ type: 'operator.state', ...n }));
   /** OpenRig's asks as the notices and the urgent push see them (a channel not ready changes nothing). */
@@ -767,7 +784,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** Tells the island's notices again (only when they change): the urgent rig asks and the open decisions. */
   /** False while createTasks runs: its start sweep drops the tasks of ended sessions through onTask before `tasks` exists (the notices are told once after). */
   let tasksBuilt = false;
-  const tellNotices = () => { if (tasksBuilt) notices.tell(noticesOf(askWatch.asks(), tasks.all()), results.results()); };
+  const tellNotices = () => { if (tasksBuilt) notices.tell(noticesOf(askWatch.asks(), tasks.all()), results.results(), mandates?.ended()); };
+  // How a merge asked for ahead ended is kept on the desk: said, and no longer said once seen.
+  desk.onChange(() => tellNotices());
   /** Every local front gets it; the phone gateway passes on only what it knows. */
   const broadcast = (msg: ServerMessage) => { for (const c of localClients) send(c, msg); gateway?.forward(msg); };
   // Issue #160: the folders of projects saved before origins were kept learn theirs once at start.
@@ -1072,6 +1091,24 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     // interrupted at restart is recorded failed during construction.
     onChange: m => broadcast(m) });
   const routineList = routines;
+  if (forge && opts.forgeCopies) {
+    mandates = createMandates({
+      desk, forge, copies: opts.forgeCopies, session: id => store.get(id), local: pr => folderOf(pr.host, pr.repo),
+      start: async ({ cwd, prompt, launch: { role, tool, toolFromRole, ...how } }) => (role ? (await launchRole({ ...how, cwd, prompt, role, ...(toolFromRole ? { planned: tool } : { asked: tool }) })).session : launch({ ...how, tool, cwd, prompt })),
+      tell: (id, text) => mailbox.notify(id, text, `pr-${randomUUID()}`),
+      inside: path => store.all().filter(s => s.state !== 'exited' && [s.cwd, s.workdir].some(f => f !== undefined && (f === path || f.startsWith(path + sep)))).map(s => s.id),
+      onEnded: end => notifyMerge?.(end)
+    });
+  }
+  const mandateTimer = setInterval(() => { void mandates?.tick(); }, LOOK_AGAIN_MS);
+  mandateTimer.unref();
+  // A session that ends, or is taken up again, changes its mandate at once.
+  const handedTo = new Map<string, boolean>();
+  const unsubscribeMandates = store.onChange(() => {
+    let moved = false;
+    for (const [, m] of desk.mandates()) if (m.session) { const on = (store.get(m.session)?.state ?? 'exited') !== 'exited'; if (handedTo.get(m.session) !== on) { handedTo.set(m.session, on); moved = true; } }
+    if (moved) void mandates?.tick();
+  });
   // The island's notices from the start (the open decisions; the asks once OpenRig is read): replayed after every snapshot.
   tellNotices();
   /** Each session's state last seen: a turn's end (→ idle) is when its context is read again. */
@@ -1155,7 +1192,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true, forgeDesk: true, forgeReview: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true, forgeDesk: true, forgeReview: true, ...(mandates ? { forgeMandates: true } : {}) } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2412,7 +2449,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       }
       case 'forge.detail': {
         if (!forge) return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
-        try { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: true, detail: await forge.detail(msg.prId, msg.log ? { log: msg.log } : {}) }); }
+        try { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: true, detail: await withFolder(await forge.detail(msg.prId, msg.log ? { log: msg.log } : {})) }); }
         catch (e) { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
       }
       case 'forge.file': {
@@ -2432,6 +2469,28 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         if (!forge) return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
         try { return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: true, people: await forge.people(msg.prId, msg.query) }); }
         catch (e) { return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
+      }
+      case 'forge.delegate': {
+        if (!mandates) return reply({ type: 'forge.delegate.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
+        const { type: _t, requestId, ...ask } = msg;
+        try { return reply({ type: 'forge.delegate.reply', requestId, ok: true, ...await mandates.delegate(ask) }); }
+        catch (e) { return reply({ type: 'forge.delegate.reply', requestId, ok: false, ...forgeFailure(e), ...(e instanceof ForgeRefusal && e.session !== undefined ? { session: e.session } : {}) }); }
+      }
+      case 'forge.mandate.set': {
+        try {
+          if (!mandates) throw new ForgeRefusal('unavailable', 'pull and merge requests are not read on this machine');
+          if (msg.seen !== undefined) await mandates.seen(msg.key, msg.seen);
+          else if (msg.mergeAfter === null) await mandates.cancelMerge(msg.key);
+          else throw new ForgeRefusal('invalid', 'nothing to change');
+          return reply({ type: 'forge.mandate.reply', requestId: msg.requestId, ok: true });
+        } catch (e) { return reply({ type: 'forge.mandate.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
+      }
+      // `ledge pr`: the session a request is handed to, and no other. Its three commands read, propose and say it is done.
+      case 'pr.cmd': {
+        const wrong = notItsKey(msg.by, msg.key);
+        if (wrong || !mandates) return reply({ type: 'pr.result', rid: msg.rid, reason: wrong ?? 'les MR et PR ne sont pas lues sur cette machine' });
+        try { return reply({ type: 'pr.result', rid: msg.rid, ...await mandates.command(msg.by, msg.mr, msg.cmd) }); }
+        catch (e) { return reply({ type: 'pr.result', rid: msg.rid, reason: forgeFailure(e).message }); }
       }
       case 'forge.act': {
         if (!forge || !publisher) return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
@@ -3185,6 +3244,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       const badge = phoneBadge(store.all(), tasks.all());
       void notifier.insist(issueAlertPayload(text, scope, key, badge)).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     });
+    // Insisted on: the daemon may learn of it as it starts, before the relay is reached.
+    notifyMerge = end => { void notifier.insist(mergeEndPayload(end, phoneBadge(store.all(), tasks.all()))).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`)); };
     notifyAsks = asks => {
       const badge = phoneBadge(store.all(), tasks.all());
       for (const a of asks) void notifier.notify(rigAskPayload(a, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
@@ -3203,6 +3264,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     });
     unsubscribePush = () => { unsubscribeDecided(); unsubscribeApply(); };
   }
+  // Only now that a merge that ended while the daemon was off can be told on the phone.
+  void mandates?.tick();
 
   // OpenRig's update (#164): each change to the local fronts, never to a phone. What a dead Ledge left is finished without waiting for it.
   // OpenRig's own state is told again, phones included, when a run ends and when OpenRig is free again (its rigs are then back).
@@ -3299,6 +3362,6 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     hookEdits: (id: string) => (agyEdits.get(id) ?? []).map(({ path, body, tool }) => ({ path, body, tool })),
     hookCommands: (id: string) => heldCommands.list(id),
     modeBusy: (id: string) => modeSwitching.has(id),
-    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); clearInterval(deskTimer); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of [...unsubscribeHistory, ...unsubscribeLinks]) u(); clearTimeout(linksTimer); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
+    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); clearInterval(mandateTimer); unsubscribeMandates(); mandates?.close(); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); clearInterval(deskTimer); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of [...unsubscribeHistory, ...unsubscribeLinks]) u(); clearTimeout(linksTimer); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
   };
 }

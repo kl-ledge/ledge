@@ -1,18 +1,23 @@
 import type { JSX, MouseEvent } from 'react';
-import { prFact, type PrSection } from '@ledge/protocol';
+import type { Mandate, PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { agoText, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
+import { agoText, approvalsOf, Avatar, PIPE_TONE, pipeEnd, StageBars } from './bits';
 import { firstName, personName } from './names';
-import { factAction, factText, factTone, type PrGesture } from './factText';
+import { deskFact, factAction, factText, factTone, type PrGesture } from './factText';
 import type { ShownPr } from './useForge';
 
 export interface PrRowProps {
   pr: ShownPr; section: PrSection; now: number;
   /** The agent whose session is on its branch. */
   agent: string | null;
+  /** How many of its agent's texts wait to be sorted. */
+  texts?: number;
+  /** The last agent it was handed to. */
+  mandate?: Mandate | null;
   current: boolean;
   /** The gestures this request allows now. */
   can: ReadonlySet<PrGesture>;
+  /** That agent waits for the user's answer. */ waits?: boolean;
   /** Its shortcut is running. */
   busy: boolean;
   onOpen(right: boolean): void;
@@ -23,11 +28,11 @@ export interface PrRowProps {
 
 /** One request of the table (docs/mockups/mr-pr/index.html): what it is, who approved it (or who wrote it), its last comment, its
  *  pipeline and its state. A click anywhere opens it, except on its shortcut. */
-export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
+export function PrRow({ pr, section, now, agent, waits, texts = 0, mandate, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const ago = (iso: string) => agoText(t, iso, now);
-  const fact = prFact(pr), tone = factTone(fact), action = factAction(fact, section, can);
+  const fact = deskFact(pr, { mandate, texts, waits }), tone = factTone(fact), action = factAction(fact, section, can);
   const { by: approved, given, met, text: approvals } = approvalsOf(pr, t);
   const name = (login: string) => (login === pr.me ? f.you : personName(login));
 
@@ -53,6 +58,7 @@ export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onG
 
   const open = (e: MouseEvent) => onOpen(e.ctrlKey || e.metaKey);
   const own = (fn: () => void) => (e: MouseEvent) => { e.stopPropagation(); fn(); };
+  const ended = pipeEnd(pr);
   return (
     <div className={`prs-tr${current ? ' on' : ''}${pr.stale ? ' stale' : ''}`} role="row" data-pr={pr.id} onClick={open}>
       <div role="cell" className="ttl">
@@ -63,11 +69,11 @@ export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onG
       <div role="cell" className="com">{talk()}</div>
       <div role="cell" className="pipe">
         {!!pr.stages?.length && <StageBars stages={pr.stages} />}
-        <small><b className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</b>{pr.pipelineEndedAt ? `, ${ago(pr.pipelineEndedAt)}` : ''}</small>
+        <small><b className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</b>{ended ? `, ${ago(ended)}` : ''}</small>
       </div>
       <div role="cell" className="go">
         <span className={tone}>{factText(fact, t, pr.target, pr.me)}</span>
-        {action ? <button type="button" className="prs-btn" disabled={busy} onClick={own(() => onGesture(action))}>{f.gesture[action]}</button>
+        {action ? <button type="button" className="prs-btn" disabled={busy} onClick={own(() => onGesture(action))}>{fact.kind === 'texts' ? f.sortTexts : f.gesture[action]}</button>
           : onHide && <button type="button" className="prs-mute" onClick={own(onHide)}>{f.hide}</button>}
       </div>
     </div>

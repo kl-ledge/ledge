@@ -45,7 +45,7 @@ export interface ForgeService {
   start(): void;
   stop(): void;
   /** Kept 30 s. Throws ForgeRefusal (`unavailable`: not a followed request) or ForgeError. */
-  detail(prId: string, opts: { log?: string }): Promise<PrDetail>;
+  detail(prId: string, opts: { log?: string; /** Read again, whatever was kept. */ fresh?: true }): Promise<PrDetail>;
   /** One file's patch at the head the person sees; ForgeRefusal `stale` when it has moved. */
   file(prId: string, path: string, headSha: string): Promise<string>;
   /** Re-reads the request, applies R5 and R6, acts, then reads the list again. Throws ForgeRefusal or ForgeError. */
@@ -432,17 +432,17 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
       unsubscribe.fn();
     },
 
-    async detail(prId, opts) {
+    async detail(prId, { fresh: again, ...opts }) {
       const e = entries.get(prId);
       if (!e) throw new ForgeRefusal('unavailable', 'this request is not followed on this machine');
       const key = `${prId}|${opts.log ?? ''}`;
       const hit = details.get(key);
-      if (hit && now() - hit.at < DETAIL_TTL_MS) return hit.detail;
+      if (hit && !again && now() - hit.at < DETAIL_TTL_MS) return hit.detail;
       const d = await readers[e.repo.cli].detail(e.repo, e.pr.number, { ...opts, ...(e.pr.me !== undefined ? { me: e.pr.me } : {}) });
       await knowCi(e.repo);
       const pr = withCi(d.pr, e.repo);
       const mergeBlockers = pr.notStarted ? [...d.mergeBlockers.filter(b => b !== 'pipeline' && b !== 'pipeline_not_started'), 'pipeline_not_started' as const] : d.mergeBlockers;
-      const detail: PrDetail = { ...d, mergeBlockers, pr: { ...(e.pr.me !== undefined ? { me: e.pr.me } : {}), ...strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) } };
+      const detail: PrDetail = { ...d, mergeBlockers, ...(pr.head ? { fork: pr.head.toLowerCase() !== e.repo.path.toLowerCase() } : {}), pr: { ...(e.pr.me !== undefined ? { me: e.pr.me } : {}), ...strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) } };
       details.set(key, { at: now(), detail });
       return detail;
     },

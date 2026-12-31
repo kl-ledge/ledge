@@ -114,7 +114,7 @@ export interface ForgeReader {
 
 /** A refusal before anything ran on the forge. */
 export class ForgeRefusal extends Error {
-  constructor(public readonly code: RefusalCode, message: string) { super(message); }
+  constructor(public readonly code: RefusalCode, message: string, /** `busy`: the session in the way, when there is one to offer. */ public readonly session?: string) { super(message); }
 }
 /** The forge could not be read or written: its CLI missing, not signed in, or another error (message redacted). */
 export class ForgeError extends Error {

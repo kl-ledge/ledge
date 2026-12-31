@@ -4,7 +4,8 @@ import { useI18n } from '../i18n/lang';
 import { Counts, DiffLine, Painted, SIGN } from './bits';
 import { diffRows, isAux, rowOfLine, splitRows, type DiffRow } from './diffModel';
 import { LineComment } from './LineComment';
-import { commentable, draftsLeft, fileGone, holdDrafts, isBlank, lineGone, lineTexts, newDraft, withDrafts, type Draft, type LineText, type Review } from './review';
+import type { PrAgent } from './PrPage';
+import { commentable, draftsLeft, fileGone, holdDrafts, isBlank, isOwn, lineGone, lineTexts, newDraft, withDrafts, type Draft, type LineText, type Review } from './review';
 import { Thread, type TalkContext } from './PrThreadTab';
 
 /** Past this many changed lines, a file is folded until it is asked for. */
@@ -24,11 +25,15 @@ export interface PrChangesProps {
   reason(e: unknown): string;
   /** The user's review, when their daemon keeps one; `canWrite`: lines can be commented now. */
   review?: Review; canWrite?: boolean;
+  /** Who a session is, for the comments it offers. */
+  writer?(by: string): PrAgent | null;
+  /** « En bref », above the files. */
+  brief?(goTo: (path: string) => void): ReactNode;
   /** « Ta review », on the right. */
   panel?: ReactNode;
 }
 /** What a file's lines need to be commented; `fresh`: the comment just asked for, which takes the keyboard. */
-interface Writing { review: Review; texts: readonly LineText[]; gone: ReadonlySet<string>; fresh: string | null; onAdd?(at: LineText['at']): void;
+interface Writing { review: Review; texts: readonly LineText[]; gone: ReadonlySet<string>; fresh: string | null; writer?(by: string): PrAgent | null; onAdd?(at: LineText['at']): void;
   /** The comments just asked for, by the id their text has here. */
   drafts: ReadonlyMap<string, Draft>; onDraft(draft: Draft, id: string | null): void }
 
@@ -38,7 +43,7 @@ const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/'
 
 /** « Fichiers » (docs/mockups/mr-pr/index.html, « Modifications »): the changed files on the left, then each one's lines with their
  *  threads, in one column or side by side. */
-export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, canWrite = false, panel }: PrChangesProps): JSX.Element {
+export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, canWrite = false, writer, brief, panel }: PrChangesProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const [split, setSplit] = useState(storedSplit);
@@ -71,7 +76,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
   const gone = new Set(mine.filter(x => lineGone(x, detail.files)).map(x => x.id));
   const onAdd = review && canWrite ? ((to: LineText['at']) => {
     // An empty comment already waits on that line: it is that one.
-    const empty = mine.find(x => x.state === 'proposed' && isBlank(review.pr, draftOf.get(x.id)?.key ?? x.id, x.body) && x.at.path === to.path && x.at.line === to.line);
+    const empty = mine.find(x => isOwn(x) && x.state === 'proposed' && isBlank(review.pr, draftOf.get(x.id)?.key ?? x.id, x.body) && x.at.path === to.path && x.at.line === to.line);
     if (empty) { setFresh(null); setTimeout(() => setFresh(draftOf.get(empty.id)?.key ?? empty.id)); return; }
     // At once: what is typed next must find the field, not the app's shortcuts.
     const d = newDraft(to, kept);
@@ -87,7 +92,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
     // A file put out of sight by the choices above comes back when it is asked for.
     else if (!shown.some(x => x.path === at.file || x.from === at.file)) { setNoAux(false); setSince(false); }
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, drafts: draftOf, onDraft, texts: mine.filter(y => isOf(y, x)), ...(onAdd ? { onAdd } : {}) };
+  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, writer, drafts: draftOf, onDraft, texts: mine.filter(y => isOf(y, x)), ...(onAdd ? { onAdd } : {}) };
   const choose = (on: boolean) => { setSplit(on); try { localStorage.setItem(SPLIT, on ? '1' : '0'); } catch { /* kept for this page only */ } };
   if (!detail.files.length && !lost.size) return <p className="prp-empty">{f.noChange}</p>;
   const pair = (on: boolean, set: (v: boolean) => void, labels: readonly [string, string]) => (
@@ -111,10 +116,10 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
           ];
         })}</div>
       </nav>
-      <div className="prp-files">{review && [...lost].map(([path, texts]) => (
+      <div className="prp-files">{brief?.(path => sections.current.get(path)?.scrollIntoView?.({ block: 'start' }))}{review && [...lost].map(([path, texts]) => (
         <section key={`lost:${path}`} className="prp-file" aria-label={path} ref={el => { if (el) sections.current.set(path, el); else sections.current.delete(path); }}>
           <header><span className="mono" title={path}>{path}</span><small>{f.fileLeft}</small></header>
-          <div className="prp-lost">{texts.map(x => <div key={draftOf.get(x.id)?.key ?? x.id} className="prp-inl"><LineComment text={x} review={review} gone left focus={false} draft={draftOf.get(x.id)} onDraft={onDraft} /></div>)}</div>
+          <div className="prp-lost">{texts.map(x => <div key={draftOf.get(x.id)?.key ?? x.id} className="prp-inl"><LineComment text={x} review={review} gone left focus={false} writer={isOwn(x) ? null : writer?.(x.by)} draft={draftOf.get(x.id)} onDraft={onDraft} /></div>)}</div>
         </section>
       ))}{shown.map(x => (
         <FileView key={`${since}:${x.path}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
@@ -235,7 +240,7 @@ function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullP
   if (!near) return <div ref={mount} className="prp-code" style={{ height: height ?? patch.split('\n').length * 20 + 8 }} />;
   const mine = (x: LineText) => {
     const draft = writing!.drafts.get(x.id), key = draft?.key ?? x.id;
-    return <div key={key} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === key} draft={draft} onDraft={writing!.onDraft} /></div>;
+    return <div key={key} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === key} writer={isOwn(x) ? null : writing!.writer?.(x.by)} draft={draft} onDraft={writing!.onDraft} /></div>;
   };
   const talk = (...ids: (number | undefined)[]) => {
     const all = [...new Set(ids)].filter(i => i !== undefined);

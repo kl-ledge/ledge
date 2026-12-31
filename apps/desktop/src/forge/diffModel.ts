@@ -25,12 +25,14 @@ export function diffRows(patch: string): DiffRow[] {
   return out;
 }
 
+/** What a comment keeps of its line, its sign included. */
+export const CODE_MAX = 2000;
 /** The row a comment on `line` is about: the line as it is after the change, else as it was before (a deleted line, which its own
  *  `code` tells). -1 when the patch no longer holds it, or holds another text there: an old comment keeps the number its line had. */
 export function rowOfLine(rows: readonly DiffRow[], line: number, code?: string): number {
   const after = (r: DiffRow) => r.kind !== 'hunk' && r.kind !== 'del' && r.new === line;
   if (!code || !/^[-+ ]/.test(code)) return rows.findIndex(after);
-  const text = code.slice(1).replace(/\r$/, ''), same = (r: DiffRow) => r.text === text;
+  const text = code.slice(1).replace(/\r$/, ''), same = (r: DiffRow) => (code.length < CODE_MAX ? r.text === text : r.text.slice(0, CODE_MAX - 1) === code.slice(1));
   if (code[0] === '-') return rows.findIndex(r => r.kind === 'del' && r.old === line && same(r));
   const i = rows.findIndex(r => after(r) && same(r));
   // A comment left on the « before » side of an unchanged line has its number there.
