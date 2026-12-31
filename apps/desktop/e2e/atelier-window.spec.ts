@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { agent, agents, camera, circle, floor, LINKS, openBoard, percent, PLAYING, popup, pushLinks, say, settled, stage, TEAM, watchArrivals } from './atelier-board';
+import { agent, agents, camera, circle, floor, LINKS, openBoard, percent, PLAYING, popup, say, settled, stage, TEAM, watchArrivals } from './atelier-board';
 
 // The Atelier in a window of its own, then back in its tab: the same gestures, answered where they are asked, and nothing left behind.
 
@@ -108,8 +108,10 @@ test('« Bring back » while a message is flying leaves nothing of it, and the n
   await page.mouse.move(5, 5);
   await expect(stage(page).locator(PLAYING)).toHaveCount(0, { timeout: 1000 });
   await expect(stage(page).locator('.lit')).toHaveCount(0, { timeout: 1000 });
-  pushLinks(daemon, LINKS().map(l => (l.b === 'pim' ? { ...l, n: 5 } : l)));
-  await expect(stage(page).getByRole('button', { name: /^(Nova and Pim|Pim and Nova), 5 messages today/ })).toHaveText('5');
+  // The board back in the window still hears the daemon.
+  const at = new Date().toISOString();
+  daemon.push({ type: 'task.updated', task: { id: 't1', title: 'Read the logs', giver: 'nova', giverName: 'Nova', owner: 'pim', ownerName: 'Pim', state: 'taken', at, updatedAt: at, log: [] } });
+  await expect(stage(page).getByRole('button', { name: /^(Nova and Pim|Pim and Nova): 1 running, 0 waiting$/ })).toHaveText('1');
   const seen = await watchArrivals(page);
   say(daemon, 'milo', 'rio', 'The next one');
   await expect.poll(seen).toContain('.board-fly');

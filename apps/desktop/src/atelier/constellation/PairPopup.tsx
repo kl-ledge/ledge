@@ -1,16 +1,18 @@
-import { useLayoutEffect, useMemo, useRef, type JSX } from 'react';
-import type { Session } from '@ledge/protocol';
+import { useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import type { Session, Task } from '@ledge/protocol';
 import { AgentMark } from '../../session/AgentMark';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { SHELL_ICONS } from '../../shell/icons';
+import { PopupTabs } from './PopupTabs';
+import { TaskList } from './TaskList';
 import type { RenderPair } from './types';
 import { usePopupPlace, type PopupPlaceProps } from './usePopupPlace';
 
 export interface PairPopupProps extends PopupPlaceProps {
   a: Session; b: Session;
-  /** Their line's number: today's exchanges, tasks and earlier sessions of a relay included. Their threads may hold others. */
-  count: number;
+  /** The open tasks between them. */
+  tasks: readonly Task[]; now: number;
   renderPair: RenderPair;
   /** One of them's chat, in this popup's place. */
   onChat(id: string): void;
@@ -19,10 +21,11 @@ export interface PairPopupProps extends PopupPlaceProps {
   onClose(): void;
 }
 
-/** What two agents wrote to each other, in the order it was sent, beside them. */
-export function PairPopup({ a, b, count, renderPair, onChat, onMessage, onClose, ...place }: PairPopupProps): JSX.Element {
+/** What is between two agents, beside them: their open tasks, then what they wrote to each other. It opens on the tasks if there are any. */
+export function PairPopup({ a, b, tasks, now, renderPair, onChat, onMessage, onClose, ...place }: PairPopupProps): JSX.Element {
   const { t } = useI18n();
   const el = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState<'tasks' | 'messages'>(tasks.length > 0 ? 'tasks' : 'messages');
   usePopupPlace(el, 'pair', place);
   useLayoutEffect(() => { el.current?.focus({ preventScroll: true }); }, []);
   const latest = useRef(onMessage);
@@ -35,10 +38,11 @@ export function PairPopup({ a, b, count, renderPair, onChat, onMessage, onClose,
         <AgentMark session={a} size={18} /><b title={nameOf(a)}>{nameOf(a)}</b>
         <Icon d={SHELL_ICONS.exchange} size={14} />
         <AgentMark session={b} size={18} /><b title={nameOf(b)}>{nameOf(b)}</b>
-        <span className="board-popup-state">{count > 0 && t.board.popup.today(count)}</span>
+        <span className="board-popup-gap" />
+        <PopupTabs<'tasks' | 'messages'> label={t.board.popup.pair(nameOf(a), nameOf(b))} shown={shown} onShow={setShown} tabs={[{ id: 'tasks', label: t.board.tasks.tab(tasks.length) }, { id: 'messages', label: t.board.popup.messages }]} />
         <button type="button" className="board-popup-act" aria-label={t.board.popup.closePair} title={t.board.popup.closeKey} onClick={onClose}><Icon d={ICONS.close.d} size={15} /></button>
       </header>
-      <div className="board-popup-body">{talk}</div>
+      <div className="board-popup-body">{shown === 'tasks' ? <TaskList tasks={tasks} now={now} /> : talk}</div>
       <footer className="board-popup-foot">
         {[a, b].map(s => <button key={s.id} type="button" className="board-popup-go" onClick={() => onChat(s.id)}>{t.board.popup.open(nameOf(s))}</button>)}
       </footer>

@@ -195,7 +195,7 @@ describe('a first contact', () => {
   const met = () => wrote(team(), 'dan', 'ben');
   const BEN_DAN = 'local:ben\nlocal:dan';
 
-  it('a star leaves the sender, then the count and the message', async () => {
+  it('a star leaves the sender, then the message; the line has no count to pop', async () => {
     const { rerender } = render(board(team()));
     rerender(board(met()));
     await settle();
@@ -209,8 +209,7 @@ describe('a first contact', () => {
     expect(played.find(p => p.el.matches('.board-wires path'))!.frames.map(f => f.strokeDashoffset).filter((_, i) => i % 24 === 0)).toEqual([-1, -0]);
     expect(letters()).toHaveLength(0);
     await finish();
-    const pop = played.find(p => p.el.matches('.board-chip') && p.ms === 360);
-    expect((pop!.el as HTMLElement).dataset.line).toBe(BEN_DAN);
+    expect(played.some(p => p.el.matches('.board-chip') && p.ms === 360)).toBe(false);
     expect(letters()).toHaveLength(1);
     expect(extras()).toHaveLength(0);
   });
@@ -223,11 +222,14 @@ describe('a first contact', () => {
     expect(letters()).toHaveLength(1);
   });
 
-  it('a task given is one too', () => {
+  it('a task given is one too, and its count pops', async () => {
     const { rerender } = render(board(team()));
     const task: Task = { id: 't', title: 'Read', giver: 'local:dan', giverName: 'Dan', owner: 'local:ben', ownerName: 'Ben', state: 'open', at: ago(), updatedAt: ago(), log: [] };
     rerender(board(team(), LINKS, { tasks: [task] }));
     expect(stars()[0]).toHaveClass('task');
+    await finish();
+    const pop = played.find(p => p.el.matches('.board-chip') && p.ms === 360);
+    expect((pop!.el as HTMLElement).dataset.line).toBe(BEN_DAN);
   });
 
   /** Every star that has left so far. */

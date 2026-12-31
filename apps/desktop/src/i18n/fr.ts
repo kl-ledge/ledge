@@ -1052,9 +1052,15 @@ export const fr = {
     working: (n: number) => `${n} au travail`, calm: 'au calme',
     /** The bar's counters: each word follows its number. */
     counts: 'Agents affichés', count: { work: () => 'au travail', wait: (n: number) => plural(n, 'vous attend', 'vous attendent'), free: (n: number) => plural(n, 'disponible', 'disponibles') },
-    pair: (a: string, b: string, n: number) => (n === 0 ? `${a} et ${b}` : `${a} et ${b}, ${plural(n, `${n} message`, `${n} messages`)} aujourd’hui`),
-    readPair: 'lire l’échange',
-    task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,
+    /** On a line between two agents: their open tasks (`tasks.both`), else an envelope that opens their exchange. */
+    pair: (a: string, b: string, tasks: string) => `${a} et ${b} : ${tasks}`,
+    readPair: 'lire l’échange', readBetween: (a: string, b: string) => `Lire l’échange entre ${a} et ${b}`,
+    /** The open tasks, taken (« en cours ») or not yet (« en attente »): on the lines and in the popups. */
+    tasks: {
+      both: (running: number, waiting: number) => `${running} en cours, ${waiting} en attente`,
+      tab: (n: number) => (n > 0 ? `Tâches ${n}` : 'Tâches'), running: (n: number) => `En cours, ${n}`, waiting: (n: number) => `En attente, ${n}`,
+      none: 'Aucune tâche en cours ni en attente.', taken: (min: number) => `prise il y a ${lasted(min)}`, given: (min: number) => `donnée il y a ${lasted(min)}`
+    },
     hint: 'Ctrl + molette ou pincer pour zoomer, glisser le fond pour se déplacer, double-clic sur un projet pour le cadrer.',
     empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.`, noRepo: 'ce projet' },
     isolate: 'Isoler ce projet',
@@ -1070,8 +1076,7 @@ export const fr = {
       scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
-      /** An exchange's number, the one on its line: messages, and the tasks handed over. */
-      today: (n: number) => `${plural(n, `${n} échange`, `${n} échanges`)} aujourd’hui`,
+      messages: 'Messages',
       /** The session being read gave its place to another; `relay` is also said over an agent that takes over. */
       relay: 'Relève', relieved: (n: string) => `${n} a pris la suite`
     }

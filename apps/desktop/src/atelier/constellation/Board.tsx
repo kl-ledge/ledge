@@ -36,6 +36,7 @@ import { useBoardMotion } from './motion/useBoardMotion';
 import { PairPopup } from './PairPopup';
 import type { Spot } from './place';
 import { NO_LINES, SpeechLayer } from './SpeechLayer';
+import { tasksBetween, tasksHeld } from './tasks';
 import type { RenderChat, RenderPair } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
 import { usePopup, usePopupReading } from './usePopup';
@@ -242,7 +243,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const atRest = useRef<ReadonlySet<string>>(new Set());
   const point = (id: string | null) => {
     view.clearTimeout(leaving.current);
-    // A count that only this agent shows, old or without a place, would vanish before the pointer reaches it.
+    // An envelope, that only this agent shows, would vanish before the pointer reaches it.
     if (id === null && hovered !== null && lines.some(l => (l.a === hovered || l.b === hovered) && !atRest.current.has(l.key))) {
       leaving.current = view.setTimeout(() => setHovered(null), REACH_MS);
       return;
@@ -389,17 +390,17 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
           </Zone>
         ))}
         <div ref={under} className="board-motion" aria-hidden="true" />
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={popup.togglePair} api={countApi} atRest={atRest} />
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} onPair={popup.togglePair} api={countApi} atRest={atRest} />
         <div ref={over} className="board-motion over" aria-hidden="true" />
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (
-        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} now={now} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
+        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} tasks={tasksHeld(tasks, drawn, selected)} now={now} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
           {...popup.placed([selected], ends, lines)} onClose={popup.close} onHeir={() => { if (heir) chat(heir.id); }}
           onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; popup.close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
       )}
       {pair && pairOf?.a && pairOf.b && (
-        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} count={lines.find(l => l.a === pair.a && l.b === pair.b)?.count ?? 0} renderPair={renderPair} {...popup.placed([pair.a, pair.b], ends, lines)} onClose={popup.close}
+        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} tasks={tasksBetween(tasks, drawn, pair.a, pair.b)} now={now} renderPair={renderPair} {...popup.placed([pair.a, pair.b], ends, lines)} onClose={popup.close}
           onChat={chat} onMessage={(id, item) => { popup.close(); dispatch({ type: 'open', id, ...(item !== undefined && { item }) }); }} />
       )}
       <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} popup={popup.area} clock={clock} tasks={tasks} still={nav.paused || reduced} carried={carried?.id ?? null} ready={ready}

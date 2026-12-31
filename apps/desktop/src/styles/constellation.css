@@ -98,17 +98,23 @@
 .board-lines path { fill: none; stroke: var(--at-ink2); stroke-width: 1.4; stroke-linecap: round; opacity: .2; transition: opacity .15s; }
 .board-lines path.hot { stroke-width: 2.2; opacity: .8; }
 .board-lines path.lit { stroke: var(--at-coral); stroke-width: 3.2; opacity: 1; }
-.board-lines path.task { stroke: var(--warning); stroke-dasharray: 6 7; opacity: .8; }
-.board-lines path.task.lit { opacity: 1; }
+/* A task under way; then tasks that all wait to be taken. */
+.board-lines path.task { stroke: var(--warning); stroke-width: 2.2; stroke-dasharray: 6 7; opacity: .85; }
+.board-lines path.wait { stroke-width: 1.8; stroke-dasharray: 2 6; opacity: .7; }
+.board-lines path:is(.task, .wait).lit { opacity: 1; }
 .board-lines path.hushed { opacity: .08; }
-.board-world > .board-chip { z-index: 2; transform: translate(-50%, -50%) scale(var(--k)); display: flex; align-items: center; gap: 5px; height: 25px; padding: 0 9px; border: 1px solid var(--at-line2); border-radius: 13px; background: var(--at-pane); color: var(--at-ink); font-size: 12px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-/* Told only with its agent, but always there for the Tab key. */
+/* The exchange being read. */
+.board-lines path.on.on { stroke: var(--at-coral); stroke-width: 3.2; stroke-dasharray: none; opacity: 1; }
+.board-world > .board-chip { z-index: 2; transform: translate(-50%, -50%) scale(var(--k)); display: flex; align-items: center; gap: 9px; height: 26px; padding: 0 10px; border: 1px solid var(--at-line2); border-radius: 13px; background: var(--at-pane); color: var(--at-ink2); font-size: 12.5px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+/* An envelope: told only with its agent, but always there for the Tab key. */
 .board-world > .board-chip.unseen:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .board-world > .board-chip:hover { border-color: var(--at-ink2); }
-.board-world > .board-chip.task { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
-.board-world > .board-chip.sel { background: var(--at-ink); color: var(--at-pane); }
+.board-world > .board-chip.letter { padding: 0 7px; }
+.board-chip > span { display: flex; align-items: center; gap: 5px; }
+.board-chip > .is-running { color: var(--warning); }
+.board-world > .board-chip.task { border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+.board-world > .board-chip.sel { border-color: var(--at-ink); background: var(--at-raise); }
 .board-chip > * { pointer-events: none; }
-.far .board-chip.task > span { display: none; }
 
 /* The messages as they go: a bubble over the one who speaks, as big at any zoom, and an envelope along each line. SpeechLayer.tsx
    moves both with the camera; --z is its zoom. */
@@ -207,7 +213,7 @@
 :root[data-pack-floor] .board-wires.new path { stroke: #f7d9c4; }
 :root[data-pack-floor] .board-halo.ink { --s: #f3eee6; }
 :root[data-pack-floor] .board-relay { background: #fbf2df; color: #3a2417; }
-:root[data-pack-floor] .board-lines path.lit:not(.task) { stroke: #ffd9a8; }
+:root[data-pack-floor] .board-lines path.lit:not(.task), :root[data-pack-floor] .board-lines path.on.on { stroke: #ffd9a8; }
 
 /* The popup beside its agent, as big at any zoom: usePopupPlace.ts sets its place and its size. Over Ledge's corner (5): what is read is never covered. */
 .board-popup { position: absolute; left: 0; top: 0; z-index: 6; display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--at-ink) 35%, transparent); border-radius: 14px; background: var(--at-pane); color: var(--at-ink); box-shadow: 0 24px 70px #000c; touch-action: auto; user-select: text; cursor: default; animation: board-popup .24s cubic-bezier(.2, .8, .3, 1); --from: -14px; }
@@ -226,6 +232,7 @@
 .board-popup-state.is-approval { --s: var(--approval-text); }
 .board-popup-state.is-question { --s: var(--warning); }
 .board-popup-state.is-error { --s: var(--danger-text); }
+.board-popup-gap { flex: 1; }
 .board-popup-act { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--at-ink2); cursor: pointer; }
 .board-popup-act:hover { background: var(--at-raise); color: var(--at-ink); }
 .board-popup :is(.board-popup-act, .board-popup-go):focus-visible { outline: 2px solid var(--at-coral); outline-offset: 1px; }
@@ -247,6 +254,22 @@
 .board-popup .conversation { flex: 1; min-height: 0; border: 0; background: var(--at-pane); }
 .board-popup :is(.messages, .session-thread) { max-height: none; }
 .board-popup .session-reply > .reply-note { margin-bottom: 12px; }
+
+/* The open tasks, in both popups (TaskList.tsx). */
+.board-tasks { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px; padding: 14px; font-size: 14px; line-height: 20px; }
+.board-tasks > section { display: flex; flex-direction: column; gap: 8px; }
+.board-tasks h3 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--at-ink2); }
+.board-tasks h3.is-running { color: var(--warning); }
+.board-tasks-none { margin: 0; font-size: 13px; color: var(--at-ink2); }
+.board-task { border: 1px solid var(--at-line2); border-radius: 11px; background: var(--at-card); overflow-wrap: anywhere; }
+.board-task.is-running { border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+div.board-task, .board-task > summary { padding: 9px 12px; }
+.board-task > summary { list-style: none; border-radius: 11px; cursor: pointer; }
+.board-task > summary::-webkit-details-marker { display: none; }
+.board-task > summary:focus-visible { outline: 2px solid var(--at-coral); outline-offset: 1px; }
+.board-task b { display: block; font-weight: 500; }
+.board-task small { display: block; font-size: 12px; color: var(--at-ink2); }
+.board-task > p { margin: 0; padding: 0 12px 11px; font-size: 13px; white-space: pre-wrap; color: color-mix(in srgb, var(--at-ink) 85%, var(--at-ink2)); }
 
 /* A nickname given in a detached Atelier (SessionMenu.tsx): the sidebar's field, in the session menu's box. */
 .rename-there { padding: 6px 10px; }

@@ -264,9 +264,9 @@ test.describe('a press', () => {
     await expect(popup(page)).toHaveCount(0);
     // A chat leaves the counts of its own agent within reach.
     await click('milo');
-    await stage(page).getByRole('button', { name: /^(Milo and Rio|Rio and Milo), 7 messages today/ }).click();
+    await stage(page).getByRole('button', { name: /^Read the exchange between (Milo and Rio|Rio and Milo)$/ }).click();
     await expect(popup(page)).toHaveCount(1);
-    await expect(page.getByRole('dialog', { name: /^Exchange between (Milo and Rio|Rio and Milo)$/ })).toContainText('7 exchanges today');
+    await expect(page.getByRole('dialog', { name: /^Exchange between (Milo and Rio|Rio and Milo)$/ })).toContainText('Messages');
     await popup(page).getByRole('button', { name: 'Open Rio\'s chat' }).click();
     await expect(popup(page)).toHaveAttribute('data-popup', 'local:rio');
   });
@@ -360,7 +360,7 @@ test('first message of two agents draws its line, then the envelope', async ({ p
   expect(lineSeen, 'the line stays once the star has landed').toBeGreaterThan(lastStar - 2);
   expect(firstLetter, 'the envelope leaves after it').toBeGreaterThan(lastStar);
   await expect(lines).toHaveCount(5);
-  await expect(stage(page).getByRole('button', { name: /^(Echo and Pim|Pim and Echo), 1 message today/ })).toHaveText('1');
+  await expect(stage(page).getByRole('button', { name: /^Read the exchange between (Echo and Pim|Pim and Echo)$/ })).toHaveCount(1);
   await expect(stage(page).locator(PLAYING)).toHaveCount(0);
 });
 
@@ -402,7 +402,7 @@ test('a message between agents: the bubble over Otto, an upright envelope to Nov
   expect(await seen(), 'nothing flew').toEqual([]);
 });
 
-test('a recent count without a place shows once its agent is pointed at, and the mouse reaches it', async ({ page }) => {
+test('an envelope shows once its agent is pointed at, and the mouse reaches it', async ({ page }) => {
   const daemon = await openBoard(page);
   await page.keyboard.press('+');
   await settled(page);
@@ -415,14 +415,14 @@ test('a recent count without a place shows once its agent is pointed at, and the
   await expect(agents(page)).toHaveCount(TEAM.length);
   await calm(page);
   await untouched(page);
-  const count = stage(page).getByRole('button', { name: /^Nova and Otto, 5 messages/ });
+  const count = stage(page).getByRole('button', { name: 'Read the exchange between Nova and Otto' });
   await expect(count).toHaveClass(/unseen/);
   const nova = await circle(page, 'nova');
   await page.mouse.move(nova.x, nova.y);
   await expect(count).not.toHaveClass(/unseen/);
   const box = (await count.boundingBox())!, to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(to.x, to.y, { steps: 12 });
-  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/^Nova and Otto/);
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/between Nova and Otto$/);
   await page.mouse.down();
   await page.mouse.up();
   await expect(popup(page)).toHaveClass(/is-pair/);

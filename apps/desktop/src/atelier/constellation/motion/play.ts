@@ -346,7 +346,7 @@ function pulse(reel: Reel, agent: HTMLElement | undefined, delay: number): void 
 function connect(reel: Reel, { from, to }: { from: string; to: string }, ctx: PlayContext): void {
   const [line] = ctx.lines, start = ctx.agent(from)?.dataset.seat, wait = ctx.delay;
   if (!line || start === undefined) return;
-  const tone = line.classList.contains('task') ? 'task' : 'line', count = ctx.count(line), said = ctx.pack?.connect;
+  const tone = line.matches('.task, .wait') ? 'task' : 'line', count = ctx.count(line), said = ctx.pack?.connect;
   // A task keeps its colour, which says what it is.
   const color = tone === 'line' ? said?.line : undefined, ms = said?.duration ?? TRAVEL_MS, end = wait + LIGHT_MS + ms;
   const { svg, copies } = wires(reel, ctx, tone);
@@ -381,7 +381,7 @@ function connect(reel: Reel, { from, to }: { from: string; to: string }, ctx: Pl
     hide(line, end), ...(count ? [hide(count, end)] : [])
   ], [svg, star], () => {
     reel.linesDrawn();
-    // One that is only there for the Tab key stays unseen.
+    // An envelope that is only there for the Tab key stays unseen.
     if (count && !count.matches('.unseen')) {
       const at = (k: number) => `translate(-50%, -50%) scale(calc(var(--k) * ${k}))`;
       reel.part([move(count, [{ transform: at(0.2), opacity: 0 }, { transform: at(1.18), opacity: 1, offset: 0.6 }, { transform: at(1), opacity: 1 }], 360)], []);
