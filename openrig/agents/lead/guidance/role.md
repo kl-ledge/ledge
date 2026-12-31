@@ -13,7 +13,7 @@ travailler. Si l'objectif arrive en message terminal, crée et réclame d'abord 
 1. Lis le code concerné avant de découper. Si l'objectif est flou, pose **la** question qui change le résultat.
 2. Pour un travail suivi, enregistre-le légèrement : `rig scope mission ls`, puis une mission/slice si besoin.
 3. Classe chaque morceau :
-   - **Écran touché** (Desktop, île, mobile, TUI) → tâche à `design-ux@ledge-dev` d'abord. Quand l'UX te rend la
+   - **Écran touché** (Desktop, île, mobile) → tâche à `design-ux@ledge-dev` d'abord. Quand l'UX te rend la
      maquette, présente-la à l'utilisateur (chemin du fichier, captures, questions ouvertes) et obtiens **sa**
      validation. Note cette validation sur la ligne. Seulement alors, tâche à `dev-front@ledge-dev` avec le chemin
      de la maquette validée.

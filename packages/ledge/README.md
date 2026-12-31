@@ -42,17 +42,10 @@ ledge claude            # start Claude Code in a tracked tmux session (tab renam
 ledge claude --name max # pick the session's Ledge name
 ledge status            # list bots and what they wait for
 ledge attach <id>       # put this terminal on a running session (what the overlay opens a tab with)
-ledge tui               # follow and answer every session (--notify bell|osc9|off); see below for Windows Terminal
 ledge issues            # give a GitHub repository's new issues to an OpenRig seat (no argument: its usage)
 ledge daemon            # run the daemon in the foreground (normally run by the systemd service)
 ledge uninstall         # undo ledge setup: hooks, service and ~/.local/bin/ledge (--purge: ~/.ledge too)
 ```
-
-From a WSL tab of Windows Terminal, `ledge tui` opens in a tab of its own with the Ledge mascot as its icon. A tab's
-icon comes only from its profile, so Ledge installs a `Ledge` profile as a fragment under
-`%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\Ledge` (no admin right needed). That profile runs
-`~/.ledge/tui.sh`, which each `ledge tui` rewrites with its node and CLI. `ledge tui --here`, tmux, SSH and any other
-terminal keep the TUI where it was started.
 
 When a Claude it launched exits, Ledge appends a `custom-title` « name - topic » to its transcript, so `claude --resume` lists the conversation that way, unless the user named it (`claude -n`, `/rename`).
 
@@ -72,7 +65,7 @@ systemctl --user disable --now ledge-daemon.service   # back to on-demand start 
 ~/.ledge/sessions.json  journal, reloaded when the daemon restarts
 ~/.ledge/daemon.log     dropped hooks, failed injections, poll errors
 ~/.ledge/{chat.json,chat,ledge.sqlite,mobile/chat}.bak-<date>   the removed chat's data and the operator's journal, set aside at start (#40), never deleted
-~/.ledge/tui.json       ledge tui's settings (its language)
+~/.ledge/tui.json       the language of ledge routine, issues, send and task, when set (else the locale); written by the removed ledge tui
 ~/.ledge/daemon.pid     PID of the running daemon, removed when it stops cleanly
 ~/.ledge/issues.json    the issue watches and what was done with each issue
 ~/.ledge/issues/<owner>--<name>/{bug,feature,review}.md   your instructions for a watched repository

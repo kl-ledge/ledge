@@ -8,7 +8,7 @@ Talk to the owner in French. Code, comments, commit messages and these files sta
 
 | Path | Package | What it is |
 |---|---|---|
-| `packages/ledge` | `@paradow/ledge` | Daemon, CLI, Ink TUI. Published to npm. Has a build (`tsup`) |
+| `packages/ledge` | `@paradow/ledge` | Daemon and CLI. Published to npm. Has a build (`tsup`) |
 | `packages/protocol` | `@ledge/protocol` | Zod schemas every part speaks. No build; consumers import `src/*.ts` |
 | `packages/fleet` | `@ledge/fleet` | Client of several daemons. No build. React is a peer |
 | `packages/ui` | `@ledge/ui` | Shared React UI (mascots, documents, themes, i18n). No build |
@@ -91,7 +91,7 @@ Other commands that exist and were not started:
 
 ## Architecture boundaries
 
-The daemon (`packages/ledge`) is the source of truth for sessions. Desktop, the island, the TUI and the phone render what it pushes and send commands back. They do not talk to tmux or to the agent.
+The daemon (`packages/ledge`) is the source of truth for sessions. Desktop, the island and the phone render what it pushes and send commands back. They do not talk to tmux or to the agent.
 
 - A new field on the wire is a zod schema in `@ledge/protocol` first. Parts of different versions talk (Desktop on Windows, daemon in WSL, a phone, another machine). A new field is optional or has a default. A reader tolerates values it does not know. Never rename or remove a field in one step. After a schema change, test the daemon and the apps that speak the message.
 - `@ledge/fleet` is the multi-machine client Desktop and the island share. A remote daemon may be older or offline.
@@ -108,7 +108,7 @@ The daemon (`packages/ledge`) is the source of truth for sessions. Desktop, the 
 Match the file you are in. Do not reformat an unrelated file: nothing enforces format.
 
 - `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `module`/`moduleResolution` `NodeNext`, target ES2022. Relative imports end in `.js`.
-- `packages/ledge` overrides that to `Bundler` plus the DOM lib, because the TUI bundles `@ledge/fleet` and parts of `@ledge/ui`. Sources still import with `.js`. tsup `noExternal` is only `@ledge/protocol` and `@ledge/seal` (not fleet or ui). Target `node22`.
+- `packages/ledge` overrides that to `Bundler` plus the DOM lib, because the daemon bundles parts of `@ledge/fleet` and `@ledge/ui`, and its tests use more of them. Sources still import with `.js`. tsup `noExternal` is only `@ledge/protocol` and `@ledge/seal` (not fleet or ui). Target `node22`.
 - `apps/site` extends `astro/tsconfigs/strict`, adds `noUncheckedIndexedAccess`, and imports `./en.ts` with the `.ts` suffix.
 - Comments are prose: one full sentence saying what a thing is for or why, not what the next line does.
 - Visible text goes through the project's catalogue, French and English. French is the typed source (`typeof fr`, `Messages`, `Copy` or `Catalogue`); a missing or extra English key fails typecheck. The phone's strings live in `apps/mobile/src/copy.ts` (decision D13). The site's French is the approved mockup, word for word; English is the default locale at `/`, French at `/fr/`.
@@ -116,11 +116,11 @@ Match the file you are in. Do not reformat an unrelated file: nothing enforces f
 
 ## Screens
 
-Any visible change to Desktop, the island, the phone app or `ledge tui` starts from a mockup in `docs/mockups/` that **the owner** approved. Another agent's approval does not count. A state, text or interaction the mockup does not show is asked for, not invented. A purely technical fix with no visible effect needs no mockup. Before saying a Desktop screen is done: zoomed Playwright screenshots, alignment included, light and dark.
+Any visible change to Desktop, the island or the phone app starts from a mockup in `docs/mockups/` that **the owner** approved. Another agent's approval does not count. A state, text or interaction the mockup does not show is asked for, not invented. A purely technical fix with no visible effect needs no mockup. Before saying a Desktop screen is done: zoomed Playwright screenshots, alignment included, light and dark.
 
 ## « What's up ? » video
 
-Every new user-facing feature (a new screen, action or visible flow on Desktop, the island, the phone or the TUI) ships with a « What's up ? » clip: the short video Ledge Desktop shows at its first start after the update that brings it. A purely technical fix needs none. The clip is made in the same PR as the feature, and its story is part of the mockup the owner approves; the owner approves the clip with the PR.
+Every new user-facing feature (a new screen, action or visible flow on Desktop, the island or the phone) ships with a « What's up ? » clip: the short video Ledge Desktop shows at its first start after the update that brings it. A purely technical fix needs none. The clip is made in the same PR as the feature, and its story is part of the mockup the owner approves; the owner approves the clip with the PR.
 
 - One folder per release: `docs/whats-up/<version>/` holds `whats-up.json` (`{ "version", "items": [{ "id", "title", "text", "video", "poster"? }] }`, French text, English optional under `en`), the clips (`<id>.mp4` or `.webm`, 1440×900, no sound, as short as the story allows and 45 s at most, with no minimum: never pad a clip to reach a length; explanatory French captions burned in, one short sentence per step) and the Playwright story that records each one (`<id>.spec.ts`, master copy).
 - Record with the marketing site's pipeline: `apps/site/capture/zz-rec.ts` (`installCursor`, `Pointer`, `record(page, '<id>')` writes `<id>.mp4` and `<id>-poster.png` into `ZZ_OUT`). Copy it and the story into `apps/desktop/e2e/`, run `ZZ_OUT=$PWD/docs/whats-up/<version>/ pnpm --filter desktop exec playwright test e2e/zz-whats-up-<id>.spec.ts --workers=1`, then delete the copies, as `apps/site/capture/run-day.sh` does. Fake data only (the simulated daemon), French UI.

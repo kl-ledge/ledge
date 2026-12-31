@@ -6,7 +6,7 @@ The workshop of one person who runs coding agents (Claude Code, Codex, Cursor Ag
 
 - **Organise.** Ledge Desktop's atelier is one board: a zone per project, its agents in it, a line between those who wrote to each other today. Press an agent and its chat opens beside it.
 - **Launch and steer.** Start a session from an instruction, pick the project, machine, model and effort; change the model later, archive a session and resume it on the same conversation, read its thread, diffs and terminal.
-- **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree and its Rigs and Tasks views, the phone, end-to-end encrypted, or any terminal with `ledge tui`. Answers are typed into the right pane and checked.
+- **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree and its Rigs and Tasks views, or the phone, end-to-end encrypted. Answers are typed into the right pane and checked.
 - **Let agents talk.** Sessions find each other with `ledge who` and write with `ledge send` or Claude Code's `SendMessage`, delivered at the receiver's next free moment.
 
 You hold the organisation: Ledge proposes, you decide. Personal project. Windows host + WSL2, with remote Linux machines over SSH.
@@ -25,7 +25,6 @@ You hold the organisation: Ledge proposes, you decide. Personal project. Windows
 - [Session lifecycle](#session-lifecycle)
 - [Asking Ledge](#asking-ledge)
 - [Messages between sessions](#messages-between-sessions)
-- [Ledge in a terminal](#ledge-in-a-terminal)
 - [Projects, archive and models](#projects-archive-and-models)
 - [Protocol](#protocol)
 - [Session model](#session-model)
@@ -42,7 +41,7 @@ You hold the organisation: Ledge proposes, you decide. Personal project. Windows
 2. The agent's own hooks (installed once by `ledge setup`) call `ledge hook <Event>` (Codex: `ledge hook codex <Event>`, Cursor Agent: `ledge hook cursor <event>`, Antigravity CLI: `ledge hook agy <Event>`) on every lifecycle event. Each call forwards one message to the daemon and exits in a few milliseconds.
 3. The daemon keeps the state of every session, polls each tmux pane once a second to detect prompts the hooks do not report and to build a terminal preview, and pushes every change over a local WebSocket.
 4. When a session waits for you, the island comes out of the top edge of the screen with its request, and sends your decision back. The daemon types it into the right pane and checks that the prompt went away.
-5. What waits for you is answered where it shows (#40, there is no chat with Ledge any more): a session's request in its tree row and page, OpenRig's asks in the Rigs view's « Demandes » block, a decision a session puts to you (`ledge task give ledge`) in the Tasks view on Desktop, the session's thread on the phone and its Session screen in `ledge tui`, a routine waiting for approval on its page and in the Routines screens.
+5. What waits for you is answered where it shows (#40, there is no chat with Ledge any more): a session's request in its tree row and page, OpenRig's asks in the Rigs view's « Demandes » block, a decision a session puts to you (`ledge task give ledge`) in the Tasks view on Desktop, the session's thread on the phone or `ledge decide`, a routine waiting for approval on its page and in the Routines screens.
 
 ## Architecture
 
@@ -112,11 +111,10 @@ One binary, `ledge`, with fourteen commands. Source under `src/`:
 | `cli/task.ts` | `ledge task give\|list\|show\|take\|done\|refuse\|pass …`: work given to another session, taken and closed. See [Tasks between sessions](#tasks-between-sessions). |
 | `cli/action.ts` | `ledge close <session>…`: clean closes from a terminal or an agent, a registry action sent as `action.run`. See [Closing from the command line](#closing-from-the-command-line). |
 | `cli/issues.ts`, `daemon/issues/` | `ledge issues add\|list\|show\|edit\|pause\|resume\|rm\|give\|preview\|import-bot …`: the daemon watches a GitHub repository's issues and gives each new one, once, to an OpenRig seat (not on native Windows). See « La surveillance des issues » in [docs/guides/ledge-guide.md](docs/guides/ledge-guide.md). |
-| `tui/` | `ledge tui [--notify bell\|osc9\|off]`: Ledge in a terminal (Ink, React). See [Ledge in a terminal](#ledge-in-a-terminal). |
 | `cli/bridge.ts` | `ledge bridge`: exchanges Ledge messages over SSH stdin/stdout, for a local daemon that reaches this machine (see [docs/guides/multi-machine.md](docs/guides/multi-machine.md)). |
 | `spawn.ts` | `spawnSession`: the tmux session that runs the agent (with `LEDGE_SESSION` and `LEDGE_NAME`) and the `starting` session record. Shared by the launcher and the daemon's `session.launch`. |
 | `daemon/index.ts` | `ledge daemon`: loads the journal, prunes sessions whose tmux session is gone, starts the server and the poller, writes `daemon.pid`, saves on SIGTERM/SIGINT. |
-| `daemon/store.ts` | In-memory session map with change listeners; applies events through the reducer and saves the journal 200 ms after the last change (atomic write). Also the twelve most recent folders, for the launch forms of the phone and of `ledge tui`, and `patch` for repo/branch fields that skip the reducer. |
+| `daemon/store.ts` | In-memory session map with change listeners; applies events through the reducer and saves the journal 200 ms after the last change (atomic write). Also the twelve most recent folders, for the phone's launch form, and `patch` for repo/branch fields that skip the reducer. |
 | `daemon/state.ts` | The pure reducer `reduce(session, event)`: the whole state machine, including helper (subagent) routing, the hook-over-pane priority, the session topic (`PaneTitle`, `Renamed`, first `UserPromptSubmit`) and `lastReply` from a `Stop`. |
 | `daemon/git.ts` | One `git rev-parse` per session: repository name and path, checked-out branch, and whether `cwd` is a linked worktree. |
 | `daemon/poller.ts` | Every 1 s captures each live pane (200 lines), hashes it to detect activity, broadcasts a 30-line preview when it changed, runs the adapter's prompt detection on the last 60 lines, reads Claude Code's conversation title (`PaneTitle`), refreshes git fields on the life check (every 5 s), and archives exited sessions 10 min after they end (see [Projects, archive and models](#projects-archive-and-models)). |
@@ -124,7 +122,7 @@ One binary, `ledge`, with fourteen commands. Source under `src/`:
 | `daemon/folders.ts` | `resolveFolder` (`~` expanded, absolute, existing) and the folder browser's `listFolder` and `createFolder`, which answer with a `folder.listing`. |
 | `adapters/` | One adapter per tool (`Adapter` in `types.ts`): prompt detection in the pane, `promptStillVisible`, key plans for accept/deny/reply/interrupt, and preview cleaning. `claude.ts`, `codex.ts` and `cursor.ts` are all implemented. Claude Code's adapter also answers a multi-question `AskUserQuestion` (one tab after another, then the review that has no footer). |
 | `tmux.ts` | Thin wrapper over the dedicated server `tmux -L ledge -f ~/.ledge/tmux.conf`. `newSession` runs the tmux client with the pane's PATH: tmux gives a detached session's pane the client's PATH, over `-e`. |
-| `shell-path.ts` | The environment a login shell (`$SHELL -l`) starts with. Under systemd the daemon has the bare system environment: `claude` (`~/.local/bin`) does not resolve and no proxy variable is set; an agent the daemon launches itself (from Ledge Desktop, the phone or `ledge tui`) gets the terminal's on top of the daemon's, or the daemon's alone (logged) when the shell fails. |
+| `shell-path.ts` | The environment a login shell (`$SHELL -l`) starts with. Under systemd the daemon has the bare system environment: `claude` (`~/.local/bin`) does not resolve and no proxy variable is set; an agent the daemon launches itself (from Ledge Desktop or the phone) gets the terminal's on top of the daemon's, or the daemon's alone (logged) when the shell fails. |
 | `update/` | The daemon's half of the auto-update: `self.ts` (version, install kind `npm`/`git`/`unknown`, systemd or not, sent in the snapshot), `guard.ts` (refuses when a restart would close live sessions) and `run-update.ts` (`update.daemon`: `npm i -g @paradow/ledge@<version>`, then restarts the service, reporting `update.progress` or `update.failed`). |
 | `client.ts`, `names.ts`, `paths.ts`, `log.ts` | WebSocket client for the CLI modes, the list of 64 bot names, `~/.ledge` paths (`LEDGE_HOME` overrides), the daemon log. |
 
@@ -243,19 +241,6 @@ A message says something; a task is work that must not get lost. Code: `cli/task
 
 Run from a session (`LEDGE_SESSION`), it is allowed only when it closes that session; anything else is refused, and the agent asks the user. The rule is `runGuard` in `daemon/actions.ts`. Ledge gives each session it launches a key (`LEDGE_SESSION_KEY`, derived from the daemon token) and the daemon refuses a session name without the matching one. This catches an agent's mistake, it does not stop an agent that means it: agents run as the same user and can read the token.
 
-## Ledge in a terminal
-
-`ledge tui` follows and answers the sessions from any terminal where the daemon runs: a WSL tab, a Linux or macOS machine, a server over SSH, a tmux pane. It is a client of the same daemon as the island, Desktop and the phone, and reaches the remote machines the daemon lists the same way Desktop does (`@ledge/fleet` over `ws`, the daemon token from `~/.ledge`). Nothing changes in the daemon. Source under `packages/ledge/src/tui/`.
-
-- **Overview** (`1`): the projects by branch, then the rigs and the kernel; the selected session's card with its request and the keys that answer it, the last lines of its terminal and the latest messages between sessions. `j`/`k` move, `tab` jumps to the next session waiting (or with a decision for you, marked `?`), `y`/`n`/`A` and `1`…`9` answer, `D` answers the selected session's decision, `a` attaches. The footer's usage line carries the limits and, past the threshold, the alert.
-- **Session** (`2`, or `↵`): the thread, past turns folded on one line (`space` unfolds), diffs under `d`, the terminal under `t`, a reply or a refusal with a note under `r`, the model under `m`, `i` interrupts. A decision the session put to you shows in amber under the crumb, `D` answers it; a failed handover shows in red, `H` retries.
-- **New session** (`3`, or `+`): instruction, agent, model and effort, project, machine, repositories or a folder, the drawn name; `ctrl+s` launches.
-- **Settings** (`4`, or `,`): the language, French or English. The default follows the locale (`LC_ALL`, `LC_MESSAGES`, `LANG`); the choice is kept in `~/.ledge/tui.json`.
-- **OpenRig** (`5`): the daemon, the kernel and the rigs, their seats and roles.
-- **Routines** (`6`): every routine and its next or last firing; `a` activates a routine waiting for your approval (or the change a session asks for it), `x` refuses it.
-
-`a` hands the terminal to `ledge attach` (through `ssh -t` for a remote machine) and comes back to the TUI when tmux detaches; it works from inside tmux too. A new request rings the terminal's bell, or sends an OSC 9 notification with `--notify osc9` (wrapped for tmux), or nothing with `--notify off`; the title says how many sessions wait. `LEDGE_TUI_ASCII=1` draws with ASCII only. The decisions go through the same code as Desktop's (`@ledge/fleet/decisions`): one in flight per session, refused by the daemon if the request changed meanwhile. Design: `docs/superpowers/plans/2026-10-25-ledge-tui.md`.
-
 ## Projects, archive and models
 
 - **Projects.** A project has a name, one of 8 colours, a description and repositories (machine + path). Folder rules file any other folder into a project. A session belongs to the deepest matching repository or rule. Stored in `~/.ledge/projects.json`, replaced whole by `projects.set`. Ledge Desktop draws one zone per project in its atelier; dragging a session into a zone files that session alone there. `repos.scan` walks home (depth 4, 5000 folders, 4 s) so Ledge can propose projects; the chat can propose one too.
@@ -367,7 +352,7 @@ WSL side, under `~/.ledge` (or `$LEDGE_HOME`):
 | `daemon.log` | Dropped hooks, refused origins, failed injections, poll errors. |
 | `daemon.pid` | PID of the running daemon, removed on a clean stop. |
 | `exit-<id>` | Transient: the agent's exit code, written by the launcher's wrapper and consumed by `ledge claude`. |
-| `tui.json` | `ledge tui`'s settings: `lang` (`fr` or `en`). Keys it does not know are kept. |
+| `tui.json` | `lang` (`fr` or `en`), the language of the commands that speak the user's (`ledge routine`, `issues`, `send`, `task`); without it, the locale. Written by `ledge tui`, removed since; only read now. |
 | `issues.json` | The issue watches and what was done with each issue. Unreadable, the watch stops rather than start over. Mode `0600`. |
 | `issues/<owner>--<name>/` | The owner's instructions for a watched repository: `bug.md`, `feature.md`, `review.md`. |
 
@@ -379,7 +364,7 @@ When `~/.codex` exists, it appends one `ledge hook codex <Event>` hook to `~/.co
 
 When `~/.cursor` exists, it appends one `ledge hook cursor <event>` hook (5 s timeout) to `~/.cursor/hooks.json` for each of: sessionStart, beforeSubmitPrompt, preToolUse, postToolUse, postToolUseFailure, stop, afterAgentResponse, sessionEnd. Other tools' entries are kept; the hook always answers `{}`, which lets Cursor Agent go on as it would have.
 
-The journal also keeps `recents`, the folders of the last twelve sessions, for the launch forms of the phone and of `ledge tui`.
+The journal also keeps `recents`, the folders of the last twelve sessions, for the phone's launch form.
 
 Windows side, the island keeps a few values in the WebView's `localStorage`: `ledge.island` (the last settings Ledge Desktop sent through the daemon, for an offline start), `ledge.islandPosition` (its axis on the top edge: `center`, `left` or `right`, a quarter of the way in; default `center`), `ledge.handleScale` (its size; the key keeps its historical name), `ledge.monitor`, `ledge.theme` and `ledge.reducedMotion`. It reads Ledge Desktop's `desktop.lang`, `desktop.accent`, `desktop.dnd`, `desktop.sounds` and `desktop.notify`, which the two windows share. The island has no sound settings of its own and plays only the tick of an answer given on it, while it shows and Desktop's sounds are on; the cues of session changes are Desktop's, so a hidden island is silent and no cue plays twice.
 
@@ -557,7 +542,7 @@ Layout:
 
 ```
 packages/protocol/   zod schemas, PROTOCOL_PORT, topic helpers, tasks and actions
-packages/ledge/      src/cli, src/daemon, src/adapters, src/brain, src/tui, test/ (fixtures/panes: captured dialogs)
+packages/ledge/      src/cli, src/daemon, src/adapters, src/brain, test/ (fixtures/panes: captured dialogs)
 packages/ui/         shared React UI: mascots, i18n, accent, scale, motion, sounds
 packages/fleet/      shared multi-machine daemon client (fleet)
 crates/ledge-native/ shared Rust: terminal focus/open, URL opening, autostart marker
@@ -603,7 +588,7 @@ The Desktop and overlay packages, the three crates and the npm package always ca
 - On a question, free text reaches Claude Code (its adapter types into the dialog's own field) and OMP's input and editor dialogs. Codex and Cursor Agent take an option number only: their question dialog is a select, where typed text would pick the highlighted option. Answer those with an option number or in the terminal.
 - The Rust shell compiles on Windows and the installer builds, but the runtime checks of the first-build checklist in the overlay README have not all been run.
 - The daemon trusts whatever connects on the loopback.
-- A session the daemon starts itself (from Ledge Desktop, the phone or `ledge tui`) runs with the daemon's environment (the systemd service's, or the shell that first ran `ledge claude`) with the login shell's (`$SHELL -l`) laid on top when it can be read, or the daemon's alone (logged) when it cannot; never your current terminal's, so a variable exported only in an open shell is not there. Under WSLg, a pane with no display gets WSLg's (`DISPLAY=:0`, `WAYLAND_DISPLAY=/mnt/wslg/runtime-dir/wayland-0`, when those sockets exist) so its agent can read the clipboard and paste an image; `XDG_RUNTIME_DIR` stays systemd's. `open_terminal` runs `wt.exe` and the default WSL distribution; neither has been exercised on a real Windows machine yet.
+- A session the daemon starts itself (from Ledge Desktop or the phone) runs with the daemon's environment (the systemd service's, or the shell that first ran `ledge claude`) with the login shell's (`$SHELL -l`) laid on top when it can be read, or the daemon's alone (logged) when it cannot; never your current terminal's, so a variable exported only in an open shell is not there. Under WSLg, a pane with no display gets WSLg's (`DISPLAY=:0`, `WAYLAND_DISPLAY=/mnt/wslg/runtime-dir/wayland-0`, when those sockets exist) so its agent can read the clipboard and paste an image; `XDG_RUNTIME_DIR` stays systemd's. `open_terminal` runs `wt.exe` and the default WSL distribution; neither has been exercised on a real Windows machine yet.
 
 ## License
 

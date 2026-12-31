@@ -6,7 +6,7 @@ file, so the rig is launched from the checkout that holds the repo (`rig up open
 
 ## Rules
 
-- Talk to the owner in French. Do not implement a visible screen (Desktop, the island, the phone, `ledge tui`) without
+- Talk to the owner in French. Do not implement a visible screen (Desktop, the island, the phone) without
   a mockup in `docs/mockups/` that the owner approved. `CULTURE.md` is the source for how the seats hand work around.
 - Seats start in the checkout the rig was launched from. Do not edit that checkout: the owner often has uncommitted
   work there. A change is a separate worktree.

@@ -11,7 +11,7 @@ peut essayer.
 
 ## Règle maquette d'abord
 
-Tout changement visible d'un écran (Ledge Desktop, l'île/overlay, l'app mobile, `ledge tui`) commence par une
+Tout changement visible d'un écran (Ledge Desktop, l'île/overlay, l'app mobile) commence par une
 maquette dans `docs/mockups/`, que **l'utilisateur** a validée. Une validation par un autre agent ne compte pas.
 - Le lead ne crée pas de tâche d'implémentation front-end sans le chemin de la maquette validée et la trace de
   cette validation (citation ou référence de la ligne de queue).
