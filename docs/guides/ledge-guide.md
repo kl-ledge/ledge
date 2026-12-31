@@ -535,7 +535,9 @@ Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
 #### Réglages (`settings`)
 
-Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité.
+Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
+
+**Rechercher.** Le champ en haut de la liste cherche un mot dans tous les réglages, sans tenir compte des accents ni des majuscules. Chaque section dit combien de réglages elle a trouvés, celles qui n'en ont pas disparaissent, et seuls les blocs concernés s'affichent, le mot surligné. Échap vide le champ.
 
 ##### Général (`general`)
 
@@ -622,7 +624,11 @@ S'ouvre par `?`. Liste complète des raccourcis.
 #### Nouvelle session (`launch`)
 
 S'ouvre par `N`, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
-- **Champs :** projet, où travailler (une nouvelle branche dans un worktree, ou le dossier du projet), agent (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP, avec la limite d'usage de son compte quand Ledge la lit ; aucune pour Antigravity CLI), modèle, permissions, premier message, et où ouvrir la session (groupe actif, à droite).
+- **Premier message :** facultatif ; sans lui, la session démarre et attend.
+- **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
+- **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».
+- **Agent :** le bouton de droite. Son menu montre Claude Code, Codex, Cursor Agent, Antigravity CLI et OMP, avec la limite d'usage de leur compte quand Ledge la lit, puis le modèle, l'effort et, pour OMP seulement, les permissions. Le bouton rappelle un modèle ou un effort choisi, et la limite quand elle dépasse le seuil d'alerte.
+- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Ce qui empêche le lancement est écrit à gauche du bouton.
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 
 Y renvoyer l'utilisateur pour lancer lui-même une session avec des réglages précis.
