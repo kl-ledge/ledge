@@ -1,51 +1,59 @@
-import { useState, type JSX, type MouseEvent } from 'react';
-import { CLOSED_KEEP_DAYS, closedPrs, filterPrs, openPrs, PR_ROLE_FILTERS, prRoleCounts, type FleetPullRequest } from '@ledge/fleet';
-import { Icon, ICONS } from '@ledge/ui/ui/icons';
-import { SHELL_ICONS } from '../shell/icons';
-
-const hhmm = (v: number | string): string => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5); };
+import { useId, useMemo, useState, type JSX, type ReactNode } from 'react';
+import { closedPrs, openPrs, type FleetPullRequest } from '@ledge/fleet';
+import { isActive, prKey, sectionOf, type PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { PipeDot } from './PipeGraph';
-import { cliOf, loginCommand, NO_PRS_FILTER, type ForgeLine, type PrsFilter } from './states';
+import type { PrGesture } from './factText';
+import { PrRow } from './PrRow';
+import { cliOf, loginCommand, matchesPr, NO_PRS_FILTER, type ForgeLine, type PrsFilter } from './states';
 import type { ShownPr } from './useForge';
 import '../styles/forge.css';
+
+const hhmm = (v: number | string): string => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5); };
+const NOTHING: ReadonlySet<PrGesture> = new Set();
+const GESTURES: ReadonlySet<PrGesture> = new Set<PrGesture>(['open', 'rerun', 'merge']);
+const SECTIONS: readonly PrSection[] = ['mine', 'review', 'followed'];
 
 export interface PrsViewProps {
   /** The followed requests and the account's own, one row per request (useForge's `listed`). */
   prs: readonly ShownPr[];
   /** The filter, held by the caller so it outlives the view; without it, the view holds its own. */
   filter?: PrsFilter; onFilter?(f: PrsFilter): void;
-  /** Now (ms), for the merged and closed ones of the last days. */
+  /** Now (ms). */
   now?(): number;
-  /** What cannot be read, at the head (states 1, 3, 4); `noneReadable`: no forge at all can be (state 10). */
-  lines?: readonly ForgeLine[]; noneReadable?: boolean;
+  /** What cannot be read, at the head; `noneReadable`: no forge at all can be; `reading`: the first read is not over. */
+  lines?: readonly ForgeLine[]; noneReadable?: boolean; reading?: boolean;
   /** A machine's name as the user knows it (« WSL », « srv-build »), and a time of day. */
   machineLabel?(id: string): string; time?(ms: number | string): string;
   /** « Copier » a sign-in command: to the clipboard, told by a toast. */
   onCopy?(command: string): void;
   /** The agent working on its branch (its session's or seat's name), null when none is known. */
   agentOf(pr: FleetPullRequest): string | null;
-  /** The request in front of the focused group, lit in the list. */
+  /** The request in front of the focused group, lit in the table. */
   current: string | null;
   /** A click opens it in a tab; Ctrl+click, to the right. */
   onOpen(pr: FleetPullRequest, right: boolean): void;
+  /** Whether its machine answers, so that a shortcut can act. */
+  canAct?(pr: FleetPullRequest): boolean;
+  /** « Relancer », the row waiting until it settles; « Fusionner… » opens the page on its confirmation. */
+  onRerun?(pr: FleetPullRequest): Promise<void>; onMerge?(pr: FleetPullRequest): void;
+  /** The requests hidden, by `prKey`, at which `updatedAt`; `onHide` absent when no daemon keeps them. */
+  hidden?: Readonly<Record<string, string>>; onHide?(pr: FleetPullRequest): void;
 }
 
-/** The sidebar's « MR et PR » (mockup explorer `prs`; issue #3, docs/mockups/ledge-prs-mine.html): a search and the role filter
- *  with each role's count of open requests, the open requests most recently updated first, then the merged and closed ones of the
- *  last days, folded. A row: the pipeline's dot, its ref and title, the account's roles and « branche suivie » as pills, then forge ·
- *  repository · state · agent · pipeline · open threads. */
-export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadable = false, machineLabel = id => id, time = hhmm, onCopy, filter: held, onFilter, now = Date.now }: PrsViewProps): JSX.Element {
+/** « MR et PR » (docs/mockups/mr-pr/index.html): where each open request stands, in a table by section (the account's own, those it
+ *  reviews, those only a session follows), the most recently moved first; the merged ones of the last days, folded. « Actives » leaves
+ *  out those that no longer move and those the user hid, and the last line says how many. */
+export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadable = false, reading = false, machineLabel = id => id, time = hhmm, onCopy, filter: held, onFilter, now = Date.now,
+  canAct = () => true, onRerun, onMerge, hidden = {}, onHide }: PrsViewProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
+  const id = useId();
   const [own, setOwn] = useState<PrsFilter>(NO_PRS_FILTER);
   const filter = held ?? own;
   const setFilter = (x: PrsFilter) => { setOwn(x); onFilter?.(x); };
   const [unfold, setUnfold] = useState(false);
-  // Only closed ones match the filter (design-ux, #3 review C1): the fold opens by itself while the filter is on; a click closes it
-  // for that filter only, and the user's own state comes back once the filter is cleared.
-  const filterKey = `${filter.role}\n${filter.q.trim()}`;
-  const [shut, setShut] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const at = now();
   const line = (l: ForgeLine, i: number) => {
     const m = machineLabel(l.machine);
     switch (l.kind) {
@@ -58,71 +66,85 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
         );
       }
       case 'error': return (
-        <div key={i} className="fg-line err"><div className="h"><span className="fg-dot fail" aria-hidden="true" /><span>{f.error(f.host[l.forge], m, time(l.since))}{l.retryAt && ` ${f.retry_at(time(l.retryAt))}`}</span></div>
+        <div key={i} className="fg-line err"><div className="h"><span className="fg-dot fail" aria-hidden="true" /><span>{f.error(f.host[l.forge], m, time(l.since))}{l.retryAt && ` ${f.retry_at(time(l.retryAt))}`}{l.readAt && ` ${f.lastRead(time(l.readAt))}`}</span></div>
           {l.message && <small>{l.message}</small>}</div>
       );
       case 'offline': case 'daemonDown': return <div key={i} className="fg-line off"><div className="h"><span className="fg-dot" aria-hidden="true" /><span>{(l.kind === 'offline' ? f.offline : f.daemonDown)(m, l.at === null ? '' : time(l.at))}</span></div></div>;
       case 'outdated': return <div key={i} className="fg-line off"><div className="h"><span className="fg-dot" aria-hidden="true" /><span>{f.outdated(m)}</span></div></div>;
     }
   };
-  // A forge in error keeps its last read, its time in the head (state 3).
-  const errorAt = lines.find(l => l.kind === 'error');
-  const row = (p: ShownPr) => (
-    <button key={p.id} type="button" className={`fg-row${current === p.id ? ' on' : ''}${p.stale ? ' stale' : ''}`} title={f.rowTip} aria-current={current === p.id || undefined}
-      onClick={(e: MouseEvent) => onOpen(p, e.ctrlKey || e.metaKey)}>
-      <PipeDot status={p.pipeline} />
-      <span className="fg-row-t">
-        <span className="fg-row-l1"><b>{p.ref}</b> {p.title}</span>
-        {(p.roles?.length || p.sessions.length > 0) ? <span className="fg-pills">
-          {(p.roles ?? []).map(r => <span key={r} className={`fg-pill${r === 'reviewer' ? ' rev' : ''}`}>{f.pill[r]}</span>)}
-          {p.sessions.length > 0 && <span className="fg-pill trk">{f.pill.tracked}</span>}
-        </span> : null}
-        <small>{f.rowMeta(f.host[p.forge], p.repo, f.state[p.state], agentOf(p), f.pipe[p.pipeline], p.openThreads)}</small>
-      </span>
-    </button>
-  );
-  const allOpen = openPrs(prs);
-  const allClosed = closedPrs(prs, now());
-  const counts = prRoleCounts(prs);
-  const open = filterPrs(allOpen, filter.role, filter.q);
-  const closed = filterPrs(allClosed, filter.role, filter.q);
-  const filtered = filter.role !== 'all' || filter.q.trim() !== '';
-  const forced = filtered && open.length === 0 && closed.length > 0;
-  const shown = forced ? shut !== filterKey : unfold;
-  const any = allOpen.length + allClosed.length > 0;
+  const open = useMemo(() => openPrs(prs), [prs]);
+  const merged = closedPrs(prs, at).filter(p => p.state === 'merged');
+  const active = (p: ShownPr) => isActive(p, at, hidden[prKey(p.url)]);
+  const found = open.filter(p => matchesPr(p, filter));
+  const live = found.filter(active);
+  const shown = filter.show === 'all' ? found : live;
+  const away = filter.show === 'all' ? [] : found.filter(p => !active(p));
+  const unread = away.filter(p => sectionOf(p) === 'review' && p.state !== 'draft' && !(p.me !== undefined && p.approvedBy?.includes(p.me))).length;
+  const recent = merged.filter(p => matchesPr(p, filter));
+  const repos = [...new Set([...open, ...merged].map(p => p.repo))].sort((a, b) => a.localeCompare(b));
+  const counts = { active: live.length, all: found.length };
+
+  const gesture = (p: ShownPr) => (g: PrGesture) => {
+    if (g === 'merge') onMerge?.(p);
+    else if (g === 'rerun' && onRerun) {
+      setBusy(b => new Set(b).add(p.id));
+      void onRerun(p).finally(() => setBusy(b => { const n = new Set(b); n.delete(p.id); return n; }));
+    } else onOpen(p, false);
+  };
+  const table = (section: PrSection): ReactNode => {
+    const rows = shown.filter(p => sectionOf(p) === section);
+    // Only a session's requests make the third section: without any, it is not there.
+    if (section === 'followed' && !open.some(p => sectionOf(p) === 'followed')) return null;
+    return (
+      <section key={section} aria-labelledby={`${id}-${section}`}>
+        <div className="prs-sec"><h2 id={`${id}-${section}`}>{f.section[section]}</h2><small>{rows.length}</small></div>
+        {rows.length === 0 ? <small>{f.noneFiltered}</small> : (
+          <div className="prs-tbl" role="table" aria-labelledby={`${id}-${section}`}>
+            <div className="prs-hd" role="row">{[f.col.pr, section === 'mine' ? f.col.approval : f.col.author, f.col.comments, f.col.pipeline, f.col.state].map(c => <div key={c} role="columnheader">{c}</div>)}</div>
+            {rows.map(p => {
+              const can = !p.stale && canAct(p);
+              return <PrRow key={p.id} pr={p} section={section} now={at} agent={agentOf(p)} current={current === p.id} can={can ? GESTURES : NOTHING} busy={busy.has(p.id)}
+                onOpen={right => onOpen(p, right)} onGesture={gesture(p)} {...(onHide && active(p) ? { onHide: () => onHide(p) } : {})} />;
+            })}
+          </div>
+        )}
+      </section>
+    );
+  };
   return (
-    <div className="fg-side" role="region" aria-label={f.view}>
-      <div className="fg-side-h"><span>{f.view}</span><small>{errorAt?.kind === 'error' && errorAt.readAt ? f.asOf(time(errorAt.readAt)) : f.hosts}</small></div>
-      {lines.length > 0 && <div className="fg-strip">{lines.map(line)}</div>}
-      {any && <div className="fg-flt">
-        <label className="fg-q">
-          <Icon d={SHELL_ICONS.search} size={12} />
-          <input type="search" aria-label={f.search} placeholder={f.search} value={filter.q}
-            onChange={e => setFilter({ ...filter, q: e.target.value })}
-            onKeyDown={e => { if (e.key === 'Escape' && filter.q) { e.stopPropagation(); setFilter({ ...filter, q: '' }); } }} />
-        </label>
-        <div className="fg-roles" role="group" aria-label={f.rolesLabel}>
-          {PR_ROLE_FILTERS.map(r => (
-            <button key={r} type="button" className={`fg-role${filter.role === r ? ' on' : ''}${r === 'reviewer' ? ' rev' : ''}`} aria-pressed={filter.role === r}
-              onClick={() => setFilter({ ...filter, role: r })}>
-              {f.roles[r]}<span className="c">{counts[r]}</span>
-            </button>
-          ))}
-        </div>
-      </div>}
-      {open.length ? <div className="fg-tree">{open.map(row)}</div> : forced ? null : filtered ? (
-        <div className="fg-empty fg-none"><b>{f.none}</b>
-          <button type="button" className="fg-btn sm" onClick={() => setFilter(NO_PRS_FILTER)}>{f.clear}</button></div>
-      ) : (
-        <div className="fg-empty"><b>{f.emptyTitle}</b><span>{noneReadable ? f.emptyUnread : f.emptyBody}</span></div>
-      )}
-      {closed.length > 0 && <>
-        <button type="button" className="fg-fold" aria-expanded={shown} onClick={() => (forced ? setShut(x => (x === filterKey ? null : filterKey)) : setUnfold(u => !u))}>
-          <Icon d={shown ? SHELL_ICONS.chevronDown : ICONS.chevronRight.d} size={12} />{f.closedFor(closed.length, CLOSED_KEEP_DAYS)}
-        </button>
-        {shown && <div className="fg-tree fg-closed">{closed.map(row)}</div>}
-      </>}
-      <div className="fg-foot">{f.foot}</div>
+    <div className="prs" data-keep-scroll>
+      <div className="prs-pg">
+        <h1>{f.view}</h1>
+        {lines.length > 0 && <div className="fg-strip">{lines.map(line)}</div>}
+        {!open.length && !merged.length ? (reading ? <p className="prs-empty" role="status">{f.loading}</p>
+          : <p className="prs-empty"><b>{f.emptyTitle}</b><span>{noneReadable ? f.emptyUnread : f.emptyBody}</span></p>) : <>
+          {/* Looking at the list keeps a preview tab a preview. */}
+          <div className="prs-flt" data-look>
+            <div className="seg" role="group" aria-label={f.filter}>
+              {(['active', 'all'] as const).map(k => <button key={k} type="button" aria-pressed={filter.show === k} onClick={() => setFilter({ ...filter, show: k })}>{f.show[k]} <span>{counts[k]}</span></button>)}
+            </div>
+            <select aria-label={f.repo} value={filter.repo} onChange={e => setFilter({ ...filter, repo: e.target.value })}>
+              <option value="">{f.allRepos}</option>
+              {(filter.repo && !repos.includes(filter.repo) ? [filter.repo, ...repos] : repos).map(r => <option key={r}>{r}</option>)}
+            </select>
+            <input type="search" aria-label={f.search} placeholder={f.searchPh} value={filter.q} onChange={e => setFilter({ ...filter, q: e.target.value })}
+              onKeyDown={e => { if (e.key === 'Escape' && filter.q) { e.stopPropagation(); setFilter({ ...filter, q: '' }); } }} />
+          </div>
+          {SECTIONS.map(table)}
+          {away.length > 0 && <div className="prs-hid"><span>{f.hidden(away.length)}{unread > 0 && ` ${f.hiddenReview(unread, away.length)}`}</span>
+            <button type="button" className="prs-lk" data-look onClick={() => setFilter({ ...filter, show: 'all' })}>{f.showAll}</button></div>}
+          <section aria-labelledby={`${id}-merged`}>
+            <div className="prs-sec"><h2 id={`${id}-merged`}>{f.recentlyMerged}</h2><small>{recent.length}</small>
+              {recent.length > 0 && <button type="button" className="prs-lk" aria-expanded={unfold} onClick={() => setUnfold(u => !u)}>{unfold ? f.fold : f.unfold}</button>}</div>
+            {unfold && recent.map(p => (
+              <button key={p.id} type="button" className={`prs-done${p.stale ? ' stale' : ''}`} title={f.rowTip} onClick={e => onOpen(p, e.ctrlKey || e.metaKey)}>
+                <b>{p.title}</b><span className="mono">{p.ref}</span><small>{p.repo}</small><small className="at">{f.ago(Math.max(1, Math.floor((at - Date.parse(p.updatedAt)) / 60_000)))}</small>
+              </button>
+            ))}
+          </section>
+        </>}
+      </div>
     </div>
   );
 }

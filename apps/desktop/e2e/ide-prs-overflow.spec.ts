@@ -8,10 +8,10 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 // 338 × 1147) as in a wide one. LEDGE_VISUAL=1 also saves captures of each, dark and light (KL14_TAG names the set).
 test.setTimeout(120_000);
 
-const AT = '2026-11-25T10:05:00.000Z';
+const AT = new Date(Date.now() - 65 * 60_000).toISOString();
 const LONG_REPO = 'sigma_customerportal/documentproduction/document-worker-email-sender-notification-service';
 const LONG_WORD = 'TCK-4291_pin_email-lib_3.7.0-dev.8bd5d0c9_on_the_email_sender_worker_and_its_notification_service';
-const sessions: Session[] = [session('tom', { name: 'Tom', project: 'synapse', cwd: '/w/synapse', branch: 'fix/s3-timeout', state: 'idle' })];
+const sessions: Session[] = [session('tom', { name: 'Tom', project: 'shop', cwd: '/w/shop', branch: 'fix/s3-timeout', state: 'idle' })];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'number' | 'ref' | 'title'>): PullRequest => ({
   forge: 'gitlab', host: 'gitlab.sigma.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
   repo: LONG_REPO, branch: 'chore/TCK-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9-in-the-sender-worker', pipeline: 'run',
@@ -60,12 +60,12 @@ for (const [label, viewport] of [['narrow', { width: 338, height: 1147 }], ['med
       await boot(page, theme);
       await page.getByRole('navigation', { name: 'Barre d’activité' }).getByRole('button', { name: 'MR et PR', exact: true }).click();
       const view = page.getByRole('region', { name: 'MR et PR' });
-      await expect(view.locator('.fg-row')).toHaveCount(2);
+      await expect(view.locator('.prs-tr')).toHaveCount(2);
       await shot(page, `list-${label}-${theme}`);
-      expect.soft(await sideways(page, '.fg-side'), 'the list').toBeLessThanOrEqual(0);
+      expect.soft(await sideways(page, '.prs'), 'the list').toBeLessThanOrEqual(0);
 
       // The request's page, each of its views: the description, the discussion, the changes.
-      await view.locator('.fg-row').first().click();
+      await view.locator('.prs-tr').first().click();
       const tab = page.getByRole('tabpanel', { name: /^!47/ });
       await expect(tab.locator('.fg-desc')).toContainText('Pins');
       await shot(page, `page-${label}-${theme}`);

@@ -103,7 +103,7 @@ import { liveTabs, loadLiveTabs, machineOf, nextMemo, saveLiveTabs, toResume } f
 import { useOpenSession } from './workspace/openPrefs';
 import { useWebglMax } from './term/webglPrefs';
 import { openMockup } from './mockups/open';
-import { ATELIER_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
+import { ATELIER_TAB, PRS_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
 import { DEFAULT_FILTERS, TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
@@ -1045,6 +1045,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     };
   };
   const [prsFilter, setPrsFilter] = useState<PrsFilter>(NO_PRS_FILTER);
+  /** « Fusionner… » pressed in the table, counted by request: its page opens on the confirmation. */
+  const [prMerge, setPrMerge] = useState<Readonly<Record<string, number>>>({});
   const machineLabel = (id: string) => machines.find(m => m.id === id)?.label ?? id;
   /** A request's agent: the session or seat on its branch (the most recently active). */
   const prAgentOf = (p: FleetPullRequest) => p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
@@ -1116,7 +1118,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           onMockups={() => wsStore.update(w => { const hit = findTab(w, keyOf(tab)); const how = clickIntent(); return hit ? beside(how?.from ? pin(w, how.from) : w, hit.group.id, 'mockups', s.id, how?.preview ? { preview: true } : {}) : w; })}
           pr={prOfSession(forge.prs, s.id) ?? null} onPr={() => { const p = prOfSession(forge.prs, s.id); if (p) onTab({ kind: 'pr', ref: p.id }); }}
           prUnknown={sessionForge(forge.prs, forge.forges, forge.followed, s.id) ?? null} prMachine={machineLabel(s.machineId ?? 'local')}
-          onPrUnknown={() => { if (!(layout.sideOpen && layout.sideView === 'prs')) onLayout({ type: 'view', view: 'prs' }); }}
+          onPrUnknown={() => onTab(PRS_TAB)}
           onChanges={path => changesFrom(tab, s, path)} />;
       }
       // « +N −N »'s tab: an action clicked there brings the session's tab forward (R10).
@@ -1153,11 +1155,23 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         );
       }
       if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={settingsVisits.current} /> : null;
+      if (tab.kind === 'prs') {
+        const answers = (p: FleetPullRequest) => reachOf(machines.find(m => m.id === p.machineId)) === 'ok';
+        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} current={null}
+          lines={forgeLines(forge.unread, machines, forge.readAt)} noneReadable={noForgeReadable(forge.unread)} reading={forge.reading} machineLabel={machineLabel}
+          onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
+          onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
+          canAct={answers} onMerge={p => { setPrMerge(m => ({ ...m, [p.id]: (m[p.id] ?? 0) + 1 })); onTab({ kind: 'pr', ref: p.id }); }}
+          onRerun={async p => { try { const r = await fleet!.prAct(p.id, p.machineId, { kind: 'rerun' }); if (r.command) notify(r.command); } catch (e) { notify(t.forge.rerunFailed((e as { message?: string }).message ?? '')); } }}
+          hidden={forge.desk?.hidden} {...(forge.desk ? { onHide: (p: FleetPullRequest) => {
+            void fleet!.setDesk(p.url, { hidden: p.updatedAt }).then(() => notify(t.forge.hiddenToast), (e: { message?: string }) => notify(t.forge.hideFailed(e.message ?? '')));
+          } } : {})} />;
+      }
       if (tab.kind === 'pr') {
         const p = prOf(tab.ref);
         if (!p) return null;
         const a = prAgentOf(p);
-        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl}
+        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge[p.id] ?? 0}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}
           onAskAgent={text => (a ? decisions.reply(a, text) : false)}
@@ -1236,7 +1250,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           onApply: applyAndTell, onSave: saveDisposition,
           onManage: () => dispatch({ type: 'settings', section: 'workspace' }), saveAsk }}
         notice={isNative() ? (needsNoWslBuild() ? <NoWslNotice /> : <NativeNotice state={nativeDaemon} />) : tokenAbsence && <DaemonNotFound absence={tokenAbsence} />}
-        prsFailing={prsFailing(forge.prs)} prsStatus={<IdePrsStatus prs={forge.prs} onShow={() => { if (!(layout.sideOpen && layout.sideView === 'prs')) onLayout({ type: 'view', view: 'prs' }); }} />}
+        prsFailing={prsFailing(forge.prs)} prsStatus={<IdePrsStatus prs={forge.prs} onShow={() => onTab(PRS_TAB)} />}
         routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
         explorer={layout.sideView === 'tasks'
           ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
@@ -1247,11 +1261,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
               onOpen={r => { setRoutinesLit(new Set()); onTab(routineTab(routineRef(r))); }} onNew={() => openNewRoutine()}
               onRun={runRoutine} onPause={r => routineActions.pause(r)} onResume={r => routineActions.resume(r)}
               onOpenSession={openRoutineSession} onDelete={r => { setRoutineDelete(d => ({ ref: routineRef(r), n: (d?.n ?? 0) + 1 })); onTab(routineTab(routineRef(r))); }} />
-          : layout.sideView === 'prs'
-          ? <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} current={front?.kind === 'pr' ? front.ref : null}
-              lines={forgeLines(forge.forges, machines, forge.readAt)} noneReadable={noForgeReadable(forge.forges)} machineLabel={machineLabel}
-              onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
-              onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)} />
           : layout.sideView === 'rigs'
           ? <IdeRigs client={fleetClient} machines={machines} sessions={sessions} asks={asks.asks} activeTab={front ?? null}
               section={(front?.kind === 'openrig' && place.kind === 'openrig' && (place.machine ?? 'local') === front.ref ? place.section : undefined) ?? 'missions'}

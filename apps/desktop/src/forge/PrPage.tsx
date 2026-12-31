@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import type { Fleet, FleetPullRequest } from '@ledge/fleet';
 import type { ForgeAction, PrDetail, PrFile, PrThread, PrReviewer } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
@@ -27,6 +27,8 @@ export interface PrPageProps {
   /** « Ouvrir sur GitHub / GitLab »: the system browser. */
   onOpenUrl(url: string): void;
   notify(text: string): void;
+  /** Raised each time « Fusionner… » is pressed in the table: the confirmation opens, if the request can still be merged. */
+  askMerge?: number;
 }
 
 /** A comment or a reply not posted (state 9): the reason under its field, the text kept, « Réessayer ». */
@@ -63,7 +65,7 @@ function Patch({ file, empty }: { file: PrFile; empty: string }): JSX.Element {
  *  envoyer à X », a new comment. « Modifications »: the files and the chosen one's patch with its threads. « Commits ». The
  *  detail is asked of the machine that read the request, again when it changes. */
 type Failure = { code?: string; message?: string };
-export function PrPage({ pr, fleet, agent, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null }: PrPageProps): JSX.Element {
+export function PrPage({ pr, fleet, agent, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0 }: PrPageProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   // The merge's confirmation, open under the review (MergeConfirm).
@@ -126,6 +128,12 @@ export function PrPage({ pr, fleet, agent, onAskAgent, onOpenAgent, onOpenUrl, n
 
   const conditions: MergeCondition[] = detail ? mergeConditions(pr, detail) : [];
   const ready = detail !== null && canMerge(conditions);
+  const asked = useRef(0);
+  useEffect(() => {
+    if (!detail || askMerge === asked.current) return;
+    asked.current = askMerge;
+    setView('pipe'); setMerge(ready);
+  }, [askMerge, detail, ready]);
   const conditionText = (c: MergeCondition): string => {
     if (c.ok) return c.key === 'approved' ? f.ok.approved(c.given, c.required) : f.ok[c.key];
     switch (c.key) {

@@ -8,7 +8,7 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 test.use({ viewport: { width: 1920, height: 1080 } });
 test.setTimeout(90_000);
 
-const AT = '2026-11-09T10:05:00.000Z';
+const AT = new Date(Date.now() - 65 * 60_000).toISOString();
 const sessions: Session[] = [
   session('tom', { name: 'Tom', project: 'synapse', cwd: '/w/synapse', branch: 'fix/s3-timeout', state: 'idle' }),
   session('front', { name: 'dev-front', project: 'ledge', cwd: '/w/ledge', branch: 'feat/seat-term', state: 'idle' })
@@ -18,9 +18,9 @@ const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'forge' | 'number
   pipeline: 'ok', approvals: { given: 1, required: 1 }, mergeable: true, openThreads: 0, updatedAt: AT, sessions: [], ...p
 });
 const PRS: PullRequest[] = [
-  pr({ id: 'gitlab.sigma.lan/synapse#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'synapse', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: '2026-11-09T10:06:00.000Z' }),
+  pr({ id: 'gitlab.sigma.lan/synapse#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'synapse', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: new Date(Date.now() - 64 * 60_000).toISOString() }),
   pr({ id: 'github.com/ledge#222', forge: 'github', number: 222, ref: '#222', title: 'Terminal de siège : capture et copie', repo: 'ledge', branch: 'feat/seat-term', state: 'review', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 1, sessions: ['front'] }),
-  pr({ id: 'github.com/ledge#219', forge: 'github', number: 219, ref: '#219', title: 'Fil : rendu des sous-agents', repo: 'ledge', branch: 'feat/subagents', state: 'merged', updatedAt: '2026-11-08T16:00:00.000Z' })
+  pr({ id: 'github.com/ledge#219', forge: 'github', number: 219, ref: '#219', title: 'Fil : rendu des sous-agents', repo: 'ledge', branch: 'feat/subagents', state: 'merged', updatedAt: new Date(Date.now() - 9 * 86_400_000).toISOString() })
 ];
 const DETAIL_41: Omit<PrDetail, 'pr'> = {
   description: 'Relance les appels S3 sur délai, avec un backoff exponentiel.\n\n- MAX_RETRIES = 3.\n- Closes #38.', author: 'tom',
@@ -63,11 +63,11 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.locator('.ide-status-prs')).toContainText('1 pipeline échoué');
     await button.click();
     const view = page.getByRole('region', { name: 'MR et PR' });
-    // Two open; the merged #219 is older than the 7 days kept (issue #3), and the closed ones are folded anyway.
-    await expect(view.locator('.fg-row')).toHaveCount(2);
-    await expect(view.locator('.fg-row').first()).toContainText('!41');
-    await expect(view.locator('.fg-row').first()).toContainText('GitLab · synapse · ouverte · Tom · pipeline échoué · 1 comm.');
-    await view.locator('.fg-row').first().click();
+    // Two open; the merged #219 is older than the 7 days kept.
+    await expect(view.locator('.prs-tr')).toHaveCount(2);
+    await expect(view.locator('.prs-tr').first()).toContainText('!41');
+    await expect(view.locator('.prs-tr').first()).toContainText('Tom');
+    await view.locator('.prs-tr').first().click();
     const tab = page.getByRole('tabpanel', { name: /^!41/ });
     await expect(tab.locator('.fg-graph .fg-node')).toHaveCount(3);
     await expect(tab.locator('.fg-log')).toContainText('reçu :    2 tentatives');
@@ -91,7 +91,7 @@ for (const theme of ['dark', 'light'] as const) {
 test('« Demander à Tom de corriger »: the message goes to Tom, whose tab opens on the right; his bar carries the MR chip', async ({ page }) => {
   const daemon = await boot(page);
   await activity(page).getByRole('button', { name: 'MR et PR', exact: true }).click();
-  await page.getByRole('region', { name: 'MR et PR' }).locator('.fg-row').first().click();
+  await page.getByRole('region', { name: 'MR et PR' }).locator('.prs-tr').first().click();
   const tab = page.getByRole('tabpanel', { name: /^!41/ });
   await tab.getByRole('button', { name: 'Demander à Tom de corriger' }).click();
   await expect.poll(() => JSON.stringify(daemon.received.filter(m => m.type !== 'forge.detail' && JSON.stringify(m).includes('échoue sur')))).toContain('Le pipeline de !41 échoue sur « test ». Lis le job, corrige et pousse.');
@@ -112,7 +112,7 @@ const DETAIL_225: Omit<PrDetail, 'pr'> = {
 async function open225(page: Page, actFails?: NonNullable<ForgeExtras>['actFails'], theme: 'dark' | 'light' = 'dark') {
   const daemon = await boot(page, theme, { prs: [PR225], details: { [PR225.id]: DETAIL_225 }, ...(actFails ? { actFails } : {}) });
   await activity(page).getByRole('button', { name: 'MR et PR', exact: true }).click();
-  await page.getByRole('region', { name: 'MR et PR' }).locator('.fg-row').first().click();
+  await page.getByRole('region', { name: 'MR et PR' }).locator('.prs-tr').first().click();
   const tab = page.getByRole('tabpanel', { name: /^#225/ });
   await expect(tab.locator('.fg-check')).toBeVisible();
   return { daemon, tab };
@@ -159,7 +159,7 @@ test('state 1: glab not signed in, the exact command with « Copier »; state 10
   await expect(view.locator('.fg-line code')).toHaveText('glab auth login --hostname gitlab.corp.lan');
   await view.getByRole('button', { name: 'Copier' }).click();
   await expect.poll(() => said(page)).toContain('Commande copiée');
-  await expect(view.locator('.fg-empty')).toContainText('Aucune MR ni PR ouverte');
+  await expect(view.locator('.prs-empty')).toContainText('Aucune MR ni PR ouverte');
   await expect(view).not.toContainText('Fusionnées');
   await expect(page.locator('.ide-status-prs')).toHaveCount(0);
   await page.screenshot({ path: 'e2e/.results/lot8b-unauth-empty.png' });
@@ -181,7 +181,7 @@ test('state 2: the chip « PR ? » when the session\'s forge cannot be read; sta
   const t = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
   await expect(view.locator('.fg-line.err')).toContainText(`GitHub sur Local : le relevé échoue depuis ${t('2026-11-09T10:42:00.000Z')}. Nouvel essai à ${t('2026-11-09T10:50:00.000Z')}.`);
   await expect(view.locator('.fg-line.err small')).toHaveText('HTTP 502: Bad Gateway (api.github.com)');
-  await expect(view.locator('.fg-side-h small').first()).toHaveText(`relevé ${t('2026-11-09T10:42:00.000Z')}`);
+  await expect(view.locator('.fg-line.err')).toContainText(`Dernier relevé à ${t('2026-11-09T10:42:00.000Z')}.`);
   await page.screenshot({ path: 'e2e/.results/lot8b-chip-error.png' });
 });
 
@@ -191,7 +191,7 @@ test.describe('state 11: under 1280 px', () => {
   test('Description and Détails stack, the four views and the review\'s buttons wrap, nothing is hidden', async ({ page }) => {
     await boot(page);
     await activity(page).getByRole('button', { name: 'MR et PR', exact: true }).click();
-    await page.getByRole('region', { name: 'MR et PR' }).locator('.fg-row').first().click();
+    await page.getByRole('region', { name: 'MR et PR' }).locator('.prs-tr').first().click();
     const tab = page.getByRole('tabpanel', { name: /^!41/ });
     await expect(tab.locator('.fg-graph .fg-node')).toHaveCount(3);
     const [d, k] = await Promise.all([tab.locator('.fg-grid > .fg-blk').nth(0).boundingBox(), tab.locator('.fg-grid > .fg-blk').nth(1).boundingBox()]);

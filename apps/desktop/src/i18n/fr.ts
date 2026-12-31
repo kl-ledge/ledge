@@ -2812,20 +2812,44 @@ export const fr = {
   },
   // MR et PR (lot 8b, docs/mockups/ledge-ide-interactive.html : explorer `prs`, prPage, pipeGraph, statusbar).
   forge: {
-    view: 'MR et PR', hosts: 'GitHub · GitLab',
-    foot: 'Les MR et PR que vous avez créées, qui vous sont assignées ou que vous devez relire, sur chaque forge connectée (gh, glab). Clic : la MR ou PR dans un onglet.',
-    search: 'Chercher : réf, titre, dépôt', rolesLabel: 'Rôle',
-    roles: { all: 'Toutes', author: 'Créées', assignee: 'Assignées', reviewer: 'À relire' } as Record<'all' | 'author' | 'assignee' | 'reviewer', string>,
-    pill: { author: 'créée', assignee: 'assignée', reviewer: 'à relire', tracked: 'branche suivie' } as Record<'author' | 'assignee' | 'reviewer' | 'tracked', string>,
-    closedFor: (n: number, days: number) => `Fusionnées et fermées · ${n} · ${days} derniers jours`,
-    none: 'Aucune MR ou PR ne correspond.', clear: 'Effacer le filtre',
+    view: 'MR et PR',
+    // The table (docs/mockups/mr-pr/index.html): facts only, never whose move it is.
+    filter: 'Filtrer', show: { active: 'Actives', all: 'Toutes' } as Record<'active' | 'all', string>,
+    repo: 'Dépôt', allRepos: 'Tous les dépôts', search: 'Chercher', searchPh: 'Titre, ticket, dépôt, auteur',
+    section: { mine: 'Mes MR et PR', review: 'À relire', followed: 'Suivies par tes sessions' } as Record<'mine' | 'review' | 'followed', string>,
+    col: { pr: 'MR ou PR', approval: 'Approbation', author: 'Auteur', comments: 'Commentaires', pipeline: 'Pipeline', state: 'État' },
+    noneFiltered: 'Aucune avec ce filtre.',
+    you: 'Toi', byYou: 'toi', from: (name: string) => `de ${name}`,
+    ago: (min: number) => (min < 60 ? `il y a ${min} min` : min < 1440 ? `il y a ${Math.floor(min / 60)} h` : min < 2880 ? 'hier' : min < 43_200 ? `il y a ${Math.floor(min / 1440)} j`
+      : min < 525_600 ? `il y a ${Math.floor(min / 43_200)} mois` : `il y a ${plural(Math.floor(min / 525_600), '1 an', `${Math.floor(min / 525_600)} ans`)}`),
+    ofRequired: (given: number, required: number) => `${given} sur ${required}`, approved: 'Approuvée', notRequired: 'Pas exigée', noApproval: 'Aucune approbation', andNoReviewer: ', aucun relecteur',
+    approvedBy: (names: string) => `approuvée par ${names}`, noApprovalYet: 'aucune approbation',
+    noComments: 'Aucun commentaire', nothingOpen: 'Rien d’ouvert', commentsClosed: (n: number) => `${plural(n, `${n} commentaire`, `${n} commentaires`)}, rien d’ouvert`,
+    pipeState: { ok: 'Réussi', run: 'En cours', fail: 'Échoué', wait: 'En attente', skip: 'Annulé', none: 'Aucun' } as Record<'ok' | 'run' | 'fail' | 'wait' | 'skip' | 'none', string>,
+    /** `prFact` in words. */
+    fact: {
+      agent: (name: string) => `${name} corrige`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
+      draft: 'Brouillon', conflict: (target: string) => `Conflit avec ${target}`,
+      failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`,
+      changes: (who: string) => (who ? `Changements demandés par ${who}` : 'Changements demandés'),
+      threads: (n: number) => plural(n, `${n} fil ouvert`, `${n} fils ouverts`), running: 'Pipeline en cours',
+      approvals: (given: number, required: number, noReviewer: boolean) => `${plural(given, `${given} approbation`, `${given} approbations`)} sur ${required}${noReviewer ? ', aucun relecteur' : ''}`,
+      approvedByMe: 'Tu as approuvé', notApprovedByMe: 'Pas encore approuvée par toi', ready: 'Prête à fusionner', merged: 'Fusionnée', closed: 'Fermée',
+      blocked: (why: string) => `Fusion bloquée : ${why}`,
+      /** The forge's own reasons, by its code; one not listed is shown as the forge writes it. */
+      reasons: { pipeline_skip: 'pipeline annulé', blocked: 'règle du dépôt', behind: 'branche en retard', need_rebase: 'rebase nécessaire', discussions_not_resolved: 'fils à résoudre', blocked_status: 'dépend d’une autre MR',
+        merge_request_blocked: 'dépend d’une autre MR', external_status_checks: 'contrôle externe', security_policy_violations: 'règle de sécurité', locked_paths: 'fichiers verrouillés' } as Record<string, string>
+    },
+    gesture: { open: 'Ouvrir', delegate: 'Confier', rerun: 'Relancer', reviewer: 'Choisir un relecteur', merge: 'Fusionner…', review: 'Confier la review' } as Record<'open' | 'delegate' | 'rerun' | 'reviewer' | 'merge' | 'review', string>,
+    hide: 'Masquer', hiddenToast: 'Masquée jusqu’au prochain mouvement', hideFailed: (reason: string) => `Non masquée : ${reason}`,
+    hidden: (n: number) => plural(n, '1 MR masquée, sans mouvement depuis plus de 7 jours ou masquée par toi.', `${n} MR masquées, sans mouvement depuis plus de 7 jours ou masquées par toi.`),
+    hiddenReview: (n: number, of: number) => (of === 1 ? 'Tu en es relecteur, sans avoir approuvé.' : `Tu es relecteur de ${n} d’entre elles, sans avoir approuvé.`),
+    showAll: 'Tout afficher', recentlyMerged: 'Fusionnées récemment', unfold: 'Afficher', fold: 'Replier',
     rowTip: 'Clic : ouvrir · Ctrl+clic : à droite',
     host: { github: 'GitHub', gitlab: 'GitLab' } as Record<'github' | 'gitlab', string>,
     kind: { github: 'GitHub · PR', gitlab: 'GitLab · MR' } as Record<'github' | 'gitlab', string>,
     state: { draft: 'brouillon', open: 'ouverte', review: 'en revue', merged: 'fusionnée', closed: 'fermée' } as Record<'draft' | 'open' | 'review' | 'merged' | 'closed', string>,
     pipe: { ok: 'réussi', run: 'en cours', fail: 'échoué', wait: 'en attente', skip: 'ignoré', none: 'aucun' } as Record<'ok' | 'run' | 'fail' | 'wait' | 'skip' | 'none', string>,
-    rowMeta: (host: string, repo: string, state: string, agent: string | null, pipe: string, comments: number) =>
-      [host, repo, state, ...(agent ? [agent] : []), `pipeline ${pipe}`, `${comments} comm.`].join(' · '),
     openOn: (host: string) => `Ouvrir sur ${host}`,
     tabs: { pipe: "Vue d'ensemble", disc: (n: number) => `Discussion · ${n}`, diff: (n: number) => `Modifications · ${n}`, commits: (n: number) => `Commits · ${n}` },
     description: 'Description', details: 'Détails', author: 'Auteur', reviewers: 'Relecteurs', labels: 'Étiquettes', issue: 'Ticket', approvals: 'Approbations',
@@ -2861,7 +2885,7 @@ export const fr = {
     chipUnknown: (kind: string) => `${kind} ?`,
     chipTip: (status: 'missing' | 'unauthenticated' | 'error', cli: string, host: string, machine: string, kind: string) =>
       `${status === 'missing' ? `${cli} n’est pas installé sur ${machine}` : status === 'unauthenticated' ? `${cli} n’est pas connecté à ${host} sur ${machine}` : `${host} ne se lit pas sur ${machine}`} : Ledge ne sait pas si cette branche a une ${kind}.`,
-    asOf: (time: string) => `relevé ${time}`,
+    lastRead: (time: string) => `Dernier relevé à ${time}.`,
     offline: (machine: string, time: string) => `${machine} est hors ligne : MR et PR au relevé de ${time}, sans action possible.`,
     daemonDown: (machine: string, time: string) => `Le daemon de ${machine} ne répond pas : MR et PR au relevé de ${time}. Les actions reviennent avec lui.`,
     outdated: (machine: string) => `Le Ledge de ${machine} est trop ancien pour lire les MR et PR. Mettez-le à jour.`,

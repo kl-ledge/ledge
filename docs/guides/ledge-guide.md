@@ -297,7 +297,7 @@ Toi seul, depuis ton propre terminal. D'une session Ledge ou d'un siège OpenRig
 
 La fenêtre principale est un espace de travail à la manière de VS Code : des onglets en groupes côte à côte, des panneaux et plusieurs fenêtres. De haut en bas et de gauche à droite :
 - **La barre de titre :** le champ de recherche, qui ouvre la palette (`Ctrl+K`), et les boutons qui affichent ou masquent la barre latérale et le panneau du bas.
-- **La barre d'activité**, tout à gauche : « Projets » (un badge rouge pour une autorisation, ambre pour une question), « Rigs » (un badge ambre pour les demandes d'OpenRig), « MR et PR » (un badge pour les pipelines échoués ; absente sur un Windows sans WSL), « Routines », « Tâches » (un badge ambre pour les décisions), puis « Atelier » et, en bas, « Réglages », qui s'ouvrent en onglets. Un second clic sur la vue affichée replie la barre latérale.
+- **La barre d'activité**, tout à gauche : « Projets » (un badge rouge pour une autorisation, ambre pour une question), « Rigs » (un badge ambre pour les demandes d'OpenRig), « MR et PR » (un badge pour les pipelines échoués ; absente sur un Windows sans WSL ; elle s'ouvre en onglet), « Routines », « Tâches » (un badge ambre pour les décisions), puis « Atelier » et, en bas, « Réglages », qui s'ouvrent en onglets. Un second clic sur la vue affichée replie la barre latérale.
 - **La barre latérale :** la vue choisie dans la barre d'activité. Elle se redimensionne en glissant son bord ; un double-clic lui rend sa largeur.
 - **La zone d'édition :** des groupes d'onglets côte à côte. Un groupe vide propose « Nouvelle session », « Aller à une session », « Prochaine demande », OpenRig, l'atelier, un terminal, les réglages et les sessions récentes.
 - **Le panneau du bas** (`Ctrl+J`) : les terminaux et la sortie (les commandes `rig` lancées par Ledge).
@@ -346,10 +346,6 @@ Y renvoyer l'utilisateur pour retrouver une session, ou une session archivée.
 Le menu d'OpenRig sur une machine : celle de l'onglet OpenRig au premier plan, sinon la dernière affichée ; on en change dans la page OpenRig, section « Infrastructure ». En tête, l'état d'OpenRig avec « Redémarrer » et « Arrêter », ou « Démarrer » quand il est arrêté ; un arrêt ou un redémarrage peut demander confirmation juste dessous. Puis les quatre sections de la page OpenRig, « Missions », « Topologie », « Spécifications » et « Infrastructure », décrites plus bas : un clic ouvre la page dessus. En bas, « Réglages OpenRig » et « Lancer un rig… ». La pastille ambre de l'icône Rigs compte les demandes d'OpenRig qui attendent une réponse ; elles se lisent dans « Missions », colonne « À toi ». Les rigs et leurs sièges se voient dans « Topologie », où chaque rig se démarre, se redémarre et s'arrête. Le coordinateur et le kernel y ont aussi leur panneau ; leurs boutons démarrer, redémarrer et arrêter sont dans leur onglet Rig, ouvert par « Ouvrir l'onglet Rig » de ce panneau ou par la palette (« Vue Rig : ledge », « Vue Rig : kernel »).
 
 Y renvoyer l'utilisateur pour démarrer, redémarrer ou arrêter OpenRig, ouvrir une section de la page OpenRig ou lancer un rig.
-
-#### MR et PR (`prs`)
-
-Toutes les MR GitLab et les PR GitHub de l'utilisateur, lues par `gh` et `glab` sur chaque forge connectée, quel que soit le dépôt : celles qu'il a créées, celles qui lui sont assignées, celles qu'il doit relire, et celles des branches des sessions et des sièges. En tête, une recherche (réf, titre, dépôt) et un filtre par rôle : « Toutes », « Créées », « Assignées », « À relire », chacun avec le nombre de ses ouvertes. Les ouvertes viennent d'abord ; les fusionnées et fermées des 7 derniers jours sont repliées en bas. Chacune montre ses rôles (« créée », « assignée », « à relire », « branche suivie »), son hôte, son dépôt, son état, son agent, son pipeline et ses commentaires ouverts. Une même MR ou PR lue par plusieurs machines n'a qu'une ligne. Un clic l'ouvre dans un onglet. Quand `gh` ou `glab` manque ou n'est pas connecté sur une machine, la vue le dit et donne la commande à lancer.
 
 #### Routines (`routines`)
 
@@ -411,6 +407,12 @@ Y renvoyer l'utilisateur pour consulter une maquette sans demander à un agent d
 #### Terminal (`terminal`)
 
 Un terminal en onglet : celui d'un agent (attaché, on peut y taper), la capture d'un siège (lecture seule) ou un shell. Le « + ▾ » du panneau du bas ouvre un shell : WSL, PowerShell, l'invite de commandes, Git Bash, Ledge (les CLI `ledge` et `rig`) ou SSH vers une machine. Un terminal se glisse du panneau du bas vers un groupe, ou hors de la fenêtre, et revient en le déposant sur le panneau du bas.
+
+#### MR et PR (`prs`)
+
+S'ouvre par l'icône « MR et PR » de la barre d'activité, ou par le compte de la barre d'état. Toutes les MR GitLab et les PR GitHub ouvertes de l'utilisateur, lues par `gh` et `glab` sur chaque forge connectée, quel que soit le dépôt, dans un tableau en trois parties : « Mes MR et PR » (créées ou assignées), « À relire », et « Suivies par tes sessions » pour celles que seules les branches des sessions et des sièges amènent. Le mouvement le plus récent vient d'abord. Une ligne donne le titre, la référence, le dépôt, l'agent qui y travaille, les approbations (ou l'auteur, pour une MR à relire), le dernier commentaire, l'état du pipeline par étape et, à droite, un seul fait : conflit, job qui échoue, changements demandés, fils ouverts, approbations manquantes, prête à fusionner… Un clic ouvre la MR ou la PR dans un onglet ; `Ctrl`+clic, à droite. « Relancer » relance un pipeline qui n'a trouvé aucun runner ; « Fusionner… » ouvre la page sur sa confirmation ; « Masquer » cache la ligne jusqu'à son prochain mouvement.
+
+En tête, « Actives » ou « Toutes », la liste des dépôts et une recherche (titre, ticket, référence, dépôt, auteur, branche). « Actives » laisse de côté celles sans mouvement depuis plus de 7 jours et celles que l'utilisateur a masquées ; une ligne en bas dit combien, avec « Tout afficher ». Les fusionnées des 7 derniers jours sont repliées dans « Fusionnées récemment ». Quand `gh` ou `glab` manque, n'est pas connecté ou échoue sur une machine, la vue le dit, donne la commande à lancer et l'heure du dernier relevé.
 
 #### MR ou PR (`pr`)
 
@@ -790,7 +792,7 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 | renommer, archiver, supprimer une session, passer le relais | Session › « Gérer la session », ou `ledge rename`, `ledge archive`, `ledge delete` |
 | trancher une décision, suivre une tâche | la vue Tâches (`Ctrl+/`) (desktop), le fil de la session (mobile), `ledge decide` |
 | demander un travail à OpenRig, suivre une mission, répondre à un agent d'un rig, lire un compte rendu | page OpenRig, « Missions » (desktop) |
-| suivre une MR ou une PR, la faire corriger, la fusionner | vue et onglet MR et PR |
+| suivre une MR ou une PR, la faire corriger, la fusionner | onglets MR et PR, et MR ou PR |
 | démarrer, arrêter, lancer ou régler un rig OpenRig | vue Rigs, vue Rig, page OpenRig (Topologie), Lancer un rig |
 | voir, copier, vérifier ou lancer une spec, lire un rôle | page OpenRig › « Spécifications » |
 | mettre OpenRig à jour, sauvegarder sa base ou revenir en arrière | page OpenRig › Infrastructure, « Mises à jour et sauvegardes » |

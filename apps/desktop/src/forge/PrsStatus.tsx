@@ -6,7 +6,7 @@ import { PrIcon } from './PrIcon';
 import '../styles/forge.css';
 
 /** The status bar's count (mockup statusbar): the open requests, the failed pipelines, those running; a click shows the
- *  sidebar's « MR et PR ». Nothing at zero (docs/mockups/ledge-ide-prs-states.html, state 10). */
+ *  « MR et PR » tab. Nothing at zero (docs/mockups/ledge-ide-prs-states.html, state 10). */
 export function PrsStatus({ prs, onShow }: { prs: readonly FleetPullRequest[]; onShow(): void }): JSX.Element | null {
   const { t } = useI18n();
   const f = t.forge;

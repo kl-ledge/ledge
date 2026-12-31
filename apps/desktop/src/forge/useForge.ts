@@ -1,8 +1,9 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
+import type { ForgeDeskMessage } from '@ledge/protocol';
 import { listedPrs, type Fleet, type FleetFollowedSession, type FleetForgeStatus, type FleetPullRequest } from '@ledge/fleet';
 import { reachOf } from './states';
 
-type ForgeSource = Pick<Fleet, 'prs' | 'forges' | 'onForge'> & Partial<Pick<Fleet, 'followed' | 'machines' | 'mine'>>;
+type ForgeSource = Pick<Fleet, 'prs' | 'forges' | 'onForge'> & Partial<Pick<Fleet, 'followed' | 'machines' | 'mine' | 'mineFailed' | 'readingForges' | 'desk'>>;
 /** A request, `stale` when its machine has fallen: shown as last read, dimmed, without actions (state 4). */
 export type ShownPr = FleetPullRequest & { stale?: boolean };
 export interface ForgeSnapshot {
@@ -12,6 +13,12 @@ export interface ForgeSnapshot {
   listed: readonly ShownPr[];
   /** The sessions each daemon follows, and their repository's forge (the chip « PR ? »). */
   followed: readonly FleetFollowedSession[];
+  /** Every forge that cannot be read, the hosts where only the account's own requests fail included. */
+  unread: readonly FleetForgeStatus[];
+  /** Nothing to show yet: a machine is still at its first read. */
+  reading: boolean;
+  /** The requests hidden and the files seen, null when the local daemon keeps none. */
+  desk: ForgeDeskMessage | null;
   /** When each machine's requests were last read (ms), null for a machine never read. */
   readAt(machine: string): number | null;
 }
@@ -56,10 +63,12 @@ export function useForge(fleet: ForgeSource | null | undefined, now: () => numbe
     const staleMine: ShownPr[] = gone.flatMap(v => (v.mine ?? []).map(p => ({ ...p, stale: true })));
     const times = new Map([...last.current].map(([m, v]) => [m, v.at]));
     const prs: ShownPr[] = [...live, ...stale];
-    const snap: ForgeSnapshot = { prs, listed: listedPrs(prs, [...liveMine, ...staleMine]), forges, followed: fleet.followed?.() ?? [], readAt: m => times.get(m) ?? null };
+    const failing = (fleet.mineFailed?.() ?? []).filter(f => !forges.some(x => x.machineId === f.machineId && x.host === f.host && x.status !== 'ok'));
+    const unread = failing.length ? [...forges.filter(x => !failing.some(f => f.machineId === x.machineId && f.host === x.host)), ...failing] : forges;
+    const snap: ForgeSnapshot = { unread, reading: fleet.readingForges?.() ?? false, desk: fleet.desk?.() ?? null, prs, listed: listedPrs(prs, [...liveMine, ...staleMine]), forges, followed: fleet.followed?.() ?? [], readAt: m => times.get(m) ?? null };
     cache.current = { from: fleet, snap };
     return snap;
   }, [fleet, now]);
   return useSyncExternalStore(subscribe, get, get);
 }
-const EMPTY: ForgeSnapshot = { prs: [], listed: [], forges: [], followed: [], readAt: () => null };
+const EMPTY: ForgeSnapshot = { unread: [], reading: false, desk: null, prs: [], listed: [], forges: [], followed: [], readAt: () => null };

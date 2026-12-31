@@ -2,7 +2,7 @@
  * The MR and PR states v27 does not draw (docs/mockups/ledge-ide-prs-states.html, validated by jde on 2026-11-09): what a
  * machine's forges and daemon let the view show, and the conditions of a merge. Pure: no React, no fleet.
  */
-import type { FleetForgeStatus, FleetPullRequest, PrRoleFilter } from '@ledge/fleet';
+import type { FleetForgeStatus, FleetPullRequest } from '@ledge/fleet';
 import type { PrDetail } from '@ledge/protocol';
 
 /** How a machine's requests can be read and acted on: its daemon answers and serves them, is down (the local one) or offline
@@ -86,6 +86,10 @@ export function mergeConditions(pr: Pick<FleetPullRequest, 'pipeline' | 'approva
 /** Mergeable now: every condition met. */
 export const canMerge = (c: readonly MergeCondition[]): boolean => c.every(x => x.ok);
 
-/** The filter of « MR et PR » (issue #3): a role and a search, kept while the window lives (App holds it). */
-export interface PrsFilter { role: PrRoleFilter; q: string }
-export const NO_PRS_FILTER: PrsFilter = { role: 'all', q: '' };
+/** The filter of « MR et PR »: the active ones or all, one repository ('' for every one) and a search, kept while the window lives (App holds it). */
+export interface PrsFilter { show: 'active' | 'all'; repo: string; q: string }
+export const NO_PRS_FILTER: PrsFilter = { show: 'active', repo: '', q: '' };
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Whether a request is in the filter's repository and holds its search: ref, title (and so its ticket), branch, author, repository; accents and case aside. */
+export const matchesPr = (p: Pick<FleetPullRequest, 'repo' | 'ref' | 'title' | 'branch' | 'author'>, f: Pick<PrsFilter, 'repo' | 'q'>): boolean =>
+  (!f.repo || p.repo === f.repo) && fold(`${p.ref} ${p.title} ${p.branch} ${p.author ?? ''} ${p.repo}`).includes(fold(f.q.trim()));
