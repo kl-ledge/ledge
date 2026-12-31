@@ -43,15 +43,20 @@ function world() {
       },
       copies: { async open(o) { w.asked.push(o); await w.onOpen(o); return { path: `/copies/${w.asked.length}`, cloned: false }; }, async close(p) { w.removed.push(p); return w.onClose(p); } },
       async start(r) { w.starts.push(r); await w.onStart(); add('new', 'working'); return w.sessions.get('new')!; },
-      tell: (id, text) => { w.told.push([id, text]); return true; }, inside: path => [...w.sessions.values()].some(s => s.state !== 'exited' && s.cwd === path), onEnded: e => { w.ends.push(e); if (e.outcome === 'cancelled') w.cancelled.push(e.reason!); }
+      tell: (id, text) => { w.told.push([id, text]); return true; }, inside: path => [...w.sessions.values()].filter(s => s.state !== 'exited' && s.cwd === path).map(s => s.id), onEnded: e => { w.ends.push(e); if (e.outcome === 'cancelled') w.cancelled.push(e.reason!); }
     });
     return { desk, m };
   };
   return Object.assign(w, { boot, add });
 }
 const ask = (o: Partial<ForgeDelegate> = {}) => ({ prId: ID, kind: 'fix' as const, threads: ['d1'], followUp: false, mergeAfter: false, prompt: 'Mind the tests', launch: { tool: 'claude' as const }, ...o });
-/** Until what was started in the background is over. */
-const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 2)); };
+/** Until what was started in the background is over: no file has been read or written for a while, however slow the disk is. */
+const settle = async (): Promise<void> => {
+  for (let quiet = 0; quiet < 20; quiet++) {
+    await new Promise(r => setTimeout(r, 2));
+    if (process.getActiveResourcesInfo().some(x => /^(?:FSReq|CloseReq)/.test(x))) quiet = 0;
+  }
+};
 async function handed(o: Partial<ForgeDelegate> = {}) {
   const w = world(), b = w.boot();
   await b.m.delegate(ask(o)); await settle();
@@ -115,7 +120,7 @@ describe('handing a request over', () => {
   it('says it clones, and a clone or a launch that fails leaves the request free, with the reason', async () => {
     const w = world(), { m, desk } = w.boot(), seen: string[] = [];
     desk.onChange(() => { seen.push(desk.mandate(KEY)!.state); });
-    w.onOpen = async o => { o.onClone!(); await new Promise(r => setTimeout(r, 5)); throw new ForgeError('error', 'no space left'); };
+    w.onOpen = async o => { o.onClone!(); while (!seen.includes('cloning')) await new Promise(r => setTimeout(r, 1)); throw new ForgeError('error', 'no space left'); };
     await m.delegate(ask({ mergeAfter: true })); await settle();
     expect(seen).toContain('cloning');
     expect(desk.mandate(KEY)).toMatchObject({ state: 'failed', error: 'no space left' });
@@ -123,6 +128,18 @@ describe('handing a request over', () => {
     w.onOpen = async () => {}; w.onStart = async () => { throw new Error('codex is not installed'); };
     await m.delegate(ask()); await settle();
     expect([desk.mandate(KEY), w.removed]).toMatchObject([{ state: 'failed', error: 'codex is not installed', copies: [] }, ['/copies/2']]);
+  });
+  it('the request is free again only once its failure is written down', async () => {
+    const w = world(), { m, desk } = w.boot();
+    w.onStart = async () => { throw new Error('codex is not installed'); };
+    await m.delegate(ask());
+    for (;;) {
+      const { state, error, copies } = desk.mandate(KEY)!;
+      const busy = await m.delegate(ask()).then(() => false, (e: ForgeRefusal) => e.code === 'busy');
+      if (!busy) { expect({ state, error, copies }).toEqual({ state: 'failed', error: 'codex is not installed', copies: [] }); break; }
+      await new Promise(r => setTimeout(r, 1));
+    }
+    await settle();
   });
   it('a daemon stopped while it started the agent says so', async () => {
     const w = world(), a = w.boot();
@@ -235,6 +252,13 @@ describe('the agent\'s texts', () => {
     await h.m.tick();
     expect(h.texts().map(t => t.state)).toEqual(['proposed', 'kept']);
   });
+  it('a very long line, kept only in part, is not said changed when it did not', async () => {
+    const h = await handed(), long = `@@ -1,1 +1,2 @@\n one\n+${'x'.repeat(2500)}`;
+    h.w.detail.files[0]!.patch = long;
+    await h.propose(line(2));
+    h.w.pr.headSha = NEXT; await h.m.tick();
+    expect(h.texts()[0]!.note).toBeUndefined();
+  });
   it('keeps what it found of earlier remarks and where to begin, only about this request', async () => {
     const h = await handed({ kind: 'review' });
     await h.m.command('new', '!41', { op: 'propose', proposal: { checks: [{ threadId: 'd1', ok: true, body: 'fixed' }, { threadId: 'no', ok: true, body: 'x' }], startWith: 'src/a.ts' } });
@@ -296,8 +320,11 @@ describe('the end of a mandate', () => {
     const h = await handed();
     h.w.sessions.get('new')!.cwd = '/copies/1';
     await h.m.command('new', '!41', { op: 'done', summary: 'ok' });
-    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
-    await expect(h.m.delegate(ask({ launch: undefined, session: 'elsewhere' }))).rejects.toMatchObject({ code: 'busy' });
+    // The one the request was handed to is named, even when another is there too.
+    h.w.sessions.get('elsewhere')!.cwd = '/copies/1';
+    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy', session: 'new' });
+    h.w.sessions.get('elsewhere')!.cwd = '/w/elsewhere';
+    await expect(h.m.delegate(ask({ launch: undefined, session: 'elsewhere' }))).rejects.toMatchObject({ code: 'busy', session: 'new' });
     h.w.pr.headSha = NEXT;
     await h.m.delegate(ask({ launch: undefined, session: 'new' })); await settle();
     // Its folder is where it left it: it is told which commit is the last.
@@ -407,7 +434,7 @@ describe('merge afterwards', () => {
     h.w.onMerge = () => new Promise(r => { answer = r; });
     await h.done();
     expect(h.w.merges).toEqual([HEAD]);
-    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
+    expect((await h.m.delegate(ask()).catch((e: ForgeRefusal) => e))).toMatchObject({ code: 'busy', session: undefined });
     answer(); await settle();
     expect(h.after().state).toBe('merged');
     // Even one written by another way, waiting for a merge of its own, keeps what it is, whatever the late answer.

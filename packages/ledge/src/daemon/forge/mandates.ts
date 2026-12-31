@@ -38,7 +38,7 @@ export interface Mandates {
   close(): void;
 }
 
-/** The line of a patch on one side: its text with its sign, and its number on the other side when it did not change. */
+/** The line of a patch on one side: its text with its sign, cut as a text of a review keeps it, and its number on the other side when it did not change. */
 export function lineIn(patch: string, side: 'old' | 'new', line: number): { code: string; other?: number } | undefined {
   let old = 0, now = 0;
   for (const l of patch.split('\n')) {
@@ -47,7 +47,7 @@ export function lineIn(patch: string, side: 'old' | 'new', line: number): { code
     const c = l[0];
     if (c === '\\' || (c !== ' ' && c !== '+' && c !== '-' && l !== '')) continue;
     const isOld = c !== '+', isNew = c !== '-';
-    if (side === 'old' ? isOld && old === line : isNew && now === line) return { code: l || ' ', ...(isOld && isNew ? { other: side === 'old' ? now : old } : {}) };
+    if (side === 'old' ? isOld && old === line : isNew && now === line) return { code: (l || ' ').slice(0, 2000), ...(isOld && isNew ? { other: side === 'old' ? now : old } : {}) };
     if (isOld) old++;
     if (isNew) now++;
   }
@@ -92,7 +92,7 @@ export function createMandates(deps: {
   /** The owner's folder of a repository, when this machine has one. */ local(pr: PullRequest): Promise<string | undefined>;
   start(req: StartRequest): Promise<Session>;
   /** Types a line for a session at its next free moment; false when nothing can be typed there. */ tell(session: string, text: string): boolean;
-  /** Whether a live session works in this folder, or below it. */ inside(path: string): boolean;
+  /** The live sessions that work in this folder, or below it. */ inside(path: string): string[];
   /** A merge asked for ahead ended without the owner: once for each, and only when the disk keeps it, or a restart would say it again. */ onEnded?: (end: MergeEnd) => void;
   now?: () => number;
 }): Mandates {
@@ -158,7 +158,7 @@ export function createMandates(deps: {
   async function drop(key: string): Promise<void> {
     for (const path of desk.mandate(key)?.copies ?? []) {
       // Under a session that still works there, one before this mandate perhaps: looked at again later.
-      if (tried.has(path) || deps.inside(path)) continue;
+      if (tried.has(path) || deps.inside(path).length) continue;
       tried.add(path);
       const r = await copies.close(path).catch((e: unknown) => ({ kept: redact(e instanceof Error ? e.message : String(e)).slice(0, 400) }));
       if ('kept' in r) { log(`forge: ${path} stays: ${r.kept}`); await change(key, m => ({ ...m, kept: { path, why: r.kept } })); }
@@ -316,7 +316,7 @@ export function createMandates(deps: {
         if (!l) throw new Error(`la ligne ${at.line} (${at.side}) de ${at.path} n’est pas dans ses changements`);
         // An unchanged line is on both sides: always told by its new number.
         const [side, line, otherLine] = l.other === undefined ? [at.side, at.line, undefined] as const : at.side === 'new' ? ['new', at.line, l.other] as const : ['new', l.other, at.line] as const;
-        place = { kind: 'line', path: at.path, side, line, ...(otherLine ? { otherLine } : {}), ...(f.from ? { from: f.from } : {}), code: l.code.slice(0, 2000) };
+        place = { kind: 'line', path: at.path, side, line, ...(otherLine ? { otherLine } : {}), ...(f.from ? { from: f.from } : {}), code: l.code };
       } else if (at.kind === 'request') {
         if (m.kind !== 'fix' || !m.followUp) throw new Error('aucune demande de suite n’est attendue ici');
         if (!BRANCH.test(at.branch) || !BRANCH.test(at.target)) throw new Error('nom de branche refusé');
@@ -363,7 +363,8 @@ export function createMandates(deps: {
         const at = s && (s.workdir || s.cwd), within = (path: string): boolean => at === path || !!at?.startsWith(path + sep);
         const own = s && pr.sessions.includes(s.id) ? at : had?.copies.find(within);
         // A copy used again is moved to the last commit: never under an agent, whose work in hand would be mixed with it.
-        if (own === undefined && had?.copies.some(deps.inside)) throw new ForgeRefusal('busy', 'an agent still works in the copy of this request: give it to that agent, or end its session');
+        const there = own === undefined ? had?.copies.flatMap(deps.inside) ?? [] : [];
+        if (there.length) throw new ForgeRefusal('busy', 'an agent still works in the copy of this request: give it to that agent, or end its session', there.find(id => id === had?.session) ?? there[0]);
         await desk.setMandate(key, {
           key, prId: pr.id, title: oneLine(pr.title).slice(0, 200), kind: ask.kind, state: 'working', startedAt, threads, followUp: ask.followUp, prompt: ask.prompt, copies: had?.copies ?? [], ...(had?.kept ? { kept: had.kept } : {}),
           ...(s ? { tool: s.tool, name: s.name } : ask.launch ? { tool: ask.launch.tool, ...(ask.launch.name ? { name: ask.launch.name } : {}) } : {}), ...(since ? { since } : {}),

@@ -168,6 +168,9 @@ describe('server: pull and merge requests', () => {
     while (desk.mandates![0]!.state !== 'done') desk = await c.next('forge.desk') as ForgeDeskMessage;
     expect(desk).toMatchObject({ mandates: [{ summary: 'All fixed' }], texts: { [mine.url.toLowerCase()]: [{ state: 'proposed', body: 'Done', by: m.session }] } });
     expect(acts).toEqual([]);
+    // It still works in the copy: another is refused, and it is the one to offer.
+    c.send({ type: 'forge.delegate', requestId: 'g2', prId, kind: 'fix', threads: [], followUp: false, mergeAfter: false, prompt: '', launch: { tool: 'claude' } });
+    expect(await c.next('forge.delegate.reply')).toMatchObject({ requestId: 'g2', ok: false, code: 'busy', session: m.session });
   });
 
   it('says how a merge asked for ahead ended to a front that connects, until it is seen', async () => {

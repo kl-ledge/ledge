@@ -427,7 +427,8 @@ export const ForgeDelegateSchema = z.object({
   prompt: z.string().max(FORGE_BODY_MAX)
 });
 export type ForgeDelegate = z.infer<typeof ForgeDelegateSchema>;
-/** Given once the mandate is kept; the clone and the launch go on, told by `forge.desk`. `busy`: the request is already handed over. */
+/** Given once the mandate is kept; the clone and the launch go on, told by `forge.desk`. `busy`: the request is already handed over, its merge is asked for,
+ *  or an agent still works in its copy: `session` is then that agent, which can go on with it. */
 export const ForgeDelegateReplySchema = z.object({ type: z.literal('forge.delegate.reply'), requestId: z.string(), ok: z.boolean(), session: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeDelegateReply = z.infer<typeof ForgeDelegateReplySchema>;
 /** Client → its local daemon, one of the two: gives up the merge a mandate waits for (`mergeAfter: null`), or stops saying how it ended
