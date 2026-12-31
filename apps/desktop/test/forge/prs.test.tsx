@@ -1,4 +1,5 @@
 // A request's page (docs/mockups/mr-pr/index.html; docs/superpowers/specs/2026-12-31-mr-pr-design.md, §5).
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FleetPullRequest } from '@ledge/fleet';
@@ -89,12 +90,31 @@ describe('a request\'s page', () => {
   });
 
   it('« Fusionner… » pressed in the table opens the confirmation, only when it can be merged', async () => {
-    (await show(pr(), {}, { askMerge: 1 })).unmount();
-    await show(pr(), {}, { askMerge: 1 });
+    const taken = vi.fn();
+    await show(pr(), {}, { askMerge: true, onMergeTaken: taken });
     expect(screen.getByRole('group', { name: /Fusionner !7/ })).toBeTruthy();
+    expect(taken).toHaveBeenCalled();
+  });
+  it('that press serves once: cancelled, closed and opened again by its row, the page asks nothing', async () => {
+    const p = pr();
+    let answer = () => {};
+    const wait = new Promise<void>(r => { answer = r; });
+    const fleet = { prDetail: vi.fn(async () => { await wait; return detail(p); }), prAct: vi.fn() } as never;
+    function Tab() {
+      const [ask, setAsk] = useState(true), [on, setOn] = useState(true);
+      return <><button onClick={() => setOn(x => !x)}>onglet</button>{on && <PrPage pr={p} fleet={fleet} agent={null} askMerge={ask} onMergeTaken={() => setAsk(false)} onAskAgent={() => true} onOpenAgent={() => {}} onOpenUrl={() => {}} notify={() => {}} now={() => NOW} />}</>;
+    }
+    render(<LangProvider lang="fr"><Tab /></LangProvider>);
+    await act(async () => { answer(); });
+    fireEvent.click(within(screen.getByRole('group', { name: /Fusionner !7/ })).getByRole('button', { name: 'Annuler' }));
+    fireEvent.click(screen.getByRole('button', { name: 'onglet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'onglet' }));
+    await act(async () => {});
+    expect(screen.queryByRole('group', { name: /Fusionner !7/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Fusionner…' })).toBeTruthy();
   });
   it('a missing condition offers no merge, and the column says which', async () => {
-    await show(pr({ approvals: { given: 0, required: 1 }, approvedBy: [], mergeable: false }), { mergeBlockers: ['approvals'] }, { askMerge: 1 });
+    await show(pr({ approvals: { given: 0, required: 1 }, approvedBy: [], mergeable: false }), { mergeBlockers: ['approvals'] }, { askMerge: true });
     expect(screen.queryByRole('button', { name: /^Fusionner/ })).toBeNull();
     expect(within(screen.getByRole('list', { name: 'Pour fusionner' })).getAllByRole('listitem').map(x => x.textContent)).toEqual(['✕Il manque 1 approbation', '✓Pipeline réussi', '✓Aucun conflit', '✓Sortie de brouillon']);
   });

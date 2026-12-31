@@ -140,7 +140,7 @@ export function checksOf(r: GqlRollup | null | undefined): Pick<PrCore, 'stages'
     ? { name: c.context ?? '?', group: null, at: c.createdAt, conclusion: c.state ?? '', status: rollup([c]) }
     : { name: c.name ?? '?', group: c.checkSuite?.workflowRun?.workflow?.name ?? null, at: c.completedAt, conclusion: c.conclusion ?? '', status: jobStatus(c.status ?? '', c.conclusion ?? '') }));
   const bad = all.find(c => c.status === 'fail');
-  const failed = bad ? { job: bad.name, ...(bad.conclusion.toUpperCase() === 'STARTUP_FAILURE' ? { infra: true as const } : {}) } : undefined;
+  const failed = bad ? { job: bad.name } : undefined;
   if (r?.contexts?.pageInfo?.hasNextPage) return present({ failed });
   const groups = [...new Set(all.map(c => c.group))].sort((a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)));
   const over = all.every(c => c.status !== 'run' && c.status !== 'wait');

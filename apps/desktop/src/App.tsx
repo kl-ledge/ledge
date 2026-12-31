@@ -1059,7 +1059,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   };
   const [prsFilter, setPrsFilter] = useState<PrsFilter>(NO_PRS_FILTER);
   /** « Fusionner… » pressed in the table, counted by request: its page opens on the confirmation. */
-  const [prMerge, setPrMerge] = useState<Readonly<Record<string, number>>>({});
+  const [prMerge, setPrMerge] = useState<string | null>(null);
+  const takePrMerge = useCallback(() => setPrMerge(null), []);
   const machineLabel = (id: string) => machines.find(m => m.id === id)?.label ?? id;
   /** A request's agent: the session or seat on its branch (the most recently active). */
   const prAgentOf = (p: FleetPullRequest) => p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
@@ -1174,7 +1175,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           lines={forgeLines(forge.unread, machines, forge.readAt)} noneReadable={noForgeReadable(forge.unread)} reading={forge.reading} machineLabel={machineLabel}
           onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
           onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
-          canAct={answers} onMerge={p => { setPrMerge(m => ({ ...m, [p.id]: (m[p.id] ?? 0) + 1 })); onTab({ kind: 'pr', ref: p.id }); }}
+          canAct={answers} onMerge={p => { setPrMerge(p.id); onTab({ kind: 'pr', ref: p.id }); }}
           onRerun={async p => { try { const r = await fleet!.prAct(p.id, p.machineId, { kind: 'rerun' }); if (r.command) notify(r.command); } catch (e) { notify(t.forge.rerunFailed((e as { message?: string }).message ?? '')); } }}
           afterMerge={p => fleet!.prDetail(p.id, p.machineId).then(d => d.afterMerge)}
           hidden={forge.desk?.hidden} {...(forge.desk ? { onHide: (p: FleetPullRequest) => {
@@ -1185,7 +1186,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const listed = prOf(tab.ref), p = listed ?? lastPr.current.get(tab.ref);
         if (!p) return forge.reading ? null : <p className="prp-empty">{t.forge.goneBlank}</p>;
         const a = prAgentOf(p);
-        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge[p.id] ?? 0} gone={!listed}
+        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge === p.id} onMergeTaken={takePrMerge} gone={!listed}
           {...(forge.desk ? { seen: forge.desk.seen[prKey(p.url)] ?? NO_SEEN, onSeen: (path: string, print: string | null) => fleet!.setDesk(p.url, { seen: { path, print } }) } : {})}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}

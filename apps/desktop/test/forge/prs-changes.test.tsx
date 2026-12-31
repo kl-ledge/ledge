@@ -141,6 +141,15 @@ describe('the changed files', () => {
     expect(region('src/cart.ts').querySelector('.prp-code > :last-child')).toHaveTextContent('Ligne partie');
   });
 
+  it('an old comment is not put on the line that took its number, and « Voir dans le diff » goes to its file', () => {
+    const scroll = vi.fn(); Element.prototype.scrollIntoView = scroll;
+    show({ threads: [{ id: 't', resolvable: true, resolved: false, file: 'src/pay/tax.ts', line: 2, code: '+const ttl = 30;', comments: [{ id: 'c', author: 'lea', at: AT, body: 'Trop court' }] }] }, { at: { file: 'src/pay/tax.ts', line: 2, code: '+const ttl = 30;' } });
+    expect(document.querySelector('.hit')).toBeNull();
+    expect(region('src/pay/tax.ts').querySelector('.prp-code > :last-child')).toHaveTextContent('Trop court');
+    expect(scroll.mock.contexts).toEqual([region('src/pay/tax.ts')]);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it('107 files: only those near the screen draw their lines, and « Voir dans le diff » opens its own even ticked', () => {
     const watched = new Map<Element, (e: { isIntersecting: boolean }[]) => void>();
     vi.stubGlobal('IntersectionObserver', class { constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {} observe(el: Element) { watched.set(el, this.cb); } disconnect() {} });

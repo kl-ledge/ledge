@@ -38,8 +38,9 @@ export interface PrPageProps {
   notify(text: string): void;
   /** The files marked « Vu », with the print each was seen at, and how to mark one; absent when the local daemon keeps none. */
   seen?: Readonly<Record<string, string>>; onSeen?(path: string, print: string | null): Promise<void>;
-  /** Raised each time « Fusionner… » is pressed in the table: the confirmation opens, if the request can still be merged. */
-  askMerge?: number;
+  /** « Fusionner… » was pressed in the table: the confirmation opens, if the request can still be merged. Taken at once, so that
+   *  it serves only one time. */
+  askMerge?: boolean; onMergeTaken?(): void;
   now?(): number;
 }
 
@@ -52,7 +53,7 @@ const NO_PRS: readonly FleetPullRequest[] = [];
 /** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
  *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
  *  request, again when it changes. */
-export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0, seen, onSeen, now = Date.now }: PrPageProps): JSX.Element {
+export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = false, onMergeTaken, seen, onSeen, now = Date.now }: PrPageProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, at = now();
   // Its machine down, offline, or the request as last read: every action off, its reason in the tip; « Ouvrir sur … » stays.
@@ -112,12 +113,13 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const section = sectionOf(pr), fact = prFact(pr), ended = pr.state === 'merged' || pr.state === 'closed';
   const conditions = useMemo(() => (detail ? mergeConditions(pr, detail) : []), [pr, detail]);
   const ready = detail !== null && !ended && section !== 'review' && canMerge(conditions);
-  const asked = useRef(0);
+  const asked = useRef(false);
   useEffect(() => {
-    if (!detail || askMerge === asked.current) return;
-    asked.current = askMerge;
+    if (askMerge) { asked.current = true; onMergeTaken?.(); }
+    if (!detail || !asked.current) return;
+    asked.current = false;
     setMerge(ready);
-  }, [askMerge, detail, ready]);
+  }, [askMerge, onMergeTaken, detail, ready]);
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
   const threads = detail?.threads ?? [], open = threads.filter(x => x.resolvable && !x.resolved);

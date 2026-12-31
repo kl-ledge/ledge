@@ -50,7 +50,7 @@ export function Thread({ thread, ctx, patch, inDiff = false, onSeeInDiff }: { th
   return (
     <article className="prp-th">
       {thread.file && !inDiff && <>
-        <div className="prp-src"><span>{thread.line !== undefined ? f.fileLine(thread.file, thread.line) : thread.file}</span>
+        <div className="prp-src"><span>{thread.line !== undefined && (around || !patch) ? f.fileLine(thread.file, thread.line) : thread.file}</span>
           {onSeeInDiff && <button type="button" className="prs-btn q" onClick={onSeeInDiff}>{f.seeInDiff}</button>}</div>
         {around ? <div className="prp-code">{around.rows.map((r, i) => <DiffLine key={i} row={r} hit={i === around.hit} />)}</div>
           : thread.code && <div className="prp-code"><DiffLine row={{ kind: thread.code[0] === '+' ? 'add' : thread.code[0] === '-' ? 'del' : 'same', text: thread.code.slice(1) }} /></div>}

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prKey, type ForgeDeskMessage, type PullRequest } from '@ledge/protocol';
@@ -65,15 +65,15 @@ describe('the forge desk', () => {
     expect(Object.keys(open().state().hidden)).toHaveLength(2);
   });
 
-  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a file it may not read is left as it is, the change refused', async () => {
-    await open().set(url(1), { hidden: AT });
-    const was = readFileSync(file, 'utf8');
-    chmodSync(file, 0o000);
+  it('a file it cannot read is left as it is, the change refused', async () => {
+    // A folder in its place cannot be read as a file, on any system and whatever the rights.
+    mkdirSync(file);
+    writeFileSync(join(file, 'kept'), 'x');
     const d = open();
-    await expect(d.set(url(2), { hidden: AT })).rejects.toThrow(/EACCES/);
+    await expect(d.set(url(2), { hidden: AT })).rejects.toThrow(/EISDIR|EPERM|EACCES/);
     expect(d.state().hidden).toEqual({});
-    chmodSync(file, 0o600);
-    expect(readFileSync(file, 'utf8')).toBe(was);
+    expect(readFileSync(join(file, 'kept'), 'utf8')).toBe('x');
+    expect(readdirSync(dir).filter(n => n.startsWith('forge-desk'))).toEqual(['forge-desk.json']);
   });
 
   it('refuses a request past the bound, and keeps the others', async () => {

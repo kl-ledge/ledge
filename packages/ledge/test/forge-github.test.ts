@@ -8,7 +8,7 @@ import { Store } from '../src/daemon/store.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { forgeOf, type ForgeRun } from '../src/daemon/forge/run.js';
-import { ForgeRefusal, PATCH_BUDGET } from '../src/daemon/forge/types.js';
+import { ForgeRefusal, PATCH_BUDGET, patchIn } from '../src/daemon/forge/types.js';
 
 const FX = join(import.meta.dirname, 'fixtures', 'forge');
 const fx = (f: string): string => readFileSync(join(FX, f), 'utf8');
@@ -212,6 +212,13 @@ describe('GitHub detail', () => {
     expect(calls.at(-1)!.args).toEqual(['pr', 'diff', '13506', '-R', 'cli/cli', '--color', 'never']);
     await expect(reader.file(repo, 13506, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
     await expect(reader.file(repo, 13506, '--help')).rejects.toMatchObject({ code: 'invalid' });
+  });
+  it('finds a file in a whole diff by its name, a space or an accent in it included', () => {
+    // As `git diff` writes them: a tab after a name with a space, quotes and octal bytes for an accent.
+    const diff = 'diff --git a/mon fichier.txt b/mon fichier.txt\n--- a/mon fichier.txt\t\n+++ b/mon fichier.txt\t\n@@ -1 +1 @@\n-a\n+b\ndiff --git "a/\\303\\251t\\303\\251.txt" "b/\\303\\251t\\303\\251.txt"\n--- "a/\\303\\251t\\303\\251.txt"\n+++ "b/\\303\\251t\\303\\251.txt"\n@@ -1 +1 @@\n-c\n+d\n';
+    expect(patchIn(diff, 'mon fichier.txt')).toBe('@@ -1 +1 @@\n-a\n+b');
+    expect(patchIn(diff, 'été.txt')).toBe('@@ -1 +1 @@\n-c\n+d');
+    expect(patchIn(diff, 'fichier.txt')).toBeUndefined();
   });
   it('what changed since the account\'s last review, only when the pushes follow it one after the other', async () => {
     const from = 'b'.repeat(40);
@@ -423,7 +430,8 @@ describe('GitHub: what a request carries for the table (MR and PR rework)', () =
     expect(pr).toMatchObject({ pipeline: 'fail', stages: ['fail', 'ok', 'ok'], failed: { job: 'browser' }, pipelineEndedAt: '2026-11-08T10:09:00.000Z' });
     expect(pr.failed).not.toHaveProperty('infra');
     const infra = await read({ commits: checks('FAILURE', [job('CI', 'unit', 'COMPLETED', 'STARTUP_FAILURE')]) });
-    expect(infra.pr.failed).toEqual({ job: 'unit', infra: true });
+    // A workflow file GitHub refuses ends that way too: nothing says it is a runner's doing.
+    expect(infra.pr.failed).toEqual({ job: 'unit' });
     const running = await read({ commits: checks('PENDING', [job('CI', 'unit', 'IN_PROGRESS', ''), job('CI', 'lint', 'COMPLETED', 'SUCCESS', '2026-11-08T10:03:00Z')]) });
     expect(running.pr).toMatchObject({ pipeline: 'run', stages: ['run'] });
     expect(running.pr.pipelineEndedAt).toBeUndefined();

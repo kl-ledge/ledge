@@ -31,9 +31,9 @@ type Refusal = { name: string; reason: string };
  *  every one has answered, refused or timed out; then the merged result goes out under `rid`. */
 type PendingBroadcast = { rid: string; waiting: Map<string, ReturnType<typeof setTimeout>>; parts: Map<string, string>; sent: { id: string; name: string }[]; refused: Refusal[]; reasons: string[]; silent: number; asked: number; empty?: string };
 type BroadcastMessage = Extract<ClientMessage, { type: 'session.broadcast' }>;
-/** The longest rid a `session.broadcast` takes (its schema). */
 /** What each forge message asks, for the answer its failure takes. */
 const FORGE_ASK = { 'forge.detail': 'detail', 'forge.file': 'file', 'forge.act': 'act', 'forge.desk.set': 'desk' } as const;
+/** The longest rid a `session.broadcast` takes (its schema). */
 const RID_MAX = 100;
 /** FNV-1a, 64 bits, as 16 hex characters: a long part rid made short, the same each time (so a resend is deduped). */
 function fnv1a64(text: string): string {

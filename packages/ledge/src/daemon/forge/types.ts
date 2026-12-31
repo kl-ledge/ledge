@@ -159,12 +159,22 @@ export function sinceOf(from: string, files: readonly RawFile[]): PrDetail['sinc
   const shown = withinBudget(files);
   return shown.some(f => f.more) ? undefined : { from, files: shown };
 }
+/** A `---` or `+++` line with its file's plain name: git ends a name that holds a space with a tab, and quotes one that holds an accent,
+ *  its bytes in octal. */
+function gitName(line: string): string {
+  const m = /^(---|\+\+\+) (?:"(.*)"|(.*?))\t?$/.exec(line);
+  if (!m) return line;
+  if (m[2] === undefined) return `${m[1]} ${m[3]}`;
+  const bytes: Buffer[] = [], plain: Record<string, string> = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v' };
+  for (const x of m[2].matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/g)) bytes.push(x[1] ? Buffer.from([parseInt(x[1], 8)]) : Buffer.from(x[2] ? plain[x[2]] ?? x[2] : x[3]!));
+  return `${m[1]} ${Buffer.concat(bytes).toString('utf8')}`;
+}
 /** A file's part of a whole diff (`git diff`), from its first hunk; undefined when the diff holds none for it. */
 export function patchIn(diff: string, path: string): string | undefined {
   for (const part of diff.split(/^diff --git /m)) {
     const at = part.search(/^@@ /m);
     if (at < 0) continue;
-    const head = part.slice(0, at).split('\n');
+    const head = part.slice(0, at).split('\n').map(gitName);
     if (head.includes(`+++ b/${path}`) || (head.includes('+++ /dev/null') && head.includes(`--- a/${path}`))) return part.slice(at).replace(/\n$/, '');
   }
   return undefined;

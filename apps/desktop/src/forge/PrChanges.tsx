@@ -106,6 +106,13 @@ interface FileViewProps extends Pick<PrChangesProps, 'ctx' | 'readFile' | 'onRel
 function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, readFile, onReload, reason, mount }: FileViewProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
+  const box = useRef<HTMLElement>(null);
+  // Once, when the page opens on this file: at the line asked for, or at its head when the line is no longer there.
+  useEffect(() => {
+    if (!target) return;
+    const line = box.current?.querySelector('[data-hit]');
+    (line ?? box.current)?.scrollIntoView?.({ block: line ? 'center' : 'start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // « Voir dans le diff » opens it even when it is ticked or long.
   const [asked, setAsked] = useState(!!target);
   const [loaded, setLoaded] = useState<{ patch: string } | { error: string; stale: boolean } | 'busy' | null>(null);
@@ -127,7 +134,7 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, read
     return <Lines patch={patch} split={split} threads={threads} whole={whole} ctx={ctx} target={target} />;
   };
   return (
-    <section className="prp-file" ref={mount} aria-label={file.path}>
+    <section className="prp-file" ref={el => { box.current = el; mount(el); }} aria-label={file.path}>
       <header><span className="mono" title={file.path}>{file.path}</span><Counts file={file} />{file.change && <small>{file.change === 'renamed' ? f.renamedFrom(file.from ?? '') : f.change[file.change]}</small>}
         {onSeen && <label><input type="checkbox" checked={seen} onChange={e => { setAsked(false); onSeen(e.target.checked); }} />{f.seen}</label>}</header>
       {body()}
@@ -138,7 +145,6 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, read
 /** A file's lines, each with the threads it carries. */
 function Lines({ patch, split, threads, whole, ctx, target }: { patch: string; split: boolean; threads: readonly PrThread[]; whole: boolean; ctx: TalkContext; target?: DiffTarget }): JSX.Element {
   const [mount, near, height] = useNear(!!target);
-  const hit = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => (near ? diffRows(patch) : []), [near, patch]);
   const { at, loose, wanted } = useMemo(() => {
     const at = new Map<number, PrThread[]>(), loose: PrThread[] = [];
@@ -148,11 +154,9 @@ function Lines({ patch, split, threads, whole, ctx, target }: { patch: string; s
     }
     return { at, loose, wanted: target?.line === undefined ? -1 : rowOfLine(rows, target.line, target.code) };
   }, [rows, threads, target]);
-  // Once, when the page opens on that line.
-  useEffect(() => { if (target) hit.current?.scrollIntoView?.({ block: 'center' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!near) return <div ref={mount} className="prp-code" style={{ height: height ?? patch.split('\n').length * 20 + 8 }} />;
   const talk = (...ids: (number | undefined)[]) => [...new Set(ids)].flatMap(i => (i === undefined ? [] : at.get(i) ?? [])).map(x => <div key={x.id} className="prp-inl"><Thread thread={x} ctx={ctx} inDiff /></div>);
-  const anchor = (i: number | undefined) => (i !== undefined && i === wanted ? { ref: hit } : {});
+  const anchor = (i: number | undefined) => (i !== undefined && i === wanted ? { 'data-hit': '' } : {});
   return (
     <div ref={mount} className={`prp-code${split ? ' split' : ''}`}>
       {split

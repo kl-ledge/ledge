@@ -24,7 +24,7 @@ const MAX_PAGES = 20;
 interface GlListNode extends GlTold { iid: string; state: string; sourceBranch: string; updatedAt: string; sourceProject?: { fullPath: string } | null }
 interface GlApprovals { approved?: boolean; approvals_required?: number; approvals_left?: number; approved_by?: Array<{ user?: GlUser }> }
 interface GlNote { id: number; type?: string | null; body: string; author?: GlUser; created_at: string; system?: boolean; resolvable?: boolean; resolved?: boolean;
-  position?: { new_path?: string; old_path?: string; new_line?: number | null; old_line?: number | null } | null }
+  position?: { new_path?: string; old_path?: string; new_line?: number | null; old_line?: number | null; head_sha?: string } | null }
 interface GlDiscussion { id: string; individual_note?: boolean; notes: GlNote[] }
 interface GlDiff { new_path: string; old_path: string; diff: string; new_file?: boolean; renamed_file?: boolean; deleted_file?: boolean; collapsed?: boolean | null; too_large?: boolean | null }
 /** A binary file's « diff » is one sentence, never a hunk; a file GitLab folded or found too large has none, nor its lines counted. */
@@ -88,11 +88,11 @@ interface GlTold {
 }
 type Told = Pick<PrCore, 'stages' | 'failed' | 'pipelineEndedAt' | 'changesBy'>;
 /**
- * Whether a job failed because no runner took it or GitLab itself failed: by its code (REST), or by the sentence GraphQL gives for that
- * code. A script that fails or runs too long is the request's own matter.
+ * Whether a job failed because no runner took it: by its code (REST), or by the sentence GraphQL gives for that code. Anything else,
+ * a runner that broke included, is an ordinary failure, whose log says more.
  */
-const INFRA_CODES = new Set(['runner_system_failure', 'runner_unsupported', 'no_matching_runner', 'stuck_or_timeout_failure', 'stuck_pending_no_matching_runners', 'stuck_pending_with_matching_runners', 'stuck_pending_no_active_runners', 'scheduler_failure', 'data_integrity_failure', 'api_failure', 'server_failure']);
-export const infraOf = (why: string | null | undefined): boolean => !!why && (INFRA_CODES.has(why) || /\brunners?\b|job got stuck|API failure|unknown job problem/i.test(why));
+const INFRA_CODES = new Set(['no_matching_runner', 'stuck_pending_no_matching_runners', 'stuck_pending_no_active_runners']);
+export const infraOf = (why: string | null | undefined): boolean => !!why && (INFRA_CODES.has(why) || /no (?:matching|active) runners?\b/i.test(why));
 const failedJob = (name: string, why: string | null | undefined): PrCore['failed'] => ({ job: name, ...(infraOf(why) ? { infra: true as const } : {}) });
 function toldOf(n: GlTold): Told {
   const p = n.headPipeline, status = glStatus(p?.status?.toLowerCase());
@@ -397,8 +397,9 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         if (!notes.length) return [];
         const pos = notes[0]!.position;
         const file = pos?.new_path ?? pos?.old_path;
-        const line = pos?.new_line ?? pos?.old_line ?? undefined;
-        const code = file && pos ? diffLine(byPath.get(file) ?? '', pos.new_line, pos.old_line) : undefined;
+        // A comment GitLab could not carry over to the last push keeps the line it had then, which is another one now.
+        const line = pos?.head_sha && pos.head_sha !== mr.sha ? undefined : pos?.new_line ?? pos?.old_line ?? undefined;
+        const code = file && pos && line !== undefined ? diffLine(byPath.get(file) ?? '', pos.new_line, pos.old_line) : undefined;
         const resolvable = notes.some(n => n.resolvable);
         return [{ id: d.id, resolvable, resolved: resolvable && !isOpen(d), ...(file ? { file } : {}), ...(line ? { line } : {}), ...(code ? { code } : {}),
           comments: notes.map(n => ({ id: String(n.id), author: n.author?.username ?? '?', at: iso(n.created_at), body: n.body })) }];

@@ -9,7 +9,7 @@ shop-web ; Lea, Marc). Otto est une session de shop.
 
 | | Ce qu'on voit | Légende incrustée | Durée |
 |---|---|---|---|
-| 1 | La vue s'ouvre : « À relire », puis « Mes MR et PR ». Le pointeur suit la colonne « État ». | Un tableau dit où en est chaque demande | 5 s |
+| 1 | La vue s'ouvre : « Mes MR et PR », puis « À relire ». Le pointeur suit la colonne « État ». | Un tableau dit où en est chaque demande | 5 s |
 | 2 | Clic sur « Masquer » au bout d'une ligne : la demande quitte « Actives ». | Masque ce qui ne t'intéresse plus | 3 s |
 | 3 | Clic sur « Garder le panier quand la session expire » : le bandeau, puis le fil de Lea avec sa ligne de code. | Chaque commentaire vient avec sa ligne de code | 5 s |
 | 4 | « Voir dans le diff » : le fichier s'ouvre sur la ligne. Clic sur « Côte à côte ». | Lis les fichiers, en une ou deux colonnes | 6 s |

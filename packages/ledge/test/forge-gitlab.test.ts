@@ -151,6 +151,12 @@ describe('GitLab detail', () => {
     await expect(reader.file(repo, 4340, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
     await expect(reader.file(repo, 4340, 'nope')).rejects.toMatchObject({ code: 'invalid' });
   });
+  it('a comment left on an older push that GitLab could not carry over keeps its file, not its old line', async () => {
+    const at = (id: string, head_sha: string) => ({ id, notes: [{ id: 1, body: 'x', resolvable: true, author: { username: 'lea' }, created_at: '2026-01-02T00:00:00Z', position: { new_path: 'a.ts', new_line: 1, head_sha } }] });
+    const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha;
+    const { run } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify([at('now', head), at('old', 'c'.repeat(40))]) : undefined));
+    expect((await gitlabReader(run).detail(repo, 4340, {})).threads.map(x => [x.id, x.file, x.line])).toEqual([['now', 'a.ts', 1], ['old', 'a.ts', undefined]]);
+  });
   it('what changed since the account\'s last comment, only on the same start of the target branch', async () => {
     const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha, old = 'c'.repeat(40);
     const said = [{ id: 'd1', notes: [{ id: 1, body: 'À revoir', author: { username: 'ana' }, created_at: '2026-01-02T00:00:00Z' }, { id: 2, body: 'assigned to @ana', system: true, author: { username: 'ana' }, created_at: '2026-01-09T00:00:00Z' }] }];
@@ -418,7 +424,8 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
     expect(own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'optional', allowFailure: true, failureMessage: 'There are no active runners' }, { name: 'unit', failureMessage: null }] as never) }).failed).toEqual({ job: 'unit' });
     const why = (failureMessage: string) => own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'install', failureMessage }]) }).failed;
     expect(why('No matching runner available')).toEqual({ job: 'install', infra: true });
-    expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install', infra: true });
+    expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install' });
+    expect(why('There has been an API failure, please try again')).toEqual({ job: 'install' });
     expect(why('The script exceeded the maximum execution time set for the job')).toEqual({ job: 'install' });
   });
 
@@ -474,7 +481,7 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
   });
 
   it('the detail tells the same from the jobs and the reviewers', async () => {
-    const jobs = [{ id: 1, name: 'install', stage: 'build', status: 'failed', failure_reason: 'runner_system_failure', finished_at: '2026-11-08T10:01:00Z' }, { id: 2, name: 'unit', stage: 'test', status: 'skipped' }];
+    const jobs = [{ id: 1, name: 'install', stage: 'build', status: 'failed', failure_reason: 'stuck_pending_no_matching_runners', finished_at: '2026-11-08T10:01:00Z' }, { id: 2, name: 'unit', stage: 'test', status: 'skipped' }];
     const mr = { ...JSON.parse(fx('gl-mr-4340.json')), head_pipeline: { id: 3041001851, project_id: 45049979, status: 'failed', finished_at: '2026-11-08T10:01:00Z' } };
     const { run } = fakeGlab(p => (p.includes('/pipelines/3041001851/jobs') ? JSON.stringify(jobs) : p === `${P}/merge_requests/4340` ? JSON.stringify(mr) : undefined));
     const d = await gitlabReader(run).detail(repo, 4340, {});

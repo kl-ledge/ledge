@@ -16,14 +16,23 @@ describe('diffRows', () => {
 describe('the lines around a comment', () => {
   it('stay in its hunk, and point at the commented one', () => {
     expect(excerpt(PATCH, 13)).toMatchObject({ rows: [{ text: 'b' }, { text: 'B' }, { text: 'C' }, { text: 'd' }], hit: 3 });
-    expect(excerpt(PATCH, 41)!.rows.map(r => r.text)).toEqual(['old', 'new']);
+    expect(excerpt(PATCH, 40, '-old')!.rows.map(r => r.text)).toEqual(['old', 'new']);
     expect(excerpt(PATCH, 99)).toBeNull();
   });
   it('a deleted line is found by its number before the change', () => {
     const rows = diffRows(PATCH);
     expect(rows[rowOfLine(rows, 11, '-b')]!.text).toBe('b');
     expect(rows[rowOfLine(rows, 11)]!.text).toBe('B');
-    expect(rows[rowOfLine(rows, 40)]!.text).toBe('old');
+    expect(rows[rowOfLine(rows, 40, '-old')]!.text).toBe('old');
+    // An unchanged line, commented on its « before » side.
+    const same = rows.find(r => r.kind === 'same' && r.old !== r.new)!;
+    expect(rows[rowOfLine(rows, same.old!, ` ${same.text}`)]).toBe(same);
+  });
+  it('gives no line to an old comment whose line has changed since', () => {
+    const rows = diffRows(PATCH);
+    expect(rowOfLine(rows, 11, '+what it was')).toBe(-1);
+    expect(rowOfLine(rows, 40)).toBe(-1);
+    expect(excerpt(PATCH, 11, '+what it was')).toBeNull();
   });
 });
 describe('side by side', () => {

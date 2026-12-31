@@ -26,11 +26,15 @@ export function diffRows(patch: string): DiffRow[] {
 }
 
 /** The row a comment on `line` is about: the line as it is after the change, else as it was before (a deleted line, which its own
- *  `code` tells). -1 when the patch no longer holds it. */
+ *  `code` tells). -1 when the patch no longer holds it, or holds another text there: an old comment keeps the number its line had. */
 export function rowOfLine(rows: readonly DiffRow[], line: number, code?: string): number {
-  if (code?.startsWith('-')) { const i = rows.findIndex(r => r.kind === 'del' && r.old === line); if (i >= 0) return i; }
-  const i = rows.findIndex(r => r.kind !== 'hunk' && r.kind !== 'del' && r.new === line);
-  return i >= 0 ? i : rows.findIndex(r => r.kind === 'del' && r.old === line);
+  const after = (r: DiffRow) => r.kind !== 'hunk' && r.kind !== 'del' && r.new === line;
+  if (!code || !/^[-+ ]/.test(code)) return rows.findIndex(after);
+  const text = code.slice(1).replace(/\r$/, ''), same = (r: DiffRow) => r.text === text;
+  if (code[0] === '-') return rows.findIndex(r => r.kind === 'del' && r.old === line && same(r));
+  const i = rows.findIndex(r => after(r) && same(r));
+  // A comment left on the « before » side of an unchanged line has its number there.
+  return i >= 0 || code[0] === '+' ? i : rows.findIndex(r => r.kind === 'same' && r.old === line && same(r));
 }
 
 /** The lines around a comment: three before, two after, inside its hunk; `hit` is the commented one. */
