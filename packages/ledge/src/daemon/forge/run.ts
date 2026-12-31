@@ -20,7 +20,7 @@ export function execForge(env: () => Promise<NodeJS.ProcessEnv>, opts0: { maxOut
   const max = opts0.maxOutput ?? MAX_OUTPUT;
   return async (file, args, opts = {}) => {
     // No prompt, no colour, no update notice: the CLIs print plain JSON to a pipe.
-    const e = { ...(await env()), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_PROMPT: '1', GLAB_CHECK_UPDATE: 'false', GLAB_SEND_TELEMETRY: 'false', NO_COLOR: '1', CLICOLOR: '0' };
+    const e = { ...(await env()), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_PROMPT: '1', GLAB_CHECK_UPDATE: 'false', GLAB_SEND_TELEMETRY: 'false', NO_COLOR: '1', CLICOLOR: '0', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
     return new Promise<ForgeRunResult>(res => {
       let settled = false;
       const done = (r: ForgeRunResult): void => { if (!settled) { settled = true; clearTimeout(timer); res(r); } };
