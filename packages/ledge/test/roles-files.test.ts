@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { RoleTarget } from '@ledge/protocol';
 import { fingerprint, pathOf, readRoleFile, readRoleFiles } from '../src/roles/files.js';
-import { linuxOnly } from './platform.js';
+import { needsSymlinks } from './platform.js';
 import { offeredRoles, resolveRole, roleText } from '../src/roles/assemble.js';
 
 let home: string;
@@ -52,7 +52,7 @@ describe('role files', () => {
     expect(readRoleFiles(home).map(f => f.target)).toEqual([role('relecteur')]);
     expect(readRoleFiles(join(home, 'nulle-part'))).toEqual([]);
   });
-  linuxOnly('symlinks')('follows no link', () => {
+  needsSymlinks('follows no link', () => {
     put(role('relecteur'), REVIEWER);
     symlinkSync(join(home, 'roles', 'relecteur.md'), join(home, 'roles', 'lien.md'));
     expect(readRoleFiles(home).map(f => f.target)).toEqual([role('relecteur')]);

@@ -236,7 +236,7 @@ describe('proposeFor', () => {
     // « Communication Platform »: the folders are enterprise-solution-*, the GitLab group and a manifest say it.
     const cp: ScanOf = { machine: 'local', label: 'PC local', status: 'ok', truncated: false, repos: [
       { path: '/home/me/src/enterprise-solution-front', branch: 'main', remote: 'gitlab.example.com/communication-platform/enterprise-solution-front' },
-      { path: '/home/me/src/es-back', branch: 'main', remote: 'gitlab.example.com/speos/es-back', manifest: '@speos/communication-api' },
+      { path: '/home/me/src/es-back', branch: 'main', remote: 'gitlab.example.com/sigma/es-back', manifest: '@sigma/communication-api' },
       { path: '/home/me/src/communication-tools', branch: 'main' },
       { path: '/home/me/src/unrelated', branch: 'main', remote: 'github.com/me/unrelated', manifest: 'unrelated' }
     ] };
@@ -247,7 +247,7 @@ describe('proposeFor', () => {
       expect(p.repos).toEqual([
         { machine: 'local', path: '/home/me/src/communication-tools', why: { kind: 'name', word: 'communication' } },
         { machine: 'local', path: '/home/me/src/enterprise-solution-front', why: { kind: 'name', word: 'communication', in: 'remote', value: 'gitlab.example.com/communication-platform/enterprise-solution-front' } },
-        { machine: 'local', path: '/home/me/src/es-back', why: { kind: 'name', word: 'communication', in: 'manifest', value: '@speos/communication-api' } }
+        { machine: 'local', path: '/home/me/src/es-back', why: { kind: 'name', word: 'communication', in: 'manifest', value: '@sigma/communication-api' } }
       ]);
     });
 

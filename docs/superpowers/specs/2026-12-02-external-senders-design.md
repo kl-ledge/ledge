@@ -7,7 +7,7 @@ Date: 2026-12-02. Status: **approved by the owner on 2026-12-02** (including the
 The owner runs scripts and tools next to his agents that learn things the agents need. Today none of them can tell an
 agent anything through Ledge, so the agent watches for itself.
 
-The case that prompted this is the hotfolder session (Compart / Pilot work, `~/compart-work/hotfolder-import/`). The agent
+The case that prompted this is the hotfolder session (Novadoc / Pilot work, `~/novadoc-work/hotfolder-import/`). The agent
 ran `watch-mr.py` every 15 minutes from a cron inside its own conversation to check whether Joffrey had commented,
 approved or pushed on seven GitLab MRs. Dozens of "Run watch-mr.py…" turns filled its context for a handful of real
 changes. With an entry point, the same script runs outside the agent (a systemd timer, a cron) and calls Ledge only

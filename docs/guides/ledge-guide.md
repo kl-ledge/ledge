@@ -356,7 +356,7 @@ Y renvoyer l'utilisateur pour voir ce qui est programmé, lancer une routine tou
 #### Tâches (`tasks`)
 
 L'icône ☑ de la barre d'activité, après Routines, ou `Ctrl+/` (une deuxième fois, retour à la vue d'avant) ; sa pastille ambre compte les décisions qui attendent l'utilisateur. Toutes les tâches données entre sessions et par Ledge, les plus récentes d'abord, avec le nombre des ouvertes en tête.
-- Filtres : « Toutes / Ouvertes / Closes », et le donneur (« Tous », « Ledge », « Les sessions », « Décisions »).
+- Trois filtres, chacun allumé ou éteint, avec leur nombre : « En attente » (pas encore prises, ou qui attendent la réponse de l'utilisateur), « En cours » et « Terminées » (finies, refusées ou abandonnées). « Terminées » est éteint au départ : une ligne sous la liste dit combien sont masquées, et « Afficher » les montre. Le donneur se filtre aussi (« Tous », « Ledge », « Les sessions », « Décisions »). Les filtres tiennent jusqu'à la fermeture de Ledge.
 - Un clic ouvre une tâche à la place de la liste : son résultat, sa raison et son historique. « ‹ Tâches » ou Échap revient à la liste.
 - Une décision se tranche ici : « Répondre », puis « Envoyer la réponse », puis « Confirmer l'envoi ».
 - Un signalement d'agent (`ledge report`) y est une décision marquée « signalement » : son détail propose « Créer l'issue », « Modifier avant » ou « Ignorer ».
@@ -515,7 +515,7 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 
 Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom et ce qu'il fait :
 - **au travail :** grand cercle, un arc bleu tourne ;
-- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat montre chaque commande et sa durée. Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
+- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat compte ses sous-agents et ses commandes sur une ligne au-dessus du champ de réponse (un clic ouvre la liste, avec les durées). Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
 - **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
 - **disponible :** petit cercle grisé, « Disponible, 12 min » ;
 - **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
@@ -524,7 +524,7 @@ Ses sous-agents sont de petits cercles à côté de lui. En s'éloignant (sous 4
 
 **Les échanges.** Un trait relie deux agents qui se sont écrit aujourd'hui ou qui ont une tâche ouverte entre eux ; il pâlit dix minutes après le dernier message. Ses nombres sont ceux des tâches : « en cours » (prises, en jaune, et le trait est en tirets jaunes) et « en attente » (pas encore prises, avec une horloge ; seules, le trait est en pointillé). Une tâche terminée, refusée ou annulée sort du compte. Sans tâche, une enveloppe apparaît sur le trait quand on pointe un de ses agents. Pointer un agent ne garde que ses traits, avec leurs nombres. Un message qui part s'affiche cinq secondes dans une bulle, et une enveloppe suit le trait.
 
-**Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un troisième onglet, « Tâches », liste les tâches ouvertes qu'il tient, quel que soit celui qui les a confiées ; une tâche se déplie sur son détail. Les tâches des agents d'une autre machine ne sont pas connues ici : leur chat n'a pas cet onglet, et un échange avec l'un d'eux ne montre que les messages. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, sur une enveloppe ou sur la bulle d'un message ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun. L'échange a deux onglets : « Tâches », en premier s'il y en a d'ouvertes entre eux, et « Messages ».
+**Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, sur une enveloppe ou sur la bulle d'un message ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun. L'échange a deux onglets : « Tâches », en premier s'il y en a d'ouvertes entre eux (une tâche se déplie sur son détail), et « Messages ». Les tâches des agents d'une autre machine ne sont pas connues ici : un échange avec l'un d'eux ne montre que les messages. Une tâche confiée par Ledge, un programme ou une autre machine n'a pas de trait : elle se lit dans la vue Tâches.
 
 **La barre de l'onglet** compte les agents « au travail », ceux qui « vous attendent » et les « disponibles » ; un clic sur un compte ne garde que ceux-là en clair, un second les rend tous. Elle propose aussi « Projets » ou « Rigs » quand OpenRig est là, « Masquer les sous-agents » et « Figer les animations ». Pour mettre l'Atelier dans sa propre fenêtre : clic droit sur son onglet, « Ouvrir dans une nouvelle fenêtre » ; « Ramener dans la fenêtre principale », au même endroit, l'en fait revenir.
 
@@ -635,7 +635,7 @@ S'ouvre par `?`. Liste complète des raccourcis.
 
 #### Nouvelle session (`launch`)
 
-S'ouvre par `N`, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
+S'ouvre par `Ctrl+N` dans Ledge, sauf dans un terminal (depuis une fenêtre détachée, la fenêtre principale passe devant), `N` hors d'un champ, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
 - **Premier message :** facultatif ; sans lui, la session démarre et attend.
 - **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
 - **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».

@@ -40,7 +40,7 @@ const routines = (): Routine[] => [
     schedule: { kind: 'recurring', times: ['19:30'], days: ['fri'] }, prompt: 'Nettoie les branches fusionnées.' },
   { ...base, id: 'r200001', name: 'bilan-sprint', target: iris, state: 'enabled', schedule: { kind: 'recurring', times: ['16:00'], days: ['thu'], every: { weeks: 2, anchor: '2026-11-27' } },
     prompt: 'Bilan du sprint.', nextRuns: [at('2026-11-26T15:00:00Z'), at('2026-12-10T15:00:00Z'), at('2026-12-24T15:00:00Z')] },
-  ...(['prepa-121|2026-12-03T16:00', 'prepa-comite-archi|2026-12-07T15:00', 'prepa-demo-compart|2026-12-08T09:30'] as const).map((x, i): Routine => {
+  ...(['prepa-121|2026-12-03T16:00', 'prepa-comite-archi|2026-12-07T15:00', 'prepa-demo-novadoc|2026-12-08T09:30'] as const).map((x, i): Routine => {
     const [name, moment] = x.split('|') as [string, string];
     return { ...base, id: `r30000${i}`, name, target: iris, state: 'pending', createdBy: { kind: 'session', id: 'iris', name: 'Iris' }, createdAt: at('2026-11-23T01:58:00Z'),
       schedule: { kind: 'once', at: [moment] }, prompt: `Prépare ${name}.` };

@@ -16,7 +16,6 @@ const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
 export const en: Messages = {
   asks: {
-    pill: { decision: 'decision' },
     recommendedBy: (seat) => `Recommended by ${seat}`,
     details: 'Details', answerOther: 'Answer another way…',
     progress: (n, total) => `${n}/${total} answered · the answer goes with the last one`,
@@ -1034,7 +1033,6 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
-      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
       messages: 'Messages',
@@ -1068,13 +1066,16 @@ export const en: Messages = {
   },
   /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
   tasks: {
-    filters: 'Filters', all: 'All', open: 'Open', closed: 'Closed', giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
+    filters: 'States shown', stage: { open: 'Waiting', taken: 'Running', closed: 'Finished' }, giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
     none: 'No task.', result: 'Result', reason: 'Reason', log: 'History', from: (giver: string, owner: string) => `from ${giver} to ${owner}`, close: 'Close',
     // The IDE's right panel (lot 12, docs/mockups/ledge-ide-tasks-history.html): the detail's way back, the filtered and the waiting lists.
-    back: 'Tasks', noneFiltered: 'No task matches these filters.', clearFilters: 'Clear filters',
+    back: 'Tasks', noneFiltered: 'No task matches these filters.', resetFilters: 'Back to the default view', allHidden: 'Every state is hidden.',
+    noneLive: 'Nothing waiting or running.', seeClosed: (n: number) => `See the finished ones (${n})`,
+    closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
+    you: 'you', yourAnswer: 'waits for your answer',
     connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
-    state: { open: 'to take', taken: 'taken', done: 'done', refused: 'refused', dropped: 'dropped' },
+    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
+    state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },
     noNews: (m: string, since: string) => `no news from ${m} since ${since}`,
     lost: 'result probably lost',
     seenAt: (when: string) => `state seen at ${when}`,
@@ -1198,6 +1199,8 @@ export const en: Messages = {
       title: 'Subagents',
       working: (n) => `${n} working`,
       waiting: (n) => `${n} waiting`,
+      count: (n) => pluralEn(n, `${n} subagent`, `${n} subagents`),
+      approvals: (n) => pluralEn(n, `${n} waits for your approval`, `${n} wait for your approval`),
       waitsApproval: 'Waiting for your approval',
       waitsQuestion: 'Asking you a question',
       openPage: 'Open full page'
@@ -1205,6 +1208,7 @@ export const en: Messages = {
     commandsDock: {
       label: 'Background commands',
       title: 'Commands',
+      count: (n) => pluralEn(n, `${n} command`, `${n} commands`),
       running: (n) => `${n} in the background`,
       since: (at) => `running since ${at}`
     },
@@ -1615,7 +1619,7 @@ export const en: Messages = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · given by ${giver} · ${state}`,
-      seeTasks: 'See the tasks', pinned: 'Current task'
+      state: { open: 'to take', taken: 'taken' }, seeTasks: 'See the tasks', pinned: 'Current task'
     },
     notice: {
       task: 'TASK', taskFrom: (name: string) => `Task from ${name}`, seeTask: 'See the task',

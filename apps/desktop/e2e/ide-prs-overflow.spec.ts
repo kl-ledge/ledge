@@ -9,24 +9,24 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 test.setTimeout(120_000);
 
 const AT = '2026-11-25T10:05:00.000Z';
-const LONG_REPO = 'speos_streamplatform/entreprisesolution/platform-worker-paper-sender-notification-service';
-const LONG_WORD = 'SBT-4291_pin_paper-lib_3.7.0-dev.8bd5d0c9_on_the_paper_sender_worker_and_its_notification_service';
+const LONG_REPO = 'sigma_customerportal/documentproduction/document-worker-email-sender-notification-service';
+const LONG_WORD = 'TCK-4291_pin_email-lib_3.7.0-dev.8bd5d0c9_on_the_email_sender_worker_and_its_notification_service';
 const sessions: Session[] = [session('tom', { name: 'Tom', project: 'synapse', cwd: '/w/synapse', branch: 'fix/s3-timeout', state: 'idle' })];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'number' | 'ref' | 'title'>): PullRequest => ({
-  forge: 'gitlab', host: 'gitlab.speos.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
-  repo: LONG_REPO, branch: 'chore/SBT-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9-in-the-sender-worker', pipeline: 'run',
+  forge: 'gitlab', host: 'gitlab.sigma.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
+  repo: LONG_REPO, branch: 'chore/TCK-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9-in-the-sender-worker', pipeline: 'run',
   approvals: { given: 0, required: 1 }, mergeable: true, openThreads: 0, updatedAt: AT, sessions: [], roles: ['author'], ...p
 });
 const PRS: PullRequest[] = [
-  pr({ id: 'gitlab.speos.lan/x#47', number: 47, ref: '!47', title: `chore: ${LONG_WORD}` }),
-  pr({ id: 'gitlab.speos.lan/x#848', number: 848, ref: '!848', title: 'fix(k8s): let KEDA own the replica count of the autoscaled workers', branch: 'fix/keda-replicas', pipeline: 'ok', roles: ['reviewer'] })
+  pr({ id: 'gitlab.sigma.lan/x#47', number: 47, ref: '!47', title: `chore: ${LONG_WORD}` }),
+  pr({ id: 'gitlab.sigma.lan/x#848', number: 848, ref: '!848', title: 'fix(k8s): let KEDA own the replica count of the autoscaled workers', branch: 'fix/keda-replicas', pipeline: 'ok', roles: ['reviewer'] })
 ];
-const LONG_LINE = `const url = 'https://gitlab.speos.lan/${LONG_REPO}/-/pipelines?ref=chore/SBT-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9&scope=all';`;
+const LONG_LINE = `const url = 'https://gitlab.sigma.lan/${LONG_REPO}/-/pipelines?ref=chore/TCK-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9&scope=all';`;
 const DETAIL: Omit<PrDetail, 'pr'> = {
   description: `Pins ${LONG_WORD} so the sender keeps the fixed ${LONG_REPO} contract.\n\n\`${LONG_LINE}\`\n\n- ${LONG_WORD}`,
   author: 'lda', reviewers: [{ name: 'Joffrey', state: 'pending' }], labels: ['chore', 'paper-lib'], issues: [],
   jobs: [{ id: 'j1', name: `build:${LONG_WORD}`, column: 0, columnName: 'build', status: 'run' }],
-  threads: [{ id: 't1', resolvable: true, resolved: false, file: `${LONG_REPO}/src/main/java/be/speos/paper/sender/NotificationService.java`, line: 31, code: `+    ${LONG_LINE}`,
+  threads: [{ id: 't1', resolvable: true, resolved: false, file: `${LONG_REPO}/src/main/java/be/sigma/email/sender/NotificationService.java`, line: 31, code: `+    ${LONG_LINE}`,
     comments: [{ id: 'c1', author: 'Joffrey', at: AT, body: `Why ${LONG_WORD}?` }] }],
   files: [{ path: `${LONG_REPO}/pom.xml`, added: 1, removed: 1, patch: `@@ pom.xml  −28,3 +28,3 @@\n-    <paper-lib.version>3.6.2</paper-lib.version>\n+    ${LONG_LINE}` }],
   commits: [{ sha: '8bd5d0c9a', title: `chore: ${LONG_WORD}`, author: 'lda', at: AT }],

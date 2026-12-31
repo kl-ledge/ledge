@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledge · Sous-agents et commandes dans le petit chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bench:#12100c;--pane:#221f1b;--side:#1e1b17;--well:#191612;--card:#2c2924;--raise:#38342f;--ink:#f3eee6;--ink2:#aaa39b;--line:#f3eee617;--line2:#f3eee62e;--line3:#f3eee652;--coral:#f27a63;--on:#250e0a;--info:#60a5fa;--mono:'Geist Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light;--bench:#e9e4dc;--pane:#fbf9f5;--side:#f5f1ea;--well:#fff;--card:#fff;--raise:#e8e1d6;--ink:#241f1a;--ink2:#6b635a;--line:#241f1a1a;--line2:#241f1a33;--line3:#241f1a61;--coral:#b93a24;--on:#fff;--info:#2563eb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bench);color:var(--ink);font:14px/20px Geist,'Segoe UI',system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Commandes de la maquette, hors de Ledge */
+.demo{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 16px;background:#fff;color:#1b1b1b;font-size:13px}
+.demo div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.demo b{font-weight:600;margin-right:4px}
+.demo button{height:30px;padding:0 11px;border:1px solid #c9c9c9;border-radius:7px}.demo button:hover{background:#f0f0f0}.demo button[aria-pressed=true]{background:#1b1b1b;color:#fff;border-color:#1b1b1b}
+.all{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px;padding:20px 22px 40px;max-width:1540px;margin:auto}
+.all h2{margin:0;font-size:16px;font-weight:600}.all .why{margin:2px 0 12px;min-height:60px;color:var(--ink2);font-size:13.5px}
+/* Le petit chat */
+.pop{position:relative;height:540px;display:flex;flex-direction:column;border:1px solid var(--line3);border-radius:14px;background:var(--pane);box-shadow:0 16px 44px #0005}
+.ph{flex:none;height:46px;display:flex;align-items:center;gap:9px;padding:0 10px 0 14px;background:var(--side);border-bottom:1px solid var(--line);border-radius:13px 13px 0 0}
+.ph b{font-weight:600}.ph .st{flex:1;font-size:12px;color:var(--info)}.seg{display:flex;padding:2px;border-radius:9px;background:var(--raise);font-size:12.5px}.seg span{padding:3px 9px;border-radius:7px;color:var(--ink2)}.seg .on{background:var(--well);color:var(--ink);font-weight:500}
+.th{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:14px;-webkit-mask:linear-gradient(transparent,#000 26px);mask:linear-gradient(transparent,#000 26px)}
+.th p{margin:0;flex:none}.th .me{align-self:flex-end;max-width:85%;padding:8px 13px;border-radius:14px 14px 4px;background:color-mix(in srgb,var(--coral) 18%,var(--pane))}
+.ft{position:relative;flex:none;padding:0 14px 14px}
+.field{position:relative;z-index:1;border:1px solid var(--line3);border-radius:16px;background:var(--well);padding:12px 10px 8px 14px;color:var(--ink2)}
+.bot{display:flex;align-items:center;gap:4px;margin-top:12px;height:30px}.sp{flex:1}
+.ib{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}.ib.s{background:var(--raise)}
+/* Aujourd'hui : deux blocs empilés */
+.dock{margin:0 10px -8px;padding-bottom:8px;border:1px solid var(--line2);border-radius:12px 12px 0 0;background:var(--side);font-size:12.5px}
+.dh{display:flex;align-items:center;gap:8px;height:35px;padding:0 12px;border-top:1px solid var(--line)}.dh:first-child{border:0}.dh b{font-weight:600}
+.pill{padding:0 7px;border-radius:6px;font-size:11px;line-height:18px;color:var(--info);background:color-mix(in srgb,var(--info) 13%,transparent)}.pill.u{color:var(--coral);background:color-mix(in srgb,var(--coral) 16%,transparent)}
+.rows{max-height:144px;overflow:auto;scrollbar-width:thin}
+.row{display:flex;align-items:center;gap:9px;width:100%;height:36px;padding:0 12px;border-top:1px solid var(--line);font-size:12.5px}
+button.row:hover{background:color-mix(in srgb,var(--raise) 65%,transparent)}
+.row b{flex:none;font-weight:500}.row .a{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}.row.c .a{color:var(--ink)}.row time{flex:none;font:11px var(--mono);color:var(--ink2)}
+.row.u{background:color-mix(in srgb,var(--coral) 9%,transparent)}.row.u .a{color:var(--coral);font-weight:500}
+.spin{flex:none;width:13px;height:13px;border-radius:50%;border:2px solid color-mix(in srgb,var(--info) 28%,transparent);border-top-color:var(--info);animation:r 1.1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+.dot{flex:none;width:9px;height:9px;margin:2px;border-radius:50%;background:var(--coral)}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.i{color:var(--info)}.g{color:var(--ink2)}
+/* A et B : la liste flotte par-dessus le fil */
+.fly{position:absolute;z-index:3;left:14px;right:14px;bottom:calc(100% + 6px);border:1px solid var(--line3);border-radius:12px;background:var(--card);box-shadow:0 12px 34px #0007;overflow:hidden}
+.fly h3{margin:0;padding:9px 12px 7px;font-size:12px;font-weight:600;color:var(--ink2)}.fly .rows{max-height:216px}
+/* A : une seule ligne */
+.one{display:flex;align-items:center;gap:4px;height:30px;margin:0 2px 4px;font-size:12.5px}
+.chip{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:8px;color:var(--ink2);white-space:nowrap;font-size:12.5px}
+.chip:hover,.chip[aria-expanded=true]{background:var(--raise);color:var(--ink)}.chip b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.chip.u,.chip.u b{color:var(--coral)}.chip.u{background:color-mix(in srgb,var(--coral) 14%,transparent)}
+.inn .fly{left:-1px;right:-1px;bottom:calc(100% + 8px)}
+.sz{margin:10px 0 0;font-size:13px;color:var(--ink2)}.sz b{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="demo" role="group" aria-label="Commandes de la maquette">
+<div><b>Cas</b><button data-k="c" data-v="p">1 sous-agent, 1 commande</button><button data-k="c" data-v="b">Beaucoup</button><button data-k="c" data-v="u">Un sous-agent attend votre accord</button><button data-k="c" data-v="r">Rien en cours</button></div>
+<div><b>Thème</b><button data-k="t" data-v="dark">Sombre</button><button data-k="t" data-v="light">Clair</button></div>
+</div>
+<main class="all" id="all"></main>
+<script>
+{
+const ic=(p,s=14)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const TERM='m4 7 5 5-5 5M12 18h8',KIDS='M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7',DOWN='m6 9 6 6 6-6',X='M6 6l12 12M18 6 6 18',MIC='M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3',UP='M12 19V5M6 11l6-6 6 6';
+const K1=['Explore','Relire le plan','2 min 04 s'],C1=['pnpm test:e2e','6 min 13 s'];
+const CASES={
+ p:{k:[K1],c:[C1]},
+ b:{k:[K1,['Explore','Chercher les anciens filtres','1 min 48 s'],['code-reviewer','Lit TasksView.tsx','52 s'],['test-engineer','Lance vitest','31 s'],['Plan','Découper le lot 2','12 s']],c:[C1,['pnpm dev','1 h 05'],['tail -f daemon.log','22 min 40 s']]},
+ u:{k:[['code-reviewer','Attend votre accord · git push','52 s',1],K1],c:[C1]},
+ r:{k:[],c:[]}};
+const st={c:'p',t:'dark',open:{}},$=s=>document.querySelector(s);
+const kid=k=>`<button class="row${k[3]?' u':''}">${k[3]?'<i class="dot"></i>':'<i class="spin"></i>'}<b>${k[0]}</b><span class="a">${k[1]}</span><time>${k[2]}</time></button>`;
+const cmd=c=>`<div class="row c"><span class="i">${ic(TERM,13)}</span><span class="a">${c[0]}</span><time>${c[1]}</time></div>`;
+const pl=(n,a,b)=>`${n} ${n>1?b:a}`;
+const fly=(w,d)=>{const o=st.open[w];return o&&d[o].length?`<div class="fly" role="region" aria-label="${o=='k'?'Sous-agents':'Commandes'}"><h3>${o=='k'?'Sous-agents':'Commandes en arrière-plan'}</h3><div class="rows">${d[o].map(o=='k'?kid:cmd).join('')}</div></div>`:''};
+const chip=(w,o,d,long)=>{const n=d[o].length;if(!n)return'';const u=o=='k'?d.k.filter(k=>k[3]).length:0,name=o=='k'?pl(n,'sous-agent','sous-agents'):pl(n,'commande','commandes');
+ const mark=o=='c'?`<span class="i">${ic(TERM)}</span>`:u?'<i class="dot"></i>':'<i class="spin"></i>';
+ const txt=u&&long?`${name}, ${u} attend votre accord`:long?name:`<b>${n}</b>`;
+ return`<button class="chip${u?' u':''}" data-w="${w}" data-o="${o}" aria-expanded="${st.open[w]==o}" aria-label="${name}${u?`, ${u} attend votre accord`:''}" title="${name}">${mark}${long?txt:(o=='k'?ic(KIDS):'')+txt}</button>`};
+const field=(left='')=>`<div class="field">Répondre à Otto…<div class="bot">${left}<span class="sp"></span><span class="ib">${ic(MIC,15)}</span><span class="ib s">${ic(UP,15)}</span></div></div>`;
+function today(d){const u=d.k.filter(k=>k[3]).length;if(!d.k.length&&!d.c.length)return field();
+ return`<div class="dock">${d.c.length?`<div class="dh"><span class="i">${ic(TERM)}</span><b>Commandes</b><span class="pill">${d.c.length} en arrière-plan</span><span class="sp"></span><span class="g">${ic(DOWN,13)}</span></div><div class="rows">${d.c.map(cmd).join('')}</div>`:''}${d.k.length?`<div class="dh"><span class="g">${ic(KIDS)}</span><b>Sous-agents</b>${u?`<span class="pill u">${u} attend</span>`:''}<span class="pill">${d.k.length-u} au travail</span><span class="sp"></span><span class="g">${ic(DOWN,13)}</span></div><div class="rows">${d.k.map(kid).join('')}</div>`:''}</div>${field()}`}
+const FOOT={
+ now:today,
+ A:d=>`${fly('A',d)}${d.k.length+d.c.length?`<div class="one">${chip('A','k',d,1)}${chip('A','c',d,1)}</div>`:''}${field()}`,
+ B:d=>`${fly('B',d)}${field(chip('B','k',d)+chip('B','c',d))}`};
+const COLS=[['now','Aujourd’hui','Deux blocs empilés, ouverts d’office. Ils poussent la conversation vers le haut.'],['A','A · Une ligne','Une seule ligne au-dessus du champ, en toutes lettres. Un clic ouvre la liste par-dessus le fil.'],['B','B · Dans le champ (conseillée)','Deux compteurs dans le bas du champ : la conversation ne perd aucune place. Un clic ouvre la même liste.']];
+function draw(){
+ document.documentElement.dataset.theme=st.t;document.querySelectorAll('.demo button').forEach(b=>b.setAttribute('aria-pressed',st[b.dataset.k]==b.dataset.v));
+ const d=CASES[st.c];
+ $('#all').innerHTML=COLS.map(([w,h,p])=>`<section><h2>${h}</h2><p class="why">${p}</p><div class="pop"><div class="ph"><b>Otto</b><span class="st">Au travail</span><span class="seg"><span class="on">Fil</span><span>Terminal</span></span><span class="g">${ic(X,15)}</span></div><div class="th"><p class="me">Prépare les filtres de la vue Tâches.</p><p>Je lis l’écran actuel, puis je fais relire le plan par un sous-agent.</p><p>Le filtre existe déjà, sous forme de liste. Je le remplace par trois boutons, avec le nombre de tâches de chaque état.</p><p class="me">D’accord. Garde aussi le filtre par donneur.</p><p>C’est noté. Les tests du navigateur tournent en arrière-plan. Je continue sur les textes pendant ce temps.</p><p>Les textes français et anglais sont écrits.</p></div><div class="ft" data-foot="${w}">${FOOT[w](d)}</div></div><p class="sz" data-sz="${w}"></p></section>`).join('');
+ const base=w=>$(`[data-foot=${w}] .field`).offsetHeight+14;
+ COLS.forEach(([w])=>{const x=Math.max(0,$(`[data-foot=${w}]`).offsetHeight-base(w));$(`[data-sz=${w}]`).innerHTML=x?`Place prise au fil : <b>${x} px</b>`:'Place prise au fil : <b>aucune</b>'});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');const d=b?.dataset;
+ if(d?.k){st[d.k]=d.v;if(d.k=='c')st.open={};draw()}
+ else if(d?.o){st.open[d.w]=st.open[d.w]==d.o?null:d.o;draw();$(`[data-w=${d.w}][data-o=${d.o}]`)?.focus()}
+ else if(!e.target.closest('.fly')&&(st.open.A||st.open.B)){st.open={};draw()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){st.open={};draw()}});
+document.fonts?.ready.then(draw);draw();
+}
+</script>
+</body>
+</html>

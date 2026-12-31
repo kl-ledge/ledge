@@ -192,7 +192,7 @@ describe('<Surface> under Tauri', () => {
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
   const surface = () => document.querySelector('[data-surface]') as HTMLElement;
   const frames = () => calls('set_frame') as Array<{ left: number; top: number; width: number; height: number }>;
-  const asking = fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } });
+  const asking = fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } });
 
   async function mount(opts: { tauri: boolean; islandScale?: number }) {
     if (opts.tauri) enterTauri();
@@ -229,7 +229,7 @@ describe('<Surface> under Tauri', () => {
     await waitFor(() => expect(frames().at(-1)!.width).toBe(420 + FRAME_PAD.left + FRAME_PAD.right));
     expect(frames().at(-1)!.left).toBe(960 - 210 - FRAME_PAD.left);
     // Answered in the terminal: the request leaves, the island closes and leaves, the region goes.
-    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'working' })); await sleep(50); });
+    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'working' })); await sleep(50); });
     await act(async () => { vi.advanceTimersByTime(320 + 240 + 500); await sleep(20); });
     expect(surface()).toHaveAttribute('data-phase', 'gone');
     await waitFor(() => expect(frames().at(-1)).toEqual({ left: 0, top: 0, width: 0, height: 0 }));

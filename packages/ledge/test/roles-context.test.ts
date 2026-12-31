@@ -6,7 +6,7 @@ import type { RoleTarget } from '@ledge/protocol';
 import { pathOf } from '../src/roles/files.js';
 import { dropText, keepText, keptText } from '../src/roles/texts.js';
 import { fitContext, sessionRoles } from '../src/roles/context.js';
-import { linuxOnly } from './platform.js';
+import { isWindows } from './platform.js';
 
 let home: string;
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'ledge-roles-ctx-')); process.env.LEDGE_HOME = home; });
@@ -23,8 +23,9 @@ describe('the text kept for a session', () => {
     expect(() => keepText('../x', 'y')).toThrow();
     expect(keptText('../x')).toBeUndefined();
   });
-  linuxOnly('posix-modes')('is readable by its owner only', () => {
-    keepText('s1', 'un');
+  it('is kept in a file only its owner reads', () => {
+    keepText('s1', 'un'); expect(statSync(join(home, 'role-texts', 's1.md')).isFile()).toBe(true);
+    if (isWindows) return;
     expect(statSync(join(home, 'role-texts', 's1.md')).mode & 0o777).toBe(0o600);
     expect(statSync(join(home, 'role-texts')).mode & 0o777).toBe(0o700);
   });

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,7 +14,7 @@ import { roleProject } from '../src/roles/context.js';
 import { keptText } from '../src/roles/texts.js';
 import type { Tmux } from '../src/tmux.js';
 import { until } from './helpers.js';
-import { linuxOnlySuite } from './platform.js';
+import { standIn } from './platform.js';
 
 const FAKE_OMP = [process.execPath, fileURLToPath(new URL('./fake-omp.mjs', import.meta.url))];
 type Launched = { name: string; command: string[]; kept: string | undefined };
@@ -30,7 +30,7 @@ function fakeTmux(): Tmux {
 }
 const put = (t: RoleTarget, source: string) => { const f = pathOf(t); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, source); };
 const REVIEWER = '---\nlabel: Relecteur\nquand: relire\n---\nRelis la branche.\n';
-const install = (...tools: Tool[]) => { const bin = mkdtempSync(join(home, 'bin-')); for (const t of tools) writeFileSync(join(bin, AGENT_BIN[t]), '#!/bin/sh\n', { mode: 0o755 }); return bin; };
+const install = (...tools: Tool[]) => { const bin = mkdtempSync(join(home, 'bin-')); for (const t of tools) standIn(bin, AGENT_BIN[t]); return bin; };
 
 async function start(tools: Tool[] = ['claude', 'codex', 'cursor', 'agy', 'omp']) {
   const bin = install(...tools);
@@ -53,7 +53,7 @@ const ask = async (m: Omit<Extract<ClientMessage, { type: 'role.launch' }>, 'typ
 const end = (id: string, key = 'conv-1') => store.upsert({ ...store.get(id)!, state: 'exited', agentSessionId: key });
 const has = (argv: string[], ...run: string[]) => argv.some((_, i) => run.every((x, j) => argv[i + j] === x));
 
-linuxOnlySuite('shebang')('launching with a role', () => {
+describe('launching with a role', () => {
   it('answers with the name, the tool, why and the texts, and passes the mission untouched', async () => {
     put({ kind: 'role', role: 'relecteur' }, REVIEWER.replace('---\nRelis', 'autonomie: demander\nmodeles: { claude: opus }\n---\nRelis')); put({ kind: 'rules', project: 'berth' }, 'Commits sans portée.');
     await start();
@@ -144,7 +144,7 @@ linuxOnlySuite('shebang')('launching with a role', () => {
   });
 });
 
-linuxOnlySuite('shebang')('keeping the role of a session', () => {
+describe('keeping the role of a session', () => {
   const launchAuto = async (tool: Tool = 'claude'): Promise<Session> => {
     put({ kind: 'role', role: 'relecteur' }, REVIEWER.replace('---\nRelis', 'autonomie: modifs\n---\nRelis')); await start();
     const s = store.get((await ask({ role: 'relecteur', tool, cwd: work, prompt: 'va' })).id!)!;

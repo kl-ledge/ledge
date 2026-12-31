@@ -1034,8 +1034,8 @@ mod tests {
     }
     #[test] fn matches_bot_title_or_terminal() {
         assert!(title_matches("Otto · harness-assistant - Windows Terminal", "Otto · harness-assistant"));
-        assert!(title_matches("PowerShell - Windows Terminal", "Pim · speos-api"));
-        assert!(!title_matches("Visual Studio Code", "Pim · speos-api"));
+        assert!(title_matches("PowerShell - Windows Terminal", "Pim · sigma-api"));
+        assert!(!title_matches("Visual Studio Code", "Pim · sigma-api"));
     }
     #[test] fn open_refuses_an_empty_command() { assert_eq!(open("x", &[]), Err("empty command".into())); }
 }

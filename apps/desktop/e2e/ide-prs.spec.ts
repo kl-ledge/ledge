@@ -14,11 +14,11 @@ const sessions: Session[] = [
   session('front', { name: 'dev-front', project: 'ledge', cwd: '/w/ledge', branch: 'feat/seat-term', state: 'idle' })
 ];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'forge' | 'number' | 'ref' | 'title' | 'repo' | 'branch'>): PullRequest => ({
-  host: p.forge === 'github' ? 'github.com' : 'gitlab.speos.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
+  host: p.forge === 'github' ? 'github.com' : 'gitlab.sigma.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
   pipeline: 'ok', approvals: { given: 1, required: 1 }, mergeable: true, openThreads: 0, updatedAt: AT, sessions: [], ...p
 });
 const PRS: PullRequest[] = [
-  pr({ id: 'gitlab.speos.lan/synapse#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'synapse', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: '2026-11-09T10:06:00.000Z' }),
+  pr({ id: 'gitlab.sigma.lan/synapse#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'synapse', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: '2026-11-09T10:06:00.000Z' }),
   pr({ id: 'github.com/ledge#222', forge: 'github', number: 222, ref: '#222', title: 'Terminal de siège : capture et copie', repo: 'ledge', branch: 'feat/seat-term', state: 'review', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 1, sessions: ['front'] }),
   pr({ id: 'github.com/ledge#219', forge: 'github', number: 219, ref: '#219', title: 'Fil : rendu des sous-agents', repo: 'ledge', branch: 'feat/subagents', state: 'merged', updatedAt: '2026-11-08T16:00:00.000Z' })
 ];

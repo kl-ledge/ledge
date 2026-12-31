@@ -86,7 +86,7 @@ for (const lang of ['fr', 'en'] as const) {
           mine: [
             pr({ id: 'github.com/acme/paper#88', number: 88, ref: '#88', title: 'Rendu des polices variables dans le PDF', repo: 'acme/paper-rendering', sessions: [], roles: ['reviewer'], pipeline: 'fail', openThreads: 5, updatedAt: recent }),
             pr({ id: 'github.com/kl/ledge#12', number: 12, ref: '#12', title: 'Clé de mise à jour : nouvelle paire', repo: 'kl/ledge', sessions: [], roles: ['assignee', 'reviewer'], state: 'review' }),
-            pr({ id: 'gitlab.acme.dev/front#77', forge: 'gitlab', host: 'gitlab.acme.dev', number: 77, ref: '!77', title: 'Refus d’un IBAN vide', repo: 'team/speos-front', sessions: [], roles: ['author'], state: 'draft', pipeline: 'wait' })
+            pr({ id: 'gitlab.acme.dev/front#77', forge: 'gitlab', host: 'gitlab.acme.dev', number: 77, ref: '!77', title: 'Refus d’un IBAN vide', repo: 'team/sigma-front', sessions: [], roles: ['author'], state: 'draft', pipeline: 'wait' })
           ]
         });
         await pair(page, theme, lang);
