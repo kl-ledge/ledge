@@ -4,6 +4,29 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.97.0 - 2026-12-31
+
+### Nouveautés
+
+- **Donne un rôle à tes agents.** Dans Réglages › Rôles, écris une fois les consignes d'un relecteur ou d'un testeur, puis lance une session avec ce rôle : tu n'as plus qu'à dicter sa mission. Un rôle vaut partout, ou se complète pour un seul projet. Il peut fixer les agents possibles, leur modèle et leur autonomie.
+- **Tes agents peuvent proposer de changer un rôle.** Tu vois leur raison et les lignes changées, sur Ledge Desktop comme sur le téléphone, et rien ne s'écrit sans ton accord. L'ancienne version est gardée.
+- **« Nouvelle session » est plus compacte, et s'ouvre avec Ctrl+N.** Le premier message est devenu facultatif : l'agent peut attendre le tien.
+- **Les réglages sont rangés par familles**, avec une recherche.
+- **La liste des projets est plus claire.** Chaque session montre son état, sa branche et son sujet, et rien ne les cache au survol. Un clic replie un projet. Une demande hors de vue est signalée en bas de la liste.
+- **Dans Tâches, les tâches terminées sont masquées au départ.** Trois filtres, avec leur nombre, les montrent ou les cachent.
+- **Dans l'Atelier, le petit chat d'un agent laisse plus de place à la conversation.** Une ligne compte ses sous-agents et ses commandes en cours ; un clic sur un nombre ouvre la liste.
+
+### Corrections
+
+- **Fenêtre détachée :** Ctrl+` fait de nouveau passer une session du fil au terminal, et retour.
+- **Dictée :** si rien n'a été entendu dans « Nouvelle session », Ledge le dit au lieu de lancer.
+
+### Autres
+
+- Les rôles demandent aussi la mise à jour du démon.
+- Le petit chat d'un agent n'a plus d'onglet « Tâches » : elles s'ouvrent depuis le trait entre deux agents, ou dans la vue Tâches.
+- « Ajouter un projet » n'est plus dans la barre latérale : un projet s'ajoute depuis « Nouvelle session » ou les réglages.
+
 ## 0.96.0 - 2026-12-31
 
 ### Nouveautés
