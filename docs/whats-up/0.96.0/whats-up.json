@@ -1,0 +1,16 @@
+{
+  "version": "0.96.0",
+  "items": [
+    {
+      "id": "shell-dock",
+      "title": "Les commandes en arrière-plan, sous tes yeux",
+      "text": "Au-dessus du champ, « Commandes » liste ce que ton agent laisse tourner en arrière-plan, et depuis quand. Au bas du fil, la commande en cours porte sa description.",
+      "video": "shell-dock.mp4",
+      "poster": "shell-dock-poster.png",
+      "en": {
+        "title": "Background commands, in sight",
+        "text": "Above the field, « Commands » lists what your agent leaves running in the background, and for how long. At the foot of the thread, the running command shows its description."
+      }
+    }
+  ]
+}
