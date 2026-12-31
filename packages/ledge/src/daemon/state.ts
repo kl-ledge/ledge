@@ -420,11 +420,12 @@ function withBackgroundList(s: Session, background: BackgroundCommand[]): Sessio
 }
 
 /**
- * What the agent leaves running besides its turn (issue #1), after an event. The main agent's Bash with `run_in_background` joins
- * `background` when its call returns (its PostToolUse: the command now runs alone), with its description. Claude Code tells the end
- * of each background command and agent in a `<task-notification>` it sends as a prompt (at once when the session rests, after the
- * turn otherwise): that command leaves, and a helper it names (a background agent's task id is its agent id) is finished, its
- * SubagentStop may never come. The session's end drops them all.
+ * What the agent leaves running besides its turn (issue #1), after an event. The main agent's Bash with `run_in_background`, or one
+ * Claude Code put in the background by itself (to deliver a message: its result alone has a task id), joins `background` when its
+ * call returns (its PostToolUse: the command now runs alone), with its description. Claude Code tells the end of each background
+ * command and agent in a `<task-notification>` it sends as a prompt (at once when the session rests, after the turn otherwise):
+ * that command leaves, and a helper it names (a background agent's task id is its agent id) is finished, its SubagentStop may never
+ * come. The session's end drops them all.
  */
 function withBackground(next: Session, ev: SessionEvent): Session {
   if (next.state === 'exited') return withBackgroundList(next, []);
@@ -439,7 +440,7 @@ function withBackground(next: Session, ev: SessionEvent): Session {
     return withBackgroundList(s1, background.filter(c => c.taskId !== id));
   }
   if (ev.helperId) return next;
-  if (ev.name === 'PostToolUse' && ev.tool === 'Bash' && ev.toolUseId && ev.toolInput?.run_in_background === true && !background.some(c => c.id === ev.toolUseId)) {
+  if (ev.name === 'PostToolUse' && ev.tool === 'Bash' && ev.toolUseId && (ev.toolInput?.run_in_background === true || ev.backgroundTaskId) && !background.some(c => c.id === ev.toolUseId)) {
     const text = (k: string) => (typeof ev.toolInput?.[k] === 'string' ? doingLabel(ev.toolInput[k] as string) : '');
     const cmd: BackgroundCommand = { id: ev.toolUseId, label: text('description') || text('command') || 'Bash', since: ev.at, ...(ev.backgroundTaskId ? { taskId: ev.backgroundTaskId } : {}) };
     return withBackgroundList(next, [...background, cmd].slice(-BACKGROUND_MAX));
