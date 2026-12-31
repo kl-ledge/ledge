@@ -27,12 +27,12 @@ const model = (page: Page) => page.evaluate(() => {
   return { windows: w.windows, groups: w.groups.map(g => ({ window: g.window, tabs: g.tabs.map(t => `${t.kind}:${t.ref}`), link: g.link })) };
 });
 
-async function boot(page: Page, theme: 'light' | 'dark' = 'dark') {
+async function boot(page: Page, theme: 'light' | 'dark' = 'dark', stream = false) {
   await page.addInitScript(t => {
     try { localStorage.setItem('desktop.lang', 'en'); localStorage.setItem('desktop.theme', t); } catch { /* ignore */ }
     (window as unknown as { __ledgeShells: unknown }).__ledgeShells = { wsl: 'Ubuntu', powershell: false, cmd: false, gitBash: false };
   }, theme);
-  await fakeDaemon(page, sessions, { projects: twoProjects });
+  await fakeDaemon(page, sessions, { projects: twoProjects, ...(stream ? { daemon: { version: '0.13.0', install: 'npm' as const, systemd: true, terminalStream: true } } : {}) });
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible({ timeout: 30_000 });
 }
@@ -304,4 +304,29 @@ test('the atelier: the menu of its tab, and the palette, send it alone to a new 
   await gone;
   expect((await model(page)).windows).toEqual(['main']);
   await expect(page.locator('.ide-atelier .board-stage')).toBeVisible();
+});
+
+test('a session tab in a detached window: Ctrl+` turns it to the agent\'s screen, keyboard in it, and Ctrl+` from there brings the thread back', async ({ page }) => {
+  await boot(page, 'dark', true);
+  await open(page, 'Otto');
+  await open(page, 'Nova');
+  const popped = page.context().waitForEvent('page');
+  await tearOut(page, tabOf(page, 'Nova'));
+  const pop = await popped;
+  const pane = pop.getByRole('tabpanel', { name: /^Nova/ });
+  const thread = pane.locator('.session-thread');
+  await expect(thread).toBeVisible();
+  await thread.click({ position: { x: 20, y: 20 } });
+  await pop.keyboard.press('Control+Backquote');
+  await expect(pane.locator('.agent-view .terminal-screen .xterm')).toBeVisible();
+  await expect(thread).toBeHidden();
+  await expect(tabOf(pop, 'Nova').locator('.tab-term')).toHaveText('>_');
+  // The keyboard followed into the agent's screen, in that window.
+  await expect.poll(() => pop.evaluate(() => !!document.activeElement?.closest('.agent-view [data-terminal]'))).toBe(true);
+  // The main window did not move.
+  await expect(page.getByRole('tabpanel', { name: /^Otto/ }).locator('.session-thread')).toBeVisible();
+  await pop.keyboard.press('Control+Backquote');
+  await expect(thread).toBeVisible();
+  await expect(pane.locator('.agent-view')).toBeHidden();
+  await expect.poll(() => pop.evaluate(() => !!document.activeElement?.closest('.session-page'))).toBe(true);
 });

@@ -37,5 +37,8 @@ watchPresses(window);
 // The main window takes the keyboard back when a detached one is destroyed.
 window.addEventListener('focus', releaseClosed);
 
+/** Every open window's page, the main one first: a view drawn in a detached window is looked for there too. */
+export const openPages = (): Document[] => { releaseClosed(); return [document, ...[...open.keys()].map(view => view.document)]; };
+
 /** The page to answer in. */
 export const askedFrom = (): Document => { releaseClosed(); return from; };
