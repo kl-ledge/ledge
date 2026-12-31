@@ -120,6 +120,7 @@ test('refused, the window stays with the reason; a planned merge is given up', a
   const box = page.getByRole('dialog', { name: 'Confier à un agent' });
   await box.getByRole('button', { name: 'Confier', exact: true }).click();
   await expect(box.getByRole('alert')).toHaveText('MR non confiée : accès refusé');
+  await expect(box.getByRole('button', { name: 'Confier', exact: true })).toBeFocused();
   // An agent still in the copy is the one offered.
   app.forge.actFails.delegate = { code: 'busy', message: 'an agent still works in the copy', session: 'lou' };
   await box.getByRole('radio', { name: /^Nouvel agent/ }).check();

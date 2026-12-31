@@ -171,6 +171,17 @@ describe('sending', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('MR non confiée : déjà confiée à Nova'); expect(onClose).not.toHaveBeenCalled(); expect(prompt().value).toMatch(/Vite\.$/);
     await sent(); await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+  it('refused, the keyboard comes back into the window: Escape closes it', async () => {
+    let refuse!: (e: unknown) => void;
+    const { user, onClose } = open({ failedJob: 'lint', onDelegate: () => new Promise<void>((_, no) => { refuse = no; }) });
+    await user.click(screen.getByRole('button', { name: 'Confier' }));
+    // A browser takes the keyboard from a button that is no longer enabled; jsdom does not.
+    const away = document.body.appendChild(document.createElement('input')); away.focus(); away.remove(); expect(document.activeElement).toBe(document.body);
+    refuse({ message: 'non' });
+    await screen.findByRole('alert');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confier' })));
+    await user.keyboard('{Escape}'); expect(onClose).toHaveBeenCalledTimes(1);
+  });
   it('is sent once, however often it is asked', async () => {
     let done!: () => void;
     const onDelegate = vi.fn(() => new Promise<void>(r => { done = r; }));

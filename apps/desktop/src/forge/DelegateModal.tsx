@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type JSX, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import type { DaemonInfo, Project, PrThread, PullRequest } from '@ledge/protocol';
 import { ProviderLogo } from '../ide/ProviderLogo';
@@ -60,7 +60,9 @@ export function DelegateModal({ client, daemon, usage, project, pr, kind, thread
       });
   };
   const said = stop ?? state.refused;
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), confirm = useRef<HTMLButtonElement>(null);
+  // Disabled while it was sent, the button lost the keyboard: refused, the window takes it back, so that Escape reaches it.
+  useEffect(() => { if (state.refused !== undefined && box.current && !box.current.contains(box.current.ownerDocument.activeElement)) confirm.current?.focus(); }, [state]);
   const keys = (e: KeyboardEvent) => {
     // An open list of agents takes Escape first.
     if (e.defaultPrevented || (e.key === 'Escape' && box.current?.querySelector('[aria-haspopup][aria-expanded="true"]'))) return;
@@ -86,7 +88,7 @@ export function DelegateModal({ client, daemon, usage, project, pr, kind, thread
         {!review && <label className="prd-c"><input type="checkbox" checked={mergeAfter} onChange={e => setMergeAfter(e.target.checked)} />{d.mergeAfter}</label>}
         <p className="prd-note">{review ? d.reviewNote(pr.author ? firstName(pr.author) : null) : d.fixNote(followUp ? null : pr.branch)}</p>
         {said && <p className="prd-note bad" role="alert">{said}</p>}
-        <div className="prd-foot"><button type="button" className="prs-btn l" onClick={onClose}>{t.forge.cancel}</button><button type="submit" className="prs-btn l pri" disabled={off}>{t.forge.gesture.delegate}</button></div>
+        <div className="prd-foot"><button type="button" className="prs-btn l" onClick={onClose}>{t.forge.cancel}</button><button ref={confirm} type="submit" className="prs-btn l pri" disabled={off}>{t.forge.gesture.delegate}</button></div>
       </form>
     </Modal>
     </div>
