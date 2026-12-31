@@ -7,7 +7,7 @@ import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { HumanAsk, Task } from '@ledge/protocol';
 import { LangProvider } from '../src/i18n/lang';
 import { openRequests } from '../src/asks/model';
-import { TasksPane, tasksBadge } from '../src/tasks/TasksView';
+import { DEFAULT_FILTERS, TasksPane, tasksBadge } from '../src/tasks/TasksView';
 import type { TasksApi } from '../src/tasks/useTasksApi';
 import { parseTarget } from '../src/open/target';
 import { reliefFailedShown } from '../src/session/relief';
@@ -51,14 +51,14 @@ describe('D3 and D5: the Tasks view', () => {
 
   it('a report is a « ? » row with the « signalement » pill; its detail is the report card', () => {
     const onShow = vi.fn();
-    const { rerender } = render(<LangProvider lang="fr"><TasksPane api={api([task('t-13'), report])} task={null} seen={0} state="ready" onShow={onShow} /></LangProvider>);
+    const { rerender } = render(<LangProvider lang="fr"><TasksPane api={api([task('t-13'), report])} task={null} filters={DEFAULT_FILTERS} onFilters={vi.fn()} state="ready" onShow={onShow} /></LangProvider>);
     const row = document.querySelector<HTMLElement>('[data-task="r-4"]')!;
     expect(row.querySelector('.mk')).toHaveTextContent('?');
     expect(row).toHaveTextContent('r-4 · Otto · signalement');
     fireEvent.click(row);
     expect(onShow).toHaveBeenCalledWith('r-4');
     const handlers = { client: { send: vi.fn(), onMessage: vi.fn(() => () => {}) } as never, desktop: '0.68.0', onEdit: vi.fn(), onCreated: vi.fn(), onOpenUrl: vi.fn() };
-    rerender(<LangProvider lang="fr"><TasksPane api={api([task('t-13'), report])} task="r-4" seen={0} state="ready" onShow={onShow} report={handlers} /></LangProvider>);
+    rerender(<LangProvider lang="fr"><TasksPane api={api([task('t-13'), report])} task="r-4" filters={DEFAULT_FILTERS} onFilters={vi.fn()} state="ready" onShow={onShow} report={handlers} /></LangProvider>);
     const detail = screen.getByRole('region', { name: 'The island test fails under load' });
     expect(within(detail).getByRole('button', { name: 'Créer l’issue' })).toBeVisible();
     expect(within(detail).getByRole('button', { name: 'Modifier avant' })).toBeVisible();
