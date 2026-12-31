@@ -40,8 +40,6 @@ export interface CameraApi {
   frame(box: Box): void;
   /** Brings a board point to the centre when it is out of sight or against an edge. */
   reveal(p: Spot): void;
-  /** While the user reads a popup or carries an agent, a longer word in Ledge's corner does not move the board: it waits for the end. */
-  hold(on: boolean): void;
   /** + (and =), −, 0, Space. */
   keys: ScreenKeyHandler;
   /** Space is held: a press on a zone's title holds the board, not the zone. */
@@ -49,7 +47,7 @@ export interface CameraApi {
 }
 
 /** A press here is never a hold on the board. */
-export const NO_PAN = '[data-agent],.board-chip,.board-popup,.zoom-controls,.ledge-desk,button,a,input,textarea,select';
+export const NO_PAN = '[data-agent],.board-chip,.board-popup,.zoom-controls,button,a,input,textarea,select';
 /** A zone's title moves the zone; with Space held, it is floor like the rest. */
 export const GRIP = '[data-grip]';
 /** Up to this many pixels, a press is a click. */
@@ -57,21 +55,20 @@ export const CLICK_SLOP = 8;
 /** Space on these keeps its own activation. */
 const OWN_SPACE = 'button,a,input,textarea,select,[role=button],[role=checkbox],[role=menuitem],[role=tab],[contenteditable=true]';
 
-/** What the fit and a framed zone leave around them: under Ledge's corner or beside it, whichever shows more, and above the zoom bar.
- *  Beside it, this much at least: what it says is longer in one language than in the other. */
-const UNDER = { left: 24, top: 104 }, BESIDE = { left: 236, top: 21 };
-const CORNER = ':scope > .ledge-corner';
-const ROOM_RIGHT = 24, ROOM_BOTTOM = 65;
+/** What the fit and a framed zone leave around them; the zoom bar is under them. */
+const ROOM = { left: 24, right: 24, top: 21, bottom: 65 };
 /** The most a fit and a framed zone enlarge. */
 const FIT_MAX = 1.15, FRAME_MAX = 1.3;
 const GLIDE_MS = 320;
+/** What a change of the board takes: its zones to their new sizes (motion/useBoardShift.ts), and the fit that follows them. */
+export const SHIFT_MS = 480;
 /** The wheel has no end of its own: the camera is drawn once it rests this long. */
 const WHEEL_REST_MS = 120;
 /** A wheel that counts in lines. */
 const LINE_PX = 18;
 /** The names are kept this big, and a zone's title too, once the board is smaller. */
 const NAME_SCALE = 0.86, TITLE_SCALE = 0.9;
-/** Under the first zoom an agent's topic takes one line and what it does goes; under the second only the names and what waits for the user are shown. */
+/** Under the first zoom the titles and the tasks' counts take less room; under the second only the names and what waits for the user are shown. */
 export const FAR = 0.62, NAMES_ONLY = 0.42;
 /** How much the names, the badges and the counts are enlarged inside the board. */
 export const labelScale = (s: number): number => Math.max(1, NAME_SCALE / s);
@@ -108,9 +105,6 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     let now = HOME;
     let size = { w: 0, h: 0 };
     let whole = true;
-    /** Where Ledge's corner ended at the last fit of the whole board: what it says since then may be longer. */
-    let cornerEnd = BESIDE.left;
-    let held = false;
     /** Stops the frame a glide waits for, in the window that owes it. */
     let drop = () => {};
     /** Where a glide ends. */
@@ -148,19 +142,10 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const move = (c: Camera) => { now = c; paint(); for (const l of listeners) l(); };
     const settle = () => { rested(); setCamera(c => (c.x === now.x && c.y === now.y && c.s === now.s ? c : now)); };
     const halt = () => { end = null; drop(); rested(); };
-    const cornerOf = () => stageRef.current?.querySelector<HTMLElement>(CORNER) ?? null;
-    const endOf = (corner: HTMLElement | null) => Math.max(BESIDE.left, corner ? corner.offsetLeft + corner.offsetWidth : 0);
-    /** A whole board makes room for the corner; the hand's view does not move for it, and the corner keeps within the room it had. */
-    const keepWhole = (on: boolean) => {
-      if (!on && !whole) return;
-      whole = on;
-      const corner = cornerOf();
-      if (corner) corner.style.maxWidth = on ? '' : `${cornerEnd - corner.offsetLeft}px`;
-      setFitted(on);
-    };
+    const keepWhole = (on: boolean) => { whole = on; setFitted(on); };
 
     const jump = (c: Camera) => { halt(); move(inSight(c)); };
-    const glide = (to: Camera) => {
+    const glide = (to: Camera, ms = GLIDE_MS) => {
       const seen = own.current;
       if (still.current || seen.document.hidden) { jump(to); settle(); return; }
       halt();
@@ -169,7 +154,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       const start = seen.performance.now();
       const ask = () => { const frame = seen.requestAnimationFrame(tick); drop = () => seen.cancelAnimationFrame(frame); };
       const tick = (t: number) => {
-        const k = Math.min(1, Math.max(0, (t - start) / GLIDE_MS)), e = 1 - (1 - k) ** 3;
+        const k = Math.min(1, Math.max(0, (t - start) / ms)), e = 1 - (1 - k) ** 3;
         move({ x: from.x + (last.x - from.x) * e, y: from.y + (last.y - from.y) * e, s: from.s + (last.s - from.s) * e });
         if (k < 1) ask();
         else { end = null; settle(); }
@@ -178,13 +163,9 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     };
     const framing = (b: Box, max: number): Camera => {
       if (size.w === 0 || size.h === 0 || b.w <= 0 || b.h <= 0) return HOME;
-      if (whole) cornerEnd = endOf(cornerOf());
-      const [best] = [UNDER, { ...BESIDE, left: cornerEnd }].map(({ left, top }) => {
-        const w = size.w - left - ROOM_RIGHT, h = size.h - top - ROOM_BOTTOM;
-        const s = Math.max(ZOOM_MIN, Math.min(max, w / b.w, h / b.h));
-        return { s, x: left + w / 2 - (b.x + b.w / 2) * s, y: top + h / 2 - (b.y + b.h / 2) * s };
-      }).sort((p, q) => q.s - p.s);
-      return best!;
+      const w = size.w - ROOM.left - ROOM.right, h = size.h - ROOM.top - ROOM.bottom;
+      const s = Math.max(ZOOM_MIN, Math.min(max, w / b.w, h / b.h));
+      return { s, x: ROOM.left + w / 2 - (b.x + b.w / 2) * s, y: ROOM.top + h / 2 - (b.y + b.h / 2) * s };
     };
     const around = (s: number, at: Spot = { x: size.w / 2, y: size.h / 2 }): Camera => {
       const z = clampZoom(s), k = z / now.s;
@@ -196,11 +177,9 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       if (size.w === 0 || size.h === 0) return;
       if (!whole) { jump(now); settle(); return; }
       const to = framing(box.current, FIT_MAX);
-      if (smooth) glide(to);
+      if (smooth) glide(to, SHIFT_MS);
       else { jump(to); settle(); }
     };
-    /** The corner says something longer: a whole board leaves it its room. Shorter, it moves nothing. */
-    const makeRoom = () => { if (!held && whole && endOf(cornerOf()) > cornerEnd) refit(true); };
     const toScreen = (p: Spot): Spot => ({ x: p.x * now.s + now.x, y: p.y * now.s + now.y });
 
     return {
@@ -224,7 +203,6 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
         keepWhole(false);
         glide({ s: now.s, x: now.x + size.w / 2 - x, y: now.y + size.h / 2 - y });
       },
-      hold(on: boolean) { held = on; if (!on) makeRoom(); },
       // For the hook's own effects and gestures.
       hand: {
         halt, settle, around, jump, wheel(c: Camera) {
@@ -244,7 +222,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
           size = next;
           return changed;
         },
-        makeRoom, refit
+        refit
       }
     };
   }, []);
@@ -261,10 +239,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const stage = stageRef.current;
     if (!stage) return;
     // Each window tells sizes as it draws: a main window out of sight would tell nothing of a detached one.
-    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); else api.hand.makeRoom(); });
+    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); });
     observer.observe(stage);
-    const corner = stage.querySelector(CORNER);
-    if (corner) observer.observe(corner);
     return () => { observer.disconnect(); api.hand.land(); };
   }, [api, view]);
   useEffect(() => () => api.hand.halt(), [api]);

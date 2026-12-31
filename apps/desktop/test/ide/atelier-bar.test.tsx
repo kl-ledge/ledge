@@ -21,7 +21,7 @@ afterEach(async () => { cleanup(); for (const d of daemons.splice(0)) await d.cl
 
 type BarProps = Parameters<typeof AtelierBar>[0];
 function bar(o: Partial<BarProps> = {}) {
-  const p: BarProps = { filter: null, onClearFilter: vi.fn(), grouping: 'rigs', onGrouping: vi.fn(), helpers: true, onHelpers: vi.fn(), paused: false, onPaused: vi.fn(), onDetach: vi.fn(), ...o };
+  const p: BarProps = { filter: null, onClearFilter: vi.fn(), grouping: 'rigs', onGrouping: vi.fn(), helpers: true, onHelpers: vi.fn(), paused: false, onPaused: vi.fn(), ...o };
   render(<LangProvider lang="fr"><AtelierBar {...p} /></LangProvider>);
   return { p, user: userEvent.setup() };
 }
@@ -50,13 +50,9 @@ describe('AtelierBar', () => {
     expect(screen.getByRole('button', { name: 'Afficher les sous-agents' })).toBeInTheDocument();
   });
 
-  it('« Détacher » only when it can detach', async () => {
-    const { p, user } = bar();
-    await user.click(screen.getByRole('button', { name: 'Détacher' }));
-    expect(p.onDetach).toHaveBeenCalledTimes(1);
-    cleanup();
-    bar({ onDetach: undefined });
-    expect(screen.queryByRole('button', { name: 'Détacher' })).toBeNull();
+  it('offers neither « Détacher » nor « Ramener »: the menu of its tab does', () => {
+    bar();
+    expect(screen.queryByRole('button', { name: /Détacher|Ramener/ })).toBeNull();
   });
 
   it('the project filter after « Atelier », its cross gives every project back', async () => {

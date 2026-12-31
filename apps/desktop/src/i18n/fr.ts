@@ -59,7 +59,7 @@ export const fr = {
       outdated: (n: string) => `Impossible de déplacer ${n} : mettez à jour le daemon Ledge local, il ne sait pas encore garder l'ordre.`,
       stale: (n: string) => `${n} n'a pas été déplacé : la liste a changé entre-temps. Réessayez.`
     },
-    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name: string) => `Le rig ${name} sur la page OpenRig`, rigAsks: (n: number) => `${n} ${n > 1 ? 'demandes' : 'demande'}`, 
+    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name: string) => `Le rig ${name} sur la page OpenRig`, 
     label: 'Barre latérale', newSession: 'Nouvelle session', searchLabel: 'Rechercher une session',
     views: 'Vues', atelier: 'Atelier', projects: 'Projets', newProject: 'Nouveau projet', unassigned: 'Sans projet',
     machines: 'Machines', agents: (n: number) => plural(n, `${n} agent`, `${n} agents`), offline: 'hors ligne', seatStopped: 'arrêté', daemonUpdating: 'mise à jour du daemon', settings: 'Réglages', shortcuts: 'Raccourcis clavier',
@@ -1038,9 +1038,7 @@ export const fr = {
     actions: (name: string) => `Actions du projet ${name}`, actionsTitle: 'Actions du projet',
     edit: 'Modifier le projet', newSession: 'Nouvelle session', showAll: 'Voir tous les projets',
     helperSeat: (kind: string, parent: string, task: string) => `${kind}, sous-agent de ${parent} : ${task}`,
-    offline: 'Hors ligne',
-    watching: (n: number) => plural(n, `Je veille sur ${n} agent.`, `Je veille sur ${n} agents.`),
-    assistant: 'Votre assistant'
+    offline: 'Hors ligne'
   },
   /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
   board: {
@@ -1952,12 +1950,6 @@ export const fr = {
     prev: 'Précédente', prevTitle: 'Précédente (←)', skip: 'Passer', next: 'Suivant', nextTitle: 'Suivante (→)', finish: 'Terminer', finishTitle: 'Fermer', closeOne: 'Fermer',
     reopen: 'Revoir What’s up ?', palette: 'What’s up ? — revoir les nouveautés', paletteHint: (v: string, n: number) => `${v} · ${plural(n, `${n} vidéo`, `${n} vidéos`)}`
   },
-  /** The detached Atelier (#21): its own window, beside the session the main window keeps. */
-  detached: {
-    detach: 'Détacher l’Atelier', detachTitle: 'Ouvrir l’Atelier dans sa propre fenêtre',
-    away: 'L’Atelier est dans sa propre fenêtre', awayBody: 'Les sessions que vous y ouvrez s’affichent ici.',
-    show: 'Afficher l’Atelier', attach: 'Rattacher ici', attachTitle: 'Remettre l’Atelier dans la fenêtre principale'
-  },
   time: { seconds: (n: number) => `${n} s`, minutes: (n: number) => `${n} min`, hours: (n: number) => `${n} h`, locale: 'fr-FR' },
   /** The local daemon is away. */
   offline: 'Le daemon local est hors ligne.',
@@ -1971,9 +1963,6 @@ export const fr = {
   /** The IDE interface (preview): its switch in Settings › General, then each lot's own copy. */
   ide: {
     setting: 'Interface IDE (aperçu)',
-    /** The Atelier tab's bar (mockup atelierPage() `.abar`): its « Détacher ». */
-    atelierDetach: 'Détacher',
-    atelierBack: 'Ramener',
     /** R2: the same session's screen is shown in another group; this tab brings it back. */
     agentElsewhere: 'Terminal affiché dans l’autre groupe', showHere: 'Afficher ici',
     terminalTitle: (name: string) => `>_ ${name} · tmux`, termAttached: 'attaché', termReadOnly: 'lecture seule',

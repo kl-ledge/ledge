@@ -170,7 +170,7 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
     sizes.current = drawnNow.map((el, i) => ({ el, key: bubbles[i]!.key, from: bubbles[i]!.from, w: el.offsetWidth, h: el.offsetHeight }));
     for (const key of [...sides.current.keys()]) if (!bubbles.some(b => b.key === key)) sides.current.delete(key);
     const stage = camera.stageRef.current;
-    fixed.current = bubbles.length === 0 || !stage ? [] : [...stage.querySelectorAll<HTMLElement>(':scope > :is(.ledge-corner, .board-zoom)')]
+    fixed.current = bubbles.length === 0 || !stage ? [] : [...stage.querySelectorAll<HTMLElement>(':scope > .board-zoom')]
       .map(({ offsetLeft: x0, offsetTop: y0, offsetWidth: w, offsetHeight: h }) => ({ x0, y0, x1: x0 + w, y1: y0 + h }));
     follow.current();
     settleFocus();
