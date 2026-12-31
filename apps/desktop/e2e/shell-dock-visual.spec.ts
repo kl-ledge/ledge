@@ -40,7 +40,7 @@ function data(scene: Scene, fr: boolean): { otto: Session; items: ThreadItem[] }
 
 async function open(page: Page, scene: Scene, theme: 'dark' | 'light', fr: boolean): Promise<void> {
   await seedAtelier(page);
-  await page.addInitScript(([t, l]) => { try { localStorage.setItem('desktop.lang', l); localStorage.setItem('desktop.theme', t); } catch { /* ignore */ } }, [theme, fr ? 'fr' : 'en']);
+  await page.addInitScript(({ t, l }) => { try { localStorage.setItem('desktop.lang', l); localStorage.setItem('desktop.theme', t); } catch { /* ignore */ } }, { t: theme, l: fr ? 'fr' : 'en' });
   const { otto, items } = data(scene, fr);
   await fakeDaemon(page, [otto], { projects: twoProjects, threads: { otto: items } });
   await page.goto('/');
