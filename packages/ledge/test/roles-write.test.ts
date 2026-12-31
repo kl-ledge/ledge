@@ -8,7 +8,7 @@ import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { fingerprint, pathOf, readRoleFile } from '../src/roles/files.js';
 import { deletedRoles, deleteRole, roleHistory, saveRole, secretLike } from '../src/roles/write.js';
-import { linuxOnly, needsSymlinks } from './platform.js';
+import { isWindows, needsSymlinks } from './platform.js';
 
 let home: string;
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'ledge-roles-write-')); process.env.LEDGE_HOME = home; });
@@ -78,11 +78,12 @@ describe('saving a role', () => {
     expect(readFileSync(join(home, 'ailleurs.md'), 'utf8')).toBe('Ailleurs.'); expect(lstatSync(pathOf(rules)).isSymbolicLink()).toBe(true);
     put(role, 'x'.repeat(300_000)); expect(save(role, text('Neuf.'), now(role))).toMatchObject({ code: 'invalid' }); expect(statSync(pathOf(role)).size).toBe(300_000);
   });
-  linuxOnly('posix-modes')('keeps its files to their owner', () => {
+  it('keeps its files and its history to their owner', () => {
     save(role, text('Un.'), null); save(role, text('Deux.'), now(role), 1);
-    expect(statSync(pathOf(role)).mode & 0o777).toBe(0o600);
     const dir = join(home, 'roles', '.historique', 'relecteur');
-    expect(statSync(dir).mode & 0o777).toBe(0o700); for (const f of readdirSync(dir)) expect(statSync(join(dir, f)).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir).length).toBeGreaterThan(0);
+    if (isWindows) return;
+    expect(statSync(pathOf(role)).mode & 0o777).toBe(0o600); expect(statSync(dir).mode & 0o777).toBe(0o700); for (const f of readdirSync(dir)) expect(statSync(join(dir, f)).mode & 0o777).toBe(0o600);
   });
 });
 
