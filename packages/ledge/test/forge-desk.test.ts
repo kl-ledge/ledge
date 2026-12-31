@@ -33,7 +33,7 @@ describe('the forge desk', () => {
     expect(again).toEqual(d.state());
     expect(again.hidden).toEqual({ [prKey(url(1))]: AT });
     expect(Object.entries(again.seen[prKey(url(1))]!)).toContainEqual(['src/a.ts', 'p1']);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readdirSync(dir)).toEqual(['forge-desk.json']);
     await d.set(url(1), { hidden: null });
     await d.set(url(1), { seen: { path: 'src/a.ts', print: null } });
@@ -50,7 +50,8 @@ describe('the forge desk', () => {
     }
   });
 
-  it('a change that could not be written is not kept, and the next one is', async () => {
+  // Windows does not refuse a write in a folder made read-only.
+  it.skipIf(process.platform === 'win32')('a change that could not be written is not kept, and the next one is', async () => {
     const d = open();
     await d.set(url(1), { hidden: AT });
     chmodSync(dir, 0o500);
