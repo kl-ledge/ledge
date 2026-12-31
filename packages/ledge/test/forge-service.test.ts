@@ -336,6 +336,21 @@ describe('actions (R5, R6)', () => {
     expect(gh.acts).toEqual([]);
   });
 
+  it('refuses a merge that conflicts, or that the forge refuses, and merges one nobody has approved where nothing demands it', async () => {
+    store.upsert(mk('s'));
+    const gh = fakeReader([pr(9, 'feat/x', { conflict: true, blockers: ['conflict'], mergeable: false })]);
+    const s = service(gh);
+    await s.refresh();
+    const merge = () => s.act('github.com/Lyssaen/ledge#9', { kind: 'merge', headSha: 'a'.repeat(40) });
+    await expect(merge()).rejects.toMatchObject({ code: 'not_offered', message: expect.stringContaining('conflicts') });
+    gh.prs = [pr(9, 'feat/x', { blocked: 'behind', blockers: ['forge'], mergeable: false })];
+    await expect(merge()).rejects.toMatchObject({ code: 'not_offered' });
+    expect(gh.acts).toEqual([]);
+    gh.prs = [pr(9, 'feat/x', { approvals: { given: 0 } })];
+    await merge();
+    expect(gh.acts).toHaveLength(1);
+  });
+
   it('merges a request without CI (pipeline none, a repository without any CI), refuses one that runs or waits (R5)', async () => {
     store.upsert(mk('a'));
     const gh = fakeReader([pr(226, 'feat/x', { pipeline: 'none' })]);

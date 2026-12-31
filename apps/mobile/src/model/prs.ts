@@ -91,7 +91,8 @@ export function mergeConditions(d: Pick<PrDetail, 'pr' | 'mergeBlockers' | 'revi
     out.push({ ok: false, key: pr.pipeline === 'run' ? 'pipeline_run' : pr.pipeline === 'wait' ? 'pipeline_wait' : pr.pipeline === 'skip' ? 'pipeline_skip' : 'pipeline_fail' });
   } else out.push({ ok: true, key: pr.pipeline === 'none' ? 'noCi' : 'pipeline' });
   for (const code of b) if (!KNOWN.has(code)) out.push({ ok: false, key: 'raw', code });
-  if (!b.has('approvals')) out.push({ ok: true, key: 'approved', given: pr.approvals.given, required });
+  // Nothing demanded and nobody has approved: there is no such condition to list.
+  if (!b.has('approvals') && (pr.approvals.given > 0 || (pr.approvals.required ?? 0) > 0)) out.push({ ok: true, key: 'approved', given: pr.approvals.given, required });
   if (!b.has('changes_requested')) out.push({ ok: true, key: 'noChanges' });
   return out;
 }

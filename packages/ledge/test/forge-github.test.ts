@@ -29,7 +29,7 @@ function fakeGh(over: (c: Call) => { code?: number; stdout?: string; stderr?: st
     if (a.startsWith('repo view')) return out(JSON.stringify({ defaultBranchRef: { name: 'trunk' }, mergeCommitAllowed: false, squashMergeAllowed: true, rebaseMergeAllowed: true }));
     if (a.startsWith('run list')) return out(fx('gh-run-list.json'));
     if (a.startsWith('run view')) return out(fx('gh-run-view-jobs.json'));
-    if (a.startsWith('api graphql') && a.includes('closingIssuesReferences')) return out(fx('gh-graphql-13506.json'));
+    if (a === 'api graphql --input -' && opts.input?.includes('closingIssuesReferences')) return out(fx('gh-graphql-13506.json'));
     // The list: the real answer of cli/cli for the four branches below (Task 0 bis, read only).
     if (a === 'api graphql --input -' && opts.input?.includes('pullRequests(headRefName')) return out(fx('gh-graphql-list-cli.json'));
     if (a.startsWith('api repos/cli/cli/pulls/13506/files')) return out(fx('gh-pr-files-13506.json'));
@@ -101,8 +101,8 @@ describe('GitHub list', () => {
     expect(pipelineOf(null)).toBe('none');
   });
 
-  it('follows each branch\'s pages: a request older than the first 50 of its name is found; past 20 pages the list is said incomplete', async () => {
-    const others = Array.from({ length: 50 }, (_, i) => node(100 + i, 'feat/x', `fork${i}/ledge`));
+  it('follows each branch\'s pages: a request older than the first page of its name is found; past 50 pages the list is said incomplete', async () => {
+    const others = Array.from({ length: 20 }, (_, i) => node(100 + i, 'feat/x', `fork${i}/ledge`));
     const { run, calls } = fakeGh(c => {
       const v = (JSON.parse(c.input!) as { variables: Record<string, string | null> }).variables;
       const conn = v.a0 === null ? { pageInfo: { hasNextPage: true, endCursor: 'p2' }, nodes: others } : { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(7, 'feat/x', 'cli/cli', { state: 'MERGED' })] };
@@ -112,7 +112,7 @@ describe('GitHub list', () => {
     expect(calls.map(c => JSON.parse(c.input!).variables.a0)).toEqual([null, 'p2']);
     const endless = fakeGh(c => ({ stdout: JSON.stringify({ data: { repository: { b0: { pageInfo: { hasNextPage: true, endCursor: `c${c.input!.length}` }, nodes: [] } } } }) }));
     await expect(githubReader(endless.run).list(repo, [{ branch: 'feat/x', head: 'cli/cli' }])).rejects.toMatchObject({ status: 'error', message: expect.stringContaining('incomplete list') });
-    expect(endless.calls).toHaveLength(20);
+    expect(endless.calls).toHaveLength(50);
   });
 
   it('refuses an answer with errors, even with data: no merge runs on a pipeline it could not read', async () => {
@@ -181,7 +181,8 @@ describe('GitHub detail', () => {
     expect(d.log?.text).not.toMatch(/##\[debug\]|\d{4}-\d\d-\d\dT\d\d:\d\d/);
     // R5: no pipeline at all (none, this request has no check) does not block a merge.
     expect(d.pr.pipeline).toBe('none');
-    expect(d.mergeBlockers).toEqual(['approvals', 'changes_requested']);
+    // An approval counts only where GitHub says one is demanded.
+    expect(d.mergeBlockers).toEqual(['changes_requested']);
     // R5: the repository's default method (here merge commits are off: squash).
     expect(d.mergeCommand).toBe('gh pr merge 13506 -R cli/cli --squash --match-head-commit fdb4e47437a3140146e76d12c0f3b5dd23df34a1');
   });
@@ -333,5 +334,83 @@ describe('GitHub list: one request asked by its number (review B1)', () => {
     const r = githubReader(run);
     expect((await r.list(repo, [{ branch: 'feat/x', head: 'cli/cli' }])).map(p => p.number)).toEqual([12]);
     expect((await r.list(repo, [{ branch: 'feat/x', head: 'cli/cli', number: 9 }])).map(p => [p.number, p.state])).toEqual([[9, 'merged']]);
+  });
+});
+
+describe('GitHub: what a request carries for the table (MR and PR rework)', () => {
+  const checks = (state: string, nodes: Node[], more = false) => ({ nodes: [{ commit: { statusCheckRollup: { state, contexts: { pageInfo: { hasNextPage: more }, nodes } } } }] });
+  const job = (workflow: string, name: string, status: string, conclusion: string, completedAt: string | null = null): Node =>
+    ({ __typename: 'CheckRun', name, status, conclusion, completedAt, checkSuite: { workflowRun: { workflow: { name: workflow } } } });
+  const read = async (extra: Node, me: string | null = 'ana') => {
+    const { run, calls } = fakeGh(() => ({ stdout: JSON.stringify({ data: { ...(me ? { viewer: { login: me } } : {}), repository: { b0: { nodes: [node(5, 'feat/x', 'cli/cli', extra)] } } } }) }));
+    const prs = await githubReader(run).list(repo, [{ branch: 'feat/x', head: 'cli/cli' }]);
+    expect(PullRequestSchema.safeParse({ ...prs[0]!, sessions: [] }).success).toBe(true);
+    return { pr: prs[0]!, calls };
+  };
+
+  it('gives the author, the account, the dates, who approved, who asked for changes and who was asked', async () => {
+    const { pr } = await read({ author: { login: 'lea' }, createdAt: '2026-11-01T08:00:00Z', reviewDecision: 'CHANGES_REQUESTED', mergeable: 'MERGEABLE',
+      reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'User', login: 'sam' } }] },
+      latestReviews: { nodes: [{ author: { login: 'marc' }, state: 'APPROVED' }, { author: { login: 'nina' }, state: 'CHANGES_REQUESTED' }, { author: { login: 'bot' }, state: 'DISMISSED' }] } });
+    expect(pr).toMatchObject({ author: 'lea', me: 'ana', createdAt: '2026-11-01T08:00:00.000Z', approvedBy: ['marc'], changesBy: ['nina'], reviewers: ['sam', 'nina'], conflict: false, approvals: { given: 1 }, blockers: ['changes_requested'] });
+  });
+
+  it('takes the latest of a comment, a review and a line comment, as plain text of 200 characters at most', async () => {
+    const comments = { nodes: [{ author: { login: 'lea' }, createdAt: '2026-11-08T09:00:00Z', bodyText: 'first' }] };
+    const reviews = (...nodes: Node[]) => ({ nodes });
+    const line = { author: { login: 'marc' }, submittedAt: '2026-11-08T11:00:00Z', bodyText: '', comments: { nodes: [{ bodyText: `why\n\nthis  ${'x'.repeat(300)}` }] } };
+    const bare = { author: { login: 'sam' }, submittedAt: '2026-11-08T12:00:00Z', bodyText: '', comments: { nodes: [] } };
+    const { pr } = await read({ comments, lastReviews: reviews(line, bare) });
+    expect(pr.lastComment).toMatchObject({ author: 'marc', at: '2026-11-08T11:00:00.000Z' });
+    expect(pr.lastComment!.text).toHaveLength(200);
+    expect(pr.lastComment!.text.startsWith('why this xxx')).toBe(true);
+    expect((await read({ comments, lastReviews: reviews(bare) })).pr.lastComment).toEqual({ author: 'lea', at: '2026-11-08T09:00:00.000Z', text: 'first' });
+    expect((await read({})).pr.lastComment).toBeUndefined();
+  });
+
+  it('gives a stage per workflow, by name, the job that failed and when it all ended', async () => {
+    const { pr } = await read({ commits: checks('FAILURE', [job('Lint', 'lint', 'COMPLETED', 'SUCCESS', '2026-11-08T10:02:00Z'), job('CI', 'unit', 'COMPLETED', 'SUCCESS', '2026-11-08T10:03:00Z'),
+      job('CI', 'browser', 'COMPLETED', 'FAILURE', '2026-11-08T10:09:00Z'), { __typename: 'StatusContext', state: 'SUCCESS', context: 'coverage', createdAt: '2026-11-08T10:05:00Z' }]) });
+    expect(pr).toMatchObject({ pipeline: 'fail', stages: ['fail', 'ok', 'ok'], failed: { job: 'browser' }, pipelineEndedAt: '2026-11-08T10:09:00.000Z' });
+    expect(pr.failed).not.toHaveProperty('infra');
+    const infra = await read({ commits: checks('FAILURE', [job('CI', 'unit', 'COMPLETED', 'STARTUP_FAILURE')]) });
+    expect(infra.pr.failed).toEqual({ job: 'unit', infra: true });
+    const running = await read({ commits: checks('PENDING', [job('CI', 'unit', 'IN_PROGRESS', ''), job('CI', 'lint', 'COMPLETED', 'SUCCESS', '2026-11-08T10:03:00Z')]) });
+    expect(running.pr).toMatchObject({ pipeline: 'run', stages: ['run'] });
+    expect(running.pr.pipelineEndedAt).toBeUndefined();
+    // Checks not all read: no stage is told, one could be missing.
+    expect((await read({ commits: checks('SUCCESS', [job('CI', 'unit', 'COMPLETED', 'SUCCESS')], true) })).pr.stages).toBeUndefined();
+  });
+
+  it('a conflict blocks; one GitHub has not worked out yet is left out', async () => {
+    expect((await read({ mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' })).pr).toMatchObject({ conflict: true, mergeable: false, blockers: ['conflict'] });
+    expect((await read({ mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' })).pr).not.toHaveProperty('conflict');
+  });
+
+  it('a merge GitHub refuses for a reason of its own is a blocker; one explained by the review or the pipeline is not said twice', async () => {
+    const green = checks('SUCCESS', [job('CI', 'unit', 'COMPLETED', 'SUCCESS')]);
+    expect((await read({ mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', commits: green })).pr).toMatchObject({ blocked: 'blocked', blockers: ['forge'], mergeable: false });
+    expect((await read({ mergeable: 'MERGEABLE', mergeStateStatus: 'BEHIND', commits: green })).pr).toMatchObject({ blocked: 'behind' });
+    expect((await read({ mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', commits: green, reviewDecision: 'REVIEW_REQUIRED', latestReviews: { nodes: [] } })).pr).toMatchObject({ blockers: ['approvals'] });
+    expect((await read({ mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', commits: checks('FAILURE', [job('CI', 'unit', 'COMPLETED', 'FAILURE')]) })).pr).not.toHaveProperty('blocked');
+  });
+
+  it('needs no approval where the repository asks for none', async () => {
+    expect((await read({ latestReviews: { nodes: [] } })).pr).toMatchObject({ approvals: { given: 0 }, mergeable: true, blockers: [] });
+  });
+
+  it('60 requests on 6 branches are one command; a GitHub without mergeStateStatus is asked again without it, once', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ branch: `f${i}`, head: 'cli/cli' }));
+    const answer = (c: Call) => ({ data: { repository: Object.fromEntries(six.map((t, i) => [`b${i}`, { nodes: Array.from({ length: 10 }, (_, k) => node(i * 10 + k + 1, t.branch, 'cli/cli')) }])) }, q: c.args.length });
+    const f = fakeGh(c => ({ stdout: JSON.stringify(answer(c)) }));
+    expect(await githubReader(f.run).list(repo, six)).toHaveLength(6);
+    expect(f.calls).toHaveLength(1);
+    const old = fakeGh(c => (c.input!.includes('mergeStateStatus')
+      ? { code: 1, stdout: JSON.stringify({ errors: [{ message: "Field 'mergeStateStatus' doesn't exist on type 'PullRequest'" }] }), stderr: "gh: Field 'mergeStateStatus' doesn't exist on type 'PullRequest'" } : { stdout: JSON.stringify(answer(c)) }));
+    const reader = githubReader(old.run);
+    expect(await reader.list(repo, six)).toHaveLength(6);
+    expect(old.calls).toHaveLength(2);
+    await reader.list(repo, six);
+    expect(old.calls).toHaveLength(3);
   });
 });

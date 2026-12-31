@@ -55,14 +55,16 @@ export function mergeMine(found: ReadonlyArray<{ pr: ReadPr; repo: ForgeRepo; ro
 
 /**
  * Why a merge is refused (R5), as `mergeBlockers` carries them: not open (merged or closed), a draft, the pipeline not green,
- * no pipeline started yet on the head of a repository with CI, an approval missing, changes requested.
+ * no pipeline started yet on the head of a repository with CI, an approval the repository demands missing, changes requested, a
+ * conflict with the target, or a refusal of the forge Ledge does not model (`blocked`).
  */
-export const MERGE_BLOCKERS = ['not_open', 'draft', 'pipeline', 'pipeline_not_started', 'approvals', 'changes_requested'] as const;
+export const MERGE_BLOCKERS = ['not_open', 'draft', 'pipeline', 'pipeline_not_started', 'approvals', 'changes_requested', 'conflict', 'forge'] as const;
 export type MergeBlocker = (typeof MERGE_BLOCKERS)[number];
 const BLOCKER_TEXT: Record<MergeBlocker, string> = {
   not_open: 'the request is not open', draft: 'the request is a draft', pipeline: 'the pipeline is not green',
   pipeline_not_started: 'no pipeline has started yet on the last commit',
-  approvals: 'an approval is missing', changes_requested: 'changes are requested'
+  approvals: 'an approval is missing', changes_requested: 'changes are requested',
+  conflict: 'the request conflicts with its target branch', forge: 'the forge refuses the merge'
 };
 /** R5: a pipeline that failed, runs or waits blocks a merge; 'none' does not. 'none' reaches here only for a repository without
  *  any CI (decision of the user, 2026-11-09): with CI, a head whose pipeline has not started yet reads 'wait' (forge/service.ts). */
@@ -73,12 +75,14 @@ export const mergeBlockersOf = (pr: Pick<ReadPr, 'blockers' | 'pipeline' | 'notS
 export const blockerText = (b: readonly MergeBlocker[]): string => b.map(x => BLOCKER_TEXT[x]).join('; ');
 
 /** R5 apart from the pipeline: what `mergeable` sums up. */
-export function blockersOf(p: { state: PrState; approvals: { given: number; required?: number }; changesRequested: boolean; approvalsMissing?: boolean }): MergeBlocker[] {
+export function blockersOf(p: { state: PrState; approvals: { given: number; required?: number }; changesRequested: boolean; approvalsMissing?: boolean; conflict?: boolean; blocked?: string }): MergeBlocker[] {
   const out: MergeBlocker[] = [];
   if (p.state === 'draft') out.push('draft');
   else if (p.state !== 'open' && p.state !== 'review') out.push('not_open');
-  if (p.approvalsMissing || p.approvals.given < Math.max(1, p.approvals.required ?? 0)) out.push('approvals');
+  if (p.approvalsMissing || p.approvals.given < (p.approvals.required ?? 0)) out.push('approvals');
   if (p.changesRequested) out.push('changes_requested');
+  if (p.conflict) out.push('conflict');
+  if (p.blocked) out.push('forge');
   return out;
 }
 
@@ -146,6 +150,43 @@ export const iso = (d: unknown): string => {
   const t = typeof d === 'string' ? Date.parse(d) : NaN;
   return new Date(Number.isFinite(t) ? t : 0).toISOString();
 };
+/** The longest text of a request's last comment. */
+const COMMENT_TEXT_MAX = 200;
+/** A comment as one line of plain text: no HTML, no Markdown marks, cut at COMMENT_TEXT_MAX characters. A code span keeps its text. */
+export function plainText(body: string): string {
+  const s = body.slice(0, 4000)
+    .replace(/(`+)([\s\S]*?)\1|<!--[\s\S]*?(?:-->|$)|<\/?[a-z][^>]*>/gi, (_m, _t, code?: string) => code ?? '')
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+    .replace(/^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+)/gm, '')
+    .replace(/\*\*|~~/g, '').replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\W|$)/g, '$1$2')
+    .replace(/\s+/g, ' ').trim();
+  return [...s].slice(0, COMMENT_TEXT_MAX).join('');
+}
+/** The latest of these comments that has some text, for `lastComment`. */
+export function lastCommentOf(all: ReadonlyArray<{ author?: string; at?: string | null; body?: string | null }>): PullRequest['lastComment'] {
+  const newest = [...all].sort((a, b) => iso(b.at).localeCompare(iso(a.at)));
+  for (const c of newest) {
+    const text = plainText(c.body ?? '');
+    if (text) return { author: c.author ?? '?', at: iso(c.at), text };
+  }
+  return undefined;
+}
+/** The status of a stage from its jobs': a failure, else one running, waiting, passed, skipped. */
+export const stageOf = (jobs: readonly PipeStatus[]): PipeStatus => (['fail', 'run', 'wait', 'ok', 'skip'] as const).find(s => jobs.includes(s)) ?? 'none';
+/** An object without its undefined values: a field the forge did not give is absent, never null. */
+export const given = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+/** The words of a query a server may not know, among `optional`: read in GraphQL's own errors, or null when one is anything else. */
+export function missingFields(errors: ReadonlyArray<{ message?: string }>, optional: ReadonlySet<string>): string[] | null {
+  const out: string[] = [];
+  for (const e of errors) {
+    const text = (e.message ?? '').trim();
+    // A server may add a suggestion: « (Did you mean `…`?) ».
+    const m = /^Field '(\w+)' doesn't (?:exist on type '\w+'|accept argument '\w+')(?:\s*\(Did you mean .*\))?\.?$/.exec(text) ?? /^Argument '\w+' on Field '(\w+)' has an invalid value/.exec(text);
+    if (!m || !optional.has(m[1]!)) return null;
+    out.push(m[1]!);
+  }
+  return out.length ? out : null;
+}
 /** The diff line a review comment is on: the last line of its hunk. */
 export const lastLine = (hunk?: string | null): string | undefined => (hunk ? hunk.split('\n').filter(Boolean).pop() : undefined);
 export const shellJoin = (file: string, args: readonly string[]): string => [file, ...args.map(a => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`))].join(' ');

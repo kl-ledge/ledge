@@ -78,6 +78,20 @@ describe('mergeConditions (states 6, 7)', () => {
   });
 });
 
+describe('mergeConditions without an approval demanded (MR and PR rework)', () => {
+  it('nothing demanded and nothing given: no approval condition, and it can be merged; two demanded, one given: it cannot', () => {
+    for (const approvals of [{ given: 0 }, { given: 0, required: 0 }]) {
+      const c = mergeConditions(pr({ approvals }), { mergeBlockers: [], reviewers: [] });
+      expect(c).toEqual([{ ok: true, key: 'pipeline' }, { ok: true, key: 'noChanges' }]);
+      expect(canMerge(c)).toBe(true);
+    }
+    expect(mergeConditions(pr({ approvals: { given: 1, required: 2 } }), { mergeBlockers: ['approvals'], reviewers: [] })[0]).toEqual({ ok: false, key: 'approvals', given: 1, required: 2 });
+  });
+  it('a conflict or a refusal of the forge stops it', () => {
+    for (const code of ['conflict', 'forge']) expect(canMerge(mergeConditions(pr({}), { mergeBlockers: [code], reviewers: [] }))).toBe(false);
+  });
+});
+
 describe('foldForge: a machine that falls keeps its last read', () => {
   it('a machine heard is replaced and timed; one dropped keeps what it had', () => {
     const a = pr({ machineId: 'local' }), b = pr({ id: 'x', machineId: 'srv-build' });

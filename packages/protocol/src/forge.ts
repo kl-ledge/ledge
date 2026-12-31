@@ -32,6 +32,9 @@ export type PrRole = z.infer<typeof PrRoleSchema>;
 /** Tolerance for a front older than its daemon: a role it does not know is dropped, not the request. */
 const dropUnknownRoles = (raw: unknown): unknown => (Array.isArray(raw) ? raw.filter(r => known(PR_ROLES, r)) : raw);
 
+/** The same tolerance for the stages: a status this front does not know reads `none`, so the others keep their place. */
+const noneForUnknown = (raw: unknown): unknown => (Array.isArray(raw) ? raw.map(s => (known(PIPE_STATUSES, s) ? s : 'none')) : raw);
+
 /** The longest comment or reply a front may send (64 KiB). */
 export const FORGE_BODY_MAX = 65536;
 
@@ -69,7 +72,26 @@ export const PullRequestSchema = z.object({
    * The account's roles on the request (issue #3), in the order author, assignee, reviewer; absent when it has none, and from a daemon
    * older than this field.
    */
-  roles: z.preprocess(dropUnknownRoles, z.array(PrRoleSchema)).optional()
+  roles: z.preprocess(dropUnknownRoles, z.array(PrRoleSchema)).optional(),
+  // What the table and the page tell of a request (docs/superpowers/specs/2026-12-31-mr-pr-design.md). Each is absent when the forge does
+  // not say, and from a daemon older than these fields.
+  author: z.string().optional(),
+  /** The machine's signed-in account on that host. */
+  me: z.string().optional(),
+  createdAt: z.string().datetime().optional(),
+  /** Whether it conflicts with its target; absent while the forge has not worked it out. */
+  conflict: z.boolean().optional(),
+  /** Who approved it, who asks for changes, and who was asked to review it without having approved it yet. */
+  approvedBy: z.array(z.string()).optional(), changesBy: z.array(z.string()).optional(), reviewers: z.array(z.string()).optional(),
+  /** The latest comment by a person or a bot, as plain text cut at 200 characters. */
+  lastComment: z.object({ author: z.string(), at: z.string().datetime(), text: z.string() }).optional(),
+  /** The pipeline by stage (GitLab) or by workflow (GitHub), in the order of the detail's graph; an unknown status reads `none`. */
+  stages: z.preprocess(noneForUnknown, z.array(PipeStatusSchema)).optional(),
+  pipelineEndedAt: z.string().datetime().optional(),
+  /** The job that made the pipeline fail; `infra`: it found no runner, or the forge itself failed, so running it again may be enough. */
+  failed: z.object({ job: z.string(), infra: z.literal(true).optional() }).optional(),
+  /** The forge refuses a merge for a reason Ledge does not model: its own code for it (`need_rebase`, `behind`). */
+  blocked: z.string().optional()
 });
 export type PullRequest = z.infer<typeof PullRequestSchema>;
 
@@ -168,7 +190,8 @@ export const PrDetailSchema = z.object({
   /** The exact command a merge runs, for the front's confirmation (R5). */
   mergeCommand: z.string(),
   /**
-   * Why a merge is refused now, as codes; empty: it can be merged (R5). `not_open`, `draft`, `approvals`, `changes_requested`;
+   * Why a merge is refused now, as codes; empty: it can be merged (R5). `not_open`, `draft`, `approvals`, `changes_requested`, `conflict`;
+   * `forge`: the forge refuses it for a reason of its own (`pr.blocked`);
    * `pipeline`: the pipeline is not green (`pr.pipeline` says how); `pipeline_not_started`: no pipeline yet on the head, in a
    * repository with CI or whose CI is unknown (`pr.pipeline` reads `wait`). A repository without any CI gives `none` and no code.
    * A front shows a code it does not know as is.

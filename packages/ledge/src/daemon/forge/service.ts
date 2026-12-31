@@ -393,7 +393,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
       await knowCi(e.repo);
       const pr = withCi(d.pr, e.repo);
       const mergeBlockers = pr.notStarted ? [...d.mergeBlockers.filter(b => b !== 'pipeline' && b !== 'pipeline_not_started'), 'pipeline_not_started' as const] : d.mergeBlockers;
-      const detail: PrDetail = { ...d, mergeBlockers, pr: strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) };
+      const detail: PrDetail = { ...d, mergeBlockers, pr: { ...(e.pr.me !== undefined ? { me: e.pr.me } : {}), ...strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) } };
       details.set(key, { at: now(), detail });
       return detail;
     },

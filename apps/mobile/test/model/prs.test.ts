@@ -124,6 +124,13 @@ describe('merging', () => {
     expect(mergeConditions(detail(pr({ approvals: { given: 0 } }), { mergeBlockers: ['approvals'] }))[0]).toEqual({ ok: false, key: 'approvals', given: 0, required: 1 });
   });
 
+  it('lists no approval where none is demanded nor given, and offers the merge', () => {
+    const d = detail(pr({ approvals: { given: 0 } }));
+    expect(mergeConditions(d).map(c => c.key)).toEqual(['pipeline', 'noChanges']);
+    expect(canMerge(d)).toBe(true);
+    expect(canMerge(detail(pr(), { mergeBlockers: ['conflict'] }))).toBe(false);
+  });
+
   it('offers a merge only when every condition is met on an open request', () => {
     expect(canMerge(detail())).toBe(true);
     expect(canMerge(detail(pr({ state: 'review' })))).toBe(true);

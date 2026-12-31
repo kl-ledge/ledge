@@ -44,6 +44,14 @@ describe('pull and merge requests', () => {
     expect(m.type === 'forge.state' && m.prs.map(p => p.ref)).toEqual(['#226', '!41']);
   });
 
+  it('takes what the table tells of a request, and one without it; an unknown stage reads none', () => {
+    const told = { author: 'lea', me: 'ana', createdAt: AT, conflict: false, approvedBy: ['marc'], changesBy: [], reviewers: ['sam'], lastComment: { author: 'marc', at: AT, text: 'Good' },
+      stages: ['ok', 'fail'], pipelineEndedAt: AT, failed: { job: 'unit', infra: true }, blocked: 'need_rebase' };
+    expect(PullRequestSchema.parse({ ...gl41, ...told })).toEqual({ ...gl41, ...told });
+    expect(PullRequestSchema.parse(gl41)).toEqual(gl41);
+    expect(PullRequestSchema.parse({ ...gl41, stages: ['ok', 'paused', 'fail'] }).stages).toEqual(['ok', 'none', 'fail']);
+  });
+
   // Lot 8b contract (N2): the forge of each followed session, and when a forge in error failed first, is read again, was last read.
   it('takes the followed sessions and the times of a forge in error; a daemon without them still parses', () => {
     const m = parseServerMessage({ type: 'forge.state', prs: [gh226],

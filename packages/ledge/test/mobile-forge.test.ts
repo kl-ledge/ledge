@@ -254,5 +254,7 @@ describe('the account\'s own requests on the phone (issue #3)', () => {
     expect(st.prs[0]!.roles).toEqual(['author']);
     expect(PhoneForgeStateSchema.safeParse(st).success).toBe(true);
     expect(phoneForgeState(STATE)).not.toHaveProperty('mine');
+    // What only Desktop's table shows stays on the PC.
+    expect(phoneForgeState({ ...STATE, prs: [{ ...PR, author: 'lea', lastComment: { author: 'marc', at: PR.updatedAt, text: 'x' }, stages: ['ok'] }] }).prs).toEqual([PR]);
   });
 });
