@@ -20,4 +20,12 @@ describe('essai cache TTL', () => {
     clock = 60_001;
     expect(cache.get('a')).toBeUndefined();
   });
+
+  it('exposes the number of entries kept as size', () => {
+    const cache = makeCache(60, () => 0);
+    expect(cache.size).toBe(0);
+    cache.set('a', 1);
+    cache.set('b', 2);
+    expect(cache.size).toBe(2);
+  });
 });

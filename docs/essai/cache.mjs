@@ -4,6 +4,8 @@
 export function makeCache(ttlSeconds, now = Date.now) {
   const kept = new Map();
   return {
+    // The number of entries kept, expired ones included until they are overwritten.
+    get size() { return kept.size; },
     set(key, value) { kept.set(key, { value, at: now() }); },
     get(key) {
       const entry = kept.get(key);
