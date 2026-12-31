@@ -257,3 +257,26 @@ test('the page is a centred column of 820 px at most; under 1040 px a control go
   expect(await under('Start with Windows')).toBeLessThan(0);
   expect(await scrollerNoSideScroll(page)).toBe(true);
 });
+
+test('the scrollbars show only where the pointer or the keyboard is, and the wheel scrolls all the same', async ({ page }) => {
+  await fakeDaemon(page, eight, { projects: twoProjects });
+  await page.setViewportSize({ width: 1300, height: 600 });
+  await page.goto('/');
+  await booted(page);
+  await page.keyboard.press('Control+Comma');
+  const scroller = page.locator('.settings-scroll');
+  await expect(scroller).toBeVisible();
+  // The bar's thumb, « transparent » as the browser says it.
+  const thumb = () => scroller.evaluate(e => getComputedStyle(e).scrollbarColor);
+  const hidden = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
+  await page.mouse.move(2, 2);
+  await expect.poll(thumb).toBe(hidden);
+  await scroller.hover();
+  await expect.poll(thumb).not.toBe(hidden);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.move(2, 2);
+  await expect.poll(thumb).toBe(hidden);
+  await scroller.locator('[role=switch]:enabled').first().focus();
+  await expect.poll(thumb).not.toBe(hidden);
+});
