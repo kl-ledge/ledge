@@ -63,7 +63,7 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
         }) : offered.length > 0 && <small>{f.howToComment}</small>}
         {sorting && offers.filter(x => x.at.kind === 'general').map(x => <AgentText key={x.id} text={x} sorting={sorting} label={f.generalOffer} />)}
         {!offered.length ? <small className="fin">{f.reviewShut}</small> : <>
-          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure' || general?.state === 'sending'} onChange={e => note.write(e.target.value)} onBlur={() => { note.flush().catch(() => {}); }} />
+          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} readOnly={sending || general?.state === 'unsure' || general?.state === 'sending'} onChange={e => note.write(e.target.value)} onBlur={() => { note.flush().catch(() => {}); }} />
           {general?.state === 'unsure' && <small className="bad">{f.unsure}</small>}
           {general?.state === 'failed' && <small className="bad">{f.notSent(general.error ?? '')}</small>}
           {note.error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(note.error))}</small>}

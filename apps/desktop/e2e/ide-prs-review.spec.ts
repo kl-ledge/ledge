@@ -29,7 +29,7 @@ async function boot(page: Page, theme: 'dark' | 'light' = 'dark', width = 1440, 
   await page.setViewportSize({ width, height: 1000 });
   await page.addInitScript(([t, l]) => { try { localStorage.setItem('desktop.lang', l!); localStorage.setItem('desktop.theme', t!); } catch { /* ignore */ } }, [theme, lang]);
   await seedAtelier(page);
-  const forge = { prs: [], mine: [REVIEW, LONELY, READY], details: DETAILS, people: PEOPLE, texts: {} as Record<string, PrText[]>, actFails: {} as Record<string, { message: string; code?: string }> };
+  const forge = { prs: [], mine: [REVIEW, LONELY, READY], details: DETAILS, people: PEOPLE, texts: {} as Record<string, PrText[]>, actFails: {} as Record<string, { message: string; code?: string }>, textDelayMs: 0 };
   const daemon = await fakeDaemon(page, sessions, { projects: twoProjects, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true, forgeDesk: true, forgeReview: true }, forge });
   await page.goto('/');
   const activity = page.getByRole('navigation', { name: lang === 'fr' ? 'Barre d’activité' : 'Activity bar' });
@@ -72,6 +72,34 @@ test('a review from its first comment to its publication, kept over a reload', a
   expect(sent).toHaveLength(1);
   expect(sent[0]!.action).toMatchObject({ kind: 'publish', verdict: 'changes', headSha: 'a41c9e2' });
   expect(sent[0]!.action.texts).toHaveLength(3);
+});
+
+test('a slow daemon: what is typed right after « + » and « Modifier » is in the field, and no command leaves', async ({ page }) => {
+  const app = await boot(page);
+  await app.row(REVIEW.title).locator('.com').click();
+  const review = app.tab('!80'), plus = review.getByRole('button', { name: 'Commenter la ligne 7', exact: true }).first();
+  const field = review.getByRole('textbox', { name: 'Texte du commentaire' }), texts = () => Object.values(app.forge.texts).flat().map(x => [x.body, x.state]);
+  await plus.focus();
+  app.forge.textDelayMs = 1200;
+  const before = app.daemon.received.length;
+  // « n », then Ctrl+Enter: in the app's shortcuts, a new session, and its launch.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('non, pourquoi 5 ?');
+  expect(texts().filter(([body]) => body), 'typed before the daemon answered').toEqual([]);
+  await expect(field).toHaveValue('non, pourquoi 5 ?');
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(texts).toEqual([['non, pourquoi 5 ?', 'kept']]);
+  await expect(plus).toBeFocused();
+  await review.getByRole('button', { name: 'Modifier' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' non');
+  await expect(field).toHaveValue('non, pourquoi 5 ? non');
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(texts).toEqual([['non, pourquoi 5 ? non', 'kept']]);
+  await expect(plus).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect([...new Set(app.daemon.received.slice(before).map(m => m.type))].filter(x => !x.startsWith('forge.'))).toEqual([]);
 });
 
 test('a reviewer asked from the table', async ({ page }) => {

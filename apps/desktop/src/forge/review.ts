@@ -62,6 +62,41 @@ export function anchorOf(text: LineText, files: readonly PrFile[], before?: read
   return same.length === 1 && /\w/.test(text.at.code) ? { at: same[0]!, sure: old?.patch !== undefined } : null;
 }
 
+/** A comment just asked for on a line: its field is there at once, and stays the same one when the daemon gives the text its id. */
+export interface Draft {
+  /** Names the field, for as long as the page shows it. */
+  key: string; at: LineText['at'];
+  /** The comments there were on that line before it. */
+  before: ReadonlySet<string>;
+  id?: string;
+  /** The daemon's text has been shown: once it goes, so does the field. */
+  shown?: boolean;
+}
+/** The new comments of each request, by its id: another tab of the page meanwhile does not lose what the daemon has not kept yet. */
+const DRAFTS = new Map<string, readonly Draft[]>();
+let drafted = 0;
+export const newDraft = (at: LineText['at'], mine: readonly LineText[]): Draft => ({ key: `new:${++drafted}`, at, before: new Set(mine.map(x => x.id)) });
+/** Whether something typed in a field is still to be kept. */
+export const isUnsaved = (field: string): boolean => UNSAVED.has(field);
+/** The new comments whose words are still to be kept, on opening the page again. */
+export const draftsLeft = (pr: string): readonly Draft[] => (DRAFTS.get(pr) ?? []).filter(d => UNSAVED.has(`${pr}:${d.key}`));
+export const holdDrafts = (pr: string, drafts: readonly Draft[]): void => { if (drafts.length) DRAFTS.set(pr, drafts); else DRAFTS.delete(pr); };
+/** Whether nothing is written in it yet. */
+export const isBlank = (pr: string, key: string, body: string): boolean => !(UNSAVED.get(`${pr}:${key}`) ?? body).trim();
+/** The comments as the page shows them, each with its draft when it has one: a draft stands for its text until the daemon gives it, and the
+ *  text that comes before its id is known is not shown beside it. */
+export function withDrafts(mine: readonly LineText[], drafts: readonly Draft[], headSha: string): { texts: LineText[]; of: ReadonlyMap<string, Draft> } {
+  const of = new Map<string, Draft>(), waiting = drafts.filter(d => d.id === undefined);
+  for (const d of drafts) if (d.id !== undefined && mine.some(x => x.id === d.id)) of.set(d.id, d);
+  const texts = mine.filter(x => of.has(x.id) || !waiting.some(d => x.at.path === d.at.path && x.at.line === d.at.line && !x.body && !d.before.has(x.id)));
+  for (const d of drafts) {
+    if (d.shown || (d.id !== undefined && of.has(d.id))) continue;
+    of.set(d.key, d);
+    texts.push({ id: d.key, at: d.at, body: '', headSha, by: 'owner', state: 'proposed' });
+  }
+  return { texts, of };
+}
+
 /** How long after the last key a text is kept by the daemon. */
 const WAIT_MS = 400;
 /** How long before a text that could not be kept is tried again. */
@@ -72,7 +107,7 @@ const UNSAVED = new Map<string, string>();
  *  window writes shows here, unless something is being typed. `state`: what a body typed is saved as;
  *  `field`: which field it is, over a reload of the page's parts; `over`: the text of that id has gone, and the field is for the next one. */
 export function useWriting(field: string, text: PrText | undefined, save: (body: string, state: TextChange['state'], id?: string) => Promise<string>, state: (body: string) => TextChange['state'], over?: (id: string) => boolean) {
-  const [left] = useState(() => (!text || text.state === 'proposed' || (text.at.kind === 'general' && text.state !== 'unsure' && text.state !== 'sending') ? UNSAVED.get(field) : undefined));
+  const [left] = useState(() => (text?.state !== 'unsure' && text?.state !== 'sending' ? UNSAVED.get(field) : undefined));
   const [body, setBody] = useState(left ?? text?.body ?? '');
   const [error, setError] = useState<unknown>(null);
   const live = useRef({ body, dirty: left !== undefined, id: text?.id, save, state, on: true });
@@ -95,7 +130,7 @@ export function useWriting(field: string, text: PrText | undefined, save: (body:
     const run = queue.current.then(async () => {
       const l = live.current, now = l.body;
       if (!l.dirty && as === undefined) return l.id;
-      if (l.id === undefined && !now.trim()) { l.dirty = false; UNSAVED.delete(field); return undefined; }
+      if (l.id === undefined && (as === 'dropped' || (as === undefined && !now.trim()))) { l.dirty = false; UNSAVED.delete(field); return undefined; }
       const to = as ?? l.state(now), id = await l.save(now, to, l.id);
       l.id = to === 'dropped' ? undefined : id;
       if (l.body === now) { l.dirty = false; UNSAVED.delete(field); }
