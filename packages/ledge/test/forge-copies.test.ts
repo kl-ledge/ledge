@@ -143,7 +143,7 @@ describe('asked again for the same request', () => {
     before = args => { if (args.includes('update-ref')) { const dir = git(folder(), 'rev-parse', '--absolute-git-dir'); writeFileSync(join(dir, 'locked'), 'initializing'); rmSync(join(dir, 'HEAD')); writeFileSync(join(dir, 'HEAD'), 'broken'); } };
     const away = join(root, 'away'); git(local, 'worktree', 'add', '-q', '--detach', away); rmSync(away, { recursive: true });
     await expect(open({ local })).rejects.toThrow(); before = null;
-    expect(git(local, 'worktree', 'list')).toContain(away); expect(git(local, 'worktree', 'list').split('\n')).toHaveLength(2); expect(existsSync(folder())).toBe(false);
+    expect(git(local, 'worktree', 'list')).toContain(away.replaceAll('\\', '/')); expect(git(local, 'worktree', 'list').split('\n')).toHaveLength(2); expect(existsSync(folder())).toBe(false);
   });
   it('makes it again when its folder was removed by hand', async () => {
     await open({ local }); rmSync(folder(), { recursive: true });
@@ -255,6 +255,18 @@ describe('closing a copy', () => {
     await open(); rmSync(folder(), { recursive: true });
     await removed(); expect(existsSync(clone())).toBe(false);
     await open(); commit(folder(), 'd.txt', 'x'); rmSync(folder(), { recursive: true });
+    await removed(); expect(existsSync(clone())).toBe(true);
+  });
+  it('counts a commit made while it is being used again', async () => {
+    await open({ local }); const next = commit(seed, 'c.txt', 'three'); git(seed, 'push', '-q', 'origin', 'HEAD:feat/x', 'HEAD:refs/merge-requests/7/head');
+    before = args => { if (args.includes('fetch')) { before = null; commit(folder(), 'late.txt', 'x'); } };
+    await open({ local, headSha: next }); expect(before).toBeNull();
+    await kept(/not pushed/);
+  });
+  it('keeps the clone when the copy closed last is not the one that held a commit, deleted by hand', async () => {
+    await open(); writeFileSync(join(folder(), 'a.txt'), 'unsaved'); await open();
+    git(folder(), 'checkout', '-q', '--', 'a.txt'); commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '--detach', head); rmSync(folder(), { recursive: true });
+    await removed(); await removed(folder('7-2')); expect(existsSync(clone())).toBe(true);
     await removed(); expect(existsSync(clone())).toBe(true);
   });
   it('keeps the clone when a copy deleted by hand had left a commit not pushed', async () => {
