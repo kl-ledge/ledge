@@ -536,6 +536,34 @@ describe('multi-machine connections', () => {
       local.set('unreachable');
       expect(client.fleet!.desk()).toBeNull();
     });
+    it('a review is written on and published by the local daemon, whichever machine read the request; its reviewers are asked there', async () => {
+      const { client, local, server, snapshot } = setup();
+      const id = 'gitlab.example/acme/shop#41', url = 'https://gitlab.example/acme/shop/-/merge_requests/41';
+      const daemon = { version: '0.98.0', install: 'npm' as const, systemd: true, forge: true, forgeDesk: true };
+      const publish = { kind: 'publish' as const, verdict: 'comment' as const, texts: ['t1'], headSha: 'a'.repeat(40) };
+      const text = { at: { kind: 'general' as const }, body: 'Hi', state: 'kept' as const, headSha: 'a'.repeat(40) };
+      local.emit({ ...snapshot, daemon }); server.emit({ ...snapshot, sshAlias: remote.ssh, daemon: { ...daemon, forgeReview: true } });
+      await expect(client.fleet!.prAct(id, 'server', publish)).rejects.toMatchObject({ code: 'outdated' });
+      await expect(client.fleet!.setText(url, text)).rejects.toMatchObject({ code: 'outdated' });
+      local.emit({ ...snapshot, daemon: { ...daemon, forgeReview: true } });
+      const last = (from: typeof local) => from.sent.at(-1) as { requestId: string };
+      const kept = client.fleet!.setText(`${url}/`, text);
+      expect(last(local)).toMatchObject({ type: 'forge.text.set', key: url, text });
+      local.emit({ type: 'forge.text.reply', requestId: last(local).requestId, ok: true, id: 't1' });
+      expect(await kept).toBe('t1');
+      const busy = client.fleet!.setText(url, { ...text, id: 't1' });
+      local.emit({ type: 'forge.text.reply', requestId: last(local).requestId, ok: false, code: 'busy', message: 'on its way' });
+      await expect(busy).rejects.toEqual({ code: 'busy', message: 'on its way' });
+      const sent = client.fleet!.prAct(id, 'server', publish);
+      expect(last(local)).toMatchObject({ type: 'forge.act', prId: id, action: publish });
+      local.emit({ type: 'forge.act.reply', requestId: last(local).requestId, ok: true, command: 'glab api' });
+      expect(await sent).toEqual({ command: 'glab api' });
+      expect(server.sent.filter(m => m.type === 'forge.act' || m.type === 'forge.text.set')).toEqual([]);
+      const people = client.fleet!.prReviewers(id, 'server', 'pi');
+      expect(last(server)).toMatchObject({ type: 'forge.reviewers', prId: id, query: 'pi' });
+      server.emit({ type: 'forge.reviewers.reply', requestId: last(server).requestId, ok: true, people: [{ login: 'pim', name: 'Pim', knows: true }] });
+      expect(await people).toEqual([{ login: 'pim', name: 'Pim', knows: true }]);
+    });
     it('a daemon without forge: true does not count: its request is « version trop ancienne »', async () => {
       const { client, server } = setup();
       await expect(client.fleet!.prDetail('github.com/x/y#1', 'server')).rejects.toMatchObject({ code: 'outdated' });

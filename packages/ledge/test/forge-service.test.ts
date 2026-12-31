@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ForgeAction, Session } from '@ledge/protocol';
+import type { PhoneForgeAction, Session } from '@ledge/protocol';
 import { Store } from '../src/daemon/store.js';
 import { CI_TTL_MS, createForgeService, FAST_MS, MINE_KEEP_MS, MINE_MS, SLOW_MS } from '../src/daemon/forge/service.js';
 import { ForgeError, type BranchTarget, type ForgeReader, type MinePr, type PrCore, type ReadPr } from '../src/daemon/forge/types.js';
@@ -29,7 +29,7 @@ const pr = (n: number, branch: string, extra: Partial<ReadPr> = {}): ReadPr => (
   state: 'open', branch, target: 'main', headSha: 'a'.repeat(40), pipeline: 'ok', approvals: { given: 1 }, mergeable: true, openThreads: 0, updatedAt: at(0), blockers: [], head: 'Lyssaen/ledge', ...extra
 });
 
-type Fake = ForgeReader & { lists: Array<{ repo: string; branches: readonly string[] }>; targets: BranchTarget[][]; acts: Array<{ number: number; action: ForgeAction }>; prs: ReadPr[]; fail?: ForgeError;
+type Fake = ForgeReader & { lists: Array<{ repo: string; branches: readonly string[] }>; targets: BranchTarget[][]; acts: Array<{ number: number; action: PhoneForgeAction }>; prs: ReadPr[]; fail?: ForgeError;
   /** Whether the repository has CI (true by default); an error: the forge cannot tell. */
   ci?: boolean | Error; ciReads: number;
   /** The account's own requests per host (issue #3), the reads asked, and an error to throw instead. */

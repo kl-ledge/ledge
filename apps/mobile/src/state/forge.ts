@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   PhoneClientMessageSchema, PhoneForgeStateSchema,
-  type Assertion, type ForgeAction, type PhoneClientMessage, type PhoneForgeError, type PhoneForgeState, type PhoneServerMessage, type PrDetail
+  type Assertion, type PhoneForgeAction, type PhoneClientMessage, type PhoneForgeError, type PhoneForgeState, type PhoneServerMessage, type PrDetail
 } from '@ledge/protocol';
 import type { PhoneLink } from '../link/link';
 import { getAssertion } from '../link/webauthn';
@@ -31,7 +31,7 @@ export interface ForgeRun {
   /** This run's own id on the phone, stable from the tap. */
   id: string;
   prId: string;
-  action: ForgeAction;
+  action: PhoneForgeAction;
   phase: ForgeRunPhase;
   /** A refusal's code (`confirm_required`, `assertion_expired`, `stale`, `busy`…). */
   reason?: string;
@@ -69,7 +69,7 @@ export interface ForgeStore {
   /** Reads a request's detail; `log`: a job's id, for its last lines. */
   readDetail(prId: string, log?: string): void;
   /** An action on a request, after the device's check over that very action (Q54). */
-  act(prId: string, action: ForgeAction): Promise<ForgeRun>;
+  act(prId: string, action: PhoneForgeAction): Promise<ForgeRun>;
   /** Sends an uncertain run again under its own op, without a second check (the PC replays an op it has seen). */
   resend(id: string): void;
   setDraft(key: string, text: string): void;
