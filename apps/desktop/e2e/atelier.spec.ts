@@ -463,6 +463,31 @@ test('terminal in the popup gives the pane its size back once closed', async ({ 
   expect(await tab.locator('.xterm-screen').boundingBox()).toEqual(box);
 });
 
+test('the keyboard in the terminal is shown on all four sides of its screen, in the popup too', async ({ page }) => {
+  await openBoard(page, { storage: { 'desktop.sessionDefaultView': 'terminal' } });
+  const at = await circle(page, 'nova');
+  await page.mouse.click(at.x, at.y);
+  const screen = popup(page).locator('.terminal-screen');
+  await expect(screen.locator('.xterm-screen')).toBeVisible({ timeout: 20_000 });
+  await popup(page).locator('.xterm').click();
+  await settled(page);
+  /** The colour in the middle of each side, as painted. */
+  const sides = async () => {
+    const box = (await screen.boundingBox())!;
+    const shot = (await page.screenshot({ clip: { x: Math.ceil(box.x), y: Math.ceil(box.y), width: Math.floor(box.width) - 1, height: Math.floor(box.height) - 1 } })).toString('base64');
+    return page.evaluate(async data => {
+      const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
+      const { width: w, height: h } = image, canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = canvas.getContext('2d')!;
+      pen.drawImage(image, 0, 0);
+      return [[0, h / 2], [w - 1, h / 2], [w / 2, 0], [w / 2, h - 1]].map(([x, y]) => [...pen.getImageData(Math.floor(x!), Math.floor(y!), 1, 1).data].slice(0, 3).join(' '));
+    }, shot);
+  };
+  const [left, ...others] = await sides();
+  expect(others).toEqual([left, left, left]);
+  const [r, , b] = left!.split(' ').map(Number);
+  expect(b! - r!, 'blue, not the screen’s own colour').toBeGreaterThan(40);
+});
+
 /** Thirty agents in three zones, with forty exchanges. */
 const NAMES = 'Ada Ben Cleo Dan Eli Fay Gus Hana Ivo Jude Kai Lou Max Nina Otis Pia Quin Rose Sam Tess Uma Vic Wren Xan Yann Zelie Abel Bea Cyr Dora'.split(' ');
 const CROWD: Session[] = NAMES.map((name, i) => session(name.toLowerCase(), { name, topic: ['Search box', 'Release notes', 'Opening hours', 'Faster map'][i % 4]!, tool: (['claude', 'codex', 'cursor', 'omp'] as const)[i % 4]!,
