@@ -1,4 +1,4 @@
-import { useMemo, useState, type JSX } from 'react';
+import { useMemo, useState, type JSX, type ReactNode } from 'react';
 import type { FleetPullRequest } from '@ledge/fleet';
 import { prFact, type PipeStatus, type PrFile } from '@ledge/protocol';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
@@ -52,9 +52,9 @@ export const SIGN = { add: '+', del: '−', same: '', hunk: '' } as const;
 /** A line of code with its words, strings and comments coloured. */
 export const Painted = ({ text }: { text: string }): JSX.Element =>
   <span>{text ? paint(text).map((p, i) => (p.tone ? <span key={i} className={p.tone}>{p.text}</span> : p.text)) : ' '}</span>;
-/** One line of a diff: its numbers before and after, its sign, its text. */
-export function DiffLine({ row, hit = false }: { row: DiffRow; hit?: boolean }): JSX.Element {
+/** One line of a diff: its numbers before and after, its sign, its text; `add`, its « + ». */
+export function DiffLine({ row, hit = false, add }: { row: DiffRow; hit?: boolean; add?: ReactNode }): JSX.Element {
   const { t } = useI18n();
   if (row.kind === 'hunk') return <div className="prp-ln hunk">{row.text || (row.new !== undefined ? t.forge.line(row.new) : ' ')}</div>;
-  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}><i>{row.old}</i><i>{row.new}</i><span>{SIGN[row.kind]}</span><Painted text={row.text} /></div>;
+  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}>{add}<i>{row.old}</i><i>{row.new}</i><span>{SIGN[row.kind]}</span><Painted text={row.text} /></div>;
 }
