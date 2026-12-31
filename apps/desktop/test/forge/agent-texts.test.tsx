@@ -1,5 +1,5 @@
 // The texts an agent offers, sorted by the user (docs/mockups/mr-pr/index.html, « Fil » and « Ta review »; the design, §7).
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FleetPullRequest } from '@ledge/fleet';
@@ -27,20 +27,20 @@ const reply = (id: string, threadId: string, extra: Partial<PrText> = {}) => tex
 const line = (id: string, extra: Partial<PrText> = {}) => text(id, { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 30;' }, extra);
 
 async function show(p: FleetPullRequest, start: PrText[], d: Partial<PrDetail> = {}, answer: (a: ForgeAction) => Promise<unknown> = () => Promise.resolve({})) {
-  let now = start, current = p;
+  let now = start, current = p, put: Dispatch<SetStateAction<PrText[]>>;
   const onText = vi.fn(), notify = vi.fn(), prAct = vi.fn((_i: string, _m: string, a: ForgeAction) => answer(a));
   const prDetail = vi.fn(() => Promise.resolve({ pr: current, description: '', author: p.author!, reviewers: [], labels: [], issues: [], jobs: [], threads: [thread('t1'), thread('t2')], commits: [], mergeCommand: '', mergeBlockers: [],
     files: [{ path: 'src/login.ts', added: 2, removed: 1, patch: PATCH }], verdicts: p.author === 'ana.roy' ? ['comment'] : ['comment', 'changes', 'approve'], ...d } as PrDetail));
   function Desk({ page }: { page: FleetPullRequest }) {
     const [texts, setTexts] = useState(start);
-    now = texts;
+    now = texts; put = setTexts;
     return <PrPage pr={page} fleet={{ prDetail, prAct } as never} agent={null} now={() => NOW} texts={texts} writer={id => (id === 'otto' ? { name: 'Otto', provider: 'anthropic' } : null)}
       onText={async (x: TextChange) => { onText(x); setTexts(all => all.map(y => (y.id === x.id ? { ...y, ...x, id: y.id } : y))); return x.id!; }}
       onAskAgent={() => true} onOpenAgent={() => {}} onOpenUrl={() => {}} notify={notify} />;
   }
   const ui = () => <LangProvider lang="fr"><Desk page={current} /></LangProvider>;
   const r = render(ui()); await settle();
-  return { onText, notify, prAct, texts: () => now, again: async (next: FleetPullRequest) => { current = next; r.rerender(ui()); await settle(); } };
+  return { onText, notify, prAct, texts: () => now, agentSays: (id: string, to: Partial<PrText>) => act(async () => { put(all => all.map(y => (y.id === id ? { ...y, ...to } : y))); }), again: async (next: FleetPullRequest) => { current = next; r.rerender(ui()); await settle(); } };
 }
 const settle = () => act(async () => { await new Promise(r => setTimeout(r)); });
 const click = async (el: HTMLElement) => { fireEvent.click(el); await settle(); };
@@ -102,6 +102,19 @@ describe('the answers an agent offers on one’s own request', () => {
     await click(screen.getByRole('button', { name: 'Garder' }));
     expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ at: { ...at, title: 'Additionner les quantités' }, state: 'kept', body: 'Texte n' }));
   });
+  it('a follow-up request offered again under another title is kept under that one', async () => {
+    const at = { kind: 'request' as const, branch: 'fix/suite', target: 'main', title: 'Ancien titre' };
+    const { onText, agentSays } = await show(pr(), [text('n', at)]);
+    await agentSays('n', { at: { ...at, title: 'Nouveau titre' }, body: 'Autre texte' });
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Titre' }).value).toBe('Nouveau titre');
+    await click(screen.getByRole('button', { name: 'Garder' }));
+    expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ at: { ...at, title: 'Nouveau titre' }, body: 'Autre texte' }));
+  });
+  it('the user’s general message keeps its place there, with nothing left on the lines', async () => {
+    await show(pr(), [text('g', { kind: 'general' }, { by: 'owner', state: 'kept', body: 'Repris d’une ligne' })]);
+    fireEvent.click(screen.getByRole('tab', { name: /fichier/ })); await settle();
+    expect(within(screen.getByRole('region', { name: 'Ta review' })).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message général' }).value).toBe('Repris d’une ligne');
+  });
 });
 
 describe('the comments an agent offers on a review', () => {
@@ -116,6 +129,13 @@ describe('the comments an agent offers on a review', () => {
     await click(within(offered).getByRole('button', { name: 'Garder' }));
     await click(within(panel).getByRole('button', { name: 'Publier avec 2 commentaires' }));
     expect(prAct.mock.calls[0]![2]).toMatchObject({ texts: ['l1', 'l2'] });
+  });
+  it('on a line that moved since, it follows it without being written over, and is kept there', async () => {
+    const { onText } = await show(theirs(), [line('l1', { headSha: 'b'.repeat(40), at: { kind: 'line', path: 'src/login.ts', line: 20, side: 'new', code: '+const ttl = 30;' } })], { threads: [] });
+    fireEvent.click(screen.getByRole('tab', { name: /fichier/ })); await settle();
+    expect(onText).not.toHaveBeenCalled();
+    await click(screen.getByRole('button', { name: 'Garder' }));
+    expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l1', at: expect.objectContaining({ line: 12 }), state: 'kept', headSha: HEAD }));
   });
   it('a general one is read in the panel, and goes only once kept', async () => {
     const { prAct } = await show(theirs(), [text('g', { kind: 'general' })], { threads: [] });

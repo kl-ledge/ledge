@@ -2,9 +2,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FleetPullRequest } from '@ledge/fleet';
-import type { Mandate, PrDetail, PrText, PrThread } from '@ledge/protocol';
+import type { Mandate, PrDetail, PrText, PrThread, Session } from '@ledge/protocol';
 import { LangProvider } from '../../src/i18n/lang';
 import { Delegate } from '../../src/forge/Delegate';
+import { launchOf, presentOn } from '../../src/forge/delegation';
 import { PrPage, type PrPageProps } from '../../src/forge/PrPage';
 import { PrsView, type PrsViewProps } from '../../src/forge/PrsView';
 
@@ -120,6 +121,10 @@ describe('« Fusionner ensuite »', () => {
   it('its copy kept, for what it may still hold', async () => {
     await page(pr({ state: 'merged' }), { mandate: mandate({ state: 'done', kept: { path: '/home/ana/copy', why: 'unpushed' } }) }); expect(agentCard()).toHaveTextContent('Sa copie de travail est gardée');
   });
+  it('stopped before the end, a planned merge waits for it no more: what is to correct shows again', async () => {
+    await page(pr({ pipeline: 'fail', failed: { job: 'unit' }, openThreads: 0 }), { mandate: { ...waiting({ reason: 'agent' }), state: 'stopped' } });
+    expect(document.querySelector('.prp-now')).not.toHaveTextContent('Fusion prévue'); expect(banner().getByRole('button', { name: 'Confier à un agent' })).toBeTruthy();
+  });
   it('given up by Ledge, it says why', async () => {
     await page(pr(), { mandate: mandate({ state: 'done', mergeAfter: { state: 'cancelled', until: ago(-1), reason: 'commented' } }) });
     expect(agentCard()).toHaveTextContent('Fusion annulée : un collègue a écrit.');
@@ -161,6 +166,16 @@ describe('the window', () => {
     const { delegate } = await open(pr(), { threads: [thread('t1'), thread('t2')], here: false }, { threadId: 't2', present: null });
     expect(screen.getByText(/n’est pas sur ce PC/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confier' })); await settle(); expect(delegate).toHaveBeenCalledWith(expect.objectContaining({ threads: ['t2'], launch: expect.objectContaining({ tool: 'claude' }) }));
+  });
+  it('passes on the permissions chosen for OMP', () => {
+    expect(launchOf({ tool: 'omp', model: 'm', approval: 'always-ask', role: 'dev' })).toEqual({ tool: 'omp', model: 'm', approval: 'always-ask', role: 'dev' });
+  });
+  it('offers the agent that already had it, in its own copy, before one on the branch', () => {
+    const at = (id: string) => ({ id, name: id, tool: 'claude' }) as Session;
+    const p = pr({ sessions: ['ssh:max', 'local:otto'] }), all = [at('local:otto'), at('local:lou'), at('ssh:max')];
+    expect(presentOn(p, mandate({ state: 'done' }), all)?.id).toBe('local:lou'); expect(presentOn(p, null, all)?.id).toBe('local:otto');
+    expect(presentOn(p, mandate({ state: 'done' }), [at('local:otto')])?.id).toBe('local:otto');
+    expect(presentOn(pr(), mandate({ state: 'done', session: 'local:gone' }), all)).toBeNull();
   });
   it('a request that cannot be read is not handed over', async () => {
     const onFailed = vi.fn(); await open(pr(), {}, { fleet: { prDetail: () => Promise.reject({ message: 'hors ligne' }) }, onFailed });

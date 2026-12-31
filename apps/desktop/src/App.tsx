@@ -130,6 +130,7 @@ import type { PageDirt } from './routines/RoutinePage';
 import { findRoutine, TASKS_MACHINE, homeLabel, NEW_ROUTINE_REF, proposalsOf, routineRef, routinesBadge, routinesOfSession, sessionOfRoutine, type SpecDraft } from './routines/model';
 import { whenLabel } from './routines/schedule';
 import type { FleetRoutine } from '@ledge/fleet';
+import { presentOn } from './forge/delegation';
 import { personName } from './forge/names';
 import { agentTexts, type TextChange } from './forge/review';
 import { useForge } from './forge/useForge';
@@ -1413,7 +1414,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       })()}
       {nav.modal?.kind === 'shortcuts' && <ShortcutsHelp onClose={close} />}
       {handing && fleet && (() => {
-        const { pr: p, ...what } = handing, a = p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s && splitId(s.id)?.machine === 'local');
+        const { pr: p, ...what } = handing, a = presentOn(p, prMandateOf(p), sessions);
         const project = a && projects?.projects.find(x => x.id === projectIdOf(a));
         return <IdeDelegate key={p.id} {...what} fleet={fleet} pr={p} client={fleetClient} daemon={machines.find(m => m.id === 'local')?.daemon ?? null} usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }}
           project={project ?? null} present={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null} onClose={() => setHanding(null)} onDone={() => wsStore.update(w => openAs(w, { kind: 'pr', ref: p.id }))}

@@ -20,7 +20,8 @@ export interface AgentTextProps {
 export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, { review } = sorting, writer = sorting.writer(text.by);
-  const [title, setTitle] = useState(text.at.kind === 'request' ? text.at.title : '');
+  // What the user typed; until then, the agent may offer another title.
+  const [typed, setTyped] = useState<string | null>(null), title = typed ?? (text.at.kind === 'request' ? text.at.title : '');
   const at = text.at.kind === 'request' ? { ...text.at, title: title.trim() || text.at.title } : text.at;
   const { body, write, flush, error } = useWriting(`${review.pr}:${text.id}`, text, (b, state) => review.save({ id: text.id, at, body: b, state, headSha: review.headSha }), () => 'proposed');
   const editing = text.state === 'proposed', stopped = text.state === 'failed' || text.state === 'unsure';
@@ -28,7 +29,7 @@ export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.E
   return (
     <div className="prp-ag">
       <div className="prs-r">{writer && <ProviderLogo provider={writer.provider} size={18} />}<b>{text.why || (text.at.kind === 'request' ? f.followUpNote : f.agentOffers)}</b></div>
-      {text.at.kind === 'request' && <label className="l">{f.titleLabel}<input value={title} maxLength={500} readOnly={!editing} onChange={e => { setTitle(e.target.value); write(body); }} /></label>}
+      {text.at.kind === 'request' && <label className="l">{f.titleLabel}<input value={title} maxLength={500} readOnly={!editing} onChange={e => { setTyped(e.target.value); write(body); }} /></label>}
       <label className="l">{label}<textarea rows={3} className="prp-area" value={body} readOnly={!editing} onChange={e => write(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing && editing && body.trim() && !gone) { e.preventDefault(); set('kept'); } }} /></label>
       {gone ? <small className="bad">{gone}</small> : text.note && editing && <small className="bad">{f.sortAgain[text.note]}</small>}

@@ -10,7 +10,8 @@ export const isWorking = (m: Mandate | null | undefined): boolean => m?.state ==
 export function deskFact(pr: PullRequest, { mandate, texts = 0 }: { mandate?: Mandate | null; texts?: number }): DeskFact {
   if (pr.state === 'merged' || pr.state === 'closed') return prFact(pr);
   if (mandate && isWorking(mandate)) return { kind: 'working', name: mandate.name, review: mandate.kind === 'review' };
-  if (!texts && mandate?.mergeAfter?.state === 'waiting') return { kind: 'planned', running: pr.pipeline === 'run' || pr.pipeline === 'wait', missing: Math.max(0, (pr.approvals.required ?? 0) - pr.approvals.given) };
+  // One that waits for an agent that stopped will not come: what is to do shows instead.
+  if (!texts && mandate?.mergeAfter?.state === 'waiting' && mandate.state === 'done') return { kind: 'planned', running: pr.pipeline === 'run' || pr.pipeline === 'wait', missing: Math.max(0, (pr.approvals.required ?? 0) - pr.approvals.given) };
   return prFact(pr, { texts });
 }
 

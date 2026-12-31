@@ -16,7 +16,7 @@ import { PrChanges, type DiffTarget } from './PrChanges';
 import { PrCommits } from './PrCommits';
 import { PrPipelineTab } from './PrPipelineTab';
 import { PrRail } from './PrRail';
-import { agentTexts, anchorOf, canGo, isOwn, lineTexts, reviewState, type LineText, type Review, type SaveText } from './review';
+import { agentTexts, anchorOf, canGo, generalText, isOwn, lineTexts, reviewState, type LineText, type Review, type SaveText } from './review';
 import { ReviewPanel, type Publishing } from './ReviewPanel';
 import { PrThreadTab, type TalkContext } from './PrThreadTab';
 import { canMerge, firstTab, mergeConditions, ticketOf, type MachineReach, type PrTab } from './states';
@@ -66,6 +66,8 @@ const hm = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
 /** The texts being written, by request then by field: they outlive the tab, so that closing it or changing tab loses nothing. */
 const DRAFTS = new Map<string, Record<string, string>>();
 const NO_PRS: readonly FleetPullRequest[] = [], NO_KEPT: readonly PrText[] = [];
+/** Offered by an agent, and untouched by the user. */
+const offeredAsIs = (x: PrText): boolean => !isOwn(x) && x.state === 'proposed';
 
 /** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
  *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
@@ -155,17 +157,24 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   // On one's own request it is the agent that pushes: the page follows, unless the user has comments of their own on the lines.
   const follows = section !== 'review' && !lineTexts(kept).some(isOwn), read = follows ? detail?.pr.headSha ?? null : lastRead;
   const general = useRef<Review['general']['current']>(null);
-  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', general, open: !!detail.verdicts?.length, reason: e => reason(e as Failure) } : undefined;
+  const heads = useRef(new Map<string, PrDetail['files']>());
+  if (detail) heads.current.set(detail.pr.headSha, detail.files);
+  // An agent's text not sorted yet follows its line on this page only: saved, it would be the user's, and the agent could not correct it.
+  const placed = useMemo(() => (!detail || read !== detail.pr.headSha ? kept : kept.map(x => {
+    if (!offeredAsIs(x) || x.at.kind !== 'line' || x.headSha === read) return x;
+    const to = anchorOf(x as LineText, detail.files, heads.current.get(x.headSha));
+    return to ? { ...x, at: to.at, ...(to.sure ? { headSha: read } : {}) } : x;
+  })), [kept, detail, read]);
+  const review: Review | undefined = held.current && detail ? { pr: pr.id, save: held.current.save, texts: placed, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', general, open: !!detail.verdicts?.length, reason: e => reason(e as Failure) } : undefined;
   const moved = !follows && (behind || (read !== null && detail !== null && read !== detail.pr.headSha)), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
   // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
   // found again are to look at once more, never sent as they are.
-  const anchored = useRef(new Set<string>()), heads = useRef(new Map<string, PrDetail['files']>());
-  if (detail) heads.current.set(detail.pr.headSha, detail.files);
+  const anchored = useRef(new Set<string>());
   useEffect(() => {
     if (!review || !detail || moved || read !== detail.pr.headSha) return;
     for (const x of lineTexts(review.texts)) {
       const key = `${x.id}:${read}`;
-      if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure') continue;
+      if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure' || offeredAsIs(x)) continue;
       anchored.current.add(key);
       const to = anchorOf(x, detail.files, heads.current.get(x.headSha)), at = to?.at ?? x.at, state = to?.sure && x.state !== 'proposed' ? 'kept' : 'proposed';
       // Not sure of its line, it keeps the head it was written on: that is what asks the user to look.
@@ -270,7 +279,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     ['commits', <>{f.commits}{detail && <span className="mut">{detail.commits.length}</span>}</>]
   ];
   // Always there on a request to review; on another, once something is written.
-  const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0)
+  const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0 || generalText(review.texts) !== undefined)
     ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
       offers={section === 'review' ? offers.filter(x => x.at.kind !== 'line') : []} sorting={sorting} approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
   const side = section === 'review' && mandate ? <><AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />{panel}</> : panel;
