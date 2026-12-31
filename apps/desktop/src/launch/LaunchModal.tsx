@@ -162,8 +162,10 @@ export function LaunchModal(p: {
   // Local dictation into the first message (spec §5.2, docs/mockups/voice-dictation board 5b): the reply field's mic and states.
   // Enter while listening launches once the final text is in; a click on the mic gives the field the focus first, so the final
   // text lands as one undo step (spec §5.3). A dictation that heard nothing launches nothing by itself, though the message is optional.
-  const setPrompt = (prompt: string) => setForm(f => ({ ...f, prompt }));
-  const voice = useDictation(field, { value: form.prompt, setValue: setPrompt, onSubmit: () => { if (form.prompt.trim()) submit(); } });
+  // Said then (the owner's words, 2026-12-31): the next « Lancer » starts it, with what is typed or without a message.
+  const [unheard, setUnheard] = useState(false);
+  const setPrompt = (prompt: string) => { setUnheard(false); setForm(f => ({ ...f, prompt })); };
+  const voice = useDictation(field, { value: form.prompt, setValue: setPrompt, onSubmit: () => { if (form.prompt.trim()) submit(); }, onUnheard: () => setUnheard(true) });
   const focusFirst = (go: () => void) => () => { field.current?.focus(); go(); };
   const dictation = { ...voice, micClick: focusFirst(voice.micClick), micDown: focusFirst(voice.micDown) };
   const listening = voice.state === 'listening';
@@ -190,6 +192,7 @@ export function LaunchModal(p: {
     : p.launch.status === 'timeout' ? t.launch.timeout : null);
   const reset = limit?.resetsAt ? resetShort(limit.resetsAt, p.usage.now, lang) : null;
   const hint = editing ? (clean && clean !== typed.trim() ? m.cleaned(clean) : m.editHint(auto))
+    : unheard ? (form.prompt.trim() ? m.unheard : m.unheardEmpty)
     : limit?.tone ? m.limitNear(m.limitNames[limit.kind], t.launch.tools[form.tool][0], limit.pct >= 100, reset) : null;
 
   return (
@@ -263,7 +266,7 @@ export function LaunchModal(p: {
         <MicButton dictation={dictation} onOpenSettings={p.onDictationSettings} />
         {/* A refused name is said over the listening row: the mic itself still shows that it listens. */}
         {listening && !nameError ? <ListenRow dictation={voice} /> : (
-          <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : undefined}>{bad ?? hint}</p>
+          <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : unheard ? 'status' : undefined}>{bad ?? hint}</p>
         )}
         <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null} />
       </div>

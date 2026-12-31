@@ -1805,6 +1805,7 @@ export const fr = {
     modal: {
       project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
       placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
+      unheardEmpty: 'Rien entendu : cliquez encore sur Lancer pour démarrer sans message.', unheard: 'Rien entendu : cliquez encore sur Lancer pour démarrer.',
       noFolder: 'Choisir un dossier', labelled: (k: string, v: string) => `${k} : ${v}`,
       limit: (pct: string, reset: string | null) => `Limite 5 h ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitMonth: (pct: string, reset: string | null) => `Limite du mois ${pct}${reset ? ` · réinit. ${reset}` : ''}`,
       limitWeek: (pct: string, reset: string | null) => `Limite de la semaine ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitUnread: 'Limite non lue',

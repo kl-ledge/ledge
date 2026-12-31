@@ -1671,6 +1671,7 @@ export const en: Messages = {
     modal: {
       project: 'Project', agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
       placeholder: 'What should the agent do? Optional: it can also wait for your first message.',
+      unheardEmpty: 'Nothing heard: click Launch again to start without a message.', unheard: 'Nothing heard: click Launch again to start.',
       noFolder: 'Choose a folder', labelled: (k, v) => `${k}: ${v}`,
       limit: (pct, reset) => `5 h limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitMonth: (pct, reset) => `Monthly limit ${pct}${reset ? ` · resets ${reset}` : ''}`,
       limitWeek: (pct, reset) => `Weekly limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitUnread: 'Limit not read',

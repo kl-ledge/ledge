@@ -538,6 +538,34 @@ describe('local dictation in the first message (docs/mockups/voice-dictation, bo
     expect(vi.mocked(p.onLaunch).mock.calls[0]![0]).toMatchObject({ prompt: 'relance les tests' });
   });
 
+  it.each(['an empty final', 'no final at all'])('« Lancer » while nothing was heard (%s): says so and launches nothing; a second click starts without a message', async how => {
+    const p = await on();
+    ctrlSpace(message());
+    fireEvent.click(screen.getByRole('button', { name: /^Lancer/ }));
+    voice('state', { phase: 'transcribing' });
+    if (how === 'an empty final') voice('final', { text: '' });
+    voice('state', { phase: 'idle' });
+    await flush();
+    expect(p.onLaunch).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Rien entendu : cliquez encore sur Lancer pour démarrer sans message.');
+    fireEvent.click(screen.getByRole('button', { name: /^Lancer/ }));
+    expect(p.onLaunch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(p.onLaunch).mock.calls[0]![0]).not.toHaveProperty('prompt');
+  });
+
+  it('nothing heard beside a message already typed: the sentence does not say « sans message », and typing clears it', async () => {
+    await on();
+    fireEvent.change(message(), { target: { value: 'Relis la PR' } });
+    ctrlSpace(message());
+    fireEvent.click(screen.getByRole('button', { name: /^Lancer/ }));
+    voice('state', { phase: 'transcribing' });
+    voice('final', { text: '' });
+    await flush();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Rien entendu : cliquez encore sur Lancer pour démarrer\.$/);
+    fireEvent.change(message(), { target: { value: 'Relis la PR 2' } });
+    expect(screen.queryByText(/^Rien entendu/)).toBeNull();
+  });
+
   it('Ctrl+Entrée from another control while listening waits for the final text; an empty one launches nothing', async () => {
     const p = await on();
     fireEvent.click(screen.getByRole('button', { name: 'Dicter' }));
