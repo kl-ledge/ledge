@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Session, SessionLink, Task } from '@ledge/protocol';
-import { boardLinks, CHIP_HALF, chipSpot, curveOf, HOT_MS, pointOn, type Curve } from '../src/atelier/constellation/links';
+import { boardLinks, CHIP_HALF, chipOn, chipSpot, curveOf, HOT_MS, pointOn, type Curve } from '../src/atelier/constellation/links';
 
 // Local times, as « today » is the local date.
 const NOW = new Date(2026, 0, 5, 12, 0).getTime();
@@ -118,7 +118,7 @@ describe('the count\'s place', () => {
     for (const free of PLACES) {
       // Labels on every other place, narrow enough to leave that one free.
       const taken = PLACES.filter(t => t !== free).map(around);
-      const spot = chipSpot(c, taken);
+      const spot = chipSpot(c, taken)!;
       expect(taken.some(box => covers(spot, box))).toBe(false);
     }
   });
@@ -131,7 +131,7 @@ describe('the count\'s place', () => {
 
   it('stands beside its line, as near as it can, when every place on it is covered', () => {
     const wall = { x0: -100, y0: -10, x1: 1100, y1: 10 };
-    const spot = chipSpot(c, [wall]);
+    const spot = chipSpot(c, [wall])!;
     expect(covers(spot, wall)).toBe(false);
     expect(spot.x).toBe(500);
     expect(Math.abs(spot.y)).toBeLessThanOrEqual(40);
@@ -148,20 +148,33 @@ describe('the count\'s place', () => {
     // Zoomed out to 52 %: the first one's label and its « Your approval » fill what is between the two circles.
     const scale = 0.85 / 0.52, circle = 47;
     const above = { x0: -80 * scale, x1: 80 * scale, y0: circle, y1: circle + 66 * scale }, below = { x: 0, y: 227, r: circle };
-    const spot = chipSpot({ from: { x: 0, y: 53 }, mid: { x: 0, y: 113 }, to: { x: 0, y: 174 } }, [{ x: 0, y: 0, r: circle }, above, below], scale, 24);
+    const spot = chipSpot({ from: { x: 0, y: 53 }, mid: { x: 0, y: 113 }, to: { x: 0, y: 174 } }, [{ x: 0, y: 0, r: circle }, above, below], scale, 24)!;
     const half = { w: 24 * scale, h: CHIP_HALF.h * scale };
     expect(spot.x - half.w >= above.x1 || spot.x + half.w <= above.x0 || spot.y - half.h >= above.y1).toBe(true);
     expect(Math.abs(spot.x), 'near enough to be that line’s').toBeLessThanOrEqual(110 * scale);
   });
 
-  it('covers the edge of a label rather than its middle, when it must cover one', () => {
-    const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
-    expect(chipSpot(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.8));
+  it('beside its line only where that line is the nearest; without such a place, nowhere', () => {
+    const wall = { x0: -100, y0: -10, x1: 1100, y1: 10 }, along = (y: number): Curve => ({ from: { x: 0, y }, mid: { x: 500, y }, to: { x: 1000, y } });
+    // Another line above: the count goes under.
+    expect(chipSpot(c, [wall], 1, CHIP_HALF.w, [c, along(-40)])!.y).toBeGreaterThan(0);
+    expect(chipSpot(c, [wall], 1, CHIP_HALF.w, [c, along(40)])!.y).toBeLessThan(0);
+    // One on each side: anywhere it would be read as theirs.
+    expect(chipSpot(c, [wall], 1, CHIP_HALF.w, [c, along(-40), along(40)])).toBeNull();
   });
 
-  it('covers as little as it can, nearest the middle, when none is free', () => {
+  it('has no place when everything near its line is covered', () => {
+    expect(chipSpot(c, [{ x0: -400, y0: -400, x1: 1400, y1: 400 }])).toBeNull();
+  });
+
+  it('asked for all the same, covers the edge of a label rather than its middle', () => {
+    const c: Curve = { from: { x: 0, y: 0 }, mid: { x: 50, y: 0 }, to: { x: 100, y: 0 } };
+    expect(chipOn(c, [{ x0: -20, y0: -200, x1: 50, y1: 200 }])).toEqual(pointOn(c, 0.8));
+  });
+
+  it('asked for all the same, covers as little as it can, nearest the middle', () => {
     const all = { x0: -100, y0: -200, x1: 1100, y1: 200 };
-    expect(chipSpot(c, [all])).toEqual({ x: 500, y: 0 });
-    expect(chipSpot(c, [all, around(0.5)])).toEqual(pointOn(c, 0.42));
+    expect(chipOn(c, [all])).toEqual({ x: 500, y: 0 });
+    expect(chipOn(c, [all, around(0.5)])).toEqual(pointOn(c, 0.42));
   });
 });

@@ -3,7 +3,7 @@ import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
 import { SHELL_ICONS } from '../../shell/icons';
-import { CHIP_HALF, chipSpot, curveOf, pointOn, type BoardLink, type Curve } from './links';
+import { CHIP_HALF, chipOn, chipSpot, curveOf, pointOn, type BoardLink, type Curve } from './links';
 import type { Spot } from './place';
 import type { Standing } from './speech';
 
@@ -64,10 +64,12 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
   });
   const textOf = (line: BoardLink) => (line.count > 0 ? String(line.count) : t.board.task);
   // Each count takes its place before the next one looks for its own; one that is only reached moves none of the others.
-  const spots = new Map<string, Spot>();
+  const spots = new Map<string, Spot>(), curves = drawn.map(d => d.curve);
   for (const d of [...drawn.filter(x => x.own), ...drawn.filter(x => x.told && !x.own)]) {
     const width = far && d.line.task ? ICON_HALF : ICON_HALF + 2 + textOf(d.line).length * LETTER_HALF;
-    const spot = chipSpot(d.curve, taken, scale, width);
+    // Without a place that reads as its line's, it is not told, as an old one; but one that is pointed at or chosen always shows.
+    const spot = chipSpot(d.curve, taken, scale, width, curves) ?? (d.lit ? chipOn(d.curve, taken, scale, width) : null);
+    if (!spot) continue;
     const w = width * scale, h = CHIP_HALF.h * scale;
     taken.push({ x0: spot.x - w, y0: spot.y - h, x1: spot.x + w, y1: spot.y + h });
     spots.set(d.key, spot);
@@ -75,7 +77,7 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
   // The Tab key goes from count to count as it went from agent to agent, whatever the sessions' ids.
   const rank = new Map([...ends.keys()].map((id, i) => [id, i]));
   const ranks = ({ a, b }: BoardLink) => [rank.get(a)!, rank.get(b)!].sort((x, y) => x - y) as [number, number];
-  const counts = drawn.map(d => ({ ...d, ranks: ranks(d.line), spot: spots.get(d.key) ?? pointOn(d.curve, 0.5) }))
+  const counts = drawn.map(d => ({ ...d, ranks: ranks(d.line), told: spots.has(d.key), spot: spots.get(d.key) ?? pointOn(d.curve, 0.5) }))
     .sort((x, y) => x.ranks[0] - y.ranks[0] || x.ranks[1] - y.ranks[1]);
   return <>
     <svg className="board-lines" width="1" height="1" aria-hidden="true">

@@ -90,8 +90,9 @@ export function pointOn({ from, mid, to }: Curve, t: number): Spot {
 export const CHIP_HALF = { w: 32, h: 15 };
 /** Where a count may sit along its line, the best first. */
 const CHIP_PLACES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8];
-/** How far beside its line it may stand when no place on it is free; near enough to be read as that line's. The last ones pass a whole
- *  label: between two agents one over the other, there is no other place. */
+/** How far beside its line it may stand when no place on it is free. The last ones pass a whole label: between two agents one over the
+ *  other, there is no other place. Enlarged with the names, the furthest is 93 px of the screen at any zoom out: about the width of a
+ *  name, past which it would stand by another agent. */
 const CHIP_SHIFTS = [18, 26, 36, 48, 62, 76, 92, 108];
 /** Against something covered (1, and up to 1 more for the part covered), the distance from the middle only breaks ties... */
 const OFF_CENTRE_COST = 0.5;
@@ -111,21 +112,43 @@ function coverOf(x: number, y: number, half: { w: number; h: number }, it: Taken
   return w > 0 && h > 0 ? w * h / (4 * half.w * half.h) : 0;
 }
 
-/** The place of the line's count that covers the fewest of `taken` (labels, circles, counts already placed), nearest the middle: on
- *  the line, or just beside it when nothing is free there. `scale`: how much the count is enlarged, once zoomed out; `width`: half of
- *  this one's own. */
-export function chipSpot(c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w): Spot {
-  const half = { w: width * scale, h: CHIP_HALF.h * scale };
-  const placed = (t: number, shift: number) => {
-    const on = pointOn(c, t), before = pointOn(c, t - 0.01), after = pointOn(c, t + 0.01);
-    const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
-    const spot = shift === 0 ? on : { x: on.x - (after.y - before.y) / length * shift * scale, y: on.y + (after.x - before.x) / length * shift * scale };
-    // One thing more covered is worse than any part of one; with as many, the smaller part covered wins.
-    const cost = taken.reduce((sum, it) => { const part = coverOf(spot.x, spot.y, half, it); return part > 0 ? sum + 1 + part : sum; }, Math.abs(t - 0.5) * OFF_CENTRE_COST + Math.abs(shift) * SHIFT_COST);
-    return { spot, cost };
-  };
-  const cheapest = (places: readonly { spot: Spot; cost: number }[]) => places.reduce((best, next) => (next.cost < best.cost ? next : best));
-  const on = cheapest(CHIP_PLACES.map(t => placed(t, 0)));
-  if (on.cost < 1) return on.spot;
-  return cheapest([on, ...CHIP_SHIFTS.flatMap(shift => CHIP_PLACES.flatMap(t => [placed(t, -shift), placed(t, shift)]))]).spot;
+/** In how many straight pieces a curve is measured. */
+const PIECES = 12;
+/** From a point to a curve. */
+function apart(p: Spot, c: Curve): number {
+  let nearest = Infinity, a = c.from;
+  for (let i = 1; i <= PIECES; i++) {
+    const b = pointOn(c, i / PIECES), dx = b.x - a.x, dy = b.y - a.y;
+    const along = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    nearest = Math.min(nearest, Math.hypot(a.x + along * dx - p.x, a.y + along * dy - p.y));
+    a = b;
+  }
+  return nearest;
 }
+
+interface Place { spot: Spot; cost: number }
+/** The place at `t` of the line, `shift` beside it, and what it covers of `taken`: under 1, nothing. */
+function placeAt(c: Curve, taken: readonly Taken[], scale: number, width: number, t: number, shift: number): Place {
+  const half = { w: width * scale, h: CHIP_HALF.h * scale };
+  const on = pointOn(c, t), before = pointOn(c, t - 0.01), after = pointOn(c, t + 0.01);
+  const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+  const spot = shift === 0 ? on : { x: on.x - (after.y - before.y) / length * shift * scale, y: on.y + (after.x - before.x) / length * shift * scale };
+  // One thing more covered is worse than any part of one; with as many, the smaller part covered wins.
+  const cost = taken.reduce((sum, it) => { const part = coverOf(spot.x, spot.y, half, it); return part > 0 ? sum + 1 + part : sum; }, Math.abs(t - 0.5) * OFF_CENTRE_COST + Math.abs(shift) * SHIFT_COST);
+  return { spot, cost };
+}
+const onLine = (c: Curve, taken: readonly Taken[], scale: number, width: number): Place =>
+  CHIP_PLACES.map(t => placeAt(c, taken, scale, width, t, 0)).reduce((best, next) => (next.cost < best.cost ? next : best));
+
+/** The place of the line's count that covers none of `taken` (labels, circles, counts already placed), nearest the middle: on the line,
+ *  or beside it when nothing is free there, but only where no other of `lines` is nearer: it would be read as that one's. Null when
+ *  there is none. `scale`: how much the count is enlarged, once zoomed out; `width`: half of this one's own. */
+export function chipSpot(c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w, lines: readonly Curve[] = []): Spot | null {
+  const on = onLine(c, taken, scale, width);
+  if (on.cost < 1) return on.spot;
+  const free = CHIP_SHIFTS.flatMap(shift => CHIP_PLACES.flatMap(t => [placeAt(c, taken, scale, width, t, -shift), placeAt(c, taken, scale, width, t, shift)]))
+    .filter(p => p.cost < 1).sort((p, q) => p.cost - q.cost);
+  return free.find(({ spot }) => { const own = apart(spot, c); return lines.every(l => l === c || apart(spot, l) > own); })?.spot ?? null;
+}
+/** For a count that must show, free place or not: on its line, where it covers the least. */
+export const chipOn = (c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w): Spot => onLine(c, taken, scale, width).spot;
