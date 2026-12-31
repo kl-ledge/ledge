@@ -3,12 +3,12 @@
 import { createHash } from 'node:crypto';
 import {
   PHONE_FORGE_BYTES, PHONE_FORGE_FOLLOWED_MAX, PHONE_FORGE_LOG_MAX, PHONE_FORGE_PRS_MAX, PHONE_FORGE_TEXT_MAX,
-  type ForgeAction, type ForgeStateMessage, type PhoneForgeState, type PrDetail, type PullRequest
+  type PhoneForgeAction, type ForgeStateMessage, type PhoneForgeState, type PrDetail, type PullRequest
 } from '@ledge/protocol';
 import { clip } from './project.js';
 
 /** What a `forge` challenge is bound to: that request and that very action (its body included), so an assertion writes nothing else. */
-export const forgeSubject = (prId: string, action: ForgeAction): string => {
+export const forgeSubject = (prId: string, action: PhoneForgeAction): string => {
   const keys = Object.keys(action).sort();
   return `${prId}|${createHash('sha256').update(JSON.stringify(keys.map(k => [k, (action as Record<string, unknown>)[k]]))).digest('base64url')}`;
 };

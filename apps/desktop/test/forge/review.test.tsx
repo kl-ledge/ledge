@@ -1,0 +1,293 @@
+// The user's review of a request (docs/mockups/mr-pr/index.html, « Ta review »; docs/superpowers/specs/2026-12-31-mr-pr-design.md, §6).
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { FleetPullRequest } from '@ledge/fleet';
+import type { ForgeAction, PrDetail, PrPerson, PrText } from '@ledge/protocol';
+import { LangProvider } from '../../src/i18n/lang';
+import { PrPage } from '../../src/forge/PrPage';
+import { PrsView, type PrsViewProps } from '../../src/forge/PrsView';
+import { commentable, lineGone, type LineText, type TextChange } from '../../src/forge/review';
+
+const NOW = Date.parse('2026-12-31T12:00:00.000Z');
+const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
+const HEAD = 'a'.repeat(40);
+let serial = 0;
+const pr = (extra: Partial<FleetPullRequest> = {}): FleetPullRequest => {
+  const n = ++serial;
+  return { id: `gitlab.example/shop#${n}`, forge: 'gitlab', host: 'gitlab.example', repo: 'shop', number: n, ref: '!7', url: `https://gitlab.example/shop/${n}`, title: 'Limiter les essais', state: 'open',
+    branch: 'feat/essais', target: 'main', headSha: HEAD, pipeline: 'ok', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 0, updatedAt: ago(5), sessions: [], machineId: 'local',
+    roles: ['reviewer'], me: 'ana.roy', author: 'lea.martin', approvedBy: [], changesBy: [], reviewers: ['ana.roy'], conflict: false, createdAt: ago(180), pipelineEndedAt: ago(20), stages: ['ok'], ...extra };
+};
+const PATCH = '@@ -10,3 +10,4 @@\n const a = 1;\n-const b = 1;\n+const b = 2;\n+const ttl = 30;\n const c = 3;';
+const detail = (p: FleetPullRequest, extra: Partial<PrDetail> = {}): PrDetail => ({ pr: p, description: '', author: 'lea.martin', reviewers: [], labels: [], issues: [], jobs: [], threads: [], commits: [], mergeCommand: '', mergeBlockers: [],
+  files: [{ path: 'src/login.ts', added: 2, removed: 1, patch: PATCH }], verdicts: ['comment', 'changes', 'approve'], ...extra });
+const line = (id: string, extra: Partial<LineText> = {}): PrText => ({ id, at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 30;' }, body: `Texte ${id}`, headSha: HEAD, by: 'owner', state: 'kept', ...extra });
+
+/** The page over a small desk, which keeps texts as the daemon does and gives them to every window. */
+async function show(p = pr(), d: Partial<PrDetail> = {}, start: PrText[] = [], act1: (a: ForgeAction, set: (f: (t: PrText[]) => PrText[]) => void) => Promise<unknown> = () => Promise.resolve({}), more: object = {}) {
+  let set!: (f: (t: PrText[]) => PrText[]) => void, now: PrText[] = start, current = p, extra = d, n = 0;
+  const onText = vi.fn(async (x: TextChange) => {
+    const id = x.id ?? `new${++n}`;
+    set(all => (x.id ? all.map(y => (y.id === id ? { ...y, at: x.at, headSha: x.headSha, body: x.body, state: x.state } : y)) : [...all, { ...x, id, by: 'owner' }]));
+    return id;
+  });
+  const prAct = vi.fn((_id: string, _m: string, a: ForgeAction) => act1(a, f => act(() => set(f))));
+  const prDetail = vi.fn(() => Promise.resolve(detail(current, extra))), notify = vi.fn();
+  function Desk({ page }: { page: FleetPullRequest }) {
+    const [texts, setTexts] = useState(start);
+    now = texts; set = setTexts;
+    return <PrPage pr={page} fleet={{ prDetail, prAct } as never} agent={null} now={() => NOW} texts={texts} onText={onText} onAskAgent={() => true} onOpenAgent={() => {}} onOpenUrl={() => {}} notify={notify} {...more} />;
+  }
+  const ui = () => <LangProvider lang="fr"><Desk page={current} /></LangProvider>;
+  const r = render(ui());
+  await act(async () => {});
+  return { ...r, onText, prAct, notify, texts: () => now, push: (f: (t: PrText[]) => PrText[]) => act(() => set(f)), again: async (next: FleetPullRequest, d2 = extra) => { current = next; extra = d2; r.rerender(ui()); await act(async () => {}); } };
+}
+const panel = () => screen.getByRole('region', { name: 'Ta review' });
+const go = () => panel().querySelector<HTMLButtonElement>('.go')!;
+const plus = (n: number) => screen.getByRole('button', { name: `Commenter la ligne ${n}` });
+const settle = () => act(async () => { await new Promise(r => setTimeout(r)); });
+
+describe('commenting a line', () => {
+  it('« + » on the added and unchanged lines; the comment is written there, kept, and taken back', async () => {
+    const { onText, texts } = await show();
+    expect(screen.getAllByRole('button', { name: /^Commenter la ligne/ }).map(b => b.getAttribute('aria-label')!.split(' ').at(-1))).toEqual(['10', '11', '12', '13']);
+    fireEvent.click(plus(12)); await settle();
+    expect(onText).toHaveBeenCalledWith({ at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 30;' }, body: '', state: 'proposed', headSha: HEAD });
+    const field = screen.getByRole('textbox', { name: 'Texte du commentaire' });
+    expect(field).toHaveFocus();
+    expect(within(panel()).getByText('À écrire')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Garder' })).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'Pourquoi 30 ?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(texts()).toMatchObject([{ body: 'Pourquoi 30 ?', state: 'kept' }]);
+    expect(go()).toHaveTextContent('Publier avec 1 commentaire');
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' })); await settle();
+    expect(screen.getByRole('textbox', { name: 'Texte du commentaire' })).toHaveValue('Pourquoi 30 ?');
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' })); await settle();
+    expect(texts()).toMatchObject([{ state: 'dropped' }]);
+    expect(document.querySelector('.prp-mine')).toBeNull();
+  });
+
+  it('by the keyboard: one stop for a file, the arrows from line to line, in one column or two', async () => {
+    await show();
+    for (const view of ['Unifié', 'Côte à côte']) {
+      fireEvent.click(screen.getByRole('button', { name: view }));
+      expect(document.querySelectorAll('.prp-plus[tabindex="0"]')).toHaveLength(1);
+      act(() => plus(10).focus());
+      fireEvent.keyDown(plus(10), { key: 'ArrowDown' });
+      expect(plus(11)).toHaveFocus();
+      expect(plus(11)).toHaveAttribute('tabindex', '0');
+      fireEvent.keyDown(plus(11), { key: 'ArrowUp' });
+      expect(plus(10)).toHaveFocus();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Unifié' }));
+  });
+
+  it('is kept as it is typed, once; another window shows it, and does not take back what is being typed', async () => {
+    const { onText, push, unmount } = await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]);
+    const field = () => screen.getByRole('textbox', { name: 'Texte du commentaire' });
+    fireEvent.change(field(), { target: { value: 'Un deux' } });
+    push(all => all.map(x => ({ ...x, body: 'Ailleurs' })));
+    expect(field()).toHaveValue('Un deux');
+    await waitFor(() => expect(onText).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', body: 'Un deux', state: 'proposed' })));
+    push(all => all.map(x => ({ ...x, body: 'Ailleurs' })));
+    expect(field()).toHaveValue('Ailleurs');
+    // Closed before the pause is over: nothing is lost.
+    fireEvent.change(field(), { target: { value: 'Fini' } });
+    unmount(); await settle();
+    expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', body: 'Fini' }));
+  });
+
+  it('says when a text could not be kept, and keeps it on screen', async () => {
+    const { onText } = await show(pr(), {}, [line('t1', { state: 'proposed' })]);
+    onText.mockRejectedValueOnce({ message: 'disque plein' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Texte du commentaire' }), { target: { value: 'Gardé ?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(screen.getByText('Texte non gardé : disque plein')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Texte du commentaire' })).toHaveValue('Gardé ?');
+  });
+
+  it('a line that changed is said, and its comment does not go', async () => {
+    const { prAct } = await show(pr(), {}, [line('t1'), line('t2', { at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 60;' } })]);
+    expect(screen.getAllByText('Cette ligne a changé depuis ton commentaire.')).toHaveLength(2);
+    expect(panel()).toHaveTextContent('1 sur 2 gardés');
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', { kind: 'publish', verdict: 'comment', texts: ['t1'], headSha: HEAD });
+  });
+
+  it('on a new head, once looked at, a comment follows its line; one whose line is lost is to write again', async () => {
+    const p = pr(), old = { headSha: 'c'.repeat(40) }, at = (l: number, code: string): Partial<LineText> => ({ ...old, at: { kind: 'line', path: 'src/login.ts', line: l, side: 'new', code } });
+    const { texts, again } = await show(p, {}, [line('same', at(12, '+const ttl = 30;')), line('moved', at(40, ' const c = 3;')), line('lost', at(12, '+const ttl = 9;'))]);
+    await settle();
+    expect(texts().map(x => [x.id, x.state, (x as LineText).at.line, x.headSha === HEAD])).toEqual([['same', 'kept', 12, true], ['moved', 'kept', 13, true], ['lost', 'proposed', 12, false]]);
+    // Not while a push has not been looked at.
+    const next = 'b'.repeat(40);
+    await again({ ...p, headSha: next }); await settle();
+    expect(texts()[0]!.headSha).toBe(HEAD);
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
+    expect(texts().map(x => x.headSha === next)).toEqual([true, true, false]);
+  });
+
+  it('gives an unchanged line both its numbers, and a renamed file its old path', () => {
+    const at = commentable({ path: 'b.ts', from: 'a.ts', added: 2, removed: 1 }, PATCH);
+    expect([...at.keys()]).toEqual([10, 11, 12, 13]);
+    expect(at.get(13)).toEqual({ kind: 'line', path: 'b.ts', from: 'a.ts', line: 13, otherLine: 12, side: 'new', code: ' const c = 3;' });
+    const text = line('t') as LineText;
+    expect([lineGone(text, [{ path: 'src/login.ts', added: 1, removed: 0, patch: PATCH }]), lineGone(text, [{ path: 'src/login.ts', added: 1, removed: 0, more: true }]), lineGone(text, [])]).toEqual([false, false, true]);
+  });
+});
+
+describe('publishing', () => {
+  it('sends the kept comments and the general message just typed, with the verdict, on the head read', async () => {
+    const { prAct, notify, texts } = await show(pr(), {}, [line('t1'), line('t2'), line('t3', { state: 'proposed' })], (_a, set) => { set(all => all.map(x => (x.state === 'kept' ? { ...x, state: 'sent' as const } : x))); return Promise.resolve({}); });
+    expect(go()).toHaveTextContent('Publier avec 2 commentaires');
+    fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Presque.' } });
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', { kind: 'publish', verdict: 'changes', texts: ['t1', 't2', 'new1'], headSha: HEAD });
+    expect(notify).toHaveBeenCalledWith('Review publiée');
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveValue('');
+    expect(texts().filter(x => x.state !== 'sent').map(x => x.id)).toEqual(['t3']);
+  });
+
+  it('has nothing to publish without a word, but approves', async () => {
+    await show();
+    expect(go()).toHaveTextContent('Publier la review');
+    expect(go()).toBeDisabled();
+    fireEvent.click(within(panel()).getByRole('radio', { name: 'Approuver' }));
+    expect(go()).toHaveTextContent('Approuver');
+    expect(go()).toBeEnabled();
+  });
+
+  it('a forge without « Demander des changements »: it is not offered, and the panel says so', async () => {
+    await show(pr(), { verdicts: ['comment', 'approve'] });
+    expect(within(panel()).getAllByRole('radio').map(r => r.parentElement!.textContent)).toEqual(['Commenter', 'Approuver']);
+    expect(panel()).toHaveTextContent('Ici, GitLab ne permet pas de demander des changements : seuls tes commentaires partiront.');
+  });
+
+  it('GitHub needs a word on the whole to ask for changes', async () => {
+    await show(pr({ forge: 'github' }), {}, [line('t1')]);
+    fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));
+    expect(go()).toBeDisabled();
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Voir mes remarques.' } });
+    expect(go()).toBeEnabled();
+    await settle();
+  });
+
+  it('stopped half way: what did not go says why, and « Réessayer » asks for the rest', async () => {
+    let first = true;
+    const { prAct } = await show(pr(), {}, [line('t1'), line('t2'), line('t3')], (_a, set) => {
+      if (!first) return Promise.resolve({});
+      first = false;
+      set(all => all.map(x => (x.id === 't1' ? { ...x, state: 'sent' as const } : x.id === 't2' ? { ...x, state: 'failed' as const, error: 'refusé' } : x)));
+      return Promise.reject({ message: 'un texte refusé' });
+    });
+    fireEvent.click(go()); await settle();
+    expect(panel()).toHaveTextContent('Non envoyé : refusé');
+    expect(panel()).toHaveTextContent('Review non publiée en entier : un texte refusé. Ce qui reste est gardé.');
+    expect(go()).toHaveTextContent('Réessayer');
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenLastCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t2', 't3'] }));
+  });
+
+  it('every text gone but the verdict: it says so, and the verdict is asked again', async () => {
+    const { prAct } = await show(pr(), {}, [line('t1')], (_a, set) => { set(all => all.map(x => ({ ...x, state: 'sent' as const }))); return Promise.reject({ code: 'verdict_failed', message: 'refusé' }); });
+    fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));
+    fireEvent.click(go()); await settle();
+    expect(panel()).toHaveTextContent('Tes commentaires sont publiés, mais pas ton avis : refusé.');
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenLastCalledWith(expect.anything(), 'local', expect.objectContaining({ verdict: 'changes' }));
+  });
+
+  it('a push meanwhile: nothing goes before the user has looked, from the panel nor from the banner', async () => {
+    const p = pr(), { prAct, again } = await show(p);
+    await again({ ...p, headSha: 'b'.repeat(40) });
+    expect(go()).toBeNull();
+    expect(panel()).toHaveTextContent('La branche a bougé depuis ta lecture.');
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+    fireEvent.click(within(document.querySelector('.prp-now') as HTMLElement).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver' })); await settle();
+    expect(prAct).toHaveBeenCalledTimes(1);
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', { kind: 'publish', verdict: 'approve', texts: [], headSha: 'b'.repeat(40) });
+  });
+
+  it('refused because the branch moved: the same', async () => {
+    await show(pr(), {}, [line('t1')], () => Promise.reject({ code: 'stale' }));
+    fireEvent.click(go()); await settle();
+    expect(panel()).toHaveTextContent('La branche a bougé depuis ta lecture.');
+    expect(panel()).toHaveTextContent('Texte t1');
+  });
+
+  it('« Approuver » of the banner shows what is already written instead of sending it', async () => {
+    const { prAct } = await show(pr(), {}, [line('t1')]);
+    fireEvent.click(screen.getByRole('tab', { name: /^Fil/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approuver' })); await settle();
+    expect(prAct).not.toHaveBeenCalled();
+    expect(go()).toHaveTextContent('Approuver avec 1 commentaire');
+  });
+
+  it('merged while a text was written: it is kept, and cannot be published', async () => {
+    const p = pr(), { again } = await show(p, {}, [line('t1')]);
+    await again({ ...p, state: 'merged' }, { verdicts: undefined });
+    expect(panel()).toHaveTextContent('La review ne peut plus être publiée ici. Tes textes sont gardés.');
+    expect(panel()).toHaveTextContent('Texte t1');
+    expect(document.querySelector('.prp-plus')).toBeNull();
+  });
+
+  it('already approved, on one\'s own request, and with an older daemon', async () => {
+    (await show(pr({ approvedBy: ['ana.roy'] }))).unmount();
+    const own = await show(pr({ roles: ['author'], author: 'ana.roy' }), { verdicts: ['comment'] });
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ }));
+    expect(screen.queryByRole('heading', { name: /^Ta review/ })).toBeNull();
+    fireEvent.click(plus(12)); await settle();
+    expect(panel()).toBeInTheDocument();
+    expect(within(panel()).queryAllByRole('radio')).toHaveLength(0);
+    own.unmount();
+    await show(pr(), { verdicts: undefined }, [], undefined, { texts: undefined, onText: undefined });
+    expect(document.querySelector('.prp-plus, .prp-rev')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  });
+});
+
+describe('asking for a review', () => {
+  const people: PrPerson[] = [{ login: 'marc.petit', name: 'Marc Petit', knows: true }, { login: 'sam.dubois', name: 'Sam Dubois', knows: false }];
+  type Ask = NonNullable<ReturnType<NonNullable<PrsViewProps['reviewers']>>>;
+  const table = (reviewers?: Ask) => render(<LangProvider lang="fr"><PrsView prs={[pr({ roles: ['author'], author: 'ana.roy', reviewers: [], title: 'Exporter' })]} agentOf={() => null} current={null} now={() => NOW} onOpen={() => {}} {...(reviewers ? { reviewers: () => reviewers } : {})} /></LangProvider>);
+
+  it('from the table: who already reviews here first, a search among the others, a message', async () => {
+    const find = vi.fn(async (_p: unknown, q?: string) => (q ? [{ login: 'zoe.lenoir', name: 'Zoé Lenoir', knows: false }] : people)), ask = vi.fn(async () => {});
+    table({ find, ask, reason: () => '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un relecteur' })); await settle();
+    const box = screen.getByRole('dialog', { name: 'Demander une review' });
+    expect(within(box).getAllByRole('radio').map(r => [r.closest('label')!.querySelector('b')!.textContent, (r as HTMLInputElement).checked])).toEqual([['Marc Petit', true], ['Sam Dubois', false]]);
+    expect(within(box).getAllByText('relit déjà ce dépôt')).toHaveLength(1);
+    fireEvent.click(within(box).getByRole('radio', { name: /Sam/ }));
+    fireEvent.change(within(box).getByRole('searchbox'), { target: { value: 'zo' } });
+    await waitFor(() => expect(within(box).getByText('Zoé Lenoir')).toBeInTheDocument());
+    expect(within(box).getByRole('radio', { name: /Sam/ })).toBeChecked();
+    fireEvent.click(within(box).getByRole('radio', { name: /Zoé/ }));
+    fireEvent.change(within(box).getByRole('textbox', { name: 'Message, facultatif' }), { target: { value: ' Merci ! ' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Demander' })); await settle();
+    expect(ask).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ login: 'zoe.lenoir' }), 'Merci !');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('refused, the choice stays with the reason; nobody known, it says so; an older daemon does not offer it', async () => {
+    const r = table({ find: async () => people, ask: () => Promise.reject(new Error('non')), reason: (e: unknown) => (e as Error).message });
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un relecteur' })); await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Demander' })); await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('Demande non envoyée : non');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    r.unmount();
+    const none = table({ find: async () => [], ask: vi.fn(), reason: () => '' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un relecteur' })); await settle();
+    expect(screen.getByText('Aucun relecteur connu dans tes MR récentes sur ce dépôt.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Demander' })).toBeDisabled();
+    none.unmount();
+    table();
+    expect(screen.queryByRole('button', { name: 'Choisir un relecteur' })).toBeNull();
+  });
+});

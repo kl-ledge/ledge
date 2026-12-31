@@ -10,9 +10,11 @@ import type { PrAgent } from './PrPage';
 import { opinionsOf, sameTicket, ticketOf, type MergeCondition } from './states';
 
 /** The page's right column: approvals and opinions, the pipeline, the branch's agent, the requests of the same ticket, and what a merge needs. */
-export function PrRail({ pr, detail, conditions, agent, others, now, onPipeline, onOpenAgent, onOpenPr }: {
+export function PrRail({ pr, detail, conditions, agent, others, now, onPipeline, onOpenAgent, onOpenPr, onAsk }: {
   pr: FleetPullRequest; detail: PrDetail; conditions: readonly MergeCondition[]; agent: PrAgent | null; others: readonly FleetPullRequest[]; now: number;
   onPipeline(): void; onOpenAgent(): void; onOpenPr(pr: FleetPullRequest): void;
+  /** Asks someone to review it. */
+  onAsk?(): void;
 }): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, name = (login: string) => (login === pr.me ? f.you : personName(login));
@@ -38,7 +40,7 @@ export function PrRail({ pr, detail, conditions, agent, others, now, onPipeline,
   const card = (title: ReactNode, body: ReactNode) => <section className="prp-cd"><h2 className="prp-h">{title}</h2><div className="prp-in">{body}</div></section>;
   return (
     <aside className="prp-rail">
-      {card(<>{f.col.approval} <span className={approvals.given > 0 && approvals.met ? 'ok' : undefined}>{approvals.text}</span></>, <>
+      {card(<>{f.col.approval} <span className={approvals.given > 0 && approvals.met ? 'ok' : undefined}>{approvals.text}</span>{onAsk && <button type="button" className="prs-btn q" onClick={onAsk}>{people.length ? f.addReviewer : f.chooseReviewer}</button>}</>, <>
         {people.length ? people.map(n => <div key={n} className="prp-rw"><Avatar login={n} me={pr.me} approved={approvals.by.includes(n)} /><span>{name(n)}</span>{said(n)}</div>) : <small>{f.noReviewer}</small>}
         {opinions.length > 0 && <div className="prp-op"><small>{f.opinions}</small>{opinions.map(o => <div key={o.author} className="prp-rw"><Avatar login={o.author} me={pr.me} /><span>{name(o.author)}</span><small>{f.opinion[o.opinion]}</small></div>)}</div>}
       </>)}

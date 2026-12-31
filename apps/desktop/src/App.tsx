@@ -4,7 +4,7 @@ import { ReportDialog } from './report/ReportDialog';
 import { appVersion } from './update/bridge';
 import { VoiceSync } from './voice/VoiceSync';
 import { canBroadcast, daemonStore, qualify, prOfSession, prsFailing, sessionForge, projectOf, splitId, withProjectOrder, type BroadcastTo, type FleetPullRequest, useIsland, useMobile, useMobileError, useProjects, useTokenAbsence, usePeer, type DaemonClient } from '@ledge/fleet';
-import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type Project, type Projects, type Session } from '@ledge/protocol';
+import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type PrPerson, type Project, type Projects, type PrText, type Session } from '@ledge/protocol';
 import { LangProvider, loadLang, messagesFor, saveLang, useI18n, type Lang } from './i18n/lang';
 import { loadMessages } from './i18n/messages';
 import { useFleet } from './fleet/useFleet';
@@ -130,6 +130,8 @@ import type { PageDirt } from './routines/RoutinePage';
 import { findRoutine, TASKS_MACHINE, homeLabel, NEW_ROUTINE_REF, proposalsOf, routineRef, routinesBadge, routinesOfSession, sessionOfRoutine, type SpecDraft } from './routines/model';
 import { whenLabel } from './routines/schedule';
 import type { FleetRoutine } from '@ledge/fleet';
+import { personName } from './forge/names';
+import type { TextChange } from './forge/review';
 import { useForge } from './forge/useForge';
 import { forgeLines, NO_PRS_FILTER, noForgeReadable, reachOf, type PrsFilter } from './forge/states';
 import type { PaletteCommand, PaletteSession } from './ide/palette/model';
@@ -137,6 +139,7 @@ import { tileToDock } from './ide/termDrag';
 import { addTerm, besideTerm, joinTerm, createPanelStore, isTerminalRef, openTerm, panelViewer, removeTerm, stackTerm, usePanel } from './workspace/panel';
 
 const NO_PROJECTS: readonly Project[] = [];
+const NO_TEXTS: readonly PrText[] = [];
 const NO_SEEN: Readonly<Record<string, string>> = {};
 const NO_SHELLS: ShellsAvailable = { wsl: null, powershell: false, cmd: false, gitBash: false };
 
@@ -988,6 +991,12 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const forge = useForge(fleet);
   // Issue #3: a request's tab reads in the whole list (followed and the account's own); the filter of « MR et PR » lives with the window.
   const prOf = (id: string) => forge.listed.find(p => p.id === id);
+  /** Who can be asked to review a request, by the daemon that reads it; null when that daemon is too old to. */
+  const reviewersOf = (p: FleetPullRequest) => (machines.find(m => m.id === p.machineId)?.daemon?.forgeReview ? {
+    find: (x: FleetPullRequest, query?: string) => fleet!.prReviewers(x.id, x.machineId, query),
+    ask: (x: FleetPullRequest, who: PrPerson, message?: string) => fleet!.prAct(x.id, x.machineId, { kind: 'askReviewers', add: [who.login], ...(message ? { message } : {}) }).then(() => notify(t.forge.askedToast(who.name || personName(who.login)))),
+    reason: (e: unknown) => { const x = e as { code?: string; message?: string } | null; return x?.code === 'busy' ? t.forge.busy : x?.code === 'offline' ? t.forge.machineOffline(machineLabel(p.machineId)) : x?.message ?? ''; }
+  } : null);
   /** The requests as last listed: one deleted while its tab is open stays readable. */
   const lastPr = useRef(new Map<string, (typeof forge.listed)[number]>());
   useEffect(() => { for (const p of forge.listed) lastPr.current.set(p.id, p); }, [forge.listed]);
@@ -1178,6 +1187,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           canAct={answers} onMerge={p => { setPrMerge(p.id); onTab({ kind: 'pr', ref: p.id }); }}
           onRerun={async p => { try { const r = await fleet!.prAct(p.id, p.machineId, { kind: 'rerun' }); if (r.command) notify(r.command); } catch (e) { notify(t.forge.rerunFailed((e as { message?: string }).message ?? '')); } }}
           afterMerge={p => fleet!.prDetail(p.id, p.machineId).then(d => d.afterMerge)}
+          reviewers={reviewersOf}
           hidden={forge.desk?.hidden} {...(forge.desk ? { onHide: (p: FleetPullRequest) => {
             void fleet!.setDesk(p.url, { hidden: p.updatedAt }).then(() => notify(t.forge.hiddenToast), (e: { message?: string }) => notify(t.forge.hideFailed(e.message ?? '')));
           } } : {})} />;
@@ -1188,6 +1198,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const a = prAgentOf(p);
         return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge === p.id} onMergeTaken={takePrMerge} gone={!listed}
           {...(forge.desk ? { seen: forge.desk.seen[prKey(p.url)] ?? NO_SEEN, onSeen: (path: string, print: string | null) => fleet!.setDesk(p.url, { seen: { path, print } }) } : {})}
+          {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x) } : {})} reviewers={listed ? reviewersOf(p) : null}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}

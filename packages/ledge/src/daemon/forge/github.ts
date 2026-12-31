@@ -1,4 +1,4 @@
-import { prIdOf, type ForgeAction, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
+import { prIdOf, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
 import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, pickFor, stageOf, ForgeError, ForgeRefusal, iso, JOB_ID, lastLine, notFound, ok, okJson, patchIn, patchOr, pipelineBlocks, seconds, SHA, shellJoin, sinceOf, THREAD_ID, withinBudget, type ForgeReader, type MinePr, type PrCore, type RawFile, type ReadDetail, type ReadPr } from './types.js';
@@ -456,4 +456,4 @@ function mergeArgs(repo: ForgeRepo, n: number, method: RepoInfo['method'], headS
   return ['pr', 'merge', String(Math.trunc(n)), '-R', repo.repo, `--${method}`, '--match-head-commit', headSha];
 }
 
-export type { ForgeAction, MinePr, PrCore };
+export type { MinePr, PrCore };

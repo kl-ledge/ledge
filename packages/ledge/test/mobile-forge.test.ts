@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import {
   PHONE_FORGE_BYTES, PHONE_FORGE_LOG_MAX, PHONE_FORGE_PRS_MAX, PhoneForgeStateSchema, PHONE_FORGE_TEXT_MAX, PhoneClientMessageSchema, PhoneServerMessageSchema,
-  type ClientMessage, type ForgeAction, type ForgeStateMessage, type PrDetail, type PullRequest, type ServerMessage
+  type ClientMessage, type PhoneForgeAction, type ForgeStateMessage, type PrDetail, type PullRequest, type ServerMessage
 } from '@ledge/protocol';
 import { forgeSubject, phoneForgeDetail, phoneForgeState } from '../src/mobile/forge.js';
 import { softAuthenticator } from './mobile-soft-authenticator.js';
@@ -52,7 +52,7 @@ const enroll = async (g: ReturnType<typeof setup>) => {
   await flush();
   return auth;
 };
-const prove = async (g: ReturnType<typeof setup>, auth: ReturnType<typeof softAuthenticator>, prId: string, action: ForgeAction, counter: number) => {
+const prove = async (g: ReturnType<typeof setup>, auth: ReturnType<typeof softAuthenticator>, prId: string, action: PhoneForgeAction, counter: number) => {
   const before = g.got('dev1').length;
   g.send('dev1', { type: 'confirm.prepare', purpose: 'forge', forge: { prId, action } });
   await flush();
@@ -184,7 +184,7 @@ describe('phone forge: the frame is a bound on the whole detail', () => {
 describe('phone forge: the actions', () => {
   it('each action needs the device\'s check over that request and action; then the Desktop\'s act runs once, and its command comes back', async () => {
     const { g, acts } = make();
-    const comment: ForgeAction = { kind: 'comment', body: 'LGTM' };
+    const comment: PhoneForgeAction = { kind: 'comment', body: 'LGTM' };
     expect(await act(g, { prId: PR.id, action: comment })).toMatchObject({ result: { status: 'rejected', reason: 'confirm_required' }, done: { ok: false, rejected: 'confirm_required' } });
     const auth = await enroll(g);
     // Signed for one comment, sent with another.
@@ -214,7 +214,7 @@ describe('phone forge: the actions', () => {
     let reply: { code?: 'stale' | 'busy' | 'not_offered' | 'unavailable'; message: string } = { code: 'stale', message: 'the request has new commits since you saw it' };
     const { g } = make({ act: m => ({ type: 'forge.act.reply', requestId: m.requestId, ok: false, ...reply }) });
     const auth = await enroll(g);
-    const merge: ForgeAction = { kind: 'merge', headSha: 'abc1234' };
+    const merge: PhoneForgeAction = { kind: 'merge', headSha: 'abc1234' };
     let counter = 0;
     for (const code of ['stale', 'busy', 'not_offered', 'unavailable'] as const) {
       reply = { code, message: 'whatever the daemon says' };

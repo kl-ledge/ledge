@@ -431,6 +431,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     },
 
     async act(prId, action) {
+      if (action.kind === 'publish' || action.kind === 'askReviewers') throw new ForgeRefusal('not_offered', 'this daemon does not publish reviews yet');
       const e = await fresh(prId);
       const pr = e.pr;
       if (action.kind === 'merge') {

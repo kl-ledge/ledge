@@ -191,6 +191,10 @@ export const PrCommitSchema = z.object({ sha: z.string(), title: z.string(), aut
   url: z.string().optional() });
 export type PrCommit = z.infer<typeof PrCommitSchema>;
 
+/** What a review says of the request as a whole. */
+export const PR_VERDICTS = ['comment', 'changes', 'approve'] as const;
+export type PrVerdict = (typeof PR_VERDICTS)[number];
+
 export const PrDetailSchema = z.object({
   pr: PullRequestSchema,
   description: z.string(), author: z.string(),
@@ -218,18 +222,34 @@ export const PrDetailSchema = z.object({
    * repository with CI or whose CI is unknown (`pr.pipeline` reads `wait`). A repository without any CI gives `none` and no code.
    * A front shows a code it does not know as is.
    */
-  mergeBlockers: z.array(z.string())
+  mergeBlockers: z.array(z.string()),
+  /** The verdicts the forge offers this account here, for the publication of a review; absent: none is known (an older daemon, a
+   *  request no longer open). Without `changes`, a review that asks for changes can only be sent as comments. */
+  verdicts: z.preprocess(v => (Array.isArray(v) ? v.filter(x => known(PR_VERDICTS, x)) : undefined), z.array(z.enum(PR_VERDICTS)).optional())
 });
 export type PrDetail = z.infer<typeof PrDetailSchema>;
 
-/** The closed list of what a front may do on a request (R5, R6). */
-export const ForgeActionSchema = z.discriminatedUnion('kind', [
+/** What the phone may do on a request (R5, R6): a closed list. */
+const EVERYWHERE = [
   z.object({ kind: z.literal('rerun') }),
   /** `headSha`: the head the person saw; `stale` when it has moved. */
   z.object({ kind: z.literal('merge'), headSha: z.string().min(1).max(64) }),
   z.object({ kind: z.literal('comment'), body: z.string().min(1).max(FORGE_BODY_MAX) }),
   z.object({ kind: z.literal('reply'), threadId: z.string().min(1).max(200), body: z.string().min(1).max(FORGE_BODY_MAX) }),
   z.object({ kind: z.literal('resolve'), threadId: z.string().min(1).max(200) })
+] as const;
+export const PhoneForgeActionSchema = z.discriminatedUnion('kind', [...EVERYWHERE]);
+export type PhoneForgeAction = z.infer<typeof PhoneForgeActionSchema>;
+/** The most texts of one request the desk keeps, and one publication sends. */
+export const PR_TEXTS_MAX = 500;
+/** The closed list of what a computer's front may do on a request: the phone's, and the gestures of a review. */
+export const ForgeActionSchema = z.discriminatedUnion('kind', [
+  ...EVERYWHERE,
+  /** Sends the kept texts named (`PrText.id`) with the verdict, from the daemon that keeps them. Asked again after a failure, the same
+   *  list sends only what has not gone. `headSha`: the head the person saw; `stale`, and nothing goes, when it has moved. */
+  z.object({ kind: z.literal('publish'), verdict: z.enum(PR_VERDICTS), texts: z.array(z.string().min(1).max(100)).max(PR_TEXTS_MAX), headSha: z.string().min(1).max(64) }),
+  /** Adds reviewers, by login, to those already asked; `message` is left as a comment. */
+  z.object({ kind: z.literal('askReviewers'), add: z.array(z.string().min(1).max(255)).min(1).max(50), message: z.string().min(1).max(FORGE_BODY_MAX).optional() })
 ]);
 export type ForgeAction = z.infer<typeof ForgeActionSchema>;
 
@@ -248,9 +268,19 @@ export type ForgeFileReply = z.infer<typeof ForgeFileReplySchema>;
 /** Daemon → its requester. */
 export const ForgeDetailReplySchema = z.object({ type: z.literal('forge.detail.reply'), requestId: z.string(), ok: z.boolean(), detail: PrDetailSchema.optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeDetailReply = z.infer<typeof ForgeDetailReplySchema>;
-/** `command`: what was run; a refusal carries its `code` (`not_offered` with the reason, `stale`, `busy`, `unavailable`). */
+/** `command`: what was run; a refusal carries its `code` (`not_offered` with the reason, `stale`, `busy`, `unavailable`;
+ *  `verdict_failed`: every text of a publication went, its verdict did not). */
 export const ForgeActReplySchema = z.object({ type: z.literal('forge.act.reply'), requestId: z.string(), ok: z.boolean(), command: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeActReply = z.infer<typeof ForgeActReplySchema>;
+
+/** Client → daemon: who can be asked to review a request; `query`: part of a name. Routed as `forge.detail`. */
+export const ForgeReviewersSchema = z.object({ type: z.literal('forge.reviewers'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500), query: z.string().max(200).optional(), machineId: z.string().optional() });
+export type ForgeReviewers = z.infer<typeof ForgeReviewersSchema>;
+/** `knows`: they already reviewed in this repository; those come first. */
+export const PrPersonSchema = z.object({ login: z.string(), name: z.string(), knows: z.boolean() });
+export type PrPerson = z.infer<typeof PrPersonSchema>;
+export const ForgeReviewersReplySchema = z.object({ type: z.literal('forge.reviewers.reply'), requestId: z.string(), ok: z.boolean(), people: z.array(PrPersonSchema).optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeReviewersReply = z.infer<typeof ForgeReviewersReplySchema>;
 
 /** The account's roles in their order (author, assignee, reviewer). */
 export const PR_ROLE_ORDER: readonly PrRole[] = PR_ROLES;
@@ -300,8 +330,33 @@ export function patchPrint(patch: string): string {
 // What the owner did with the requests, kept by their own machine's daemon whichever machine reads them (spec 2026-12-31-mr-pr, §8).
 /** One request: the `updatedAt` it was hidden at, and the files marked « Vu » with the print of the patch then seen. */
 export const ForgeDeskEntrySchema = z.object({ hidden: z.string().optional(), seen: z.record(z.string()).optional() });
+/** Where a text of a review goes. */
+export const PrTextAtSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reply'), threadId: z.string().min(1).max(200) }),
+  /** `line` counts on its `side`. An unchanged line is on both: `side` new, and its old number in `otherLine`, which GitLab asks for.
+   *  `from`: the file's path before a rename; `code`: the line as it was read, to say later that it changed. */
+  z.object({ kind: z.literal('line'), path: z.string().min(1).max(4096), line: z.number().int().min(1), side: z.enum(['old', 'new']),
+    otherLine: z.number().int().min(1).optional(), from: z.string().min(1).max(4096).optional(), code: z.string().max(2000).optional() }),
+  z.object({ kind: z.literal('general') }),
+  /** A request to open after this one (delivery 3). */
+  z.object({ kind: z.literal('request'), branch: z.string().min(1).max(255), target: z.string().min(1).max(255), title: z.string().min(1).max(500) })
+]);
+export type PrTextAt = z.infer<typeof PrTextAtSchema>;
+/**
+ * A text of the owner's review, kept by their machine until it is sent. `proposed`: being written, or offered by a session; `kept`: to
+ * send; `dropped`: put aside; `sending`: on its way; `sent`, with the forge's id; `failed`: it did not go (`error`); `unsure`: the forge
+ * did not answer, and the request is read again before anything is sent once more.
+ */
+export const PrTextSchema = z.object({
+  id: z.string().min(1).max(100), at: PrTextAtSchema, body: z.string().max(FORGE_BODY_MAX), why: z.string().max(FORGE_BODY_MAX).optional(),
+  headSha: z.string().min(1).max(64), /** `owner`, or the id of the session that wrote it. */ by: z.string().min(1).max(200),
+  state: z.enum(['proposed', 'kept', 'dropped', 'sending', 'sent', 'failed', 'unsure']), error: z.string().optional(), forgeId: z.string().optional()
+});
+export type PrText = z.infer<typeof PrTextSchema>;
 /** The whole desk, by `prKey`, after each snapshot and on every change. */
-export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), hidden: z.record(z.string()), seen: z.record(z.record(z.string())) });
+export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), hidden: z.record(z.string()), seen: z.record(z.record(z.string())),
+  /** The texts of each request's review; absent from an older daemon. One a front cannot read is left out. */
+  texts: z.record(z.preprocess(v => (Array.isArray(v) ? v.filter(t => PrTextSchema.safeParse(t).success) : v), z.array(PrTextSchema))).optional() });
 export type ForgeDeskMessage = z.infer<typeof ForgeDeskMessageSchema>;
 /** `null` takes the mark back. */
 const ForgeDeskChangeSchema = z.object({
@@ -313,3 +368,13 @@ export type ForgeDeskChange = z.infer<typeof ForgeDeskChangeSchema>;
 export const ForgeDeskSetSchema = z.object({ type: z.literal('forge.desk.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), ...ForgeDeskChangeSchema.shape });
 export type ForgeDeskSet = z.infer<typeof ForgeDeskSetSchema>;
 export const ForgeDeskReplySchema = z.object({ type: z.literal('forge.desk.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional() });
+/** Client → its local daemon: one text written, kept or put aside. Without `id`, a new one, whose id the reply gives. A text on its
+ *  way, sent or unsure is not changed. */
+export const ForgeTextSetSchema = z.object({
+  type: z.literal('forge.text.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048),
+  text: z.object({ id: z.string().min(1).max(100).optional(), at: PrTextAtSchema, body: z.string().max(FORGE_BODY_MAX), state: z.enum(['proposed', 'kept', 'dropped']), headSha: z.string().min(1).max(64) })
+    .refine(t => t.state !== 'kept' || t.body.trim() !== '', { message: 'a kept text is not empty' })
+});
+export type ForgeTextSet = z.infer<typeof ForgeTextSetSchema>;
+export const ForgeTextReplySchema = z.object({ type: z.literal('forge.text.reply'), requestId: z.string(), ok: z.boolean(), id: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeTextReply = z.infer<typeof ForgeTextReplySchema>;

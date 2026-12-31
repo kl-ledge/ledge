@@ -4,6 +4,7 @@ import { isActive, prKey, sectionOf, type PipeStatus, type PrSection } from '@le
 import { useI18n } from '../i18n/lang';
 import type { PrGesture } from './factText';
 import { PIPE_TONE } from './bits';
+import { AskReviewer, type AskForReview, type FindReviewers } from './AskReviewer';
 import { PrRow } from './PrRow';
 import { cliOf, loginCommand, matchesPr, NO_PRS_FILTER, type ForgeLine, type PrsFilter } from './states';
 import type { ShownPr } from './useForge';
@@ -12,6 +13,7 @@ import '../styles/forge.css';
 const hhmm = (v: number | string): string => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5); };
 const NOTHING: ReadonlySet<PrGesture> = new Set();
 const GESTURES: ReadonlySet<PrGesture> = new Set<PrGesture>(['open', 'rerun', 'merge']);
+const WITH_REVIEWER: ReadonlySet<PrGesture> = new Set<PrGesture>([...GESTURES, 'reviewer']);
 const SECTIONS: readonly PrSection[] = ['mine', 'review', 'followed'];
 
 export interface PrsViewProps {
@@ -41,13 +43,15 @@ export interface PrsViewProps {
   afterMerge?(pr: FleetPullRequest): Promise<PipeStatus | undefined>;
   /** The requests hidden, by `prKey`, at which `updatedAt`; `onHide` absent when no daemon keeps them. */
   hidden?: Readonly<Record<string, string>>; onHide?(pr: FleetPullRequest): void;
+  /** « Choisir un relecteur »: who can be asked, and how; absent when the request's daemon cannot. */
+  reviewers?(pr: FleetPullRequest): { find: FindReviewers; ask: AskForReview; reason(e: unknown): string } | null;
 }
 
 /** « MR et PR » (docs/mockups/mr-pr/index.html): where each open request stands, in a table by section (the account's own, those it
  *  reviews, those only a session follows), the most recently moved first; the merged ones of the last days, folded. « Actives » leaves
  *  out those that no longer move and those the user hid, and the last line says how many. */
 export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadable = false, reading = false, machineLabel = id => id, time = hhmm, onCopy, filter: held, onFilter, now = Date.now,
-  canAct = () => true, onRerun, onMerge, afterMerge, hidden = {}, onHide }: PrsViewProps): JSX.Element {
+  canAct = () => true, onRerun, onMerge, afterMerge, hidden = {}, onHide, reviewers }: PrsViewProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const id = useId();
@@ -56,6 +60,8 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
   const setFilter = (x: PrsFilter) => { setOwn(x); onFilter?.(x); };
   const [unfold, setUnfold] = useState(false);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState<ShownPr | null>(null);
+  const people = asking && reviewers?.(asking);
   const at = now();
   const line = (l: ForgeLine, i: number) => {
     const m = machineLabel(l.machine);
@@ -101,6 +107,7 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
 
   const gesture = (p: ShownPr) => (g: PrGesture) => {
     if (g === 'merge') onMerge?.(p);
+    else if (g === 'reviewer') setAsking(p);
     else if (g === 'rerun' && onRerun) {
       setBusy(b => new Set(b).add(p.id));
       void onRerun(p).finally(() => setBusy(b => { const n = new Set(b); n.delete(p.id); return n; }));
@@ -118,7 +125,7 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
             <div className="prs-hd" role="row">{[f.col.pr, section === 'mine' ? f.col.approval : f.col.author, f.col.comments, f.col.pipeline, f.col.state].map(c => <div key={c} role="columnheader">{c}</div>)}</div>
             {rows.map(p => {
               const can = !p.stale && canAct(p);
-              return <PrRow key={p.id} pr={p} section={section} now={at} agent={agentOf(p)} current={current === p.id} can={can ? GESTURES : NOTHING} busy={busy.has(p.id)}
+              return <PrRow key={p.id} pr={p} section={section} now={at} agent={agentOf(p)} current={current === p.id} can={!can ? NOTHING : reviewers?.(p) ? WITH_REVIEWER : GESTURES} busy={busy.has(p.id)}
                 onOpen={right => onOpen(p, right)} onGesture={gesture(p)} {...(onHide && active(p) ? { onHide: () => onHide(p) } : {})} />;
             })}
           </div>
@@ -128,6 +135,7 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
   };
   return (
     <div className="prs" data-keep-scroll>
+      {people && <AskReviewer key={asking.id} pr={asking} {...people} onClose={() => setAsking(null)} />}
       <div className="prs-pg">
         <h1>{f.view}</h1>
         {lines.length > 0 && <div className="fg-strip">{lines.map(line)}</div>}

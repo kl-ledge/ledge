@@ -7,5 +7,7 @@ export const RefusalCodeSchema = z.enum(['stale', 'read_only', 'no_prompt', 'not
   /** Issue #15: a name given at launch is taken (nameRefusal). */
   'name_taken',
   /** Issue #64 lot 3 (ModeRefusal): an agent or a mode Ledge does not switch, and a terminal that did not follow. */
-  'not_changeable', 'not_changed']);
+  'not_changeable', 'not_changed',
+  /** Spec 2026-12-31-mr-pr: every text of a review was published, its verdict was not. */
+  'verdict_failed']);
 export type RefusalCode = z.infer<typeof RefusalCodeSchema>;

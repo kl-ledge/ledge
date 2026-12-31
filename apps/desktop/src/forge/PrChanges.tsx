@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import { patchPrint, type PrDetail, type PrFile, type PrThread } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import { Counts, DiffLine, Painted, SIGN } from './bits';
 import { diffRows, isAux, rowOfLine, splitRows, type DiffRow } from './diffModel';
+import { LineComment } from './LineComment';
+import { commentable, lineGone, lineTexts, type LineText, type Review } from './review';
 import { Thread, type TalkContext } from './PrThreadTab';
 
 /** Past this many changed lines, a file is folded until it is asked for. */
@@ -20,7 +22,13 @@ export interface PrChangesProps {
   onReload(): void;
   /** A failure in words. */
   reason(e: unknown): string;
+  /** The user's review, when their daemon keeps one; `onWrite`: lines can be commented now, and the new text's place is given. */
+  review?: Review; onWrite?(at: LineText['at']): Promise<string>;
+  /** « Ta review », on the right. */
+  panel?: ReactNode;
 }
+/** What a file's lines need to be commented; `fresh`: the comment just asked for, which takes the keyboard. */
+interface Writing { review: Review; texts: readonly LineText[]; gone: ReadonlySet<string>; fresh: string | null; onAdd?(at: LineText['at']): void }
 
 const SPLIT = 'desktop.prs.split';
 const storedSplit = (): boolean => { try { return localStorage.getItem(SPLIT) === '1'; } catch { return false; } };
@@ -28,7 +36,7 @@ const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/'
 
 /** « Fichiers » (docs/mockups/mr-pr/index.html, « Modifications »): the changed files on the left, then each one's lines with their
  *  threads, in one column or side by side. */
-export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason }: PrChangesProps): JSX.Element {
+export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, onWrite, panel }: PrChangesProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const [split, setSplit] = useState(storedSplit);
@@ -44,6 +52,15 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
   const prints = useMemo(() => new Map(detail.files.map(x => [x.path, x.print ?? (x.patch ? patchPrint(x.patch) : detail.pr.headSha)])), [detail]);
   const isSeen = (path: string) => seen?.[path] !== undefined && seen[path] === prints.get(path);
   const threadsOf = (x: PrFile) => detail.threads.filter(y => y.file !== undefined && (y.file === x.path || y.file === x.from));
+  const [fresh, setFresh] = useState<string | null>(null);
+  const mine = review ? lineTexts(review.texts) : [], gone = new Set(mine.filter(x => lineGone(x, detail.files)).map(x => x.id));
+  const onAdd = onWrite && ((to: LineText['at']) => {
+    // An empty comment already waits on that line: it is that one.
+    const empty = mine.find(x => x.state === 'proposed' && !x.body && x.at.path === to.path && x.at.line === to.line);
+    setFresh(null);
+    if (empty) setTimeout(() => setFresh(empty.id)); else onWrite(to).then(setFresh, () => {});
+  });
+  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, texts: mine.filter(y => y.at.path === x.path), ...(onAdd ? { onAdd } : {}) };
   const choose = (on: boolean) => { setSplit(on); try { localStorage.setItem(SPLIT, on ? '1' : '0'); } catch { /* kept for this page only */ } };
   if (!detail.files.length) return <p className="prp-empty">{f.noChange}</p>;
   const pair = (on: boolean, set: (v: boolean) => void, labels: readonly [string, string]) => (
@@ -56,22 +73,23 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
       {canHide && <label><input type="checkbox" checked={noAux} onChange={e => setNoAux(e.target.checked)} />{f.hideAux(aux)}</label>}
       {seen && <small>{f.seenCount(files.filter(x => isSeen(x.path)).length, files.length)}</small>}
     </div>
-    <div className="prp-dv">
+    <div className={`prp-dv${panel ? ' rv' : ''}`}>
       <nav className="prp-cd prp-tree" aria-label={f.changedFiles}><h2 className="prp-h">{f.changedFiles} <span>{shown.length}</span></h2>
         <div>{shown.map((x, i) => {
-          const dir = folderOf(x.path), open = threadsOf(x).filter(y => y.resolvable && !y.resolved).length;
+          const dir = folderOf(x.path), open = threadsOf(x).filter(y => y.resolvable && !y.resolved).length, count = open + mine.filter(y => y.at.path === x.path).length;
           return [
             (i === 0 || dir !== folderOf(shown[i - 1]!.path)) && <div key={`d:${x.path}`} className="prp-fd" title={dir}>{dir.length > 30 ? `…${dir.slice(-28)}` : dir || f.root}</div>,
             <button key={x.path} type="button" className={`prp-fl${isSeen(x.path) ? ' seen' : ''}`} title={x.path} onClick={() => sections.current.get(x.path)?.scrollIntoView?.({ block: 'start' })}>
-              <span>{x.path.split('/').pop()}</span>{open > 0 && <span className="prp-count" title={f.fact.threads(open)}>{open}</span>}<Counts file={x} /></button>
+              <span>{x.path.split('/').pop()}</span>{count > 0 && <span className="prp-count" title={open ? f.fact.threads(open) : undefined}>{count}</span>}<Counts file={x} /></button>
           ];
         })}</div>
       </nav>
       <div className="prp-files">{shown.map(x => (
-        <FileView key={`${since}:${x.path}:${x.print ?? ''}`} file={x} split={split} threads={threadsOf(x)} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
+        <FileView key={`${since}:${x.path}:${x.print ?? ''}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
           seen={isSeen(x.path)} onSeen={seen && onSeen && prints.has(x.path) ? on => onSeen(x.path, on ? prints.get(x.path)! : null) : undefined} readFile={readFile} onReload={onReload} reason={reason}
           mount={el => { if (el) sections.current.set(x.path, el); else sections.current.delete(x.path); }} />
       ))}</div>
+      {panel && <aside className="prp-rail">{panel}</aside>}
     </div>
   </>;
 }
@@ -82,6 +100,7 @@ function useNear(pinned: boolean): [(el: HTMLElement | null) => void, boolean, n
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [near, setNear] = useState(pinned || typeof IntersectionObserver === 'undefined');
   const height = useRef<number>(undefined);
+  useEffect(() => { if (pinned) setNear(true); }, [pinned]);
   useEffect(() => {
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const seen = new IntersectionObserver(all => {
@@ -100,21 +119,26 @@ interface FileViewProps extends Pick<PrChangesProps, 'ctx' | 'readFile' | 'onRel
   file: PrFile; split: boolean; threads: readonly PrThread[]; target?: DiffTarget; seen: boolean; onSeen?(on: boolean): void;
   /** The request's whole change, not only its last part: a thread whose line is not in it is then shown under it. */
   whole: boolean;
+  /** The comments being written on it, and the request's whole change of it when only its last part is shown. */
+  writing?: Writing; fullPatch?: string;
   mount(el: HTMLElement | null): void;
 }
 /** One file: its head with « Vu », its lines or why there are none. Ticked, it folds. */
-function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, readFile, onReload, reason, mount }: FileViewProps): JSX.Element {
+function FileView({ file, split, threads, target, seen, onSeen, whole, writing, fullPatch, ctx, readFile, onReload, reason, mount }: FileViewProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const box = useRef<HTMLElement>(null);
-  // Once, when the page opens on this file: at the line asked for, or at its head when the line is no longer there.
-  useEffect(() => {
-    if (!target) return;
-    const line = box.current?.querySelector('[data-hit]');
-    (line ?? box.current)?.scrollIntoView?.({ block: line ? 'center' : 'start' });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // « Voir dans le diff » opens it even when it is ticked or long.
   const [asked, setAsked] = useState(!!target);
+  // Once each time it is asked for: at the line, or at the file's head when the line is no longer there.
+  const gone = useRef<DiffTarget>(undefined);
+  useEffect(() => {
+    if (!target || gone.current === target) return;
+    if (!asked) { setAsked(true); return; }
+    gone.current = target;
+    const line = box.current?.querySelector('[data-hit]');
+    (line ?? box.current)?.scrollIntoView?.({ block: line ? 'center' : 'start' });
+  }, [target, asked]);
   const [loaded, setLoaded] = useState<{ patch: string } | { error: string; stale: boolean } | 'busy' | null>(null);
   const patch = file.patch ?? (loaded && loaded !== 'busy' && 'patch' in loaded ? loaded.patch : undefined);
   const load = () => {
@@ -131,7 +155,7 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, read
       return line(file.change === 'renamed' && !file.added && !file.removed ? f.onlyRenamed : file.added || file.removed ? f.noPatch : f.noText);
     }
     if (file.added + file.removed > BIG_LINES && !asked && file.patch !== undefined) return line(f.bigFile(file.added + file.removed), <button type="button" className="prs-btn" onClick={() => setAsked(true)}>{f.unfold}</button>);
-    return <Lines patch={patch} split={split} threads={threads} whole={whole} ctx={ctx} target={target} />;
+    return <Lines patch={patch} split={split} threads={threads} whole={whole} ctx={ctx} target={target} file={file} writing={writing} fullPatch={fullPatch ?? (whole ? patch : undefined)} />;
   };
   return (
     <section className="prp-file" ref={el => { box.current = el; mount(el); }} aria-label={file.path}>
@@ -143,7 +167,8 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, ctx, read
 }
 
 /** A file's lines, each with the threads it carries. */
-function Lines({ patch, split, threads, whole, ctx, target }: { patch: string; split: boolean; threads: readonly PrThread[]; whole: boolean; ctx: TalkContext; target?: DiffTarget }): JSX.Element {
+function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullPatch }: { file: PrFile; writing?: Writing; fullPatch?: string; patch: string; split: boolean; threads: readonly PrThread[]; whole: boolean; ctx: TalkContext; target?: DiffTarget }): JSX.Element {
+  const { t } = useI18n();
   const [mount, near, height] = useNear(!!target);
   const rows = useMemo(() => (near ? diffRows(patch) : []), [near, patch]);
   const { at, loose, wanted } = useMemo(() => {
@@ -154,24 +179,51 @@ function Lines({ patch, split, threads, whole, ctx, target }: { patch: string; s
     }
     return { at, loose, wanted: target?.line === undefined ? -1 : rowOfLine(rows, target.line, target.code) };
   }, [rows, threads, target]);
+  const places = useMemo(() => (near && writing?.onAdd && fullPatch !== undefined ? commentable(file, fullPatch) : null), [near, !writing?.onAdd, file, fullPatch]);
+  const notes = useMemo(() => {
+    const on = new Map<number, LineText[]>(), loose: LineText[] = [];
+    for (const x of writing?.texts ?? []) {
+      const i = rowOfLine(rows, x.at.line, x.at.code);
+      if (i < 0) loose.push(x); else on.set(i, [...(on.get(i) ?? []), x]);
+    }
+    return { on, loose };
+  }, [rows, writing?.texts]);
+  // One « + » for the Tab key in each file, the last one reached; the arrows go from line to line.
+  const first = places ? rows.findIndex(r => r.new !== undefined && r.kind !== 'hunk' && r.kind !== 'del' && places.has(r.new)) : -1;
+  const [stop, setStop] = useState<number>();
   if (!near) return <div ref={mount} className="prp-code" style={{ height: height ?? patch.split('\n').length * 20 + 8 }} />;
-  const talk = (...ids: (number | undefined)[]) => [...new Set(ids)].flatMap(i => (i === undefined ? [] : at.get(i) ?? [])).map(x => <div key={x.id} className="prp-inl"><Thread thread={x} ctx={ctx} inDiff /></div>);
+  const mine = (x: LineText) => <div key={x.id} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === x.id} /></div>;
+  const talk = (...ids: (number | undefined)[]) => {
+    const all = [...new Set(ids)].filter(i => i !== undefined);
+    return [...all.flatMap(i => at.get(i) ?? []).map(x => <div key={x.id} className="prp-inl"><Thread thread={x} ctx={ctx} inDiff /></div>), ...all.flatMap(i => notes.on.get(i) ?? []).map(mine)];
+  };
+  const step = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...e.currentTarget.closest('.prp-code')!.querySelectorAll<HTMLElement>('.prp-plus')];
+    e.preventDefault();
+    all[all.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  };
+  const plus = (i: number | undefined): ReactNode => {
+    const row = i === undefined ? undefined : rows[i], place = row && row.kind !== 'hunk' && row.kind !== 'del' && row.new !== undefined ? places?.get(row.new) : undefined;
+    return place && <button type="button" className="prp-plus" tabIndex={i === (stop ?? first) ? 0 : -1} aria-label={t.forge.commentLine(place.line)} onFocus={() => setStop(i)} onKeyDown={step} onClick={() => writing!.onAdd!(place)}>+</button>;
+  };
   const anchor = (i: number | undefined) => (i !== undefined && i === wanted ? { 'data-hit': '' } : {});
   return (
     <div ref={mount} className={`prp-code${split ? ' split' : ''}`}>
       {split
         ? splitRows(rows).map((p, k) => {
           if (p.hunk) return <DiffLine key={k} row={rows[p.left!]!} />;
-          return <div key={k} className="prp-two" {...anchor(p.right === wanted ? p.right : p.left)}><Half row={p.left === undefined ? undefined : rows[p.left]} hit={p.left === wanted && rows[wanted]?.kind === 'del'} /><Half row={p.right === undefined ? undefined : rows[p.right]} after hit={p.right === wanted} />{talk(p.left, p.right)}</div>;
+          return <div key={k} className="prp-two" {...anchor(p.right === wanted ? p.right : p.left)}><Half row={p.left === undefined ? undefined : rows[p.left]} hit={p.left === wanted && rows[wanted]?.kind === 'del'} /><Half row={p.right === undefined ? undefined : rows[p.right]} after hit={p.right === wanted} add={plus(p.right)} />{talk(p.left, p.right)}</div>;
         })
-        : rows.map((r, i) => <div key={i} {...anchor(i)}><DiffLine row={r} hit={i === wanted} />{talk(i)}</div>)}
+        : rows.map((r, i) => <div key={i} {...anchor(i)}><DiffLine row={r} hit={i === wanted} add={plus(i)} />{talk(i)}</div>)}
       {whole && loose.map(x => <div key={x.id} className="prp-inl"><Thread thread={x} ctx={ctx} inDiff /></div>)}
+      {whole && notes.loose.map(mine)}
     </div>
   );
 }
 
 /** One side of a line shown side by side; without a row, the empty place facing an added or a removed one. */
-function Half({ row, after = false, hit }: { row?: DiffRow; after?: boolean; hit: boolean }): JSX.Element {
+function Half({ row, after = false, hit, add }: { row?: DiffRow; after?: boolean; hit: boolean; add?: ReactNode }): JSX.Element {
   if (!row) return <div className="prp-ln none" />;
-  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}><i>{after ? row.new : row.old}</i><span>{SIGN[row.kind]}</span><Painted text={row.text} /></div>;
+  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}>{add}<i>{after ? row.new : row.old}</i><span>{SIGN[row.kind]}</span><Painted text={row.text} /></div>;
 }
