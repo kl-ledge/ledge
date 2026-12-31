@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { RoleTarget } from '@ledge/protocol';
@@ -7,7 +7,7 @@ import { connect, type Client } from '../src/client.js';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { fingerprint, pathOf, readRoleFile } from '../src/roles/files.js';
-import { deleteRole, roleHistory, saveRole, secretLike } from '../src/roles/write.js';
+import { deletedRoles, deleteRole, roleHistory, saveRole, secretLike } from '../src/roles/write.js';
 import { linuxOnly } from './platform.js';
 
 let home: string;
@@ -71,6 +71,13 @@ describe('saving a role', () => {
     const h = roleHistory(role);
     expect(h).toHaveLength(20); expect(h[0]!.source).toBe(text('21')); expect(h.at(-1)!.source).toBe(text('2'));
   });
+  linuxOnly('symlinks')('neither replaces nor deletes a file it could not read', () => {
+    mkdirSync(join(home, 'projets', 'berth'), { recursive: true }); writeFileSync(join(home, 'ailleurs.md'), 'Ailleurs.'); symlinkSync(join(home, 'ailleurs.md'), pathOf(rules));
+    expect(save(rules, 'Neuf.', now(rules))).toMatchObject({ code: 'invalid', reason: expect.stringContaining('lien') });
+    expect(deleteRole({ target: rules, base: now(rules), by: 'toi', at: at(1) })).toMatchObject({ code: 'invalid' });
+    expect(readFileSync(join(home, 'ailleurs.md'), 'utf8')).toBe('Ailleurs.'); expect(lstatSync(pathOf(rules)).isSymbolicLink()).toBe(true);
+    put(role, 'x'.repeat(300_000)); expect(save(role, text('Neuf.'), now(role))).toMatchObject({ code: 'invalid' }); expect(statSync(pathOf(role)).size).toBe(300_000);
+  });
   linuxOnly('posix-modes')('keeps its files to their owner', () => {
     save(role, text('Un.'), null); save(role, text('Deux.'), now(role), 1);
     expect(statSync(pathOf(role)).mode & 0o777).toBe(0o600);
@@ -87,6 +94,13 @@ describe('deleting a role', () => {
     expect(existsSync(pathOf(role))).toBe(false); expect(existsSync(pathOf(complement))).toBe(false); expect(existsSync(pathOf(rules))).toBe(true);
     expect(roleHistory(role).map(v => v.source)).toEqual([text('R.')]); expect(roleHistory(complement).map(v => v.source)).toEqual(['C']);
     expect(save(role, roleHistory(role)[0]!.source, null, 2)).toMatchObject({ file: { body: 'R.\n' } });
+  });
+  it('is still found once deleted, until it comes back', () => {
+    expect(deletedRoles()).toEqual([]);
+    put(role, text('R.')); put(complement, 'C'); put(rules, 'P'); save(rules, 'Q', now(rules));
+    deleteRole({ target: role, base: now(role), by: 'toi', at: at(1) });
+    expect(deletedRoles()).toEqual([role, complement]);
+    save(role, roleHistory(role)[0]!.source, null, 2); expect(deletedRoles()).toEqual([complement]);
   });
   it('leaves the role alone when only a complement or rules go', () => {
     put(role, text('R.')); put(complement, 'C');
@@ -112,6 +126,7 @@ describe('the fronts', () => {
     c.send({ type: 'role.history', rid: '4', target: role }); expect((await c.next('role.result')).versions).toMatchObject([{ by: 'toi', source: text('Un.') }]);
     c.send({ type: 'role.list', rid: '5' }); expect((await c.next('role.result')).files).toMatchObject([{ target: role, body: 'Deux.\n' }]);
     c.send({ type: 'role.delete', rid: '6', target: role, base: fingerprint(text('Deux.')) }); expect((await c.next('role.result')).reason).toBeUndefined(); await other.next('role.changed');
+    c.send({ type: 'role.list', rid: '8' }); expect(await c.next('role.result')).toMatchObject({ files: [], deleted: [role] });
     c.send({ type: 'role.save', rid: '7', target: { kind: 'rules', project: 'inconnu' }, source: 'x', base: null });
     expect(await c.next('role.result')).toMatchObject({ code: 'invalid', reason: expect.stringContaining('inconnu') });
   });

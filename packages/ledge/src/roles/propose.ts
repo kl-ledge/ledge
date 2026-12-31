@@ -30,7 +30,7 @@ function headChanges(p: RoleProposal, before: RoleFile | undefined, home: string
   return WORDS.flatMap(([name, say]) => (say(was) === say(is) ? [] : [`${name} : ${say(was)} → ${say(is)}${name === 'autonomie' && wider ? ' (plus large)' : ''}`]));
 }
 
-const labelOf = (p: RoleProposal, home: string): string => (p.target.kind === 'rules' ? '' : effective(p, roleFileOf(p.target, p.source, '').head, home).label ?? p.target.role);
+const labelOf = (p: RoleProposal, home: string): string => (p.target.kind === 'rules' ? '' : effective(p, (readRoleFile(p.target, home) ?? roleFileOf(p.target, p.source, '')).head, home).label ?? p.target.role);
 const of = (name: string): string => (/^[aeiouy]/i.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
 
 /** The decision put to the user, its text left to the fronts that show the two versions. */
@@ -48,8 +48,9 @@ export function roleTask(p: RoleProposal, project: string | undefined, home = ro
 export function answerRole(p: RoleProposal, answer: string | RoleAnswer, by: string, at: string, home = rolesHome()): { result: string } | { reason: string } {
   const said = typeof answer === 'string' ? readAnswer(answer) : undefined;
   if (said ? !said.yes : !(answer as RoleAnswer).yes) return { result: typeof answer === 'string' ? `rien n’est écrit : l’utilisateur a répondu « ${answer.trim().slice(0, 200)} »` : 'rien n’est écrit : l’utilisateur a refusé' };
-  if (said?.yes && said.text !== undefined) return { reason: 'le texte d’un rôle se corrige dans Ledge, pas ici : réponds « oui » ou « non »' };
-  const a: RoleAnswer = typeof answer === 'string' ? { yes: true, base: p.base } : answer;
+  // A plain « oui » comes from a front that did not show the text (the phone, an older Desktop): nobody accepts what they have not read.
+  if (typeof answer === 'string') return { reason: 'le texte proposé se lit avant d’être accepté : mets Ledge à jour, ou lance `ledge decide` dans un terminal' };
+  const a = answer;
   const source = a.source ?? p.source, edited = source !== p.source;
   const r = saveRole({ target: p.target, source, base: a.base, by: edited ? `${by}, corrigé par toi` : by, at }, home);
   if ('reason' in r) return { reason: r.reason };

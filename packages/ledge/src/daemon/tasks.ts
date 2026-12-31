@@ -153,15 +153,17 @@ export function createTasks(d: TasksDeps): Tasks {
   /** The owner's pointer: what the task is, and the commands that read and close it. */
   const tellOwner = (t: Task, from: string, lead: string) => d.mailbox.notify(t.owner, formatLedgeTask({ id: t.id, from,
     text: `${lead} « ${t.title} ». Lis-la : ledge task show ${t.id} ; prends-la : ledge task take ${t.id} ; à la fin : ledge task done ${t.id} "résultat" (ou ledge task refuse ${t.id} "raison").` }), `${t.id}:${t.log.length}`);
+  const ended = (id: string): boolean => (d.store.get(id)?.state ?? 'exited') === 'exited';
   /** The giver's pointer: how its task ended. Ledge's own tasks are told to the fronts by `put`, never typed; a program
-   *  outside Ledge has no terminal, and reads the outcome with `ledge task show`. */
-  const tellGiver = (t: Task, from: string, what: string, dropped?: PeerDropped) => { if (!givenByLedge(t) && !isExternalId(t.giver) && !isRemoteId(t.giver)) d.mailbox.notify(t.giver, formatLedgeTask({ id: t.id, from,
+   *  outside Ledge has no terminal, and reads the outcome with `ledge task show`. A role's proposal outlives its author, who is then not told. */
+  const tellGiver = (t: Task, from: string, what: string, dropped?: PeerDropped) => { if (!givenByLedge(t) && !isExternalId(t.giver) && !isRemoteId(t.giver) && !(t.role && ended(t.giver))) d.mailbox.notify(t.giver, formatLedgeTask({ id: t.id, from,
     text: `Tâche « ${t.title} » ${what} (ledge task show ${t.id})`, ...(dropped ? { dropped } : {}) }), `${t.id}:${t.log.length}`); };
 
-  /** An owner that ends, or is removed, drops its open tasks: its giver can give them again. A decision it asked the user drops too. */
+  /** An owner that ends, or is removed, drops its open tasks: its giver can give them again. A decision it asked the user drops too, but
+   *  not a role's proposal: its whole text is there, nobody needs its author to answer it (roles spec §5.4). */
   const dropFor = (id: string) => {
     for (const t of [...tasks.values()]) {
-      if (taskClosed(t)) continue;
+      if (taskClosed(t) || (t.role && t.giver === id)) continue;
       if (t.owner === LEDGE_GIVER && t.giver === id) { put({ ...t, state: 'dropped' }, 'Ledge', `${t.giverName} s'est terminée avant la réponse`, { op: 'drop' }); continue; }
       if (t.owner !== id) continue;
       const dropped = put({ ...t, state: 'dropped' }, 'Ledge', `${t.ownerName} s'est terminée sans la finir`, { op: 'drop' });

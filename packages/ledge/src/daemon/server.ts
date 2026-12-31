@@ -98,7 +98,7 @@ import { roleBlock, roleNow, rolesList, sessionRoles, roleTold } from '../roles/
 import { dropText, keepText } from '../roles/texts.js';
 import { readDefaultTool, writeDefaultTool } from '../roles/default.js';
 import { readRoleFiles } from '../roles/files.js';
-import { changeRefusal, deleteRole, roleHistory, saveRole } from '../roles/write.js';
+import { changeRefusal, deletedRoles, deleteRole, roleHistory, saveRole } from '../roles/write.js';
 import { answerRole, checkRoleProposal, roleTask } from '../roles/propose.js';
 import { readTurn } from './context.js';
 import type { createDaemonUpdater } from '../update/run-update.js';
@@ -2461,7 +2461,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       }
       case 'tool.default': return writeDefaultTool(msg.tool);
       // The role files (roles spec §5.4), for the local fronts: only the owner writes, a session proposes.
-      case 'role.list': return reply({ type: 'role.result', rid: msg.rid, files: readRoleFiles() });
+      case 'role.list': return reply({ type: 'role.result', rid: msg.rid, files: readRoleFiles(), deleted: deletedRoles() });
       case 'role.history': return reply({ type: 'role.result', rid: msg.rid, versions: roleHistory(msg.target) });
       case 'role.save': {
         const unknown = unknownProject(msg.target);
@@ -2923,9 +2923,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
           const why = msg.op === 'give' ? await checkProposal(msg.brain, pending, notesDir()) : 'une proposition de note se donne (give)';
           if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
         }
-        // A proposal about a role (roles spec §5.4), against the file as it is now.
+        // A proposal about a role (roles spec §5.4), against the file as it is now. Those whose author ended count for everyone: sessions
+        // that propose and close one after the other would otherwise pile them up.
         if (msg.role) {
-          const pending = tasks.all().filter(t => t.giver === msg.by && t.role && !taskClosed(t)).length;
+          const pending = tasks.all().filter(t => t.role && !taskClosed(t) && (t.giver === msg.by || (store.get(t.giver)?.state ?? 'exited') === 'exited')).length;
           const why = msg.op === 'give' ? unknownProject(msg.role.target) ?? checkRoleProposal(msg.role, pending) : 'une proposition de rôle se donne (give)';
           if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
         }

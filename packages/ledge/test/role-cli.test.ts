@@ -13,7 +13,7 @@ import { parseLedgeCommand } from '../src/cli/send.js';
 import { formatWho } from '../src/cli/who.js';
 import { sessionRow } from '../src/cli/sessions.js';
 import { runHook } from '../src/cli/hook.js';
-import { linuxOnlySuite } from './platform.js';
+import { linuxOnlySuite, posixPath } from './platform.js';
 import type { Tmux } from '../src/tmux.js';
 
 let home: string; let work: string;
@@ -57,12 +57,14 @@ describe('ledge role', () => {
 
 describe('the line of ledge start', () => {
   it('says the name, the role, the tool and why, the folder and the texts', () => {
+    // The folder is shown with the machine's own separators.
+    const line = (x: Parameters<typeof startLine>[0]) => posixPath(startLine(x));
     const o = { name: 'Rex', label: 'Relecteur', tool: 'codex' as const, cwd: join(homedir(), 'x'), project: 'Berth' };
-    expect(startLine({ ...o, why: 'asked', texts: ['role', 'rules'] })).toBe('Rex · Relecteur · codex (demandé) · ~/x · rôle et règles de Berth');
-    expect(startLine({ ...o, why: 'fallback', texts: ['role', 'complement', 'rules'] })).toBe('Rex · Relecteur · codex (par défaut) · ~/x · rôle, complément et règles de Berth');
-    expect(startLine({ ...o, project: 'Hold', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles de Hold$/);
-    expect(startLine({ ...o, project: 'Épices', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles d’Épices$/);
-    expect(startLine({ ...o, cwd: '/srv/x', why: 'nouveau', texts: ['role'] })).toBe('Rex · Relecteur · codex · /srv/x · rôle seul, aucune règle de projet sur cette machine');
+    expect(line({ ...o, why: 'asked', texts: ['role', 'rules'] })).toBe('Rex · Relecteur · codex (demandé) · ~/x · rôle et règles de Berth');
+    expect(line({ ...o, why: 'fallback', texts: ['role', 'complement', 'rules'] })).toBe('Rex · Relecteur · codex (par défaut) · ~/x · rôle, complément et règles de Berth');
+    expect(line({ ...o, project: 'Hold', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles de Hold$/);
+    expect(line({ ...o, project: 'Épices', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles d’Épices$/);
+    expect(line({ ...o, cwd: '/srv/x', why: 'nouveau', texts: ['role'] })).toBe('Rex · Relecteur · codex · /srv/x · rôle seul, aucune règle de projet sur cette machine');
   });
 });
 

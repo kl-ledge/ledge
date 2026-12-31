@@ -169,6 +169,9 @@ projet se proposent avec `ledge role propose --instructions --project <id> …`.
 
 - La proposition est une décision pour l'utilisateur dans `tasks.json`, comme celles des notes (`brain`), avec le texte proposé, la
   raison et l'empreinte de la version de départ. Trois en attente au plus par session. Un texte qui ressemble à un secret est refusé.
+- La proposition reste ouverte quand la session qui l'a faite se ferme (*choix*) : son texte est complet, et un relecteur se ferme souvent
+  juste après. Elle survit au redémarrage du daemon, son auteur fermé n'est pas réveillé par la réponse, et elle compte dans les trois en
+  attente de toutes les sessions.
 - « Accepter » : si l'empreinte est toujours celle du fichier, Ledge copie l'ancienne version dans `.historique`, puis écrit la
   nouvelle. Sinon rien n'est écrit : la proposition est comparée à la version actuelle et l'utilisateur décide à nouveau.
 - « Modifier » ouvre le texte proposé ; ce qui est enregistré est la version de l'utilisateur.
