@@ -15,13 +15,18 @@ const dialog = () => screen.queryByRole('dialog', { name: 'New session' });
 /** The name the i-th launch's session carries: none is sent while « Définir un nom ? » is off (#15), and the mock daemon then names
  *  its launches Agent1, Agent2… in the order it answers them (here, the order they were sent). */
 const launchedName = (d: MockDaemon, i: number) => launches(d)[i]!.name ?? `Agent${i + 1}`;
+/** The agent chosen in the agent button's menu. */
+async function pickAgent(user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>, name: RegExp) {
+  await user.click(form.getByRole('button', { name: /^Agent:/ }));
+  await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name }));
+}
 const launchButton = (form: ReturnType<typeof within>) => form.getByRole('button', { name: /Launch/ });
 
 describe('launching', () => {
   it('one launch at a time; launched: the form closes, the session opens in its tab, the notice names agent and project', async () => {
     const { d, user, form } = await openLaunch({ list: false });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();                                                    // the fake daemon answers only when released
     await user.keyboard('{Control>}{Enter}{/Control}');
     await user.keyboard('{Control>}{Enter}{/Control}');
@@ -44,7 +49,7 @@ describe('launching', () => {
   it('an agent that lands with no project (its folder left it meanwhile) is said to start with none, never in the form’s', async () => {
     const { d, user, form } = await openLaunch({ list: false });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();
     await user.keyboard('{Control>}{Enter}{/Control}');
     await waitFor(() => expect(launches(d)).toHaveLength(1));
@@ -60,13 +65,13 @@ describe('launching', () => {
   it('a refusal stays in the form with its message and values; a retry is possible', async () => {
     const { d, user, form } = await openLaunch();
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.refuseLaunch('codex: command not found');
     await user.click(launchButton(form));
     // With several machines the fleet names the one that refused.
     await waitFor(() => expect(form.getByRole('alert')).toHaveTextContent('Launch refused: Local: codex: command not found'));
     expect(form.getByRole('textbox', { name: 'First message' })).toHaveValue('Relis la PR');
-    expect(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(form.getByRole('button', { name: /^Agent: Codex/ })).toBeVisible();
     expect(launchButton(form)).toHaveTextContent(/^Launch/);
     expect(launchButton(form)).toHaveAttribute('aria-disabled', 'false');
     expect(dialog()).not.toBeNull();
@@ -82,7 +87,7 @@ describe('launching', () => {
   it('another command refused by the machine during a launch does not end it: the machine dropping later is the launch\'s refusal', async () => {
     const { d, user, form } = await openLaunch();
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();
     await user.click(launchButton(form));
     await waitFor(() => expect(launches(d)).toHaveLength(1));
@@ -99,7 +104,7 @@ describe('launching', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();
     await user.click(launchButton(form));
     await waitFor(() => expect(launches(d)).toHaveLength(1));
@@ -121,14 +126,14 @@ describe('launching', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  it('Cancel while launching closes the form; the late answer is not announced', async () => {
+  it('« Close » while launching closes the form; the late answer is not announced', async () => {
     const { d, user, form } = await openLaunch();
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();
     await user.click(launchButton(form));
     await waitFor(() => expect(launches(d)).toHaveLength(1));
-    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await user.click(form.getByRole('button', { name: 'Close' }));
     expect(dialog()).toBeNull();
     const name = launchedName(d, 0);
     d.releaseLaunch();
@@ -144,17 +149,17 @@ describe('launching', () => {
   it('a late answer for an earlier launch is not taken for the current one; the notice names the launched session and its own project', async () => {
     const { d, user, form } = await openLaunch();
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'A');
-    await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
+    await pickAgent(user, form, /^Codex/);
     d.holdLaunch();
     await user.click(launchButton(form));
     await waitFor(() => expect(launches(d)).toHaveLength(1));
-    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await user.click(form.getByRole('button', { name: 'Close' }));
     await user.keyboard('n');
     const b = within(await screen.findByRole('dialog', { name: 'New session' }));
     await user.type(b.getByRole('textbox', { name: 'First message' }), 'B');
-    await user.click(within(b.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Claude Code/ }));
+    await pickAgent(user, b, /^Claude Code/);
     // The IDE's modal: the project is a menu of « project · folder · machine » rows.
-    await user.click(b.getByRole('button', { name: /^Project / }));
+    await user.click(b.getByRole('button', { name: /^Project:/ }));
     await user.click(within(screen.getByRole('menu')).getAllByRole('menuitem', { name: /^Payment Service/ })[0]!);
     await user.click(launchButton(b));
     await waitFor(() => expect(launches(d)).toHaveLength(2));

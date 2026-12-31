@@ -33,7 +33,7 @@ async function open(page: Page, theme: 'dark' | 'light' = 'dark', sessions = eig
   await expect(dialog.locator('.launch-modal')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return { daemon, dialog, title: dialog.locator('.modal-title h2'), name: dialog.locator('.launch-modal-tbtn'), field: dialog.getByRole('textbox', { name: 'Nom' }),
-    sub: dialog.locator('.launch-modal-sub'), launch: dialog.getByRole('button', { name: /^Lancer/ }), prompt: dialog.getByRole('textbox', { name: 'Premier message' }) };
+    sub: dialog.locator('.launch-modal-say'), launch: dialog.getByRole('button', { name: /^Lancer/ }), prompt: dialog.getByRole('textbox', { name: 'Premier message' }) };
 }
 
 /** The vertical middle of a box. */
@@ -68,7 +68,7 @@ test('a click: the name as a field in the title, selected, the hint under it; a 
   expect(await field.evaluate((x: HTMLInputElement) => [x.selectionStart, x.selectionEnd])).toEqual([0, 2]);
   expect(Math.abs(mid(await field.boundingBox()) - (await textMid(title)))).toBeLessThanOrEqual(1);
   await expect(sub).toHaveText('Entrée valide le nom · Échap revient à Lu');
-  // The box keeps its height: nothing was added under Project.
+  // The box keeps its height: the hint takes the footer's line.
   expect((await dialog.boundingBox())!.height).toBe(height);
   await page.keyboard.type('Revue PR');
   await expect(sub).toHaveText('La session s’appellera RevuePR : espaces et ponctuation sont retirés.');
@@ -90,7 +90,6 @@ test('a taken name: ringed, the reason in place of the hint, « Lancer » does n
   await expect(sub).toHaveText('Otto est déjà le nom d’une session de Ledge. Choisissez un autre nom, ou laissez vide.');
   await expect(launch).toHaveAttribute('aria-disabled', 'true');
   await launch.click({ force: true });
-  await expect(dialog.locator('.launch-modal-go .launch-modal-alert')).toHaveText('Choisissez un autre nom pour la session');
   await page.keyboard.press('Control+Enter');
   await page.waitForTimeout(300);
   expect(launchesOf(daemon.received)).toEqual([]);

@@ -1803,14 +1803,16 @@ export const fr = {
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     /** The IDE's New session modal (docs/mockups/ledge-ide-interactive.html, launchPage()). */
     modal: {
-      opensIn: { active: 'S’ouvre dans le groupe actif.', right: 'S’ouvre dans un groupe à droite.' } as Record<'active' | 'right', string>,
-      keys: 'Ctrl+Entrée lance, Échap ferme.',
-      project: 'Projet', where: 'Où travailler', onBranch: (b: string) => `Sur ${b}, dans le dossier du projet`, inFolder: 'Dans le dossier du projet',
-      agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
-      open: 'Ouvrir', openActive: 'Dans le groupe actif', openRight: 'À droite',
+      project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
+      placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
+      noFolder: 'Choisir un dossier', labelled: (k: string, v: string) => `${k} : ${v}`,
       limit: (pct: string, reset: string | null) => `Limite 5 h ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitMonth: (pct: string, reset: string | null) => `Limite du mois ${pct}${reset ? ` · réinit. ${reset}` : ''}`,
       limitWeek: (pct: string, reset: string | null) => `Limite de la semaine ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitUnread: 'Limite non lue',
-      offline: 'hors ligne', launch: 'Lancer', launchKeys: 'Ctrl Entrée', cancel: 'Annuler',
+      /** The agent menu's right column, headed « limite 5 h »: another window is named on its row. */
+      limitHead: 'limite 5 h', limitOver: { month: 'mois', seven_day: 'semaine' }, unread: 'non lue', limitTag: (pct: number) => `limite ${pct} %`,
+      limitNames: { five_hour: 'Limite 5 h', month: 'Limite du mois', seven_day: 'Limite de la semaine' },
+      limitNear: (limit: string, agent: string, reached: boolean, reset: string | null) => `${limit} de ${agent} ${reached ? 'atteinte' : 'presque atteinte'}${reset ? ` · réinit. ${reset}` : ''}`,
+      offline: 'hors ligne', launch: 'Lancer', launchActive: 'Lancer dans le groupe actif', launchRight: 'Lancer à droite', whereToOpen: 'Où l’ouvrir', launchKeys: 'Ctrl Entrée',
       // docs/mockups/ledge-sidebar-names.html, card 4: the name stands in the title and is edited there (it replaced #15's switch).
       name: 'Nom', renameTip: 'Renommer', editHint: (n: string) => `Entrée valide le nom · Échap revient à ${n}`,
       cleaned: (n: string) => `La session s’appellera ${n} : espaces et ponctuation sont retirés.`,

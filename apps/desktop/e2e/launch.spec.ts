@@ -26,11 +26,19 @@ const launchesOf = (received: ClientMessage[]) => received.filter((m): m is Laun
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'New session' });
 const noSideScroll = (el: Locator) => el.evaluate(e => e.scrollWidth <= e.clientWidth + 1);
 const pageNoSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
-const agent = (form: Locator, name: string) => form.getByRole('group', { name: 'Agent' }).getByRole('button', { name: new RegExp(`^${name}`) });
+/** Chooses an agent in the agent button's menu, then closes it (`stay`: the model is chosen next). */
+async function pickAgent(page: Page, name: string, stay = false) {
+  await dialog(page).getByRole('button', { name: /^Agent:/ }).click();
+  const row = page.getByRole('group', { name: 'Agent' }).getByRole('button', { name: new RegExp(`^${name}`) });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  if (!stay) await page.keyboard.press('Escape');
+}
+const projectButton = (page: Page) => dialog(page).getByRole('button', { name: /^Project:/ });
 const message = (form: Locator) => form.getByRole('textbox', { name: 'First message' });
-/** The Project menu's row, by its label (« Ledge · /w/ledge-docs · Local »). */
+/** The Project menu's row, by its label (« Ledge /w/ledge-docs · Local »). */
 async function row(page: Page, label: RegExp) {
-  await dialog(page).locator('.launch-modal-inp').click();
+  await projectButton(page).click();
   return page.getByRole('menu', { name: 'Project' }).getByRole('menuitem', { name: label });
 }
 
@@ -46,10 +54,9 @@ test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch
   const daemon = await fakeDaemon(page, fleet, { projects, launches: 'manual' });
   await open(page);
   const form = dialog(page);
-  await (await row(page, /^Ledge · \/w\/ledge-docs · Local/)).click();
-  await expect(form.locator('.launch-modal-inp')).toContainText('/w/ledge-docs');
-  await agent(form, 'Claude Code').click();
-  await expect(agent(form, 'Claude Code')).toHaveAttribute('aria-pressed', 'true');
+  await (await row(page, /^Ledge \/w\/ledge-docs · Local/)).click();
+  await expect(projectButton(page)).toHaveAttribute('title', '/w/ledge-docs · Local');
+  await pickAgent(page, 'Claude Code');
   await message(form).fill('Fix the failing tests');
   // A second Ctrl Enter right after: still one launch (two in the same frame are the unit suite's).
   await message(form).press('Control+Enter');
@@ -82,8 +89,7 @@ test('a 900 px window: the modal fits without a side scroll; Escape closes it', 
   await open(page);
   const form = dialog(page);
   await message(form).fill('Update the documentation');
-  await agent(form, 'Codex').click();
-  await expect(agent(form, 'Codex')).toHaveAttribute('aria-pressed', 'true');
+  await pickAgent(page, 'Codex');
   expect(await noSideScroll(form)).toBe(true);
   expect(await pageNoSideScroll(page)).toBe(true);
   const box = (await form.boundingBox())!;
@@ -100,14 +106,14 @@ test('an offline machine: its row is disabled, the modal launches on Local', asy
   remote.close();   // refuses every connection from the start
   await open(page);
   const form = dialog(page);
-  await expect(form.locator('.launch-modal-inp')).toContainText('Local');
+  await expect(projectButton(page)).toHaveAttribute('title', /Local$/);
   const devbox = await row(page, /Devbox/);
   await expect(devbox).toBeDisabled();
   await expect(devbox).toContainText('offline');
   await page.keyboard.press('Escape');
   await expect(form).toBeVisible();
   await message(form).fill('Review the latest pull request');
-  await agent(form, 'Codex').click();
+  await pickAgent(page, 'Codex');
   await form.getByRole('button', { name: /^Launch/ }).click();
   await expect(form).toBeHidden();
   const sent = launchesOf(daemon.received);
@@ -124,7 +130,7 @@ test('the model (#58): Sonnet and High chosen in the agent\'s model block, sent 
   ] } });
   await open(page);
   const form = dialog(page);
-  await agent(form, 'Claude Code').click();
+  await pickAgent(page, 'Claude Code', true);
   const models = form.getByRole('group', { name: 'Claude Code model' });
   await expect(models).toBeVisible();
   await models.getByRole('button', { name: /^Claude Code model : / }).click();
@@ -154,7 +160,7 @@ test('the model (#58 v2): Codex\'s long names and six efforts stay inside the fo
   await fakeDaemon(page, fleet, { projects, models: { codex } });
   await open(page);
   const form = dialog(page);
-  await form.getByRole('group', { name: 'Agent' }).getByRole('button', { name: /^Codex/ }).click();
+  await pickAgent(page, 'Codex', true);
   const models = form.getByRole('group', { name: 'Codex model' });
   for (let i = 0; i < 4; i++) await models.getByRole('button', { name: 'More effort' }).click();
   await expect(models.getByRole('group', { name: 'Effort' }).getByRole('status')).toHaveText('Ultra');

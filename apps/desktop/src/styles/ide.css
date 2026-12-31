@@ -380,18 +380,16 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 /* A session tab's menu (TabMenu): a relief that failed, under its name, in the bar's amber. */
 .session-menu-head small.failed { color: var(--warning); }
 
-/* The New session modal (LaunchModal; mockup .modal, .page, .fld, .inp, .radios, .agents, .agent, .segc): one row per field, label | control. */
-.modal:has(> .launch-modal) { width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 60px); }
-/* The title is the mockup's h3, in the form's padding: no rule under it, the subtitle right below. */
-.modal:has(> .launch-modal) > .modal-title { padding: 10px 12px 0 22px; align-items: flex-start; border-bottom: 0; }
-.modal:has(> .launch-modal) > .modal-title h2 { padding-top: 10px; font-size: 15px; line-height: 18px; font-weight: 600; }
-/* The mockup's .modal-x: 28 px, 10 px from the top and 12 px from the right. */
+/* The New session window (LaunchModal; docs/mockups/roles/refonte.html, tab 3): the message, two buttons under it, « Lancer ».
+   Its menus may be taller than it: the box does not clip, the message's own field scrolls. */
+.modal-backdrop:has(> .modal > .launch-modal) { align-items: flex-start; padding-top: min(90px, 8vh); }
+.modal:has(> .launch-modal) { width: min(680px, calc(100vw - 32px)); max-height: none; overflow: visible; border-radius: 14px; }
+.modal:has(> .launch-modal) > .modal-title { padding: 8px 12px 0 18px; border-bottom: 0; }
+.modal:has(> .launch-modal) > .modal-title h2 { font-size: 13px; line-height: 18px; font-weight: 600; }
 .modal:has(> .launch-modal) > .modal-title .ledge-btn { width: 28px !important; height: 28px !important; }
-.launch-modal { padding: 0 22px 22px; display: flex; flex-direction: column; gap: 16px; }
-.launch-modal-sub { margin: 0; color: var(--muted-foreground); font-size: 12px; }
-.launch-modal-sub.bad { color: var(--danger-text, var(--destructive)); }
+.launch-modal { display: flex; flex-direction: column; }
 /* docs/mockups/ledge-sidebar-names.html, card 4: « Nouvelle session · Pim ✎ », the name edited in the title. */
-.launch-modal-tname { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0 6px; min-width: 0; font-size: 15px; line-height: 18px; font-weight: 600; }
+.launch-modal-tname { display: inline-flex; align-items: center; gap: 0; margin-left: 6px; min-width: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
 .launch-modal-tname .dot { color: var(--muted-foreground); font-weight: 400; }
 .launch-modal-tbtn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border: 1px dashed transparent; border-radius: 6px; background: none; color: var(--foreground); font: inherit; cursor: pointer; }
 .launch-modal-tbtn svg { color: var(--muted-foreground); }
@@ -402,94 +400,88 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 .launch-modal-tfield:focus-visible { outline: none; }
 .launch-modal-tfield::placeholder { color: var(--muted-foreground); font-weight: 400; }
 .launch-modal-tfield.bad { border-color: var(--danger-text, var(--destructive)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-text, var(--destructive)) 25%, transparent); }
-/* minmax(0, 1fr): a long model description (Codex) ellipsizes in its column instead of widening the modal into a side scroll. */
-.launch-modal-fld { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 16px; align-items: start; font-size: 12.5px; }
-.launch-modal-fld > .launch-modal-lbl { color: var(--muted-foreground); padding-top: 5px; }
-.launch-modal-txt { padding-top: 5px; }
-.launch-modal .mut { color: var(--muted-foreground); }
-.launch-modal .mono { font-family: 'Geist Mono', monospace; font-size: 12px; }
-.launch-modal-menu { position: relative; display: block; min-width: 0; }
 /* `.launch-modal` before each button's class: app.css's `button:not(.ledge-btn)` would take their border and background. */
-.launch-modal .launch-modal-inp { width: 100%; min-height: 30px; line-height: 18px; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid var(--input); border-radius: 7px; background: var(--background); color: var(--foreground); font-size: 12.5px; text-align: left; }
-.launch-modal-inp b { font-weight: 500; }
-.launch-modal-inp .mut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.launch-modal-inp .car { margin-left: auto; color: var(--muted-foreground); font-size: 10px; }
-.launch-modal .launch-modal-inp:hover, .launch-modal .launch-modal-inp[aria-expanded=true] { border-color: var(--ring); }
-.launch-modal-rows { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 260px; overflow: auto; padding: 4px; display: flex; flex-direction: column; background: var(--popover); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-overlay); }
-.launch-modal-rows button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-sm); font-size: 12.5px; text-align: left; color: var(--foreground); }
-.launch-modal-rows button:hover:not(:disabled), .launch-modal-rows button:focus-visible, .launch-modal-rows button.on { background: var(--accent); }
-.launch-modal-rows button:disabled { opacity: .55; cursor: not-allowed; }
-.launch-modal-rows small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
-.launch-modal-empty { display: flex; align-items: center; gap: 12px; padding-top: 2px; }
-.launch-modal-agents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.launch-modal .launch-modal-agent { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; text-align: left; color: var(--foreground); }
-.launch-modal .launch-modal-agent:hover { border-color: var(--input); }
-.launch-modal .launch-modal-agent.on { border-color: var(--foreground); background: color-mix(in srgb, var(--foreground) 3%, transparent); }
-.launch-modal-agent .an { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.launch-modal-agent .an > span:first-child { display: inline-flex; flex: none; }
-.launch-modal-agent small { color: var(--muted-foreground); font-size: 11px; }
-.launch-modal-agent small b { font-weight: 500; color: var(--foreground); }
-.launch-modal-agent small b.amber { color: var(--warning); }
-.launch-modal-agent small b.red { color: var(--danger-text, var(--destructive)); }
-/* The model picker's own legend repeats the row's « Modèle »: kept for screen readers only. */
+.launch-modal .mut { color: var(--muted-foreground); }
+.launch-modal .lg { display: inline-flex; flex: none; }
+.launch-modal .grow { flex: 1; }
+.launch-modal-notice { padding: 10px 18px 0; }
+.launch-modal-msg { position: relative; display: flex; flex-direction: column; }
+.launch-modal-ta { width: 100%; min-height: 104px; max-height: max(104px, min(300px, calc(100vh - 340px))); field-sizing: content; padding: 12px 18px 6px; border: 0; border-radius: 0; resize: none; background: transparent; color: var(--foreground); font: inherit; font-size: 15px; line-height: 23px; }
+/* The caret and the borderless field stand for the focus, as the mockup has it: the field is the window. */
+.launch-modal-ta:focus, .launch-modal-ta:focus-visible { outline: none; }
+.launch-modal-ta::placeholder { color: var(--muted-foreground); }
+.launch-modal-msg > .launch-modal-ta.cw-dictating { color: transparent; caret-color: var(--at-coral); }
+.launch-modal-picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 12px; }
+.launch-modal-menu { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.launch-modal .launch-modal-pill { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 30px; padding: 0 9px 0 10px; border: 1px solid var(--input); border-radius: 8px; color: var(--foreground); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.launch-modal .launch-modal-pill:hover, .launch-modal .launch-modal-pill[aria-expanded=true] { background: var(--accent); }
+.launch-modal-pill .nm { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.launch-modal-pill .br, .launch-modal-pill .ch { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.launch-modal-pill > svg { flex: none; color: var(--muted-foreground); }
+.launch-modal-tag { flex: none; padding: 0 6px; border-radius: 6px; font-size: 11px; line-height: 18px; color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.launch-modal-tag.red { color: var(--danger-text, var(--destructive)); background: color-mix(in srgb, var(--destructive) 14%, transparent); }
+.launch-modal-pop { position: absolute; z-index: 30; box-sizing: border-box; padding: 6px; overflow-y: auto; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--input); border-radius: 11px; box-shadow: var(--shadow-overlay); font-size: 12.5px; }
+.launch-modal-pop hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
+.launch-modal .launch-modal-pop button:where([role=menuitem], .launch-modal-agent) { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 9px; padding: 6px 9px; border-radius: 7px; font-size: 12.5px; text-align: left; color: var(--foreground); cursor: pointer; }
+.launch-modal .launch-modal-pop button:where([role=menuitem], .launch-modal-agent):where(:hover, :focus-visible, .on):not(:disabled) { background: var(--accent); }
+.launch-modal .launch-modal-pop button:where([role=menuitem], .launch-modal-agent):disabled { opacity: .5; cursor: not-allowed; }
+.launch-modal-pop button > svg { flex: none; }
+.launch-modal-rows, .launch-modal-agentmenu { width: min(400px, calc(100vw - 62px)); }
+/* Under the button in the window's upper part, over it below (Menu's flip, 55 %): this much room is always there. */
+.launch-modal-rows { left: 0; top: calc(100% + 6px); max-height: min(420px, calc(45vh - 20px)); }
+.launch-modal-rows.up { top: auto; bottom: calc(100% + 6px); }
+.launch-modal-rows .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 17px; }
+.launch-modal-rows .tx > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launch-modal-rows .tx .mut { font-size: 11.5px; }
+.launch-modal-rows small { flex: none; font-size: 11px; color: var(--muted-foreground); }
+.launch-modal-agentmenu { right: 0; }
+.launch-modal-pop h3 { margin: 0; padding: 6px 9px 4px; display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--muted-foreground); }
+.launch-modal-agent .an { font-weight: 500; }
+.launch-modal-agent .lim { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.launch-modal-agent .bar { width: 54px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--border); }
+.launch-modal-agent .bar i { display: block; height: 100%; background: var(--muted-foreground); }
+.launch-modal-agent .bar i.amber { background: var(--warning); }
+.launch-modal-agent .bar i.red { background: var(--destructive); }
+.launch-modal-agent .lim b { min-width: 32px; text-align: right; font-weight: 500; }
+.launch-modal-agent .lim b.amber { color: var(--warning); }
+.launch-modal-agent .lim b.red { color: var(--danger-text, var(--destructive)); }
+.launch-modal-model { padding: 0 9px 6px; }
+/* The model picker's own legend repeats the menu's « Modèle »: kept for screen readers only. */
 .launch-modal-model .composer-models > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .launch-modal-model .composer-models { margin: 0; padding: 0; border: 0; min-width: 0; }
-/* The model as the mockup's .inp: 30 px high, bordered like the Project field. */
-.launch-modal .model-trigger { height: 30px; padding: 0 9px; border: 1px solid var(--input); border-radius: 7px; background: var(--background); }
+.launch-modal .model-row { flex-wrap: wrap; gap: 0; }
+.launch-modal .model-row h3 { width: 100%; padding: 10px 0 4px; }
+.launch-modal .model-trigger { flex: 1 1 100%; height: 32px; padding: 0 9px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); }
 .launch-modal .model-trigger strong { font-size: 12.5px; font-weight: 500; }
-/* The effort beside it exactly as tall, bordered and rounded as the model field (its − + shrink to fit the 28 px inside);
-   Cursor's « no effort » note as tall. */
-.launch-modal .model-row { align-items: center; }
-.launch-modal .effort-stepper { height: 30px; border: 1px solid var(--input); border-radius: 7px; background: var(--background); }
+.launch-modal .effort-stepper { width: 100%; height: 32px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); }
 .launch-modal .effort-stepper button { width: 24px; height: 24px; border-radius: 5px; }
 .launch-modal .effort-value { gap: 2px; }
 .launch-modal .effort-value output { line-height: 13px; }
 .launch-modal .effort-dots i { width: 5px; height: 5px; }
-.launch-modal .effort-none { height: 30px; border-radius: 7px; }
-.launch-modal-segc { display: inline-flex; justify-self: start; border: 1px solid var(--input); border-radius: 7px; overflow: hidden; }
-.launch-modal-segc label { position: relative; padding: 4px 12px; font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
+.launch-modal .effort-none { width: 100%; height: 32px; border-radius: 8px; }
+.launch-modal-segc { display: flex; margin: 0 9px 6px; border: 1px solid var(--input); border-radius: 8px; overflow: hidden; }
+.launch-modal-segc label { position: relative; flex: 1; padding: 6px 8px; text-align: center; font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
 .launch-modal-segc label + label { border-left: 1px solid var(--input); }
 .launch-modal-segc label.on { background: var(--accent); color: var(--foreground); }
 .launch-modal-segc input { position: absolute; opacity: 0; pointer-events: none; }
 .launch-modal-segc label:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
-.launch-modal-ta { height: 80px; padding: 8px 10px; resize: vertical; border: 1px solid var(--input); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; }
-.launch-modal-ta:focus { outline: none; border-color: var(--ring); }
-.launch-modal-ta[aria-invalid=true] { border-color: var(--destructive); }
-/* The first message carries the reply field's mic (docs/mockups/voice-dictation, board 5b): the box takes the field's border, the
-   textarea inside it none, and its bottom row holds the listening row and the mic. */
-.launch-modal-dict { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.launch-modal-msg { position: relative; display: flex; flex-direction: column; border: 1px solid var(--input); border-radius: 7px; background: var(--background); }
-.launch-modal-msg:focus-within { border-color: var(--ring); }
-:root[data-skin="atelier"] .launch-modal-msg { border-radius: 8px; }
-.launch-modal-msg:has(> .launch-modal-ta[aria-invalid=true]) { border-color: var(--destructive); }
-.launch-modal-msg > .launch-modal-ta, .launch-modal-msg > .launch-modal-ta:focus { border: 0; border-radius: 7px 7px 0 0; background: transparent; }
-.launch-modal-msg > .launch-modal-ta.cw-dictating { color: transparent; caret-color: var(--at-coral); }
-.launch-modal-voice { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px 10px; }
-.launch-modal-voice-gap { flex: 1; }
-.launch-modal-radios { display: flex; gap: 16px; padding-top: 5px; }
-.launch-modal-radio { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.launch-modal-radio input { appearance: none; margin: 0; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--input); display: grid; place-items: center; }
-.launch-modal-radio input:checked::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--foreground); }
-.launch-modal-radio input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.launch-modal-go { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-/* The mockup's .btn: the Button's own inline size is overridden. */
-.launch-modal-go .ledge-btn { white-space: nowrap; height: 26px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 6px !important; gap: 6px !important; }
-.launch-modal-go .ledge-btn kbd { font-size: 10px !important; height: 16px !important; }
-/* « Lancer » while a field is missing, a launch is in flight or OMP cannot run (the old composer's .composer-footer [aria-disabled=true]). */
-.launch-modal-go .ledge-btn[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
-.launch-modal-alert { margin: 6px 0 0; color: var(--danger-text, var(--destructive)); font-size: 12px; }
-.launch-modal-go .launch-modal-alert { margin: 0; }
-/* Issue #15 (docs/mockups/ledge-launch-name.html, v2): « Définir un nom ? » on the Project row's right, the Name row under it. */
-.launch-modal-prj { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.launch-modal-prj > .launch-modal-menu { flex: 1; }
-.launch-modal-field { width: 100%; height: 30px; padding: 5px 9px; border: 1px solid var(--input); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; }
-.launch-modal-field::placeholder { color: var(--muted-foreground); }
-.launch-modal-field:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent); }
-.launch-modal-field[aria-invalid=true] { border-color: color-mix(in srgb, var(--danger-text, var(--destructive)) 70%, var(--input)); }
-@media (max-width: 640px) {
-  .launch-modal-fld { grid-template-columns: 1fr; }
-  .launch-modal-fld > .launch-modal-lbl { padding-top: 0; }
-  .launch-modal-agents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.launch-modal-agentmenu > .models-note { padding: 6px 9px; }
+.launch-modal-empty { display: flex; align-items: center; gap: 12px; }
+.launch-modal-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.launch-modal-foot > .cw-listen { flex: 1; min-width: 0; }
+.launch-modal-say { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.launch-modal-say.bad { color: var(--danger-text, var(--destructive)); }
+.launch-modal-split { flex: none; display: inline-flex; }
+/* The Button's own inline size is overridden: 32 px, the two halves joined. */
+.launch-modal-split .ledge-btn { height: 32px !important; padding: 0 12px !important; font-size: 13px !important; white-space: nowrap; border-radius: 8px 0 0 8px !important; }
+.launch-modal-split .launch-modal-menu .ledge-btn { padding: 0 9px !important; border-radius: 0 8px 8px 0 !important; border-left: 1px solid color-mix(in srgb, var(--primary-foreground) 25%, transparent); }
+/* « Lancer » while a field is missing, a launch is in flight or OMP cannot run. */
+.launch-modal-split .ledge-btn[aria-disabled=true] { opacity: .55; cursor: not-allowed; }
+.launch-modal-where { right: 0; bottom: calc(100% + 8px); white-space: nowrap; }
+.launch-modal-where button > svg { margin-left: auto; }
+@media (max-width: 560px) {
+  .launch-modal-foot { flex-wrap: wrap; }
+  .launch-modal-split { margin-left: auto; }
 }
 
 /* Lot 4 (R9): the Projects view's header (mockup .ex-h), by theme tokens; its « + N » removed on 2026-11-09. */

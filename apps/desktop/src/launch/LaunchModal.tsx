@@ -4,20 +4,18 @@ import type { DaemonClient, MachineState } from '@ledge/fleet';
 import { cleanName, nameHolder, nameRefusal, namesInUse, type OmpApproval, type Project, type Session } from '@ledge/protocol';
 import { splitId } from '@ledge/fleet';
 import { Button } from '@ledge/ui/ui/Button';
-import { Kbd } from '@ledge/ui/ui/Kbd';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { SHELL_ICONS } from '../shell/icons';
-import { useI18n, type Messages } from '../i18n/lang';
+import { useI18n } from '../i18n/lang';
 import { cls } from '../shell/cls';
-import { Menu, MenuItem } from '../shell/Menu';
 import { ModalTitleSlot } from '../shell/Modal';
-import { PROVIDER_TITLES, ProviderLogo } from '../ide/ProviderLogo';
-import { providerOf } from '../workspace/sessionTab';
-import { tilde } from '../openrig/roles/model';
 import { useDefaultTool } from '../settings/tool';
 import { resetShort, type UsageGroup } from '../usage/model';
 import { isUp, launchDefaults, missingOf, previewOf, reposOn, withMachine, withPick, withProject, withTool, type LaunchForm, type LaunchMessage, type Tool } from './model';
 import { agentLimit, projectRows, type ProjectRow } from './modalModel';
+import { AgentButton } from './AgentButton';
+import { LaunchButton, type LaunchWhere } from './LaunchButton';
+import { ProjectButton } from './ProjectButton';
 import { useRepoInfo } from './useRepoInfo';
 import { useModels } from './useModels';
 import { loadPick } from './modelPrefs';
@@ -32,7 +30,7 @@ import { openMicPrivacy } from '../tauri/bridge';
 import { AGENT_NAMES, missingOnThisPc, npmOnly, toolsFor, useLocalAgents } from '../native/agents';
 import { isNative } from '../native/state';
 
-export type LaunchWhere = 'active' | 'right';
+export type { LaunchWhere };
 
 const TOOLS: readonly Tool[] = ['claude', 'codex', 'cursor', 'agy', 'omp'];
 const APPROVALS: readonly OmpApproval[] = ['always-ask', 'write', 'yolo'];
@@ -46,32 +44,18 @@ function takeRow(f: LaunchForm, projects: readonly Project[], r: ProjectRow): La
 /** The row to stand on when the current one is gone or offline: one online in the same project, else one online anywhere. */
 const onlineRow = (rows: readonly ProjectRow[], project: string | null) => rows.find(r => r.project === project && r.up) ?? rows.find(r => r.up);
 
-/** An agent's limit line (5 h; Cursor: the month, else the week): « Limite 5 h <b>84 %</b> · réinit. 14:20 », the percent amber past the threshold and red at 100 % (the usage
- *  footer's tones); none read, « Limite non lue ». */
-function LimitLine({ limit, lang, now, m }: { limit: ReturnType<typeof agentLimit>; lang: string; now: number; m: Messages['launch']['modal'] }): JSX.Element {
-  if (!limit) return <small>{m.limitUnread}</small>;
-  const reset = limit.resetsAt ? resetShort(limit.resetsAt, now, lang) : null;
-  return <small>{withPart(x => (limit.kind === 'month' ? m.limitMonth : limit.kind === 'seven_day' ? m.limitWeek : m.limit)(x, reset), <b className={limit.tone || undefined}>{`${limit.pct} %`}</b>)}</small>;
-}
-
-/** A sentence with one strong part (the branch, a limit's percent), wherever the language puts it. */
-function withPart(text: (x: string) => string, part: ReactNode): ReactNode {
-  const [before, after] = text('\u0001').split('\u0001');
-  return <>{before}{part}{after}</>;
-}
-
-/** The IDE's « Nouvelle session » form, in a Modal (docs/mockups/ledge-ide-interactive.html, launchPage()): one row per field, the project
- *  as one of its folders on a machine, each agent's 5 h limit on its tile, and where the session opens. It sends as LaunchComposer does
+/** The IDE's « Nouvelle session » form, in a Modal (docs/mockups/roles/refonte.html, tab 3): the first message, then the project and the
+ *  agent as two buttons whose menus hold the rest, and « Lancer » with where the session opens. It sends as LaunchComposer does
  *  (send.ts), except that the first message is optional: nothing while a field is missing, a launch is in flight or OMP cannot run on the machine. */
 export function LaunchModal(p: {
   client: DaemonClient; projects: readonly Project[]; machines: readonly MachineState[]; sessions: readonly Session[];
   projectIdOf(s: Session): string | null; wanted: { project?: string; filter?: string };
   usage: { groups: readonly UsageGroup[]; threshold: number; now: number };
-  /** Where « Ouvrir » starts (openWhere); changed here for this session only. */
+  /** Where « Lancer » opens at first (openWhere); changed here for this session only. */
   where: LaunchWhere;
   launch: LaunchState;
   onLaunch(msg: LaunchMessage, preview: { name: string; project: string; projectId: string }, where: LaunchWhere): void;
-  onNewProject(): void; onCancel(): void;
+  onNewProject(): void;
   /** Opens Settings › Dictée, where the mic of the first message leads while dictation is off or its model missing. */
   onDictationSettings(): void;
   /** Opens Réglages › Général, where this PC's Agents card installs a missing agent (Windows without WSL). */
@@ -89,7 +73,6 @@ export function LaunchModal(p: {
   });
   const [where, setWhere] = useState<LaunchWhere>(p.where);
   const [tried, setTried] = useState(false);
-  const [menu, setMenu] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { field.current?.focus(); }, []);
   // docs/mockups/ledge-sidebar-names.html, card 4 (proposal A, which replaces #15's switch): the name the session will get stands in the
@@ -167,7 +150,7 @@ export function LaunchModal(p: {
   };
 
   const row = rows.find(r => onRow(form, r));
-  const branch = form.repos[0] ? infos.get(form.repos[0])?.branch : null;
+  const branch = (form.repos[0] && infos.get(form.repos[0])?.branch) || null;
   const lbl = (k: string) => `${id}-${k}`;
   // The field opens on the name shown (Ledge's pick when none was typed), selected, as the sidebar's rename does.
   const edit = () => { if (editing) return; setEditing(true); setForm(f => ({ ...f, name: f.name || auto })); };
@@ -189,6 +172,25 @@ export function LaunchModal(p: {
   // « Lancer » and Ctrl+Entrée from any control wait for the final text while the field dictates, as Enter in it does.
   const send = () => { if (!voice.submit()) submit(); };
   const keys = launchKeys(send);
+
+  const limitOf = (tool: Tool) => agentLimit(p.usage.groups, tool, form.machine, p.usage.threshold, p.usage.now);
+  const limit = limitOf(form.tool);
+  // On the button only what is not the agent's own: its default model and effort stay in the menu.
+  const chosenModel = [
+    ...(form.model !== null ? [models.models.find(x => x.id === form.model)?.label ?? form.model] : []),
+    ...(form.effort !== null ? [(t.launch.efforts as Record<string, string | undefined>)[form.effort] ?? form.effort] : [])
+  ];
+  // One line in the footer: what stops the launch or refused it, else the name being edited, else a limit nearly reached.
+  const bad: ReactNode = nameError ?? (notHere ? <>
+    {(npmOnly(localAgents.status?.[notHere]) ? t.native.launch.npm : t.native.launch.missing)(AGENT_NAMES[notHere])}{' '}
+    <button type="button" className="launch-modal-install" onClick={() => p.onAgentsSettings?.()}>{t.native.launch.goInstall}</button>
+  </> : unavailable !== null ? (form.tool === 'agy' ? (unavailable === 'outdated' ? t.launch.agyOutdated : t.launch.agyUnavailable(unavailable)) : unavailable === 'outdated' ? t.launch.ompOutdated : t.launch.ompUnavailable(unavailable))
+    : tried && alert ? alert
+    : p.launch.status === 'refused' ? t.launch.refused(p.launch.message)
+    : p.launch.status === 'timeout' ? t.launch.timeout : null);
+  const reset = limit?.resetsAt ? resetShort(limit.resetsAt, p.usage.now, lang) : null;
+  const hint = editing ? (clean && clean !== typed.trim() ? m.cleaned(clean) : m.editHint(auto))
+    : limit?.tone ? m.limitNear(m.limitNames[limit.kind], t.launch.tools[form.tool][0], limit.pct >= 100, reset) : null;
 
   return (
     <form className="launch-modal" onSubmit={e => { e.preventDefault(); send(); }}
@@ -214,112 +216,55 @@ export function LaunchModal(p: {
           </button>
         </span>
       ), slot)}
-      <p id={lbl('sub')} className={cls('launch-modal-sub', nameError && 'bad')} role={nameError ? 'alert' : undefined}>
-        {nameError ?? (editing ? (clean && clean !== typed.trim() ? m.cleaned(clean) : m.editHint(auto)) : `${m.opensIn[where]} ${m.keys}`)}
-      </p>
-      <div className="launch-modal-fld">
-        <span className="launch-modal-lbl" id={lbl('project')}>{m.project}</span>
+      {voice.state === 'error' && <div className="launch-modal-notice"><DictationNotice error={voice.error} onOpenWindowsSettings={actOnNotice(openMicPrivacy)} onOpenSettings={actOnNotice(p.onDictationSettings)} /></div>}
+      <div className="launch-modal-msg">
+        <textarea ref={field} aria-label={m.message} placeholder={m.placeholder} className={cls('launch-modal-ta', tail && 'cw-dictating')} value={form.prompt}
+          onChange={e => setPrompt(e.target.value)}
+          // Keys dictation takes (Enter, Escape, the shortcut while listening) stop here: Ctrl+Entrée would launch the partial text.
+          onKeyDown={e => { if (voice.onKeyDown(e)) e.stopPropagation(); }} />
+        {tail && <DictationTail field={field} value={form.prompt} start={tail.start} end={tail.end} />}
+      </div>
+      <div className="launch-modal-picks">
         {projects.length === 0 ? (
-          <div className="launch-modal-empty">
+          <span className="launch-modal-empty">
             <span>{t.launch.noProjects}</span>
             <Button variant="outline" size="sm" onClick={p.onNewProject}><Icon d={ICONS.plus.d} size={14} />{t.launch.newProject}</Button>
-          </div>
+          </span>
         ) : (
-          <div className="launch-modal-prj">
-          <Menu open={menu} onOpenChange={setMenu} label={m.project} className="launch-modal-menu" menuClassName="launch-modal-rows"
-            trigger={tr => (
-              <button type="button" id={lbl('row')} className="launch-modal-inp" aria-labelledby={`${lbl('project')} ${lbl('row')}`} {...tr}>
-                <b>{project?.name ?? '—'}</b>
-                <span className="mut">· {form.repos[0] ? tilde(form.repos[0]) : t.launch.noRepo} · {chosen?.label ?? form.machine ?? '—'}</span>
-                <span className="car" aria-hidden="true">▾</span>
-              </button>
-            )}>
-            {rows.map(r => (
-              <MenuItem key={r.key} disabled={!r.up} aria-current={r === row || undefined} className={cls(r === row && 'on')}
-                onSelect={() => setForm(f => takeRow(f, projects, r))}>
-                <span>{r.projectName}</span><span className="mut">· {tilde(r.path)} · {r.machineLabel}</span>{!r.up && <small>{m.offline}</small>}
-              </MenuItem>
-            ))}
-          </Menu>
-          </div>
+          <ProjectButton rows={rows} row={row} branch={branch} projects={projects} onPick={r => setForm(f => takeRow(f, projects, r))} onNewProject={p.onNewProject} />
         )}
-
-
-        <span className="launch-modal-lbl">{m.where}</span>
-        <div className="launch-modal-txt">{branch ? withPart(m.onBranch, <span className="mono">⎇ {branch}</span>) : m.inFolder}</div>
-
-        <span className="launch-modal-lbl" id={lbl('agent')}>{m.agent}</span>
-        <div>
-          <div className="launch-modal-agents" role="group" aria-labelledby={lbl('agent')}>
-            {tools.map(tool => (
-              <button type="button" key={tool} className={cls('launch-modal-agent', form.tool === tool && 'on')} aria-pressed={form.tool === tool}
-                onClick={() => { if (tool !== form.tool) setForm(f => withTool(f, tool, loadPick(f.project, tool))); }}>
-                <span className="an"><span aria-hidden="true"><ProviderLogo provider={providerOf(tool)} size={16} /></span><span>{t.launch.tools[tool][0]}</span></span>
-                <small>{PROVIDER_TITLES[providerOf(tool)]}</small>
-                <LimitLine limit={agentLimit(p.usage.groups, tool, form.machine, p.usage.threshold, p.usage.now)} lang={lang} now={p.usage.now} m={m} />
-              </button>
-            ))}
-          </div>
-          {notHere && <p className="launch-modal-alert" role="alert">{(npmOnly(localAgents.status?.[notHere]) ? t.native.launch.npm : t.native.launch.missing)(AGENT_NAMES[notHere])} <button type="button" className="launch-modal-install" onClick={() => p.onAgentsSettings?.()}>{t.native.launch.goInstall}</button></p>}
-          {unavailable !== null && <p className="launch-modal-alert" role="alert">{form.tool === 'agy' ? (unavailable === 'outdated' ? t.launch.agyOutdated : t.launch.agyUnavailable(unavailable)) : unavailable === 'outdated' ? t.launch.ompOutdated : t.launch.ompUnavailable(unavailable)}</p>}
-        </div>
-
-        <span className="launch-modal-lbl">{m.model}</span>
-        <div className="launch-modal-model">
-          {online && !unavailable && (outdated ? <small className="models-note">{t.launch.modelsOutdated}</small>
-            : <ModelPicker key={`${form.machine}|${form.tool}|${form.project}`} tool={form.tool} state={models} pick={form} remembered={remembered} logos onPick={pick => setForm(f => withPick(f, pick))} />)}
-        </div>
-
-        {form.tool === 'omp' && !unavailable && <>
-          <span className="launch-modal-lbl" id={lbl('perm')}>{m.permissions}</span>
-          {approvable ? (
-            <div className="launch-modal-segc" role="radiogroup" aria-labelledby={lbl('perm')}>
-              {APPROVALS.map(a => (
-                <label key={a} className={cls(form.approval === a && 'on')} title={t.launch.approvals[a][1]}>
-                  <input type="radio" name={lbl('approval')} checked={form.approval === a} onChange={() => setForm(f => ({ ...f, approval: a }))} />{t.launch.approvals[a][0]}
-                </label>
-              ))}
+        <span className="grow" />
+        <AgentButton tools={tools} tool={form.tool} limitOf={limitOf} now={p.usage.now} chosen={chosenModel}
+          onTool={tool => setForm(f => withTool(f, tool, loadPick(f.project, tool)))}>
+          {online && !unavailable && <>
+            <hr />
+            <h3>{m.model}</h3>
+            <div className="launch-modal-model">
+              {outdated ? <small className="models-note">{t.launch.modelsOutdated}</small>
+                : <ModelPicker key={`${form.machine}|${form.tool}|${form.project}`} tool={form.tool} state={models} pick={form} remembered={remembered} logos onPick={pick => setForm(f => withPick(f, pick))} />}
             </div>
-          ) : <small className="launch-modal-txt models-note">{online ? t.launch.approvalOutdated : null}</small>}
-        </>}
-
-        <label className="launch-modal-lbl" htmlFor={lbl('msg')}>{m.message}</label>
-        <div className="launch-modal-dict">
-          {voice.state === 'error' && <DictationNotice error={voice.error} onOpenWindowsSettings={actOnNotice(openMicPrivacy)} onOpenSettings={actOnNotice(p.onDictationSettings)} />}
-          <div className="launch-modal-msg">
-            <textarea id={lbl('msg')} ref={field} className={cls('launch-modal-ta', tail && 'cw-dictating')} value={form.prompt}
-              onChange={e => setPrompt(e.target.value)}
-              // Keys dictation takes (Enter, Escape, the shortcut while listening) stop here: Ctrl+Entrée would launch the partial text.
-              onKeyDown={e => { if (voice.onKeyDown(e)) e.stopPropagation(); }} />
-            {tail && <DictationTail field={field} value={form.prompt} start={tail.start} end={tail.end} />}
-            <div className="launch-modal-voice">
-              {listening ? <ListenRow dictation={voice} /> : <span className="launch-modal-voice-gap" />}
-              <MicButton dictation={dictation} onOpenSettings={p.onDictationSettings} />
-            </div>
-          </div>
-        </div>
-
-        <span className="launch-modal-lbl" id={lbl('open')}>{m.open}</span>
-        <div className="launch-modal-radios" role="radiogroup" aria-labelledby={lbl('open')}>
-          {(['active', 'right'] as const).map(w => (
-            <label key={w} className="launch-modal-radio">
-              <input type="radio" name={lbl('where')} checked={where === w} onChange={() => setWhere(w)} />{w === 'active' ? m.openActive : m.openRight}
-            </label>
-          ))}
-        </div>
-
-        {form.tool === 'agy' && <><span /><small className="models-note">{t.launch.agyHint}</small></>}
-
-        <span />
-        <div className="launch-modal-go">
-          <Button variant="primary" type="submit" aria-disabled={refused || !!missing || launching || unavailable !== null || notHere !== null}>
-            {launching ? t.launch.launching : m.launch}<Kbd accent>{m.launchKeys}</Kbd>
-          </Button>
-          <Button variant="outline" type="button" onClick={p.onCancel}>{m.cancel}</Button>
-          {tried && alert ? <span className="launch-modal-alert" role="alert">{alert}</span>
-            : p.launch.status === 'refused' ? <span className="launch-modal-alert" role="alert">{t.launch.refused(p.launch.message)}</span>
-            : p.launch.status === 'timeout' ? <span className="launch-modal-alert" role="alert">{t.launch.timeout}</span> : null}
-        </div>
+          </>}
+          {form.tool === 'omp' && !unavailable && <>
+            <h3 id={lbl('perm')}>{m.permissions}</h3>
+            {approvable ? (
+              <div className="launch-modal-segc" role="radiogroup" aria-labelledby={lbl('perm')}>
+                {APPROVALS.map(a => (
+                  <label key={a} className={cls(form.approval === a && 'on')} title={t.launch.approvals[a][1]}>
+                    <input type="radio" name={lbl('approval')} checked={form.approval === a} onChange={() => setForm(f => ({ ...f, approval: a }))} />{t.launch.approvals[a][0]}
+                  </label>
+                ))}
+              </div>
+            ) : <small className="models-note">{online ? t.launch.approvalOutdated : null}</small>}
+          </>}
+          {form.tool === 'agy' && <small className="models-note">{t.launch.agyHint}</small>}
+        </AgentButton>
+      </div>
+      <div className="launch-modal-foot">
+        <MicButton dictation={dictation} onOpenSettings={p.onDictationSettings} />
+        {listening ? <ListenRow dictation={voice} /> : (
+          <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : undefined}>{bad ?? hint}</p>
+        )}
+        <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null} />
       </div>
     </form>
   );

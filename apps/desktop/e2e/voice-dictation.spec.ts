@@ -167,12 +167,10 @@ for (const theme of ['dark', 'light'] as const) {
     const launchShot = async (name: string) => {
       if (!process.env.SHOTS) return;
       await page.waitForTimeout(250);
-      const box = (await dialog.locator('.launch-modal-dict').boundingBox())!;
-      const label = (await dialog.locator('.launch-modal-fld > label.launch-modal-lbl').boundingBox())!;
-      // The label beside the field, and 60 px over it for the tooltip.
-      await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, clip: { x: label.x - 12, y: box.y - 60, width: box.x + box.width - label.x + 24, height: box.height + 72 } });
+      const box = (await dialog.boundingBox())!;
+      await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, clip: { x: box.x - 12, y: box.y - 12, width: box.width + 24, height: box.height + 24 } });
     };
-    await dialog.locator('.launch-modal-msg .cw-mic').hover();
+    await dialog.locator('.launch-modal-foot .cw-mic').hover();
     await expect(page.getByRole('tooltip')).toHaveText('Dicter · maintenir Ctrl Espace');
     await launchShot(`L1-launch-idle-${theme}`);
     await ta.click();
