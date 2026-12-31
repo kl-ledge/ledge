@@ -1,4 +1,4 @@
-# Histoire du clip `roles` (à approuver avant l'enregistrement)
+# Histoire du clip `roles` (approuvée le 2026-12-31)
 
 Un seul clip pour les réglages rangés, les rôles et « Nouvelle session ». Environ 30 s, 864×540, thème sombre, interface en français,
 projets et sessions inventés (Boutique, Site vitrine). Nova est une session de Boutique.

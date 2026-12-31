@@ -11,6 +11,17 @@
         "title": "The projects list, clearer",
         "text": "Each session shows its state and topic with nothing hidden. A click folds a project, and requests out of view stay flagged."
       }
+    },
+    {
+      "id": "roles",
+      "title": "Donne un rôle à tes agents",
+      "text": "Écris une fois les consignes d’un relecteur ou d’un testeur, et lance une session avec ce rôle. Tes agents peuvent proposer un changement : c’est toi qui l’acceptes.",
+      "video": "roles.mp4",
+      "poster": "roles-poster.png",
+      "en": {
+        "title": "Give your agents a role",
+        "text": "Write a reviewer’s or a tester’s instructions once, and start a session with that role. Your agents can suggest a change: you decide."
+      }
     }
   ]
 }
