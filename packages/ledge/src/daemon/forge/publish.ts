@@ -1,7 +1,7 @@
 import type { ForgeAction, PrText } from '@ledge/protocol';
 import { log } from '../../log.js';
 import type { ForgeDesk } from './desk.js';
-import { ForgeUnsure, isOwn, type ForgeReviewer, type ReviewView } from './review.js';
+import { ForgeUnsure, isOwn, onLine, type ForgeReviewer, type ReviewView } from './review.js';
 import type { ForgeRepo } from './run.js';
 import { ForgeError, ForgeRefusal } from './types.js';
 
@@ -32,7 +32,8 @@ export function createPublisher(deps: {
     const left: PrText[] = [];
     for (const t of texts) {
       const since = all.find(x => x.id === t.id)?.sentAt ?? now();
-      const found = view.own.find(o => !claimed.has(o.id) && isOwn(o, t, since));
+      const own = view.own.filter(o => !claimed.has(o.id) && isOwn(o, t, since));
+      const found = own.find(o => onLine(o, t)) ?? own[0];
       if (!found) { left.push(t); continue; }
       if (t.at.kind !== 'general') claimed.add(found.id);
       await keep(view.url, [t.id], { state: 'sent', forgeId: found.id });
@@ -61,6 +62,8 @@ export function createPublisher(deps: {
       const unsure = todo.filter(t => t.state === 'unsure');
       const lost = unsure.length ? await settle(view, unsure) : [];
       if (lost.some(t => now() - (all.find(x => x.id === t.id)?.sentAt ?? 0) < UNSURE_WAIT_MS)) throw new ForgeRefusal('busy', 'the forge did not answer: the request does not show the text yet, try again in a moment');
+      // Read again after a while and still not there: it did not go, and the owner may change it again.
+      if (lost.length) await keep(url, lost.map(t => t.id), { state: 'failed', error: 'the forge did not take it' });
       if (lost.some(t => t.at.kind === 'line' && t.headSha !== action.headSha)) throw new ForgeRefusal('stale', 'a line comment was written on another commit');
       todo = todo.filter(t => t.state !== 'unsure' || lost.includes(t));
       let went = 0;

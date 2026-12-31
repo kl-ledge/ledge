@@ -246,6 +246,20 @@ describe('publishing on GitLab', () => {
     expect(g.writes.map(w => w.json.body)).toEqual(['one']);
     expect(t.texts().map(x => x.forgeId)).toEqual(['101', '3']);
   });
+  it('an unsure line after new commits: found though GitLab moved its line, or else failed, to be written again on the new head', async () => {
+    const g = gitlab(), t = setup('glab', g.run);
+    const [a, b] = [await t.write(line(1), 'ditto'), await t.write(line(8), 'ditto')];
+    await t.desk.mark(GL, [a, b], { state: 'sending', sentAt: clock });
+    await t.desk.mark(GL, [a, b], { state: 'unsure' });
+    g.threads.push({ id: 'd2', notes: [{ id: 2, body: 'ditto', mine: true, at: new Date(clock).toISOString(), position: { new_path: 'src/a.ts', new_line: 12 } }] });
+    g.head = NEXT; clock += UNSURE_WAIT_MS;
+    await expect(t.send([a, b], 'comment', NEXT)).rejects.toMatchObject({ code: 'stale' });
+    expect(t.states()).toEqual(['sent', 'failed']);
+    await t.desk.setText(GL, { id: b, at: line(12), body: 'ditto', state: 'kept', headSha: NEXT });
+    await t.send([a, b], 'comment', NEXT);
+    expect(g.writes.map(w => w.json.position.new_line)).toEqual([12]);
+    expect(t.states()).toEqual(['sent', 'sent']);
+  });
   it('two publications at once: the second is busy', async () => {
     const g = gitlab(), t = setup('glab', g.run);
     const id = await t.write(general, 'one');

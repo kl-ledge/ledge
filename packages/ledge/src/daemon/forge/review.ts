@@ -53,15 +53,17 @@ export function written<T>(r: ForgeRunResult, cli: string): T | null {
 const plain = (s: string): string => s.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^(\s*)\\\//gm, '$1/').trim();
 /** How far a forge's clock may be behind this machine's. */
 export const CLOCK_SKEW_MS = 2 * 60_000;
-/** Whether the account wrote this, at that place, since that time. A general text may be one of several in a review's words. */
+/** Whether the account wrote this, in that file or thread, since that time. A general text may be one of several in a review's words. A
+ *  line is not looked at: a forge moves it with the next commits (`onLine` tells the one that did not move). */
 export function isOwn(o: OwnText, t: Pick<PrText, 'at' | 'body'>, since: number): boolean {
   if (o.kind !== t.at.kind || Date.parse(o.at) < since - CLOCK_SKEW_MS) return false;
   const [a, b] = [plain(o.body), plain(t.body)];
   if (t.at.kind === 'general') return `\n\n${a}\n\n`.includes(`\n\n${b}\n\n`);
   if (a !== b) return false;
   if (t.at.kind === 'reply') return o.threadId === t.at.threadId;
-  return t.at.kind === 'line' && (o.path === t.at.path || o.path === t.at.from) && (o.line === undefined || o.line === t.at.line || o.line === t.at.otherLine);
+  return t.at.kind === 'line' && (o.path === t.at.path || o.path === t.at.from);
 }
+export const onLine = (o: OwnText, t: Pick<PrText, 'at'>): boolean => t.at.kind === 'line' && o.line !== undefined && (o.line === t.at.line || o.line === t.at.otherLine);
 /** How long a message is not left again: the time of a second try. */
 const MESSAGE_AGAIN_MS = 10 * 60_000;
 export const leftAlready = (own: readonly OwnText[], body: string, now: number): boolean => own.some(o => isOwn(o, { at: { kind: 'general' }, body }, now - MESSAGE_AGAIN_MS));
