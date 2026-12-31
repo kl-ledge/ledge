@@ -30,7 +30,8 @@ export const ThreadItemSchema = z.discriminatedUnion('kind', [
    *  `description`, its first line, cut to DESCRIPTION_MAX), which the thread's foot shows in place of the command; absent
    *  where the harness gives none (Codex, Cursor Agent, Antigravity) and for any other tool. */
   z.object({ kind: z.literal('tool'), ...base, tool: z.string(), label: z.string(), input: z.string().optional(), output: z.string().optional(), error: z.string().optional(), status: ToolStatusSchema, durationMs: z.number().nonnegative().optional(), files: z.array(FileChangeSchema).default([]), byClose: z.literal(true).optional(),
-    description: z.string().max(DESCRIPTION_MAX).optional(),
+    // Not capped on read: the daemon cuts it, and a later one may cut it longer without older fronts refusing the item.
+    description: z.string().optional(),
     /** Images the tool returned (a browser screenshot), in order; `imagesDropped`: some were not kept. */
     images: z.array(AttachmentRefSchema).max(ATTACHMENTS_MAX).optional(), imagesDropped: z.literal(true).optional() }),
   /** `unknown`: answered in the terminal, the daemon only saw the prompt go away; `always`: allowed and not asked again;
