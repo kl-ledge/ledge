@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PrDetail, PrFile, PrText, PrTextAt, PrThread } from '@ledge/protocol';
-import { diffRows, rowOfLine, type DiffRow } from './diffModel';
+import { CODE_MAX, diffRows, rowOfLine, type DiffRow } from './diffModel';
 
 /** A line's comment of the user's review, their own or one an agent offers. */
 export type LineText = PrText & { at: Extract<PrTextAt, { kind: 'line' }> };
@@ -37,7 +37,7 @@ export const threadOf = (x: PrText, detail: PrDetail): PrThread | undefined => {
  *  forge refuses a line out of it, which « Depuis ton passage » may show). */
 export function commentable(file: PrFile, patch: string): ReadonlyMap<number, LineText['at']> {
   const place = (r: DiffRow & { new: number }): LineText['at'] => ({ kind: 'line', path: file.path, line: r.new, side: 'new', ...(r.kind === 'same' && r.old !== undefined ? { otherLine: r.old } : {}),
-    ...(file.from ? { from: file.from } : {}), code: `${r.kind === 'add' ? '+' : ' '}${r.text}`.slice(0, 2000) });
+    ...(file.from ? { from: file.from } : {}), code: `${r.kind === 'add' ? '+' : ' '}${r.text}`.slice(0, CODE_MAX) });
   return new Map(diffRows(patch).filter((r): r is DiffRow & { new: number } => (r.kind === 'add' || r.kind === 'same') && r.new !== undefined).map(r => [r.new, place(r)]));
 }
 
@@ -90,7 +90,7 @@ export const isBlank = (pr: string, key: string, body: string): boolean => !(UNS
 export function withDrafts(mine: readonly LineText[], drafts: readonly Draft[], headSha: string): { texts: LineText[]; of: ReadonlyMap<string, Draft> } {
   const of = new Map<string, Draft>(), waiting = drafts.filter(d => d.id === undefined);
   for (const d of drafts) if (d.id !== undefined && mine.some(x => x.id === d.id)) of.set(d.id, d);
-  const texts = mine.filter(x => of.has(x.id) || !waiting.some(d => x.at.path === d.at.path && x.at.line === d.at.line && !d.before.has(x.id)));
+  const texts = mine.filter(x => of.has(x.id) || !isOwn(x) || !waiting.some(d => x.at.path === d.at.path && x.at.line === d.at.line && !d.before.has(x.id)));
   for (const d of drafts) {
     if (d.shown || (d.id !== undefined && of.has(d.id))) continue;
     of.set(d.key, d);

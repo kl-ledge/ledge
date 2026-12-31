@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FleetPullRequest } from '@ledge/fleet';
 import type { ForgeAction, PrDetail, PrText, PrTextAt, PrThread } from '@ledge/protocol';
 import { lineIn } from '../../../../packages/ledge/src/daemon/forge/mandates.js';
+import { newDraft, withDrafts, type LineText } from '../../src/forge/review';
 import { LangProvider } from '../../src/i18n/lang';
 import { PrPage } from '../../src/forge/PrPage';
 import { PrsView } from '../../src/forge/PrsView';
@@ -124,6 +125,11 @@ describe('the answers an agent offers on one’s own request', () => {
 });
 
 describe('the comments an agent offers on a review', () => {
+  it('one that comes on the line where the user has just begun to write is not hidden', () => {
+    const at = { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+a' } as const, d = newDraft(at, []);
+    const text = (id: string, by: string): LineText => ({ id, at, body: 'x', headSha: 'a', by, state: 'proposed' });
+    expect(withDrafts([text('theirs', 'lou'), text('mine', 'owner')], [d], 'a').texts.map(x => x.id)).toEqual(['theirs', d.key]);
+  });
   it.each([['an indented line', 12, 'new'], ['an added one', 11, 'new'], ['one taken away', 11, 'old'], ['an unchanged one', 10, 'new']] as const)('as the daemon writes it, %s is found on the page and can be kept', async (_n, at, side) => {
     const patch = '@@ -10,3 +10,4 @@\n   const a = 1;\n-  const b = 1;\n+  const b = 2;\n+    return ttl;\n   const c = 3;', code = lineIn(patch, side, at)!.code;
     const { onText } = await show(theirs(), [line('l', { at: { kind: 'line', path: 'src/login.ts', line: at, side, code } })], { files: [{ path: 'src/login.ts', added: 2, removed: 1, patch }] });

@@ -32,6 +32,10 @@ describe('the lines around a comment', () => {
     const rows = diffRows(PATCH);
     expect(rowOfLine(rows, 11, '+what it was')).toBe(-1);
     expect(rowOfLine(rows, 40)).toBe(-1);
+  });
+  it('finds a line longer than what a comment keeps of it', () => {
+    const long = 'x'.repeat(3000), rows = diffRows(`@@ -1 +1 @@\n-old\n+${long}`);
+    expect(rowOfLine(rows, 1, `+${long}`.slice(0, 2000))).toBe(2); expect(rowOfLine(rows, 1, `+${'x'.repeat(1000)}`)).toBe(-1);
     expect(excerpt(PATCH, 11, '+what it was')).toBeNull();
   });
 });
