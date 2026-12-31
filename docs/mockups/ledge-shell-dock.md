@@ -73,7 +73,7 @@ Captures: `ledge-shell-dock-{work,idle,both,folded}-{dark,light}.png`, their `-z
 - **The phone:** needs `background` in its snapshot (one optional field). Not drawn.
 - **A command whose notification never comes** stays listed until the session ends, as the sidebar line does today (no staleness rule).
 
-## 7. What's up clip — story (for Guillaume's approval)
+## 7. What's up clip — story, approved by Guillaume on 2026-12-31 07:39Z as written (via pilot-lead)
 
 Item `shell-dock`, in the release folder that ships it. About 15 seconds. Starts on Otto's session, a command just launched in the
 background. Register « tu », as the other clips.
