@@ -15,7 +15,7 @@ Réussi si l'utilisateur voit en un coup d'œil laquelle de ses MR est approuvé
 - Ne plus voir celles qui traînent et ne demandent rien.
 - Confier des remarques ou une review à un agent, et garder la main sur ce qui est publié.
 
-**Hors sujet :** créer une MR, résoudre un conflit à la main, historique Git dans Ledge, nouvelle vue sur le téléphone, clone automatique d'un dépôt.
+**Hors sujet :** créer une MR à la main, résoudre un conflit à la main, historique Git dans Ledge, nouvelle vue sur le téléphone, clone automatique d'un dépôt.
 
 **Ce qui serait un échec :** un texte d'agent publié sans accord ; un agent qui modifie le code d'un collègue ; une liste qui cache une demande sans le dire ; une fusion bloquée par une règle que le dépôt n'a pas.
 
@@ -45,9 +45,9 @@ Limite commune : un agent qui a accès au compte peut techniquement publier seul
 - Filtres **À moi d'agir**, **Actives** (par défaut), **Toutes**, avec leur nombre ; un dépôt ; une recherche par titre, ticket, dépôt, auteur, branche [M].
 - Sections **Mes MR et PR**, **À relire**, puis **Fusionnées récemment** (7 jours, repliée) avec le pipeline de la branche cible, lu à l'ouverture de la section [M].
 - Colonnes : MR ; approbation (ou auteur, dans « À relire ») ; dernier commentaire et fils ouverts ; pipeline par étape ; **Suite**, le geste attendu [M]. Un clic ouvre la page dans un onglet.
-- Rôles [P] : auteur ou assigné va dans « Mes MR et PR » ; relecteur sans être auteur va dans « À relire ». Une MR suivie seulement par une session, sans rôle pour l'utilisateur, va dans une section « Suivies par tes sessions », sans geste attendu.
+- Rôles [P] : auteur va dans « Mes MR et PR » ; relecteur sans être auteur va dans « À relire », même s'il est aussi assigné ; assigné seulement va dans « Mes MR et PR », avec la mention « de Prénom ». Une MR suivie seulement par une session, sans rôle pour l'utilisateur, va dans une section « Suivies par tes sessions », sans geste attendu.
 
-**« Actives » [U]** cache une MR sans mouvement depuis 7 jours (date de mise à jour du site) et une MR masquée. Une ligne en bas dit combien, et dans combien un collègue attend encore sa review, avec « Tout afficher ». « Masquer » dure jusqu'au prochain mouvement ; c'est gardé par le daemon, donc commun à toutes les fenêtres. « À moi d'agir » suit la même règle.
+**« Actives » [U]** cache une MR sans mouvement depuis 7 jours (date de mise à jour du site) et une MR masquée. Une ligne en bas dit combien, et dans combien un collègue attend encore sa review, avec « Tout afficher ». « Masquer » dure jusqu'au prochain mouvement ; c'est gardé par le daemon (voir § 8), donc commun à toutes les fenêtres. « À moi d'agir » suit la même règle.
 
 ### À qui le tour
 
@@ -75,6 +75,9 @@ Une seule fonction, partagée par le tableau, la page et la pastille. Première 
 | tes commentaires attendent une réponse | autres | |
 | sinon | toi | Relire, ou Confier la review |
 
+- **« Un agent y travaille »** [P] : un agent à qui la MR a été confiée depuis cette vue, et qui n'a pas fini. Une simple session ouverte sur la branche s'affiche, mais ne change jamais le tour. Ces deux premières lignes n'existent donc qu'à la livraison 3.
+- **Ce qui compte comme une réponse attendue** [P], sur ses MR : le dernier message d'un fil ouvert, ou un commentaire général, écrit par un collègue. Ne comptent pas : un robot, son propre compte, un avis favorable (« APPROVE »). Le tour passe aux autres dès que l'utilisateur répond ou pousse un commit ensuite, ou clique « C'est vu ». Même règle pour une demande de changements.
+- **Dans « À relire »** [P] : une réponse de l'auteur ou un nouveau commit après son commentaire rend le tour à l'utilisateur. Après son approbation, un nouveau commit ne le rappelle que si le site a retiré l'approbation.
 - Un geste d'une livraison à venir n'est pas affiché : la ligne garde sa phrase, et le bouton ouvre la page.
 - « Ne vient pas du code » : le site donne la raison (aucun runner, erreur du système). Dans le doute, c'est un échec normal [P].
 - Un avis donné en commentaire (« Review verdict: APPROVE ») est affiché à part et ne compte jamais comme une approbation.
@@ -90,6 +93,8 @@ Une seule fonction, partagée par le tableau, la page et la pastille. Première 
 - **Même ticket [P] :** même référence `ABC-123` dans le titre ou la branche. C'est une information, jamais une fusion groupée.
 
 **Fusionner** garde la confirmation d'aujourd'hui et le contrôle du dernier commit vu. L'approbation n'est exigée que si le dépôt l'exige : le minimum d'une approbation imposé par Ledge disparaît, sur Desktop comme sur le téléphone [P]. Sans relecteur, le bandeau dit « Prête à fusionner, mais personne ne l'a relue ». Un conflit devient une raison de blocage.
+
+Restent bloquants pour tous les dépôts : un pipeline qui n'est pas réussi (décision de l'utilisateur du 9 novembre 2026 ; sans pipeline, rien ne bloque) et des changements demandés. S'y ajoute tout refus annoncé par le site lui-même (fils à résoudre, règle du dépôt), montré avec sa raison : la ligne ne dit alors pas « Fusionner… ».
 
 **États :** premier chargement, liste vide, outil absent ou non connecté, erreur avec l'heure du dernier relevé (les données restent), MR fermée ou supprimée pendant qu'elle est ouverte, très longs titres. Une erreur sur un site n'efface pas l'autre.
 
@@ -107,16 +112,18 @@ Une seule fonction, partagée par le tableau, la page et la pastille. Première 
 
 **Confier** ouvre une fenêtre courte : l'agent, la consigne préremplie et modifiable, les remarques choisies. L'agent proposé est celui qui travaille déjà sur la branche, sinon un nouveau [P]. Le choix d'un nouvel agent reprend les boutons de « Nouvelle session », rôle compris quand les rôles existent.
 
-| | Ma MR | MR à relire |
+| | MR dont l'utilisateur est l'auteur | Toute autre MR |
 |---|---|---|
 | Code | corrige, teste, pousse seul sur la branche [U] | n'écrit et ne pousse aucun code [U] |
 | Textes | réponses en attente d'accord [U] | remarques en attente d'accord [U] |
-| Dossier | copie à part (worktree) sur la branche ; un agent déjà sur la branche garde la sienne [U] | copie à part sur le dernier commit, sans branche |
+| Dossier | copie à part (worktree) sur le dernier commit, poussée vers la branche ; un agent déjà sur la branche garde la sienne [U] | copie à part sur le dernier commit |
 
-- Pour des remarques non bloquantes, on choisit « dans cette MR » ou « dans une MR de suite » [M].
+- **La copie [P]** est créée par Ledge dans `~/.ledge/worktrees/`, sans rien toucher au dossier de l'utilisateur, même si la branche y est ouverte. L'agent installe ce dont il a besoin. Ledge la supprime quand la MR est fermée, seulement si tout y est enregistré et poussé ; sinon il la garde et le dit.
+- Une MR venue d'un fork ne peut être confiée que pour une review [P].
+- Pour des remarques non bloquantes, on choisit « dans cette MR » ou « dans une MR de suite » [M]. **Pour la MR de suite [P, à confirmer]**, l'agent pousse une nouvelle branche et propose un titre et une description ; ils attendent l'accord comme ses autres textes, puis Ledge crée la MR.
 - Un pipeline rouge n'est proposé à un agent que si l'échec peut venir du code [P].
 - Le dépôt doit être dans un projet de Ledge sur cette machine. Sinon « Confier » est désactivé et dit pourquoi [P].
-- **Fusionner ensuite [U, forme P] :** case décochée par défaut, sur ses MR seulement. C'est Ledge qui fusionne, une fois les textes traités et toutes les conditions réunies, et si le dernier commit est celui que l'agent a annoncé. Sinon la case s'annule et l'utilisateur est prévenu.
+- **Fusionner ensuite [U, forme P] :** case décochée par défaut, sur ses propres MR seulement. C'est Ledge qui fusionne, une seule fois, et l'intention survit à un redémarrage. Il **attend** tant que le pipeline tourne, que des textes restent à trier ou qu'une approbation manque, 7 jours au plus. Il **annule** et prévient l'utilisateur si le pipeline échoue, si un conflit apparaît, si un collègue écrit, ou si le dernier commit n'est plus celui annoncé par l'agent. « Annuler » reste visible pendant l'attente.
 
 **Remise des textes.** L'agent lit la MR et remet son travail par des commandes : `ledge pr show <mr>`, `ledge pr propose <mr> --file <json>`, `ledge pr done <mr> "<résumé>"`. Un texte est une réponse à un fil, un commentaire de ligne ou un commentaire général, avec une raison facultative et le commit relu. Le daemon n'accepte que la session à qui la MR est confiée, vérifie que le fil ou la ligne existe, refuse un texte trop long ou qui ressemble à un secret, et garde tout dans `~/.ledge`. Codex et Antigravity passent par le hook, comme pour `ledge task`.
 
@@ -126,14 +133,18 @@ Une seule fonction, partagée par le tableau, la page et la pastille. Première 
 
 « En bref » (résumé du diff) n'apparaît que si l'agent chargé de la review l'a remis ; Ledge ne lance jamais un agent pour cela [P].
 
-## 8. Laissé au constructeur
+## 8. Où l'état est gardé [P]
+
+Le daemon du PC où tourne Desktop garde tout : MR masquées, « C'est vu », fichiers vus, review en cours, textes d'agents, agents en charge. L'identité d'une MR est son adresse sur le site, quelle que soit la machine qui l'a lue. Un agent se confie seulement sur ce PC ; une MR lue par une autre machine se suit normalement. Un autre PC avec son propre Ledge ne partage pas ces réglages.
+
+## 9. Laissé au constructeur
 
 - Requêtes exactes `gh` et `glab`, à condition de garder à peu près le rythme actuel (2 minutes) et de tenir une soixantaine de MR ouvertes ; les champs coûteux se lisent sur la page.
 - Noms des messages, forme du fichier de stockage, découpage des composants.
 - « Depuis ton passage » : absent plutôt que faux.
 - Durée de conservation des textes envoyés ou jetés : 7 jours après la fin de la MR.
 
-## 9. Livraisons
+## 10. Livraisons
 
 1. **La vue :** tableau, filtres, page, règle d'approbation corrigée. Gestes déjà existants conservés : commenter, répondre, résoudre, relancer, fusionner.
 2. **Tes gestes :** relecteur, commentaires de ligne, review, approbation.
@@ -141,11 +152,13 @@ Une seule fonction, partagée par le tableau, la page et la pastille. Première 
 
 Chacune est utile seule, relue par un agent indépendant, et a son clip « What's up ? ».
 
-## 10. Contrôles
+## 11. Contrôles
 
 - Chaque ligne des tableaux « à qui le tour », des deux côtés, et le même nombre dans le titre, la pastille et la barre d'état.
 - Faux `gh` et `glab` : 60 MR, réponse lente, non connecté, refus 403, échec au milieu d'un envoi, coupure sans réponse.
 - Aucun chemin ne publie un texte d'agent sans clic : test sur le daemon, pas seulement sur l'écran.
+- « Fusionner ensuite » : chaque cause d'attente et d'annulation, et un redémarrage du daemon pendant l'attente.
+- Copie avec un travail non poussé : jamais supprimée.
 - Dernier commit changé avant d'approuver, de fusionner ou d'envoyer.
 - Clavier seul, clair et sombre, 1 000 px de large, texte hostile (HTML, très longs mots) dans titres et commentaires.
 - Essais sur de vraies MR : lecture seule. Une écriture réelle ne se teste que sur une MR d'essai désignée par l'utilisateur.
