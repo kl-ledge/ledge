@@ -1076,7 +1076,6 @@ export const fr = {
     popup: {
       chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
-      scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
       messages: 'Messages',
@@ -1257,6 +1256,8 @@ export const fr = {
       title: 'Sous-agents',
       working: (n: number) => `${n} au travail`,
       waiting: (n: number) => plural(n, `${n} attend`, `${n} attendent`),
+      count: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`),
+      approvals: (n: number) => plural(n, `${n} attend votre accord`, `${n} attendent votre accord`),
       waitsApproval: 'Attend votre accord',
       waitsQuestion: 'Vous pose une question',
       openPage: 'Ouvrir en pleine page'
@@ -1265,6 +1266,7 @@ export const fr = {
     commandsDock: {
       label: 'Commandes en arrière-plan',
       title: 'Commandes',
+      count: (n: number) => plural(n, `${n} commande`, `${n} commandes`),
       running: (n: number) => `${n} en arrière-plan`,
       since: (at: string) => `lancée à ${at}`
     },

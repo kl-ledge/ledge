@@ -393,7 +393,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (
-        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} now={now} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
+        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
           {...popup.placed([selected], ends, lines)} onClose={popup.close} onHeir={() => { if (heir) chat(heir.id); }}
           onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; popup.close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
       )}
