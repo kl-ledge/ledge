@@ -746,22 +746,25 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     // A flip, as the tab menu's: on the terminal already (the focus is outside it), back to the thread.
     const toThread = tabView(front, s) === 'terminal';
     wsStore.update(w => setView(w, keyOf(front), toThread ? 'thread' : 'terminal'));
-    requestAnimationFrame(() => (toThread ? focusThread() : focusAgentView(termStore, s.id)));
+    // The thread of the window the key was typed in: a detached window's is not in this page.
+    requestAnimationFrame(() => (toThread ? focusThread(from) : focusAgentView(termStore, s.id)));
     return true;
   };
   // Ctrl + ² inside a terminal. From the agent's screen: back to the thread, where the keyboard was left. From a shell of the
   // panel: the keyboard goes back to the left view, which does not change.
   termThread.current = () => {
-    const fromAgent = document.activeElement?.closest('.agent-view') !== null;
     // The key is heard by the terminal itself, in a detached window too, whose page is not this one's.
-    const page = [document, ...[...detached.current].map(w => w.document)].find(p => p.activeElement?.closest('.board-popup .agent-view'));
+    const pages = [document, ...[...detached.current].map(w => w.document)];
+    const page = pages.find(p => p.activeElement?.closest('.board-popup .agent-view'));
     if (page && flipPopup(page)) return;
+    const inAgent = pages.find(p => p.activeElement?.closest('.agent-view'));
+    const fromAgent = inAgent !== undefined;
     if (front && (front.kind === 'session' || front.kind === 'seat')) {
       // The IDE: the view is the front tab's own; from the agent's screen it goes back to the thread, else the focus returns to the left view.
       const s = known.find(x => x.id === front.ref);
       if (fromAgent && s && tabView(front, s) === 'terminal') {
         wsStore.update(w => setView(w, keyOf(front), 'thread'));
-        requestAnimationFrame(() => focusThread());
+        requestAnimationFrame(() => focusThread(inAgent));
       } else if (s && tabView(front, s) === 'terminal') focusAgentView(termStore, s.id);
       else focusThread();
       return;
