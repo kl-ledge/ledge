@@ -3,6 +3,7 @@ import { FINISHED_VALUES } from '@ledge/ui/sounds/preferences';
 import { useI18n } from '../i18n/lang';
 import { useDnd, useSoundPrefs } from '../notify/prefs';
 import { Card, Row, Segmented, SwitchRow } from './controls';
+import { NotSearched } from './SearchContext';
 import type { SettingsContext } from './SettingsPage';
 
 /** Settings › Notifications (settings.tsx, `notifications`): do not disturb (the tray's too: one store) and what a finished
@@ -21,7 +22,7 @@ export function Notifications({ ctx }: { ctx: SettingsContext }): JSX.Element {
             onChange={v => { if (v === finished) return; setFinished(v); ctx.saved(n.finishedSaved(n.modes[v])); }} />
         </Row>
       </Card>
-      <p className="set-footnote">{n.note}</p>
+      <NotSearched><p className="set-footnote">{n.note}</p></NotSearched>
     </>
   );
 }

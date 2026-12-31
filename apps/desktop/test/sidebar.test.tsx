@@ -24,13 +24,13 @@ describe('the sidebar shell', () => {
     expect(side.queryByRole('button', { name: /Search/ })).toBeNull();
   });
 
-  it('no project and no session: the Projects header keeps only + and the box offers « Create a session » (sidebar tidy, point 3)', async () => {
+  it('no project and no session: the Projects header has no button and the box offers « Create a session » (sidebar tidy, point 3)', async () => {
     const { side, user } = await boot({ projects: { projects: [], rules: [] }, sessions: [] });
     const box = side.getByRole('status');
     expect(box).toHaveTextContent('No session yet.A session runs an agent in a folder or a project.Create a session');
     expect(box).toHaveClass('st-empty');
     const header = box.previousElementSibling as HTMLElement;
-    expect(within(header).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['New project']);
+    expect(within(header).queryAllByRole('button')).toEqual([]);
     await user.click(within(box).getByRole('button', { name: 'Create a session' }));
     expect(await screen.findByRole('dialog', { name: /New session/ })).toBeVisible();
   });

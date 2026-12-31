@@ -355,7 +355,6 @@ export function Tree(p: {
   onToggleHide(): void;
   onToggleDense(): void;
   onToggleBranches(): void;
-  onNewProject(): void;
   /** The IDE's Projects view: no « +N projets sans agent actif » row (the user, 2026-11-09: a project without a live session stays out). */
   ide?: boolean;
   /** The small clock on a session a routine wakes (routines mockup, card 12): its tooltip and its click; null for none. */
@@ -719,9 +718,6 @@ export function Tree(p: {
       <button type="button" className="st-icon" aria-label={t.side.foldAll} title={t.side.foldAll} onClick={() => setClosed(new Set(p.groups.map(g => projectKey(g.id))))}>
         <Icon d={SHELL_ICONS.foldAll} size={14} />
       </button>
-      <button type="button" className="st-icon" aria-label={t.side.newProject} title={t.side.newProject} onClick={p.onNewProject}>
-        <Icon d={ICONS.plus.d} size={14} />
-      </button>
     </div>
   );
   // Projects, no session at all, the eye pressed: the header whole, the box that offers a session, and what the eye hides.
@@ -749,14 +745,11 @@ export function Tree(p: {
     </>
   );
 
-  // No project and no session (docs/mockups/ledge-sidebar-tidy.html, point 3): the header keeps only « + », the box offers a session.
+  // No project and no session (docs/mockups/ledge-sidebar-tidy.html, point 3): the header keeps its title alone, the box offers a session.
   if (p.groups.length === 0) return (
     <>
       <div className="st-label">
-        <span>{t.side.projects}</span><span className="st-fill" />
-        <button type="button" className="st-icon" aria-label={t.side.newProject} title={t.side.newProject} onClick={p.onNewProject}>
-          <Icon d={ICONS.plus.d} size={14} />
-        </button>
+        <span>{t.side.projects}</span>
       </div>
       <div className="st-empty" role="status">
         <strong>{t.side.empty.sessions}</strong>

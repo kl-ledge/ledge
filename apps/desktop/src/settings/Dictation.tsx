@@ -10,6 +10,7 @@ import { useDictationPrefs, type DictationPrefs } from '../voice/prefs';
 import { cancelVoiceDownload, useVoice } from '../voice/store';
 import type { DeviceInfo, ModelId, VoiceDownload, VoiceLang, VoiceProbe } from '../voice/types';
 import { Card, Row, Segmented, SwitchRow } from './controls';
+import { Found, Marked, NotSearched } from './SearchContext';
 import { DictationConfirm, DOWNLOAD_ICON } from './DictationConfirm';
 import { cpuFallback, driveOf, refusalText, formatSize, freeAfter, percentOf, progressLine, shortGpu } from './dictationFormat';
 import { takenByLedge } from './globalShortcuts';
@@ -127,8 +128,8 @@ export function Dictation({ ctx }: { ctx: SettingsContext }): JSX.Element {
         <SwitchRow label={c.enabled} hint={hint} error={switchError} checked={prefs.enabled} disabled={!prefs.enabled && (unavailable || probe === undefined && status === null)}
           onChange={on => { if (on) turnOn(); else void turnOff(); }} />
         {phase === 'downloading' && (
-          <Progress download={mine} model={prefs.model} refusal={refusal?.model === prefs.model ? refusal.text : null} note={c.downloadNote}
-            title={{ running: c.downloadTitle, paused: c.downloadPaused }} onResume={() => void start(prefs.model)} onCancel={() => void cancelFirst()} />
+          <NotSearched><Progress download={mine} model={prefs.model} refusal={refusal?.model === prefs.model ? refusal.text : null} note={c.downloadNote}
+            title={{ running: c.downloadTitle, paused: c.downloadPaused }} onResume={() => void start(prefs.model)} onCancel={() => void cancelFirst()} /></NotSearched>
         )}
         {phase === 'ready' && (
           <ModelRows prefs={prefs} probe={probe} switching={switching} refusal={refusal && refusal.model !== prefs.model ? refusal : null} ctx={ctx}
@@ -137,10 +138,10 @@ export function Dictation({ ctx }: { ctx: SettingsContext }): JSX.Element {
         )}
       </Card>
       {phase === 'off' && <Facts probe={probe} model={prefs.model} present={has} />}
-      {phase === 'off' && <p className="set-footnote">{c.offNote}</p>}
+      {phase === 'off' && <NotSearched><p className="set-footnote">{c.offNote}</p></NotSearched>}
       {phase === 'downloading' && <UsageLater keys={keys} lang={prefs.lang} />}
       {phase === 'ready' && <Usage ctx={ctx} keys={keys} />}
-      {phase === 'ready' && <p className="set-footnote">{c.readyNote.before} {c.sizes[prefs.model]} {c.readyNote.in} <code>{c.folder}</code>{c.readyNote.end}</p>}
+      {phase === 'ready' && <NotSearched><p className="set-footnote">{c.readyNote.before} {c.sizes[prefs.model]} {c.readyNote.in} <code>{c.folder}</code>{c.readyNote.end}</p></NotSearched>}
       {confirm && <DictationConfirm initial={confirm.model} onCancel={() => setConfirm(null)} onConfirm={confirmed} />}
     </>
   );
@@ -222,16 +223,16 @@ function ModelRows({ prefs, probe, switching, refusal, ctx, onChange, onDelete, 
           <span className="set-inline">{buttons(false)}</span>
         </Row>
       ) : (
-        <div className="set-row stack dict-switch">
+        <Found label={c.model}><div className="set-row stack dict-switch">
           <div className="dict-switch-top">
-            <div className="set-copy"><span className="set-label">{c.model}</span><span className="set-hint">{c.modelStillUsed(c.models[m], c.files[m])}</span></div>
+            <div className="set-copy"><span className="set-label"><Marked>{c.model}</Marked></span><span className="set-hint">{c.modelStillUsed(c.models[m], c.files[m])}</span></div>
             <div className="set-inline">{buttons(true)}</div>
           </div>
           <Progress block download={switching} model={target} refusal={refusal?.text ?? null}
             note={c.switchNote(c.models[target], c.models[m], c.sizes[m])}
             title={{ running: pct => c.switchTitle(c.models[target], pct), paused: pct => c.switchPaused(c.models[target], pct) }}
             onResume={() => onResume(target)} onCancel={onCancel} />
-        </div>
+        </div></Found>
       )}
       <Row label={c.accel} hint={c.accelHint}>
         {describedBy => <Segmented label={c.accel} describedBy={describedBy} value={accel}
@@ -369,7 +370,8 @@ function Usage({ ctx, keys }: { ctx: SettingsContext; keys: readonly string[] })
       <Row label={c.hold} hint={recording ? isl.recordingHint : c.holdHint} error={recError}>
         <span className="set-inline">
           {recording ? <span className="dict-recording">{isl.press}</span> : keysOf(keys)}
-          <Button size="sm" variant="ghost" onClick={() => { setRecError(null); setRecording(r => !r); }}>{recording ? isl.cancel : isl.edit}</Button>
+          {/* As the island's recorder: another control that takes the focus gets its keys. */}
+          <Button size="sm" variant="ghost" onBlur={e => { if (e.relatedTarget) setRecording(false); }} onClick={() => { setRecError(null); setRecording(r => !r); }}>{recording ? isl.cancel : isl.edit}</Button>
         </span>
       </Row>
       <Row label={c.click} hint={c.clickHint[prefs.clickMode]}>

@@ -312,7 +312,7 @@ La fenêtre principale est un espace de travail à la manière de VS Code : des 
 
 Raccourcis principaux :
 - `Ctrl+K` ouvre la palette : `@` pour les sessions et les sièges, `>` pour les commandes ;
-- `N` ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
+- `Ctrl+N`, ou `N` hors d'un champ, ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
 - `Y` / `N` autorisent ou refusent la demande de la session active ;
 - `Ctrl+/` ouvre la vue Tâches, et la deuxième fois revient à la vue d'avant ; `/` ne fait rien ;
 - `Ctrl+B` et `Ctrl+J` affichent ou masquent la barre latérale et le panneau du bas ;
@@ -535,7 +535,9 @@ Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
 #### Réglages (`settings`)
 
-Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité.
+Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
+
+**Rechercher.** Le champ en haut de la liste cherche un mot dans tous les réglages, sans tenir compte des accents ni des majuscules. Chaque section dit combien de réglages elle a trouvés, celles qui n'en ont pas disparaissent, et seuls les blocs concernés s'affichent, le mot surligné. Échap vide le champ.
 
 ##### Général (`general`)
 
@@ -622,7 +624,11 @@ S'ouvre par `?`. Liste complète des raccourcis.
 #### Nouvelle session (`launch`)
 
 S'ouvre par `N`, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
-- **Champs :** projet, où travailler (une nouvelle branche dans un worktree, ou le dossier du projet), agent (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP, avec la limite d'usage de son compte quand Ledge la lit ; aucune pour Antigravity CLI), modèle, permissions, premier message, et où ouvrir la session (groupe actif, à droite).
+- **Premier message :** facultatif ; sans lui, la session démarre et attend.
+- **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
+- **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».
+- **Agent :** le bouton de droite. Son menu montre Claude Code, Codex, Cursor Agent, Antigravity CLI et OMP, avec la limite d'usage de leur compte quand Ledge la lit, puis le modèle, l'effort et, pour OMP seulement, les permissions. Le bouton rappelle un modèle ou un effort choisi, et la limite quand elle dépasse le seuil d'alerte.
+- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Ce qui empêche le lancement est écrit à gauche du bouton.
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 
 Y renvoyer l'utilisateur pour lancer lui-même une session avec des réglages précis.
@@ -771,7 +777,7 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 |---|---|
 | répondre à un agent, voir ses modifications | Session et Modifications (desktop), Demande ou Fil (mobile) |
 | voir ce qui l'attend | les badges de la barre d'activité : Projets (sessions), Rigs (demandes d'OpenRig), Tâches (décisions) (desktop) ; les badges des onglets Sessions et Rigs (mobile) |
-| lancer une session lui-même | Nouvelle session (`N`, `Ctrl+Alt+N`) |
+| lancer une session lui-même | Nouvelle session (`Ctrl+N`, `N`, `Ctrl+Alt+N`) |
 | créer, modifier ou supprimer un projet, lui ajouter un dossier | Réglages › Projets (desktop ou mobile), ou le menu d'un projet dans la vue Projets ; les dossiers d'un serveur sur le desktop |
 | choisir les notifications d'un téléphone, les mettre en pause | Réglages (mobile) › Notifications sur cet appareil |
 | renommer, archiver, supprimer une session, passer le relais | Session › « Gérer la session », ou `ledge rename`, `ledge archive`, `ledge delete` |

@@ -38,6 +38,8 @@ export interface DictationOptions {
   value: string;
   setValue(v: string): void;
   onSubmit(): void;
+  /** The form's send, or Enter, ended a dictation that heard nothing: nothing was submitted. */
+  onUnheard?(): void;
   disabled?: boolean;
 }
 
@@ -232,8 +234,10 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>, opts:
     const r = current();
     if (!r) return;
     if (!text.trim()) {
+      const asked = submitAfter.current;
       write(cancelRange(r), r.selEnd);
       drop();
+      if (asked) latest.current.onUnheard?.();
       return;
     }
     const el = field.current;
@@ -273,7 +277,11 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>, opts:
   const onState = (phase: string, error?: VoiceError) => {
     if (phase === 'transcribing') transcribing.current = true;
     else if (phase === 'error') { setFailed(error ?? 'engine'); restore(); }
-    else if (phase === 'idle' && (!stopped.current || transcribing.current)) restore();
+    else if (phase === 'idle' && (!stopped.current || transcribing.current)) {
+      const asked = submitAfter.current && current() !== null;
+      restore();
+      if (asked) latest.current.onUnheard?.();
+    }
   };
 
   const handlers = useRef({ showPartial, insertFinal, onState });

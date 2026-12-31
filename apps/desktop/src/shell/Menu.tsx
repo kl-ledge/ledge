@@ -59,7 +59,8 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
   }, [open, flip]);
 
   useEffect(() => {
-    if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    // On the choice in force, where the menu says one: in a long menu it is then in view.
+    if (open) (menu.current?.querySelector<HTMLElement>('[role="menuitem"][aria-current]:not(:disabled)') ?? menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)'))?.focus();
   }, [open]);
 
   useEffect(() => {

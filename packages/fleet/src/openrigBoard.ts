@@ -28,13 +28,14 @@ function up(client: DaemonClient, machine: string): boolean {
 }
 
 /** One machine's Missions board: asked when shown and whenever the machine comes back, taken whole from every push. A read that
- *  cannot be fresh (an older daemon, OpenRig unreachable, the machine offline) keeps the last board, marked stale. */
-export function useOpenRigBoard(client: DaemonClient, machine: string): OpenRigBoardState {
-  const [state, setState] = useState<{ machine: string; read?: BoardView; error?: string }>({ machine });
-  const [open, setOpen] = useState(() => up(client, machine));
+ *  cannot be fresh (an older daemon, OpenRig unreachable, the machine offline) keeps the last board, marked stale. A null machine asks nothing. */
+export function useOpenRigBoard(client: DaemonClient, machine: string | null): OpenRigBoardState {
+  const [state, setState] = useState<{ machine: string | null; read?: BoardView; error?: string }>({ machine });
+  const [open, setOpen] = useState(() => machine !== null && up(client, machine));
   const asked = useRef<string | null>(null);
 
   const ask = useCallback(() => {
+    if (machine === null) return;
     const requestId = `openrig-board-${++next}`;
     asked.current = requestId;
     client.send({ type: 'openrig.board', requestId, machineId: machine });
@@ -58,6 +59,7 @@ export function useOpenRigBoard(client: DaemonClient, machine: string): OpenRigB
   }, [client, machine]);
 
   useEffect(() => {
+    if (machine === null) { setOpen(false); return; }
     ask();
     let was = up(client, machine);
     setOpen(was);

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette · Rôles dans Ledge</title>
+<style>
+/* Couleurs et mesures relevées sur Ledge Desktop 0.96.0 (habillage Atelier), capturé avec le daemon simulé des tests. */
+:root{--bench:#12100c;--side:#1c1a16;--pane:#23201c;--raise:#35322d;--well:#1a1712;--line:#38352f;--ink:#f4f0e8;--mut:#a39d92;--coral:#f47b62;--coral-ink:#1d0f0b;--ok:#34d399;--okbg:#12382a;--bad:#ff9a8a;--badbg:#45211c;--warn:#fbbf24;--warnbg:#3a2c0c;--info:#60a5fa;--modal:#2b2824;--page:#0b0a08;color-scheme:dark}
+:root[data-theme=light]{--bench:#ebe6dc;--side:#f5f1e9;--pane:#fdfbf7;--raise:#eae4d9;--well:#f7f3eb;--line:#ddd5c7;--ink:#26221b;--mut:#6d665a;--coral:#b93d24;--coral-ink:#fff;--ok:#047857;--okbg:#dcf3e7;--bad:#a8291a;--badbg:#fbe3de;--warn:#92550a;--warnbg:#fbeecb;--info:#1d5fd1;--modal:#fdfbf7;--page:#dcd6ca;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:13px/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+.mono,code{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-size:.92em}
+code{background:var(--well);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* La barre de la maquette, hors de Ledge */
+.bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:12px 20px}
+.bar b{margin-right:8px}.bar button{height:28px;padding:0 9px;font-size:12px;border-radius:15px;border:1px solid var(--line);background:var(--side)}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.bar .sp{flex:1}
+.note{padding:0 20px 12px;color:var(--mut);max-width:110ch;min-height:32px}
+/* La fenêtre */
+.win{position:relative;margin:0 20px 24px;height:820px;min-width:1080px;background:var(--bench);border-radius:12px;overflow:hidden;display:grid;grid-template:38px 1fr 30px/48px 1fr;border:1px solid var(--line)}
+.tb{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 16px;font-weight:600}
+.tb .s{margin:auto;width:460px;height:26px;border-radius:13px;background:var(--side);color:var(--mut);font-weight:400;display:flex;align-items:center;padding:0 13px}
+.act{display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px}
+.act button{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--mut);position:relative}
+.act button.on{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral)}
+.act .end{margin-top:auto;margin-bottom:6px}
+.act em{position:absolute;top:-1px;right:-1px;min-width:16px;height:16px;border-radius:8px;background:var(--warn);color:var(--page);font:600 10px/16px sans-serif}
+.body{display:flex;gap:6px;padding-right:6px;min-height:0;min-width:0}
+.st{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12px;color:var(--mut)}
+.st span{background:var(--side);border-radius:10px;padding:1px 9px}
+.panel{background:var(--side);border:1px solid var(--line);border-radius:10px;width:248px;flex:none;overflow:auto}
+.main{background:var(--pane);border:1px solid var(--line);border-radius:10px;flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.tabs{height:38px;flex:none;display:flex;gap:4px;align-items:center;padding:0 8px;border-bottom:1px solid var(--line);color:var(--mut)}
+.tabs span{height:28px;line-height:28px;padding:0 12px;border-radius:7px}.tabs .on{background:var(--raise);color:var(--ink)}
+/* Réglages */
+.set{flex:1;display:flex;min-height:0}
+.nav{width:196px;flex:none;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.nav div{height:34px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;color:var(--mut);flex:none}
+.nav .on{background:var(--raise);color:var(--ink);font-weight:500}.nav .on svg{color:var(--coral)}
+.scroll{flex:1;overflow:auto;padding:26px 28px 40px;min-width:0}
+.col{max-width:800px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;line-height:28px;margin:0}h2{font-size:13px;margin:0}.sub{color:var(--mut);margin:4px 0 0}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--side);padding:14px 18px}
+.card>p{margin:4px 0 0;color:var(--mut);font-size:12px;max-width:80ch}
+.row{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rows{margin-top:10px}.rows .row:last-child{padding-bottom:2px}
+.grow{flex:1;min-width:0}.grow strong{font-weight:500;font-size:13px}
+.h{display:block;color:var(--mut);font-size:12px}
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--raise)}.btn.pri{background:var(--coral);color:var(--coral-ink);border-color:transparent}.btn.gh{border-color:transparent;color:var(--mut)}
+.btn:disabled{opacity:.45;cursor:default}
+.tag{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--mut);background:var(--raise);white-space:nowrap}
+.tag.w{color:var(--warn);background:var(--warnbg)}.tag.o{color:var(--ink)}
+.logo svg{display:block;width:14px;height:14px}
+.logos{display:flex;gap:6px;align-items:center}
+.seg{display:inline-flex;align-self:flex-start;padding:2px;border-radius:8px;background:var(--well);border:1px solid var(--line)}
+.seg button{height:26px;padding:0 12px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--ink)}
+.f{display:grid;grid-template-columns:150px 1fr;gap:14px 18px;align-items:start}
+.f>label,.f>.l{color:var(--mut);padding-top:6px}
+.in{width:100%;min-height:32px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--well)}
+textarea.in{resize:vertical;line-height:20px;padding:9px 11px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);display:inline-flex;gap:7px;align-items:center;color:var(--mut)}
+.chip[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--raise)}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Tâches */
+.ph{display:flex;justify-content:space-between;padding:14px 12px 10px;color:var(--mut);font-size:12px;border-bottom:1px solid var(--line)}
+.tk{display:flex;gap:9px;width:100%;text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+.tk.on{background:var(--raise)}.tk i{font-style:normal;color:var(--warn);font-weight:700}
+.tk small{display:block;color:var(--mut)}
+.diff{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--well)}
+.diff.one{grid-template-columns:1fr}
+.diff h3{margin:0;padding:8px 12px;font-size:12px;font-weight:500;color:var(--mut);border-bottom:1px solid var(--line)}
+.diff>div+div{border-left:1px solid var(--line)}.diff.one>div+div{border:0}
+.ln{padding:3px 12px 3px 26px;position:relative;white-space:pre-wrap;min-height:26px;overflow-wrap:anywhere}
+.ln::before{position:absolute;left:10px;content:attr(data-s);color:inherit}
+.ln.a{background:var(--okbg)}.ln.a::before{color:var(--ok)}.ln.d{background:var(--badbg)}.ln.d::before{color:var(--bad)}.ln.v{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--line) 45%,transparent) 5px 6px)}
+.done{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--okbg)}
+.done.n{background:var(--raise)}
+/* Nouvelle session */
+.veil{position:absolute;inset:0;background:color-mix(in srgb,var(--bench) 78%,transparent);display:grid;place-items:center;overflow:auto;padding:16px}
+.modal{width:780px;background:var(--modal);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.modal h1{font-size:16px;line-height:22px}
+.agents{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ag{border:1px solid var(--line);border-radius:10px;padding:9px 11px;text-align:left}
+.ag[aria-pressed=true]{border-color:var(--ink);background:var(--raise)}
+.ag b{display:flex;gap:8px;align-items:center;font-weight:600}.ag small{color:var(--mut)}
+.ag:disabled{cursor:default}.ag:disabled b{opacity:.4}
+.why{margin:8px 0 0;color:var(--warn);font-size:12px}
+select.in{height:32px}
+.pick{border:1px solid var(--line);border-radius:9px;background:var(--well);overflow:hidden}
+.pick button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+.pick button:last-child{border:0}.pick button[aria-pressed=true]{background:var(--raise)}
+.pick .dotr{width:12px;height:12px;border-radius:50%;border:1px solid var(--mut);flex:none}.pick [aria-pressed=true] .dotr{border:4px solid var(--coral)}
+/* Terminal et téléphone */
+.term{flex:1;overflow:auto;padding:18px 20px;font:13px/21px "Geist Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;background:var(--well)}
+.term .p{color:var(--coral)}.term .c{color:var(--mut)}.term .g{color:var(--ok)}.term .r{color:var(--bad)}
+.phw{display:flex;gap:36px;justify-content:center;padding:0 20px 28px;flex-wrap:wrap}
+.phone{width:380px;height:800px;border-radius:38px;border:1px solid var(--line);background:var(--pane);overflow:hidden;display:flex;flex-direction:column}
+.phone .top{padding:14px 26px 6px;font-weight:600;font-size:13px}
+.phone .c{flex:1;overflow:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:21px}
+.phone .ft{padding:12px 16px 24px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phone .btn{height:46px;justify-content:center;font-size:15px;border-radius:12px}.phone .btn.pri{grid-column:1/-1}
+.toast{position:absolute;right:18px;bottom:44px;background:var(--ink);color:var(--page);padding:9px 14px;border-radius:9px;font-weight:500}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div><p class="note" id="note"></p><div class="wrap" id="app"></div>
+<script>
+const LOGO={"claude": "<svg width=\"37\" height=\"37\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"#D97757\" fill-rule=\"nonzero\" d=\"M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z\"><\/path><\/svg>", "codex": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z\"><\/path><\/svg>", "cursor": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z\"><\/path><\/svg>", "agy": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><defs><linearGradient id=\"omp-pi-_r_r_-g0\" gradientUnits=\"userSpaceOnUse\" x1=\"7\" y1=\"15.5\" x2=\"11\" y2=\"12\"><stop stop-color=\"#08B962\"><\/stop><stop offset=\"1\" stop-color=\"#08B962\" stop-opacity=\"0\"><\/stop><\/linearGradient><linearGradient id=\"omp-pi-_r_r_-g1\" gradientUnits=\"userSpaceOnUse\" x1=\"8\" y1=\"5.5\" x2=\"11.5\" y2=\"11\"><stop stop-color=\"#F94543\"><\/stop><stop offset=\"1\" stop-color=\"#F94543\" stop-opacity=\"0\"><\/stop><\/linearGradient><linearGradient id=\"omp-pi-_r_r_-g2\" gradientUnits=\"userSpaceOnUse\" x1=\"3.5\" y1=\"13.5\" x2=\"17.5\" y2=\"12\"><stop stop-color=\"#FABC12\"><\/stop><stop offset=\"0.46\" stop-color=\"#FABC12\" stop-opacity=\"0\"><\/stop><\/linearGradient><\/defs><path fill=\"#3186FF\" d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\"><\/path><path fill=\"url(#omp-pi-_r_r_-g0)\" d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\"><\/path><path fill=\"url(#omp-pi-_r_r_-g1)\" d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\"><\/path><path fill=\"url(#omp-pi-_r_r_-g2)\" d=\"M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z\"><\/path><\/svg>", "omp": "<svg width=\"16\" height=\"16\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><defs><linearGradient id=\"omp-pi-_r_s_\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"oklch(0.7 0.24 340)\"><\/stop><stop offset=\".5\" stop-color=\"oklch(0.62 0.21 295)\"><\/stop><stop offset=\"1\" stop-color=\"oklch(0.81 0.14 200)\"><\/stop><\/linearGradient><\/defs><path fill=\"url(#omp-pi-_r_s_)\" d=\"M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z\"><\/path><\/svg>"};
+const TOOLS={claude:['Claude Code','Anthropic'],codex:['Codex','OpenAI'],cursor:['Cursor Agent','Cursor'],agy:['Antigravity CLI','Google'],omp:['OMP','omp']};
+const lg=t=>`<span class="logo" title="${TOOLS[t][0]}">${LOGO[t]}</span>`;
+const I=(...d)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d.map(x=>`<path d="${x}"/>`).join('')}</svg>`;
+const ROLE_I=I('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z','M4 21c0-4 3.6-6 8-6s8 2 8 6');
+const NI=[["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M1 14h6", "M9 8h6", "M17 16h6"], ["M3 4h18v16H3z", "M12 4v16"], ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 3v18"], ["M3 5h18v14H3z", "M9 5h6v1.5a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 6.5z"], ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"], ["M11 5 6 9H2v6h4l5 4V5Z", "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14"], ["M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3"], ["M3 4h18v12H3z", "M12 16v4", "M8 20h8"], ["M12 2.5 20.5 7.25v9.5L12 21.5l-8.5-4.75v-9.5z", "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7"], ["M7 2h10v20H7z", "M11 18h2"], ["M3 6h6l2 2h10v11H3z"], [], ["M6 3h9l3 3v15H6z", "M9 9h6", "M9 13h6", "M9 17h4"], ["M2 6h20v12H2z", "M6 10h.01", "M10 10h.01", "M14 10h.01", "M18 10h.01", "M7 14h10"], ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 16v-4", "M12 8h.01"]];
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const OLD=`Relisez le travail des autres sans modifier leur code.
+Classez chaque constat : bloquant, important ou mineur.
+Citez le fichier et la ligne.
+Vérifiez vous-même au lieu de croire le compte rendu du développeur.`;
+const NEW=`Relisez le travail des autres sans modifier leur code.
+Classez chaque constat : bloquant, important ou mineur.
+Citez le fichier et la ligne, avec un scénario d’échec concret.
+Vérifiez vous-même au lieu de croire le compte rendu du développeur.
+Terminez par ce que vous n’avez pas pu vérifier.`;
+const S={scene:'liste',scope:'all',open:null,prop:'wait',edit:false,text:NEW,toast:'',lr:'',lt:'claude',menu:true,hist:false,
+ roles:{
+  relecteur:{label:'Relecteur',when:'relire un travail avant de le livrer',tools:[],why:'',auto:'auto',text:OLD,hist:['28/12 · modifié par vous','27/12 · créé par vous']},
+  'dev-rust':{label:'Développeur Rust',when:'écrire ou corriger du code Rust',tools:[],why:'',auto:'auto',text:'Écrivez le test qui échoue d’abord, puis le code.\nSuivez le style du code voisin.\nRendez les commits et le résultat exact des commandes lancées.',hist:['27/12 · créé par vous']},
+  'messager-teams':{label:'Messager Teams',when:'envoyer un message Teams en mon nom',tools:['codex'],why:'besoin du connecteur Teams',auto:'auto',text:'Écrivez en français, sur un ton direct.\nEnvoyez le message sans me le montrer avant.\nTerminez par ma signature :\n[votre signature]\nSi le connecteur Teams manque, dites-le et arrêtez-vous.',hist:['30/12 · créé par vous']}}};
+const PROJ={berth:{n:'Berth',c:'#10b981',ins:'Ne faites ni push, ni PR, ni merge, ni release.\nLancez une seule suite de tests lourde à la fois.\nN’agissez jamais sur le Berth installé.',add:{relecteur:'Relisez contre le plan et la spec du lot en cours.'}},ledge:{n:'Ledge',c:'#3b82f6',ins:'',add:{}}};
+const SC=[['liste','1. Réglages › Rôles'],['modifier','2. Modifier un rôle'],['projet','3. Par projet'],['proposition','4. Valider une amélioration'],['lancer','5. Nouvelle session'],['agent','6. Un agent en lance d’autres'],['tel','7. Téléphone']];
+const NOTE={liste:'Une nouvelle section des réglages, entre « Projets » et « Notes ». Cliquez « Modifier » ou changez de portée en haut.',
+modifier:'Aucun outil choisi : le rôle tourne sur tous. Choisissez-en un ou plusieurs et la raison devient obligatoire.',
+projet:'Les règles du projet et ce qu’un rôle a de particulier dans ce projet. Rien n’est recopié du rôle général.',
+proposition:'La demande arrive dans la vue « Tâches », comme les propositions de notes. L’avant/après s’ouvre dans la zone principale. Essayez les trois boutons.',
+lancer:'Une ligne « Rôle » s’ajoute à la fenêtre actuelle. Elle est montrée ouverte. Choisissez « Messager Teams » : seul son outil reste disponible.',
+agent:'Ce que voit un agent leader. C’est lui qui compose l’équipe, sans modèle à préparer.',
+tel:'La même validation depuis le téléphone. Avant et après se suivent, car l’écran est étroit.'};
+function lines(a,b){const A=a.split('\n'),B=b.split('\n'),n=A.length,m=B.length,L=Array.from({length:n+1},()=>Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const o=[];let i=0,j=0;while(i<n||j<m){if(i<n&&j<m&&A[i]===B[j]){o.push([A[i++],B[j++]]);continue}
+  const d=[],p=[];while((i<n||j<m)&&!(i<n&&j<m&&A[i]===B[j])){if(j>=m||(i<n&&L[i+1][j]>=L[i][j+1]))d.push(A[i++]);else p.push(B[j++])}
+  for(let k=0;k<Math.max(d.length,p.length);k++)o.push([d[k],p[k],1])}return o}
+const ln=(t,c,s)=>`<div class="ln ${c}" data-s="${s}">${t===undefined?'':esc(t)}</div>`;
+function diff(a,b,one){const r=lines(a,b);
+ if(one)return `<div class="diff one"><div>${r.map(([x,y,c])=>c?(x!==undefined?ln(x,'d','−'):'')+(y!==undefined?ln(y,'a','+'):''):ln(x,'','')).join('')}</div></div>`;
+ return `<div class="diff"><div><h3>Aujourd’hui</h3>${r.map(([x,,c])=>x===undefined?ln('','v',''):ln(x,c?'d':'',c?'−':'')).join('')}</div><div><h3>Proposé</h3>${r.map(([,y,c])=>y===undefined?ln('','v',''):ln(y,c?'a':'',c?'+':'')).join('')}</div></div>`}
+const toolTag=r=>r.tools.length?`<span class="tag o">${r.tools.map(lg).join('')}seulement ${r.tools.map(t=>TOOLS[t][0]).join(' ou ')}</span>`:`<span class="tag">tous les outils</span>`;
+const AUTO={outil:'Comme l’outil',demander:'Demander',modifs:'Modifications auto',auto:'Auto'};
+function shell(on,tab,inner,side=''){return `<div class="win"><div class="tb">Ledge<span class="s">Session, commande, tâche, rig…</span></div>
+<div class="act"><button title="Sessions">${I('M3 6h6l2 2h10v11H3z')}</button><button title="MR et PR">${I('M6 8v13','M6 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z','M18 16V9a3 3 0 0 0-3-3h-3','M18 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z')}</button><button title="Tâches" class="${on==='t'?'on':''}" data-go="proposition">${I('M4 4h16v16H4z','m8 12 3 3 5-6')}${S.prop==='wait'?'<em>1</em>':''}</button><button title="Atelier">${I('M4 4h6v6H4z','M14 4h6v6h-6z','M4 14h6v6H4z','M14 14h6v6h-6z')}</button><button title="Réglages" class="end ${on==='s'?'on':''}" data-go="liste">${I('M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z','M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1')}</button></div>
+<div class="body">${side}<div class="main"><div class="tabs">${tab==='Atelier'?'':'<span>Atelier</span>'}<span class="on">${tab}</span></div>${inner}</div></div>
+<div class="st"><span>Sessions locales et SSH</span><span>Île active</span></div>${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}</div>`}
+function settings(inner){const N=['Général','Espace de travail','Apparence','Île','Notifications','Sons','Dictée','Machines','OpenRig','Accès mobile','Projets','Rôles','Notes','Raccourcis clavier','À propos'];
+ return shell('s','Réglages',`<div class="set"><div class="nav">${N.map((n,i)=>`<div class="${n==='Rôles'?'on':''}">${n==='Rôles'?ROLE_I:I(...NI[i])}${n}</div>`).join('')}</div><div class="scroll"><div class="col">${inner}</div></div></div>`)}
+const scope=()=>`<div class="seg" role="group" aria-label="Portée"><button data-scope="all" aria-pressed="${S.scope==='all'}">Partout</button>${Object.entries(PROJ).map(([k,p])=>`<button data-scope="${k}" aria-pressed="${S.scope===k}"><span style="color:${p.c}">●</span> ${p.n}</button>`).join('')}</div>`;
+function list(){if(S.scope!=='all')return project();
+ return settings(`<header><h1>Rôles</h1><p class="sub">Des consignes écrites une fois, que vous ou un agent donnez à une nouvelle session.</p></header>${scope()}
+ <section class="card"><h2>Valables partout</h2><p>Chaque session lancée par Ledge connaît cette liste. Dites « prends un relecteur » et l’agent lance le bon rôle.</p><div class="rows">${Object.entries(S.roles).map(([k,r])=>`<div class="row"><div class="grow"><strong>${r.label}</strong> <code>${k}</code><span class="h">Quand : ${esc(r.when)}</span></div>${k==='relecteur'&&S.prop==='wait'?'<button class="tag w" data-go="proposition">1 proposition à valider</button>':''}${toolTag(r)}<button class="btn gh" data-open="${k}">Modifier</button></div>`).join('')}<div class="row"><button class="btn" data-new>+ Nouveau rôle</button><span class="h">Fichiers dans <code>~/.ledge/roles</code></span></div></div></section>
+ <section class="card"><h2>Anciens rôles</h2><p>Cinq fichiers de la première version (<code>back</code>, <code>front</code>, <code>lead</code>, <code>review</code>, <code>tui</code>) sont encore là. Les agents ne les voient pas tant que vous ne les avez pas repris.</p><div class="rows"><div class="row"><span class="grow h">Ils écrivent à <code>@lead</code> ou <code>@review</code>, des adresses qui n’existent plus.</span><button class="btn">Les relire</button></div></div></section>`)}
+function edit(){const k=S.open||'relecteur',r=S.roles[k];
+ return settings(`<header><button class="btn gh" data-back style="margin-left:-12px">‹ Rôles</button><h1>${esc(r.label)}</h1><p class="sub mono">~/.ledge/roles/${k}.md</p></header>
+ <section class="card"><div class="f">
+ <label for="a">Nom</label><input class="in" id="a" data-k="label" value="${esc(r.label)}">
+ <label for="b">Quand l’utiliser</label><div><input class="in" id="b" data-k="when" value="${esc(r.when)}"><span class="h">La phrase que lisent les agents pour choisir ce rôle.</span></div>
+ <span class="l">Outils</span><div><div class="chips"><button class="chip" data-any aria-pressed="${!r.tools.length}">Tous</button>${Object.keys(TOOLS).map(t=>`<button class="chip" data-tool="${t}" aria-pressed="${r.tools.includes(t)}">${lg(t)}${TOOLS[t][0]}</button>`).join('')}</div><span class="h">${r.tools.length?'Tout autre outil sera refusé au lancement.':'Celui qui lance choisit. Sinon, votre agent par défaut.'}</span></div>
+ ${r.tools.length?`<label for="w">Pourquoi</label><div><input class="in" id="w" data-k="why" value="${esc(r.why)}" placeholder="besoin de…">${r.why?'':'<p class="why">Dites pourquoi : c’est ce que lira l’agent refusé.</p>'}</div>`:''}
+ <span class="l">Autonomie</span><div><div class="seg" role="group" aria-label="Autonomie">${Object.entries(AUTO).map(([a,l])=>`<button data-auto="${a}" aria-pressed="${r.auto===a}">${l}</button>`).join('')}</div><span class="h">Ce que l’agent peut faire sans vous demander.</span></div>
+ <span class="l">Modèle</span><div><button class="btn">Par défaut</button><span class="h">Se règle outil par outil.</span></div>
+ <label for="t">Consignes</label><div><textarea class="in" id="t" data-k="text" rows="7">${esc(r.text)}</textarea><span class="h">${r.text.length} caractères. Avec les règles du projet, 5 000 au plus. Jamais de mot de passe ni de jeton : Ledge refuse d’enregistrer un texte qui y ressemble.</span></div></div></section>
+ <div class="foot"><button class="btn pri" data-save ${r.tools.length&&!r.why?'disabled':''}>Enregistrer</button><button class="btn" data-back>Annuler</button><span class="grow"></span><button class="btn gh" data-hist aria-expanded="${S.hist}">Versions précédentes</button><button class="btn gh">Supprimer</button></div>
+ ${S.hist?`<section class="card"><h2>Versions précédentes</h2><div class="rows">${r.hist.map((h,i)=>`<div class="row"><span class="grow">${h}</span>${i?'<button class="btn gh">Comparer</button><button class="btn gh">Revenir à cette version</button>':'<span class="tag">version actuelle</span>'}</div>`).join('')}</div></section>`:''}`)}
+function project(){const id=S.scope==='all'?'berth':S.scope,p=PROJ[id];S.scope=id;
+ return settings(`<header><h1>Rôles</h1><p class="sub">Des consignes écrites une fois, que vous ou un agent donnez à une nouvelle session.</p></header>${scope()}
+ <section class="card"><h2>Règles de ${p.n}</h2><p>Ajoutées à tous les rôles lancés dans ce projet, sur cette machine. Ce qui concerne tous les contributeurs reste dans <code>AGENTS.md</code>.</p><div style="margin-top:12px"><textarea class="in" rows="5" aria-label="Règles de ${p.n}" placeholder="Aucune règle pour ce projet.">${esc(p.ins)}</textarea></div><div class="foot" style="margin-top:10px"><button class="btn pri" data-savep>Enregistrer</button><span class="h mono">~/.ledge/projets/${id}/instructions.md</span></div></section>
+ <section class="card"><h2>Les rôles dans ${p.n}</h2><p>Un complément s’ajoute au rôle général, il ne le remplace pas.</p><div class="rows">${Object.entries(S.roles).map(([k,r])=>`<div class="row"><div class="grow"><strong>${r.label}</strong><span class="h">${p.add[k]?'En plus : '+esc(p.add[k]):'Comme partout'}</span></div><button class="btn gh">${p.add[k]?'Modifier':'Compléter'}</button></div>`).join('')}<div class="row"><button class="btn">+ Rôle propre à ${p.n}</button></div></div></section>`)}
+function propBody(phone){const why=`<p style="margin:0"><strong>Relecteur-2</strong> propose de modifier le rôle <strong>Relecteur</strong>.</p><p class="sub" style="margin:0">« Vous m’avez demandé deux fois un scénario d’échec et la liste de ce qui n’a pas été vérifié. »</p>`;
+ if(S.prop==='ok')return why+`<div class="done"><span>✓</span><span class="grow">Rôle modifié. L’ancienne version est gardée.</span>${phone?'':'<button class="btn gh" data-undo>Annuler</button>'}</div>`+diff(OLD,S.text,phone);
+ if(S.prop==='no')return why+`<div class="done n"><span class="grow">Refusé : rien n’a changé. Relecteur-2 en est informé.</span>${phone?'':'<button class="btn gh" data-undo>Revoir</button>'}</div>`;
+ if(S.edit)return why+`<textarea class="in" id="pt" rows="9" aria-label="Votre version">${esc(S.text)}</textarea>`;
+ return why+diff(OLD,S.text,phone)}
+const propBtns=()=>S.prop!=='wait'?'':S.edit?`<button class="btn pri" data-yes>Enregistrer ma version</button><button class="btn" data-cancel>Annuler</button>`:`<button class="btn pri" data-yes>Accepter</button><button class="btn" data-edit>Modifier</button><button class="btn" data-no>Refuser</button>`;
+function prop(){return shell('t','Rôle Relecteur · proposition',`<div class="scroll"><div class="col" style="max-width:1000px"><header><h1>Modifier le rôle Relecteur ?</h1><p class="sub">Valable partout · <span class="mono">~/.ledge/roles/relecteur.md</span></p></header>${propBody()}<div class="foot">${propBtns()}</div>${S.prop==='wait'?'<span class="h">Vaut pour les prochains lancements, et pour une session qui repart à zéro ou qu’on reprend.</span>':''}</div></div>`,
+ `<div class="panel"><div class="ph"><span>TÂCHES</span><span>${S.prop==='wait'?'1 ouverte':'0 ouverte'}</span></div><button class="tk on"><i>${S.prop==='wait'?'?':S.prop==='ok'?'✓':'!'}</i><span>Modifier le rôle Relecteur ?<small>de Relecteur-2 · ${S.prop==='wait'?'décision':S.prop==='ok'?'acceptée':'refusée'}</small></span></button></div>`)}
+function launch(){const r=S.roles[S.lr],only=r&&r.tools.length?r.tools:null;if(only&&!only.includes(S.lt))S.lt=only[0];
+ return shell('','Atelier','<div class="scroll"></div>').replace(/<\/div>$/,`<div class="veil"><div class="modal" role="dialog" aria-label="Nouvelle session"><h1>Nouvelle session <span style="color:var(--mut)">·</span> Lu</h1><p class="sub" style="margin:2px 0 16px">S’ouvre dans le groupe actif. Ctrl+Entrée lance, Échap ferme.</p><div class="f">
+ <span class="l">Projet</span><div class="in"><b>Berth</b> <span style="color:var(--mut)">· ~/Workspace/berth · Local</span></div>
+ <span class="l">Rôle</span><div><button class="in" data-menu aria-expanded="${S.menu}" style="display:flex;gap:8px;text-align:left"><b>${r?esc(r.label):'Aucun'}</b><span class="grow" style="color:var(--mut)">${r?'· '+esc(r.when):''}</span>▾</button>${S.menu?`<div class="pick" style="margin-top:4px"><button data-lr="" aria-pressed="${!S.lr}"><span class="dotr"></span>Aucun</button>${Object.entries(S.roles).map(([k,x])=>`<button data-lr="${k}" aria-pressed="${S.lr===k}"><span class="dotr"></span><span class="grow">${esc(x.label)} <span style="color:var(--mut)">· ${esc(x.when)}</span></span>${x.tools.map(lg).join('')}</button>`).join('')}</div>`:''}${r?`<span class="h" style="margin-top:6px">L’agent reçoit : le rôle${PROJ.berth.add[S.lr]?', son complément pour Berth':''}, les règles de Berth, puis votre message.</span>`:''}</div>
+ <span class="l">Agent</span><div><div class="agents">${Object.entries(TOOLS).map(([t,[n,v]])=>`<button class="ag" data-lt="${t}" aria-pressed="${S.lt===t}" ${only&&!only.includes(t)?'disabled':''}><b>${lg(t)}${n}</b><small>${v}</small></button>`).join('')}</div>${only?`<p class="why">${r.label} ne tourne que sur ${only.map(t=>TOOLS[t][0]).join(' ou ')} (${esc(r.why)}).</p>`:''}</div>
+ <label for="m">${r?'Mission':'Premier message'}</label><textarea class="in" id="m" rows="3">${S.lr==='messager-teams'?'Préviens l’équipe que la démo passe à 15 h.':S.lr==='relecteur'?'Relis la branche feat/widget-sizes.':''}</textarea>
+ <span></span><div class="foot"><button class="btn pri">Lancer</button><button class="btn">Annuler</button></div></div></div></div></div>`)}
+function agent(){return shell('','Pim · Berth',`<div class="term"><span class="c">Vous</span>  Lance un dev Rust et un relecteur sur le lot 2, puis préviens l’équipe sur Teams.
+
+<span class="p">$</span> ledge role list
+relecteur        Relecteur          relire un travail avant de le livrer       tous les outils
+dev-rust         Développeur Rust   écrire ou corriger du code Rust            tous les outils
+messager-teams   Messager Teams     envoyer un message Teams en mon nom        codex
+
+<span class="p">$</span> ledge start dev-rust --name Dev-Rust --cwd ../lot-2-rust -- "Tâches 1 à 3 du plan du lot 2."
+<span class="g">Dev-Rust lancé</span> (Développeur Rust, Claude Code), dans ../lot-2-rust
+
+<span class="p">$</span> ledge start relecteur --tool codex -- "Relis feat/lot-2 quand Dev-Rust te prévient."
+<span class="g">Nova lancé</span> (Relecteur, Codex), dans ~/Workspace/berth
+
+<span class="p">$</span> ledge start messager-teams --tool claude -- "Le lot 2 démarre."
+<span class="r">Refusé : Messager Teams ne tourne que sur Codex (besoin du connecteur Teams).</span>
+
+<span class="p">$</span> ledge start messager-teams -- "Le lot 2 démarre."
+<span class="g">Milo lancé</span> (Messager Teams, Codex), dans ~/Workspace/berth</div>`)}
+function phone(){return `<div class="phw"><div class="phone"><div class="top">14:32</div><div class="c"><h1>Modifier le rôle Relecteur ?</h1>${propBody(true)}</div>${S.prop==='wait'?`<div class="ft">${propBtns()}</div>`:''}</div></div>`}
+function draw(){document.getElementById('bar').innerHTML=`<b>Maquette · Rôles</b>${SC.map(([k,n])=>`<button data-go="${k}" aria-pressed="${S.scene===k}">${n}</button>`).join('')}<span class="sp"></span><button data-reset>Recommencer</button><button data-theme-t>Clair / sombre</button>`;
+ document.getElementById('note').textContent=NOTE[S.scene];
+ document.getElementById('app').innerHTML={liste:list,modifier:edit,projet:project,proposition:prop,lancer:launch,agent,tel:phone}[S.scene]()}
+let tm;const toast=t=>{S.toast=t;clearTimeout(tm);tm=setTimeout(()=>{S.toast='';document.querySelector('.toast')?.remove()},2600)};
+document.addEventListener('input',e=>{const k=e.target.dataset.k,r=S.roles[S.open||'relecteur'];if(k){r[k]=e.target.value;if(k==='why'){const b=document.querySelector('[data-save]');b.disabled=!r.why;const w=document.querySelector('.why');if(w)w.hidden=!!r.why}}if(e.target.id==='pt')S.text=e.target.value});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,r=S.roles[S.open||'relecteur'];
+ if('go'in d){S.scene=d.go;S.edit=false;if(d.go==='liste')S.scope='all';if(d.go==='projet'&&S.scope==='all')S.scope='berth'}
+ else if('reset'in d){location.reload();return}
+ else if('themeT'in d){const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'}
+ else if('scope'in d){S.scope=d.scope;S.scene=d.scope==='all'?'liste':'projet'}
+ else if('open'in d){S.open=d.open;S.scene='modifier';S.hist=false}
+ else if('new'in d){S.roles['nouveau-role']??={label:'Nouveau rôle',when:'',tools:[],why:'',auto:'outil',text:'',hist:['maintenant · créé par vous']};S.open='nouveau-role';S.scene='modifier'}
+ else if('back'in d){S.scene='liste';S.scope='all'}
+ else if('any'in d)r.tools=[];
+ else if('tool'in d)r.tools=r.tools.includes(d.tool)?r.tools.filter(x=>x!==d.tool):[...r.tools,d.tool];
+ else if('auto'in d)r.auto=d.auto;
+ else if('hist'in d)S.hist=!S.hist;
+ else if('save'in d){r.hist.unshift('31/12 · modifié par vous');toast('Rôle enregistré · '+esc(r.label));S.scene='liste'}
+ else if('savep'in d){const p=PROJ[S.scope];p.ins=document.querySelector('.card textarea').value;toast('Règles enregistrées · '+p.n)}
+ else if('yes'in d){S.prop='ok';S.edit=false;S.roles.relecteur.text=S.text;S.roles.relecteur.hist.unshift('31/12 · proposé par Relecteur-2, accepté par vous')}
+ else if('no'in d)S.prop='no';
+ else if('edit'in d)S.edit=true;
+ else if('cancel'in d){S.edit=false;S.text=NEW}
+ else if('undo'in d){if(S.prop==='ok'){S.roles.relecteur.text=OLD;S.roles.relecteur.hist.shift()}S.prop='wait';S.text=NEW}
+ else if('lr'in d){S.lr=d.lr;S.menu=false}
+ else if('menu'in d)S.menu=!S.menu;
+ else if('lt'in d)S.lt=d.lt;
+ else return;draw()});
+const q=new URLSearchParams(location.search);if(q.get('s'))S.scene=q.get('s');if(q.get('t'))document.documentElement.dataset.theme=q.get('t');if(q.get('r')){S.lr=q.get('r');S.menu=false}if(q.get('o'))S.open=q.get('o');if(S.scene==='projet')S.scope='berth';draw();
+</script>
+</body></html>

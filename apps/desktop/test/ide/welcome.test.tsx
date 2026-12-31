@@ -60,7 +60,7 @@ describe('the welcome (a group without tabs)', () => {
     expect(recent().getByRole('button', { name: /^Nova/ }).querySelector('.logo')).toHaveAttribute('title', 'OpenAI');
     expect(otto).toHaveTextContent('feat/ide');
     expect(start().queryByRole('button', { name: 'Prochaine demande' })).toBeNull();
-    expect(start().getByRole('button', { name: 'Nouvelle session' })).toHaveAttribute('aria-keyshortcuts', 'N');
+    expect(start().getByRole('button', { name: 'Nouvelle session' })).toHaveAttribute('aria-keyshortcuts', 'Ctrl+N');
   });
 
   it('a recent session opens in this group; closing its tab brings the welcome back', async () => {

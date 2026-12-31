@@ -6,6 +6,9 @@ import { useI18n } from '../i18n/lang';
 /** A place beside the dialog's title a form can fill (« Nouvelle session · Pim ✎ », docs/mockups/ledge-sidebar-names.html card 4). */
 export const ModalTitleSlot = createContext<HTMLElement | null>(null);
 
+/** A menu of the dialog still open when the press starts (it closes just after, on mousedown): that click was for the menu alone. */
+const menuOpen = (box: HTMLElement | null) => !!box?.querySelector('[aria-haspopup][aria-expanded="true"]');
+
 /** The mockup's dialog: a blurred backdrop that closes on its own click, a titled box with « Fermer ».
  *  Focus moves into the box unless a field already took it, and goes back where it was on close. */
 export function Modal({ title, onClose, wide = false, className, role = 'dialog', describedBy, icon, tag, doc, keepFocus, children }: { title: string; onClose: () => void; wide?: boolean; className?: string; role?: 'dialog' | 'alertdialog'; describedBy?: string; /** A line icon before the title (« Signaler »'s flag, issue #9). */ icon?: readonly string[]; /** A mark after the title (another machine's project, #160 follow-up). */ tag?: ReactNode; /** The document the dialog opens in, when it is not the main window's (a detached tab). */ doc?: Document; /** Asked on close: true leaves the focus where it is (the dialog's screen went to the back). */ keepFocus?: () => boolean; children: ReactNode }) {
@@ -23,7 +26,7 @@ export function Modal({ title, onClose, wide = false, className, role = 'dialog'
     return () => { if (before?.isConnected && !keepFocus?.()) before.focus(); };
   }, [before]);
   return (
-    <div className="modal-backdrop" onPointerDown={e => { pressedOnBackdrop.current = e.target === e.currentTarget; }}
+    <div className="modal-backdrop" onPointerDown={e => { pressedOnBackdrop.current = e.target === e.currentTarget && !menuOpen(box.current); }}
       onClick={e => { const pressed = pressedOnBackdrop.current; pressedOnBackdrop.current = false; if (pressed && e.target === e.currentTarget) onClose(); }}>
       <section ref={box} className={[wide ? 'modal composer-modal' : 'modal', className].filter(Boolean).join(' ')} role={role} aria-modal="true" aria-labelledby={id} aria-describedby={describedBy} tabIndex={-1}>
         <div className="modal-title">
