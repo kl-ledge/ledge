@@ -5,6 +5,7 @@ import { homedir, userInfo } from 'node:os';
 import { join, dirname } from 'node:path';
 import { ensureLedgeDir, paths } from '../paths.js';
 import { restartAtRisk } from '../update/guard.js';
+import { removeTuiLeftovers } from './tuiLeftovers.js';
 import { parse as parseToml } from 'smol-toml';
 
 export const CLAUDE_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'Notification', 'Stop', 'SessionEnd',
@@ -485,9 +486,10 @@ async function runSetupWindows(opts: { settingsPath?: string; codexDir?: string;
 
 /**
  * `codexDir` and `cursorDir` are the agents' config folders: their hooks are wired only where the folder exists. For
- * tests: `cli` is the CLI as it was run (argv[1]), `link` the `ledge` script's place, `unitDir` and `run` the service's.
+ * tests: `cli` is the CLI as it was run (argv[1]), `link` the `ledge` script's place, `unitDir` and `run` the service's,
+ * `localAppData` where Windows keeps Windows Terminal's fragments.
  */
-export async function runSetup(opts: { settingsPath?: string; codexDir?: string; cursorDir?: string; agyDir?: string; service?: boolean; cli?: string; link?: string; unitDir?: string; run?: Runner; wsl?: WslRunner; fromUpdate?: boolean; platform?: NodeJS.Platform } = {}): Promise<string[]> {
+export async function runSetup(opts: { settingsPath?: string; codexDir?: string; cursorDir?: string; agyDir?: string; service?: boolean; cli?: string; link?: string; unitDir?: string; run?: Runner; wsl?: WslRunner; fromUpdate?: boolean; platform?: NodeJS.Platform; localAppData?: () => Promise<string> } = {}): Promise<string[]> {
   if ((opts.platform ?? process.platform) === 'win32') return runSetupWindows(opts);
   const out: string[] = [];
   await ensureLedgeDir();
@@ -509,6 +511,8 @@ export async function runSetup(opts: { settingsPath?: string; codexDir?: string;
   if (!(await isDir(join(agyDir, 'antigravity-cli')))) out.push(`Antigravity CLI not found (${join(agyDir, 'antigravity-cli')} missing), Antigravity CLI hooks skipped`);
   else if (await mergeJsonFile(join(agyDir, 'config', 'hooks.json'), mergeAgyHooks, 'hooks.json')) out.push(`Antigravity CLI hooks added in ${join(agyDir, 'config', 'hooks.json')} (they apply to agy sessions started after this)`);
   else out.push('Antigravity CLI hooks already present');
+  const leftovers = await removeTuiLeftovers(opts.localAppData);
+  if (leftovers) out.push(leftovers);
   // The script and the service edit the machine outside the agents' config: tests that pass `service: false` skip them.
   if (opts.service ?? true) {
     const cli = opts.cli ?? process.argv[1] ?? '';

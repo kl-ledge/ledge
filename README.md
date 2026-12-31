@@ -102,7 +102,7 @@ One binary, `ledge`, with fourteen commands. Source under `src/`:
 | `cli/index.ts` | Entry point and dispatch. The `hook` path is isolated so it can never throw or exit non-zero. |
 | `cli/launch.ts` | `ledge <claude\|codex\|cursor> [--name <bot>] [-- args]`: finds or spawns the daemon, picks an id and a name, creates the tmux session with `LEDGE_SESSION` and `LEDGE_NAME` in the agent's environment, registers, renames the tab, attaches, and reports the agent's exit code through `session.unregister`. |
 | `cli/hook.ts` | `ledge hook [codex\|cursor\|agy] <Event>`: maps a Claude Code, Codex, Cursor Agent or Antigravity CLI hook payload (read on stdin) to a `SessionEvent` and sends it, with the agent and its folder for a session the daemon does not know yet. Subagent events carry `helperId`. An `AskUserQuestion` with several questions sends the first one's text and options; later questions and the review come from the pane. |
-| `cli/setup.ts` | `ledge setup`: creates `~/.ledge` and merges `ledge hook <Event>` entries into `~/.claude/settings.json` for the twelve Claude Code events, and `ledge hook codex <Event>` entries into `~/.codex/hooks.json` (or `$CODEX_HOME`) for the ten Codex events, `ledge hook cursor <event>` entries into `~/.cursor/hooks.json` for eight Cursor Agent events, and Ledge's own `ledge` group into `~/.gemini/config/hooks.json` for five Antigravity CLI events, never overwriting what is there. |
+| `cli/setup.ts` | `ledge setup`: creates `~/.ledge` and merges `ledge hook <Event>` entries into `~/.claude/settings.json` for the twelve Claude Code events, and `ledge hook codex <Event>` entries into `~/.codex/hooks.json` (or `$CODEX_HOME`) for the ten Codex events, `ledge hook cursor <event>` entries into `~/.cursor/hooks.json` for eight Cursor Agent events, and Ledge's own `ledge` group into `~/.gemini/config/hooks.json` for five Antigravity CLI events, never overwriting what is there. It also removes what `ledge tui`, which no longer exists, left on the PC (`cli/tuiLeftovers.ts`). |
 | `cli/uninstall.ts` | `ledge uninstall [--purge]`: removes only Ledge's hook entries, the systemd unit and `~/.local/bin/ledge` (the link, or the script `ledge setup` wrote in its place). `--purge` also deletes `~/.ledge`. |
 | `cli/status.ts` | `ledge status`: one line per session from a fresh snapshot. |
 | `cli/attach.ts` | `ledge attach [--read-only] <id>`: renames the tab after the session and puts this terminal on its pane (`--read-only`: watch without typing). What Ledge Desktop runs in a new Windows Terminal tab (`open_terminal`) for a session the daemon started. |
@@ -483,6 +483,8 @@ ledge claude          # or: ledge codex, ledge cursor, ledge agy
 
 The Windows Terminal tab takes the bot's name, and the session shows in Ledge Desktop. `Ctrl+Alt+N`, from anywhere, opens « Nouvelle session » in Ledge Desktop. The [tour](docs/tour.md) shows every screen.
 
+Linking a phone, and revoking a linked one, is done in Ledge Desktop: Settings › Mobile access. No `ledge` command does it, so phone access needs Ledge Desktop.
+
 The island speaks French by default and follows Ledge Desktop's language: Réglages › Général switches both to English.
 
 ### Update
@@ -509,7 +511,7 @@ In WSL, one command undoes `ledge setup`:
 ledge uninstall           # add --purge to also delete ~/.ledge (session journal and log)
 ```
 
-It removes only Ledge's own entries from the Claude Code, Codex, Cursor Agent and Antigravity CLI hooks, and keeps every other hook where it was. It stops the daemon, removes the `ledge-daemon.service` unit and deletes `~/.local/bin/ledge` (the link, or the script `ledge setup` wrote in its place). Sessions still running on Ledge's tmux server are reported, not killed. It leaves linger on, since other user services may need it. If a config file is not valid JSON, it is left untouched and the command ends with an error after doing the rest.
+It removes only Ledge's own entries from the Claude Code, Codex, Cursor Agent and Antigravity CLI hooks, and keeps every other hook where it was. It stops the daemon, removes the `ledge-daemon.service` unit and deletes `~/.local/bin/ledge` (the link, or the script `ledge setup` wrote in its place). It also removes the « Ledge » profile an older version added to Windows Terminal. Sessions still running on Ledge's tmux server are reported, not killed. It leaves linger on, since other user services may need it. If a config file is not valid JSON, it is left untouched and the command ends with an error after doing the rest.
 
 On Windows: Settings > Apps > Installed apps > Ledge Desktop > Uninstall. It also removes launch at login. Then delete the clones if you no longer need them.
 

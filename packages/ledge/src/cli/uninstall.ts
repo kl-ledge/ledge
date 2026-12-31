@@ -3,6 +3,7 @@ import { renameRetry } from '../fs-retry.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { paths } from '../paths.js';
+import { removeTuiLeftovers } from './tuiLeftovers.js';
 import { AGY_GROUP, BIN_MARK, SERVICE, execRunner, stopDetachedDaemon, type Runner } from './setup.js';
 
 /** Every command `ledge setup` ever wired, whatever the event: `ledge hook <Event>`, `ledge hook codex|cursor <event>`, bare
@@ -136,6 +137,8 @@ export interface UninstallOptions {
   link?: string;
   script?: string;
   tmuxSocket?: string;
+  /** Where Windows keeps Windows Terminal's fragments, for tests. */
+  localAppData?: () => Promise<string>;
 }
 
 /**
@@ -169,6 +172,12 @@ export async function runUninstall(opts: UninstallOptions = {}): Promise<{ lines
     const n = await runningSessions(run, opts.tmuxSocket ?? 'ledge');
     if (n) lines.push(`${n} session${n > 1 ? 's' : ''} still running on Ledge's tmux server, left alone: \`tmux -L ${opts.tmuxSocket ?? 'ledge'} kill-server\` ends ${n > 1 ? 'them' : 'it'}`);
   });
+
+  // Before a purge, which takes the launcher that tells the profile is Ledge's.
+  if ((opts.platform ?? process.platform) !== 'win32') {
+    const leftovers = await removeTuiLeftovers(opts.localAppData);
+    if (leftovers) lines.push(leftovers);
+  }
 
   const dir = paths().dir;
   if (opts.purge) await step(async () => { await rm(dir, { recursive: true, force: true }); lines.push(`${dir} removed`); });

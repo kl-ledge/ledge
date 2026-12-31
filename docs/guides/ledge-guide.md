@@ -664,6 +664,8 @@ Une application web pour le téléphone et la tablette. Sur le téléphone, troi
 2. Sur le téléphone, ouvrir l'adresse du relais et se connecter avec le même compte.
 3. Comparer le code affiché sur les deux appareils et approuver sur le PC.
 
+Lier ou révoquer un téléphone se fait dans Ledge Desktop, et nulle part ailleurs : aucune commande `ledge` ne le fait. Sans Ledge Desktop, il n'y a pas d'accès mobile à activer.
+
 Le relais peut être le tien : `ledge-relay launch` le lance sur ton serveur (voir `apps/relay/README.md`), et son adresse se saisit dans Réglages › Accès mobile.
 
 ### Sessions (`sessions`)
@@ -779,7 +781,7 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 | voir, copier, vérifier ou lancer une spec, lire un rôle | page OpenRig › « Spécifications » |
 | mettre OpenRig à jour, sauvegarder sa base ou revenir en arrière | page OpenRig › Infrastructure, « Mises à jour et sauvegardes » |
 | ajouter un serveur | Réglages › Machines |
-| lier un téléphone | Réglages › Accès mobile |
+| lier un téléphone, ou révoquer un appareil lié | Ledge Desktop, Réglages › Accès mobile (aucune commande `ledge` ne le fait) |
 | changer l'agent proposé au lancement | Réglages › Général › Agent par défaut |
 | régler l'île, les notifications, les sons | Réglages › Île, Notifications, Sons |
 | mettre Ledge à jour | Réglages › À propos |
