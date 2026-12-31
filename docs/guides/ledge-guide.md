@@ -516,11 +516,12 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom, sa tâche et ce qu'il fait :
 - **au travail :** grand cercle, un arc bleu tourne ;
 - **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
-- **disponible :** petit cercle grisé, « Disponible depuis 12 min ».
+- **disponible :** petit cercle grisé, « Disponible depuis 12 min » ;
+- **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
 
-Ses sous-agents sont de petits cercles à côté de lui. Vu de loin, seuls restent les noms et les étiquettes.
+Ses sous-agents sont de petits cercles à côté de lui. En s'éloignant, l'activité disparaît d'abord (sous 62 %), puis la tâche (sous 42 %) ; le nom et l'étiquette restent.
 
-**Les échanges.** Un trait relie deux agents qui se sont écrit aujourd'hui. Il porte le nombre de messages du jour pendant dix minutes après le dernier, puis pâlit et perd son nombre. Un trait jaune en tirets : une tâche confiée, pas encore rendue. Pointer un agent ne garde que ses traits, avec leurs nombres. Un message qui part s'affiche cinq secondes dans une bulle, et une enveloppe suit le trait.
+**Les échanges.** Un trait relie deux agents qui se sont écrit aujourd'hui. Il porte le nombre de messages du jour pendant dix minutes après le dernier, puis pâlit et perd son nombre. Un trait jaune en tirets : une tâche confiée, pas encore rendue ; il reste visible jusque-là. Un nombre qui n'a pas de place libre se montre quand on pointe un de ses agents. Pointer un agent ne garde que ses traits, avec leurs nombres. Un message qui part s'affiche cinq secondes dans une bulle, et une enveloppe suit le trait.
 
 **Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, ou sur la bulle d'un message, ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun.
 
@@ -528,7 +529,7 @@ Ses sous-agents sont de petits cercles à côté de lui. Vu de loin, seuls reste
 
 **Se déplacer.** `Ctrl` + molette, pincement ou `+` et `−` pour zoomer, `0` ou « Ajuster » pour tout voir, glisser le fond pour se déplacer, double-clic sur une zone pour la cadrer. `J` et `K` passent d'un agent à l'autre.
 
-**Ranger.** On range une session en la glissant dans une autre zone, ou sur un projet de la barre latérale ; « Ranger dans… » de son menu fait de même. Glisser ne vaut que pour une session en ligne lancée par Ledge, et jamais vers un rig. Une zone se déplace en la tirant par son titre, et y reste. Le « … » de son titre propose « Nouvelle session », « Modifier le projet », « Isoler ce projet », qui n'affiche plus que lui, et « Écrire à tout le projet… ».
+**Ranger.** On range une session en la glissant dans une autre zone, ou sur un projet de la barre latérale ; « Ranger dans… » de son menu fait de même. Glisser ne vaut que pour une session en ligne lancée par Ledge, et jamais vers un rig. Une zone se déplace en la tirant par son titre, et y reste. Le « … » du titre d'un projet propose « Nouvelle session », « Archiver les terminées », « Modifier le projet », « Isoler ce projet », qui n'affiche plus que lui, et « Écrire à tout le projet… ».
 
 En haut à gauche, Ledge dit sur combien d'agents il veille, ou combien de demandes d'OpenRig attendent ; un clic ouvre alors la vue Rigs, d'où « Missions » les montre. Un pack peut changer le décor, les mascottes et les animations (Réglages › Apparence).
 
