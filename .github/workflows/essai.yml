@@ -1,0 +1,9 @@
+name: Essai
+on: pull_request
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo ok
