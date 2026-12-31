@@ -166,4 +166,18 @@ describe('server: pull and merge requests', () => {
     expect(desk).toMatchObject({ mandates: [{ summary: 'All fixed' }], texts: { [mine.url.toLowerCase()]: [{ state: 'proposed', body: 'Done', by: m.session }] } });
     expect(acts).toEqual([]);
   });
+
+  it('says how a merge asked for ahead ended to a front that connects, until it is seen', async () => {
+    const mine = pr(226, 'feat/cart'), key = mine.url.toLowerCase(), end = { id: 'merge:1', key, prId: mine.id, forge: 'github', ref: '#226', outcome: 'cancelled', reason: 'pipeline', at: '2026-12-31T10:00:00.000Z' };
+    writeFileSync(join(process.env.LEDGE_HOME!, 'forge-desk.json'), JSON.stringify({ version: 1, requests: { [key]: { mandate: { key, prId: mine.id, kind: 'fix', state: 'done', startedAt: end.at, threads: [], followUp: false, prompt: '', copies: [], ended: end } } } }));
+    const forge = createForgeService({ store, run: noGit, signedIn: async () => new Set(['github.com']), installed: async () => true, readers: { gh: reader([mine]) } });
+    srv = await startServer({ store, tmux: fakeTmux(), port: 0, daemon: { version: '1.0.0', install: 'npm', systemd: false }, forge, forgeCopies: { async open() { throw new Error('none'); }, async close() { return { removed: true as const }; } } });
+    c = await connect({ port: srv.port });
+    expect((await c.next('operator.state')).merges).toEqual([end]);
+    c.send({ type: 'forge.mandate.set', requestId: 'm0', key });
+    expect(await c.next('forge.mandate.reply')).toMatchObject({ requestId: 'm0', ok: false, code: 'invalid' });
+    c.send({ type: 'forge.mandate.set', requestId: 'm1', key, seen: 'merge:1' });
+    expect(await c.next('operator.state')).toEqual({ type: 'operator.state', notices: [] });
+    expect(await c.next('forge.mandate.reply')).toMatchObject({ requestId: 'm1', ok: true });
+  });
 });

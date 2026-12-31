@@ -1096,6 +1096,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       desk, forge, copies: opts.forgeCopies, session: id => store.get(id), local: pr => folderOf(pr.host, pr.repo),
       start: async ({ cwd, prompt, launch: { role, tool, ...how } }) => (role ? (await launchRole({ ...how, cwd, prompt, role, asked: tool })).session : launch({ ...how, tool, cwd, prompt })),
       tell: (id, text) => mailbox.notify(id, text, `pr-${randomUUID()}`),
+      inside: path => store.all().some(s => s.state !== 'exited' && [s.cwd, s.workdir].some(f => f !== undefined && (f === path || f.startsWith(path + sep)))),
       onEnded: end => notifyMerge?.(end)
     });
   }

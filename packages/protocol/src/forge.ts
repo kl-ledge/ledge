@@ -164,7 +164,8 @@ export const PrJobSchema = z.object({
 });
 export type PrJob = z.infer<typeof PrJobSchema>;
 
-export const PrCommentSchema = z.object({ id: z.string(), author: z.string(), at: z.string().datetime(), body: z.string() });
+export const PrCommentSchema = z.object({ id: z.string(), author: z.string(), at: z.string().datetime(), body: z.string(),
+  /** Written by a program, when the forge says so. */ bot: z.literal(true).optional() });
 export type PrComment = z.infer<typeof PrCommentSchema>;
 /**
  * A discussion: a review thread on a line (`file`, `line`, the diff's line as `code`), or a comment on the request itself
@@ -382,7 +383,7 @@ export const MandateSchema = z.object({
   /** The request is over and its copy stays, as it may hold work that is nowhere else: where it is, and why. */
   kept: z.object({ path: z.string(), why: z.string() }).optional(),
   /** « Fusionner ensuite »: `head`, the commit the agent announced, the only one merged; `until`: given up then; `reason`: why it waits
-   *  or was cancelled, a `mergeBlockers` code or `agent` (it has not said it is done), `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
+   *  or was cancelled, a `mergeBlockers` code, `checking` (the forge works out whether it can be merged) or `agent` (it has not said it is done), `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
   mergeAfter: z.object({ state: z.enum(['waiting', 'merged', 'cancelled']), until: z.string().datetime(), head: z.string().optional(), reason: z.string().optional() }).optional()
 });
 export type Mandate = z.infer<typeof MandateSchema>;
@@ -451,7 +452,7 @@ export type PrProposedText = z.infer<typeof PrProposedTextSchema>;
 export const PR_PROPOSED_MAX = 100;
 /** What `ledge pr propose` reads in its file. Each text is checked on its own, so that a wrong one does not take the others with it. */
 export const PrProposalSchema = z.object({
-  /** The commit the agent read; the request's last one when left out. */ head: z.string().regex(/^[0-9a-f]{7,64}$/).optional(),
+  /** The commit the agent read, asked for with a text on a line; refused when it is no longer the request's last one. */ head: z.string().regex(/^[0-9a-f]{7,64}$/).optional(),
   texts: z.array(z.unknown()).max(PR_PROPOSED_MAX).optional(),
   checks: z.array(z.object({ threadId: z.string().min(1).max(200), ok: z.boolean(), body: z.string().min(1).max(4000) }).strict()).max(PR_PROPOSED_MAX).optional(),
   startWith: z.string().min(1).max(4096).optional()

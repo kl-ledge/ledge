@@ -20,7 +20,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-')); clock =
 /** A forge, copies and sessions on doubles, whose desk is a real file. */
 function world() {
   const pr: PullRequest = { id: ID, forge: 'gitlab', host: 'gitlab.example', repo: 'acme/shop', number: 41, ref: '!41', url: URL_, title: 'Fix the cart', state: 'open', branch: 'fix/cart', target: 'main', headSha: HEAD,
-    pipeline: 'ok', approvals: { given: 1 }, mergeable: true, openThreads: 1, updatedAt: '2026-12-31T09:00:00.000Z', sessions: ['on-branch'], roles: ['author'], author: 'me', me: 'me' };
+    pipeline: 'ok', approvals: { given: 1 }, mergeable: true, conflict: false, openThreads: 1, updatedAt: '2026-12-31T09:00:00.000Z', sessions: ['on-branch'], roles: ['author'], author: 'me', me: 'me' };
   const said = (id: string, author: string, at: string, body = 'x') => ({ id, author, at, body });
   const detail: PrDetail = { pr, description: 'd', author: 'me', reviewers: [], labels: [], issues: [], jobs: [], commits: [], mergeCommand: '', mergeBlockers: [], fork: false,
     threads: [{ id: 'd1', resolvable: true, resolved: false, file: 'src/a.ts', line: 2, comments: [said('1', 'pim', '2026-12-31T08:00:00.000Z', 'Why?')] }],
@@ -43,7 +43,7 @@ function world() {
       },
       copies: { async open(o) { w.asked.push(o); await w.onOpen(o); return { path: `/copies/${w.asked.length}`, cloned: false }; }, async close(p) { w.removed.push(p); return w.onClose(p); } },
       async start(r) { w.starts.push(r); await w.onStart(); add('new', 'working'); return w.sessions.get('new')!; },
-      tell: (id, text) => { w.told.push([id, text]); return true; }, onEnded: e => { w.ends.push(e); if (e.outcome === 'cancelled') w.cancelled.push(e.reason!); }
+      tell: (id, text) => { w.told.push([id, text]); return true; }, inside: path => [...w.sessions.values()].some(s => s.state !== 'exited' && s.cwd === path), onEnded: e => { w.ends.push(e); if (e.outcome === 'cancelled') w.cancelled.push(e.reason!); }
     });
     return { desk, m };
   };
@@ -55,7 +55,7 @@ const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await n
 async function handed(o: Partial<ForgeDelegate> = {}) {
   const w = world(), b = w.boot();
   await b.m.delegate(ask(o)); await settle();
-  return { w, ...b, mandate: () => b.desk.mandate(KEY)!, texts: () => b.desk.state().texts?.[KEY] ?? [], propose: (...texts: unknown[]) => b.m.command('new', '!41', { op: 'propose', proposal: { texts } }) };
+  return { w, ...b, mandate: () => b.desk.mandate(KEY)!, texts: () => b.desk.state().texts?.[KEY] ?? [], propose: (...texts: unknown[]) => b.m.command('new', '!41', { op: 'propose', proposal: { head: w.pr.headSha, texts } }) };
 }
 const general = { at: { kind: 'general' }, body: 'Done' }, reply = { at: { kind: 'reply', threadId: 'd1' }, body: 'Because', why: 'read the code' };
 const line = (n: number, side: 'old' | 'new' = 'new') => ({ at: { kind: 'line', path: 'src/a.ts', line: n, side }, body: `about ${n}` });
@@ -155,6 +155,37 @@ describe('the agent\'s texts', () => {
     expect((await h.propose({ ...reply, body: 'Again' })).texts![0]!.reason).toContain('déjà gardé');
     expect(h.texts()).toMatchObject([{ body: 'Mine now', state: 'kept', by: 'new', why: 'read the code' }]);
   });
+  it('a text the owner corrected or kept is never written over, even back to sort', async () => {
+    const h = await handed();
+    await h.propose(reply);
+    const { id, at } = h.texts()[0]!;
+    await h.desk.setText(URL_, { id, at, body: 'MY OWN WORDS', state: 'kept', headSha: HEAD });
+    h.w.detail.threads[0]!.comments.push(h.w.said('2', 'pim', '2026-12-31T10:05:00.000Z')); h.w.pr.updatedAt = '2026-12-31T10:05:00.000Z';
+    await h.m.tick();
+    expect(h.texts()[0]).toMatchObject({ state: 'proposed', note: 'answered' });
+    expect((await h.propose({ ...reply, body: 'agent again' })).texts![0]!.reason).toContain('déjà gardé');
+    expect(h.texts().map(t => t.body)).toEqual(['MY OWN WORDS']);
+    expect(JSON.stringify(h.desk.state())).not.toContain('touched');
+    // Put aside, it leaves its place to another.
+    await h.desk.setText(URL_, { id, at, body: 'MY OWN WORDS', state: 'dropped', headSha: HEAD });
+    expect((await h.propose({ ...reply, body: 'agent again' })).texts![0]!.id).toBeDefined();
+  });
+  it('a line is taken only with the commit the agent read, and refused once another is there', async () => {
+    const h = await handed({ kind: 'review' });
+    expect(h.w.starts[0]!.prompt).toContain('"head"');
+    const at = (head?: string) => h.m.command('new', '!41', { op: 'propose', proposal: { ...(head ? { head } : {}), texts: [line(2), general] } });
+    expect((await at()).texts!.map(t => t.reason ?? 'ok')).toEqual([expect.stringContaining('"head"'), 'ok']);
+    h.w.pr.headSha = NEXT; h.w.detail.files[0]!.patch = PATCH.replace('-1,3 +1,4', '-1,3 +1,5').replace(' one', ' one\n+INSERTED');
+    expect((await at(HEAD.slice(0, 8))).texts![0]!.reason).toContain(NEXT.slice(0, 8));
+    expect((await at(NEXT)).texts![0]!.id).toBeDefined();
+    expect(h.texts().find(t => t.at.kind === 'line')).toMatchObject({ headSha: NEXT, at: { code: 'INSERTED' } });
+  });
+  it('two texts for one place in one file: the second is refused and says so', async () => {
+    const h = await handed();
+    const r = await h.propose(line(2), { ...line(2), body: 'Another' }, general, general);
+    expect(r.texts!.map(t => t.reason ?? 'ok')).toEqual(['ok', expect.stringContaining('même endroit'), 'ok', expect.stringContaining('même endroit')]);
+    expect(h.texts().map(t => t.body)).toEqual(['about 2', 'Done']);
+  });
   it('only the session it is handed to is heard, under any of the request\'s names', async () => {
     const h = await handed();
     await expect(h.m.command('elsewhere', '!41', { op: 'propose', proposal: { texts: [general] } })).rejects.toMatchObject({ code: 'invalid' });
@@ -226,6 +257,24 @@ describe('the end of a mandate', () => {
     const again = h.w.boot(); await again.m.tick();
     expect(again.desk.mandate(KEY)).toMatchObject({ copies: [] });
     expect(again.desk.mandate(KEY)!.kept).toBeUndefined();
+  });
+  it('the copy also goes when the request left the lists for a day, not when it is only missing from one read', async () => {
+    const h = await handed(), all = new Set(['gitlab.example']);
+    h.desk.sync([h.w.pr], all); h.w.add('new', 'exited');
+    h.w.listed = false; h.desk.sync([], all); await h.m.tick();
+    expect(h.w.removed).toEqual([]);
+    clock += 24 * 60 * 60_000 + 1; await h.m.tick();
+    expect(h.w.removed).toEqual(['/copies/1']);
+  });
+  it('no copy goes under a session that still works in it', async () => {
+    const h = await handed();
+    h.w.sessions.get('new')!.cwd = '/copies/1';
+    await h.m.command('new', '!41', { op: 'done', summary: 'ok' });
+    h.w.onStart = async () => { throw new Error('codex is not installed'); };
+    await h.m.delegate(ask()); await settle();
+    expect([h.mandate().state, h.w.removed]).toEqual(['failed', ['/copies/2']]);
+    h.w.sessions.get('new')!.state = 'exited'; h.w.pr.state = 'closed'; await h.m.tick();
+    expect(h.w.removed).toEqual(['/copies/2', '/copies/1']);
   });
 });
 
@@ -299,6 +348,35 @@ describe('merge afterwards', () => {
     await h.done(); expect(h.after().state).toBe('waiting');
     h.w.onMerge = async () => {}; await later(h);
     expect(h.after().state).toBe('merged');
+  });
+  it('a program that comments does not stop it, whatever its name, when the forge says it is one', async () => {
+    const h = await ready();
+    h.w.detail.mergeBlockers = ['approvals']; await h.done();
+    h.w.detail.threads.push({ id: 'd3', resolvable: false, resolved: false, comments: [{ ...h.w.said('5', 'coderabbitai', '2026-12-31T10:05:00.000Z'), bot: true }] });
+    await later(h); expect(h.after().state).toBe('waiting');
+    h.w.detail.threads.push({ id: 'd4', resolvable: false, resolved: false, comments: [h.w.said('6', 'coderabbitai', '2026-12-31T10:06:00.000Z')] });
+    await later(h); expect(h.after()).toMatchObject({ state: 'cancelled', reason: 'commented' });
+  });
+  it('waits while the forge still works out whether it can be merged', async () => {
+    const h = await ready();
+    delete h.w.pr.conflict; await h.done(); await later(h);
+    expect([h.after(), h.w.merges]).toMatchObject([{ state: 'waiting', reason: 'checking' }, []]);
+    h.w.pr.conflict = false; await later(h);
+    expect([h.after().state, h.w.merges]).toEqual(['merged', [HEAD]]);
+  });
+  it('the request is not handed over again while its merge is asked for, and an answer never lands on another mandate', async () => {
+    const h = await ready();
+    let answer = (): void => {};
+    h.w.onMerge = () => new Promise(r => { answer = r; });
+    await h.done();
+    expect(h.w.merges).toEqual([HEAD]);
+    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
+    // Even one written by another way keeps what it is.
+    const other = { ...h.mandate(), startedAt: '2026-12-31T11:00:00.000Z' }; delete other.mergeAfter; delete other.tried;
+    await h.desk.setMandate(KEY, other);
+    answer(); await settle();
+    expect(h.mandate()).toEqual(other);
+    expect(createForgeDesk(join(dir, 'desk.json'), () => clock).mandate(KEY)).toEqual(other);
   });
   it('how it ended is told once, kept until it is seen, also over a restart, and never with the words of a comment', async () => {
     const h = await ready();
