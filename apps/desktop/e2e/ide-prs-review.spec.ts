@@ -105,6 +105,9 @@ test('a reviewer asked from the table', async ({ page }) => {
   const app = await boot(page);
   await app.row(LONELY.title).getByRole('button', { name: 'Choisir un relecteur' }).click();
   const box = page.getByRole('dialog', { name: 'Demander une review' });
+  // The keyboard is on the dialog, in no field: the app's shortcuts stay out.
+  for (const key of ['n', 'Control+n']) await page.keyboard.press(key);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await box.getByRole('searchbox').fill('sam');
   await expect(box.getByRole('radio')).toHaveCount(1);
   await box.getByRole('textbox', { name: 'Message, facultatif' }).fill('Quand tu peux.');

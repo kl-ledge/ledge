@@ -43,8 +43,9 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       // In the terminal every key is the shell's (its Ctrl + ² is handled and stopped by the xterm): Ledge neither acts nor takes the focus back.
       if (document.activeElement?.closest('[data-terminal]')) return;
       const { dispatch, ctx: { state, order, screen, undo, confirming, toTerminal, ide } } = latest.current;
-      const mod = e.ctrlKey || e.metaKey;
-      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+      /** A dialog that is no `nav.modal` is open: what it asks comes before a new session or the screen's own keys. Ctrl K and Escape keep their part. */
+      const under = !state.modal && dialogOn(document);
       // Ctrl W never closes the window (WebView2), whatever owns the keyboard; nor Ctrl Shift W (Chromium's « close the window »).
       if (ide && mod && !e.altKey && key === 'w') e.preventDefault();
       // Nor does Ctrl N reach WebView2, which would open a window.
@@ -57,7 +58,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       if (tk === 'thread') { if (!state.modal && toTerminal?.(document)) e.preventDefault(); return; }
       if (mod && !e.altKey && key === 'k') { e.preventDefault(); dispatch({ type: 'modal', modal: { kind: 'search' } }); return; }
       // Ctrl N, in a field too. Under a dialog it does nothing.
-      if (isNew(e)) { if (!state.modal && !dialogOn(document)) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
+      if (isNew(e)) { if (!state.modal && !under) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
       // The IDE's panels, VS Code's keys: they act inside a field too (the terminal returned above).
       if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j' || e.key === '/')) { e.preventDefault(); if (e.key === '/') ide.tasks?.(); else ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
       // Ctrl \ splits the focused group, as VS Code, in a field too. The key, not its place: AltGr (\ on AZERTY) reports Ctrl + Alt
@@ -74,7 +75,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
         e.preventDefault(); dispatch({ type: 'escape' }); return;
       }
       if (state.modal?.kind === 'search') return;
-      if (state.modal || typing(document.activeElement)) return;
+      if (state.modal || under || typing(document.activeElement)) return;
 
       const { place } = state;
       if (e.altKey && !mod) {
