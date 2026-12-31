@@ -2847,6 +2847,11 @@ export const fr = {
     showAll: 'Tout afficher', recentlyMerged: 'Fusionnées récemment', unfold: 'Afficher', fold: 'Replier',
     readMore: 'Lire la suite', targetPipe: (target: string, state: string) => `pipeline de ${target} ${state}`,
     // A request's page (docs/mockups/mr-pr/index.html).
+    changedFiles: 'Fichiers modifiés', unified: 'Unifié', sideBySide: 'Côte à côte', wholePr: (kind: string) => `Toute la ${kind}`, sinceMe: 'Depuis ton passage', hideAux: (n: number) => `Cacher tests et traductions (${n})`,
+    seenCount: (seen: number, n: number) => `${seen} sur ${plural(n, `${n} fichier vu`, `${n} fichiers vus`)}`, seen: 'Vu', notKept: (reason: string) => `« Vu » non gardé : ${reason}`, root: 'racine',
+    change: { added: 'nouveau', removed: 'supprimé' } as Record<'added' | 'removed', string>, renamedFrom: (path: string) => `renommé depuis ${path}`, onlyRenamed: 'Renommé, sans autre changement.',
+    bigFile: (n: number) => `Gros fichier, ${n} lignes changées.`, longFile: 'Fichier trop long pour être chargé d’avance.', load: 'Charger', noText: 'Pas de texte à montrer : fichier binaire ou vide.', noPatch: 'Les lignes de ce fichier ne sont pas disponibles ici.',
+    fileMoved: 'La branche a bougé depuis ta lecture.',
     tab: { thread: 'Fil', changes: 'Fichiers' }, commits: 'Commits', noCommit: 'Aucun commit.',
     openedBy: (ago: string | null, who: string) => `ouverte${ago ? ` ${ago}` : ''} par ${who}`,
     noCi: 'Pas de pipeline', pipeNow: (state: string, ago: string | null) => `Pipeline ${state}${ago ? ` ${ago}` : ''}`, noConflictAfter: (pipe: string) => `${pipe}, aucun conflit.`,

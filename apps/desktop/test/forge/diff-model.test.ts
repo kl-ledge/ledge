@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffRows, excerpt, rowOfLine } from '../../src/forge/diffModel';
+import { diffRows, excerpt, isAux, paint, rowOfLine, splitRows } from '../../src/forge/diffModel';
 
 const PATCH = '@@ -10,4 +10,5 @@ export function total() {\n a\n-b\n+B\n+C\n d\n@@ -40 +41 @@\n-old\n+new\n\\ No newline at end of file\n';
 describe('diffRows', () => {
@@ -24,5 +24,27 @@ describe('the lines around a comment', () => {
     expect(rows[rowOfLine(rows, 11, '-b')]!.text).toBe('b');
     expect(rows[rowOfLine(rows, 11)]!.text).toBe('B');
     expect(rows[rowOfLine(rows, 40)]!.text).toBe('old');
+  });
+});
+describe('side by side', () => {
+  it('holds the same lines as the unified view, each once, a removed one facing an added one', () => {
+    const rows = diffRows(PATCH), pairs = splitRows(rows);
+    expect([...new Set(pairs.flatMap(p => [p.left, p.right]).filter(i => i !== undefined))].sort((a, b) => a - b)).toEqual(rows.map((_, i) => i));
+    expect(pairs.map(p => [p.left, p.right].map(i => (i === undefined ? null : rows[i]!.text)))).toEqual([['export function total() {', null], ['a', 'a'], ['b', 'B'], [null, 'C'], ['d', 'd'], ['', null], ['old', 'new']]);
+  });
+});
+describe('what « Cacher tests et traductions » hides', () => {
+  it('tests, translations and lock files, whatever the language', () => {
+    for (const p of ['test/a.ts', 'src/a.test.tsx', 'a/__tests__/b.js', 'src/locales/fr.json', 'src/i18n/en.ts', 'pnpm-lock.yaml', 'package-lock.json', 'Cargo.lock', 'yarn.lock']) expect(isAux(p), p).toBe(true);
+    for (const p of ['src/latest.ts', 'src/block.ts', 'src/lock.ts', 'src/contest/a.ts', 'src/specs.ts', 'locale.ts']) expect(isAux(p), p).toBe(false);
+  });
+});
+describe('a line\'s colours', () => {
+  it('words, strings and comments, the text left whole', () => {
+    const tones = (s: string) => paint(s).filter(p => p.tone).map(p => [p.tone, p.text]);
+    expect(tones("const a = 'x if y';")).toEqual([['k', 'const'], ['s', "'x if y'"]]);
+    expect(tones('  // return null')).toEqual([['c', '  // return null']]);
+    expect(tones('# a note')).toEqual([['c', '# a note']]);
+    for (const s of ["const a = 'x'; b", '', 'return', "it's"]) expect(paint(s).map(p => p.text).join('')).toBe(s);
   });
 });

@@ -8,7 +8,7 @@ import { factText } from './factText';
 import { MergeConfirm } from './MergeConfirm';
 import { personName } from './names';
 import { PipeDot } from './PipeDot';
-import { PrChanges } from './PrChanges';
+import { PrChanges, type DiffTarget } from './PrChanges';
 import { PrCommits } from './PrCommits';
 import { PrPipelineTab } from './PrPipelineTab';
 import { PrRail } from './PrRail';
@@ -25,7 +25,7 @@ export interface PrPageProps {
   gone?: boolean;
   /** Its machine: whether it can be acted on, its name, when its requests were last read. */
   reach?: MachineReach; machine?: string; readAt?: number | null;
-  fleet: Pick<Fleet, 'prDetail' | 'prAct'>;
+  fleet: Pick<Fleet, 'prDetail' | 'prAct'> & Partial<Pick<Fleet, 'prFile'>>;
   agent: PrAgent | null;
   /** The other requests known, for those of the same ticket, and how to open one. */
   others?: readonly FleetPullRequest[]; onOpenPr?(pr: FleetPullRequest): void;
@@ -36,6 +36,8 @@ export interface PrPageProps {
   /** The system browser. */
   onOpenUrl(url: string): void;
   notify(text: string): void;
+  /** The files marked « Vu », with the print each was seen at, and how to mark one; absent when the local daemon keeps none. */
+  seen?: Readonly<Record<string, string>>; onSeen?(path: string, print: string | null): Promise<void>;
   /** Raised each time « Fusionner… » is pressed in the table: the confirmation opens, if the request can still be merged. */
   askMerge?: number;
   now?(): number;
@@ -50,7 +52,7 @@ const NO_PRS: readonly FleetPullRequest[] = [];
 /** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
  *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
  *  request, again when it changes. */
-export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0, now = Date.now }: PrPageProps): JSX.Element {
+export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0, seen, onSeen, now = Date.now }: PrPageProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, at = now();
   // Its machine down, offline, or the request as last read: every action off, its reason in the tip; « Ouvrir sur … » stays.
@@ -64,8 +66,8 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const [drafts, setDrafts] = useState<Record<string, string>>(() => DRAFTS.get(pr.id) ?? {});
   const [failures, setFailures] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  /** The file « Voir dans le diff » asks for. */
-  const [seen, setSeen] = useState<string>();
+  /** The line « Voir dans le diff » goes to: asked once, a file chosen later by hand is not brought back to it. */
+  const [target, setTarget] = useState<DiffTarget>();
   const [n, setN] = useState(0);
   const reload = useCallback(() => setN(x => x + 1), []);
 
@@ -150,10 +152,12 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     ['pipeline', <>{f.pipeline}{pr.pipeline !== 'none' && <PipeDot status={pr.pipeline} />}</>],
     ['commits', <>{f.commits}{detail && <span className="mut">{detail.commits.length}</span>}</>]
   ];
-  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges key={seen} detail={d} ctx={ctx} at={seen} />
+  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} seen={seen} onReload={reload} reason={e => reason(e as Failure)}
+      onSeen={onSeen && ((path, print) => { onSeen(path, print).catch((e: Failure) => notify(f.notKept(reason(e)))); })}
+      readFile={path => (fleet.prFile ? fleet.prFile(pr.id, pr.machineId, path, d.pr.headSha) : Promise.reject({ code: 'outdated' }))} />
     : tab === 'pipeline' ? <PrPipelineTab pr={pr} detail={d} now={at} down={down} why={why} busy={pending.has('rerun')} onRerun={rerun} readLog={readLog} />
     : tab === 'commits' ? <PrCommits detail={d} now={at} host={f.host[pr.forge]} onOpenUrl={onOpenUrl} />
-    : <PrThreadTab detail={d} ctx={ctx} onSeeInDiff={x => { setSeen(x.file); setTab('changes'); }} />);
+    : <PrThreadTab detail={d} ctx={ctx} onSeeInDiff={x => { setTarget({ file: x.file!, line: x.line, code: x.code }); setTab('changes'); }} />);
   return (
       <div className="prp">
         <div className="prp-dh">
@@ -167,7 +171,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
             <span className="mono">{pr.branch} → {pr.target}</span></div>
           {merge && detail && !ended ? <MergeConfirm pr={pr} fleet={fleet} command={detail.mergeCommand} machine={machine} notify={notify} blocked={!ready || down} unread={nobody} why={why}
             onDone={() => { setMerge(false); reload(); }} onReload={() => { setMerge(false); reload(); }} onCancel={() => setMerge(false)} /> : banner()}
-          <div className="prp-tl" role="tablist" aria-label={pr.ref}>{tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
+          <div className="prp-tl" role="tablist" aria-label={pr.ref}>{tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTarget(undefined); setTab(k); }}>{label}</button>)}</div>
         </div>
         <div className="prp-scroll" key={tab} data-keep-scroll>
           {!detail ? unread === null && !gone && <p className="prp-empty" role="status">{f.loading}</p>

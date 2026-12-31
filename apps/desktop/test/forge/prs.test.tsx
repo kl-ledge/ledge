@@ -118,7 +118,7 @@ describe('a request\'s page', () => {
     expect(th.querySelector('.hit')).toHaveTextContent('ttl');
     fireEvent.click(screen.getByRole('button', { name: 'Voir dans le diff' }));
     expect(tab(/fichiers/)).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('option', { name: /cart/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('region', { name: 'src/cart.ts' }).querySelector('.hit')).toHaveTextContent('ttl');
   });
 
   it('an opinion written in a comment is not an approval', async () => {

@@ -146,7 +146,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
   /** Windows without WSL (docs/mockups/ledge-windows-native.md §4): what `agents.status` answers, and how an `agents.install`
    *  ends (`hold`: never, the install still running); a successful one marks the agent found. Give `daemon.agents` too. */
   agents?: { status: AgentStatus[]; install?: (tool: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } };
-  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
+  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; /** The patches `forge.file` gives, by path. */ patches?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
   const threads = new Map(Object.entries(extras.threads ?? {}).map(([id, items]) => [id, [...items]]));
   const sessions = new Map(initial.map(s => [s.id, s]));
   /** OpenRig's state once an action changed it (`rigAct`). */
@@ -171,7 +171,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
     if (projects) ws.send(JSON.stringify({ type: 'projects', projects }));
     if (island !== 'unknown') ws.send(JSON.stringify({ type: 'island', prefs: island }));
     if (usage) ws.send(JSON.stringify({ type: 'usage.state', ...usage }));
-    if (extras.forge) ws.send(JSON.stringify({ type: 'forge.desk', hidden: extras.forge.hidden ?? {}, seen: {} }));
+    if (extras.forge) ws.send(JSON.stringify({ type: 'forge.desk', hidden: extras.forge.hidden ?? {}, seen: extras.forge.seen ?? {} }));
     if (extras.forge) ws.send(JSON.stringify({ type: 'forge.state', prs: extras.forge.prs, forges: extras.forge.forges ?? [], ...(extras.forge.followed ? { followed: extras.forge.followed } : {}), ...(extras.forge.mine ? { mine: extras.forge.mine } : {}) }));
     for (const b of browsers.values()) if (b.live.state !== 'none') ws.send(JSON.stringify({ type: 'browser.live', ...b.live }));
     ws.onMessage(m => {
@@ -355,11 +355,18 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       if (msg.type === 'report.preview' && extras.report) ws.send(JSON.stringify({ type: 'report.preview.reply', requestId: msg.requestId, items: extras.report.items, login: 'paradow', ...(msg.log && extras.report.log !== undefined ? { log: extras.report.log, logId: 'log-1' } : {}) }));
       if (msg.type === 'report.create' && extras.report) ws.send(JSON.stringify({ type: 'report.created', requestId: msg.requestId, ...extras.report.created }));
       if (msg.type === 'report.ignore' && extras.report) ws.send(JSON.stringify({ type: 'report.ignored', requestId: msg.requestId, ok: true }));
+      if (msg.type === 'forge.file' && extras.forge) {
+        const patch = extras.forge.patches?.[msg.path];
+        ws.send(JSON.stringify({ type: 'forge.file.reply', requestId: msg.requestId, ...(patch ? { ok: true, patch } : { ok: false, code: 'not_offered', message: 'no text' }) }));
+      }
       if (msg.type === 'forge.desk.set' && extras.forge) {
         const hidden = { ...extras.forge.hidden };
         if (msg.hidden) hidden[msg.key] = msg.hidden; else if (msg.hidden === null) delete hidden[msg.key];
         extras.forge.hidden = hidden;
-        ws.send(JSON.stringify({ type: 'forge.desk', hidden, seen: {} }));
+        const seen = { ...extras.forge.seen };
+        if (msg.seen) { const { [msg.seen.path]: _, ...rest } = seen[msg.key] ?? {}; seen[msg.key] = msg.seen.print === null ? rest : { ...rest, [msg.seen.path]: msg.seen.print }; }
+        extras.forge.seen = seen;
+        ws.send(JSON.stringify({ type: 'forge.desk', hidden, seen }));
         ws.send(JSON.stringify({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }));
       }
       if (msg.type === 'forge.act' && extras.forge) {

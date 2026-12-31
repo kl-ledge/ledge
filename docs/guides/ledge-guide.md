@@ -420,7 +420,7 @@ Une MR ou une PR. En haut : sa référence, son dépôt, son ticket, son titre, 
 
 Quatre onglets dessous :
 - « Fil » : les fils ouverts d'abord, avec les lignes de code autour du commentaire et « Voir dans le diff », puis la description, les commentaires généraux et les fils résolus, repliés ; on répond, on résout, on commente. Un texte commencé est gardé si on change d'onglet ;
-- les fichiers modifiés, avec leurs commentaires ;
+- les fichiers modifiés, tous à la suite, la liste à gauche : « Unifié » ou « Côte à côte », « Cacher tests et traductions », « Vu » qui replie un fichier et se décoche si son contenu change, « Depuis ton passage » (seulement ce qui a changé depuis ta dernière relecture, quand la forge permet de le savoir). Un gros fichier est replié, un fichier trop long se charge à la demande ; les commentaires sont sous leur ligne ;
 - « Pipeline » : les jobs par étape, et le journal du job choisi (celui qui a échoué d'abord) ;
 - « Commits » : un clic ouvre le commit sur sa forge.
 

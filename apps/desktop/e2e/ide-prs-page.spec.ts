@@ -17,9 +17,21 @@ const FAILED = pr({ number: 14, title: 'Calculer la TVA par ligne', pipeline: 'f
 const READY = pr({ number: 16, title: 'Mettre à jour les dépendances', approvals: { given: 0, required: 0 }, mergeable: true });
 const TWIN = pr({ number: 18, title: 'SHOP-142 Afficher le panier gardé', repo: 'shop-web', pipeline: 'run' });
 const PATCH = `@@ -8,7 +8,9 @@ import { store } from './store';\n export interface Cart { id: string; lines: Line[] }\n \n /** Keeps a cart once its session is gone. */\n-export const keep = (cart: Cart) => store.set(cart.id, cart);\n+const TTL_MIN = 30;\n+export const keep = (cart: Cart) =>\n+  store.set(cart.id, cart, { ttl: TTL_MIN * 60 });\n \n export const drop = (id: string) => store.delete(id);\n export const read = (id: string) => store.get(id);`;
+const many = (n: number) => `@@ -1,1 +1,${n + 1} @@\n import { it } from 'vitest';\n${Array.from({ length: n }, (_, i) => `+it('case ${i}', () => {});`).join('\n')}`;
+/** What the files' tab meets: a big file, a long one left out, a renamed, a new, a deleted, a binary one, tests and translations. */
+const FILES: PrDetail['files'] = [
+  { path: 'src/cart/keep.ts', added: 3, removed: 1, patch: PATCH, print: 'p1' },
+  { path: 'src/cart/restore.ts', added: 5, removed: 0, change: 'added', print: 'p2', patch: "@@ -0,0 +1,5 @@\n+// Gives the cart back at the next sign-in.\n+import { store } from './store';\n+export async function restore(id: string) {\n+  return (await store.get(id)) ?? null; // a very long line that has to scroll in one column and to wrap when it is shown side by side with the other one\n+}" },
+  { path: 'src/cart/old.ts', added: 0, removed: 2, change: 'removed', print: 'p3', patch: "@@ -1,2 +0,0 @@\n-export const lost = true;\n-export default lost;" },
+  { path: 'src/pay/amount.ts', from: 'src/pay/total.ts', added: 0, removed: 0, change: 'renamed', print: 'p4' },
+  { path: 'src/pay/table.ts', added: 300, removed: 0, print: 'p5', patch: many(300) },
+  { path: 'src/pay/rates.json', added: 9000, removed: 12, more: true, print: 'p6' },
+  { path: 'src/assets/cart.png', added: 0, removed: 0, change: 'added', print: 'p7' },
+  { path: 'src/locales/fr.json', added: 1, removed: 1, print: 'p8', patch: '@@ -4,3 +4,3 @@\n {\n-  "cart": "Panier"\n+  "cart": "Votre panier"\n }' },
+  { path: 'test/cart/keep.test.ts', added: 24, removed: 0, print: 'p9', patch: many(24) }];
 const base: Omit<PrDetail, 'pr'> = { description: '', author: 'ana.roy', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [{ path: 'src/cart/keep.ts', added: 3, removed: 1, patch: PATCH }, { path: 'src/cart/keep.test.ts', added: 24, removed: 0 }], commits: [], mergeCommand: 'glab mr merge 16 --sha a41c9e2', mergeBlockers: [] };
 const DETAILS: Record<string, Omit<PrDetail, 'pr'>> = {
-  [TALK.id]: { ...base, reviewers: [{ name: 'marc.petit', state: 'approved' }, { name: 'lea.martin', state: 'pending' }], mergeBlockers: ['approvals'],
+  [TALK.id]: { ...base, reviewers: [{ name: 'marc.petit', state: 'approved' }, { name: 'lea.martin', state: 'pending' }], mergeBlockers: ['approvals'], files: FILES, sinceMe: { from: '5d10aa2', files: [FILES[1]!] },
     description: 'Le panier reste trente minutes après la fin de la session.\n\n## Ce qui change\n\n- le panier est écrit avec une durée ;\n- il est relu à la prochaine connexion.\n\nVoir la [note de conception](https://example.invalid/note).',
     threads: [
       { id: 't1', resolvable: true, resolved: false, file: 'src/cart/keep.ts', line: 11, code: '+const TTL_MIN = 30;', comments: [{ id: 'c1', author: 'lea.martin', at: ago(60), body: 'Le délai de **trente minutes** vient d’où ? Je préférerais une valeur lue dans la configuration.' }, { id: 'c2', author: 'ana.roy', at: ago(40), body: 'De la durée d’une session. Je la sors en configuration.' }] },
@@ -38,7 +50,7 @@ async function open(page: Page, theme: 'dark' | 'light', width: number) {
   await page.addInitScript(t => { try { localStorage.setItem('desktop.lang', 'fr'); localStorage.setItem('desktop.theme', t); } catch { /* ignore */ } }, theme);
   await seedAtelier(page);
   await fakeDaemon(page, sessions, { projects: twoProjects, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true, forgeDesk: true } as never,
-    forge: { prs: [TALK], mine: [FAILED, READY, TWIN], details: DETAILS, logs: { d: '$ pnpm test:integration\n ✓ panier vide\n ✕ TVA par ligne\nError: attendu 20,00, reçu 19,99\n    at tva.test.ts:41' } } });
+    forge: { patches: { 'src/pay/rates.json': '@@ -1,1 +1,2 @@\n {\n+  "be": 21' }, prs: [TALK], mine: [FAILED, READY, TWIN], details: DETAILS, logs: { d: '$ pnpm test:integration\n ✓ panier vide\n ✕ TVA par ligne\nError: attendu 20,00, reçu 19,99\n    at tva.test.ts:41' } } });
   await page.goto('/');
   const activity = page.getByRole('navigation', { name: 'Barre d’activité' });
   await activity.getByRole('button', { name: 'MR et PR', exact: true }).click();
@@ -64,7 +76,27 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 1000], [
     await talk.locator('.prp-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
     await shot('thread-end');
     await talk.getByRole('button', { name: 'Voir dans le diff' }).click();
+    await expect(talk.locator('.prp-file').first().locator('.hit')).toBeInViewport();
     await shot('changes');
+    const file = (path: string) => talk.getByRole('region', { name: path });
+    await talk.getByRole('button', { name: 'Côte à côte' }).click();
+    await talk.locator('.prp-scroll').evaluate(el => { el.scrollTop = 0; });
+    await shot('changes-split');
+    await talk.getByRole('button', { name: 'Unifié' }).click();
+    await file('src/cart/restore.ts').getByRole('checkbox', { name: 'Vu' }).click();
+    await expect(talk.locator('.prp-bar small')).toHaveText('1 sur 9 fichiers vus');
+    await expect(file('src/cart/restore.ts').locator('.prp-ln')).toHaveCount(0);
+    await file('src/pay/rates.json').getByRole('button', { name: 'Charger' }).click();
+    await expect(file('src/pay/rates.json').locator('.add')).toContainText('21');
+    await talk.locator('.prp-fl', { hasText: 'amount.ts' }).click();
+    await shot('changes-kinds');
+    // A file chosen in the list comes under the tools, never behind them.
+    const [bar, head] = await Promise.all([talk.locator('.prp-bar').boundingBox(), file('src/pay/amount.ts').locator('header').boundingBox()]);
+    expect.soft(head!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 2);
+    await talk.getByRole('checkbox', { name: /^Cacher tests/ }).click();
+    await expect(talk.locator('.prp-file')).toHaveCount(7);
+    await talk.getByRole('button', { name: 'Depuis ton passage' }).click();
+    await expect(talk.locator('.prp-file')).toHaveCount(1);
     await talk.getByRole('tab', { name: /^Commits/ }).click();
     await expect(talk.locator('.prp-cm')).toHaveCount(2);
     await shot('commits');

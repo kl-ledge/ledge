@@ -4,7 +4,7 @@ import { prFact, type PipeStatus, type PrFile } from '@ledge/protocol';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import type { Messages } from '../i18n/messages';
 import { useI18n } from '../i18n/lang';
-import type { DiffRow } from './diffModel';
+import { paint, type DiffRow } from './diffModel';
 import { personName } from './names';
 
 /** A person's round mark with their initials, ticked once they approved. */
@@ -34,7 +34,7 @@ export function approvalsOf(pr: FleetPullRequest, t: Messages): { by: readonly s
 
 /** « +12 −3 ». */
 export const Counts = ({ file }: { file: Pick<PrFile, 'added' | 'removed'> }): JSX.Element =>
-  <span className="prp-pm"><span className="ok">+{file.added}</span>{file.removed > 0 && <> <span className="bad">−{file.removed}</span></>}</span>;
+  <span className="prp-pm">{file.added > 0 && <span className="ok">+{file.added}</span>}{file.added > 0 && file.removed > 0 && ' '}{file.removed > 0 && <span className="bad">−{file.removed}</span>}</span>;
 
 /** A description or a comment, as Markdown; a long one is cut, with « Lire la suite ». The forges' hidden notes (HTML comments) stay hidden. */
 export function LongText({ text, max = 520 }: { text: string; max?: number }): JSX.Element {
@@ -48,10 +48,13 @@ export function LongText({ text, max = 520 }: { text: string; max?: number }): J
   </>;
 }
 
-const SIGN = { add: '+', del: '−', same: '', hunk: '' } as const;
+export const SIGN = { add: '+', del: '−', same: '', hunk: '' } as const;
+/** A line of code with its words, strings and comments coloured. */
+export const Painted = ({ text }: { text: string }): JSX.Element =>
+  <span>{text ? paint(text).map((p, i) => (p.tone ? <span key={i} className={p.tone}>{p.text}</span> : p.text)) : ' '}</span>;
 /** One line of a diff: its numbers before and after, its sign, its text. */
 export function DiffLine({ row, hit = false }: { row: DiffRow; hit?: boolean }): JSX.Element {
   const { t } = useI18n();
   if (row.kind === 'hunk') return <div className="prp-ln hunk">{row.text || (row.new !== undefined ? t.forge.line(row.new) : ' ')}</div>;
-  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}><i>{row.old}</i><i>{row.new}</i><span>{SIGN[row.kind]}</span><span>{row.text || ' '}</span></div>;
+  return <div className={`prp-ln ${row.kind}${hit ? ' hit' : ''}`}><i>{row.old}</i><i>{row.new}</i><span>{SIGN[row.kind]}</span><Painted text={row.text} /></div>;
 }

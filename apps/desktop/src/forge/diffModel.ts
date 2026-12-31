@@ -42,3 +42,37 @@ export function excerpt(patch: string, line: number, code?: string): { rows: Dif
   while (to < i + 3 && to < rows.length && rows[to]!.kind !== 'hunk') to++;
   return { rows: rows.slice(from, to), hit: i - from };
 }
+
+/** The same rows side by side: what is before on the left, what is after on the right, by their index; a hunk's row spans both. */
+export function splitRows(rows: readonly DiffRow[]): { left?: number; right?: number; hunk?: true }[] {
+  const out: { left?: number; right?: number; hunk?: true }[] = [];
+  for (let i = 0; i < rows.length;) {
+    const kind = rows[i]!.kind;
+    if (kind === 'hunk') { out.push({ left: i++, hunk: true }); continue; }
+    if (kind === 'same') { out.push({ left: i, right: i++ }); continue; }
+    const del: number[] = [], add: number[] = [];
+    while (rows[i]?.kind === 'del') del.push(i++);
+    while (rows[i]?.kind === 'add') add.push(i++);
+    for (let j = 0; j < Math.max(del.length, add.length); j++) out.push({ ...(del[j] !== undefined ? { left: del[j] } : {}), ...(add[j] !== undefined ? { right: add[j] } : {}) });
+  }
+  return out;
+}
+
+/** A test, a translation or a lock file: what « Cacher tests et traductions » hides. */
+export const isAux = (path: string): boolean => /(^|\/)(tests?|__tests__|__fixtures__|__snapshots__|e2e)\/|\.(test|spec)\.[^/]+$|(^|\/)(locales?|i18n|translations)\/|(^|\/)[^/]*(-lock\.(json|ya?ml)|\.lock|\.lockb)$/i.test(path);
+
+const WORDS = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|\b(const|let|var|return|if|else|for|of|in|while|await|async|export|import|from|throw|new|function|try|except|raise|catch|finally|def|class|extends|implements|interface|enum|public|private|protected|static|final|void|self|this|with|pub|fn|use|impl|match|mut|type|not|and|or|null|undefined|None|true|false|True|False)\b/g;
+export interface Paint { text: string; tone?: 'k' | 's' | 'c' }
+/** A line's words, strings and comments, for their colours: a glance, whatever the language, never a real parse. */
+export function paint(text: string): Paint[] {
+  if (/^\s*(\/\/|#(?!\w+\s*[({:])|\*|\/\*|<!--)/.test(text)) return [{ text, tone: 'c' }];
+  const out: Paint[] = [];
+  let at = 0;
+  for (const m of text.matchAll(WORDS)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ text: m[0], tone: m[1] !== undefined ? 's' : 'k' });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length || !out.length) out.push({ text: text.slice(at) });
+  return out;
+}

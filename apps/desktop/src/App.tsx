@@ -4,7 +4,7 @@ import { ReportDialog } from './report/ReportDialog';
 import { appVersion } from './update/bridge';
 import { VoiceSync } from './voice/VoiceSync';
 import { canBroadcast, daemonStore, qualify, prOfSession, prsFailing, sessionForge, projectOf, splitId, withProjectOrder, type BroadcastTo, type FleetPullRequest, useIsland, useMobile, useMobileError, useProjects, useTokenAbsence, usePeer, type DaemonClient } from '@ledge/fleet';
-import { isOmpSeat, labelledName, remoteProjectKey, sortSessions, type Project, type Projects, type Session } from '@ledge/protocol';
+import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type Project, type Projects, type Session } from '@ledge/protocol';
 import { LangProvider, loadLang, messagesFor, saveLang, useI18n, type Lang } from './i18n/lang';
 import { loadMessages } from './i18n/messages';
 import { useFleet } from './fleet/useFleet';
@@ -134,6 +134,7 @@ import { tileToDock } from './ide/termDrag';
 import { addTerm, besideTerm, joinTerm, createPanelStore, isTerminalRef, openTerm, panelViewer, removeTerm, stackTerm, usePanel } from './workspace/panel';
 
 const NO_PROJECTS: readonly Project[] = [];
+const NO_SEEN: Readonly<Record<string, string>> = {};
 const NO_SHELLS: ShellsAvailable = { wsl: null, powershell: false, cmd: false, gitBash: false };
 
 /** Ledge's terminal colours as the root's tokens give them now. */
@@ -1176,6 +1177,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         if (!p) return forge.reading ? null : <p className="prp-empty">{t.forge.goneBlank}</p>;
         const a = prAgentOf(p);
         return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge[p.id] ?? 0} gone={!listed}
+          {...(forge.desk ? { seen: forge.desk.seen[prKey(p.url)] ?? NO_SEEN, onSeen: (path: string, print: string | null) => fleet!.setDesk(p.url, { seen: { path, print } }) } : {})}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}
