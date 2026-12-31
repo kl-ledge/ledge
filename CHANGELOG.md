@@ -16,7 +16,10 @@ Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
 - **Notifications du téléphone et de l'iPad :** Ledge envoyait parfois un identifiant mal formé, que le service de notification pouvait refuser. Si un problème de la surveillance des issues n'a pu être envoyé à aucun appareil, Ledge réessaie pendant une dizaine de minutes.
 
-Les cartes et les captures demandent aussi la mise à jour du démon.
+### Autres
+
+- Le site a un guide de la surveillance des issues GitHub, avec tous ses réglages.
+- Les cartes et les captures demandent aussi la mise à jour du démon.
 
 ## 0.94.0 - 2026-12-31
 
