@@ -14,12 +14,13 @@ Goal: in the chat, tell « the agent waits on a command » from « the agent doe
 
 | | Foreground (the agent waits for it) | Background (`run_in_background`, Claude Code) |
 |---|---|---|
-| Known today | start, description, elapsed, end (all agents but OMP's jobs) | start, description, end (its `<task-notification>`, a TaskStop, the session's end); nothing in between; Claude Code only |
-| Shown today | at the thread's foot: spinner, « Commande », its description, elapsed (scene 1) | the sidebar's `>_` line under the task (issue #1); **not in the chat** |
+| Known today | start, description (Claude Code), elapsed, end (all agents but OMP's jobs) | start, description, end (its `<task-notification>`, a TaskStop, the session's end); nothing in between; Claude Code only |
+| Shown today | at the thread's foot: spinner, « Commande », the command line, elapsed (scene 1 shows its description: question 4) | the sidebar's `>_` line under the task (issue #1); **not in the chat** |
 
-**Guillaume's screenshot is a bug, not a missing view.** Two Bash calls ran in a turn opened by a `<task-notification>` (the « TASK
-Done » card), and their rows never showed: the chat said « Reading your message… ». Fixed, the thread's foot shows the foreground
-command as in scene 1. That fix needs no mockup (it restores what is approved); it goes to dev-back as a bug.
+**What his screenshot shows** (dev-back, corrected 07:34Z): the 5 s the model read before its first tool, not a bug. A foreground
+command already shows at the thread's foot with its timer. What is really missing: a **background** command after its call returned,
+and through the time after the turn ends (the agent looks idle). One visible change to the foot is proposed too (question 4): Claude
+Code's description of the command (« Voir ce qui a changé depuis le dernier passage ») instead of the raw command line.
 
 ## 2. The new view: « Commandes » above the reply field
 
@@ -57,12 +58,13 @@ Captures: `ledge-shell-dock-{work,idle,both,folded}-{dark,light}.png`, their `-z
 
 ## 5. Questions for Guillaume (« ok » = all (a))
 
-1. **A foreground command:** (a) at the thread's foot, as today, once the bug that hid it is fixed; (b) also a row in the tray while
-   it runs.
+1. **A foreground command:** (a) at the thread's foot, as today; (b) also a row in the tray while it runs.
 2. **Background commands:** (a) their own « Commandes » tray, stacked over the subagents' when both; (b) rows inside the subagents'
    tray, renamed « En arrière-plan ».
 3. **A click on a command's row:** (a) nothing, the tooltip says the rest; (b) « Voir la sortie »: its output file in the right panel
    (Claude Code, this PC only; one more field for dev-back).
+4. **The foreground line at the thread's foot:** (a) the description Claude Code gives the command (scene 1), else the command as
+   today (Codex, Cursor, Antigravity give none); (b) the command line, as today.
 
 ## 6. Not drawn (for the lead)
 
