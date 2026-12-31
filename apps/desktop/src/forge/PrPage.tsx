@@ -139,7 +139,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   }, [askMerge, onMergeTaken, detail, ready]);
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
-  const review: Review | undefined = texts && onText && detail ? { texts, save: onText, headSha: read ?? detail.pr.headSha, reason: e => reason(e as Failure) } : undefined;
+  const review: Review | undefined = texts && onText && detail ? { texts, save: onText, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', reason: e => reason(e as Failure) } : undefined;
   const moved = behind || (read !== null && detail !== null && read !== detail.pr.headSha), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
   // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
   // found again are to look at once more, never sent as they are.

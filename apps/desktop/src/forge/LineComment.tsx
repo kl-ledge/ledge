@@ -19,7 +19,8 @@ export function LineComment({ text, review, gone, focus }: { text: LineText; rev
   </>;
   if (!editing) return (
     <div className="prp-mine">
-      <div className="prs-r"><b>{f.inReview}</b><button type="button" className="prs-btn q" disabled={text.state === 'sending'} onClick={() => set('proposed')}>{f.edit}</button></div>
+      <div className="prs-r"><b>{f.inReview}</b>{/* Perhaps already on the forge: it can be put aside, not changed. */}
+        <button type="button" className="prs-btn q" disabled={review.locked || text.state === 'sending'} onClick={() => set(text.state === 'unsure' ? 'dropped' : 'proposed')}>{text.state === 'unsure' ? f.drop : f.edit}</button></div>
       <div className="txt">{text.body}</div>{foot}
     </div>
   );

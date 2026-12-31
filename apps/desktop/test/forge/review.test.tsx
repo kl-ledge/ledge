@@ -194,6 +194,25 @@ describe('publishing', () => {
     expect(prAct).toHaveBeenLastCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t2', 't3'] }));
   });
 
+  it('a sending cut off: the text can be put aside, not changed, and is asked again even when its line has gone', async () => {
+    const { prAct, texts } = await show(pr(), {}, [line('t1', { state: 'unsure', at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 9;' } }), { id: 'g', at: { kind: 'general' }, body: 'Voilà', headSha: HEAD, by: 'owner', state: 'unsure' }]);
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t1', 'g'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' })); await settle();
+    expect(texts()[0]).toMatchObject({ id: 't1', state: 'dropped' });
+  });
+
+  it('nothing can be changed in what is being sent', async () => {
+    let done!: () => void;
+    await show(pr(), {}, [line('t1')], () => new Promise<void>(r => { done = r; }));
+    fireEvent.click(go()); await settle();
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeDisabled();
+    await act(async () => done());
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeEnabled();
+  });
+
   it('every text gone but the verdict: it says so, and the verdict is asked again', async () => {
     const { prAct } = await show(pr(), {}, [line('t1')], (_a, set) => { set(all => all.map(x => ({ ...x, state: 'sent' as const }))); return Promise.reject({ code: 'verdict_failed', message: 'refusé' }); });
     fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));

@@ -92,12 +92,15 @@ export function useWriting(text: PrText | undefined, save: (body: string, state:
 /** The review as the page holds it: its texts, how to keep one, and the head they are written on. */
 export interface Review {
   texts: readonly PrText[]; save: SaveText; headSha: string;
+  /** A publication is on its way: its texts cannot be changed. */
+  locked: boolean;
   /** A failure in words. */
   reason(e: unknown): string;
 }
 /** How a review stands: the comments still to send, those to look at again because their line moved, and whether a last sending stopped. */
 export function reviewState(detail: PrDetail, texts: readonly PrText[]) {
   const lines = lineTexts(texts), general = generalText(texts), gone = new Set(lines.filter(x => lineGone(x, detail.files)).map(x => x.id));
-  const kept = lines.filter(x => toSend(x) && !gone.has(x.id));
+  // One whose sending was cut off is named again whatever its line became: the daemon looks for it on the forge first.
+  const kept = lines.filter(x => toSend(x) && (x.state === 'unsure' || !gone.has(x.id)));
   return { lines, general, gone, kept, stopped: [...kept, ...(general ? [general] : [])].filter(x => x.state === 'failed' || x.state === 'unsure') };
 }

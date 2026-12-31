@@ -49,11 +49,12 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
           return <button key={x.id} type="button" className="prp-pd" onClick={() => onGo({ file: x.at.path, line: x.at.line, code: x.at.code })}>
             <span className="prs-r"><span className={bad ? 'bad' : on ? 'ok' : 'mut'} aria-hidden="true">{bad ? '✕' : on ? '✓' : '○'}</span><b>{f.yourComment}</b><small className="mono"><span>{x.at.path.split('/').pop()}</span><span>:{x.at.line}</span></small></span>
             <small className="two">{x.body.trim() || f.toWrite}</small>
-            {gone.has(x.id) ? <small className="bad">{f.lineGone}</small> : bad && <small className="bad">{x.state === 'unsure' ? f.unsure : f.notSent(x.error ?? '')}</small>}
+            {x.state === 'unsure' ? <small className="bad">{f.unsure}</small> : gone.has(x.id) ? <small className="bad">{f.lineGone}</small> : bad && <small className="bad">{f.notSent(x.error ?? '')}</small>}
           </button>;
         }) : offered.length > 0 && <small>{f.howToComment}</small>}
         {!offered.length ? <small className="fin">{f.reviewShut}</small> : <>
-          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending} onChange={e => note.write(e.target.value)} />
+          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure'} onChange={e => note.write(e.target.value)} />
+          {general?.state === 'unsure' && <small className="bad">{f.unsure}</small>}
           {note.error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(note.error))}</small>}
           {offered.length > 1 && <div className="prp-vd" role="radiogroup" aria-label={f.yourReview}>{offered.map(v => <label key={v}><input type="radio" name={name} checked={v === chosen} disabled={sending} onChange={() => onVerdict(v)} />{f.verdict[v]}</label>)}</div>}
           {!offered.includes('changes') && offered.includes('approve') && <small className="fin">{f.noChanges(host)}</small>}
