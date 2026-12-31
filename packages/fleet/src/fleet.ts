@@ -32,7 +32,7 @@ type Refusal = { name: string; reason: string };
 type PendingBroadcast = { rid: string; waiting: Map<string, ReturnType<typeof setTimeout>>; parts: Map<string, string>; sent: { id: string; name: string }[]; refused: Refusal[]; reasons: string[]; silent: number; asked: number; empty?: string };
 type BroadcastMessage = Extract<ClientMessage, { type: 'session.broadcast' }>;
 /** What each forge message asks, for the answer its failure takes. */
-const FORGE_ASK = { 'forge.detail': 'detail', 'forge.file': 'file', 'forge.act': 'act', 'forge.desk.set': 'desk', 'forge.text.set': 'text', 'forge.reviewers': 'reviewers' } as const;
+const FORGE_ASK = { 'forge.detail': 'detail', 'forge.file': 'file', 'forge.act': 'act', 'forge.desk.set': 'desk', 'forge.text.set': 'text', 'forge.reviewers': 'reviewers', 'forge.delegate': 'delegate', 'forge.mandate.set': 'mandate' } as const;
 /** The longest rid a `session.broadcast` takes (its schema). */
 const RID_MAX = 100;
 /** FNV-1a, 64 bits, as 16 hex characters: a long part rid made short, the same each time (so a resend is deduped). */
@@ -338,7 +338,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       if (a.settle) a.settle(false, { code, message } satisfies ForgeFailure);
       else if (a.kind === 'desk') emit({ type: 'forge.desk.reply', requestId, ok: false, message });
       else if (a.kind === 'text') emit({ type: 'forge.text.reply', requestId, ok: false, message });
-      else if (a.kind === 'reviewers') emit({ type: 'forge.reviewers.reply', requestId, ok: false, message });
+      else if (a.kind === 'reviewers' || a.kind === 'delegate' || a.kind === 'mandate') emit({ type: `forge.${a.kind}.reply`, requestId, ok: false, message });
       else emit(a.kind === 'detail' || a.kind === 'file' ? { type: `forge.${a.kind}.reply`, requestId, ok: false, message } : { type: 'forge.act.reply', requestId, ok: false, message });
     }
   };
@@ -606,13 +606,13 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       emit(tagged); return;
     }
     // One desk for every request: the local daemon's, whatever another machine keeps for its own windows.
-    if (m.type === 'forge.desk') { if (machine === 'local') { desk = m; forgeChanged(); } return; }
-    if (m.type === 'forge.desk.reply' || m.type === 'forge.text.reply' || m.type === 'forge.reviewers.reply') {
+    if (m.type === 'forge.desk') { if (machine === 'local') { desk = m.mandates ? { ...m, mandates: m.mandates.map(x => (x.session === undefined ? x : { ...x, session: qualify(machine, x.session) })) } : m; forgeChanged(); } return; }
+    if (m.type === 'forge.desk.reply' || m.type === 'forge.text.reply' || m.type === 'forge.reviewers.reply' || m.type === 'forge.delegate.reply' || m.type === 'forge.mandate.reply') {
       const a = forgeAsks.get(m.requestId);
       if (a?.machine !== machine) return;
       forgeAsks.delete(m.requestId);
       if (!a.settle) emit(m);
-      else if (m.ok) a.settle(true, m.type === 'forge.text.reply' ? m.id : m.type === 'forge.reviewers.reply' ? m.people ?? [] : undefined);
+      else if (m.ok) a.settle(true, m.type === 'forge.text.reply' ? m.id : m.type === 'forge.reviewers.reply' ? m.people ?? [] : m.type === 'forge.delegate.reply' ? { ...(m.session !== undefined ? { session: qualify('local', m.session) } : {}) } : undefined);
       else a.settle(false, { code: ('code' in m && m.code) || 'unavailable', message: m.message ?? '' } satisfies ForgeFailure);
       return;
     }
@@ -698,7 +698,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       if (m.request === 'openrig.queue') { answerFailedRigs(machine, 'outdated', ['queue']); return; }
       if (m.request === 'openrig.row') { answerFailedRigs(machine, 'outdated', ['row']); return; }
       if (m.request?.startsWith('openrig.')) { answerFailedRigs(machine, 'outdated'); return; }
-      if (m.request === 'forge.detail' || m.request === 'forge.file' || m.request === 'forge.act' || m.request === 'forge.desk.set' || m.request === 'forge.text.set' || m.request === 'forge.reviewers') { answerFailedForge(machine, 'outdated'); return; }
+      if (m.request === 'forge.detail' || m.request === 'forge.file' || m.request === 'forge.act' || m.request === 'forge.desk.set' || m.request === 'forge.text.set' || m.request === 'forge.reviewers' || m.request === 'forge.delegate' || m.request === 'forge.mandate.set') { answerFailedForge(machine, 'outdated'); return; }
       if (m.request === 'routine.list') return;
       // Only a daemon that does not announce routines is too old for them; one that does refused this message's content (an
       // older one of those answers a schema failure this way, issue #22): a refusal of the form, not a version problem.
@@ -837,7 +837,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   }
   /** The desk is the local daemon's, and so is what is sent from it: the texts of a review. The rest goes to the machine that read the request. */
   const forgeMachine = (msg: Extract<ClientMessage, { type: keyof typeof FORGE_ASK }>): string =>
-    msg.type === 'forge.desk.set' || msg.type === 'forge.text.set' || (msg.type === 'forge.act' && msg.action.kind === 'publish') ? 'local' : msg.machineId ?? 'local';
+    msg.type === 'forge.desk.set' || msg.type === 'forge.text.set' || msg.type === 'forge.delegate' || msg.type === 'forge.mandate.set' || (msg.type === 'forge.act' && msg.action.kind === 'publish') ? 'local' : msg.machineId ?? 'local';
   /** `prDetail` / `prAct`: the request sent through `send`, its answer (or « hors ligne ») settling the promise. */
   function forgeAsk<T>(msg: Extract<ClientMessage, { type: keyof typeof FORGE_ASK }>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
@@ -853,11 +853,11 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     send(msg) {
       // The usage threshold and « Compris » go to the machine named (local by default); a front sends them to each machine it
       // means. Before the session routing below: an alert's `id` is not a session's. An offline machine: nothing to send.
-      if (msg.type === 'forge.desk.set' || msg.type === 'forge.text.set') {
+      if (msg.type === 'forge.desk.set' || msg.type === 'forge.text.set' || msg.type === 'forge.delegate' || msg.type === 'forge.mandate.set') {
         const target = peers.get('local');
         forgeAsks.set(msg.requestId, { machine: 'local', kind: FORGE_ASK[msg.type], settle: forgeAsks.get(msg.requestId)?.settle });
         if (!available(target)) { answerFailedForge('local', 'offline'); return; }
-        if (!target!.snapshot?.daemon?.[msg.type === 'forge.text.set' ? 'forgeReview' : 'forgeDesk']) { answerFailedForge('local', 'outdated'); return; }
+        if (!target!.snapshot?.daemon?.[msg.type === 'forge.desk.set' ? 'forgeDesk' : msg.type === 'forge.text.set' ? 'forgeReview' : 'forgeMandates']) { answerFailedForge('local', 'outdated'); return; }
         target!.client.send(msg); return;
       }
       // A request's detail and actions go to the machine that read it (`machineId`, local by default); a daemon without `forge` is too old.
@@ -1139,6 +1139,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       desk: () => desk,
       setDesk(url, change) { return forgeAsk<void>({ type: 'forge.desk.set', requestId: `forge-${Date.now()}-${++forgeSeq}`, key: prKey(url), ...change }); },
       setText(url, text) { return forgeAsk<string>({ type: 'forge.text.set', requestId: `forge-${Date.now()}-${++forgeSeq}`, key: prKey(url), text }); },
+      delegate(ask) { const { session, ...rest } = ask; return forgeAsk<{ session?: string }>({ type: 'forge.delegate', requestId: `forge-${Date.now()}-${++forgeSeq}`, ...rest, ...(session !== undefined ? { session: splitId(session)?.id ?? session } : {}) }); },
+      cancelMergeAfter(url) { return forgeAsk<void>({ type: 'forge.mandate.set', requestId: `forge-${Date.now()}-${++forgeSeq}`, key: prKey(url), mergeAfter: null }); },
       prReviewers(prId, machineId, query) { return forgeAsk<PrPerson[]>({ type: 'forge.reviewers', requestId: `forge-${Date.now()}-${++forgeSeq}`, prId, machineId, ...(query ? { query } : {}) }); },
       setUsageAlert(alert) {
         const prefs = UsagePrefsSchema.parse({ alert });

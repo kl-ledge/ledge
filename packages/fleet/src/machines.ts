@@ -5,7 +5,7 @@ import type { RoutineSchedule } from '@ledge/protocol';
 export type RoutineResultMessage = Extract<ServerMessage, { type: 'routine.result' }>;
 /** The answer to a `routine.preview`. */
 export type RoutinePreviewedMessage = Extract<ServerMessage, { type: 'routine.previewed' }>;
-import { CONTEXT_NEAR, MachinesSchema, type Machine, type IslandPrefs, type MobileClientMessage, type MobileState, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeDeskChange, type ForgeTextSet, type PrPerson, type ForgeDeskMessage, type PrDetail } from '@ledge/protocol';
+import { CONTEXT_NEAR, MachinesSchema, type Machine, type IslandPrefs, type MobileClientMessage, type MobileState, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeDeskChange, type ForgeDelegate, type ForgeTextSet, type PrPerson, type ForgeDeskMessage, type PrDetail } from '@ledge/protocol';
 import type { DaemonClient, DaemonStatus } from './client';
 import { parseServerMessage, type ClientMessage, type DaemonInfo, type Projects, type Recent, type Session, type ServerMessage, type SessionLink, type Task } from '@ledge/protocol';
 import { useSyncExternalStore } from 'react';
@@ -128,6 +128,10 @@ export interface Fleet {
   setDesk(url: string, change: ForgeDeskChange): Promise<void>;
   /** Writes, keeps or puts aside one text of the owner's review, on the local daemon (`desk().texts`); resolves with its id. Rejects as `prDetail`. */
   setText(url: string, text: ForgeTextSet['text']): Promise<string>;
+  /** Hands a request to an agent on this machine (`session` qualified); its mandate then comes with `desk()`. Rejects as `prDetail`. */
+  delegate(ask: Omit<ForgeDelegate, 'type' | 'requestId'>): Promise<{ session?: string }>;
+  /** Gives up the merge the request's mandate waits for. Rejects as `prDetail`. */
+  cancelMergeAfter(url: string): Promise<void>;
   /** Who can be asked to review the request, those who already reviewed there first. Rejects as `prDetail`. */
   prReviewers(prId: string, machineId: string, query?: string): Promise<PrPerson[]>;
   /** Every machine's routines (spec 2026-11-23), each with the machine that holds it; a fallen machine's are its last list. */
