@@ -1,0 +1,34 @@
+---
+import { site } from '../config.ts';
+import { mediaFor } from '../data/media.ts';
+import { setups, shots, type Block } from '../data/setups.ts';
+import { prose, type Locale } from '../i18n/index.ts';
+import Command from './Command.astro';
+
+// The pieces of a step, in order: sentences, commands, a download, a capture, or lines folded away.
+interface Props {
+  blocks: Block[];
+  lang: Locale;
+}
+const { blocks, lang } = Astro.props;
+const media = mediaFor(lang);
+const downloads = { desktop: site.downloadUrl ?? '#windows', noWsl: site.noWslDownloadUrl };
+const addresses: Record<string, string> = {
+  openrig: site.openrigUrl,
+  issues: site.issuesUrl,
+  ...Object.fromEntries(setups.map(setup => [`#${setup.id}`, `#${setup.anchor[lang]}`]))
+};
+---
+
+{blocks.map(block => {
+  if (typeof block === 'string') return <p set:html={prose(block, addresses)} />;
+  if ('command' in block) return <Command id={block.command} where={block.where} lang={lang} />;
+  if ('download' in block) return <a class="pill press" href={downloads[block.download]}>{block.label}</a>;
+  if ('shot' in block) return (
+    <figure class="setup__shot">
+      <img src={media(shots[block.shot])} alt={block.alt} width="2880" height="1800" loading="lazy" />
+      <figcaption>{block.alt}</figcaption>
+    </figure>
+  );
+  return <details><summary>{block.summary}</summary><Astro.self blocks={block.blocks} lang={lang} /></details>;
+})}

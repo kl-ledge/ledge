@@ -3,16 +3,18 @@ import { mediaFor } from '../data/media.ts';
 import type { Catalogue } from '../i18n/index.ts';
 import LoopVideo from './LoopVideo.astro';
 
-// « Une journée dans Ledge »: three moments, one large capture. The first moment is the one built into the page, so it
+// « Une journée dans Ledge »: five moments, one large capture. The first moment is the one built into the page, so it
 // reads without JavaScript; `scripts/showcase.ts` switches between them.
 interface Props {
   t: Catalogue;
 }
 const { t } = Astro.props;
 const moments = [
-  { id: 'decide', video: 'session.mp4', image: 'desktop-split.png' },
   { id: 'launch', image: 'desktop-launch.png' },
-  { id: 'review', image: 'desktop-session-changes.png' }
+  { id: 'decide', video: 'session.mp4', image: 'desktop-split.png' },
+  { id: 'review', image: 'desktop-session-changes.png' },
+  { id: 'browser', video: 'browser.mp4', image: 'desktop-browser.png' },
+  { id: 'packs', video: 'packs.mp4', image: 'desktop-packs.png' }
 ] as const;
 const media = mediaFor(Astro.currentLocale);
 ---

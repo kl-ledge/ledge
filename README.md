@@ -111,6 +111,7 @@ One binary, `ledge`, with fourteen commands. Source under `src/`:
 | `cli/send.ts` | `ledge send <name> "<message>" [--summary <text>]`: writes to another Ledge session through the daemon's mailbox; `ledge read <id>`: prints a long message whole. See [Messages between sessions](#messages-between-sessions). |
 | `cli/task.ts` | `ledge task give\|list\|show\|take\|done\|refuse\|pass …`: work given to another session, taken and closed. See [Tasks between sessions](#tasks-between-sessions). |
 | `cli/action.ts` | `ledge close <session>…`: clean closes from a terminal or an agent, a registry action sent as `action.run`. See [Closing from the command line](#closing-from-the-command-line). |
+| `cli/issues.ts`, `daemon/issues/` | `ledge issues add\|list\|show\|edit\|pause\|resume\|rm\|give\|preview\|import-bot …`: the daemon watches a GitHub repository's issues and gives each new one, once, to an OpenRig seat (not on native Windows). See « La surveillance des issues » in [docs/guides/ledge-guide.md](docs/guides/ledge-guide.md). |
 | `tui/` | `ledge tui [--notify bell\|osc9\|off]`: Ledge in a terminal (Ink, React). See [Ledge in a terminal](#ledge-in-a-terminal). |
 | `cli/bridge.ts` | `ledge bridge`: exchanges Ledge messages over SSH stdin/stdout, for a local daemon that reaches this machine (see [docs/guides/multi-machine.md](docs/guides/multi-machine.md)). |
 | `spawn.ts` | `spawnSession`: the tmux session that runs the agent (with `LEDGE_SESSION` and `LEDGE_NAME`) and the `starting` session record. Shared by the launcher and the daemon's `session.launch`. |
@@ -367,6 +368,8 @@ WSL side, under `~/.ledge` (or `$LEDGE_HOME`):
 | `daemon.pid` | PID of the running daemon, removed on a clean stop. |
 | `exit-<id>` | Transient: the agent's exit code, written by the launcher's wrapper and consumed by `ledge claude`. |
 | `tui.json` | `ledge tui`'s settings: `lang` (`fr` or `en`). Keys it does not know are kept. |
+| `issues.json` | The issue watches and what was done with each issue. Unreadable, the watch stops rather than start over. Mode `0600`. |
+| `issues/<owner>--<name>/` | The owner's instructions for a watched repository: `bug.md`, `feature.md`, `review.md`. |
 
 `~/.config/systemd/user/ledge-daemon.service` runs the daemon with the real node binary (resolved through the fnm symlink) and the built CLI; rerun `ledge setup` after changing the node version or moving the repository, it rewrites the unit and restarts the service.
 

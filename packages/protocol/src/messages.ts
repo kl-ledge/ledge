@@ -33,6 +33,7 @@ import { DecidedBySchema, DecisionSchema, NOTE_MAX } from './decisions.js';
 import { DeviceNameSchema, MobileRecoveryEventSchema, MobileStateSchema, RelayUrlSchema } from './mobile.js';
 import { TaskCmdSchema, TaskResultSchema, TaskUpdatedSchema } from './tasks.js';
 import { RoutineChangedSchema, RoutineCmdSchema, RoutineListedSchema, RoutineListSchema, RoutinePreviewedSchema, RoutinePreviewSchema, RoutineResultSchema } from './routines.js';
+import { IssuesCmdSchema, IssuesResultSchema } from './issues.js';
 import { ReportAgentResultSchema, ReportAgentSchema, ReportCreatedSchema, ReportCreateSchema, ReportIgnoredSchema, ReportIgnoreSchema, ReportPreviewReplySchema, ReportPreviewSchema } from './report.js';
 import { PacksDownloadSchema, PacksGalleryResultSchema, PacksShareSchema, PacksSharedSchema, PacksGallerySchema, PacksPreviewSchema, PacksExportedSchema, PacksExportSchema, PacksImageResultSchema, PacksImageSchema, PacksInspectedSchema, PacksInspectSchema, PacksInstalledSchema, PacksInstallSchema, PacksListedSchema, PacksListSchema, PacksRemovedSchema, PacksRemoveSchema, PacksUploadedSchema, PacksUploadSchema } from './packs.js';
 import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainResultSchema } from './brain.js';
@@ -193,6 +194,7 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Sends `forge.state` and answers `forge.detail` and `forge.act`: the pull and merge requests of its sessions' branches (lot 8a). */ forge: z.boolean().optional(),
   /** Answers `routine.list`, `routine.cmd` and `routine.preview`, and sends `routine.changed` (spec 2026-11-23 routines). */ routines: z.boolean().optional(),
   /** Answers a grouped `routine.cmd` (`others`) all or nothing: a client sends one only to a daemon that says it. */ routineGroups: z.boolean().optional(),
+  /** Watches GitHub issues: answers `issues.cmd` (spec 2026-12-30 issue watch). */ issues: z.boolean().optional(),
   /** Takes `session.aside` (#41): a Claude Code session's `/btw`, answered as an aside, not a thread item. */ aside: z.boolean().optional(),
   /** Takes `session.label`: a session's nickname, kept with it. A client sends one only to a daemon that says it. */ sessionLabel: z.boolean().optional(),
   /** Takes `daemon.stop` (native Windows, which has no SIGTERM): Desktop sends it only to a daemon that says it. */ daemonStop: z.boolean().optional(),
@@ -355,6 +357,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   PacksListedSchema, PacksImageResultSchema, PacksUploadedSchema, PacksInspectedSchema, PacksInstalledSchema, PacksExportedSchema, PacksRemovedSchema, PacksGalleryResultSchema, PacksSharedSchema,
   /** Routines (spec 2026-11-23): the list, a command's answer, and every change to every front. */
   RoutineListedSchema, RoutineResultSchema, RoutineChangedSchema, RoutinePreviewedSchema,
+  /** Issue watches (spec 2026-12-30): a command's answer. */
+  IssuesResultSchema,
   /** The answer to a `peer.status`: the other machines, their links and their sessions (spec 2026-12-02-cross-machine-sessions). */
   z.object({ type: z.literal('peer.status.result'), requestId: z.string(), name: PeerNameSchema, machines: z.array(PeerStatusSchema).max(100),
     /** The name this machine takes when none is set: its hostname, reduced. */ hostname: PeerNameSchema.optional() }),
@@ -599,6 +603,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   PacksListSchema, PacksImageSchema, PacksUploadSchema, PacksInspectSchema, PacksInstallSchema, PacksExportSchema, PacksRemoveSchema, PacksGallerySchema, PacksPreviewSchema, PacksDownloadSchema, PacksShareSchema,
   /** Routines (spec 2026-11-23): `ledge routine …` and the Routines screens. */
   RoutineListSchema, RoutineCmdSchema, RoutinePreviewSchema,
+  /** Issue watches (spec 2026-12-30): `ledge issues …`, from this machine only. */
+  IssuesCmdSchema,
   /** `ledge who`: this machine's name and the other machines it is linked with. */
   z.object({ type: z.literal('peer.status'), requestId: z.string().min(1).max(100) }),
   /** « Nom de cette machine »: `null` goes back to the hostname. Checked by the daemon, so a bad name is answered, not dropped. */

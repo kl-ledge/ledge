@@ -1,13 +1,17 @@
 ---
 import { DOWNLOAD_PLACEHOLDER, site } from '../config.ts';
-import type { Catalogue } from '../i18n/index.ts';
+import { local } from '../data/media.ts';
+import { setups } from '../data/setups.ts';
+import { pathOf, type Catalogue, type Locale } from '../i18n/index.ts';
 
-// « Installez-vous »: the workshop's table, with the three steps laid on it.
+// « Installez-vous »: the workshop's table, with the three steps of the usual case laid on it, then a way to every other setup.
 interface Props {
   t: Catalogue;
+  lang: Locale;
 }
-const { t } = Astro.props;
-const notes = ['platforms', 'wsl', 'proxy', 'readOnly', 'phone', 'relay'] as const;
+const { t, lang } = Astro.props;
+const others = ['phone', 'server', 'relay', 'terminal', 'openrig', 'dictation', 'update', 'help'] as const;
+const guide = (id: (typeof others)[number]) => `${local(pathOf('install', lang))}#${setups.find(setup => setup.id === id)!.anchor[lang]}`;
 ---
 
 <section id="installer" class="section section--install">
@@ -36,8 +40,11 @@ const notes = ['platforms', 'wsl', 'proxy', 'readOnly', 'phone', 'relay'] as con
         <p class="step__text">{t.install.session.text}</p>
       </li>
     </ol>
-    <ul class="table__notes">
-      {notes.map(note => <li>{t.install.notes[note]}</li>)}
-    </ul>
+    <div class="stack more">
+      <p class="more__lead">{t.install.more}</p>
+      <ul class="more__list">
+        {others.map(id => <li><a class="more__link" href={guide(id)}>{t.install.links[id]}<span aria-hidden="true">→</span></a></li>)}
+      </ul>
+    </div>
   </div>
 </section>

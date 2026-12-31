@@ -17,7 +17,7 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: var(--leading-base);
-  overflow-x: hidden;
+  overflow-x: clip; /* not `hidden`, which would keep the setup page's contents list from staying in view */
 }
 
 .section { padding: 0 var(--gutter) var(--section-gap); }
@@ -87,12 +87,13 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .cmd__text { font-family: var(--font-mono); font-size: var(--text-small); white-space: nowrap; }
 .cmd__caret { width: 8px; height: 19px; background: var(--ink); flex-shrink: 0; }
 
-.agents { flex: 1 1 300px; min-width: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.agents { flex: 1 1 300px; min-width: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .agents__item { display: flex; flex-direction: column; align-items: center; gap: 0; text-align: center; font-size: var(--text-tiny); color: var(--ink-soft); }
 .agents__bot { width: 100%; max-width: 104px; height: auto; }
 .agents__item:nth-child(2) .agents__bot { animation-delay: -1s; }
 .agents__item:nth-child(3) .agents__bot { animation-delay: -2.1s; }
 .agents__item:nth-child(4) .agents__bot { animation-delay: -3s; }
+.agents__item:nth-child(5) .agents__bot { animation-delay: -1.6s; }
 
 /* The composition: Ledge Desktop in large, the phone standing in front of it. */
 .hero-wrap { position: relative; margin-top: 28px; }
@@ -177,10 +178,13 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 
 /* ---------- And also ---------- */
 
-.also__inner { display: flex; flex-wrap: wrap; gap: 32px 72px; }
-.also__title { flex: 1 1 260px; min-width: 0; }
-.also__list { flex: 3 1 560px; min-width: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 48px; }
-.also__item { padding: 18px 0; border-top: 1px solid var(--line); }
+/* Everything else Ledge does: four groups, each a name beside its list. */
+.all__inner { gap: 40px; }
+.all__title { max-width: 900px; }
+.all__group { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px 48px; }
+.all__name { margin: 0; padding-top: 18px; border-top: 1px solid var(--line-strong); font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.15; }
+.all__list { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 40px; }
+.also__item { padding: 18px 0; border-top: 1px solid var(--line-strong); }
 .also__item dt { font-weight: 600; font-size: var(--text-term); }
 .also__item dd { margin: 4px 0 0; color: var(--ink-muted); font-size: var(--text-detail); }
 
@@ -249,7 +253,70 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .step__code code { font-family: var(--font-mono); font-size: var(--text-note); white-space: nowrap; }
 .step__text { margin: 0; color: var(--ink-soft); font-size: var(--text-small); }
 .step__download { padding: 8px 18px; min-height: 46px; box-sizing: border-box; align-self: flex-start; }
-.table__notes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 40px; color: var(--table-ink-soft); font-size: var(--text-small); }
+.more { gap: 12px; }
+.more__lead { margin: 0; font-weight: 600; }
+.more__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 32px; }
+.more__link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--table-line); color: var(--table-ink); font-weight: 600; text-decoration: none; }
+.more__link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- Setup page ---------- */
+.topbar--plain .tb-logo, .topbar--plain .tb-links { padding-top: 12px; }
+.topbar--plain { grid-template-columns: auto minmax(0, 1fr); }
+.setup-head { padding: 0 var(--gutter) 64px; }
+.setup-head__copy { padding: 72px 0 40px; gap: 20px; max-width: 860px; }
+.setup-head__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--text-hero); line-height: .98; letter-spacing: -.025em; text-wrap: balance; }
+.setup-head__lead { color: var(--ink-soft); max-width: 640px; }
+.cases { gap: 28px; }
+.cases__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--text-heading); line-height: 1.05; letter-spacing: -.02em; }
+.cases__group { gap: 14px; }
+.cases__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.cases__label { margin: 0; font-size: var(--text-base); font-weight: 600; color: var(--table-ink-soft); }
+.case { background: var(--table-ink); color: var(--ink); border-radius: var(--radius-step); padding: 20px 22px; text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+.case:hover { color: var(--ink); }
+.case__name { font-weight: 600; font-size: 19px; line-height: 1.25; }
+.case__text { color: var(--ink-muted); font-size: var(--text-small); line-height: 1.45; }
+.badge { align-self: flex-start; font-size: 13px; font-weight: 600; line-height: 1; color: var(--amber); border: 1px solid var(--amber-line); background: var(--amber-room); border-radius: 999px; padding: 6px 11px; }
+
+.guide { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 72px; }
+.toc { position: sticky; top: 24px; align-self: start; font-size: var(--text-small); }
+.toc ul { margin: 0; padding: 0; list-style: none; }
+.toc a { display: flex; align-items: center; min-height: 40px; color: var(--ink-muted); text-decoration: none; border-top: 1px solid var(--line); }
+.toc a:hover { color: var(--ink); }
+.setup { padding-bottom: 104px; display: flex; flex-direction: column; gap: 28px; scroll-margin-top: 24px; min-width: 0; }
+.setup__head { display: flex; flex-direction: column; gap: 12px; }
+.setup__gives { margin: 0; color: var(--ink-soft); font-size: var(--text-lead); max-width: 720px; }
+.setup__needs { border: 1px solid var(--line-strong); background: var(--olive-room); border-radius: var(--radius-step); padding: 20px 24px; }
+.setup__needs h3, .setup__check h3 { margin: 0 0 8px; font-size: var(--text-term); }
+.setup__needs ul { margin: 0; padding-left: 20px; color: var(--ink-soft); }
+.setup__needs li + li { margin-top: 4px; }
+.setup__steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.setup__steps > li { padding: 22px 0; border-top: 1px solid var(--line); }
+.setup__steps--numbered > li { counter-increment: step; display: grid; grid-template-columns: 44px minmax(0, 1fr); }
+.setup__steps--numbered > li::before { content: counter(step); font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1; color: var(--table); }
+.do { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.do h3 { margin: 0; font-size: 20px; line-height: 1.3; }
+.do p { margin: 0; color: var(--ink-soft); max-width: 680px; }
+.do .pill { align-self: flex-start; min-height: 46px; padding: 0 20px; color: var(--ink-inverse); }
+.do details { border: 1px solid var(--line-strong); border-radius: var(--radius-field); padding: 0 16px; }
+.do summary { padding: 11px 0; cursor: pointer; font-weight: 600; } /* no `display`: the browser's triangle says it unfolds */
+.do details[open] { padding-bottom: 16px; }
+.do details > * + * { margin-top: 10px; }
+.cb { background: var(--black); border: 1px solid var(--line-strong); border-radius: var(--radius-field); min-width: 0; }
+.cb__bar { display: flex; align-items: center; min-height: 36px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--terminal-line); }
+.cb__where { font-size: 13px; color: var(--ink-dim); }
+.cb__copy { margin-left: auto; min-height: 34px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+.cb__copy:hover { color: var(--ink); background: var(--terminal-line); }
+.cb pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 14px/1.6 var(--font-mono); }
+.setup__check { border: 1px solid var(--green-line); background: var(--green-room); color: var(--green-ink); border-radius: var(--radius-step); padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+.setup__check h3 { color: var(--ok); margin: 0; }
+.setup__check p { margin: 0; }
+.setup__note { margin: 0; padding-left: 16px; border-left: 2px solid var(--amber-line); color: var(--ink-muted); font-size: var(--text-detail); max-width: 720px; }
+
+.guide__sections { min-width: 0; }
+.setup__gives p, .setup__needs p, .setup__note p { margin: 0; }
+.setup__shot { margin: 10px 0 0; }
+.setup__shot img { display: block; width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: var(--radius-frame); }
+.setup__shot figcaption { margin-top: 10px; color: var(--ink-muted); font-size: var(--text-small); }
 
 /* ---------- Footer ---------- */
 
@@ -278,8 +345,14 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 /* The notch moves above the navigation once the three columns no longer fit side by side. */
 @media (max-width: 1260px) {
   .topbar { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
-  .topbar .tb-notch { grid-column: 1 / -1; grid-row: 1; justify-self: center; height: 132px; }
-  .topbar .tb-logo, .topbar .tb-links { padding-top: 0; }
+  /* As tall as the island's card, so it never covers the logo and the links. */
+  .topbar .tb-notch { grid-column: 1 / -1; grid-row: 1; justify-self: center; height: 174px; }
+  .topbar:not(.topbar--plain) .tb-logo, .topbar:not(.topbar--plain) .tb-links { padding-top: 0; }
+}
+
+@media (max-width: 1000px) {
+  .guide { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
 }
 
 @media (max-width: 700px) {
@@ -298,7 +371,11 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
   .phones__screen--front { order: -1; margin-bottom: -10%; }
   .rig-wrap { margin-bottom: 0; }
   .rig-phone { display: none; }
-  .topbar .tb-notch { height: 118px; }
+  .all__group { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .all__name { border-top: 0; padding: 0 0 12px; }
+  .setup-head__copy { padding-top: 40px; }
+  .setup__steps--numbered > li { grid-template-columns: 34px minmax(0, 1fr); }
+  .setup__steps--numbered > li::before { font-size: 24px; }
   /* The language switch keeps only the other language and the links stand a little closer, so the logo, the switch
      and the links still fit on one line just above the width at which the links hide. */
   .lang__item:has([aria-current='true']) { display: none; }

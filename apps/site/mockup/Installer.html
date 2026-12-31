@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installer Ledge, pas à pas</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist:wght@400..600&family=Geist+Mono:wght@400..500&display=swap"><style>
+/* The design tokens of the approved mockup: its palette, type, radii and spacing, named once and used by `site.css`. */
+:root {
+  /* The floor of the workshop and the ink written on it. */
+  --floor: #10120d;
+  --floor-line: rgba(243, 238, 226, 0.04);
+  --floor-cell: 72px;
+  --ink: #f3eee2;
+  --ink-soft: #cfc9b8;
+  --ink-muted: #b9b3a3;
+  --ink-dim: #8f8a7c;
+  --ink-inverse: #14160f;
+  --line: #34372c;
+  --line-strong: #3a3d31;
+  --link-hover: #ffb4a8;
+  --focus: #ff8a7a;
+
+  /* Screens and terminals. */
+  --black: #000000;
+  --screen: #0a0a0a;
+  --terminal: #0c0c0d;
+  --terminal-line: #2a2a2a;
+  --terminal-ink: #e5e5e5;
+  --prompt: #4ade9a;
+  --amber: #fbbf24;
+  --ok: #5fe0a6;
+  --player-line: #262626;
+  --player-ink: #fafafa;
+  --player-soft: #d4d4d4;
+  --player-muted: #a3a3a3;
+  --player-progress: #f07a62;
+  --player-button: #1a1a1a;
+  --player-button-line: #3a3a3a;
+  --keycap-shadow: #8a8a8a;
+
+  /* The four states of an agent, each a small room of its own colour. */
+  --red-room: #2a1414;
+  --red-line: #5c2326;
+  --red-title: #ff9a8f;
+  --red-ink: #e4c9c4;
+  --red-ink-soft: #ecd6d1;
+  --red-frame: #120a0a;
+  --amber-room: #2a2210;
+  --amber-line: #5e4a16;
+  --amber-ink: #e6dcc0;
+  --blue-room: #141d30;
+  --blue-line: #2b3d66;
+  --blue-title: #8fbcff;
+  --blue-ink: #c9d4ea;
+  --green-room: #11261c;
+  --green-line: #24503b;
+  --green-ink: #c4e2d3;
+
+  /* The large rooms: a day in Ledge (navy), OpenRig (violet), the terminal (green), the notch (olive). */
+  --navy-room: #161d33;
+  --navy-line: #2a355c;
+  --navy-line-strong: #44517f;
+  --navy-frame: #3a4775;
+  --navy-ink: #dfe4f3;
+  --navy-hint: #aab3d6;
+  --violet-room: #1d1730;
+  --violet-line: #3b2f63;
+  --violet-line-strong: #4a3c7a;
+  --violet-ink: #ded8f0;
+  --violet-ink-soft: #cbc4e2;
+  --violet-hint: #b3abcf;
+  --violet-frame: #120e1f;
+  --violet-outline: #5a4c8a;
+  --forest-room: #13261d;
+  --forest-line: #24483a;
+  --forest-frame: #2f5a48;
+  --forest-ink: #cfe3d8;
+  --olive-room: #1b1c17;
+  --phone-outline: #55584a;
+
+  /* The install table: tan wood, dark cards laid on it. */
+  --table: #c8ad82;
+  --table-ink: #1c1710;
+  --table-ink-soft: #3b3222;
+
+  /* Type. */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Geist Variable', 'Geist', sans-serif;
+  --font-body: 'Geist Variable', 'Geist', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --text-base: 17px;
+  --leading-base: 1.55;
+  --text-hero: clamp(42px, 6.2vw, 88px);
+  --text-title: clamp(34px, 4.6vw, 64px);
+  --text-heading: clamp(28px, 3.2vw, 44px);
+  --text-panel: clamp(28px, 3vw, 40px);
+  --text-lead: clamp(18px, 1.5vw, 21px);
+  --text-term: 18px;
+  --text-detail: 16px;
+  --text-small: 15px;
+  --text-note: 14px;
+  --text-tiny: 13px;
+
+  /* Radii. */
+  --radius-room: 32px;
+  --radius-card: 22px;
+  --radius-step: 20px;
+  --radius-hero: 18px;
+  --radius-frame: 16px;
+  --radius-field: 12px;
+  --radius-code: 10px;
+  --radius-pill: 999px;
+  --radius-phone: 13% / 6%;
+
+  /* Spacing. */
+  --gutter: max(20px, 4vw);
+  --page-width: 1200px;
+  --section-gap: 120px;
+  --room-pad: clamp(24px, 4vw, 56px);
+  --tap: 44px;
+
+  /* Shadows. */
+  --shadow-frame: 0 40px 90px -40px rgba(0, 0, 0, 0.9);
+  --shadow-phone: 0 30px 70px rgba(0, 0, 0, 0.7);
+  --shadow-hero: 0 50px 140px -30px rgba(96, 165, 250, 0.38), 0 30px 80px -40px rgba(255, 100, 103, 0.35);
+  --shadow-rig: 0 40px 110px -40px rgba(167, 139, 250, 0.55);
+}
+/* The page's stylesheet: the inline styles of the approved mockup, moved to classes and tokens (see `tokens.css`).
+   Sections follow the order of the page. The breakpoints at the end are the mockup's own. */
+
+/* ---------- Base ---------- */
+
+body { margin: 0; background: var(--floor); }
+a { color: var(--ink); }
+button { font-family: inherit; }
+a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+/* The floor of the workshop: a faint grid, as in the application. */
+.floor {
+  background-color: var(--floor);
+  background-image: linear-gradient(var(--floor-line) 1px, transparent 1px), linear-gradient(90deg, var(--floor-line) 1px, transparent 1px);
+  background-size: var(--floor-cell) var(--floor-cell);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  overflow-x: hidden;
+}
+
+.section { padding: 0 var(--gutter) var(--section-gap); }
+.section--install { padding-bottom: 96px; }
+.page { max-width: var(--page-width); margin: 0 auto; }
+.stack { display: flex; flex-direction: column; }
+
+.title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--text-title); line-height: 1; letter-spacing: -0.03em; text-wrap: balance; }
+.heading { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--text-heading); line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
+.panel-title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: var(--text-panel); line-height: 1.05; letter-spacing: -0.02em; }
+.lead { margin: 0; font-size: var(--text-lead); }
+
+.code { font-family: var(--font-mono); }
+.code--ink { font-size: var(--text-small); color: var(--ink); }
+.code--amber { font-size: var(--text-small); color: var(--amber); }
+.code--amber-inline { font-size: 0.9em; color: var(--amber); }
+
+.room { border: 1px solid; border-radius: var(--radius-room); padding: var(--room-pad); box-sizing: border-box; }
+
+.pill { text-decoration: none; background: var(--ink); color: var(--ink-inverse); font-weight: 600; border-radius: var(--radius-pill); display: flex; align-items: center; }
+.press { transition: transform 0.15s ease, background-color 0.15s ease; }
+.press:hover { transform: translateY(-2px); }
+
+/* A wide capture scrolls sideways on a small screen; the hint under it says so. */
+.hint { display: none; margin: 0; font-size: var(--text-note); }
+
+/* ---------- Top bar ---------- */
+
+.hero { padding: 0 var(--gutter) var(--section-gap); }
+.hero__inner { gap: 28px; }
+
+.topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; column-gap: 16px; }
+.tb-logo { padding-top: 12px; display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 24px; min-height: var(--tap); }
+.brand:hover, .hero__more:hover { color: var(--link-hover); }
+
+.lang { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--text-tiny); font-weight: 500; letter-spacing: 0.04em; }
+.lang__item { display: flex; align-items: center; }
+.lang__item + .lang__item::before { content: '/'; color: var(--ink-dim); }
+.lang__link { min-width: 36px; min-height: var(--tap); display: flex; align-items: center; justify-content: center; text-decoration: none; color: var(--ink-muted); }
+.lang__link:hover { color: var(--ink); }
+.lang__link[aria-current='true'] { color: var(--ink); font-weight: 600; }
+
+/* The real notch, at the very top edge of the page as it is at the top edge of the screen. */
+.tb-notch { height: 56px; position: relative; z-index: 2; width: 360px; max-width: 100%; display: grid; justify-items: center; align-items: start; }
+.tb-notch img { grid-area: 1 / 1; height: auto; }
+/* The island has no resting handle: the first beat is its seed, the small pill it grows from (104 px, its own size). */
+.n-handle { width: 104px; max-width: 108%; opacity: 0; animation: nHandle 14s infinite; }
+.n-ask { width: 360px; max-width: 100%; opacity: 1; transform-origin: top center; animation: nAsk 14s infinite; }
+.n-done { width: 360px; max-width: 100%; opacity: 0; transform-origin: top center; animation: nDone 14s infinite; }
+
+.tb-links { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 16px; white-space: nowrap; font-size: 16px; padding-top: 12px; }
+.nl { text-decoration: none; color: var(--ink-soft); min-height: var(--tap); display: flex; align-items: center; }
+.tb-install { padding: 0 20px; min-height: var(--tap); }
+
+/* ---------- Hero ---------- */
+
+.hero__title { margin: 0; padding-top: 72px; font-family: var(--font-display); font-weight: 800; font-size: var(--text-hero); line-height: 0.98; letter-spacing: -0.025em; max-width: 1080px; }
+.hero__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 32px 56px; }
+.hero__pitch { flex: 3 1 520px; min-width: 0; gap: 26px; }
+.hero__lead { line-height: 1.5; color: var(--ink-soft); max-width: 620px; }
+.hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hero__more { min-height: 52px; display: flex; align-items: center; padding: 0 6px; font-weight: 500; }
+
+.cmd { display: flex; align-items: center; gap: 12px; background: var(--black); border: 1px solid var(--line-strong); border-radius: var(--radius-field); padding: 0 18px; min-height: 52px; max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+.cmd__prompt { color: var(--prompt); font-family: var(--font-mono); font-size: var(--text-small); }
+.cmd__text { font-family: var(--font-mono); font-size: var(--text-small); white-space: nowrap; }
+.cmd__caret { width: 8px; height: 19px; background: var(--ink); flex-shrink: 0; }
+
+.agents { flex: 1 1 300px; min-width: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.agents__item { display: flex; flex-direction: column; align-items: center; gap: 0; text-align: center; font-size: var(--text-tiny); color: var(--ink-soft); }
+.agents__bot { width: 100%; max-width: 104px; height: auto; }
+.agents__item:nth-child(2) .agents__bot { animation-delay: -1s; }
+.agents__item:nth-child(3) .agents__bot { animation-delay: -2.1s; }
+.agents__item:nth-child(4) .agents__bot { animation-delay: -3s; }
+
+/* The composition: Ledge Desktop in large, the phone standing in front of it. */
+.hero-wrap { position: relative; margin-top: 28px; }
+.hero__video { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 900; object-fit: cover; border-radius: var(--radius-hero); border: 1px solid var(--line-strong); box-shadow: var(--shadow-hero); }
+.hero-phone { position: absolute; right: 4%; width: 19%; bottom: -9%; min-width: 96px; box-sizing: border-box; border: 6px solid var(--olive-room); outline: 1px solid var(--phone-outline); border-radius: var(--radius-phone); overflow: hidden; background: var(--screen); box-shadow: var(--shadow-phone); }
+.phone-video { display: block; width: 100%; height: auto; aspect-ratio: 780 / 1688; object-fit: cover; }
+
+/* ---------- The four states ---------- */
+
+.states__inner { gap: 36px; }
+.states__title { max-width: 760px; }
+.states__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: clamp(10px, 1.4vw, 16px); }
+.state { border: 1px solid; border-radius: var(--radius-card); padding: 8px clamp(14px, 2vw, 22px) clamp(16px, 2vw, 24px); display: flex; flex-direction: column; gap: 4px; }
+.state__bot { width: 132px; max-width: 90%; height: auto; margin-left: -12px; }
+.state__title { font-family: var(--font-display); font-weight: 700; font-size: clamp(19px, 5.2vw, 24px); line-height: 1.15; }
+.state__text { font-size: var(--text-small); }
+.state--approval { background: var(--red-room); border-color: var(--red-line); }
+.state--approval .state__title { color: var(--red-title); }
+.state--approval .state__text { color: var(--red-ink); }
+.state--question { background: var(--amber-room); border-color: var(--amber-line); }
+.state--question .state__title { color: var(--amber); }
+.state--question .state__text { color: var(--amber-ink); }
+.state--question .state__bot { animation-delay: -1.3s; }
+.state--working { background: var(--blue-room); border-color: var(--blue-line); }
+.state--working .state__title { color: var(--blue-title); }
+.state--working .state__text { color: var(--blue-ink); }
+.state--idle { background: var(--green-room); border-color: var(--green-line); }
+.state--idle .state__title { color: var(--ok); }
+.state--idle .state__text { color: var(--green-ink); }
+
+/* ---------- A day in Ledge ---------- */
+
+.showcase { background: var(--navy-room); border-color: var(--navy-line); gap: 28px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab { min-height: 46px; padding: 0 18px; border-radius: var(--radius-pill); border: 1px solid var(--navy-line-strong); font-size: var(--text-small); font-weight: 500; cursor: pointer; background: transparent; color: var(--navy-ink); }
+.tab[aria-pressed='true'] { background: var(--ink); color: var(--ink-inverse); }
+.showcase .hint { color: var(--navy-hint); }
+.showcase__text { margin: 0; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.45; color: var(--navy-ink); max-width: 860px; min-height: 2.9em; }
+.stage { display: grid; border: 1px solid var(--navy-frame); border-radius: var(--radius-frame); overflow: hidden; background: var(--screen); aspect-ratio: 1440 / 900; max-width: 100%; box-shadow: var(--shadow-frame); }
+/* Every moment sits in the same cell; only the chosen one shows, and only it can be reached by a pointer or a screen reader. */
+.shot { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; visibility: hidden; transition: opacity 0.45s ease, visibility 0s linear 0.45s; }
+.shot.is-active { opacity: 1; visibility: visible; transition: opacity 0.45s ease; }
+
+/* ---------- OpenRig ---------- */
+
+.rig { background: var(--violet-room); border-color: var(--violet-line); gap: 32px; }
+.rig__head { gap: 14px; max-width: 820px; }
+.rig__lead { color: var(--violet-ink); }
+.rig-wrap { position: relative; margin-bottom: 4%; }
+.rig__video { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 900; object-fit: cover; border-radius: var(--radius-frame); border: 1px solid var(--violet-line-strong); box-shadow: var(--shadow-rig); }
+.rig .hint { color: var(--violet-hint); }
+.rig-phone { position: absolute; right: 4%; width: 17%; bottom: -7%; min-width: 92px; box-sizing: border-box; border: 6px solid var(--violet-frame); outline: 1px solid var(--violet-outline); border-radius: var(--radius-phone); overflow: hidden; background: var(--screen); box-shadow: var(--shadow-phone); }
+.rig-phone img { display: block; width: 100%; height: auto; }
+.rig__facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px 40px; }
+.rig__fact { border-top: 1px solid var(--violet-line-strong); padding-top: 16px; }
+.rig__fact dt { font-weight: 600; font-size: var(--text-term); }
+.rig__fact dd { margin: 6px 0 0; color: var(--violet-ink-soft); font-size: var(--text-detail); }
+.rig__note { margin: 0; font-size: var(--text-small); color: var(--violet-hint); }
+.rig__link { color: var(--violet-ink); display: inline-block; padding: 12px 0; }
+
+/* ---------- The agents talk ---------- */
+
+.talk__inner { gap: 24px; }
+.talk__head { gap: 12px; max-width: 760px; }
+.talk__lead { color: var(--ink-soft); }
+.terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.term { background: var(--terminal); border: 1px solid var(--line); border-radius: var(--radius-frame); padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-height: 300px; min-width: 0; font-family: var(--font-mono); font-size: var(--text-tiny); line-height: 1.55; }
+.term__bar { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--terminal-line); }
+.term__agent { font-weight: 500; color: var(--ink); }
+.term__session { color: var(--ink-dim); }
+.term__lines { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ln { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px; animation: ln 0.28s ease-out; }
+.ln--plain { color: var(--terminal-ink); }
+.ln--dim { color: var(--ink-dim); }
+.ln--ok { color: var(--ok); }
+.ln--command { color: var(--amber); }
+.ln--card { background: var(--amber-room); padding: 8px 10px; }
+.scene__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-size: var(--text-note); color: var(--ink-muted); }
+.text-button { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--text-note); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.scene__caption { flex: 1; min-width: 200px; }
+.scene__amber { color: var(--amber); }
+
+/* ---------- And also ---------- */
+
+.also__inner { display: flex; flex-wrap: wrap; gap: 32px 72px; }
+.also__title { flex: 1 1 260px; min-width: 0; }
+.also__list { flex: 3 1 560px; min-width: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 48px; }
+.also__item { padding: 18px 0; border-top: 1px solid var(--line); }
+.also__item dt { font-weight: 600; font-size: var(--text-term); }
+.also__item dd { margin: 4px 0 0; color: var(--ink-muted); font-size: var(--text-detail); }
+
+/* ---------- Wherever you are ---------- */
+
+.everywhere__inner { gap: 24px; }
+.everywhere__title { margin: 0 0 16px; max-width: 900px; }
+.panel__text { margin: 0; }
+
+.tui-room { background: var(--forest-room); border-color: var(--forest-line); display: flex; flex-wrap: wrap; align-items: center; gap: 32px 56px; }
+.tui-room__copy { flex: 1 1 240px; min-width: 0; gap: 14px; }
+.tui-room__copy .panel__text { color: var(--forest-ink); }
+.tui-room__copy .code { font-size: 16px; }
+.tui { flex: 4 1 560px; min-width: 0; max-width: 876px; border: 1px solid var(--forest-frame); border-radius: var(--radius-frame); overflow: hidden; background: var(--terminal); box-shadow: var(--shadow-frame); }
+.tui__bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--player-line); font-family: var(--font-mono); font-size: var(--text-tiny); color: var(--player-muted); }
+.tui__prompt { color: var(--prompt); }
+.tui__command { color: var(--player-ink); }
+.tui__screen { aspect-ratio: 1750 / 1056; overflow: hidden; }
+.tui__sprite { width: 100%; height: auto; display: block; }
+.tui__track { height: 3px; background: var(--player-line); }
+.tui__progress { height: 3px; background: var(--player-progress); transition: width 0.25s linear; }
+.tui__controls { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 60px; box-sizing: border-box; }
+.tui__toggle { flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--player-button-line); background: var(--player-button); color: var(--player-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.tui__toggle [data-icon='pause'], .tui__toggle.is-playing [data-icon='play'] { display: none; }
+.tui__toggle.is-playing [data-icon='pause'] { display: block; }
+.tui__key { flex-shrink: 0; font-family: var(--font-mono); font-size: var(--text-note); color: var(--screen); background: var(--player-ink); border-radius: 7px; padding: 4px 10px; box-shadow: 0 2px 0 var(--keycap-shadow); }
+.tui__caption { flex: 1; min-width: 0; font-size: var(--text-note); color: var(--player-soft); }
+.tui__count { flex-shrink: 0; font-family: var(--font-mono); font-size: 12px; color: var(--player-muted); font-variant-numeric: tabular-nums; }
+
+.notch-room { background: var(--olive-room); border-color: var(--line); padding: 0 clamp(16px, 4vw, 56px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 56px; }
+.notch-room__media { flex: 3 1 420px; min-width: 0; align-items: center; gap: 14px; padding-bottom: clamp(24px, 4vw, 48px); }
+.notch-room__frame { width: 620px; max-width: 100%; }
+.notch-room__video { width: 100%; height: auto; aspect-ratio: 1240 / 460; display: block; }
+.notch-room__copy { flex: 2 1 280px; min-width: 0; gap: 12px; padding: clamp(24px, 4vw, 48px) 0; }
+.notch-room__copy .panel__text { color: var(--ink-soft); }
+
+.phone-room { background: var(--red-room); border-color: var(--red-line); padding: clamp(24px, 4vw, 56px) clamp(16px, 4vw, 56px) 0; display: flex; flex-wrap: wrap; align-items: center; gap: 28px 56px; overflow: hidden; }
+.phone-room__copy { flex: 2 1 280px; min-width: 0; gap: 12px; padding-bottom: clamp(24px, 4vw, 56px); }
+.phone-room__copy .panel__text { color: var(--red-ink-soft); }
+.phones { flex: 4 1 460px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 20px); align-items: end; }
+.phones__screen { width: 100%; height: auto; display: block; box-sizing: border-box; border: 5px solid var(--red-frame); border-bottom: 0; border-radius: 22px 22px 0 0; margin-bottom: -28%; }
+.phones__screen--front { aspect-ratio: 780 / 1688; object-fit: cover; margin-bottom: -12%; }
+
+/* ---------- Security ---------- */
+
+.security__inner { display: flex; flex-wrap: wrap; gap: 32px 72px; }
+.security__head { flex: 1 1 300px; min-width: 0; gap: 16px; }
+.security__lead { margin: 0; color: var(--ink-soft); }
+.security__list { flex: 2 1 480px; min-width: 0; margin: 0; }
+.security__item { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px 0; border-top: 1px solid var(--line); }
+.security__item:last-child { border-bottom: 1px solid var(--line); }
+.security__item dt { flex: 0 0 230px; font-weight: 600; }
+.security__item dd { flex: 1 1 280px; min-width: 0; margin: 0; color: var(--ink-muted); }
+
+/* ---------- Install: the workshop's table ---------- */
+
+.table { background: var(--table); color: var(--table-ink); border-radius: var(--radius-room); padding: var(--room-pad); box-sizing: border-box; gap: 36px; }
+.table__head { gap: 12px; max-width: 760px; }
+.table__title { text-wrap: wrap; }
+.table__needs { margin: 0; color: var(--table-ink-soft); }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.step { background: var(--table-ink); color: var(--ink); border-radius: var(--radius-step); padding: 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.step__number { font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1; color: var(--table); }
+.step__title { margin: 0; font-size: 20px; font-weight: 600; }
+.step__code { background: var(--black); border-radius: var(--radius-code); padding: 12px 14px; overflow-x: auto; }
+.step__code code { font-family: var(--font-mono); font-size: var(--text-note); white-space: nowrap; }
+.step__text { margin: 0; color: var(--ink-soft); font-size: var(--text-small); }
+.step__download { padding: 8px 18px; min-height: 46px; box-sizing: border-box; align-self: flex-start; }
+.table__notes { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 40px; color: var(--table-ink-soft); font-size: var(--text-small); }
+
+/* ---------- Footer ---------- */
+
+.footer { padding: 0 var(--gutter) 48px; }
+.footer__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: var(--text-small); color: var(--ink-muted); }
+.footer__links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.footer__link { color: var(--ink-soft); min-height: var(--tap); display: flex; align-items: center; }
+
+/* ---------- Motion ---------- */
+
+@keyframes nHandle { 0%, 20% { opacity: 1; } 24%, 58% { opacity: 0; } 62%, 68% { opacity: 1; } 72%, 96% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes nAsk { 0%, 20% { opacity: 0; transform: scale(0.9, 0.42); } 25%, 57% { opacity: 1; transform: scale(1); } 61%, 100% { opacity: 0; transform: scale(0.9, 0.42); } }
+@keyframes nDone { 0%, 68% { opacity: 0; transform: scale(0.9, 0.5); } 73%, 95% { opacity: 1; transform: scale(1); } 99%, 100% { opacity: 0; transform: scale(0.9, 0.5); } }
+.hop { animation: hop 4s ease-in-out infinite; }
+@keyframes hop { 0%, 82%, 100% { transform: translateY(0); } 90% { transform: translateY(-9px); } }
+.breathe { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.blink { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes ln { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.pop { animation: pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes pop { 0% { transform: translateY(-6px) scale(1.25); opacity: 0; } 45% { transform: translateY(2px) scale(0.94); opacity: 1; } 100% { transform: none; } }
+
+/* ---------- Breakpoints ---------- */
+
+/* The notch moves above the navigation once the three columns no longer fit side by side. */
+@media (max-width: 1260px) {
+  .topbar { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .topbar .tb-notch { grid-column: 1 / -1; grid-row: 1; justify-self: center; height: 132px; }
+  .topbar .tb-logo, .topbar .tb-links { padding-top: 0; }
+}
+
+@media (max-width: 700px) {
+  .scroller { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius-frame); }
+  .scroller > .wide { min-width: 680px; }
+  .hint { display: block; }
+  /* The capture of the notch is mostly empty desktop: the frame keeps the notch and what it unfolds, drawn larger. */
+  .notch-room__frame { width: 100%; aspect-ratio: 3 / 1; position: relative; overflow: hidden; }
+  .notch-room__video { position: absolute; top: 0; left: 0; width: 134.8%; max-width: none; transform: translateX(-12.9%); }
+  .hero-wrap { margin-bottom: 30%; }
+  .hero-phone { width: 34%; bottom: -38%; }
+  /* Three phones side by side are too small to read: they become a row to swipe, the live one first and centred. */
+  .phones { display: flex; align-items: flex-end; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-inline: 18%; scrollbar-width: none; }
+  .phones::-webkit-scrollbar { display: none; }
+  .phones__screen { flex: 0 0 64%; width: 64%; scroll-snap-align: center; margin-bottom: -10%; }
+  .phones__screen--front { order: -1; margin-bottom: -10%; }
+  .rig-wrap { margin-bottom: 0; }
+  .rig-phone { display: none; }
+  .topbar .tb-notch { height: 118px; }
+  /* The language switch keeps only the other language and the links stand a little closer, so the logo, the switch
+     and the links still fit on one line just above the width at which the links hide. */
+  .lang__item:has([aria-current='true']) { display: none; }
+  .lang__item + .lang__item::before { content: none; }
+  .tb-logo { gap: 6px; }
+  .tb-links { column-gap: 10px; }
+}
+
+@media (max-width: 560px) {
+  .tb-links .nl { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .n-handle, .n-ask, .n-done, .hop, .breathe, .blink, .pop, .ln { animation: none; }
+  .press, .shot, .shot.is-active, .tui__progress { transition: none; }
+}
+
+/* ---------- New in this mockup ---------- */
+.floor { overflow-x: clip; }
+.agents { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.todo { position: relative; }
+.todo img { display: block; width: 100%; aspect-ratio: 1440 / 900; object-fit: cover; }
+.todo__tag { position: absolute; top: 12px; left: 12px; background: var(--ink); color: var(--ink-inverse); font: 600 13px var(--font-body); padding: 4px 12px; border-radius: 999px; }
+.shot .todo, .shot.todo { height: 100%; }
+.rig .todo { border: 1px solid var(--violet-line-strong); border-radius: var(--radius-frame); overflow: hidden; box-shadow: var(--shadow-rig); }
+
+/* Everything Ledge does: four groups, each a heading beside its list. */
+.all__inner { gap: 40px; }
+.all__title { max-width: 900px; }
+.all__group { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px 48px; }
+.all__name { margin: 0; padding-top: 18px; border-top: 1px solid var(--line-strong); font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.15; }
+.all__list { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 40px; }
+.all__list .also__item { border-top-color: var(--line-strong); }
+
+.more { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 32px; }
+.more a { display: flex; justify-content: space-between; gap: 12px; min-height: 52px; align-items: center; border-top: 1px solid rgba(28, 23, 16, .28); color: var(--table-ink); font-weight: 600; text-decoration: none; }
+.more a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.more__lead { margin: 0 0 -20px; font-weight: 600; }
+
+/* ---------- Setup page ---------- */
+/* The island's card is taller than the room it had above the navigation. */
+@media (max-width: 1260px) { .topbar:not(.topbar--plain) .tb-notch { height: 174px; } }
+.topbar--plain .tb-logo, .topbar--plain .tb-links { padding-top: 12px !important; }
+.topbar--plain { grid-template-columns: auto minmax(0, 1fr) !important; }
+.setup-head { padding: 0 var(--gutter) 64px; }
+.setup-head__copy { padding: 72px 0 40px; gap: 20px; max-width: 860px; }
+.setup-head__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--text-hero); line-height: .98; letter-spacing: -.025em; text-wrap: balance; }
+.setup-head__lead { color: var(--ink-soft); max-width: 640px; }
+.cases { gap: 28px; }
+.cases__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: var(--text-heading); line-height: 1.05; letter-spacing: -.02em; }
+.cases__group { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.cases__label { margin: 0 0 -14px; font-weight: 600; color: var(--table-ink-soft); }
+.case { background: var(--table-ink); color: var(--ink); border-radius: var(--radius-step); padding: 20px 22px; text-decoration: none; display: flex; flex-direction: column; gap: 6px; }
+.case:hover { color: var(--ink); }
+.case__name { font-weight: 600; font-size: 19px; line-height: 1.25; }
+.case__text { color: var(--ink-muted); font-size: var(--text-small); line-height: 1.45; }
+.badge { align-self: flex-start; font-size: 13px; font-weight: 600; line-height: 1; color: var(--amber); border: 1px solid var(--amber-line); background: var(--amber-room); border-radius: 999px; padding: 6px 11px; }
+
+.guide { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 72px; }
+.toc { position: sticky; top: 24px; align-self: start; font-size: var(--text-small); }
+.toc ul { margin: 0; padding: 0; list-style: none; }
+.toc a { display: flex; align-items: center; min-height: 40px; color: var(--ink-muted); text-decoration: none; border-top: 1px solid var(--line); }
+.toc a:hover { color: var(--ink); }
+.setup { padding-bottom: 104px; display: flex; flex-direction: column; gap: 28px; scroll-margin-top: 24px; min-width: 0; }
+.setup__head { display: flex; flex-direction: column; gap: 12px; }
+.setup__gives { margin: 0; color: var(--ink-soft); font-size: var(--text-lead); max-width: 720px; }
+.setup__needs { border: 1px solid var(--line-strong); background: var(--olive-room); border-radius: var(--radius-step); padding: 20px 24px; }
+.setup__needs h3, .setup__check h3 { margin: 0 0 8px; font-size: var(--text-term); }
+.setup__needs ul { margin: 0; padding-left: 20px; color: var(--ink-soft); }
+.setup__needs li + li { margin-top: 4px; }
+.todo-list { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.todo-list > li { counter-increment: s; display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 22px 0; border-top: 1px solid var(--line); }
+.todo-list > li::before { content: counter(s); font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1; color: var(--table); }
+.todo-list > .fig { display: block; counter-increment: none; }
+.todo-list > .fig::before { content: none; }
+.fig figure { margin: 0; }
+.fig .todo { border: 1px solid var(--line-strong); border-radius: var(--radius-frame); overflow: hidden; background: var(--screen); }
+.todo--empty { aspect-ratio: 1440 / 900; display: grid; place-items: center; text-align: center; padding: 20px; box-sizing: border-box; color: var(--ink-dim); }
+.fig figcaption { margin-top: 10px; color: var(--ink-muted); font-size: var(--text-small); }
+.do { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.do h3 { margin: 0; font-size: 20px; line-height: 1.3; }
+.do p { margin: 0; color: var(--ink-soft); max-width: 680px; }
+.do .pill { align-self: flex-start; min-height: 46px; padding: 0 20px; color: var(--ink-inverse); }
+.do details { border: 1px solid var(--line-strong); border-radius: var(--radius-field); padding: 0 16px; }
+.do summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.do details[open] { padding-bottom: 16px; }
+.do details > * + * { margin-top: 10px; }
+.cb { background: var(--black); border: 1px solid var(--line-strong); border-radius: var(--radius-field); min-width: 0; }
+.cb__bar { display: flex; align-items: center; min-height: 36px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--terminal-line); }
+.cb__where { font-size: 13px; color: var(--ink-dim); }
+.cb__copy { margin-left: auto; min-height: 34px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+.cb__copy:hover { color: var(--ink); background: var(--terminal-line); }
+.cb pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 14px/1.6 var(--font-mono); }
+.setup__check { border: 1px solid var(--green-line); background: var(--green-room); color: var(--green-ink); border-radius: var(--radius-step); padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+.setup__check h3 { color: var(--ok); margin: 0; }
+.setup__check p { margin: 0; }
+.note { margin: 0; padding-left: 16px; border-left: 2px solid var(--amber-line); color: var(--ink-muted); font-size: var(--text-detail); max-width: 720px; }
+.fixes { margin: 0; }
+.fix { padding: 22px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.fix h3 { margin: 0; font-size: 20px; line-height: 1.3; }
+.fix p { margin: 0; color: var(--ink-soft); max-width: 720px; }
+
+@media (max-width: 1000px) {
+  .guide { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 700px) {
+  .all__group { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .all__name { border-top: 0; padding: 0 0 12px; }
+  .setup-head__copy { padding-top: 40px; }
+  .todo-list > li { grid-template-columns: 34px minmax(0, 1fr); }
+  .todo-list > li::before { font-size: 24px; }
+  .agents { grid-template-columns: repeat(5, minmax(56px, 1fr)); }
+}
+</style></head><body><div class="floor"><header class="setup-head"><div class="page"><nav class="topbar topbar--plain"><div class="tb-logo"><a class="brand" href="Accueil.html#top"><svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#000"/><rect x="12" y="12" width="13" height="40" rx="3" fill="#FAFAFA"/><rect x="28" y="42" width="24" height="10" rx="3" fill="#FAFAFA"/><circle cx="40" cy="26" r="6" fill="#FF6467"/></svg>Ledge</a><ul class="lang"><li class="lang__item"><a class="lang__link" href="#">EN</a></li><li class="lang__item"><a class="lang__link" aria-current="true" href="#">FR</a></li></ul></div><div class="tb-links"><a class="nl" href="Accueil.html#journee">Dans Ledge</a><a class="nl" href="Accueil.html#openrig">OpenRig</a><a class="nl" href="Accueil.html#partout">Partout</a><a class="pill press tb-install" href="Installer.html" aria-current="page">Installer</a></div></nav><div class="stack setup-head__copy"><h1 id="top" class="setup-head__title">Installer Ledge, pas à pas.</h1><p class="lead setup-head__lead">Choisissez votre cas. Chaque guide dit ce qu’il vous faut, quoi taper, et comment savoir que ça marche.</p></div><div class="stack table cases"><h2 class="cases__title">Quel est votre cas ?</h2><p class="cases__label">Commencer</p><div class="cases__group"><a class="case press" href="#windows"><span class="case__name">Un PC Windows avec WSL</span><span class="case__text">Le cas courant. Commencez ici.</span></a><a class="case press" href="#terminal"><span class="case__name">Linux, sans Windows</span><span class="case__text">Un serveur ou un poste, tout dans le terminal.</span></a><a class="case press" href="#sans-wsl"><span class="case__name">Windows sans WSL</span><span class="case__text">Quand WSL est interdit sur votre PC.</span><span class="badge">Aperçu</span></a></div><p class="cases__label">Aller plus loin</p><div class="cases__group"><a class="case press" href="#telephone"><span class="case__name">Un téléphone ou une tablette</span><span class="case__text">Répondre à vos agents de n’importe où.</span></a><a class="case press" href="#serveur"><span class="case__name">Un serveur, par SSH</span><span class="case__text">Suivre ses agents depuis votre PC.</span></a><a class="case press" href="#relais"><span class="case__name">Votre propre relais</span><span class="case__text">Pour le téléphone, sans invitation.</span></a><a class="case press" href="#openrig"><span class="case__name">Une équipe, avec OpenRig</span><span class="case__text">Plusieurs agents, un seul tableau.</span></a><a class="case press" href="#dictee"><span class="case__name">La dictée</span><span class="case__text">Parler à vos agents, sur votre PC.</span></a></div><p class="cases__label">Besoin d’aide</p><div class="cases__group"><a class="case press" href="#mise-a-jour"><span class="case__name">Mettre à jour, désinstaller</span><span class="case__text">D’un clic, ou à la main.</span></a><a class="case press" href="#aide"><span class="case__name">Ça ne marche pas</span><span class="case__text">Les blocages connus, et quoi faire.</span></a></div></div></div></header>
+<main class="section"><div class="page guide"><nav class="toc" aria-label="Sommaire"><ul><li><a href="#windows">Un PC Windows avec WSL</a></li><li><a href="#terminal">Linux, sans Windows</a></li><li><a href="#sans-wsl">Windows sans WSL</a></li><li><a href="#telephone">Un téléphone ou une tablette</a></li><li><a href="#serveur">Un serveur, par SSH</a></li><li><a href="#relais">Votre propre relais</a></li><li><a href="#openrig">Une équipe, avec OpenRig</a></li><li><a href="#dictee">La dictée</a></li><li><a href="#mise-a-jour">Mettre à jour, désinstaller</a></li><li><a href="#aide">Ça ne marche pas</a></li></ul></nav><div style="min-width:0"><section class="setup" id="windows"><div class="setup__head"><h2 class="heading">Un PC Windows avec WSL</h2><p class="setup__gives">Le cas courant. Vos agents tournent dans WSL ; la fenêtre de Ledge et l’île sont sur Windows.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Windows 10 ou 11, avec Windows Terminal et une distribution WSL2.</li><li>Dans WSL : Node 22.13 ou plus récent, Git et tmux.</li><li>Au moins un agent déjà installé dans WSL : Claude Code, Codex, Cursor Agent, Antigravity CLI ou OMP.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Activez systemd dans WSL</h3><p>Il garde Ledge en marche dès que WSL démarre. Ajoutez ces lignes à <code class="code code--amber-inline">/etc/wsl.conf</code> si elles n’y sont pas :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">/etc/wsl.conf</span></div><pre tabindex="0"><code>[boot]
+systemd=true</code></pre></div><p>Puis redémarrez WSL. Cette commande ferme tout ce qui y tourne :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">PowerShell</span></div><pre tabindex="0"><code>wsl --shutdown</code></pre></div></div></li><li><div class="do"><h3>Installez le démon</h3><p>Dans votre distribution WSL par défaut, avec votre utilisateur et non root.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL</span></div><pre tabindex="0"><code>npm i -g @paradow/ledge &amp;&amp; ledge setup</code></pre></div><p>La commande branche vos agents en gardant les hooks que vous avez déjà, puis démarre le service. Sa dernière ligne dit si Ledge Desktop le trouvera.</p></div></li><li><div class="do"><h3>Installez Ledge Desktop</h3><a class="pill press" href="#">Télécharger pour Windows</a><p>Sans droits administrateur. L’installateur n’est pas signé : si Windows affiche un avertissement, choisissez « Informations complémentaires », puis « Exécuter quand même ».</p></div></li><li><div class="do"><h3>Lancez votre première session</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL</span></div><pre tabindex="0"><code>ledge claude</code></pre></div><p>Ou <code class="code code--amber-inline">ledge codex</code>, <code class="code code--amber-inline">ledge cursor</code>, <code class="code code--amber-inline">ledge agy</code>. Vous pouvez aussi appuyer sur Ctrl+Alt+N, de n’importe où dans Windows. À son prochain démarrage, Codex vous demande de relire les nouveaux hooks : acceptez-les.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>La session apparaît dans Ledge Desktop, et « Local » est connectée dans Réglages › Machines. Dans WSL, cette commande liste vos sessions :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL</span></div><pre tabindex="0"><code>ledge status</code></pre></div></div><p class="note">Derrière un proxy d’entreprise, lancez <code class="code code--amber-inline">ledge setup</code> depuis un terminal où le proxy fonctionne : le démon le reprend. Relancez-le quand le proxy change.</p></section><section class="setup" id="terminal"><div class="setup__head"><h2 class="heading">Linux, sans Windows</h2><p class="setup__gives">Un serveur ou un poste Linux, avec Ledge entièrement dans le terminal. Le téléphone peut s’y relier aussi.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Node 22.13 ou plus récent, Git et tmux.</li><li>systemd, pour que Ledge démarre avec la machine.</li><li>Au moins un agent installé.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Installez Ledge</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Linux</span></div><pre tabindex="0"><code>npm i -g @paradow/ledge &amp;&amp; ledge setup</code></pre></div></div></li><li><div class="do"><h3>Lancez un agent</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Linux</span></div><pre tabindex="0"><code>ledge claude</code></pre></div></div></li><li><div class="do"><h3>Ouvrez Ledge dans un autre terminal</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Linux</span></div><pre tabindex="0"><code>ledge tui</code></pre></div><p><code class="code code--amber-inline">tab</code> mène à la prochaine session qui attend. <code class="code code--amber-inline">y</code> autorise, <code class="code code--amber-inline">n</code> refuse, un chiffre répond à une question, <code class="code code--amber-inline">?</code> ouvre l’aide.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>Votre session est dans la vue d’ensemble, et son état change quand l’agent travaille.</p></div><p class="note">Pour relier un téléphone, ouvrez Réglages › Accès mobile dans <code class="code code--amber-inline">ledge tui</code>, puis suivez les étapes du téléphone.</p></section><section class="setup" id="sans-wsl"><div class="setup__head"><span class="badge">Aperçu</span><h2 class="heading">Windows sans WSL</h2><p class="setup__gives">Un second installateur, pour les PC où WSL est interdit. Il apporte Ledge, Node et Git, et fait tourner Claude Code et Codex directement sur Windows.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Windows 10 ou 11.</li><li>Un compte Claude ou Codex.</li><li>Si vous avez WSL, prenez plutôt l’installateur habituel.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Installez la version sans WSL</h3><a class="pill press" href="#">Télécharger la version sans WSL</a><p>Au premier lancement, Ledge se prépare dans votre dossier utilisateur. Cela peut prendre une minute.</p></div></li><li><div class="do"><h3>Installez un agent</h3><p>Dans Réglages › Général, la carte « Agents » installe Claude Code et Codex dans votre compte, sans droits administrateur.</p></div></li><li><div class="do"><h3>Lancez une session</h3><p>« Nouvelle session », puis connectez-vous à votre compte dans le terminal de la session.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>La session apparaît dans Ledge Desktop et répond à votre premier message.</p></div><p class="note">C’est un aperçu : cette version n’a pas encore été validée sur un vrai PC sans WSL. Elle ne lance que Claude Code et Codex, et n’a pas la vue MR et PR.</p></section><section class="setup" id="telephone"><div class="setup__head"><h2 class="heading">Un téléphone ou une tablette</h2><p class="setup__gives">Vos sessions, vos demandes et vos PR dans la poche, chiffrées de bout en bout.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Un Ledge qui tourne sur votre PC ou votre serveur.</li><li>Un compte GitHub, le même des deux côtés.</li><li>Un relais. Celui de Ledge, <code class="code code--amber-inline">app.kl-ledge.dev</code>, est sur invitation : sans invitation, <a href="#relais">hébergez le vôtre</a>.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Activez l’accès sur le PC</h3><p>Dans Réglages › Accès mobile, activez l’accès, saisissez l’adresse du serveur relais, puis « Se connecter avec GitHub ».</p></div></li><li><div class="do"><h3>Ouvrez la même adresse sur le téléphone</h3><p>Connectez-vous avec le même compte GitHub.</p></div></li><li><div class="do"><h3>Comparez le code</h3><p>Le même code à six chiffres doit s’afficher sur les deux écrans. S’il est identique, « Approuver » sur le PC, puis confirmez sur le téléphone. S’il diffère, refusez.</p></div></li><li class="fig"><figure><div class="todo todo--empty"><span class="todo__tag">capture à faire</span><span>Réglages › Accès mobile, avec le code à comparer</span></div><figcaption>Réglages › Accès mobile, avec le code à comparer</figcaption></figure></li><li><div class="do"><h3>Posez Ledge sur l’écran d’accueil</h3><p>Depuis le menu de partage ou le menu du navigateur. Activez ensuite les notifications dans les Réglages de l’application.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>Le nom de votre PC s’affiche en haut de l’application avec une pastille verte.</p></div><p class="note">Un compte GitHub relie un seul PC. Un appareil lié peut tout faire : s’il est perdu, révoquez-le dans Réglages › Accès mobile.</p></section><section class="setup" id="serveur"><div class="setup__head"><h2 class="heading">Un serveur, par SSH</h2><p class="setup__gives">Les agents d’un serveur à côté de ceux de votre PC, sans ouvrir de port. Jusqu’à 20 machines, la vôtre comprise.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Sur le serveur : Node 22.13 ou plus récent, Git, tmux et un agent.</li><li>Une clé SSH qui se connecte depuis WSL sans rien demander.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Installez Ledge sur le serveur</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Serveur</span></div><pre tabindex="0"><code>npm i -g @paradow/ledge &amp;&amp; ledge setup</code></pre></div></div></li><li><div class="do"><h3>Donnez-lui un alias SSH</h3><p>Dans WSL, avec vos propres valeurs :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">~/.ssh/config</span></div><pre tabindex="0"><code>Host mon-serveur
+  HostName serveur.exemple.com
+  User vous
+  IdentityFile ~/.ssh/id_ed25519</code></pre></div></div></li><li><div class="do"><h3>Connectez-vous une première fois</h3><p>Acceptez la clé du serveur quand SSH la montre. La commande doit afficher le chemin de <code class="code code--amber-inline">ledge</code>, sans demander de mot de passe.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL</span></div><pre tabindex="0"><code>ssh mon-serveur &#x27;bash -lc &quot;command -v ledge&quot;&#x27;</code></pre></div></div></li><li><div class="do"><h3>Ajoutez la machine</h3><p>Dans Réglages › Machines, « Ajouter une machine » : un nom et l’alias. « Tester la connexion » dit ce qui manque.</p></div></li><li class="fig"><figure><div class="todo todo--empty"><span class="todo__tag">capture à faire</span><span>Réglages › Machines, avec un serveur connecté</span></div><figcaption>Réglages › Machines, avec un serveur connecté</figcaption></figure></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>La machine est « Connectée » dans Réglages › Machines, et « Nouvelle session » la propose.</p></div></section><section class="setup" id="relais"><div class="setup__head"><h2 class="heading">Votre propre relais</h2><p class="setup__gives">Le relais transmet les messages entre votre PC et votre téléphone, sans pouvoir les lire. Il tient sur un petit serveur, sans base de données à installer.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Un serveur Linux joignable depuis internet, avec Node 22 ou plus récent.</li><li>Un nom de domaine et un proxy HTTPS, Caddy par exemple.</li><li>Un compte GitHub, pour créer une OAuth App.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Installez le relais</h3><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Serveur du relais</span></div><pre tabindex="0"><code>npm i -g @paradow/ledge-relay</code></pre></div><p>Pour en faire un service, installez Node pour tout le système et non avec nvm.</p></div></li><li><div class="do"><h3>Mettez HTTPS devant</h3><p>Avec Caddy, qui obtient le certificat tout seul :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Caddyfile</span></div><pre tabindex="0"><code>relais.exemple.com {
+  reverse_proxy 127.0.0.1:8787
+}</code></pre></div></div></li><li><div class="do"><h3>Créez l’OAuth App sur GitHub</h3><p>Dans GitHub, Settings › Developer settings › OAuth Apps. L’adresse de retour est celle de votre relais suivie de <code class="code code--amber-inline">/auth/github/callback</code>. Cochez « Enable Device Flow ».</p></div></li><li><div class="do"><h3>Répondez aux questions, une seule fois</h3><p>Le relais demande son adresse publique, les identifiants de l’OAuth App, le compte GitHub autorisé et un contact.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Serveur du relais</span></div><pre tabindex="0"><code>sudo useradd --system --no-create-home ledge-relay
+sudo install -d -m 0700 -o ledge-relay /var/lib/ledge-relay
+sudo -u ledge-relay &quot;$(command -v ledge-relay)&quot; launch --data /var/lib/ledge-relay</code></pre></div><p>Quand il tourne, arrêtez-le avec Ctrl+C.</p></div></li><li><div class="do"><h3>Faites-en un service</h3><details><summary>Voir le fichier du service</summary><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">/etc/systemd/system/ledge-relay.service</span></div><pre tabindex="0"><code>[Unit]
+Description=Ledge relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/ledge-relay launch --data /var/lib/ledge-relay
+StateDirectory=ledge-relay
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+User=ledge-relay
+
+[Install]
+WantedBy=multi-user.target</code></pre></div><p>Mettez dans <code class="code code--amber-inline">ExecStart</code> le chemin que donne <code class="code code--amber-inline">command -v ledge-relay</code>.</p></details><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">Serveur du relais</span></div><pre tabindex="0"><code>sudo systemctl enable --now ledge-relay</code></pre></div></div></li><li><div class="do"><h3>Reliez votre téléphone</h3><p>Reprenez les étapes du <a href="#telephone">téléphone</a>, avec l’adresse de votre relais.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>L’adresse de santé répond « ok » :</p><div class="cb" data-cmd><div class="cb__bar"></div><pre tabindex="0"><code>curl https://relais.exemple.com/healthz</code></pre></div></div><p class="note">Pour inviter quelqu’un, ajoutez son identifiant GitHub numérique à <code class="code code--amber-inline">allowedGithubIds</code> dans <code class="code code--amber-inline">config.json</code>, puis redémarrez le relais. Ce fichier contient des secrets : gardez-le privé.</p></section><section class="setup" id="openrig"><div class="setup__head"><h2 class="heading">Une équipe, avec OpenRig</h2><p class="setup__gives">Plusieurs agents qui travaillent ensemble, et un tableau pour suivre ce que vous leur demandez.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Ledge installé sur la machine où l’équipe tournera, avec WSL ou Linux.</li><li>OpenRig 0.8.1 ou plus récent, qui s’installe à part.</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Installez OpenRig</h3><p>Suivez son guide sur <a href="https://openrig.dev/">openrig.dev</a>.</p></div></li><li><div class="do"><h3>Relancez le setup de Ledge</h3><p>Il donne à OpenRig son propre service, pour qu’une mise à jour de Ledge ne l’arrête pas.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL ou serveur</span></div><pre tabindex="0"><code>ledge setup</code></pre></div></div></li><li><div class="do"><h3>Démarrez-le depuis Ledge</h3><p>Ouvrez OpenRig dans la barre latérale, puis « Démarrer ». « Infrastructure » dit si tout va bien.</p></div></li><li><div class="do"><h3>Branchez Ledge</h3><p>Dans Missions, « Connecter Ledge à OpenRig », puis « Redémarrer OpenRig ». Ses questions et ses autorisations arrivent alors dans « À toi », sur l’île et sur le téléphone.</p></div></li><li><div class="do"><h3>Choisissez qui répartit le travail</h3><p>Facultatif : « Remplacer le kernel » met un seul coordinateur, Ledge, à la place de ceux d’OpenRig. « Revenir au kernel » défait tout.</p></div></li><li><div class="do"><h3>Faites une demande</h3><p>« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.</p></div></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>Votre demande devient une carte dans Missions, puis passe dans « En cours ».</p></div></section><section class="setup" id="dictee"><div class="setup__head"><h2 class="heading">La dictée</h2><p class="setup__gives">Parlez au lieu de taper. Whisper transcrit sur votre PC : aucun son n’est enregistré ni envoyé.</p></div><div class="setup__needs"><h3>Ce qu’il vous faut</h3><ul><li>Ledge Desktop sur Windows, et un micro.</li><li>Un processeur avec AVX2. Une carte graphique compatible Vulkan rend la transcription plus rapide.</li><li>1,6 Go libres pour le modèle « Précis », ou 490 Mo pour « Léger ».</li></ul></div><ol class="todo-list"><li><div class="do"><h3>Activez-la</h3><p>Dans Réglages › Dictée, choisissez le modèle, puis activez la dictée. Il se télécharge une seule fois.</p></div></li><li><div class="do"><h3>Parlez</h3><p>Dans le champ de réponse ou de lancement, maintenez Ctrl+Espace, ou cliquez sur le micro. Échap annule.</p></div></li><li class="fig"><figure><div class="todo"><img src="../../../docs/whats-up/0.82.0/dictation-poster.png" alt="Réglages › Dictée, avant de l’activer"><span class="todo__tag">capture à refaire, sans légende</span></div><figcaption>Réglages › Dictée, avant de l’activer</figcaption></figure></li></ol><div class="setup__check"><h3>Ça marche si</h3><p>Votre phrase s’écrit dans le champ pendant que vous parlez.</p></div><p class="note">Dans Réglages › Dictée, vous choisissez aussi le micro, la langue, le raccourci et les mots à bien écrire.</p></section><section class="setup" id="mise-a-jour"><div class="setup__head"><h2 class="heading">Mettre à jour, désinstaller</h2><p class="setup__gives">Ledge ne se met jamais à jour sans votre clic, et vos sessions continuent pendant ce temps.</p></div><div class="fixes"><div class="fix"><h3>Depuis Ledge Desktop</h3><p>Un point sur le bouton des réglages signale une nouvelle version. « Installer », dans Réglages › Général, met à jour l’application et les démons connectés, serveurs compris.</p></div><div class="fix"><h3>À la main</h3><p>Pour une machine sans Ledge Desktop :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL ou serveur</span></div><pre tabindex="0"><code>npm i -g @paradow/ledge@latest &amp;&amp; systemctl --user restart ledge-daemon</code></pre></div></div><div class="fix"><h3>Désinstaller</h3><p>Sur chaque machine, cette commande retire les hooks de Ledge et son service, sans toucher aux vôtres :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">WSL ou serveur</span></div><pre tabindex="0"><code>ledge uninstall</code></pre></div><p>Ajoutez <code class="code code--amber-inline">--purge</code> pour effacer aussi <code class="code code--amber-inline">~/.ledge</code>, ses projets et son journal. Sur Windows, désinstallez Ledge Desktop depuis Paramètres › Applications.</p></div></div></section><section class="setup" id="aide"><div class="setup__head"><h2 class="heading">Ça ne marche pas</h2><p class="setup__gives">Commencez par relancer <code class="code code--amber-inline">ledge setup</code> : sa dernière ligne dit souvent quoi changer.</p></div><div class="fixes"><div class="fix"><h3>Ledge Desktop ne trouve pas le démon</h3><p>Il le cherche dans votre distribution WSL par défaut, avec son utilisateur par défaut. Vérifiez les deux :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">PowerShell</span></div><pre tabindex="0"><code>wsl -l -v
+wsl --exec sh -c &#x27;whoami; test -f ~/.ledge/token &amp;&amp; echo token found&#x27;</code></pre></div><p>L’étoile doit être sur la distribution où vous avez installé Ledge. Sinon, changez-la, puis relancez Ledge Desktop :</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">PowerShell</span></div><pre tabindex="0"><code>wsl --set-default &lt;distribution&gt;</code></pre></div></div><div class="fix"><h3>WSL s’ouvre en root</h3><p>Si <code class="code code--amber-inline">whoami</code> répond <code class="code code--amber-inline">root</code>, indiquez votre utilisateur, puis relancez la distribution avec <code class="code code--amber-inline">wsl --terminate</code>. Cela ferme tout ce qui y tourne.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">/etc/wsl.conf</span></div><pre tabindex="0"><code>[user]
+default=&lt;votre utilisateur&gt;</code></pre></div></div><div class="fix"><h3>Le port est bloqué</h3><p><code class="code code--amber-inline">TcpTestSucceeded</code> doit valoir <code class="code code--amber-inline">True</code>. Sinon, regardez <code class="code code--amber-inline">localhostForwarding</code> et <code class="code code--amber-inline">networkingMode</code> dans <code class="code code--amber-inline">%USERPROFILE%\.wslconfig</code>, puis votre VPN ou votre pare-feu.</p><div class="cb" data-cmd><div class="cb__bar"><span class="cb__where">PowerShell</span></div><pre tabindex="0"><code>Test-NetConnection 127.0.0.1 -Port 47831</code></pre></div></div><div class="fix"><h3>Un serveur reste hors ligne</h3><p>Dans Réglages › Machines, « Tester » donne la cause : alias introuvable, clé refusée, clé du serveur pas encore approuvée, Ledge absent ou arrêté.</p></div><div class="fix"><h3>Une session est en lecture seule</h3><p>Elle a été lancée sans Ledge. « Rattacher à Ledge » vous permet d’y répondre, pour Claude Code et Codex.</p></div><div class="fix"><h3>Autre chose</h3><p>Le journal du démon est dans <code class="code code--amber-inline">~/.ledge/daemon.log</code>. Relisez-le avant de le partager, puis ouvrez un ticket sur <a href="#">GitHub</a>.</p></div></div></section></div></div></main><footer class="footer"><div class="page footer__inner"><span>Ledge 0.92.1. Une nouvelle façon de travailler avec vos agents.</span><div class="footer__links"><a class="footer__link" href="Installer.html">Installer</a><a class="footer__link" href="#">Visite guidée</a><a class="footer__link" href="#">Nouveautés</a><a class="footer__link" href="#">GitHub</a></div></div></footer></div><script>document.querySelectorAll('[data-showcase]').forEach(r=>{const t=[...r.querySelectorAll('[data-tab]')],s=[...r.querySelectorAll('[data-shot]')],p=r.querySelector('[data-showcase-text]');t.forEach((b,i)=>b.onclick=()=>{t.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));s.forEach((x,j)=>x.classList.toggle('is-active',i===j));p.textContent=b.dataset.text})});
+document.querySelectorAll('[data-cmd]').forEach(d=>{const b=document.createElement('button');b.type='button';b.className='cb__copy';b.textContent='Copier';const code=d.querySelector('code');b.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);b.textContent='Copié';setTimeout(()=>b.textContent='Copier',2000)}catch{getSelection().selectAllChildren(code)}};d.querySelector('.cb__bar').append(b)});
+</script></body></html>
