@@ -785,6 +785,7 @@ describe('journal', () => {
     expect(document.activeElement).toBe(document.body);
     const b = behind(), body = document.body;
     expect(fireEvent.keyDown(body, { key: 'w', ctrlKey: true })).toBe(false);
+    expect(fireEvent.keyDown(body, { key: 'n', ctrlKey: true })).toBe(false);
     for (const [key, o] of [['Tab', { ctrlKey: true }], ['1', { ctrlKey: true }], [',', { ctrlKey: true }], ['b', { ctrlKey: true }], ['j', {}]] as const) fireEvent.keyDown(body, { key, ...o });
     expect(fireEvent.keyDown(body, { key: 'c', ctrlKey: true })).toBe(true);
     await userEvent.tab();

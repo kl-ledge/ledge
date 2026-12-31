@@ -4,12 +4,18 @@ import type { NavAction, NavState } from './state';
 import type { ScreenKeys } from './screenKeys';
 import { termKey } from '../term/keys';
 import { watchPresses, whenGone } from '../shell/askedFrom';
+import { focusMainWindow } from '../tauri/bridge';
 
 const typing = (el: Element | null): boolean => {
   if (!el) return false;
   // Not by its class: an element made in a detached window has that window's.
   return el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable || el.getAttribute('contenteditable') === 'true';
 };
+
+/** Ctrl/⌘ N, « Nouvelle session ». */
+const isNew = (e: KeyboardEvent): boolean => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n';
+/** A dialog is on one of these pages: also the ones that are no `nav.modal` (a pack, a dictation, a request, What's up). */
+const dialogOn = (...pages: Document[]): boolean => pages.some(p => p.querySelector('[aria-modal="true"]') !== null);
 
 /** The IDE shell's keys (flag on). */
 export interface IdeKeys {
@@ -41,6 +47,8 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       const key = e.key.toLowerCase();
       // Ctrl W never closes the window (WebView2), whatever owns the keyboard; nor Ctrl Shift W (Chromium's « close the window »).
       if (ide && mod && !e.altKey && key === 'w') e.preventDefault();
+      // Nor does Ctrl N reach WebView2, which would open a window.
+      if (isNew(e)) e.preventDefault();
       if (confirming) { if (e.key === 'Escape') { e.preventDefault(); confirming.cancel(); } return; }
       // The same physical key as inside the terminal (`code`, so ² on AZERTY); a dialog keeps the focus.
       // With the IDE, Ctrl Shift + that key goes back into the terminal Ctrl Shift + it left (inside, the xterm handles it).
@@ -48,8 +56,8 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       if (tk === 'leave') { if (!state.modal && ide?.enterTerminal?.()) e.preventDefault(); return; }
       if (tk === 'thread') { if (!state.modal && toTerminal?.(document)) e.preventDefault(); return; }
       if (mod && !e.altKey && key === 'k') { e.preventDefault(); dispatch({ type: 'modal', modal: { kind: 'search' } }); return; }
-      // Ctrl N, in a field too. Under a dialog it does nothing, but never reaches WebView2, which would open a window.
-      if (mod && !e.altKey && !e.shiftKey && key === 'n') { e.preventDefault(); if (!state.modal) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
+      // Ctrl N, in a field too. Under a dialog it does nothing.
+      if (isNew(e)) { if (!state.modal && !dialogOn(document)) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
       // The IDE's panels, VS Code's keys: they act inside a field too (the terminal returned above).
       if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j' || e.key === '/')) { e.preventDefault(); if (e.key === '/') ide.tasks?.(); else ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
       // Ctrl \ splits the focused group, as VS Code, in a field too. The key, not its place: AltGr (\ on AZERTY) reports Ctrl + Alt
@@ -101,9 +109,12 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
     // What it asked goes with it: nobody could answer any more.
     whenGone(view, () => { const { asking } = latest.current.ctx; if (asking?.page === page) asking.cancel(); });
     view.addEventListener('keydown', e => {
-      const { state, screen, confirming, asking, toTerminal, atelier } = latest.current.ctx;
+      const { dispatch, ctx: { state, screen, confirming, asking, toTerminal, atelier } } = latest.current;
       if (e.isComposing || e.defaultPrevented || page.activeElement?.closest('[data-terminal]')) return;
+      if (isNew(e)) e.preventDefault();
       if (asking) { if (e.key === 'Escape') { e.preventDefault(); asking.cancel(); } return; }
+      // Ctrl N from any detached tab: the form opens in the main window, which comes forward.
+      if (isNew(e)) { if (!state.modal && !confirming && !dialogOn(document, page)) { dispatch({ type: 'modal', modal: { kind: 'launch' } }); focusMainWindow(); } return; }
       // Its Atelier alone: a dialog opens in the main window, and the other shortcuts act there.
       if (!atelier || state.modal || confirming || !page.querySelector('.ide-atelier')) return;
       if (termKey(e, false, true) === 'thread') { if (toTerminal?.(page)) e.preventDefault(); return; }

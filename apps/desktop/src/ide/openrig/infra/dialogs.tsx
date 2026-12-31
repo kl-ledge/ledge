@@ -41,8 +41,8 @@ export function Dialog({ title, doc, keepFocus, className, onClose, onEscape = o
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation();
       trapTab(e, root.current!.querySelector<HTMLElement>('[role=dialog]'));
-      // Ctrl W would close the WebView2 window; every other key keeps what the browser does with it (copy, select all).
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') e.preventDefault();
+      // Ctrl W would close the WebView2 window and Ctrl N open one; every other key keeps what the browser does with it (copy, select all).
+      if ((e.ctrlKey || e.metaKey) && ['w', 'n'].includes(e.key.toLowerCase())) e.preventDefault();
       if (e.key === 'Escape') { e.preventDefault(); escape.current(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && go.current) { e.preventDefault(); go.current(); }
     };

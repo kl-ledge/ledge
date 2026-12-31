@@ -371,6 +371,10 @@ async function appWindow(label?: string) {
   if (label) { const w = await (await import('@tauri-apps/api/webviewWindow')).WebviewWindow.getByLabel(label); if (!w) throw new Error(`no window ${label}`); return w; }
   return (await import('@tauri-apps/api/window')).getCurrentWindow();
 }
+/** The main window in front, out of the taskbar if it was minimised: what a detached window asked opens there. */
+export function focusMainWindow(): void {
+  if (isTauri()) void appWindow().then(async w => { await w.unminimize(); await w.show(); await w.setFocus(); }).catch(() => {}); else window.focus();
+}
 export function minimizeWindow(label?: string): void { if (isTauri()) void appWindow(label).then(w => w.minimize()).catch(() => {}); }
 /** Outside Tauri, the e2e build's `window.__ledgeWindowCall` records what a window bar asked (nothing happens otherwise). */
 const fakeWindowCall = (op: 'drag' | 'maximize', label: string | undefined) => (window as unknown as { __ledgeWindowCall?: (op: string, label?: string) => void }).__ledgeWindowCall?.(op, label);
