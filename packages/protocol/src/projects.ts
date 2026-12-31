@@ -195,7 +195,7 @@ export function sessionOrderFor(next: Pick<Projects, 'projects'>, order: Session
 export const sessionOrderKey = (s: Pick<Session, 'id' | 'machineId'>): string => (s.machineId ? s.id : `local:${encodeURIComponent(s.id)}`);
 
 /**
- * The one order of the sessions (#16), for Desktop, the phone and the TUI: by project in the projects' order, « Sans projet »
+ * The one order of the sessions (#16), for Desktop and the phone: by project in the projects' order, « Sans projet »
  * last; within a project, the order kept for it, then the sessions it does not list, oldest first, then by id. `projectOf`: the
  * session's project id or null; `keyOf`: its key in the order (sessionOrderKey by default).
  */

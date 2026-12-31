@@ -1,18 +1,12 @@
 import stringWidth from 'string-width';
 
-/** What a piece of a line shows that the clock changes: the spinner's frame, or the time since `since` padded to `pad` cells.
- *  Its `text` is only the value when the line was made; `ui/Lines.tsx` draws it again on each tick, alone. */
-export type Live = { spin: true } | { since: number; pad: number };
-/** A piece of a line, with its colour and attributes; `bg` a background, `link` the address it opens (OSC 8). */
-export type Seg = {
-  text: string; color?: string; bg?: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; inverse?: boolean;
-  link?: string; live?: Live;
-};
+/** A piece of a line, with its colour. */
+export type Seg = { text: string; color?: string };
 export type Line = Seg[];
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-/** How many terminal cells `s` takes, as Ink measures it: an emoji or a character like 日 two, a combining accent none. */
+/** How many terminal cells `s` takes, an emoji or a character like 日 two, a combining accent none. */
 export const cells = (s: string): number => stringWidth(s);
 export const lineCells = (line: Line): number => line.reduce((n, s) => n + cells(s.text), 0);
 export const pad = (n: number): Seg => ({ text: ' '.repeat(Math.max(0, n)) });
@@ -65,7 +59,7 @@ export function wrapSegs(line: Line, width: number, first = width): Line[] {
   return out;
 }
 
-/** One element of the thread: `prefix`, then `body` wrapped under a hanging indent (`indent` cells, the prefix's width by
+/** One entry: `prefix`, then `body` wrapped under a hanging indent (`indent` cells, the prefix's width by
  *  default), `meta` right-aligned on the first line; at most `max` lines, the last one then saying how many are left. */
 export function row(prefix: Line, body: Line, meta: Line | null, width: number, o: { indent?: number; max?: number; more?: Seg } = {}): Line[] {
   const pw = lineCells(prefix), mw = meta?.length ? lineCells(meta) + 2 : 0, ind = o.indent ?? pw, max = o.max ?? Infinity;

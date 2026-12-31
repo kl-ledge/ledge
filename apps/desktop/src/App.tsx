@@ -521,7 +521,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     return (id && treeProjects?.projects.find(p => p.id === id)?.name) || t.side.unassigned;
   }, [projectIdOf, treeProjects, t]);
   const waits = useWaits(sessions);
-  // Issue #16: the order the person chose, kept by the daemon (orderedSessions, shared with the phone and the TUI).
+  // Issue #16: the order the person chose, kept by the daemon (orderedSessions, shared with the phone).
   const order = useMemo(() => (treeProjects ? sortSessions(sessions, { projectIds: treeProjects.projects.map(p => p.id), order: treeProjects.order, projectOf: projectIdOf }) : mainOrder(sessions, null)),
     [sessions, treeProjects, projectIdOf]);
   // Putting an agent away: drag and drop or « Ranger dans… » write a folder rule; the toast says how it went.

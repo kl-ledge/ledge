@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { ThreadMarkdown } from '../src/documents/markdown';
 import { parseMarkdown } from '../src/documents/mdast';
 
-// remarkHighlight lives in mdast.ts, shared with the TUI: the Desktop still draws ==text== as <mark>, code left alone.
+// remarkHighlight lives in mdast.ts: the Desktop draws ==text== as <mark>, code left alone.
 describe('Markdown highlights', () => {
   it('==b== is a <mark>, `==c==` stays code as written', () => {
     const { container } = render(<ThreadMarkdown text={'a ==b== `==c==`'} />);

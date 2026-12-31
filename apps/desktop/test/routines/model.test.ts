@@ -34,7 +34,7 @@ describe('the schedule as Desktop reads it', () => {
     expect(nextLabel(new Date(2026, 10, 23, 13, 30).toISOString(), now, 'fr', fr)).toBe('13:30');
     expect(nextLabel(new Date(2026, 10, 24, 9, 0).toISOString(), now, 'fr', fr)).toBe('demain 09:00');
     expect(nextLabel(new Date(2026, 10, 26, 16, 0).toISOString(), now, 'fr', fr)).toBe('jeu. 26 16:00');
-    // The TUI's rule (design-ux point 7): within six days the weekday, beyond the date, whatever the kind.
+    // Design-ux point 7: within six days the weekday, beyond the date, whatever the kind.
     expect(nextLabel(new Date(2026, 10, 29, 16, 0).toISOString(), now, 'fr', fr)).toBe('dim. 29 16:00');
     expect(nextLabel(new Date(2026, 11, 3, 16, 0).toISOString(), now, 'fr', fr)).toBe('3 déc. 16:00');
     expect(nextLabel(new Date(2026, 11, 4, 9, 0).toISOString(), now, 'en', en)).toBe('4 Dec 09:00');

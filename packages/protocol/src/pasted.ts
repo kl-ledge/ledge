@@ -63,17 +63,10 @@ export function hasPaste(prompt: string): boolean {
   return prompt.split('\n').some(l => { const t = l.trim(); return OPEN.test(t) || CLOSE.test(t); });
 }
 
-/** A paste longer than this many lines, or than PASTE_FOLD_CHARS characters, is folded to its first PASTE_FOLD_SHOW lines. */
+/** A paste longer than this many lines, or than PASTE_FOLD_CHARS characters, is folded. */
 export const PASTE_FOLD_LINES = 8;
 export const PASTE_FOLD_CHARS = 800;
-export const PASTE_FOLD_SHOW = 5;
 export const pasteFolds = (p: { text: string; lines: number }): boolean => p.lines > PASTE_FOLD_LINES || p.text.length > PASTE_FOLD_CHARS;
-
-/** The prompt in one line (a folded exchange): the typed words with their spaces collapsed, each paste as `[tag(lines)]`
- *  (`lines` 0 for a prompt that is only a blank paste; `cut` for one whose end never came). */
-export function promptOneLine(prompt: string, tag: (lines: number, cut: boolean) => string): string {
-  return pastedParts(prompt).map(p => (p.kind === 'typed' ? p.text.replace(/\s+/g, ' ').trim() : `[${tag(p.lines, p.cut === true)}]`)).join(' ');
-}
 
 /** The words a session's topic is taken from: the typed ones first; a prompt that is only a paste gives the paste. */
 export function topicSource(prompt: string): string {

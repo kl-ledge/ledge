@@ -65,7 +65,7 @@ function plan(client: DaemonClient, machine: string, e: Entry): void {
 }
 
 /**
- * One read of a machine's OpenRig for every screen of this client that shows it (the OpenRig page, the sidebar, the TUI): a single
+ * One read of a machine's OpenRig for every screen of this client that shows it (the OpenRig page, the sidebar): a single
  * `openrig.status` loop per machine, at the fastest pace a reader asks for, slowed to `OPENRIG_IDLE_POLL_MS` while OpenRig is absent
  * or stopped there; read again on a window focus. A state an action broadcasts, from this front or another, is taken at once.
  */

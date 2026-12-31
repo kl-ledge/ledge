@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { ClientMessage, Routine, ServerMessage } from '@ledge/protocol';
 import type { Client } from '../src/client.js';
-import { formatList, formatRoutine, langOf, parseDays, patchOf, pick, routineArgs, routineOnClient } from '../src/cli/routine.js';
+import { formatList, formatRoutine, parseDays, patchOf, pick, routineArgs, routineOnClient } from '../src/cli/routine.js';
+import { langOf } from '../src/cli/lang.js';
 import { resolve } from 'node:path';
 
 const AT = '2026-11-20T06:00:00.000Z';
@@ -89,7 +90,7 @@ describe('ledge routine: arguments', () => {
 });
 
 describe('ledge routine: words', () => {
-  it('speaks the TUI\'s language: its setting, else the locale', () => {
+  it('speaks the saved language, else the locale\'s', () => {
     expect(langOf({ LANG: 'fr_BE.UTF-8' }, {})).toBe('fr');
     expect(langOf({ LANG: 'fr_BE.UTF-8' }, { lang: 'en' })).toBe('en');
     expect(langOf({ LANG: 'en_US.UTF-8' }, { lang: 'fr' })).toBe('fr');

@@ -5,7 +5,7 @@ import type { Pending, Tool } from './session.js';
 export const DecisionSchema = z.enum(['accept', 'deny', 'always']);
 export type Decision = z.infer<typeof DecisionSchema>;
 
-/** Who took a decision: the PC (any local front: desktop, overlay, TUI, island) or a linked device, named as it was then.
+/** Who took a decision: the PC (any local front: desktop, overlay, island) or a linked device, named as it was then.
  *  Set by the daemon only (the phone gateway for a device); what a front sends for it is never trusted. */
 export const DecidedBySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pc') }),

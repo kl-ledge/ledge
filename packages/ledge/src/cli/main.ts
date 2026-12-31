@@ -23,7 +23,6 @@ ledge decide [<id> "<réponse>"]                               the decisions ses
 ledge handover "<bilan>" | show                              the relief brief, when Ledge asks for it; show: read your predecessor's
 ledge close <session>… [--json]                              close sessions cleanly (their conversation stays resumable)
 ledge adopt <session>                                        Bring into Ledge: drive a session started without Ledge
-ledge tui [--notify bell|osc9|off] [--here]                  follow and answer the sessions (in a Ledge tab of Windows Terminal unless --here)
 ledge bridge [--peer]                                        exchange Ledge messages over SSH stdio (--peer: another machine's daemon)
 ledge --version                                              print the installed version`;
 
@@ -79,7 +78,6 @@ async function main(argv: string[]): Promise<number> {
     case 'handover': { const { runHandover } = await import('./handover.js'); const r = await runHandover(rest); console.log(r.line); return r.code; }
     case 'adopt': { const { runAdopt } = await import('./adopt.js'); const r = await runAdopt(rest); console.log(r.line); return r.code; }
     case 'close': { const { runClose } = await import('./action.js'); const r = await runClose(rest); console.log(r.line); return r.code; }
-    case 'tui': { const { runTui } = await import('../tui/index.js'); return runTui(rest); }
     case 'bridge': {
       // `--peer`: another machine's daemon linking to this one (cross-machine sessions); without it, a front's link.
       if (rest.includes('--peer')) { const { peerBridge } = await import('./bridge.js'); await peerBridge(); return 0; }

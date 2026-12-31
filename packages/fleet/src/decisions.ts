@@ -47,7 +47,7 @@ export interface DecisionsCopy {
   replyFailed(name: string, message: string): string; replyUnconfirmed(name: string): string; noteNotTyped: string;
 }
 
-/** Allow / Deny / Always / a note, and free replies, shared by Desktop and `ledge tui`: one send per session, settled
+/** Allow / Deny / Always / a note, and free replies, as Desktop sends them: one send per session, settled
  *  when it lands (the request changes for a decision, the session moves for a reply), the session goes (forgotten), the
  *  daemon refuses that very message type for it (said in the toast), or nothing happens for 8 s (given up, with a notice).
  *  A landed reply, or a landed deny with a note, still hears its refusal for 8 s (see `settled`). */

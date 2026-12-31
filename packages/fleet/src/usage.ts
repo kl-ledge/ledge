@@ -1,4 +1,4 @@
-/** The harness limits (docs/mockups/ledge-harness-usage.html), as every front shows them: Desktop, the TUI. */
+/** The harness limits (docs/mockups/ledge-harness-usage.html), as Desktop shows them. */
 import { USAGE_ALERT, type UsageAlert, type UsageHarness, type UsageStateMessage, type UsageStatus, type UsageWindow } from '@ledge/protocol';
 
 /**

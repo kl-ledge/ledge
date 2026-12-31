@@ -1,7 +1,7 @@
 /* « Atelier », the Desktop IDE's skin (issue #28; spec docs/superpowers/specs/2026-11-26-ide-atelier-skin.md). Ported from the
    mockup's reference sheet, docs/mockups/ide-atelier/atelier.css, parts 2 to 4. Its tokens (part 1 there) are computed in
    TypeScript, @ledge/ui/skin, and painted inline on the root with data-skin="atelier"; every rule here is scoped to that
-   attribute, so the island, the phone and the TUI, which share tokens.css, do not change. */
+   attribute, so the island and the phone, which share tokens.css, do not change. */
 
 /* ---------- 2 · The IDE's frame: panels as cards on the bench ---------- */
 :root[data-skin="atelier"] .ide { background: var(--at-bench); grid-template-rows: 38px 1fr 30px; --ide-strip: var(--at-side); --ide-pane: var(--at-pane); }

@@ -4,7 +4,6 @@ import { ClientMessageSchema, PendingSchema, ThreadItemSchema, offersAutoMode, t
 import { PhoneClientMessageSchema } from '@ledge/protocol';
 import { claudeAdapter } from '../src/adapters/claude.js';
 import { reduce } from '../src/daemon/state.js';
-import { answerFor } from '../src/tui/model/pending.js';
 
 // « Allow and switch to auto mode » (docs/mockups/ledge-claude-auto-mode.md, approved 1a 2a 3a): offered only where Claude
 // Code's dialog on screen has that row, sent as an `accept` with the `toAuto` marker, typed as that row's digit.
@@ -113,22 +112,5 @@ describe('the daemon: the offer read on screen follows the request the hook hold
     expect(reduce(session(), pane(false)).pending).not.toHaveProperty('autoMode');
     const edit = reduce(session(), { name: 'PermissionRequest', at: later(1000), source: 'hook', tool: 'Write', text: 'Write notes.txt' });
     expect(reduce(edit, pane(true)).pending).not.toHaveProperty('autoMode');
-  });
-});
-
-describe('ledge tui: M allows and switches to auto mode where the dialog offers it', () => {
-  const s = (pending?: Pending, extra: Partial<Session> = {}): Session => ({
-    id: 'a', name: 'Rex', tool: 'claude', cwd: '/w', project: 'w', title: 'Rex', tmuxSession: 'ledge-a', state: 'waiting_permission',
-    helpers: [], startedAt: '2026-12-21T08:00:00.000Z', lastActivityAt: '2026-12-21T08:00:00.000Z', source: 'launcher', ...(pending ? { pending } : {}), ...extra
-  });
-  it('offered: an accept with the marker; not offered: refused with its own reason', () => {
-    expect(answerFor(s({ ...perm, autoMode: true }), 'M')).toEqual({ kind: 'decide', decision: 'accept', toAuto: true });
-    expect(answerFor(s(perm), 'M')).toEqual({ kind: 'refused', why: 'noAutoMode' });
-    expect(answerFor(s({ ...diff, autoMode: true }), 'M')).toEqual({ kind: 'refused', why: 'noAutoMode' });
-    expect(answerFor(s({ kind: 'question', text: 'Which?', options: ['a'], source: 'pane' }), 'M')).toEqual({ kind: 'refused', why: 'noAutoMode' });
-    expect(answerFor(s(undefined), 'M')).toEqual({ kind: 'refused', why: 'notNow' });
-    expect(answerFor(s({ ...perm, autoMode: true }, { offline: true }), 'M')).toEqual({ kind: 'refused', why: 'offline' });
-    // m (lowercase) stays the model's key.
-    expect(answerFor(s({ ...perm, autoMode: true }), 'm')).toBeNull();
   });
 });

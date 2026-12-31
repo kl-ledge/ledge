@@ -25,7 +25,7 @@ export const PREVIEW_LONG_SIDE = 480;
 /** The most base64 characters that `bytes` bytes encode to. */
 export const b64Max = (bytes: number): number => Math.ceil(bytes / 3) * 4;
 
-/** A stored image as a client sees it; `preview`: whether a preview exists (the TUI makes none on Linux or macOS). */
+/** A stored image as a client sees it; `preview`: whether a preview exists (the sender may have made none). */
 export const AttachmentRefSchema = z.object({
   id: AttachmentIdSchema, mime: ImageMimeSchema, width: z.number().int().positive(), height: z.number().int().positive(), bytes: z.number().int().positive(), preview: z.boolean()
 });

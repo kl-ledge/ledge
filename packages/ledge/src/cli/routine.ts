@@ -7,16 +7,8 @@ import {
 import { connect, type Client } from '../client.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
 import { presentedKey } from '../auth.js';
-import { defaultLang, loadSettings, type Settings } from '../tui/settings.js';
-import type { Lang } from '../tui/i18n/lang.js';
 import { daemonDown } from './action.js';
-
-/** The language of `ledge routine`'s words: the TUI's own setting (`~/.ledge/tui.json`), else the locale, as `ledge tui` picks it,
- *  so the user has one setting for both. */
-export type { Lang };
-export function langOf(env: NodeJS.ProcessEnv, settings: Pick<Settings, 'lang'> = loadSettings()): Lang {
-  return settings.lang ?? defaultLang(env);
-}
+import { langOf, type Lang } from './lang.js';
 
 const TEXT = {
   fr: {

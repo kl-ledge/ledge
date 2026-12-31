@@ -45,7 +45,7 @@ export function runDay(iso: string, now: Date, lang: Lang, r: R): string {
   return off === 0 ? r.today : off === 1 ? r.tomorrow : off === -1 ? r.yesterday : dateLong(d, lang);
 }
 
-/** The next run at a sidebar row's right (the TUI's rule, design-ux point 7): the time alone today, « demain 09:00 », within six
+/** The next run at a sidebar row's right (design-ux point 7): the time alone today, « demain 09:00 », within six
  *  days « jeu. 26 16:00 », beyond « 4 déc. 09:00 ». */
 export function nextLabel(iso: string, now: Date, lang: Lang, r: R): string {
   const d = new Date(iso);

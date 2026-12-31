@@ -438,7 +438,7 @@ describe('the store keeps what a message does not touch (#126)', () => {
     daemonStore.apply({ type: 'session.thread.item', id: 'b', item: { kind: 'prompt', id: 'p1', at: T0, turn: 1, text: 'go' } as never });
     expect(told).not.toHaveBeenCalled();
     expect(daemonStore.getState()).toBe(after);
-    // Another message still tells the store's readers, as before #126 (the TUI renders on it), but each part keeps its
+    // Another message still tells the store's readers, as before #126 (a front may render on it), but each part keeps its
     // identity, so a selector (Desktop's shell, its session views) is not rendered again.
     daemonStore.apply({ type: 'machines', machines: [] } as never);
     off();

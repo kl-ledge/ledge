@@ -11,9 +11,9 @@ import { redact } from '../daemon/forge/run.js';
 import { oneLine, visible } from '../daemon/issues/brief.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
 import { MAX_FRAME } from '../transport/frames.js';
-import { cells, cut, row, type Line } from '../tui/model/cells.js';
 import { daemonDown } from './action.js';
-import { langOf, type Lang } from './routine.js';
+import { cells, cut, row, type Line } from './cells.js';
+import { langOf, type Lang } from './lang.js';
 
 /** `ledge issues`: the watches of GitHub repositories' issues (spec 2026-12-30), which the daemon holds and applies. */
 
