@@ -63,7 +63,7 @@ never in the repository; copy the ones you keep into `public/media/`. `ffmpeg` m
 | Media | How |
 |---|---|
 | `atelier.mp4`, `session.mp4` | `capture/run-desktop.sh`: copies `zz-rec.ts` and `zz-video.spec.ts` into `apps/desktop/e2e` and runs Playwright there |
-| `missions.mp4`, `browser.mp4`, `packs.mp4` | `capture/run-day.sh`: the same with `zz-day-video.spec.ts`. The pack installed is the gallery's « Lapins & cochons d'Inde », read from `PACKS` (default `~/.ledge/packs`) |
+| `missions.mp4`, `browser.mp4`, `packs.mp4` | `capture/run-day.sh`: the same with `zz-day-video.spec.ts`. The pack installed is the gallery's « Lapins & cochons d'Inde », read from `PACKS` (default `~/.ledge/packs`); the previews its gallery shows are drawn during the run |
 | `desktop-missions.png`, `desktop-browser.png`, `desktop-packs.png`, `setup-*.png` | `ZZ_STILL=1 capture/run-day.sh`: the posters of those three videos and the setup page's stills |
 | `notch.mp4`, `notch-poster.png`, `island-*.png` | `capture/run-overlay.sh`: copies `zz-rec.ts` and `zz-notch-video.spec.ts` into `apps/overlay/e2e`: the dynamic island's story (a permission allowed, a finished turn, a rig's question answered on the island) and its stills on a transparent background (`island-seed`, `-permission`, `-finished`, `-rig`); the top bar shows the first three |
 | `phone.mp4`, `phone-*.png` | `capture/run-phone.sh` (`ONLY=stills` or `ONLY=video`): builds the PWA the e2e harness serves, copies `zz-rec.ts` and `zz-phone-video.spec.ts` into `apps/mobile/e2e`, runs them, removes them, and assembles `phone.mp4` from the recorded frames with ffmpeg; `phone-poster.png` (the video's poster) is Luna's open thread |

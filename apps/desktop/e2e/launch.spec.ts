@@ -16,7 +16,7 @@ const projects: Projects = {
   ],
   rules: []
 };
-/** Three agents: two at the Ledge table, one at Website, so the new one has a free seat. */
+/** Three agents: two at Ledge, one at Website. */
 const fleet = eight.filter(s => ['otto', 'nova', 'luna'].includes(s.id));
 
 type Launch = Extract<ClientMessage, { type: 'session.launch' }>;
@@ -36,12 +36,12 @@ async function row(page: Page, label: RegExp) {
 
 async function open(page: Page) {
   await page.goto('/'); await ideReady(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await page.keyboard.press('n');
   await expect(dialog(page)).toBeVisible();
 }
 
-test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch, the modal closes, its tab in front, Starting then Running at the table', async ({ page }) => {
+test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch, the modal closes, its tab in front, Starting then Working on the board', async ({ page }) => {
   // The test answers the launch and says when the agent is at work: Starting holds as long as it needs, whatever the load.
   const daemon = await fakeDaemon(page, fleet, { projects, launches: 'manual' });
   await open(page);
@@ -66,12 +66,12 @@ test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch
   daemon.launched(started);
   await expect(form).toBeHidden();
   await expect(tabOf(page, name)).toHaveClass(/dv-active-tab/);
-  // The atelier's table seats it: Starting, then Running once at work.
+  // The Atelier shows it in its project: Starting, then Working once at work.
   await page.locator('.ide-dockview .dv-tab').filter({ hasText: 'Atelier' }).click();
-  const seat = page.getByRole('region', { name: 'Ledge table' }).getByRole('button', { name: new RegExp(`^${name},`) });
-  await expect(seat.locator('[data-badge]')).toHaveText('Starting');
+  const agentOnBoard = page.getByRole('region', { name: 'Ledge', exact: true }).getByRole('button', { name: new RegExp(`^${name},`) });
+  await expect(agentOnBoard.locator('.board-line')).toHaveText('Starting');
   daemon.upsert({ ...started, state: 'working' });
-  await expect(seat.locator('[data-badge]')).toHaveText('Running');
+  await expect(agentOnBoard.locator('.board-line')).toHaveText('Working');
   expect(launchesOf(daemon.received)).toHaveLength(1);
 });
 

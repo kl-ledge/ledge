@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { NOTE_MAX } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, listSessions, type MockDaemon } from './helpers';
+import { boot, closeDaemons, listSessions, type MockDaemon, sessionRow } from './helpers';
 import { MESSAGES } from '../src/i18n/messages';
 import { openUrl } from '../src/tauri/bridge';
 
@@ -29,7 +29,7 @@ async function open(name: string, sessions = listSessions(), list = true) {
   // A second mount in a test starts on the Atelier tab again, not on the tabs the first one left in the stored workspace.
   localStorage.removeItem('ledge.ide.workspace');
   const env = await boot({ sessions, list });
-  await env.user.click(screen.getByRole('button', { name: new RegExp(`^${name},`) }));
+  await env.user.click(sessionRow(name));
   await waitFor(() => expect(document.querySelector('.session-reply')).not.toBeNull());
   return env;
 }

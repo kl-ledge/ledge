@@ -12,3 +12,4 @@ export * from './usage';
 export * from './forge';
 export * from './routines';
 export * from './peer';
+export * from './links';

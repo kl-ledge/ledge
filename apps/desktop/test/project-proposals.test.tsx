@@ -99,7 +99,7 @@ describe('« Let Ledge do it » in the project editor', () => {
     await user.click(templates);
     expect(templates.closest('li')).toHaveClass('off');
     expect(prop.getByText('Repositories · 1')).toBeVisible();
-    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper1 repository on Local · the table appears with the first session');
+    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper1 repository on Local · the project appears in the Atelier with the first session');
     await user.click(prop.getByRole('button', { name: /^Create the project/ }));
     await waitFor(() => expect(setsOf(d)).toHaveLength(1));
     const sent = setsOf(d)[0]!.projects;

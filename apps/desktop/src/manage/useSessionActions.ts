@@ -4,6 +4,7 @@ import { adoptPlan, type Session } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import { offersAdopt, requestAdopt } from '../session/adopt';
 import { onWindows } from '../native/agents';
+import { askedFrom } from '../shell/askedFrom';
 
 /** « Rattacher à Ledge » where the daemon takes it, never on native Windows yet (its snapshot announces `adopt`). */
 const adoptsOn = (d: { adopt?: boolean; platform?: string } | null | undefined): boolean => !!d?.adopt && !onWindows(d);
@@ -11,7 +12,7 @@ const adoptsOn = (d: { adopt?: boolean; platform?: string } | null | undefined):
 export type ManageKind = 'end' | 'archive' | 'delete';
 
 /** What a confirmation says: who, how many still work, who cannot be stopped (their machine is out of reach), whether the archive is involved and how many subagents go along. */
-export interface Confirm { kind: ManageKind; names: string[]; live: number; offline: string[]; archived: boolean; kids: number; ids: string[] }
+export interface Confirm { kind: ManageKind; names: string[]; live: number; offline: string[]; archived: boolean; kids: number; ids: string[]; /** The page it was asked from, when it is a detached window's. */ page?: Document }
 
 export interface SessionActions {
   /** Ending and deleting ask first; archiving asks only when it must stop a session that still works. Otherwise it is sent at once (archiving with an « Annuler » toast). */
@@ -73,7 +74,8 @@ export function useSessionActions(o: { client: Pick<DaemonClient, 'send'>; sessi
     setPending({
       kind, ids: list.map(s => s.id), names: list.map(s => s.name), live: live.length, kids: list.reduce((n, s) => n + s.helpers.length, 0),
       offline: kind === 'end' ? [] : list.filter(s => s.offline && !inArchive.has(s.id)).map(s => s.name),
-      archived: list.some(s => inArchive.has(s.id))
+      archived: list.some(s => inArchive.has(s.id)),
+      ...(askedFrom() !== document && { page: askedFrom() })
     });
   };
 

@@ -70,7 +70,7 @@ describe('project draft', () => {
     expect(next.rules).toContainEqual({ machine: 'local', path: '/w/scratch/notes', project: 'notes' });
     expect(afterSave(state, { ...draftOf(ledge), name: 'Ledge Desktop' }, [otto]).next.rules).toEqual(state.rules);
   });
-  it('deletion counts the agents at the table and the rules; confirmation reads the broadcast', () => {
+  it('deletion counts the agents of the project and the rules; confirmation reads the broadcast', () => {
     expect(deletion(state, 'ledge', sessions, s => projectOf(s, state))).toEqual({ agents: [ottoAtLedge, milo], rules: 1 });
     expect(saved(withProject(state, sent), sent)).toBe(true);
     expect(saved(state, sent)).toBe(false);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, listSessions, PROJECTS } from './helpers';
+import { boot, closeDaemons, listSessions, PROJECTS, boardZone } from './helpers';
 
 beforeEach(() => localStorage.clear());
 afterEach(async () => { cleanup(); await closeDaemons(); });
@@ -33,7 +33,7 @@ describe('the sidebar tree', () => {
     localStorage.setItem('desktop.overview', JSON.stringify({ view: 'list', helpers: true, paused: false }));
     await boot({ projects: PROJECTS, sessions: listSessions() });
     expect(screen.queryByRole('tab', { name: 'List' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+    expect(boardZone('Ledge')).toBeVisible();
     expect(JSON.parse(localStorage.getItem('desktop.overview')!).view).toBe('atelier');
   });
 

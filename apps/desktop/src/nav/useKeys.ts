@@ -3,10 +3,12 @@ import type { Session } from '@ledge/protocol';
 import type { NavAction, NavState } from './state';
 import type { ScreenKeys } from './screenKeys';
 import { termKey } from '../term/keys';
+import { watchPresses, whenGone } from '../shell/askedFrom';
 
 const typing = (el: Element | null): boolean => {
-  if (!(el instanceof HTMLElement)) return false;
-  return el.matches('input, textarea, select') || el.isContentEditable || el.getAttribute('contenteditable') === 'true';
+  if (!el) return false;
+  // Not by its class: an element made in a detached window has that window's.
+  return el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable || el.getAttribute('contenteditable') === 'true';
 };
 
 /** The IDE shell's keys (flag on). */
@@ -26,7 +28,7 @@ export interface IdeKeys {
 
 /** The window's keyboard shortcuts (the mockup's `onKey`): one `keydown` listener. Ctrl/⌘ K, Ctrl , and Escape always work (Ctrl/⌘ Z too, outside a field) (Escape after the dialog, offered to the screen before navigation),
  *  except in the terminal, which keeps every key for its shell; Ctrl + the key left of 1 takes the keyboard there, and with the IDE on the terminal itself forwards Ctrl+J to the bottom panel. The single keys stay out of the way of dialogs, fields and the chat. */
-export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState; order: readonly Session[]; screen: ScreenKeys; undo(): boolean; /** A confirmation is open (it is no `nav.modal`): it owns the keyboard, Escape cancels it and nothing else acts. */ confirming?: { cancel(): void } | null; /** Shows the terminal if hidden and focuses its tab; false off a session page. */ toTerminal?(): boolean; /** The IDE shell (flag on): Ctrl B / Ctrl J / Ctrl / show or hide its panels, even in a field (in the terminal, Ctrl+J is forwarded by the xterm). */ ide?: IdeKeys }): void {
+export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState; order: readonly Session[]; screen: ScreenKeys; undo(): boolean; /** A confirmation is open (it is no `nav.modal`): it owns the keyboard, Escape cancels it and nothing else acts. */ confirming?: { cancel(): void } | null; /** Shows the terminal if hidden and focuses its tab; false off a session page. */ toTerminal?(from: Document): boolean; /** The Atelier is the tab in front: its keys are heard in its detached window too. */ atelier?: boolean; /** A menu, a rename or a confirmation is open, in any window: a detached Atelier keeps its keys back, and Escape there cancels it. */ asking?: { cancel(): void; /** Where it shows, when it is not the main window. */ page?: Document } | null; /** The IDE shell (flag on): Ctrl B / Ctrl J / Ctrl / show or hide its panels, even in a field (in the terminal, Ctrl+J is forwarded by the xterm). */ ide?: IdeKeys }): (view: Window) => void {
   const latest = useRef({ dispatch, ctx });
   latest.current = { dispatch, ctx };
   useEffect(() => {
@@ -44,7 +46,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       // With the IDE, Ctrl Shift + that key goes back into the terminal Ctrl Shift + it left (inside, the xterm handles it).
       const tk = termKey(e, false, !!ide);
       if (tk === 'leave') { if (!state.modal && ide?.enterTerminal?.()) e.preventDefault(); return; }
-      if (tk === 'thread') { if (!state.modal && toTerminal?.()) e.preventDefault(); return; }
+      if (tk === 'thread') { if (!state.modal && toTerminal?.(document)) e.preventDefault(); return; }
       if (mod && !e.altKey && key === 'k') { e.preventDefault(); dispatch({ type: 'modal', modal: { kind: 'search' } }); return; }
       // The IDE's panels, VS Code's keys: they act inside a field too (the terminal returned above).
       if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j' || e.key === '/')) { e.preventDefault(); if (e.key === '/') ide.tasks?.(); else ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
@@ -90,6 +92,23 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  // The listeners go with the detached window they are on.
+  return useRef((view: Window) => {
+    const page = view.document;
+    watchPresses(view);
+    // What it asked goes with it: nobody could answer any more.
+    whenGone(view, () => { const { asking } = latest.current.ctx; if (asking?.page === page) asking.cancel(); });
+    view.addEventListener('keydown', e => {
+      const { state, screen, confirming, asking, toTerminal, atelier } = latest.current.ctx;
+      if (e.isComposing || e.defaultPrevented || page.activeElement?.closest('[data-terminal]')) return;
+      if (asking) { if (e.key === 'Escape') { e.preventDefault(); asking.cancel(); } return; }
+      // Its Atelier alone: a dialog opens in the main window, and the other shortcuts act there.
+      if (!atelier || state.modal || confirming || !page.querySelector('.ide-atelier')) return;
+      if (termKey(e, false, true) === 'thread') { if (toTerminal?.(page)) e.preventDefault(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'Escape' && typing(page.activeElement))) return;
+      if (screen.current?.(e)) e.preventDefault();
+    });
+  }).current;
 }
 
 /** The IDE's tab keys, VS Code's defaults, in a field too (the terminal returned before): true when the chord is one of
@@ -119,9 +138,10 @@ function tabKeys(e: KeyboardEvent, ide: TabKeys, mod: boolean, free: boolean): b
   return true;
 }
 
-/** The terminal's Ctrl + ²: the keyboard goes back to the thread's scroller, or to the page's panel while « Modifications » hides it. */
-export function focusThread(): void {
-  const to = document.querySelector<HTMLElement>('[data-thread-focus]:not([hidden])') ?? document.querySelector<HTMLElement>('.session-body');
+/** The terminal's Ctrl + ²: the keyboard goes back to the thread's scroller, or to the page's panel while « Modifications » hides it.
+ *  `root`: the page among several (the Atelier's popup beside a session's tab). */
+export function focusThread(root: ParentNode = document): void {
+  const to = root.querySelector<HTMLElement>('[data-thread-focus]:not([hidden])') ?? root.querySelector<HTMLElement>('.session-body');
   to?.focus({ preventScroll: true });
 }
 

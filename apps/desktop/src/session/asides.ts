@@ -5,7 +5,7 @@ import type { Aside, Session } from '@ledge/protocol';
 /**
  * The asides (« /btw », #41) this window asked, by session: shown under the thread, outside it, until closed. Only the ones asked
  * here are kept: a daemon replays its last asides after each snapshot, which serves a reconnection while one is under way, not a
- * history (they do not outlive the session's tab: `forgetAsides`).
+ * history (they do not outlive the session's last page: `holdAsides`).
  */
 /** An aside as this window holds it: what its daemon said, and `offline` when it failed because its machine went offline. */
 export type HeldAside = Aside & { offline?: true };
@@ -40,9 +40,20 @@ export function failAsking(id: string): void {
   emit();
 }
 
-/** Forgets a session's asides: its tab closed. */
-export function forgetAsides(id: string): void {
-  if (bySession.delete(id)) emit();
+/** The pages open on each session: a tab, the Atelier's popup, or both. */
+const pages = new Map<string, number>();
+/** « Ouvrir dans un onglet »: the popup goes a moment before the tab is there. */
+const HANDOVER_MS = 1000;
+
+/** A page of the session is open; returns what closes it. Its asides go with the last one, a popup leaving a tab the time to come. */
+export function holdAsides(id: string, popup: boolean): () => void {
+  pages.set(id, (pages.get(id) ?? 0) + 1);
+  const forget = () => { if (!pages.has(id) && bySession.delete(id)) emit(); };
+  return () => {
+    const left = pages.get(id)! - 1;
+    if (left > 0) pages.set(id, left); else pages.delete(id);
+    if (popup) setTimeout(forget, HANDOVER_MS); else forget();
+  };
 }
 
 /** A session's asides, kept up to date with what its daemon says of the ones asked here. */

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ThreadItem } from '@ledge/protocol';
-import { boot, closeDaemons, declarations, listSessions, ottoFolded, ottoThread, toolRow, unfoldPast } from './helpers';
+import { boot, closeDaemons, declarations, listSessions, ottoFolded, ottoThread, toolRow, unfoldPast, sessionRow } from './helpers';
 import { createSessionMemory, memoKey } from '../src/session/memory';
 import { saveReduced } from '../src/motionPreferences';
 
@@ -21,7 +21,7 @@ async function openOtto(o: { offline?: boolean; withThread?: boolean; folded?: b
   const sessions = listSessions().map(s => (s.name === 'Otto' && o.offline ? { ...s, offline: true } : s));
   const env = await boot({ sessions, list: true });
   if (o.withThread !== false) env.d.thread('otto', o.folded ? ottoFolded() : ottoThread());
-  await env.user.click(screen.getByRole('button', { name: /^Otto,/ }));
+  await env.user.click(sessionRow('Otto'));
   return env;
 }
 
@@ -67,7 +67,7 @@ describe('the session page', () => {
       { kind: 'tool', id: 'f', at, turn: 1, tool: 'Bash', label: 'npm test', status: 'failed', durationMs: 300, error: 'exit 1', files: [] },
       { kind: 'tool', id: 'run', at, turn: 1, tool: 'Bash', label: 'npm run build', status: 'running', files: [] }
     ]);
-    await user.click(screen.getByRole('button', { name: /^Otto,/ }));
+    await user.click(sessionRow('Otto'));
     const summary = await thread().findByRole('button', { name: /^8 actions/ });
     expect(summary).toHaveAttribute('aria-expanded', 'false');
     expect(summary).toHaveTextContent(/^8 actions6 reads, 2 commands1 failed\d/);
@@ -150,7 +150,7 @@ describe('the session page', () => {
   it('a subagent without a name of its own is « Subagent », translated', async () => {
     const { d, user } = await boot({ sessions: listSessions(), list: true });
     d.thread('otto', ottoThread().map(i => (i.kind === 'helper' ? { ...i, agentType: undefined } : i)));
-    await user.click(screen.getByRole('button', { name: /^Otto,/ }));
+    await user.click(sessionRow('Otto'));
     await unfoldPast(user);
     // Gone from the session, it is named by its thread row, which has no name.
     d.upsert({ ...listSessions()[0]!, helpers: [] });
@@ -180,7 +180,7 @@ describe('the session page', () => {
   it('an empty thread says so', async () => {
     const { d, user } = await boot({ sessions: listSessions(), list: true });
     d.thread('nova', []);
-    await user.click(screen.getByRole('button', { name: /^Nova,/ }));
+    await user.click(sessionRow('Nova'));
     expect(await thread().findByText('Nothing in the thread yet.')).toBeVisible();
     expect(thread().getByText('Nothing in the thread yet.')).toHaveClass('thread-note');
   });
@@ -203,7 +203,8 @@ describe('the session page', () => {
       { kind: 'prompt', id: 'p', at: new Date(Date.now() - 95 * 60_000).toISOString(), turn: 1, text: 'Relis la PR' },
       { kind: 'reply', id: 'r', at: new Date(Date.now() - 90 * 60_000).toISOString(), turn: 1, text: 'Relue.' }
     ]);
-    await user.click(screen.getByRole('button', { name: /^Bix,/ }));
+    await user.click(screen.getByRole('button', { name: '+1 finished' }));
+    await user.click(sessionRow('Bix'));
     await thread().findByText('Relue.');
     expect(document.querySelector('.turn.current .turn-end')).toHaveTextContent(/^Session ended at \d\d:\d\d · 1 h ago/);
   });
@@ -215,7 +216,7 @@ describe('the session page', () => {
     // Away from the page: its tab closed (an IDE tab keeps its page while it is open, so a visit is a tab's life).
     await user.click(screen.getByRole('button', { name: 'Close Otto' }));
     d.threadItem('otto', { kind: 'message', id: 'msg-new', at: new Date().toISOString(), turn: 2, text: 'J’ai corrigé le premier test.' });
-    await user.click(screen.getByRole('button', { name: /^Otto,/ }));
+    await user.click(sessionRow('Otto'));
     const marker = await thread().findByRole('separator', { name: 'New since your last visit' });
     expect(marker.nextElementSibling).toHaveTextContent('J’ai corrigé le premier test.');
     // Frozen for the life of the page: another item does not move it.

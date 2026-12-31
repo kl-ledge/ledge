@@ -3,6 +3,8 @@ import { useTabPlace } from '../workspace/tabPlace';
 
 /** Une touche pour l'écran affiché ; true = prise (l'écouteur appelle alors preventDefault). */
 export type ScreenKeyHandler = (e: KeyboardEvent) => boolean;
+/** What a key or a press is on. By its method and not its class: an element made in a detached window has that window's classes. */
+export const elementOf = (target: EventTarget | null): Element | null => (target && 'closest' in target ? target as Element : null);
 export interface ScreenKeys { current: ScreenKeyHandler | null }
 export const ScreenKeysContext = createContext<ScreenKeys>({ current: null });
 

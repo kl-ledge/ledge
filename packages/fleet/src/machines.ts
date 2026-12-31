@@ -7,7 +7,7 @@ export type RoutineResultMessage = Extract<ServerMessage, { type: 'routine.resul
 export type RoutinePreviewedMessage = Extract<ServerMessage, { type: 'routine.previewed' }>;
 import { CONTEXT_NEAR, MachinesSchema, type Machine, type IslandPrefs, type MobileClientMessage, type MobileState, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type PrDetail } from '@ledge/protocol';
 import type { DaemonClient, DaemonStatus } from './client';
-import { parseServerMessage, type ClientMessage, type DaemonInfo, type Projects, type Recent, type Session, type ServerMessage, type Task } from '@ledge/protocol';
+import { parseServerMessage, type ClientMessage, type DaemonInfo, type Projects, type Recent, type Session, type ServerMessage, type SessionLink, type Task } from '@ledge/protocol';
 import { useSyncExternalStore } from 'react';
 import { DAEMON_PROTOCOL_PREFIX, type TokenSource } from './token';
 /** Another machine's projects, as the fleet reads them (remoteProjects). */
@@ -85,6 +85,8 @@ export interface Fleet {
   releaseTerminal(id: string): void;
   /** The tasks known to the local daemon, oldest first; sessions qualified. */
   tasks(): Task[];
+  /** The day's links between sessions of every connected daemon, under fleet ids; null when none sends them. The same array while nothing changed. */
+  links(): readonly SessionLink[] | null;
   /** Each machine's harness limits as it last sent them (`usage.state`), by machine id; empty until one does. */
   usage(): ReadonlyMap<string, UsageStateMessage>;
   /** Each machine's operator notices as it last sent them (`operator.state`), by machine id; empty until one does. */

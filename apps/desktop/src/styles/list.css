@@ -2,7 +2,6 @@
    `.overview-scroll.list` (the view id of lot 3); a project's colour comes inline on `.side-swatch` (PROJECT_COLORS)
    instead of injected `.swatch-<id>` rules. */
 /* Liste: a toolbar, sticky group headers and aligned rows. */
-.overview-scroll.list{padding-top:0}
 .list-view{--toolbar-h:52px;--row-bg:var(--background);container-type:inline-size;padding-bottom:8px}
 .list-view mark{background:color-mix(in srgb,var(--warning) 28%,transparent);color:inherit;border-radius:2px;padding:0 1px}
 

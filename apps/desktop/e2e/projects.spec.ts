@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 // The first tests of a run pay Vite's first compile of the IDE chunk: on a loaded machine that is past 20 s.
 test.setTimeout(60_000);
-/** The IDE is up on its Atelier tab, the agents seated. */
+/** The IDE is up on its Atelier tab, the agents on its board. */
 async function booted(page: Page) {
   await expect(page.locator('.ide')).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible({ timeout: 15_000 });
@@ -31,7 +31,7 @@ const folders: Record<string, Folder> = {
 test('« New folder » in the folder browser: the folder is made on Local, listed ready to add, and the project is created with it (#32)', async ({ page }) => {
   const daemon = await fakeDaemon(page, eight, { projects: twoProjects, folders: structuredClone(folders) });
   await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await openNewProject(page);
   const editor = page.getByRole('dialog', { name: 'New project' });
   await editor.getByLabel('Name', { exact: true }).fill('Atlas');
@@ -64,7 +64,7 @@ const kit = session('kit', { name: 'Kit', cwd: '/tmp/scratch', project: 'scratch
 test('+ Projects, a name, Workspace › paper-fonts on main from the folder browser, Create: the project is in the sidebar with its colour', async ({ page }) => {
   const daemon = await fakeDaemon(page, eight, { projects: twoProjects, folders });
   await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await openNewProject(page);
   const editor = page.getByRole('dialog', { name: 'New project' });
   await expect(editor).toBeVisible();
@@ -97,13 +97,13 @@ test('+ Projects, a name, Workspace › paper-fonts on main from the folder brow
   await expect(sidebarProjects(page).getByRole('button', { name: /^Paper Rendering/ })).toHaveCount(0);
 });
 
-test('Move to… › New project… on an agent with no project: the project is created with its folder, the agent leaves « No project » for the new table', async ({ page }) => {
+test('Move to… › New project… on an agent with no project: the project is created with its folder, the agent leaves « No project » for its zone', async ({ page }) => {
   const daemon = await fakeDaemon(page, [...eight, kit], { projects: twoProjects, folders });
   await page.goto('/'); await booted(page);
-  const card = page.locator('.unassigned-card', { hasText: 'Kit' });
-  await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Move to…' }).click();
-  await page.getByRole('menu', { name: 'Move to…' }).getByRole('menuitem', { name: /New project…/ }).click();
+  const loose = page.locator('.board-stage').getByRole('region', { name: 'No project', exact: true });
+  await loose.getByRole('button', { name: /^Kit,/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to…' }).click();
+  await page.getByRole('menuitem', { name: /New project…/ }).click();
   const editor = page.getByRole('dialog', { name: 'New project' });
   await expect(editor).toBeVisible();
   // Its folder is already the project's repository (inspected on Local), and Kit is checked to be filed too.
@@ -119,25 +119,27 @@ test('Move to… › New project… on an agent with no project: the project is 
   expect(sent).toHaveLength(1);
   expect(sent[0]!.projects.projects).toContainEqual(expect.objectContaining({ id: 'scratch', name: 'Scratch', repos: [{ machine: 'local', path: '/tmp/scratch' }] }));
   expect(sent[0]!.projects.rules).toContainEqual({ machine: 'local', path: '/tmp/scratch', project: 'scratch' });
-  await expect(page.getByRole('region', { name: 'Scratch table' }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
-  await expect(page.locator('.unassigned-card')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Scratch', exact: true }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+  await expect(loose).toHaveCount(0);
   await expect(sidebarProjects(page).getByRole('button', { name: /^No project/ })).toHaveCount(0);
   await expect(sidebarProjects(page).getByRole('button', { name: /^Scratch/ })).toBeVisible();
-  await expect(page.locator('.toast')).toHaveText('Project Scratch created. Kit joins its table.');
+  await expect(page.locator('.toast')).toHaveText('Project Scratch created. Kit joins the project.');
 });
 
-test('Edit project › Delete the project › Move to… Website: its agents join the Website table and the filter goes back to All', async ({ page }) => {
+test('Edit project › Delete the project › Move to… Website: its agents join the Website zone and the filter goes back to All', async ({ page }) => {
   const daemon = await fakeDaemon(page, eight, { projects: twoProjects });
   await page.goto('/'); await booted(page);
-  // The filter on Ledge: only its table is shown.
+  // The filter on Ledge: only its zone is shown.
   await sidebarProjects(page).getByRole('button', { name: /^Ledge/ }).click();
-  const ledge = page.getByRole('region', { name: 'Ledge table' });
+  const ledge = page.getByRole('region', { name: 'Ledge', exact: true });
   await expect(ledge).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Website table' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Website', exact: true })).toHaveCount(0);
   // Filtered: the Ledge row is selected. The Atelier tab stays in front, its bar says the filter.
   await expect(sidebarProjects(page).getByRole('button', { name: /^Ledge/ }).locator('xpath=ancestor::*[@role="treeitem"][1]')).toHaveClass(/sel/);
   await expect(atelierTab(page)).toHaveClass(/dv-active-tab/);
   await expect(atelierBar(page).locator('.ide-abar-filter')).toHaveText('Ledge');
+  // The menu's button comes with the pointer on the title.
+  await ledge.getByRole('heading').hover();
   await ledge.getByRole('button', { name: 'Actions of project Ledge' }).click();
   await page.getByRole('menu', { name: 'Actions of project Ledge' }).getByRole('menuitem', { name: 'Edit project' }).click();
   await expect(page.getByRole('dialog', { name: 'Edit Ledge' })).toBeVisible();
@@ -165,12 +167,11 @@ test('Edit project › Delete the project › Move to… Website: its agents joi
   await expect(atelierTab(page)).toHaveClass(/dv-active-tab/);
   await expect(atelierBar(page).locator('.ide-abar-filter')).toHaveCount(0);
   await expect(sidebarProjects(page).getByRole('button', { name: /^Ledge/ })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toHaveCount(0);
-  // Eight agents at Website now: six seats and +2.
-  const website = page.getByRole('region', { name: 'Website table' });
-  await expect(website.locator('.agent-seat:not(.helper-seat)')).toHaveCount(6);
-  await expect(website.getByRole('button', { name: /\+2 at this table/ })).toBeVisible();
-  await expect(page.locator('.unassigned-card')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toHaveCount(0);
+  // Eight agents at Website now, every one of them drawn.
+  const website = page.getByRole('region', { name: 'Website', exact: true });
+  await expect(website.locator('[data-agent]')).toHaveCount(8);
+  await expect(page.locator('.board-zone')).toHaveCount(1);
 });
 
 test('a 900 px window: the editor and the folder browser fit without a side scroll, the body scrolls, the footer stays visible', async ({ page }) => {
@@ -181,7 +182,7 @@ test('a 900 px window: the editor and the folder browser fit without a side scro
     folders: { '/home/me': { parent: '/home', entries: many, repos: many.filter((_, i) => i % 2 === 0).map(name => ({ name, branch: 'feature/a-very-long-branch-name-for-the-layout' })) } }
   });
   await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await openNewProject(page);
   const editor = page.getByRole('dialog', { name: 'New project' });
   const list = editor.getByRole('list', { name: 'Contents of /home/me on Local' });

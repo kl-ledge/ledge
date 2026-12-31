@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Session } from '@ledge/protocol';
@@ -59,6 +59,32 @@ describe('startDaemon', () => {
         expect(snap.find(s => s.id === 'dead')).toMatchObject({ state: 'exited' });
       } finally { await d2.stop(); }
     } finally { await killTestServer(socket); }
+  });
+
+  it("keeps the day's links over a stop and a start, without the histories", async () => {
+    process.env.LEDGE_HOME = mkdtempSync(join(tmpdir(), 'ledge-'));
+    await ensureLedgeDir();
+    const seed = new Store();
+    seed.upsert(mk('a', { tmuxSession: null, source: 'hook_only' })); seed.upsert(mk('b', { name: 'Pim', tmuxSession: null, source: 'hook_only', rig: { name: 'team', seat: 'pim@team' } as Session['rig'] }));
+    await seed.save();
+    const tmux = { async listSessions() { return []; }, async hasSession() { return false; }, async setOption() {} } as unknown as Tmux;
+    const at = new Date().toISOString();
+    const link = { a: 'a', b: 'b', n: 1, at };
+    const d1 = await startDaemon({ port: 0, tmux });
+    try {
+      const c = await connect({ port: d1.port });
+      expect((await c.next('links')).links).toEqual([]);
+      c.send({ type: 'session.event', id: 'a', event: { name: 'PreToolUse', at, source: 'hook', tool: 'SendMessage', toolUseId: 'toolu_1', toolInput: { to: 'pim@team', message: 'x' } } });
+      expect((await c.next('links')).links).toEqual([link]);
+      c.close();
+    } finally { await d1.stop(); }
+    rmSync(paths().history, { recursive: true });
+    const d2 = await startDaemon({ port: 0, tmux });
+    try {
+      const c = await connect({ port: d2.port });
+      expect((await c.next('links')).links).toEqual([link]);
+      c.close();
+    } finally { await d2.stop(); }
   });
 
   it('a session whose tmux died while the daemon was down becomes exited and keeps its thread', async () => {

@@ -3,6 +3,7 @@ import type { HarnessUsage, HumanAsk, HumanChannel, OpenRigState, PrDetail, Pull
 import { test, expect, seedAtelier } from './fixtures';
 import { fakeDaemon, twoProjects } from './daemon';
 import { fleet, at, tool } from './thread';
+import { agents, LINKS, pushLinks, settled } from './atelier-board';
 import { VIDEO, L, LEDGE_VERSION } from './zz-rec';
 
 // TEMPORARY: the Desktop stills of the marketing site (desktop-*.png, 1440×900 at deviceScaleFactor 2), on the current IDE.
@@ -20,8 +21,10 @@ const topics: Record<string, string> = L({
   otto: 'Wire the session list', nova: 'Fleet ssh reconnect', pim: 'Mascot motion', bix: 'Document the protocol',
   echo: 'Notification tests', luna: 'New home page', milo: 'Mobile layout', rio: 'Site accessibility'
 });
+/** Not all on Claude Code: the board shows each tool's logo. */
+const tools: Partial<Record<string, Session['tool']>> = { pim: 'codex', echo: 'omp', milo: 'codex', rio: 'cursor' };
 const busy = fleet.map(s => ({
-  ...s, topic: topics[s.id] ?? s.project, title: `${s.name} · ${topics[s.id] ?? s.project}`,
+  ...s, tool: tools[s.id] ?? s.tool, topic: topics[s.id] ?? s.project, title: `${s.name} · ${topics[s.id] ?? s.project}`,
   ...(s.id === 'otto' ? { model: 'claude-opus-5-5', effort: 'high', context: { used: 92_000, window: 200_000, at: min(0) }, pending: { kind: 'permission' as const, text: 'pnpm --filter desktop test', tool: 'Bash', source: 'hook' as const }, helpers: [{ id: 'h1', kind: 'Explore', task: L('Lire le code', 'Read the code'), state: 'working' as const }] } : {}),
   ...(s.id === 'luna' ? { pending: { kind: 'question' as const, text: L('Quel port pour la page d’accueil en local : 3000 ou 5173 ?', 'Which port for the home page locally: 3000 or 5173?'), source: 'hook' as const } } : {}),
   ...(s.id === 'bix' ? { lastReply: { text: L('Le protocole est documenté : 14 messages, 3 exemples.', 'The protocol is documented: 14 messages, 3 examples.'), at: min(-2) } } : {}),
@@ -133,7 +136,9 @@ async function boot(page: Page) {
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.ide')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.agent-seat').first()).toBeVisible({ timeout: 30_000 });
+  await expect(agents(page)).toHaveCount(busy.length, { timeout: 30_000 });
+  pushLinks(daemon, LINKS());
+  await expect(page.locator('.board-lines path')).toHaveCount(LINKS().length);
   return daemon;
 }
 const tree = (page: Page) => page.locator('.ide-explorer');
@@ -147,7 +152,8 @@ test('atelier', async ({ page }) => {
   const daemon = await boot(page);
   await page.getByRole('button', { name: L(/Ajuster/, /Fit/) }).click();
   daemon.upsert({ ...busy.find(s => s.id === 'otto')!, lastMessage: { id: 'sent-1', to: 'Nova', peer: 'nova', summary: L('La liste est câblée, tu peux brancher la reconnexion', 'The list is wired, you can plug in the reconnect'), at: new Date().toISOString() } } as never);
-  await expect(page.locator('.exchange-wire path')).toHaveCount(1);
+  await expect(page.locator('.board-say')).toHaveCount(1);
+  await settled(page);
   await shot(page, 'atelier');
 });
 test('session changes', async ({ page }) => {

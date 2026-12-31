@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type { AttachmentRef, ClientMessage, ThreadItem } from '@ledge/protocol';
-import { boot, closeDaemons, listSessions, type MockDaemon } from './helpers';
+import { boot, closeDaemons, listSessions, type MockDaemon, sessionRow } from './helpers';
 
 const ref = (c: string): AttachmentRef => ({ id: c.repeat(64), mime: 'image/png', width: 1440, height: 900, bytes: 212_000, preview: true });
 const A = ref('a'), B = ref('b'), C = ref('c'), D = ref('d'), E = ref('e');
@@ -29,7 +29,7 @@ async function openNova(images: AttachmentRef[], refuse: string[] = []) {
   const env = await boot({ sessions: listSessions(), list: true });
   answerGets(env.d, refuse);
   env.d.thread('nova', items(images));
-  await env.user.click(screen.getByRole('button', { name: /^Nova,/ }));
+  await env.user.click(sessionRow('Nova'));
   await screen.findByText('Look at this');
   return env;
 }
@@ -91,7 +91,7 @@ describe('captures on tool rows', () => {
     const env = await boot({ sessions: listSessions(), list: true });
     answerGets(env.d);
     env.d.thread('nova', [{ kind: 'prompt', id: 'p1', at, turn: 1, text: 'Look at this' }, ...list]);
-    await env.user.click(screen.getByRole('button', { name: /^Nova,/ }));
+    await env.user.click(sessionRow('Nova'));
     await screen.findByText('Look at this');
     return env;
   };

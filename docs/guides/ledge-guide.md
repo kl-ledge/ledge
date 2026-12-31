@@ -311,9 +311,9 @@ La fenêtre principale est un espace de travail à la manière de VS Code : des 
 - **Le panneau du bas** (`Ctrl+J`) : les terminaux et la sortie (les commandes `rig` lancées par Ledge).
 - **La barre d'état :** le daemon, OpenRig, les demandes en attente (un clic mène à la suivante), les MR et PR, les limites d'usage des comptes et la disposition en cours.
 
-**Ouvrir.** Un clic sur une session, dans l'explorateur, l'atelier, la palette ou l'île, l'ouvre selon Réglages › Espace de travail : dans le groupe actif ou à droite. `Ctrl`+clic l'ouvre toujours à droite. Un onglet déjà ouvert est mis au premier plan, jamais dupliqué.
+**Ouvrir.** Un clic sur une session, dans l'explorateur, la palette ou l'île, l'ouvre selon Réglages › Espace de travail : dans le groupe actif ou à droite. `Ctrl`+clic l'ouvre toujours à droite. Dans l'atelier, un clic sur un agent ouvre son chat à côté de lui, sans onglet ; `Ctrl`+clic ouvre un onglet à droite. Un onglet déjà ouvert est mis au premier plan, jamais dupliqué.
 
-**Aperçu : un clic regarde, un double clic garde.** Un simple clic dans l'explorateur, sur un agent de l'atelier, sur « Atelier » ou « Réglages » de la barre d'activité, sur la prochaine demande ou sur « Voir » dans l'île ouvre un onglet d'aperçu, son titre en italique. Le clic suivant le remplace à sa place : parcourir cinq agents ne laisse qu'un onglet. Un double clic, sur la ligne ou sur l'onglet, le garde. Agir dedans le garde aussi : taper dans son composeur ou son terminal, répondre à une demande, un bouton d'une MR, d'un rig ou d'une routine, un réglage changé, ouvrir un autre onglet depuis lui, le glisser. Le clic droit (« Ouvrir »), la palette, une session lancée, « Nouvelle routine », une disposition et le redémarrage ouvrent des onglets gardés.
+**Aperçu : un clic regarde, un double clic garde.** Un simple clic dans l'explorateur, sur « Atelier » ou « Réglages » de la barre d'activité, sur la prochaine demande ou sur « Voir » dans l'île ouvre un onglet d'aperçu, son titre en italique. Le clic suivant le remplace à sa place : parcourir cinq agents ne laisse qu'un onglet. Un double clic, sur la ligne ou sur l'onglet, le garde. Agir dedans le garde aussi : taper dans son composeur ou son terminal, répondre à une demande, un bouton d'une MR, d'un rig ou d'une routine, un réglage changé, ouvrir un autre onglet depuis lui, le glisser. Le clic droit (« Ouvrir »), la palette, une session lancée, « Nouvelle routine », une disposition et le redémarrage ouvrent des onglets gardés.
 
 **Groupes.** `Ctrl+\` (ou « Diviser à droite » du menu d'un onglet) crée un groupe vide à droite. On glisse un onglet d'un groupe à l'autre ; pendant le glisser, une zone « nouveau groupe » apparaît à droite. Le carré à gauche des onglets lie un groupe à une couleur : quand on change de session dans un groupe lié, les onglets Modifications et Terminal des groupes de la même couleur la suivent. Le + d'un groupe ouvre « Nouvelle session ».
 
@@ -368,7 +368,7 @@ L'icône ☑ de la barre d'activité, après Routines, ou `Ctrl+/` (une deuxièm
 - Un clic ouvre une tâche à la place de la liste : son résultat, sa raison et son historique. « ‹ Tâches » ou Échap revient à la liste.
 - Une décision se tranche ici : « Répondre », puis « Envoyer la réponse », puis « Confirmer l'envoi ».
 - Un signalement d'agent (`ledge report`) y est une décision marquée « signalement » : son détail propose « Créer l'issue », « Modifier avant » ou « Ignorer ».
-- « Voir les tâches » dans une session, « Voir la tâche » dans son fil et « Voir » sur l'île ouvrent cette vue sur la tâche ; dans l'atelier, un clic sur la bulle d'une tâche fait de même.
+- « Voir les tâches » dans une session, « Voir la tâche » dans son fil et « Voir » sur l'île ouvrent cette vue sur la tâche.
 
 Y renvoyer l'utilisateur pour suivre une tâche, trancher une décision qui l'attend ou traiter un signalement.
 
@@ -521,7 +521,25 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 
 #### Atelier (`atelier`)
 
-Chaque projet est une table, avec ses agents assis autour et leurs sous-agents en petits bots ; les rigs ont leurs salles. Un clic sur un agent ouvre sa session, `Ctrl`+clic à droite. On range une session en la glissant sur une table. Le zoom se règle au clavier (+, −, 0) ou avec `Ctrl` + molette. La barre de l'onglet propose « Masquer les sous-agents », « Figer les animations » et « Détacher », qui l'envoie dans une fenêtre détachée (« Ramener » l'en fait revenir). Le bureau de Ledge dit combien de demandes d'OpenRig attendent ; un clic ouvre le menu d'OpenRig (vue Rigs), d'où « Missions » les montre.
+Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom, sa tâche et ce qu'il fait :
+- **au travail :** grand cercle, un arc bleu tourne ;
+- **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
+- **disponible :** petit cercle grisé, « Disponible depuis 12 min » ;
+- **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
+
+Ses sous-agents sont de petits cercles à côté de lui. En s'éloignant, l'activité disparaît d'abord (sous 62 %), puis la tâche (sous 42 %) ; le nom et l'étiquette restent.
+
+**Les échanges.** Un trait relie deux agents qui se sont écrit aujourd'hui. Il porte le nombre de messages du jour pendant dix minutes après le dernier, puis pâlit et perd son nombre. Un trait jaune en tirets : une tâche confiée, pas encore rendue ; il reste visible jusque-là. Un nombre qui n'a pas de place libre se montre quand on pointe un de ses agents. Pointer un agent ne garde que ses traits, avec leurs nombres. Un message qui part s'affiche cinq secondes dans une bulle, et une enveloppe suit le trait.
+
+**Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, ou sur la bulle d'un message, ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun.
+
+**La barre de l'onglet** compte les agents « au travail », ceux qui « vous attendent » et les « disponibles » ; un clic sur un compte ne garde que ceux-là en clair, un second les rend tous. Elle propose aussi « Projets » ou « Rigs » quand OpenRig est là, « Masquer les sous-agents », « Figer les animations » et « Détacher », qui l'envoie dans une fenêtre détachée (« Ramener » l'en fait revenir).
+
+**Se déplacer.** `Ctrl` + molette, pincement ou `+` et `−` pour zoomer, `0` ou « Ajuster » pour tout voir, glisser le fond pour se déplacer, double-clic sur une zone pour la cadrer. `J` et `K` passent d'un agent à l'autre.
+
+**Ranger.** On range une session en la glissant dans une autre zone, ou sur un projet de la barre latérale ; « Ranger dans… » de son menu fait de même. Glisser ne vaut que pour une session en ligne lancée par Ledge, et jamais vers un rig. Une zone se déplace en la tirant par son titre, et y reste. Le « … » du titre d'un projet propose « Nouvelle session », « Archiver les terminées », « Modifier le projet », « Isoler ce projet », qui n'affiche plus que lui, et « Écrire à tout le projet… ».
+
+En haut à gauche, Ledge dit sur combien d'agents il veille, ou combien de demandes d'OpenRig attendent ; un clic ouvre alors la vue Rigs, d'où « Missions » les montre. Un pack peut changer le décor, les mascottes et les animations (Réglages › Apparence).
 
 Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
@@ -550,7 +568,7 @@ Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activ
 
 ##### Apparence (`appearance`)
 
-Photo de profil, thème (Galet clair, Signal sombre), couleur d'accent, échelle de l'interface, mouvements réduits, agents autour d'une table.
+Photo de profil, thème (Galet clair, Signal sombre), couleur d'accent, échelle de l'interface, mouvements réduits, pack (couleurs, mascottes et décor de l'atelier).
 
 ##### Île (`island`)
 

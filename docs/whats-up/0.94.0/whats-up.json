@@ -1,0 +1,16 @@
+{
+  "version": "0.94.0",
+  "items": [
+    {
+      "id": "atelier-constellation",
+      "title": "Un nouvel Atelier : vois tes agents travailler et se parler",
+      "text": "Chaque projet a sa zone, et un trait relie les agents qui se sont écrit aujourd’hui. Clique sur un agent : son chat s’ouvre à côté de lui.",
+      "video": "atelier-constellation.mp4",
+      "poster": "atelier-constellation-poster.png",
+      "en": {
+        "title": "A new Atelier: see your agents work and talk",
+        "text": "Each project has its zone, and a line joins the agents who wrote to each other today. Click an agent: its chat opens beside it."
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Session } from '@ledge/protocol';
 import { SESSION_KEY, viewShown } from '../src/session/prefs';
-import { boot, closeDaemons } from './helpers';
+import { boot, closeDaemons, openFromBoard, boardAgent } from './helpers';
 
 beforeEach(() => localStorage.clear());
 afterEach(async () => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); await closeDaemons(); });
@@ -41,7 +41,7 @@ describe('an OMP seat’s page', () => {
   // The IDE (lot 12b): a seat opens in a tab from its seat in the Atelier; the tab's own view, flipped from its menu.
   const dvTab = (name: string) => screen.getAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-label') === name)!;
   const onTerminal = () => !!document.querySelector('.ide-pane .session-thread[hidden]') || !!screen.queryByRole('region', { name: 'Terminal' });
-  const openSeat = (user: Awaited<ReturnType<typeof boot>>['user'], name: string) => user.click(screen.getByRole('button', { name: new RegExp(`^${name},`) }));
+  const openSeat = (_: unknown, name: string) => openFromBoard(name);
   async function flip(user: Awaited<ReturnType<typeof boot>>['user'], name: string, to: RegExp) {
     fireEvent.contextMenu(dvTab(name));
     await user.click(within(await screen.findByRole('menu', { name: new RegExp(name) })).getByRole('menuitem', { name: to }));
@@ -99,7 +99,9 @@ describe('an OMP seat’s page', () => {
     const seatOf = { seat: 'dev-agent@dev-omp', name: 'dev-omp', role: 'dev.agent' };
     const CLAUDE = fakeSession('rig-dev', { name: 'Ivo', cwd: '/w/dev-omp', state: 'idle', source: 'rig', tmuxSession: 'dev-agent@dev-omp', rig: seatOf });
     const { d, user } = await boot({ sessions: [CLAUDE], projects: { projects: [] } as never });
-    await openSeat(user, 'Ivo');
+    // From its menu: the tab follows the view its session shows, none was chosen for it.
+    fireEvent.contextMenu(boardAgent('Ivo'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Open' }));
     await waitFor(() => expect(document.querySelector('.session-page .session-thread')).not.toHaveAttribute('hidden'));
     d.upsert({ ...CLAUDE, tool: 'omp' });
     expect(await screen.findByRole('region', { name: 'Terminal' })).toBeVisible();

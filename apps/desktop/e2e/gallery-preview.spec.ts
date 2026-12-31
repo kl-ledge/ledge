@@ -44,7 +44,7 @@ for (const theme of !pack ? [] : coloured.length ? coloured : (['dark'] as const
     await fakeDaemon(page, AGENTS, { projects: twoProjects, daemon: DAEMON, packs: { dir: '/home/me/.ledge/packs', list: [{ ok: true, id: 'gallery', manifest: pack!.manifest }], images: pack!.images } });
     await page.goto('/'); await ideReady(page);
     await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible();
-    await expect(page.locator('.overview-scroll.atelier')).toBeVisible();
+    await expect(page.locator('.board-stage')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(1500);
     await page.mouse.move(2, 2);
@@ -58,6 +58,6 @@ for (const theme of !pack ? [] : coloured.length ? coloured : (['dark'] as const
         if (box) box.style.visibility = 'hidden';
       }
     }, CHROME);
-    await page.locator('.overview-scroll.atelier').screenshot({ path: join(out, `preview-${theme}.png`), scale: 'css' });
+    await page.locator('.board-stage').screenshot({ path: join(out, `preview-${theme}.png`), scale: 'css' });
   });
 }

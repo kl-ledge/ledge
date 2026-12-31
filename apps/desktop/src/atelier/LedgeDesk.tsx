@@ -11,9 +11,10 @@ export function LedgeDesk({ count, requests, paused, onRequests }: { count: numb
   const { t } = useI18n();
   const theme = useTheme();
   const { reduced } = useMotionPreferences();
+  const says = requests > 0 ? t.side.rigAsks(requests) : t.atelier.watching(count);
   const body = (
     <>
-      <span className="ledge-bubble">{requests > 0 ? t.side.rigAsks(requests) : t.atelier.watching(count)}</span>
+      <span className="ledge-bubble" title={says}><span>{says}</span></span>
       <span className="ledge-seat"><ResidentMascot size={80} theme={theme} paused={paused} reducedMotion={reduced} /></span>
       <strong>Ledge</strong><small>{t.atelier.assistant}</small>
     </>

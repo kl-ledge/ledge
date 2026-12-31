@@ -3,6 +3,7 @@ import type { HarnessUsage, Session, ThreadItem } from '@ledge/protocol';
 import { test, expect, seedAtelier } from './fixtures';
 import { fakeDaemon, twoProjects, eight } from './daemon';
 import { tool } from './thread';
+import { agent, agents, LINKS, popup, pushLinks, settled } from './atelier-board';
 import { installCursor, Pointer, record, EN, L } from './zz-rec';
 
 // TEMPORARY: short videos of the real IDE for the marketing site (CDP screencast + ffmpeg): atelier.mp4 and session.mp4. Master copy
@@ -20,9 +21,11 @@ const topics: Record<string, string> = L({
   otto: 'Wire the session list', nova: 'Fleet ssh reconnect', pim: 'Mascot motion', bix: 'Document the protocol',
   echo: 'Notification tests', luna: 'New home page', milo: 'Mobile layout', rio: 'Site accessibility'
 });
+/** Not all on Claude Code: the board shows each tool's logo. */
+const tools: Partial<Record<string, Session['tool']>> = { pim: 'codex', echo: 'omp', milo: 'codex', rio: 'cursor' };
 /** Eight agents on two projects, all at work: the story makes one ask, one write, one finish. */
 const calm: Session[] = eight.map(s => ({
-  ...s, state: 'working' as const, topic: topics[s.id] ?? s.project, title: `${s.name} · ${topics[s.id] ?? s.project}`,
+  ...s, tool: tools[s.id] ?? s.tool, state: 'working' as const, topic: topics[s.id] ?? s.project, title: `${s.name} · ${topics[s.id] ?? s.project}`,
   ...(s.id === 'otto' ? { model: 'claude-opus-5-5', effort: 'high', context: { used: 92_000, window: 200_000, at: min(0) } } : {}),
   ...(s.id === 'nova' ? { helpers: [{ id: 'n1', kind: 'Explore', task: L('Relire le protocole', 'Review the protocol'), state: 'working' as const }] } : {})
 })) as Session[];
@@ -49,7 +52,7 @@ async function boot(page: Page, o: { threads?: Record<string, ThreadItem[]> } = 
   const daemon = await fakeDaemon(page, calm, { projects: twoProjects, usage, machines: [{ id: 'local', label: 'WSL' }], ...(o.threads ? { threads: o.threads } : {}) });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.ide')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.agent-seat').first()).toBeVisible({ timeout: 30_000 });
+  await expect(agents(page)).toHaveCount(calm.length, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   const pointer = new Pointer(page, START.x, START.y);
   await pointer.park();
@@ -58,32 +61,48 @@ async function boot(page: Page, o: { threads?: Record<string, ThreadItem[]> } = 
 const of = (id: string) => calm.find(s => s.id === id)!;
 
 test('atelier', async ({ page }) => {
-  const { daemon, pointer } = await boot(page);
+  const command = 'pnpm --filter desktop test', wired = L('La liste est câblée, tu peux brancher la reconnexion', 'The list is wired, you can plug in the reconnect');
+  const { daemon, pointer } = await boot(page, { threads: { otto: [
+    { kind: 'prompt', id: 'p1', at: min(-9), turn: 1, text: L('Câble la liste des sessions, triée par projet.', 'Wire the session list, sorted by project.') },
+    { kind: 'reply', id: 'r1', at: min(-1), turn: 1, text: L('La liste est câblée. Je lance les tests.', 'The list is wired. Running the tests.') }
+  ] } });
+  // The day's exchanges, as the daemon counts them.
+  pushLinks(daemon, LINKS());
+  await expect(page.locator('.board-lines path')).toHaveCount(LINKS().length);
   await page.getByRole('button', { name: /Ajuster|Fit/ }).click();
+  await settled(page);
   await pointer.park();
   await wait(page, 1500);
   const stop = await record(page, 'atelier');
-  await wait(page, 2600);
-  // Otto asks: its mascot turns red and the tree tags it. The floor is watched, not driven: the answer is given in the session
-  // (session.mp4), so the pointer only goes to look.
-  daemon.upsert({ ...of('otto'), state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm --filter desktop test', tool: 'Bash', source: 'hook' } } as Session);
-  const tag = page.locator('.ide-explorer .at-tag').first();
-  await expect(tag).toBeVisible();
-  await wait(page, 900);
-  await pointer.over(tag, 900);
-  await wait(page, 1400);
-  await pointer.to(START.x, START.y, 800);
-  await wait(page, 600);
-  // Otto writes to Nova: the dotted wire and the bubble.
-  daemon.upsert({ ...of('otto'), lastMessage: { id: 'sent-1', to: 'Nova', peer: 'nova', summary: L('La liste est câblée, tu peux brancher la reconnexion', 'The list is wired, you can plug in the reconnect'), at: now() } } as Session);
-  await expect(page.locator('.exchange-wire path')).toHaveCount(1);
-  await wait(page, 3400);
-  // Bix is done: green.
+  await wait(page, 2200);
+  // Otto asks: its circle turns red and the tree tags it.
+  const asking = { ...of('otto'), state: 'waiting_permission', pending: { kind: 'permission', text: command, tool: 'Bash', source: 'hook' } } as Session;
+  daemon.item('otto', { kind: 'permission', id: 'perm-1', at: now(), turn: 1, tool: 'Bash', text: command });
+  daemon.upsert(asking);
+  await expect(page.locator('.ide-explorer .at-tag').first()).toBeVisible();
+  await wait(page, 1700);
+  // Otto writes to Nova: the bubble, and the envelope on their line.
+  daemon.upsert({ ...asking, lastMessage: { id: 'sent-1', to: 'Nova', peer: 'nova', summary: wired, at: now() } } as Session);
+  await expect(page.locator('.board-say')).toHaveCount(1);
+  await wait(page, 3000);
+  // Bix is done: its circle goes small and grey.
   daemon.upsert({ ...of('bix'), state: 'idle', lastActivityAt: now(), lastReply: { text: L('Le protocole est documenté : 14 messages, 3 exemples.', 'The protocol is documented: 14 messages, 3 examples.'), at: now() } } as Session);
-  await wait(page, 2400);
-  // Otto got its answer and goes back to work.
+  await wait(page, 2200);
+  // Otto gets its answer in its chat, beside it, and goes back to work.
+  await pointer.click(agent(page, 'otto').locator('.board-ring').first(), 900);
+  const allow = popup(page).getByRole('button', { name: /^(Autoriser|Allow)/ }).first();
+  await expect(allow).toBeVisible();
+  await wait(page, 1300);
+  await pointer.click(allow, 800);
+  daemon.item('otto', { kind: 'permission', id: 'perm-1', at: now(), turn: 1, tool: 'Bash', text: command, decision: 'accept' });
   daemon.upsert({ ...of('otto'), state: 'working', pending: undefined, lastActivityAt: now() } as Session);
-  await wait(page, 2400);
+  await wait(page, 1200);
+  await pointer.click(popup(page).getByRole('button', { name: /^(Fermer le chat|Close the chat)/ }), 700);
+  await expect(popup(page)).toHaveCount(0);
+  // The board had slid to make room for the chat: it is framed whole again.
+  await pointer.click(page.getByRole('button', { name: /Ajuster|Fit/ }), 900);
+  await settled(page);
+  await wait(page, 2000);
   await stop();
 });
 

@@ -32,10 +32,10 @@ function answering(d: MockDaemon) {
 }
 
 describe('writing to a whole project', () => {
-  it('the room’s plaque menu opens the dialog; Send writes to the project and says who got it', async () => {
+  it('the zone’s menu opens the dialog; Send writes to the project and says who got it', async () => {
     const { d, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
     answering(d);
-    await user.click(screen.getByRole('button', { name: 'Actions of the Ledge room' }));
+    await user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
     await user.click(screen.getByRole('menuitem', { name: 'Write to the whole project…' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Write to Ledge' }));
     const send = dialog.getByRole('button', { name: 'Send' });
@@ -154,11 +154,11 @@ describe('writing to the sessions selected in the sidebar', () => {
 });
 
 describe('a local daemon that does not take a broadcast', () => {
-  it('offers no ✉, no room menu item and no selection', async () => {
+  it('offers no ✉, no zone menu item and no selection', async () => {
     const { side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: OLD });
     expect(side.queryByRole('button', { name: 'Write to Ledge' })).toBeNull();
     expect(side.getByRole('button', { name: 'New session in Ledge' })).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Actions of the Ledge room' }));
+    await user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
     expect(screen.queryByRole('menuitem', { name: 'Write to the whole project…' })).toBeNull();
     await user.keyboard('{Escape}');
     const rows = tree(side);

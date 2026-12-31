@@ -20,6 +20,7 @@ const tabs = (page: Page) => page.locator('.ide-dockview .dv-tab');
 const groups = (page: Page) => page.locator('.ide-dockview .dv-groupview');
 const abar = (page: Page) => page.locator('.ide-atelier .ide-abar');
 const seat = (page: Page, id: string): Locator => page.locator(`.ide-atelier button[data-agent="local:${id}"]`).first();
+const zoneOf = (page: Page, name: string) => page.locator('.board-stage').getByRole('region', { name, exact: true });
 const activity = (page: Page, name: string) => page.getByRole('navigation', { name: 'Activity bar' }).getByRole('button', { name });
 
 async function boot(page: Page): Promise<void> {
@@ -43,23 +44,24 @@ test('Ctrl+, opens the Settings tab, once, on the section it was left on', async
   await expect(page.getByRole('heading', { level: 1, name: 'Workspace' })).toBeVisible();
 });
 
-test('the Atelier tab: its bar, « Projects | Rigs », the subagents, the filter; a click opens, Ctrl+click opens to the right', async ({ page }) => {
+test('the Atelier tab: its bar, « Projects | Rigs », the subagents, the filter; a click opens the chat there, Ctrl+click a tab to the right', async ({ page }) => {
   await boot(page);
   const bar = abar(page);
-  // « Projects | Rigs »: the seat has its rig's room, then sits at a project table.
+  // « Projects | Rigs »: the seat stands in its rig's zone, « Projects » shows no seat.
   await expect(bar.getByRole('radio', { name: 'Rigs' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.ide-atelier .rig-room')).not.toHaveCount(0);
+  await expect(zoneOf(page, 'ledge-dev').locator('[data-agent="local:dev1"]')).toBeVisible();
   await bar.getByRole('radio', { name: 'Projects' }).click();
-  await expect(page.locator('.ide-atelier .rig-room')).toHaveCount(0);
+  await expect(zoneOf(page, 'ledge-dev')).toHaveCount(0);
+  await expect(seat(page, 'dev1')).toHaveCount(0);
   await bar.getByRole('radio', { name: 'Rigs' }).click();
-  await expect(page.locator('.ide-atelier .rig-room')).not.toHaveCount(0);
+  await expect(zoneOf(page, 'ledge-dev').locator('[data-agent="local:dev1"]')).toBeVisible();
 
   // The subagents.
-  await expect(page.locator('.ide-atelier .helper-seat')).not.toHaveCount(0);
+  await expect(page.locator('.ide-atelier .board-moon')).not.toHaveCount(0);
   await bar.getByRole('button', { name: 'Hide subagents' }).click();
-  await expect(page.locator('.ide-atelier .helper-seat')).toHaveCount(0);
+  await expect(page.locator('.ide-atelier .board-moon')).toHaveCount(0);
   await bar.getByRole('button', { name: 'Show subagents' }).click();
-  await expect(page.locator('.ide-atelier .helper-seat')).not.toHaveCount(0);
+  await expect(page.locator('.ide-atelier .board-moon')).not.toHaveCount(0);
 
   // The project filter, set from the explorer, shows in the bar; its cross gives every project back, no tab moves.
   await page.locator('.ide-explorer').getByTitle('Show only Website in the atelier').click();
@@ -70,8 +72,12 @@ test('the Atelier tab: its bar, « Projects | Rigs », the subagents, the filter
   await expect(seat(page, 'nova')).toBeVisible();
   await expect(tabs(page)).toHaveCount(1);
 
-  // A click opens the session in the active group; Ctrl+click opens another to the right.
+  // A click opens the session's chat over the board, no tab; the chat's own button opens the tab; Ctrl+click opens another to the right.
   await seat(page, 'nova').click();
+  const chat = page.getByRole('dialog', { name: 'Nova\'s chat' });
+  await expect(chat).toBeVisible();
+  await expect(tabs(page)).toHaveCount(1);
+  await chat.getByRole('button', { name: 'Open in a tab' }).click();
   await expect(tabs(page).filter({ hasText: 'Nova' })).toHaveCount(1);
   await expect(groups(page)).toHaveCount(1);
   await activity(page, 'Atelier (tab)').click();

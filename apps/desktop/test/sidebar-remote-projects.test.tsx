@@ -25,7 +25,7 @@ const remote = (): RemoteProjectActions => ({
 });
 const menuOn = (id: string, r: RemoteProjectActions, lang: 'en' | 'fr' = 'en', ready = true) => {
   const dispatch = vi.fn();
-  const state = { menu: { target: { kind: 'project', id }, at: { x: 0, y: 0 }, opener: null }, session: null, renaming: null, renameOutdated: null, open: vi.fn(), openOn: vi.fn(), close: vi.fn(), terminal: vi.fn(), rename: vi.fn(), closeRename: vi.fn(() => false), sendRename: vi.fn(() => false) } as ContextMenuState;
+  const state = { menu: { target: { kind: 'project', id }, at: { x: 0, y: 0 }, opener: null }, session: null, renaming: null, renamingThere: null, asking: null, renameOutdated: null, open: vi.fn(), openOn: vi.fn(), close: vi.fn(), terminal: vi.fn(), rename: vi.fn(), closeRename: vi.fn(() => false), sendRename: vi.fn(() => false) } as ContextMenuState;
   render(<LangProvider lang={lang}><SidebarMenuHost state={state} projects={VIEW} remote={r} remoteReady={ready} groups={[]} archived={[]} actions={{} as SessionActions} dispatch={dispatch} broadcast={false}
     closed={new Set()} onClosed={vi.fn()} archivesOpen={false} onArchivesOpen={vi.fn()} notify={vi.fn()} /></LangProvider>);
   return dispatch;

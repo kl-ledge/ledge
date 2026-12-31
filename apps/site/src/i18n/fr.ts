@@ -12,7 +12,7 @@ export const fr = {
       title: 'Installer Ledge, pas à pas',
       description: 'Installer Ledge sur Windows, WSL ou Linux, relier un téléphone, ajouter un serveur, héberger son relais, brancher OpenRig : quoi taper, et comment savoir que ça marche.'
     },
-    imageAlt: 'L\'atelier de Ledge Desktop : les agents à leur table, par projet'
+    imageAlt: 'L\'atelier de Ledge Desktop : les agents dans leur zone, par projet'
   },
   nav: {
     label: 'Navigation principale',
@@ -45,7 +45,7 @@ export const fr = {
     scrollHint: 'Faites glisser pour voir tout l\'écran.',
     launch: {
       tab: 'Lancer',
-      text: 'Un premier message, écrit ou dicté, puis l’agent, son modèle, le projet et la machine. La session rejoint sa table.',
+      text: 'Un premier message, écrit ou dicté, puis l’agent, son modèle, le projet et la machine. La session rejoint son projet.',
       media: 'Nouvelle session : le projet, l\'agent, le modèle et le premier message'
     },
     decide: {

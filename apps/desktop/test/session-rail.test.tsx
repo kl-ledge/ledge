@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Session, ThreadItem } from '@ledge/protocol';
-import { boot, closeDaemons, listSessions, ottoFolded, ottoThread } from './helpers';
+import { boot, closeDaemons, listSessions, openFromBoard, ottoFolded, ottoThread } from './helpers';
 import { PAST_EXCHANGES_KEY, reloadPastExchanges } from '../src/session/pastExchanges';
 import { resetAvatarForTests, setAvatar } from '../src/shell/avatar';
 
@@ -14,7 +14,7 @@ const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 async function open(name: string, id: string, items: ThreadItem[], helpers?: Session['helpers']) {
   const env = await boot({ sessions: listSessions().map(s => (s.id === id && helpers ? { ...s, helpers } : s)), list: true });
   env.d.thread(id, items);
-  await env.user.click(screen.getByRole('button', { name: new RegExp(`^${name},`) }));
+  await openFromBoard(name);
   await thread().findAllByRole('listitem');
   return env;
 }

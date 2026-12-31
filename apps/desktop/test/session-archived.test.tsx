@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { DaemonInfo } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, type MockDaemon } from './helpers';
+import { boot, closeDaemons, type MockDaemon, boardAgent } from './helpers';
 
 // « Open in Ledge » is the way to a session no seat shows (the archives have no list yet): the test fires it by hand.
 let openTarget: ((raw: string) => void) | null = null;
@@ -30,7 +30,7 @@ describe('the page of an archived session', () => {
     expect(document.querySelector('.session-reply')).toBeNull();
     await user.click(within(banner).getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.resume', id: 'old' }));
-    await user.click(within(banner).getByRole('button', { name: 'Put back at the table' }));
+    await user.click(within(banner).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.restore', id: 'old' }));
   });
 
@@ -58,23 +58,22 @@ describe('the page of an archived session', () => {
   });
 });
 
-// The IDE has no page header (lot 12b): a session's « … » is its seat's in the Atelier tab.
+// The IDE has no page header (lot 12b): a session's menu is its agent's in the Atelier tab.
 describe('the session menu « … »', () => {
-  it('opens under its button; Delete… then confirm sends session.delete; the session\'s tab goes with it', async () => {
+  it('opens on its agent; Delete… then confirm sends session.delete; the session\'s tab goes with it', async () => {
     const { d, user } = await boot({ sessions: [otto, bix], daemon: CAN });
     await showSession('bix');
     await waitFor(() => expect(document.querySelector('.session-page')).not.toBeNull());
     await user.click(screen.getByRole('button', { name: 'Atelier (tab)' }));
-    const more = await screen.findByRole('button', { name: 'Manage Bix' });
-    expect(more).toHaveAttribute('aria-haspopup', 'menu');
-    await user.click(more);
+    const node = await waitFor(() => boardAgent('Bix'));
+    fireEvent.contextMenu(node);
     const menu = await screen.findByRole('menu', { name: 'Manage Bix' });
     expect(menu).toHaveStyle({ position: 'fixed' });
     expect(within(menu).getByRole('menuitem', { name: 'Delete…' })).toHaveTextContent('Del');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
 
-    await user.click(more);
+    fireEvent.contextMenu(node);
     await user.click(within(await screen.findByRole('menu', { name: 'Manage Bix' })).getByRole('menuitem', { name: 'Delete…' }));
     await user.click(within(await screen.findByRole('alertdialog', { name: 'Delete Bix?' })).getByRole('button', { name: 'Delete for good' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.delete', id: 'bix' }));

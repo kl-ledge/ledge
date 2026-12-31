@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import { projectOf } from '@ledge/fleet';
 import type { Projects } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { boot, closeDaemons, declarations, transfer, PROJECTS } from './helpers';
+import type { UserEvent } from '@testing-library/user-event';
+import './pointer';
+import { boardAgent, boardZone, boot, closeDaemons, declarations, PROJECTS } from './helpers';
 import { LangProvider } from '../src/i18n/lang';
 import { fileSession, placeFor, ruleFor, useFiling } from '../src/atelier/filing';
 import { Toast, useToast } from '../src/shell/Toast';
@@ -59,7 +61,7 @@ describe('useFiling', () => {
     expect(fleet.setProjects).toHaveBeenCalledOnce();
     expect(notify).not.toHaveBeenCalled();
     rerender(ruled);
-    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge table. Ledge will remember this folder.');
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge project. Ledge will remember this folder.');
     expect(result.current.seated).toBe('kit');
     act(() => { vi.advanceTimersByTime(1600); });
     expect(result.current.seated).toBeNull();
@@ -75,7 +77,7 @@ describe('useFiling', () => {
       { wrapper, initialProps: { ...projects, projects: [] } as Projects });
     act(() => result.current.file(kit, 'ledge'));
     rerender(placed);
-    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge table.');
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge project.');
     expect(result.current.seated).toBe('kit');
   });
 
@@ -110,7 +112,7 @@ describe('useFiling', () => {
     act(() => { vi.advanceTimersByTime(5000); });
     rerender(ruled);
     act(() => { vi.advanceTimersByTime(10_000); });
-    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge table. Ledge will remember this folder.');
+    expect(notify).toHaveBeenCalledExactlyOnceWith('Kit joins the Ledge project. Ledge will remember this folder.');
   });
 
   it('the French unconfirmed message', () => {
@@ -123,15 +125,14 @@ describe('useFiling', () => {
     expect(notify).toHaveBeenCalledWith("Kit n'a pas été rangé : Ledge n'a pas confirmé. Réessayez.");
   });
 
-  it('a target refuses a drag that did not start in the app', () => {
-    const fleet = { setProjects: vi.fn() };
-    const { result } = renderHook(() => useFiling({ fleet, projects, sessions: [kit], projectIdOf: () => null, notify: vi.fn() }), { wrapper });
-    const preventDefault = vi.fn();
-    const e = { preventDefault, dataTransfer: { getData: () => 'kit', dropEffect: '' }, currentTarget: document.body, relatedTarget: null } as never;
-    act(() => { result.current.dropProps('ledge').onDragOver(e); result.current.dropProps('ledge').onDrop(e); });
-    expect(preventDefault).not.toHaveBeenCalled();
-    expect(result.current.over).toBeNull();
-    expect(fleet.setProjects).not.toHaveBeenCalled();
+  it('carried: the agent in hand and the project under the pointer are known, then forgotten', () => {
+    const { result } = renderHook(() => useFiling({ fleet: { setProjects: vi.fn() }, projects, sessions: [kit], projectIdOf: () => null, notify: vi.fn() }), { wrapper });
+    act(() => result.current.carry(kit, 'ledge'));
+    expect([result.current.dragging?.id, result.current.over]).toEqual(['kit', 'ledge']);
+    act(() => result.current.carry(kit));
+    expect([result.current.dragging?.id, result.current.over]).toEqual(['kit', null]);
+    act(() => result.current.carry(null));
+    expect([result.current.dragging, result.current.over]).toEqual([null, null]);
   });
 });
 
@@ -142,9 +143,9 @@ describe('useToast', () => {
     const region = screen.getByRole('status');
     expect(region).toBeEmptyDOMElement();
     expect(document.querySelector('.toast')).toBeNull();
-    rerender(<Toast notice="Kit joins the Ledge table." />);
+    rerender(<Toast notice="Kit joins the Ledge project." />);
     expect(screen.getByRole('status')).toBe(region);
-    expect(region.querySelector('.toast')).toHaveTextContent('Kit joins the Ledge table.');
+    expect(region.querySelector('.toast')).toHaveTextContent('Kit joins the Ledge project.');
     rerender(<Toast notice={null} />);
     expect(screen.getByRole('status')).toBe(region);
     expect(region).toBeEmptyDOMElement();
@@ -164,29 +165,10 @@ describe('useToast', () => {
 });
 
 describe('the filing styles', () => {
-  it('port the mockup: the menu anchor, the grip, the targets, the seat pop, the sidebar targets and the toast', () => {
-    expect(declarations('atelier.css', '.assign-wrap')).toBe('position:relative;flex-shrink:0');
-    expect(declarations('atelier.css', '.unassigned-card.is-dragged')).toBe('opacity:.4;border-style:dashed');
-    expect(declarations('atelier.css', '.office-shell .drop-over .office-rug')).toContain('outline:2pxsolidvar(--sidebar-primary)');
-    expect(declarations('atelier.css', '.just-seated')).toContain('animation:seat-pop');
+  it('the sidebar targets, the toast and a long menu', () => {
     expect(declarations('sidebar.css', '.st-project.drop-over')).toContain('outline:1.5pxsolidvar(--sidebar-primary)');
     expect(declarations('sidebar.css', '.is-dragging .st-project:not(.drop-over)')).toBe('outline:1pxdashedvar(--input);outline-offset:-1px');
     expect(declarations('shell.css', '.toast')).toContain('position:fixed');
-  });
-  it('a long name in the drop hint is cut inside the label; a long task wraps on its sheet, hyphenated; a long menu scrolls', () => {
-    const hint = declarations('atelier.css', '.drop-hint');
-    for (const decl of ['min-width:0', 'overflow:hidden', 'text-overflow:ellipsis', 'white-space:nowrap']) expect(hint).toContain(decl);
-    // its flex parent is capped by the rug, and the label's names shrink too
-    expect(declarations('atelier.css', '.office-shell .rug-labels .room-heading')).toContain('max-width:calc(100%-28px)');
-    expect(declarations('atelier.css', '.heading-names')).toContain('min-width:0');
-    // A long word breaks with a hyphen where the dictionary knows; a path or an identifier then wraps without one rather than
-    // running out of the sheet (design-ux, 2026-11-10).
-    expect(declarations('atelier.css', '.task-sheet p')).toContain('hyphens:auto');
-    expect(declarations('atelier.css', '.task-sheet p')).toContain('overflow-wrap:break-word');
-    // The message bubble keeps its card: under its layer, app.css's `button:not(.ledge-btn)` reset (no border, no background) loses.
-    const bubble = declarations('atelier.css', '.exchange-layer .exchange-bubble');
-    for (const decl of ['background:var(--popover)', 'border:1pxsolidvar(--input)']) expect(bubble).toContain(decl);
-    expect(declarations('atelier.css', '.exchange-bubble')).toBe('');
     // A thread's verb column is a minimum: « Commande » and its icon widen it rather than running into the command.
     expect(declarations('session.css', '.vb')).toContain('min-width:86px');
     expect(declarations('session.css', '.vb')).not.toMatch(/(^|;)width:86px/);
@@ -198,162 +180,106 @@ describe('the filing styles', () => {
 });
 
 beforeEach(() => localStorage.clear());
-afterEach(async () => { cleanup(); await closeDaemons(); });
+afterEach(async () => { cleanup(); delete (document as { elementFromPoint?: unknown }).elementFromPoint; await closeDaemons(); });
 
 /** The toast's notice (the IDE has other live regions). */
 const toast = () => document.querySelector('.toast');
 /** The Atelier tab's bar, which carries the project filter (the old top bar did). */
 const abar = () => within(screen.getByRole('toolbar', { name: 'Atelier' }));
+const dragging = () => document.querySelector('.ide')!.classList.contains('is-dragging');
+/** Kit is pressed and moved until the pointer is over that element, outside the board. */
+function carryKit(over: Element) {
+  document.elementFromPoint = () => over;
+  fireEvent.pointerDown(boardAgent('Kit'), { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: -400, clientY: 40 });
+}
+const release = () => fireEvent.pointerUp(window, { pointerId: 1 });
+/** The agent's menu, on « Move to… ». */
+async function moveTo(user: UserEvent, name: string) {
+  fireEvent.contextMenu(boardAgent(name));
+  await user.click(await screen.findByRole('menuitem', { name: 'Move to…' }));
+}
 
 describe('putting an agent away', () => {
-  it('the cards of No project are draggable, with their grip; so are the seats, to another table (atelier rooms spec §3.3)', async () => {
-    await boot();
-    const card = document.querySelector('.unassigned-card')!;
-    expect(card).toHaveAttribute('draggable', 'true');
-    expect(card).toHaveAttribute('title', 'Drag onto a table to move it there');
-    expect(card.querySelector('.drag-grip')).not.toBeNull();
-    const seats = [...document.querySelectorAll('.agent-seat[draggable="true"]')];
-    expect(seats.length).toBeGreaterThan(0);
-    // Within the atelier: the IDE's tabs are draggable too.
-    expect(document.querySelector('.ide-atelier')!.querySelectorAll('[draggable="true"]')).toHaveLength(1 + seats.length);
-  });
-
-  it('dropping Kit on a table puts Kit alone there (#127), no rule; Kit sits there once the daemon broadcasts, once only', async () => {
-    const { d } = await boot();
-    const card = document.querySelector('.unassigned-card')!;
-    const table = screen.getByRole('region', { name: 'Ledge table' });
-    const dt = transfer();
-    fireEvent.dragStart(card, { dataTransfer: dt });
-    expect(card).toHaveClass('is-dragged');
-    expect(document.querySelector('.ide')).toHaveClass('is-dragging');
-    expect(within(table).getByText('Drop here')).toBeVisible();
-    fireEvent.dragOver(table, { dataTransfer: dt });
-    expect(table).toHaveClass('drop-over');
-    expect(within(table).getByText('Release to seat Kit')).toBeVisible();
-    fireEvent.drop(table, { dataTransfer: dt });
-    expect(document.querySelector('.ide')).not.toHaveClass('is-dragging');
-    await waitFor(() => expect(d.received).toContainEqual({ type: 'projects.set', projects: { ...PROJECTS, sessions: [{ machine: 'local', session: 'kit', project: 'ledge' }] } }));
-    await waitFor(() => expect(within(table).getByRole('button', { name: /^Kit,/ })).toHaveClass('just-seated'));
-    expect(screen.getAllByRole('button', { name: /^Kit,/ })).toHaveLength(1);
-    expect(screen.queryByRole('region', { name: 'No project' })).toBeNull();
-    expect(toast()).toHaveTextContent(/^Kit joins the Ledge table\.$/);
-  });
-
-  it('a project of the sidebar is a target too, and says so while dragging', async () => {
-    const { side } = await boot();
+  it('a project of the sidebar takes the agent carried from the board: Kit alone goes there (#127), no rule, and is said once there', async () => {
+    const { d, side } = await boot();
     const row = side.getByRole('button', { name: /^Payment Service/ }).closest('[role="treeitem"]')!;
-    const dt = transfer();
-    fireEvent.dragStart(document.querySelector('.unassigned-card')!, { dataTransfer: dt });
-    expect(screen.getByText('Drop on a project to file Kit.')).toBeVisible();
-    fireEvent.dragOver(row, { dataTransfer: dt });
-    expect(row).toHaveClass('drop-over');
     const none = side.getByRole('button', { name: /^No project/ }).closest('[role="treeitem"]')!;
-    fireEvent.dragOver(none, { dataTransfer: dt });
+    carryKit(none);
+    expect(dragging()).toBe(true);
+    expect(screen.getByText('Drop on a project to file Kit.')).toBeVisible();
     expect(none).not.toHaveClass('drop-over');
-    fireEvent.drop(row, { dataTransfer: dt });
+    document.elementFromPoint = () => row.querySelector('button')!;
+    fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: -400, clientY: 60 });
+    expect(row).toHaveClass('drop-over');
+    release();
+    expect(dragging()).toBe(false);
     expect(row).not.toHaveClass('drop-over');
     expect(screen.queryByText('Drop on a project to file Kit.')).toBeNull();
-    await waitFor(() => expect(within(screen.getByRole('region', { name: /^Payment Service.* table$/ })).getByRole('button', { name: /^Kit,/ })).toBeVisible());
+    await waitFor(() => expect(d.received).toContainEqual({ type: 'projects.set', projects: { ...PROJECTS, sessions: [{ machine: 'local', session: 'kit', project: 'pay' }] } }));
+    await waitFor(() => expect(toast()).toHaveTextContent(/^Kit joins the Payment Service Platform Migration Europe project\.$/));
+    expect(boardZone('Payment Service Platform Migration Europe')).toContainElement(boardAgent('Kit'));
+    expect(boardZone('No project')).toBeNull();
   });
 
   it('a drag that ends outside any target leaves everything as it was', async () => {
     const { d } = await boot();
-    const card = document.querySelector('.unassigned-card')!;
-    const dt = transfer();
-    fireEvent.dragStart(card, { dataTransfer: dt });
-    fireEvent.dragEnd(card, { dataTransfer: dt });
-    expect(card).not.toHaveClass('is-dragged');
-    expect(document.querySelector('.ide')).not.toHaveClass('is-dragging');
+    carryKit(document.querySelector('.ide')!);
+    expect(dragging()).toBe(true);
+    release();
+    expect(dragging()).toBe(false);
     expect(d.received.some(m => m.type === 'projects.set')).toBe(false);
   });
 
-  it('the dragged agent goes away mid-drag: the drag stops, and a later drop on a table files nothing', async () => {
-    const { d } = await boot();
-    const card = document.querySelector('.unassigned-card')!;
-    const dt = transfer();
-    fireEvent.dragStart(card, { dataTransfer: dt });
-    expect(document.querySelector('.ide')).toHaveClass('is-dragging');
+  it('the dragged agent goes away mid-drag: the drag stops, and a later release on a project files nothing', async () => {
+    const { d, side } = await boot();
+    carryKit(side.getByRole('button', { name: /^Ledge/ }));
+    expect(dragging()).toBe(true);
     d.remove('kit');
-    await waitFor(() => expect(document.querySelector('.ide')).not.toHaveClass('is-dragging'));
-    expect(screen.queryByText('Drop here')).toBeNull();
+    await waitFor(() => expect(dragging()).toBe(false));
     expect(screen.queryByText('Drop on a project to file Kit.')).toBeNull();
-    const table = screen.getByRole('region', { name: 'Ledge table' });
-    fireEvent.dragOver(table, { dataTransfer: dt });
-    expect(table).not.toHaveClass('drop-over');
-    fireEvent.drop(table, { dataTransfer: dt });
+    release();
     await new Promise(r => setTimeout(r, 50));
     expect(d.received.some(m => m.type === 'projects.set')).toBe(false);
-  });
-
-  it('the dragged agent is now covered by a project (a repo): the drag stops', async () => {
-    const { d } = await boot();
-    fireEvent.dragStart(document.querySelector('.unassigned-card')!, { dataTransfer: transfer() });
-    d.projects({ ...PROJECTS, projects: PROJECTS.projects.map(p => (p.id === 'docs' ? { ...p, repos: [...p.repos, { machine: 'local', path: '/tmp' }] } : p)) });
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Docs table' })).getByRole('button', { name: /^Kit,/ })).toBeVisible());
-    expect(document.querySelector('.ide')).not.toHaveClass('is-dragging');
-  });
-
-  it('a dragend the card never hears (caught on the window) stops the drag; a drop from outside the app files nothing', async () => {
-    const { d } = await boot();
-    fireEvent.dragStart(document.querySelector('.unassigned-card')!, { dataTransfer: transfer() });
-    expect(document.querySelector('.ide')).toHaveClass('is-dragging');
-    fireEvent.dragEnd(window);
-    expect(document.querySelector('.ide')).not.toHaveClass('is-dragging');
-    const table = screen.getByRole('region', { name: 'Ledge table' });
-    fireEvent.dragOver(table, { dataTransfer: transfer() });
-    fireEvent.drop(table, { dataTransfer: transfer() });
-    await new Promise(r => setTimeout(r, 50));
-    expect(d.received.some(m => m.type === 'projects.set')).toBe(false);
-  });
-
-  it('a drop the window catches first still lets the table file the agent, then the drag is over', async () => {
-    const { d } = await boot();
-    const dt = transfer();
-    fireEvent.dragStart(document.querySelector('.unassigned-card')!, { dataTransfer: dt });
-    const table = screen.getByRole('region', { name: 'Ledge table' });
-    fireEvent.dragOver(table, { dataTransfer: dt });
-    fireEvent.drop(table, { dataTransfer: dt });
-    await waitFor(() => expect(d.received).toContainEqual({ type: 'projects.set', projects: { ...PROJECTS, sessions: [{ machine: 'local', session: 'kit', project: 'ledge' }] } }));
-    expect(document.querySelector('.ide')).not.toHaveClass('is-dragging');
   });
 
   it('Move to… files Kit; New project… opens the project dialog; Escape closes only the menu', async () => {
     const { side, user } = await boot();
     await user.click(side.getByRole('button', { name: /^No project/ }));            // filter « Sans projet »
-    const zone = within(screen.getByRole('region', { name: 'No project' }));
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
-    expect(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ })).toHaveTextContent('ledge');
-    expect(screen.getByRole('menuitem', { name: /New project…/ })).toHaveTextContent('From /tmp');
-    await user.keyboard('{Escape}');
+    await moveTo(user, 'Kit');
+    expect(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: /New project…/ })).toHaveAttribute('title', 'From /tmp');
+    await user.keyboard('{Escape}{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(abar().getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible();
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
-    await user.click(document.body);
-    expect(screen.queryByRole('menu')).toBeNull();
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
+    await moveTo(user, 'Kit');
     await user.click(screen.getByRole('menuitem', { name: /New project…/ }));
     expect(screen.getByRole('dialog', { name: 'New project' })).toBeVisible();
     await user.keyboard('{Escape}');
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
+    await moveTo(user, 'Kit');
     await user.click(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'No project' })).toBeNull());      // the filter stays, the zone empties
+    await waitFor(() => expect(boardZone('No project')).toBeNull());      // the filter stays, the zone empties
     expect(abar().getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible();
-    // An emptied « Sans projet » filter: Ledge's desk and the legend, no table, no crash.
+    // An emptied « Sans projet » filter: Ledge alone, no project, no crash.
     expect(document.querySelector('.ledge-desk')).toBeVisible();
-    expect(document.querySelector('.workspace-legend')).not.toBeNull();
-    expect(screen.queryAllByRole('region', { name: / table$/ })).toHaveLength(0);
-    expect(toast()).toHaveTextContent('Kit joins the Ledge table.');
+    expect(document.querySelectorAll('.board-zone')).toHaveLength(0);
+    expect(toast()).toHaveTextContent('Kit joins the Ledge project.');
+  });
+
+  it('a session that has a project is offered no new one', async () => {
+    const { user } = await boot();
+    await moveTo(user, 'Otto');
+    expect(screen.queryByRole('menuitem', { name: /New project…/ })).toBeNull();
   });
 
   it('with the local daemon down, Move to… says so in plain words and Kit stays', async () => {
-    const { d, side, user } = await boot();
+    const { d, user } = await boot();
     await d.close();
     // The IDE reads only once the local daemon is gone (no machine chips in its sidebar).
     await waitFor(() => expect(document.querySelector('.ide')).toHaveAttribute('data-readonly', 'true'));
-    const zone = within(screen.getByRole('region', { name: 'No project' }));
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
+    await moveTo(user, 'Kit');
     await user.click(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ }));
     expect(toast()).toHaveTextContent('Kit could not be moved: the local Ledge daemon is not reachable.');
-    expect(zone.getByRole('button', { name: /^Kit,/ })).toBeVisible();
+    expect(boardZone('No project')).toContainElement(boardAgent('Kit'));
   });
 });

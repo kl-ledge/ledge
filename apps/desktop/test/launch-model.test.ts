@@ -50,7 +50,7 @@ describe('launch model', () => {
     expect(launchDefaults(projects, machines, { project: 'ledge' }, 'claude', infos).repos).toEqual(['/w/ledge/docs']);
     expect(withProject(launchDefaults(projects, machines, { project: 'ledge' }, 'claude'), projects, 'payment').repos).toEqual(['/w/payment/api']);
   });
-  it('the preview: the free name on that machine, the next seat at the table', () => {
+  it('the preview: the free name on that machine, the next seat in the project', () => {
     const sessions = [
       fakeSession('local:otto', { name: 'Otto', cwd: '/w/ledge/app' }),
       fakeSession('local:pim', { name: 'Pim', cwd: '/w/ledge/app', state: 'exited' }),

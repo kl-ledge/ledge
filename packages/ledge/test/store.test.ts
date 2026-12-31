@@ -45,6 +45,13 @@ describe('Store', () => {
     const s2 = new Store(); await s2.load();
     expect(s2.get('a')?.tmuxSession).toBe('ledge-a');
   });
+  it('keeps a reply\'s question to the user across a restart', async () => {
+    const s = new Store(); s.upsert(mk('a'));
+    s.apply('a', { name: 'Stop', at: '2026-10-09T18:01:00.000Z', source: 'hook', text: 'Shall I merge it?' });
+    await s.save();
+    const s2 = new Store(); await s2.load();
+    expect(s2.get('a')?.asks).toBe(true);
+  });
   it('debounces saves after changes', async () => {
     const s = new Store(); s.upsert(mk('a')); s.upsert(mk('b'));
     await sleep(350);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { boot, closeDaemons, declarations, listSessions } from './helpers';
+import { boot, closeDaemons, declarations, listSessions, sessionRow } from './helpers';
 import { clampTermWidth, loadSessionPrefs, SESSION_KEY } from '../src/session/prefs';
 import { setTheme } from '../src/shell/theme';
 import { TermStore } from '../src/term/store';
@@ -16,7 +16,7 @@ const shown = () => document.querySelector<HTMLElement>('.session-page')?.datase
 const dvTab = (name: string) => screen.getAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-label') === name)!;
 async function openOtto() {
   const env = await boot({ sessions: listSessions(), list: true });
-  await env.user.click(screen.getByRole('button', { name: /^Otto,/ }));
+  await env.user.click(sessionRow('Otto'));
   await waitFor(() => expect(shown()).toBe('local:otto'));
   return env;
 }

@@ -1,324 +1,636 @@
 import type { Page } from '@playwright/test';
-import { test, expect, seedAtelier } from './fixtures';
-import { eight, fakeDaemon, session, twoProjects } from './daemon';
+import type { Session } from '@ledge/protocol';
+import { test, expect } from './fixtures';
+import { session, twoProjects } from './daemon';
+import { ideReady, pane } from './ide';
+import { agent, agents, bring, calm, camera, census, circle, fitButton, floor, LINKS, member, openBoard, percent, PLAYING, popup, pressDuring, pushLinks, say, settled, stage, TEAM, untouched, watchArrivals, wheelTo, zone, zoomBar } from './atelier-board';
 
-test.beforeEach(async ({ page }) => {
-  await seedAtelier(page);
-});
+// The Atelier as a constellation (docs/superpowers/specs/2026-12-30-atelier-constellation-design.md), in the app, with the real mouse and keyboard.
 
-// The IDE's size, as its mockups and the ide-* specs: between the sidebar and the chat, the floor fits there (at 1280 × 800 it
-// stays at the zoom's 40 % floor, its own case below).
+// The IDE's size, as its mockups and the ide-* specs.
 test.use({ viewport: { width: 1920, height: 1080 } });
 // The first tests of a run pay Vite's first compile of the IDE chunk: on a loaded machine that is past 20 s.
 test.setTimeout(60_000);
 
-/** The IDE is up on its Atelier tab, the agents seated (its chunk loads on the first visit: it can take more than 5 s). */
-async function booted(page: Page) {
-  await expect(page.locator('.ide')).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible({ timeout: 15_000 });
+/** The box around every zone, in the window. */
+const group = (page: Page) => page.locator('.board-world').evaluate(world => {
+  const rs = [...world.querySelectorAll('.board-ground')].map(el => el.getBoundingClientRect());
+  return { left: Math.min(...rs.map(r => r.left)), top: Math.min(...rs.map(r => r.top)), right: Math.max(...rs.map(r => r.right)), bottom: Math.max(...rs.map(r => r.bottom)) };
+});
+/** The whole board is in its stage, over the zoom bar. */
+async function whole(page: Page): Promise<void> {
+  const g = await group(page), v = (await stage(page).boundingBox())!, bar = (await zoomBar(page).boundingBox())!;
+  expect(g.left).toBeGreaterThanOrEqual(v.x);
+  expect(g.top).toBeGreaterThanOrEqual(v.y);
+  expect(g.right).toBeLessThanOrEqual(v.x + v.width);
+  expect(g.bottom).toBeLessThanOrEqual(bar.y);
 }
+const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const drag = async (page: Page, from: { x: number; y: number }, dx: number, dy: number) => {
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 }); await page.mouse.up();
+};
 
-const kit = session('kit', { name: 'Kit', cwd: '/tmp/scratch', project: 'scratch' });
-const helper = (id: string) => ({ id, kind: 'Explore', task: `Task ${id}`, state: 'working' as const });
-const crowd = [
-  ...eight.map(s => s.id === 'otto' ? { ...s, helpers: ['o1', 'o2', 'o3'].map(helper) } : s.id === 'nova' ? { ...s, helpers: ['n1', 'n2'].map(helper) } : s),
-  ...['ada', 'zed', 'zia'].map(id => session(id, { name: id[0]!.toUpperCase() + id.slice(1), cwd: '/w/ledge', project: 'ledge' }))
-];
-
-const scroller = (page: Page) => page.locator('.overview-scroll.atelier');
-const noScroll = (page: Page) => scroller(page).evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1);
-const level = (page: Page) => page.getByRole('toolbar', { name: 'Atelier zoom' }).getByRole('button', { name: 'Back to 100 %' });
-const pct = async (page: Page) => Number.parseInt((await level(page).textContent())!, 10);
-const center = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-
-test('at fit nothing scrolls; Ctrl + wheel zooms under the pointer; + - 0', async ({ page }) => {
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  const ledge = page.getByRole('region', { name: 'Ledge table' });
-  await expect(ledge).toBeVisible();
-  expect(await noScroll(page)).toBe(true);
-  const fitted = await level(page).textContent();
-  const fit = await pct(page);
-  expect(fit).toBeGreaterThanOrEqual(40);
-  expect(fit).toBeLessThanOrEqual(180);
-  // Ctrl + wheel with the pointer on a seat: the seat stays under it.
-  const seat = ledge.locator('.agent-seat:not(.helper-seat)').first();
-  const b0 = center((await seat.boundingBox())!);
-  await page.mouse.move(b0.x, b0.y);
+test('at fit the whole board shows; Ctrl + wheel zooms under the pointer; + - 0', async ({ page }) => {
+  await openBoard(page);
+  await whole(page);
+  const fit = await percent(page);
+  const before = await circle(page, 'milo');
+  await page.mouse.move(before.x, before.y);
   await page.keyboard.down('Control'); await page.mouse.wheel(0, -300); await page.keyboard.up('Control');
-  await expect(level(page)).not.toHaveText(fitted!);
-  const zoomed = await pct(page);
-  expect(zoomed).toBeGreaterThan(fit);
-  const b1 = center((await seat.boundingBox())!);
-  expect(Math.hypot(b1.x - b0.x, b1.y - b0.y), 'the seat stays near the pointer').toBeLessThan(60);
-  // 0 refits, + and - step.
+  await expect.poll(() => percent(page)).toBeGreaterThan(fit);
+  await settled(page);
+  expect(apart(await circle(page, 'milo'), before), 'the agent stays under the pointer').toBeLessThan(2);
+  await expect(fitButton(page)).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('0');
-  await expect(level(page)).toHaveText(fitted!);
-  expect(await noScroll(page)).toBe(true);
+  await expect.poll(() => percent(page)).toBe(fit);
+  await settled(page);
+  await whole(page);
   await page.keyboard.press('+');
-  await expect.poll(() => pct(page)).toBeGreaterThan(fit);
+  await expect.poll(() => percent(page)).toBe(Math.round(fit * 1.2));
+  await settled(page);
   await page.keyboard.press('-');
+  await settled(page);
   await page.keyboard.press('-');
-  await expect.poll(() => pct(page)).toBeLessThan(fit);
+  await expect.poll(() => percent(page)).toBeLessThan(fit);
   await page.keyboard.press('0');
-  await expect(level(page)).toHaveText(fitted!);
+  await expect.poll(() => percent(page)).toBe(fit);
 });
 
-// At 1280 × 800 the floor does not fit at the zoom's 40 % floor, which is wanted (design-ux, 2026-11-10): what matters is that
-// the zoom bar stays on screen and the floor can be reached by zooming and dragging.
-// Since the chat's right panel left (#40 PR 4) the editing area is 300 px wider: 980 × 800 gives the floor the room 1280 × 800 did.
-test('at 1280 × 800 the floor stays at 40 %: the zoom bar on screen, the floor zooms and pans', async ({ page }) => {
+test('in a narrow window the zoom bar stays on screen, the board zooms and pans', async ({ page }) => {
   await page.setViewportSize({ width: 980, height: 800 });
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
-  await expect.poll(() => pct(page)).toBe(40);
-  const bar = (await page.getByRole('toolbar', { name: 'Atelier zoom' }).boundingBox())!;
+  await openBoard(page);
+  const fit = await percent(page);
+  const bar = (await zoomBar(page).boundingBox())!;
   expect(bar.y + bar.height).toBeLessThanOrEqual(800);
   expect(bar.x + bar.width).toBeLessThanOrEqual(980);
   await page.keyboard.press('+');
-  await expect.poll(() => pct(page)).toBeGreaterThan(40);
-  const v = (await scroller(page).boundingBox())!;
-  const s0 = await scroller(page).evaluate(el => ({ l: el.scrollLeft, t: el.scrollTop }));
-  const x = v.x + 12, y = v.y + v.height - 12;
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y - 50, { steps: 5 }); await page.mouse.up();
-  const s1 = await scroller(page).evaluate(el => ({ l: el.scrollLeft, t: el.scrollTop }));
-  expect(s1.l !== s0.l || s1.t !== s0.t, 'the floor moved').toBe(true);
+  await expect.poll(() => percent(page)).toBeGreaterThan(fit);
+  await settled(page);
+  const before = await circle(page, 'nova');
+  await drag(page, await floor(page), 60, -50);
+  const after = await circle(page, 'nova');
+  expect(after.x - before.x).toBeCloseTo(60, 0);
+  expect(after.y - before.y).toBeCloseTo(-50, 0);
 });
 
-test('two fingers pinch the floor, not the window: the zoom follows them, the page stays at scale 1', async ({ page }) => {
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  const ledge = page.getByRole('region', { name: 'Ledge table' });
-  await expect(ledge).toBeVisible();
-  const fit = await pct(page);
-  const seat = ledge.locator('.agent-seat:not(.helper-seat)').first();
-  const s0 = center((await seat.boundingBox())!);
-  // A real touchscreen pinch, through the DevTools protocol: two fingers 80 px apart around the seat, spread to 240.
+test('two fingers pinch the board, not the window: the zoom follows them, the page stays at scale 1; one finger pans', async ({ page }) => {
+  await openBoard(page);
+  const fit = await percent(page), at = await floor(page), before = await camera(page);
+  // A real touchscreen pinch, through the DevTools protocol: two fingers 80 px apart, spread to 200.
   const cdp = await page.context().newCDPSession(page);
-  const fingers = (gap: number) => [{ x: s0.x - gap / 2, y: s0.y, id: 1 }, { x: s0.x + gap / 2, y: s0.y, id: 2 }];
+  const fingers = (gap: number) => [{ x: at.x, y: at.y, id: 1 }, { x: at.x, y: at.y + gap, id: 2 }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(80) });
-  for (let gap = 100; gap <= 240; gap += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+  for (let gap = 100; gap <= 200; gap += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(() => pct(page)).toBeGreaterThan(fit * 2);
+  await expect.poll(() => camera(page)).not.toBe(before);
+  await settled(page);
+  expect(await percent(page)).toBeGreaterThan(fit * 2);
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1), 'the WebView did not zoom the whole page').toBe(1);
-  const s1 = center((await seat.boundingBox())!);
-  expect(Math.hypot(s1.x - s0.x, s1.y - s0.y), 'the seat stays between the fingers').toBeLessThan(60);
-  // One finger pans the zoomed floor.
-  const before = await scroller(page).evaluate(el => ({ left: el.scrollLeft, top: el.scrollTop }));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 600, y: 400, id: 3 }] });
-  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 600 - i * 20, y: 400 - i * 10, id: 3 }] });
+  const from = await floor(page), nova = await circle(page, 'nova');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...from, id: 3 }] });
+  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x - i * 20, y: from.y - i * 10, id: 3 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const after = await scroller(page).evaluate(el => ({ left: el.scrollLeft, top: el.scrollTop }));
-  expect(after.left - before.left).toBeCloseTo(100, -1);
-  expect(after.top - before.top).toBeCloseTo(50, -1);
+  await expect.poll(async () => Math.round((await circle(page, 'nova')).x - nova.x)).toBe(-100);
+  expect((await circle(page, 'nova')).y - nova.y).toBeCloseTo(-50, 0);
 });
 
-test('double-click frames a table, the floor fits again; legend and zoom bar stay put; dragging the floor pans', async ({ page }) => {
-  // The room the floor had beside the chat's right panel, gone with #40 PR 4.
-  await page.setViewportSize({ width: 1620, height: 1080 });
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  const legend = page.locator('.workspace-legend');
-  await expect(legend).toBeVisible();
-  const before = await legend.boundingBox();
-  const bar = page.getByRole('toolbar', { name: 'Atelier zoom' });
-  const barBefore = await bar.boundingBox();
-  const fit = await pct(page);
-  const table = page.getByRole('region', { name: 'Website table' });
-  await table.locator('.office-rug').dblclick({ position: { x: 20, y: 60 } });
-  await expect(page.getByRole('button', { name: /Fit/ })).toHaveAttribute('aria-pressed', 'false');
-  expect(await pct(page)).toBeGreaterThan(fit);
-  const t = (await table.boundingBox())!, v = (await scroller(page).boundingBox())!;
-  expect(Math.abs(t.x + t.width / 2 - (v.x + v.width / 2))).toBeLessThan(v.width * 0.1);
-  expect(Math.abs(t.y + t.height / 2 - (v.y + v.height / 2))).toBeLessThan(v.height * 0.1);
-  // The table is framed inside its room, whose walls take some of the width.
-  expect(t.width).toBeGreaterThan(v.width * 0.45);
-  expect(await legend.boundingBox()).toEqual(before);
-  expect(await bar.boundingBox()).toEqual(barBefore);
-  // Panning: drag the empty floor, the scroll moves.
-  await page.keyboard.press('-');
-  await page.keyboard.press('+');   // zoomed, so there is something to pan (the framed level overflows)
-  const s0 = await scroller(page).evaluate(el => ({ l: el.scrollLeft, t: el.scrollTop, overflow: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight }));
-  expect(s0.overflow).toBe(true);
-  const x = v.x + 12, y = v.y + v.height - 12;   // the floor margin, outside any seat or label
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y - 50, { steps: 5 }); await page.mouse.up();
-  const s1 = await scroller(page).evaluate(el => ({ l: el.scrollLeft, t: el.scrollTop }));
-  expect(s1.l !== s0.l || s1.t !== s0.t, 'the scroll moved').toBe(true);
-  await page.locator('.office-shell').dblclick({ position: { x: 5, y: 5 } });
-  await expect(page.getByRole('button', { name: /Fit/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(await noScroll(page)).toBe(true);
+test('double-click frames a project, on the floor it fits again; the zoom bar stays put; dragging the floor pans', async ({ page }) => {
+  await openBoard(page);
+  const bar = await zoomBar(page).boundingBox(), fit = await percent(page);
+  const ground = async () => { const w = (await zone(page, 'Website').boundingBox())!; return { ...w, cx: w.x + w.width / 2, cy: w.y + w.height / 2 }; };
+  const w = await ground();
+  await page.mouse.dblclick(w.x + 14, w.y + w.height - 14);
+  await expect(fitButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await settled(page);
+  expect(await percent(page)).toBeGreaterThan(fit);
+  const framed = await ground(), v = (await stage(page).boundingBox())!;
+  expect(Math.abs(framed.cx - (v.x + v.width / 2))).toBeLessThan(v.width * 0.1);
+  expect(Math.abs(framed.cy - (v.y + v.height / 2))).toBeLessThan(v.height * 0.1);
+  expect(await zoomBar(page).boundingBox()).toEqual(bar);
+  await drag(page, { x: framed.x + 14, y: framed.y + framed.height - 14 }, 70, -50);
+  const moved = await ground();
+  expect(moved.x - framed.x).toBeCloseTo(70, 0);
+  expect(moved.y - framed.y).toBeCloseTo(-50, 0);
+  await wheelTo(page, 40);
+  const g = await group(page);
+  await page.mouse.dblclick(g.right + 30, g.bottom + 20);
+  await expect(fitButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => percent(page)).toBe(fit);
 });
 
-test('dezoomed, dragging the floor carries the whole group to any edge, and part of it always stays in sight (#42)', async ({ page }) => {
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('-');
-  await expect(page.getByRole('button', { name: /Fit/ })).toHaveAttribute('aria-pressed', 'false');
-  // The view overflows and still scrolls (panning sets scrollLeft / scrollTop), but shows no scrollbar (#49).
-  expect(await scroller(page).evaluate(el => {
-    const css = getComputedStyle(el);
-    return { overflows: el.scrollWidth > el.clientWidth + 1 && el.scrollHeight > el.clientHeight + 1, overflow: [css.overflowX, css.overflowY], scrollbar: css.scrollbarWidth };
-  })).toEqual({ overflows: true, overflow: ['auto', 'auto'], scrollbar: 'none' });
-  // The group: Ledge's desk, the tables and « Sans projet », as one box.
-  const group = () => page.locator('.office-shell').evaluate(shell => {
-    const rs = [...shell.querySelectorAll('.ledge-corner,.project-room,.unassigned-zone')].map(el => el.getBoundingClientRect());
-    const left = Math.min(...rs.map(r => r.left)), top = Math.min(...rs.map(r => r.top));
-    return { left, top, right: Math.max(...rs.map(r => r.right)), bottom: Math.max(...rs.map(r => r.bottom)) };
-  });
-  const v = (await scroller(page).boundingBox())!, c = center(v);
-  // Dezoomed around the centre of the view, the group stays in its middle instead of clinging to the top.
-  const g0 = await group();
-  expect(Math.abs((g0.left + g0.right) / 2 - c.x)).toBeLessThan(v.width * 0.1);
-  expect(g0.top).toBeGreaterThan(v.y + 40);
-  // Space + drag from the middle, three times each way.
-  const drag = async (dx: number, dy: number) => {
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.down(' ');
-      await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + dx, c.y + dy, { steps: 4 }); await page.mouse.up();
-      await page.keyboard.up(' ');
-    }
+test('dragging the floor carries the board to any edge, and part of it always stays in sight (#42)', async ({ page }) => {
+  await openBoard(page);
+  await wheelTo(page, 35);
+  const v = (await stage(page).boundingBox())!, c = { x: v.x + v.width / 2, y: v.y + v.height / 2 };
+  // From the floor nearest to the middle, three times each way.
+  const carry = async (dx: number, dy: number) => {
+    for (let i = 0; i < 3; i++) await drag(page, await floor(page, c), dx, dy);
   };
-  await drag(v.width * 0.45, v.height * 0.4);
-  const g1 = await group();
-  expect(g1.left).toBeGreaterThan(c.x);
-  expect(g1.top).toBeGreaterThan(c.y);
-  expect(g1.left, 'some of the group stays in sight on the right').toBeLessThan(v.x + v.width - 100);
-  expect(g1.top, 'and above the legend').toBeLessThan(v.y + v.height - 76 - 100);
-  await drag(-v.width * 0.45, -v.height * 0.4);
-  const g2 = await group();
-  expect(g2.right).toBeLessThan(c.x);
-  expect(g2.bottom).toBeLessThan(c.y);
-  expect(g2.right, 'some of the group stays in sight on the left').toBeGreaterThan(v.x + 100);
-  expect(g2.bottom).toBeGreaterThan(v.y + 100);
-  // Fit brings it back, nothing to scroll.
+  await carry(v.width * 0.45, v.height * 0.4);
+  const right = await group(page);
+  expect(right.left).toBeGreaterThan(c.x);
+  expect(right.top).toBeGreaterThan(c.y);
+  expect(right.left, 'some of it stays in sight on the right').toBeLessThanOrEqual(v.x + v.width - 100);
+  expect(right.top, 'and at the bottom').toBeLessThanOrEqual(v.y + v.height - 100);
+  await carry(-v.width * 0.45, -v.height * 0.4);
+  const left = await group(page);
+  expect(left.right).toBeLessThan(c.x);
+  expect(left.bottom).toBeLessThan(c.y);
+  expect(left.right, 'some of it stays in sight on the left').toBeGreaterThanOrEqual(v.x + 100);
+  expect(left.bottom).toBeGreaterThanOrEqual(v.y + 100);
+  await expect(popup(page), 'no drag was a click').toHaveCount(0);
   await page.keyboard.press('0');
-  await expect(page.getByRole('button', { name: /Fit/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(await noScroll(page)).toBe(true);
+  await expect(fitButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await settled(page);
+  await whole(page);
 });
 
-// Full screen is gone with the old interface (jde, 2026-11-09): only the resize is left.
-test('a resize refits without scrollbars', async ({ page }) => {
-  await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
-  const wide = await pct(page);
-  await page.setViewportSize({ width: 1600, height: 960 });
-  await expect.poll(() => pct(page)).toBeLessThan(wide);
-  await expect.poll(() => noScroll(page)).toBe(true);
+test('Space held, a zone\'s title is floor: the board moves, not the zone', async ({ page }) => {
+  await openBoard(page);
+  const at = (await zone(page, 'Website').locator('h2 b').boundingBox())!, milo = await circle(page, 'milo'), nova = await circle(page, 'nova');
+  await page.keyboard.down(' ');
+  await drag(page, { x: at.x + at.width / 2, y: at.y + at.height / 2 }, 60, 40);
+  await page.keyboard.up(' ');
+  for (const [id, was] of [['milo', milo], ['nova', nova]] as const) {
+    const now = await circle(page, id);
+    expect(now.x - was.x, id).toBeCloseTo(60, 0);
+    expect(now.y - was.y, id).toBeCloseTo(40, 0);
+  }
+});
+
+test('a resize fits the board again', async ({ page }) => {
+  await openBoard(page);
+  const wide = await percent(page);
+  await page.setViewportSize({ width: 1500, height: 860 });
+  await expect.poll(() => percent(page)).toBeLessThan(wide);
+  await settled(page);
+  await whole(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect.poll(() => pct(page)).toBe(wide);
-  expect(await noScroll(page)).toBe(true);
+  await expect.poll(() => percent(page)).toBe(wide);
+  await settled(page);
+  await whole(page);
 });
 
-test('drag Kit from Sans projet onto a table: the daemon places Kit alone (#127), Kit sits there', async ({ page }) => {
-  const daemon = await fakeDaemon(page, [...eight, kit], { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  await page.locator('.unassigned-card', { hasText: 'Kit' }).dragTo(page.getByRole('region', { name: 'Ledge table' }));
-  await expect(page.getByRole('region', { name: 'Ledge table' }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+test('drag Kit from « No project » onto a project: the daemon places Kit alone (#127), Kit joins its zone', async ({ page }) => {
+  const daemon = await openBoard(page);
+  await expect(zone(page, 'No project').locator('[data-agent="local:kit"]')).toBeVisible();
+  const kit = await circle(page, 'kit'), to = (await zone(page, 'Ledge').boundingBox())!;
+  await page.mouse.move(kit.x, kit.y); await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + to.height - 20, { steps: 10 });
+  await expect(zone(page, 'Ledge').getByText('Drop to move Kit')).toBeVisible();
+  await page.mouse.up();
+  await expect(zone(page, 'Ledge').locator('[data-agent="local:kit"]')).toBeVisible();
+  await expect(zone(page, 'No project')).toHaveCount(0);
   // The session alone: no folder rule, the project's folders unchanged.
   expect(daemon.received).toContainEqual(expect.objectContaining({ type: 'projects.set', projects: expect.objectContaining({ rules: [], sessions: [expect.objectContaining({ machine: 'local', project: 'ledge' })] }) }));
-  await expect(page.locator('.toast')).toHaveText('Kit joins the Ledge table.');
+  await expect(page.locator('.toast')).toHaveText('Kit joins the Ledge project.');
+  await expect(popup(page), 'a drag is no click').toHaveCount(0);
 });
 
-test('a crowded table: six seats, four at the ends, +N filters the atelier on the project', async ({ page }) => {
-  await fakeDaemon(page, crowd, { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  const table = page.getByRole('region', { name: 'Ledge table' });
-  await expect(table.locator('.agent-seat:not(.helper-seat)')).toHaveCount(6);
-  await expect(table.locator('.helper-seat')).toHaveCount(4);
-  await table.getByRole('button', { name: /\+3 at this table/ }).click();
-  await expect(page.getByRole('tab', { name: 'List' })).toHaveCount(0);
-  // The filter reads in the Atelier tab's bar, as the old top bar's breadcrumb did.
-  const bar = page.getByRole('toolbar', { name: 'Atelier', exact: true });
-  await expect(bar.locator('.ide-abar-filter')).toHaveText('Ledge');
-  await expect(bar.getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+test('a long project name is cut with an ellipsis, short of the next zone', async ({ page }) => {
+  const name = 'Payment Service Platform Migration Europe, second phase of the ledger rewrite';
+  await openBoard(page, { projects: { projects: [{ ...twoProjects.projects[0]!, name }, twoProjects.projects[1]!], rules: [] }, sessions: TEAM.filter(s => ['nova', 'pim', 'milo'].includes(s.id)), links: [] });
+  const title = zone(page, name).locator('.board-title b');
+  await expect(title).toHaveAttribute('title', name);
+  expect(await title.evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')).toBe(true);
+  const heading = (await zone(page, name).locator('h2').boundingBox())!, next = (await zone(page, 'Website').locator('h2').boundingBox())!;
+  expect(heading.x + heading.width).toBeLessThanOrEqual(next.x);
 });
 
-// A task sheet (design-ux, 2026-11-10): a dictionary word longer than the sheet breaks with a hyphen; a path no dictionary knows
-// wraps without one; neither runs out of the sheet's 84 px.
-test('a long word on a task sheet hyphenates, a long path wraps, and neither leaves the sheet', async ({ page }) => {
-  await page.addInitScript(() => { try { localStorage.setItem('desktop.lang', 'fr'); } catch { /* ignore */ } });
-  const tasks = [session('doc', { name: 'Doc', cwd: '/w/ledge', project: 'ledge', topic: 'Documenter le protocole' }), session('path', { name: 'Path', cwd: '/w/ledge', project: 'ledge', topic: 'apps/desktop/src/atelier/ProjectTable.tsx' })];
-  await fakeDaemon(page, tasks, { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  const sheets = page.locator('.task-sheet p');
-  await expect(sheets).toHaveCount(2);
-  for (const p of await sheets.all()) {
-    await expect(p).toHaveAttribute('lang', 'fr');
-    expect(await p.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${await p.textContent()} stays inside its sheet`).toBe(true);
-  }
-  // The path's sheet is as wide as the plain one: break-word does not lower min-content, so a sheet sized on its content would grow.
-  const sheetWidth = (hasText: string) => page.locator('.task-sheet', { hasText }).evaluate(el => el.getBoundingClientRect().width);
-  expect(Math.abs(await sheetWidth('ProjectTable') - await sheetWidth('protocole'))).toBeLessThan(0.5);
-  // Every line of the path still shows: it wrapped rather than being cut off at the sheet's edge.
-  const path = sheets.filter({ hasText: 'ProjectTable' });
-  expect(await path.evaluate(el => el.getClientRects().length > 0 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-});
-
-test('a long project name on the rug is cut with an ellipsis and stays inside the rug', async ({ page }) => {
-  const long = { projects: [{ ...twoProjects.projects[0]!, name: 'Payment Service Platform Migration Europe' }, twoProjects.projects[1]!], rules: [] };
-  await fakeDaemon(page, eight, { projects: long });
-  await page.goto('/'); await booted(page);
-  const table = page.getByRole('region', { name: 'Payment Service Platform Migration Europe table' });
-  const name = table.getByRole('button', { name: /^Conversations of project/ });
-  await expect(name).toHaveAttribute('title', 'Payment Service Platform Migration Europe');
-  expect(await name.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
-  const label = (await table.locator('.room-heading').boundingBox())!, rug = (await table.locator('.office-rug').boundingBox())!;
-  expect(label.x + label.width).toBeLessThanOrEqual(rug.x + rug.width);
-});
-
-test('a message between agents: the bubble over Otto, an upright envelope flying to Nova\'s seat, which rings; no tag on the seats; reduced motion, no envelope (#27)', async ({ page }) => {
-  const daemon = await fakeDaemon(page, eight, { projects: twoProjects });
-  await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
-  const otto = eight.find(s => s.id === 'otto')!;
-  daemon.upsert({ ...otto, lastMessage: { id: 'sent-1', to: 'Nova', peer: 'nova', summary: 'The tests pass', at: new Date().toISOString() } });
-  await expect(page.getByRole('button', { name: 'Otto writes to Nova: The tests pass. Open the conversation' })).toBeVisible();
-  const envelope = page.locator('.exchange-layer .exchange-envelope');
-  await expect(envelope).toHaveCount(1);
-  const landedOff = envelope.evaluate(el => new Promise<number>(done => el.addEventListener('animationend', e => {
-    if ((e as AnimationEvent).animationName !== 'envelope-fly') return;
-    const seat = document.querySelector('.agent-seat[data-agent="local:nova"]')!.getBoundingClientRect(), b = el.getBoundingClientRect();
-    done(Math.abs(b.x + b.width / 2 - (seat.x + seat.width / 2)));
-  })));
-  await expect(envelope).toHaveAttribute('aria-hidden', 'true');
-  expect(await envelope.evaluate(el => { const s = getComputedStyle(el); return [s.offsetRotate, s.animationName]; })).toEqual(['0deg', 'envelope-fly, envelope-out']);
-  // It lands on Nova's seat, which rings; then it fades out.
-  const nova = page.locator('.agent-seat[data-agent="local:nova"]');
-  await expect(nova).toHaveClass(/exchange-arrived/);
-  // Where the flight ends, read when it ends: the ring is a timer and the fade-out moves it, so a later look can be off by tens
-  // of pixels on a loaded machine.
-  const off = await landedOff;
-  expect(off, 'the envelope sits over the receiver').toBeLessThan(20);
-  await expect.poll(() => envelope.evaluate(el => getComputedStyle(el).opacity)).toBe('0');
-  await expect(page.locator('.peer-tag')).toHaveCount(0);
-  // Reduced motion: the bubble and the wire, no envelope.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  daemon.upsert({ ...otto, lastMessage: { id: 'sent-2', to: 'Nova', peer: 'nova', summary: 'Merged', at: new Date().toISOString() } });
-  await expect(page.getByRole('button', { name: /^Otto writes to Nova: Merged/ })).toBeVisible();
-  await expect(page.locator('.exchange-wire path')).toHaveCount(1);
-  await expect(envelope).toHaveCount(0);
-});
-
-test('the tiles start under Ledge\'s corner at every width, however tall its label grows (iPad)', async ({ page }) => {
-  test.setTimeout(90_000);   // four widths, each a fresh load of the IDE
-  const loose = ['ua', 'ub', 'uc'].map(id => session(id, { name: id.toUpperCase(), cwd: `/tmp/${id}`, project: `x-${id}` }));
-  await fakeDaemon(page, [eight[0]!, eight[4]!, kit, ...loose], { projects: twoProjects });
-  // A taller desk than Chromium's own fonts give, as Safari's do on an iPad: the mosaic must make room for it, not run into it.
-  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-    const style = document.createElement('style'); style.textContent = '.ledge-desk>small{font-size:16px;line-height:64px}'; document.head.append(style);
-  }));
-  for (const [width, height] of [[1600, 1000], [1180, 820], [820, 1180], [390, 844]] as const) {
+test('fitted, no title nor agent stands under Ledge\'s corner, at every width', async ({ page }) => {
+  await openBoard(page);
+  for (const [width, height] of [[1920, 1080], [1600, 1000], [1180, 820], [900, 1100]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/'); await booted(page);
-    await expect(page.locator('.unassigned-zone')).toBeVisible();
-    await expect.poll(async () => page.evaluate(() => {
-      const corner = document.querySelector('.ledge-corner')!.getBoundingClientRect();
-      const tiles = [...document.querySelectorAll('.project-room,.unassigned-zone')].map(e => e.getBoundingClientRect());
-      return tiles.filter(t => t.top < corner.bottom && t.left < corner.right && t.right > corner.left).length;
-    }), `${width}x${height}: no tile under Ledge's label`).toBe(0);
+    await settled(page);
+    expect(await stage(page).evaluate(el => {
+      const c = el.querySelector('.ledge-corner')!.getBoundingClientRect();
+      return [...el.querySelectorAll('.board-title, .board-ring, .board-label')].filter(e => { const r = e.getBoundingClientRect(); return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; }).map(e => e.textContent);
+    }), `${width} × ${height}`).toEqual([]);
   }
+});
+
+test.describe('a press', () => {
+  for (const zoom of [30, 100, 250]) test(`opens the chat of each of ten agents at ${zoom} %`, async ({ page }) => {
+    await openBoard(page);
+    await wheelTo(page, zoom);
+    for (const { id, name } of TEAM) {
+      const at = await bring(page, id);
+      await page.mouse.click(at.x, at.y);
+      // The first press is enough, and there is one chat.
+      await expect(page.getByRole('dialog', { name: `${name}'s chat` })).toBeVisible();
+      await expect(popup(page)).toHaveCount(1);
+      await expect(popup(page)).toHaveAttribute('data-popup', `local:${id}`);
+      await expect(popup(page).locator('.session-page')).toBeVisible({ timeout: 20_000 });
+      await settled(page);
+      expect(Math.abs(await percent(page) - zoom), 'a chat never zooms the board').toBeLessThanOrEqual(1);
+    }
+    await expect(page.locator('.ide-dockview .dv-tab'), 'no tab opened').toHaveCount(1);
+  });
+
+  test('opens it with a message arriving between press and release', async ({ page }) => {
+    const daemon = await openBoard(page);
+    // The one who writes, the one who is written to, and one that has nothing to do with it.
+    for (const [id, from, to] of [['nova', 'nova', 'pim'], ['pim', 'nova', 'pim'], ['milo', 'otto', 'nova'], ['otto', 'echo', 'bix']] as const) {
+      const at = await circle(page, id), before = await camera(page), text = `Words during the press on ${id}`;
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      say(daemon, from, to, text);
+      pushLinks(daemon, [...LINKS(), ...(from === 'echo' ? [{ a: 'bix', b: 'echo', n: 1, at: new Date().toISOString() }] : [])]);
+      await expect(stage(page).locator('.board-say', { hasText: text })).toBeVisible();
+      // A hand trembles: 5 px.
+      await page.mouse.move(at.x + 3, at.y + 4, { steps: 3 });
+      expect(await camera(page), 'the press held nothing').toBe(before);
+      await page.mouse.up();
+      await expect(popup(page)).toHaveAttribute('data-popup', `local:${id}`);
+      await page.keyboard.press('Escape');
+      await expect(popup(page)).toHaveCount(0);
+      // The next press comes while the bubble is still there, wherever it stands now that the chat is closed.
+      await page.keyboard.press('0');
+      await settled(page);
+    }
+  });
+
+  test('on the same agent, on the floor or on the cross closes the chat; on a count, the exchange opens in its place', async ({ page }) => {
+    await openBoard(page);
+    const click = async (id: string) => { const at = await circle(page, id); await page.mouse.click(at.x, at.y); await settled(page); };
+    await click('pim'); await expect(popup(page)).toHaveCount(1);
+    await click('pim'); await expect(popup(page)).toHaveCount(0);
+    await click('pim'); await expect(popup(page)).toHaveCount(1);
+    const at = await floor(page);
+    await page.mouse.click(at.x, at.y);
+    await expect(popup(page)).toHaveCount(0);
+    await click('pim');
+    await popup(page).getByRole('button', { name: 'Close the chat' }).click();
+    await expect(popup(page)).toHaveCount(0);
+    // A chat leaves the counts of its own agent within reach.
+    await click('milo');
+    await stage(page).getByRole('button', { name: /^(Milo and Rio|Rio and Milo), 7 messages today/ }).click();
+    await expect(popup(page)).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: /^Exchange between (Milo and Rio|Rio and Milo)$/ })).toContainText('7 exchanges today');
+    await popup(page).getByRole('button', { name: 'Open Rio\'s chat' }).click();
+    await expect(popup(page)).toHaveAttribute('data-popup', 'local:rio');
+  });
+});
+
+test('popup inside the window at 1024 × 700, on both views, beside each agent', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await openBoard(page);
+  const inside = async (what: string) => {
+    await settled(page);
+    await expect.poll(async () => {
+      const b = (await popup(page).boundingBox())!, v = (await stage(page).boundingBox())!, bar = (await zoomBar(page).boundingBox())!;
+      return b.x >= v.x && b.y >= v.y && b.x + b.width <= Math.min(1024, v.x + v.width) && b.y + b.height <= Math.min(700, bar.y);
+    }, `${what}: whole, over the zoom bar`).toBe(true);
+  };
+  for (const { id, name } of TEAM) {
+    const at = await bring(page, id);
+    await page.mouse.click(at.x, at.y);
+    await expect(popup(page)).toHaveAttribute('data-popup', `local:${id}`);
+    await inside(`${name}, Thread`);
+    // Beside its agent, not over it.
+    const c = await circle(page, id), b = (await popup(page).boundingBox())!;
+    expect(c.x + c.r <= b.x || c.x - c.r >= b.x + b.width, `${name} stays in sight`).toBe(true);
+    await popup(page).getByRole('tab', { name: 'Terminal' }).click();
+    await inside(`${name}, Terminal`);
+    await popup(page).getByRole('tab', { name: 'Thread' }).click();
+    await inside(`${name}, Thread again`);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+});
+
+test('keyboard alone: walk, open, reply, close', async ({ page }) => {
+  const daemon = await openBoard(page);
+  const on = () => page.evaluate(() => document.activeElement?.getAttribute('data-agent'));
+  await page.keyboard.press('j');
+  const first = await on();
+  expect(first).toMatch(/^local:/);
+  // J goes round the ten agents and comes back; K goes the other way.
+  const seen = [first];
+  for (let i = 1; i < TEAM.length; i++) { await page.keyboard.press('j'); seen.push(await on()); }
+  expect(new Set(seen).size).toBe(TEAM.length);
+  await page.keyboard.press('j');
+  expect(await on()).toBe(first);
+  await page.keyboard.press('k');
+  expect(await on()).toBe(seen.at(-1));
+  for (let i = 0; i < TEAM.length && await on() !== 'local:nova'; i++) await page.keyboard.press('k');
+  await expect(agent(page, 'nova')).toBeFocused();
+  // The agent reached lights its lines and leaves the strangers pale.
+  await expect(stage(page).locator('.board-lines path.lit')).toHaveCount(3);
+  await expect(stage(page).locator('.board-agent.dim [data-agent="local:milo"]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(popup(page)).toHaveAttribute('data-popup', 'local:nova');
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.board-popup')), 'the focus enters the popup').toBe(true);
+  const field = popup(page).locator('textarea');
+  await expect(field).toBeVisible({ timeout: 20_000 });
+  for (let i = 0; i < 30 && !await field.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Je je 0 + ?');
+  await expect(field, 'the board takes none of its letters').toHaveValue('Je je 0 + ?');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => daemon.received.filter(m => m.type === 'session.reply')).toEqual([expect.objectContaining({ id: 'nova', text: 'Je je 0 + ?' })]);
+  await page.keyboard.press('Escape');
+  await expect(popup(page)).toHaveCount(0);
+  await expect(agent(page, 'nova'), 'the focus comes back to the agent').toBeFocused();
+});
+
+test('first message of two agents draws its line, then the envelope', async ({ page }) => {
+  const daemon = await openBoard(page);
+  const lines = stage(page).locator('.board-lines path');
+  await expect(lines).toHaveCount(4);
+  // What each frame shows: the star that draws the line, and an envelope on its way.
+  await stage(page).evaluate(el => {
+    const own = window as unknown as { frames: { star: boolean; letter: boolean; line: boolean }[] };
+    own.frames = [];
+    const look = () => {
+      const letter = el.querySelector('.board-fly'), line = [...el.querySelectorAll<SVGPathElement>('.board-lines path')].find(p => /pim/.test(p.dataset.line!) && /echo/.test(p.dataset.line!));
+      own.frames.push({ star: el.querySelector('.board-traveller') !== null, letter: !!letter && getComputedStyle(letter).visibility === 'visible', line: !!line && getComputedStyle(line).opacity !== '0' });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  say(daemon, 'pim', 'echo', 'Can you test this?');
+  pushLinks(daemon, [...LINKS(), { a: 'echo', b: 'pim', n: 1, at: new Date().toISOString() }]);
+  await expect(stage(page).getByRole('button', { name: /^Pim to Echo: Can you test this\?/ })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => { const { frames } = window as unknown as { frames: { letter: boolean }[] }; return frames.some(f => f.letter) && !frames.at(-1)!.letter; }), { timeout: 10_000 }).toBe(true);
+  const { firstStar, lastStar, firstLetter, lineSeen } = await page.evaluate(() => {
+    const { frames } = window as unknown as { frames: { star: boolean; letter: boolean; line: boolean }[] };
+    return { firstStar: frames.findIndex(f => f.star), lastStar: frames.map(f => f.star).lastIndexOf(true), firstLetter: frames.findIndex(f => f.letter), lineSeen: frames.findIndex((f, i) => f.line && i > frames.findIndex(x => x.star)) };
+  });
+  expect(firstStar, 'a star draws the line').toBeGreaterThan(0);
+  expect(lineSeen, 'the line stays once the star has landed').toBeGreaterThan(lastStar - 2);
+  expect(firstLetter, 'the envelope leaves after it').toBeGreaterThan(lastStar);
+  await expect(lines).toHaveCount(5);
+  await expect(stage(page).getByRole('button', { name: /^(Echo and Pim|Pim and Echo), 1 message today/ })).toHaveText('1');
+  await expect(stage(page).locator(PLAYING)).toHaveCount(0);
+});
+
+test('a message between agents: the bubble over Otto, an upright envelope to Nova, whose circle rings; reduced motion, the bubble alone (#27)', async ({ page }) => {
+  const daemon = await openBoard(page);
+  await stage(page).evaluate(el => {
+    // Where the envelope is at each frame, and Nova's circle.
+    const own = window as unknown as { way: { x: number; y: number }[]; turns: string[]; rung: boolean };
+    own.way = []; own.turns = []; own.rung = false;
+    const middle = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const look = () => {
+      const letter = el.querySelector('.board-fly'), ring = el.querySelector('[data-agent="local:nova"] .board-ring')!;
+      if (letter && getComputedStyle(letter).visibility === 'visible') { own.way.push(middle(letter)); own.turns.push(getComputedStyle(letter).offsetRotate); }
+      if (ring.getAnimations().some(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition))) own.rung = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const from = await circle(page, 'otto'), to = await circle(page, 'nova');
+  say(daemon, 'otto', 'nova', 'The tests pass');
+  const bubble = stage(page).getByRole('button', { name: 'Otto to Nova: The tests pass, read the exchange' });
+  await expect(bubble).toBeVisible();
+  await expect(stage(page).locator('.board-flights')).toHaveAttribute('aria-hidden', 'true');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { rung: boolean }).rung), 'the circle rings').toBe(true);
+  await expect(stage(page).locator('.board-fly')).toHaveCount(0);
+  const { way, turns } = await page.evaluate(() => { const o = window as unknown as { way: { x: number; y: number }[]; turns: string[] }; return { way: o.way, turns: [...new Set(o.turns)] }; });
+  expect(turns, 'upright all the way').toEqual(['0deg']);
+  // From one circle to the other: it leaves nearer Otto, ends at Nova's.
+  expect(apart(way[0]!, from)).toBeLessThan(apart(way[0]!, to));
+  expect(apart(way.at(-1)!, to), 'it lands at the circle').toBeLessThan(to.r + 25);
+  // The bubble lasts five seconds.
+  await expect(bubble).toHaveCount(0, { timeout: 8000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(stage(page)).toHaveClass(/still/);
+  const seen = await watchArrivals(page);
+  say(daemon, 'otto', 'nova', 'Merged');
+  await expect(stage(page).getByRole('button', { name: /^Otto to Nova: Merged/ })).toBeVisible();
+  await expect(stage(page).getByRole('button', { name: /^Otto to Nova: Merged/ })).toHaveCount(0, { timeout: 8000 });
+  expect(await seen(), 'nothing flew').toEqual([]);
+});
+
+test('a recent count without a place shows once its agent is pointed at, and the mouse reaches it', async ({ page }) => {
+  const daemon = await openBoard(page);
+  await page.keyboard.press('+');
+  await settled(page);
+  // An arrival has the others stand elsewhere: Otto is then right over Nova, and his name and his tag fill what is between them.
+  daemon.upsert(session('zed', { name: 'Zed', cwd: '/w/ledge', project: 'ledge', topic: 'Read the logs', startedAt: new Date().toISOString() }));
+  pushLinks(daemon, [...LINKS(), { a: 'nova', b: 'zed', n: 1, at: new Date().toISOString() }]);
+  await expect(agent(page, 'zed')).toBeVisible();
+  await calm(page);
+  daemon.remove('zed');
+  await expect(agents(page)).toHaveCount(TEAM.length);
+  await calm(page);
+  await untouched(page);
+  const count = stage(page).getByRole('button', { name: /^Nova and Otto, 5 messages/ });
+  await expect(count).toHaveClass(/unseen/);
+  const nova = await circle(page, 'nova');
+  await page.mouse.move(nova.x, nova.y);
+  await expect(count).not.toHaveClass(/unseen/);
+  const box = (await count.boundingBox())!, to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/^Nova and Otto/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(popup(page)).toHaveClass(/is-pair/);
+});
+
+test('arrival and exit leave no extra element', async ({ page }) => {
+  const daemon = await openBoard(page);
+  // The first chat takes the board's hint away for good: it is no part of what is compared.
+  await page.keyboard.press('+');
+  await settled(page);
+  await untouched(page);
+  const before = await census(page), seen = await watchArrivals(page);
+  const zed = session('zed', { name: 'Zed', cwd: '/w/ledge', project: 'ledge', topic: 'Read the logs', startedAt: new Date().toISOString() });
+  daemon.upsert(zed);
+  pushLinks(daemon, [...LINKS(), { a: 'nova', b: 'zed', n: 1, at: new Date().toISOString() }]);
+  await expect(agent(page, 'zed')).toBeVisible();
+  // It can be pressed at once, while its star still shines.
+  expect(await pressDuring(page, await circle(page, 'zed')), 'pressed during its arrival').toContain('.board-halo');
+  await expect(popup(page)).toHaveAttribute('data-popup', 'local:zed');
+  await page.keyboard.press('Escape');
+  await expect(popup(page)).toHaveCount(0);
+  await calm(page);
+  await expect.poll(seen, 'the star came').toContain('.board-halo');
+  await expect(agents(page)).toHaveCount(TEAM.length + 1);
+  daemon.remove('zed');
+  await expect(agents(page)).toHaveCount(TEAM.length);
+  await expect.poll(seen, 'its copy left').toContain('.board-gone');
+  await calm(page);
+  await untouched(page);
+  await expect.poll(() => census(page)).toEqual(before);
+});
+
+test('terminal in the popup gives the pane its size back once closed', async ({ page }) => {
+  const daemon = await openBoard(page, { storage: { 'desktop.sessionDefaultView': 'terminal' } });
+  /** The size the daemon was last told for Nova's pane. */
+  const size = () => { const last = daemon.received.filter(m => (m.type === 'term.watch' || m.type === 'term.resize') && m.id === 'nova').at(-1) as { cols: number; rows: number } | undefined; return last && `${last.cols}×${last.rows}`; };
+  /** The same number for as long as a screen takes to fit itself. */
+  const rested = async () => { let last = size(); await expect.poll(() => { const now = size(), same = now === last; last = now; return same && now; }, { intervals: [400] }).toBeTruthy(); return size()!; };
+  await agent(page, 'nova').click({ modifiers: ['Control'] });
+  const tab = pane(page, 'Nova');
+  await expect(tab.locator('.xterm-screen')).toBeVisible({ timeout: 20_000 });
+  await settled(page);
+  const own = await rested(), box = await tab.locator('.xterm-screen').boundingBox();
+  const at = await circle(page, 'nova');
+  await page.mouse.click(at.x, at.y);
+  // One display at a time: the popup says where the screen is, and brings it here.
+  await expect(popup(page).getByText('Terminal shown in the other group')).toBeVisible();
+  await popup(page).getByRole('button', { name: 'Show here' }).click();
+  await expect(popup(page).locator('.xterm-screen')).toBeVisible();
+  await expect(tab.locator('.xterm-screen')).toHaveCount(0);
+  await expect.poll(size).not.toBe(own);
+  // Escape is the agent's there: the cross closes.
+  await popup(page).locator('.xterm').click();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => daemon.received.filter(m => m.type === 'term.input').at(-1)).toMatchObject({ id: 'nova', data: '\u001b' });
+  await expect(popup(page)).toHaveCount(1);
+  await popup(page).getByRole('button', { name: 'Close the chat' }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(tab.locator('.xterm-screen')).toBeVisible();
+  await expect.poll(size).toBe(own);
+  expect(await rested()).toBe(own);
+  expect(await tab.locator('.xterm-screen').boundingBox()).toEqual(box);
+});
+
+test('the keyboard in the terminal is shown on all four sides of its screen, in the popup too', async ({ page }) => {
+  await openBoard(page, { storage: { 'desktop.sessionDefaultView': 'terminal' } });
+  const at = await circle(page, 'nova');
+  await page.mouse.click(at.x, at.y);
+  const screen = popup(page).locator('.terminal-screen');
+  await expect(screen.locator('.xterm-screen')).toBeVisible({ timeout: 20_000 });
+  await popup(page).locator('.xterm').click();
+  await settled(page);
+  /** The colour in the middle of each side, as painted. */
+  const sides = async () => {
+    const box = (await screen.boundingBox())!;
+    const shot = (await page.screenshot({ clip: { x: Math.ceil(box.x), y: Math.ceil(box.y), width: Math.floor(box.width) - 1, height: Math.floor(box.height) - 1 } })).toString('base64');
+    return page.evaluate(async data => {
+      const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
+      const { width: w, height: h } = image, canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = canvas.getContext('2d')!;
+      pen.drawImage(image, 0, 0);
+      return [[0, h / 2], [w - 1, h / 2], [w / 2, 0], [w / 2, h - 1]].map(([x, y]) => [...pen.getImageData(Math.floor(x!), Math.floor(y!), 1, 1).data].slice(0, 3).join(' '));
+    }, shot);
+  };
+  const [left, ...others] = await sides();
+  expect(others).toEqual([left, left, left]);
+  const [r, , b] = left!.split(' ').map(Number);
+  expect(b! - r!, 'blue, not the screen’s own colour').toBeGreaterThan(40);
+});
+
+test('the bar counts who works, waits and is free; one pressed leaves its agents alone lit, and lets go at 0', async ({ page }) => {
+  const daemon = await openBoard(page);
+  const bar = page.getByRole('toolbar', { name: 'Atelier', exact: true }), counter = (word: string) => bar.getByRole('button', { name: new RegExp(`^\\d+ ${word}$`) });
+  const number = async (word: string) => Number.parseInt((await counter(word).textContent())!, 10);
+  const lit = () => stage(page).locator('.board-zone [data-agent]').evaluateAll(all => all.filter(e => !(e.closest('.board-agent') ?? e).classList.contains('dim')).map(e => e.getAttribute('data-agent')!.replace('local:', '')).sort());
+  // As the zones say it.
+  const zones = await stage(page).locator('.board-zone h2').allTextContents();
+  expect(await number('working')).toBe(zones.reduce((sum, z) => sum + Number(/(\d+) working/.exec(z)?.[1] ?? 0), 0));
+  expect(await number('waiting for you')).toBe(2);
+  await counter('waiting for you').click();
+  await page.mouse.move(5, 5);
+  await expect.poll(lit).toEqual(['luna', 'otto']);
+  // An agent under the pointer has the last word, and an open chat too.
+  await agent(page, 'pim').hover();
+  await expect.poll(lit).toEqual(['nova', 'pim']);
+  const at = await circle(page, 'pim');
+  await page.mouse.click(at.x, at.y);
+  await expect(popup(page)).toHaveCount(1);
+  await page.mouse.move(5, 5);
+  await expect.poll(lit).toEqual(['nova', 'pim']);
+  await page.keyboard.press('Escape');
+  await expect(popup(page)).toHaveCount(0);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await expect.poll(lit).toEqual(['luna', 'otto']);
+  // Both answered: the count falls to 0, and everybody is back.
+  daemon.upsert({ ...member('otto'), state: 'working', pending: undefined } as Session);
+  daemon.upsert({ ...member('luna'), state: 'working', pending: undefined } as Session);
+  await expect(counter('waiting for you')).toHaveText(/^0/);
+  await expect(counter('waiting for you')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await lit()).length).toBe(TEAM.length);
+  // The narrower the bar, the shorter they are; the buttons on the right stay whole in it.
+  for (const width of [1440, 1000, 860, 760]) {
+    await page.setViewportSize({ width, height: 800 });
+    await settled(page);
+    const frame = (await bar.boundingBox())!, last = (await bar.getByRole('button', { name: 'Detach', exact: true }).boundingBox())!;
+    expect(last.x + last.width, `${width} wide`).toBeLessThanOrEqual(frame.x + frame.width);
+    const cut = await bar.locator('.board-count').evaluateAll(all => all.filter(e => { const b = e.getBoundingClientRect(), room = e.closest('.ide-abar-sp')!.getBoundingClientRect(); return b.width > 0 && b.right > room.right + 1; }).length);
+    expect(cut, `${width} wide: no counter is cut`).toBe(0);
+  }
+});
+
+/** Thirty agents in three zones, with forty exchanges. */
+const NAMES = 'Ada Ben Cleo Dan Eli Fay Gus Hana Ivo Jude Kai Lou Max Nina Otis Pia Quin Rose Sam Tess Uma Vic Wren Xan Yann Zelie Abel Bea Cyr Dora'.split(' ');
+const CROWD: Session[] = NAMES.map((name, i) => session(name.toLowerCase(), { name, topic: ['Search box', 'Release notes', 'Opening hours', 'Faster map'][i % 4]!, tool: (['claude', 'codex', 'cursor', 'omp'] as const)[i % 4]!,
+  state: (['working', 'idle', 'working', 'waiting_permission'] as const)[i % 4]!, ...(i % 3 === 0 ? { cwd: '/w/website', project: 'website' } : i % 3 === 1 ? { cwd: '/w/ledge', project: 'ledge' } : { cwd: '/tmp/x', project: 'x' }) }));
+const CHATTER = CROWD.flatMap((s, i) => [3, 6].flatMap(k => (i + k < CROWD.length ? [{ a: s.id, b: CROWD[i + k]!.id, n: i % 9 + 1, at: new Date().toISOString() }] : []))).slice(0, 40);
+
+test('30 agents: 60 frames in at most 1200 ms while panning', async ({ page }) => {
+  await openBoard(page, { sessions: CROWD, links: CHATTER });
+  await wheelTo(page, 100);
+  const at = await floor(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  // Past the click, the board is in hand; then one move per frame, as a mouse gives.
+  await page.mouse.move(at.x + 20, at.y, { steps: 3 });
+  await expect(stage(page)).toHaveClass(/panning/);
+  const pan = () => stage(page).evaluate((el, { x, y }) => new Promise<{ ms: number; redrawn: number; places: number }>(done => {
+    let redrawn = 0, n = 0, start = 0;
+    const world = el.querySelector<HTMLElement>('.board-world')!, places = new Set<string>();
+    const drawn = new MutationObserver(list => { redrawn += list.length; });
+    for (const z of el.querySelectorAll('.board-zone, .board-lines')) drawn.observe(z, { childList: true, subtree: true, attributes: true, characterData: true });
+    const frame = (now: number) => {
+      if (n === 0) start = now; else places.add(world.style.transform);
+      if (n === 60) { drawn.disconnect(); done({ ms: now - start, redrawn, places: places.size }); return; }
+      n++;
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: x + 20 + 80 * Math.sin(n / 10), clientY: y + 60 * Math.sin(n / 7) }));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }), at);
+  /** Sixty frames of this same window without the board: what the machine gives just now. The board is out of the page meanwhile, or
+   *  one slow by itself, at rest, would pass for a slow machine. */
+  const rest = () => page.evaluate(() => new Promise<number>(done => {
+    const world = document.querySelector<HTMLElement>('.board-world')!;
+    let n = 0, start = 0;
+    const frame = (now: number) => { if (n === 0) start = now; if (n++ === 60) { world.style.display = ''; done(now - start); } else requestAnimationFrame(frame); };
+    world.style.display = 'none';
+    // Its own removal is not counted.
+    requestAnimationFrame(() => requestAnimationFrame(frame));
+  }));
+  // A busy machine drops frames whatever the board does. A pass that is too slow counts only when the window without its board, measured
+  // right after it, has its sixty frames in time. Of six passes that count, four must be good.
+  const good: number[] = [], slow: number[] = [];
+  let unsure = 0;
+  while (good.length < 4 && slow.length < 3 && unsure < 6) {
+    const { ms, redrawn, places } = await pan();
+    expect(redrawn, 'a pan draws no agent nor line again, whatever the machine').toBe(0);
+    expect(places, 'the board follows the pointer at each frame').toBeGreaterThanOrEqual(55);
+    if (ms <= 1200) good.push(Math.round(ms));
+    else if (await rest() <= 1100) slow.push(Math.round(ms));
+    else unsure++;
+  }
+  await page.mouse.up();
+  const passes = `good ${good.join(' ') || 'none'}, too slow ${slow.join(' ') || 'none'}, machine too busy ${unsure}`;
+  test.info().annotations.push({ type: 'pan', description: passes });
+  console.log(`pan of 30 agents, ms for 60 frames: ${passes}`);
+  test.skip(good.length < 4 && slow.length < 3, `this machine is too busy to say: ${passes}`);
+  expect(good.length, `sixty frames of a pan in 1200 ms, four times of six (${passes})`).toBeGreaterThanOrEqual(4);
+});
+
+test('a board left at its place comes back there: a zone moved by its title stays where it was put after a restart', async ({ page }) => {
+  const daemon = await openBoard(page);
+  const title = (await zone(page, 'Website').locator('h2 b').boundingBox())!, before = await camera(page);
+  const gap = async () => { const a = await circle(page, 'nova'), b = await circle(page, 'milo'), k = await percent(page) / 100; return { x: Math.round((b.x - a.x) / k / 5), y: Math.round((b.y - a.y) / k / 5) }; };
+  const was = await gap();
+  await drag(page, { x: title.x + title.width / 2, y: title.y + title.height / 2 }, 60, 90);
+  expect(await camera(page), 'the zone moved, not the board').toBe(before);
+  const put = await gap();
+  expect(put.y).toBeGreaterThan(was.y);
+  await fitButton(page).click();
+  await settled(page);
+  const kept = async (what: string) => { const g = await gap(); expect(Math.hypot(g.x - put.x, g.y - put.y), what).toBeLessThan(2); };
+  await kept('« Fit » keeps it');
+  await page.reload();
+  await ideReady(page);
+  await expect(agents(page)).toHaveCount(TEAM.length);
+  // Who talks to whom arranges the agents in their zone: the same day of messages, as the daemon says it again.
+  pushLinks(daemon, LINKS());
+  await expect(stage(page).locator('.board-lines path')).toHaveCount(4);
+  await settled(page);
+  await kept('and so does a restart');
 });

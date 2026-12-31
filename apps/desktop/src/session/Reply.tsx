@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type JSX, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type JSX, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
 import { isBusy, type DaemonClient } from '@ledge/fleet';
 import { ModeFailed } from './ModeChip';
 import { useSlashCommands } from '@ledge/fleet/slashCommands';
@@ -54,15 +54,22 @@ export interface ReplyProps {
   /** In an IDE tab (mockup agentView() `.cbox`): the field alone in its box, the mockup's placeholder, no send button (Enter
    *  sends) and no hint row but for one that says why the field is shut or what Enter will not do. */
   ide?: boolean;
+  /** In a popup, which Escape closes: the field lets Escape go to it (a list open here takes it first) and never stops the agent with it. */
+  compact?: boolean;
   /** In an IDE tab: the session bar's content, drawn in the field's bottom row (#41) beside the voice and the round button. */
   bar?: ReactNode;
   /** Active subagents tray docked above the reply field (docs/mockups/ledge-subagents-dock.html, Variant A). */
   dock?: ReactNode;
 }
 
+/** What an interrupt gave back, once a field took it: a session open in a tab and in a popup has two, and one draft. */
+const takenBack = new WeakSet<object>();
+/** The field that asked for the stop, by session: the images come back to it, as they are each field's own. */
+const askedBack = new Map<string, object>();
+
 /** The reply area under the thread (session.tsx `replyArea`): the active subagents dock, the pinned request, then the field, or a note saying why
  *  there is none (offline, read only, a subagent's page). The draft lives in the shell's memory, written at each keystroke. */
-export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, bar, dock }: ReplyProps): JSX.Element {
+export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock }: ReplyProps): JSX.Element {
   const { t } = useI18n();
   const tp = t.session.pending;
   const tr = t.session.reply;
@@ -77,20 +84,26 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const canAct = !offline && !readOnly && !helper;
   const busy = decisions.busy(session.id);
 
-  const [draft, setDraftState] = useState(() => memory.get(key).draft);
-  const setDraft = (v: string) => { setDraftState(v); memory.set(key, { draft: v }); };
+  // Read from the memory itself: the same session may have another field open (a tab and the Atelier's popup).
+  const draft = useSyncExternalStore(useCallback(fn => memory.subscribe(key, fn), [memory, key]), () => memory.get(key).draft);
+  const setDraft = (v: string) => memory.set(key, { draft: v });
+  const me = useRef({}).current;
   const input = useRef<HTMLTextAreaElement>(null);
   // Images pasted or dropped on the field: stored on the daemon as they come, sent by id with the reply.
   const images = useAttachments(client, { put: { id: session.id } });
   const withImages = images.items.length > 0;
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (askedBack.get(session.id) === me) askedBack.delete(session.id); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Once, on arrival; the cursor at the end of the draft (a reply prefixed from another thread goes on under its prefix).
   useEffect(() => { const el = input.current; if (focusOnArrival && el) { el.focus(); const n = el.value.length; el.setSelectionRange?.(n, n); } }, []);
 
   // What an interrupt that takes back OMP's queue returns: the instructions that were waiting, back in the draft (never re-sent).
   useEffect(() => client?.onMessage(m => {
-    if (m.type !== 'session.queue.restored' || m.id !== session.id || !mounted.current) return;
+    if (m.type !== 'session.queue.restored' || m.id !== session.id || !mounted.current || takenBack.has(m)) return;
+    const asker = askedBack.get(session.id);
+    if (asker !== undefined && asker !== me) return;
+    takenBack.add(m);
+    askedBack.delete(session.id);
     // The images come back as chips, to be sent again with the text.
     const entries = m.entries ?? m.texts.map(text => ({ text, attachments: undefined }));
     const ids = entries.flatMap(e => e.attachments ?? []);
@@ -113,7 +126,9 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const slashTool = session.tool === 'claude' && canAct && !pending;
   const query = slashTool ? slashQuery(draft) : null;
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const slashOpen = query !== null && dismissed !== draft;
+  // Two fields may show one draft (a tab and the Atelier's popup): the list opens where the keyboard is.
+  const [inField, setInField] = useState(false);
+  const slashOpen = query !== null && dismissed !== draft && inField;
   const slash = useSlashCommands(client, session.id, slashOpen);
   const matches = useMemo(() => (query !== null && slash.status === 'ready' ? matchCommands(slash.commands, query) : []), [query, slash]);
   const pickable = matches.map((m, i) => (m.command.blocked ? -1 : i)).filter(i => i >= 0);
@@ -159,14 +174,14 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const stop = () => {
     if (!client || !stoppable || stopping) return;
     setStopping(true);
+    askedBack.set(session.id, me);
     client.send({ type: 'session.interrupt', id: session.id, restoreQueue: true });
   };
 
   /** A refused send gives its text back, if nothing was written since (the memory holds the draft even once the page closed). */
   const restore = (back: string) => {
     if (memory.get(key).draft !== '') return;
-    memory.set(key, { draft: back });
-    if (mounted.current) setDraftState(back);
+    setDraft(back);
   };
   /** The images go with a reply, never with a decision's note, and not while a dialog waits (the daemon would refuse them).
    *  A shell command never takes them and goes alone: they stay as chips for the next instruction, and do not hold it back. */
@@ -277,7 +292,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && working && (text || withImages)) { e.preventDefault(); steer(); }
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
     // Escape stops OMP at work when nothing is typed; otherwise it leaves the field and keeps the draft (navigation never sees it).
-    else if (e.key === 'Escape') {
+    else if (e.key === 'Escape' && !compact) {
       e.preventDefault(); e.stopPropagation();
       if (stoppable && !text && client) stop(); else e.currentTarget.blur();
     }
@@ -343,7 +358,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
           {slashOpen && <SlashMenu id={listId} state={slash} query={query!} matches={matches} selected={selected} tool={toolName(session.tool)} name={name} onPick={pick} onHover={setSelected} />}
           {withImages && <div className="reply-chips"><AttachmentChips items={images.items} onRemove={images.remove} size={{ w: 72, h: 54 }} removeLabel={t.images.remove} lang={t.time.locale.startsWith('fr') ? 'fr' : 'en'} /></div>}
           <textarea ref={input} rows={1} data-keep-scroll className={tail ? 'cw-dictating' : undefined} aria-label={tr.label} placeholder={placeholder} value={draft} disabled={shut}
-            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste}
+            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => setInField(true)} onBlur={() => setInField(false)}
             {...(slashTool ? { 'aria-autocomplete': 'list' as const, 'aria-expanded': listShown, ...(listShown ? { 'aria-controls': listId } : {}), ...(listShown && selected >= 0 ? { 'aria-activedescendant': slashOptionId(listId, selected) } : {}) } : {})} />
           {tail && <DictationTail field={input} value={draft} start={tail.start} end={tail.end} />}
           {ghost && !withImages && <div className="slash-ghost" aria-hidden="true"><span className="slash-ghost-typed">{draft}</span><span className="slash-ghost-hint">{ghost}</span></div>}

@@ -88,13 +88,13 @@ export const en: Messages = {
       editOn: (m) => `Edit (on ${m})`, takeOver: 'Take over on this PC', hide: 'Hide on this PC',
       deleteAll: (n) => `Delete all (${n})…`,
       skipped: (k) => `${k} kept: their machine must update Ledge`,
-      restoreAll: 'Restore all', restoredAll: (n) => `${n} ${pluralEn(n, 'session', 'sessions')} put back at ${pluralEn(n, 'its', 'their')} table.`,
+      restoreAll: 'Restore all', restoredAll: (n) => `${n} ${pluralEn(n, 'session', 'sessions')} restored.`,
       read: 'Read'
     },
     archives: 'Archives', archiveFilter: 'Filter the archives', archiveFilterPh: 'Filter the archives…',
     archiveEmpty: 'Nothing archived yet.', archiveNone: 'No archive matches.',
     read: (name, project, task, when) => `Reread ${name}, ${project}, ${task}, archived ${when}`,
-    restoreOne: (name) => `Put ${name} back at the table`,
+    restoreOne: (name) => `Restore ${name}`,
     resumeOne: (name) => `Resume ${name}`,
     deleteOne: (name) => `Delete ${name}`,
     dropHelp: (name) => `Drop on a project to file ${name}.`,
@@ -429,7 +429,7 @@ export const en: Messages = {
         missing_image: where => `the image ${where} is missing.`,
         not_image: where => `${where} is not a PNG, WebP or JPEG image.`,
         image_too_large: where => `the image ${where} is too large: 2 MB at most.`,
-        image_too_wide: where => `the image ${where} is too big: 4096 pixels a side at most.`,
+        image_too_wide: where => `the image ${where} is too big: ${where.endsWith('.moving') ? 1024 : 4096} pixels a side at most.`,
         pack_too_large: () => 'its images are too large: 12 MB at most in all.',
         unreadable: () => 'its folder could not be read.',
         extra_file: where => `it holds ${where}, which is neither an image nor pack.json.`,
@@ -541,9 +541,7 @@ export const en: Messages = {
       scale: 'Interface scale', scaleHint: 'Size of Ledge Desktop’s text and controls. Auto follows Windows’ scaling.',
       percent: (n) => `${Math.round(n * 100)}%`, auto: 'Auto', autoAt: (pct) => `Auto (${pct})`, scaleSaved: (label) => `Interface scale ${label}`, scaleFailed: 'The scale could not be applied.',
       reduced: 'Reduced motion', reducedHint: 'The mascots stand still; states stay readable without animation. The Windows setting wins.',
-      reducedOff: 'Animations',
-      seats: 'Agents around a table', seatsHint: 'Beyond that, the project’s other agents go into « +N ».',
-      seatsSaved: (n) => `${n} agents around a table`
+      reducedOff: 'Animations'
     },
     notifications: {
       dnd: 'Do not disturb', dndHint: 'Holds the bubbles, the Windows notifications and the sounds. Requests stay visible in the island and in the sessions.',
@@ -780,13 +778,13 @@ export const en: Messages = {
     projects: {
       title: 'Projects',
       onThisPc: 'On this PC', onMachine: (m) => `On ${m}`, takeOver: 'Take over',
-      note: 'A project groups working repositories, on one or more machines, and their conversations. Its table shows in the atelier as soon as an agent works there.',
+      note: 'A project groups working repositories, on one or more machines, and their conversations. It shows in the atelier as soon as an agent works there.',
       /** A clone found by its Git origin (#160, docs/mockups/ledge-same-repo-machines.html, card 5). */
       autoChip: 'auto',
       noRepo: 'No folder: to complete', addFolder: 'Add a folder', addFolderLabel: (n) => `Add a folder to ${n}`, edit: 'Edit', editLabel: (n) => `Edit ${n}`, delete: 'Delete', deleteLabel: (n) => `Delete ${n}`,
       add: 'New project',
       rules: 'Remembered folders',
-      rulesNote: 'When you file an agent without a project at a table, Ledge remembers its folder: the next sessions that start there join the same project.',
+      rulesNote: 'When you file an agent in a project, Ledge remembers its folder: the next sessions that start there join the same project.',
       rule: (path, machine) => `${path} on ${machine}`,
       target: (path) => `Project for ${path}`,
       forget: 'Forget', forgetLabel: (path) => `Forget ${path}`,
@@ -969,40 +967,42 @@ export const en: Messages = {
     close: 'Close'
   },
   atelier: {
-    table: (name) => `${name} table`,
-    conversations: (name) => `Conversations of project ${name}`,
     actions: (name) => `Actions of project ${name}`, actionsTitle: 'Project actions',
-    edit: 'Edit project',
-    newSession: 'New session', newSessionAt: (name) => `New session at the ${name} table`,
-    isolate: (name) => `Isolate project ${name}`, isolateLabel: 'Isolate this table', showAll: 'Show every project',
-    more: (n) => `+${n} at this table`, moreTitle: 'See every agent of the project',
-    seat: (name, task, machine) => `${name}, ${task}, ${machine}`,
+    edit: 'Edit project', newSession: 'New session', showAll: 'Show every project',
     helperSeat: (kind, parent, task) => `${kind}, subagent of ${parent}: ${task}`,
     offline: 'Offline',
-    taskTo: { give: n => `Task → ${n}`, pass: n => `Passed → ${n}`, done: n => `Done → ${n}`, refuse: n => `Refused → ${n}`, cancel: n => `Cancelled → ${n}` },
-    taskLabel: (op, from, to, title) => `${{
-      give: `${from} gives “${title}” to ${to}`, pass: `${from} passes “${title}” to ${to}`, done: `${from} hands “${title}” back to ${to}, done`,
-      refuse: `${from} refuses “${title}”, back to ${to}`, cancel: `${from} cancels “${title}” for ${to}`
-    }[op]}. See the task`,
-    messageTo: (n) => `to ${n}`,
-    messageLabel: (sender, n, summary) => `${sender} writes to ${n}: ${summary}. Open the conversation`,
     watching: (n) => pluralEn(n, `I'm watching over ${n} agent.`, `I'm watching over ${n} agents.`),
-    assistant: 'Your assistant',
-    unassignedHint: 'Ledge links these sessions to no project. Drag them onto a table, or use “Move to…”.',
-    empty: {
-      title: (name) => `No agent at the ${name} table`,
-      body: (where) => `The table will appear as soon as a session starts in ${where}.`,
-      noRepo: 'this project'
-    },
-    legend: { working: 'Running', approval: 'Your approval', question: 'A question', done: 'Done or offline', helper: 'A small bot is a subagent.' }
+    assistant: 'Your assistant'
+  },
+  board: {
+    state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
+    free: min => (min < 1 ? 'Available just now' : min < 60 ? `Available for ${min} min`
+      : min < 1440 ? `Available for ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Available for ${Math.floor(min / 1440)} d`),
+    working: n => `${n} working`, calm: 'quiet',
+    counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
+    pair: (a, b, n) => (n === 0 ? `${a} and ${b}` : `${a} and ${b}, ${pluralEn(n, `${n} message`, `${n} messages`)} today`),
+    readPair: 'read the exchange',
+    task: 'Task', openTask: title => `Open task: ${title}`,
+    hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
+    empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.`, noRepo: 'this project' },
+    isolate: 'Isolate this project',
+    says: (from, to) => `${from} to ${to}`,
+    saysTask: { give: 'task', pass: 'task passed on', done: 'task done', refuse: 'task refused', cancel: 'task cancelled' },
+    saysLabel: (head, text, action) => `${head}: ${text}, ${action}`,
+    openChat: 'open the chat',
+    popup: {
+      chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
+      helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
+      tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
+      open: (n: string) => `Open ${n}'s chat`,
+      today: (n: number) => `${pluralEn(n, `${n} exchange`, `${n} exchanges`)} today`,
+      relay: 'Handover', relieved: (n: string) => `${n} took over`
+    }
   },
   filing: {
     moveTo: 'Move to…', newProject: 'New project…', from: (folder) => `From ${folder}`,
-    grip: 'Drag onto a table to move it there',
-    dropHelp: (name) => `Drop on a project to move ${name} there.`,
-    dropHere: 'Drop here', dropNow: (name) => `Release to seat ${name}`,
-    joined: (name, table) => `${name} joins the ${table} table. Ledge will remember this folder.`,
-    joinedAlone: (name, table) => `${name} joins the ${table} table.`,
+    joined: (name, project) => `${name} joins the ${project} project. Ledge will remember this folder.`,
+    joinedAlone: (name, project) => `${name} joins the ${project} project.`,
     withFolder: (project) => `${project} with its folder`, withFolderShort: '…with its folder',
     withFolderHint: 'The other sessions in this folder will follow.',
     offline: (name) => `${name} could not be moved: the local Ledge daemon is not reachable.`,
@@ -1051,16 +1051,10 @@ export const en: Messages = {
     relievedBy: (name: string) => `relieved by ${name}`, relieves: (name: string) => `relieves ${name}`,
     refused: (why: string) => `Relief refused: ${why}`, auto: 'by Ledge'
   },
-  rooms: { rigRoom: (kind, name) => (kind === 'kernel' ? (name === 'ledge' ? 'The coordination room' : 'The OpenRig kernel’s room') : `The rig ${name}’s room`), kernel: 'Kernel', coordination: 'Coordination', coordinationWhere: 'OpenRig · Ledge, coordinator', kernelWhere: 'OpenRig · operator, advisor, queue', rigWhere: (folder, project) => `rig · ${folder}${project ? ` · project ${project}` : ''}`, manageRig: 'Manage', 
-    room: (name: string) => `${name} room`,
-    plaqueCounts: (sessions: number) => `${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
-    waiting: (n: number) => `${n} waiting`, working: (n: number) => `${n} working`,
-    roomMenu: (name: string) => `Actions of the ${name} room`, roomMenuTitle: 'Room actions',
-    newSessionHere: 'New session here', entrance: 'ENTRANCE'
-  },
+  rooms: { kernel: 'Kernel', coordination: 'Coordination', manageRig: 'Manage' },
   zoom: {
     bar: 'Atelier zoom', out: 'Zoom out', outTitle: 'Zoom out (−)', in: 'Zoom in', inTitle: 'Zoom in (+)',
-    reset: 'Back to 100 %', fit: 'Fit', fitTitle: 'See everything (0)', hint: 'Ctrl + wheel or pinch · drag the floor · double-click a table'
+    reset: 'Back to 100 %', fit: 'Fit', fitTitle: 'See everything (0)'
   },
   list: {
     buckets: { decide: 'To decide', running: 'Running', done: 'Done', offline: 'Offline' },
@@ -1121,7 +1115,7 @@ export const en: Messages = {
     archivedBanner: {
       pill: 'Archived', title: 'Archived session',
       body: (ago) => `${ago} · the agent is stopped, the conversation is read-only.`,
-      restore: 'Put back at the table', delete: 'Delete…', resume: 'Resume'
+      restore: 'Restore', delete: 'Delete…', resume: 'Resume'
     },
     outdated: (machine) => `Update Ledge on ${machine}`,
     undo: 'Undo',
@@ -1135,9 +1129,9 @@ export const en: Messages = {
         delete: (names) => `Delete ${names.length === 1 ? names[0] : `these ${names.length} sessions`}?`
       },
       body: {
-        end: (names) => `The agent stops now, even in the middle of a task. Its conversation stays readable and ${names.length > 1 ? 'the sessions stay at their table, marked' : 'it stays at its table, marked'} “Finished”.`,
+        end: (names) => `The agent stops now, even in the middle of a task. Its conversation stays readable and ${names.length > 1 ? 'the sessions stay in their project, marked' : 'it stays in its project, marked'} “Finished”.`,
         archive: (names, live) => `${live === 1 && names.length === 1 ? `${names[0]} is still working: Ledge stops it, then files it in the Archives.` : `${live} ${pluralEn(live, 'session is', 'sessions are')} still working: Ledge stops them, then files them in the Archives.`} You can read the conversation or resume it later.`,
-        delete: (names, live, archived) => `${names.length > 1 ? `These ${names.length} sessions disappear` : `${names[0]} disappears`} from Ledge${archived ? ', archives included' : ''}: thread, documents and place at the table. ${live > 0 ? `${live > 1 ? `${live} sessions are` : 'The session is'} still working: Ledge stops ${live > 1 ? 'them' : 'it'} first. ` : ''}The history the agent's tool keeps on the machine is not touched.`
+        delete: (names, live, archived) => `${names.length > 1 ? `These ${names.length} sessions disappear` : `${names[0]} disappears`} from Ledge${archived ? ', archives included' : ''}: thread, documents and place in the Atelier. ${live > 0 ? `${live > 1 ? `${live} sessions are` : 'The session is'} still working: Ledge stops ${live > 1 ? 'them' : 'it'} first. ` : ''}The history the agent's tool keeps on the machine is not touched.`
       },
       ok: { end: 'End', archive: 'End and archive', delete: 'Delete for good' },
       kids: (kind, kids, names) => `${kids} ${pluralEn(kids, 'subagent', 'subagents')} ${kind === 'delete' ? (kids > 1 ? 'are deleted' : 'is deleted') : kind === 'end' ? (kids > 1 ? 'stop' : 'stops') : (kids > 1 ? 'leave' : 'leaves')} with ${names.length > 1 ? 'them' : names[0]}.`,
@@ -1640,10 +1634,10 @@ export const en: Messages = {
     noProjects: 'No project yet.', noProjectsBody: 'Create a project to launch agents in it.', newProject: 'New project',
     agentName: 'Agent name', agentNameAuto: (n) => `${n} (random)`, agentNameHint: 'It is its address: other agents write to it by this name. Letters, digits, - and _; a name already taken gets a suffix.',
     pastNames: 'Used in this project before',
-    newAgent: 'A new agent', joins: (n, t) => `${n} will join the ${t} table`, seat: (n, m, r) => `Seat ${n} · ${m} · ${r}`, noRepo: 'no folder or repository',
+    newAgent: 'A new agent', joins: (n, t) => `${n} will join the ${t} project`, where: (m, r) => `${m} · ${r}`, noRepo: 'no folder or repository',
     missing: { prompt: 'Write the instruction', machine: 'No machine online', repos: 'Choose at least one folder or repository', name: 'Choose another name for the session' },
     cancel: 'Cancel', launch: 'Launch', launching: 'Launching…',
-    started: (n, t) => `${n} is starting at the ${t} table.`, startedNoTable: (n) => `${n} is starting, with no project.`, refused: (m) => `Launch refused: ${m}`,
+    started: (n, t) => `${n} is starting in the ${t} project.`, startedNoTable: (n) => `${n} is starting, with no project.`, refused: (m) => `Launch refused: ${m}`,
     timeout: 'The launch did not answer. Check the machine, then try again.',
     modelOf: (t: string) => `${t} model`, remembered: 'Last choice for this project kept',
     byDefault: 'Default', byDefaultHint: 'The one the agent picks by itself', defaultBadge: 'default',
@@ -1711,14 +1705,14 @@ export const en: Messages = {
       outdated: (m) => `${m}’s Ledge is too old for its projects: update it.`,
       outdatedLocal: (m) => `This PC’s Ledge is too old for ${m}’s projects: update it.`
     },
-    preview: (n, ms) => `${n} ${pluralEn(n, 'repository', 'repositories')}${ms ? ` on ${ms}` : ''}`, firstSession: ' · the table appears with the first session', newName: 'New project',
+    preview: (n, ms) => `${n} ${pluralEn(n, 'repository', 'repositories')}${ms ? ` on ${ms}` : ''}`, firstSession: ' · the project appears in the Atelier with the first session', newName: 'New project',
     create: 'Create the project', save: 'Save', saving: 'Saving…', cancel: 'Cancel', deleteProject: 'Delete the project',
     saved: (n) => `${n} saved.`,
     created: (n) => `Project ${n} created. It appears in the sidebar and the atelier with its first session.`,
-    createdWith: (n, names) => `Project ${n} created. ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${pluralEn(names.length, 'joins', 'join')} its table.`,
+    createdWith: (n, names) => `Project ${n} created. ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)} ${pluralEn(names.length, 'joins', 'join')} the project.`,
     delete: {
       lead: (n) => `${n} disappears from the sidebar and the atelier. Its repositories stay untouched on your machines.`,
-      noAgents: 'No agent at this table.',
+      noAgents: 'No agent in this project.',
       agents: (n, names) => `${n} ${pluralEn(n, 'agent', 'agents')} (${names})`,
       toNone: () => 'will move to « No project ».',
       toProject: (_n, p) => `will join ${p}.`,

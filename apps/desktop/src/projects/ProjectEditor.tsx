@@ -308,7 +308,7 @@ export function ProjectEditor(p: {
     else if (e.target instanceof HTMLInputElement) e.preventDefault();
   };
 
-  // The deletion: what becomes of the agents at its table and of its remembered folders. While the deletion is sent, the view
+  // The deletion: what becomes of its agents and of its remembered folders. While the deletion is sent, the view
   // stays as it was when sent (the broadcast that confirms it no longer holds the project, and the dialog closes right after).
   const current = projects.projects.find(x => x.id === d.id);
   const others = projects.projects.filter(x => x.id !== d.id);

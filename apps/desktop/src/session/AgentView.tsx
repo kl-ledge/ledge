@@ -15,6 +15,7 @@ import { paneLabel } from '../term/stream';
 import { offersAdopt, requestAdopt, useAdoptLocal, useAdoptPlan } from './adopt';
 import { TermStoreContext } from '../term/useTerms';
 import { useTabPlace } from '../workspace/tabPlace';
+import { focusAgentView } from './agentFocus';
 import type { Messages } from '../i18n/messages';
 
 const OFF: AgentLink = { state: 'off', attempt: 0 };
@@ -162,8 +163,10 @@ export function AgentView(p: AgentViewProps): JSX.Element {
   }, [store, screen, visible, sid]);
   const onBlur = (e: FocusEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); };
 
+  // The button goes with the note: the keyboard follows the screen.
+  const showHere = () => { store?.showAgent(sid, mode, viewer); requestAnimationFrame(() => focusAgentView(store, sid)); };
   const banner = ((): ReactNode => {
-    if (elsewhere) return <Banner action={<Button variant="outline" size="sm" onClick={() => store?.showAgent(sid, mode, viewer)}>{t.ide.showHere}</Button>}>{t.ide.agentElsewhere}</Banner>;
+    if (elsewhere) return <Banner action={<Button variant="outline" size="sm" onClick={showHere}>{t.ide.showHere}</Button>}>{t.ide.agentElsewhere}</Banner>;
     // A phone holds the hand (spec 2026-11-02 mobile terminal, 5a): both keyboards type, and the PC can take it back.
     if (phone !== undefined) {
       const takeBack = () => { try { p.client.fleet?.releaseTerminal(sid); } catch { p.notify(t.offline); } };

@@ -127,7 +127,7 @@ export function afterSave(state: Projects, d: ProjectDraft, sessions: readonly S
   return { next, id };
 }
 
-/** What deleting will do: the agents at the table (by `projectIdOf`) and the project's rules. */
+/** What deleting will do: the project's agents (by `projectIdOf`) and the project's rules. */
 /** The clones Ledge found for the draft's project while it was being edited (#160, review of abe40d0f): in the project now, not in
  *  the draft when it opened, not in it or excluded from it since, and of an origin one of its folders added by the user still has.
  *  Saving the draft without them would drop them, and the fleet would not send them again while the sessions stay the same. */
