@@ -6,7 +6,8 @@ export function makeCache(ttlSeconds, now = Date.now) {
     get(key) {
       const entry = kept.get(key);
       if (!entry) return undefined;
-      if (now() - entry.at > ttlSeconds) {
+      // The clock gives milliseconds (Date.now), the TTL seconds: convert before comparing.
+      if (now() - entry.at > ttlSeconds * 1000) {
         return undefined;
       }
       return entry.value;
