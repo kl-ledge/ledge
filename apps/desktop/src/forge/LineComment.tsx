@@ -14,8 +14,13 @@ export function LineComment({ text, review, gone, focus, left = false, writer = 
   const { t } = useI18n();
   const f = t.forge;
   const name = draft?.key ?? text.id;
-  const { body, write, flush, error } = useWriting(`${review.pr}:${name}`, text.id === draft?.key ? undefined : text, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: text.at, body: b, state, headSha: review.headSha })
-    .then(given => { if (draft && id === undefined) onDraft?.(draft, given); return given; }), () => 'proposed');
+  const { body, write, flush, error } = useWriting(`${review.pr}:${name}`, text.id === draft?.key ? undefined : text, async (b, state, id) => {
+    const known = id ?? draft?.id ?? await draft?.making?.catch(() => undefined);
+    const saved = review.save({ ...(known !== undefined ? { id: known } : {}), at: text.at, body: b, state, headSha: review.headSha });
+    if (!draft || known !== undefined) return saved;
+    draft.making = saved;
+    try { const given = await saved; onDraft?.(draft, given); return given; } finally { draft.making = undefined; }
+  }, () => 'proposed');
   // Asked of the daemon as soon as the field is there, so that the review counts it and another window shows it.
   const asked = useRef(draft?.id !== undefined || draft === undefined);
   useEffect(() => { if (!asked.current) { asked.current = true; flush('proposed').catch(() => {}); } }, [flush]);
