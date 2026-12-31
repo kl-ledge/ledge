@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { backendOf, externalLabel, externalNameOf, givenByLedge, isExternalId, PEER_TEXT, splitAddress, type GiverMachine, type OwnerMachine, type PeerDropped, type PeerTaskState, type TaskRoutine, type BrainChoice, type BrainProposal, type ReportRequest, isArchived, LEDGE_GIVER, taskClosed, type ClientMessage, type ServerMessage, type Session, type Task, type TaskLogEntry } from '@ledge/protocol';
+import { backendOf, externalLabel, externalNameOf, givenByLedge, isExternalId, PEER_TEXT, splitAddress, type GiverMachine, type OwnerMachine, type PeerDropped, type PeerTaskState, type TaskRoutine, type BrainChoice, type BrainProposal, type RoleProposal, type ReportRequest, isArchived, LEDGE_GIVER, taskClosed, type ClientMessage, type ServerMessage, type Session, type Task, type TaskLogEntry } from '@ledge/protocol';
 import { proposalTask } from '../brain/write.js';
+import type { RoleAnswer } from '../roles/propose.js';
 import type { Store } from './store.js';
 import { ambiguity, isAmbiguous, recipientNamed, type Mailbox } from './mailbox.js';
 import { formatLedgeTask } from './crossSession.js';
@@ -25,6 +26,8 @@ export interface TasksDeps {
   parkedMs?: number;
   /** Writes the user's notes once a brain proposal is answered (brain spec §3.6): what its proposer is told. */
   brain?: (p: BrainProposal, answer: string | BrainChoice, by: string, at: string) => string;
+  /** A proposal about a role (roles spec §5.4): how it is asked, and its answer written, or the reason it cannot be: the question then stands. */
+  role?: { ask: (p: RoleProposal) => { title: string; text: string }; answer: (p: RoleProposal, answer: string | RoleAnswer, by: string, at: string) => { result: string } | { reason: string } };
   /** The other machines' side (spec 2026-12-02-cross-machine-sessions §5.6), set once the hub exists: a change made here to
    *  a task given from another machine goes back there, and a copy's cancel goes to its owner's machine. */
   wire?: { current?: TaskWire };
@@ -65,7 +68,8 @@ export interface RemoteTasks {
   contact(link: string, daemonId: string | undefined, local: string, remote: { name: string; id?: string }): Task | undefined;
 }
 export interface Tasks extends RemoteTasks {
-  run(cmd: TaskCmd): TaskResult; all(): Task[];
+  /** `role`: a role proposal answered with its buttons, in place of the command's text. */
+  run(cmd: TaskCmd, role?: RoleAnswer): TaskResult; all(): Task[];
   /** An item of « À toi » the daemon itself raises (a routine's activation request or failure): Ledge's, to Ledge, open. */
   raise(item: { title: string; text?: string; routine: TaskRoutine }): Task;
   /** Closes such an item once it is answered or moot, with what came of it; undefined when it is not open. */
@@ -203,7 +207,7 @@ export function createTasks(d: TasksDeps): Tasks {
     if (c.session.state === 'idle') park(c.session.id); else unpark(c.session.id);
   });
 
-  function run(cmd: TaskCmd): TaskResult {
+  function run(cmd: TaskCmd, choice?: RoleAnswer): TaskResult {
     const refuse = (reason: string): TaskResult => ({ type: 'task.result', rid: cmd.rid, reason });
     const ok = (task: Task): TaskResult => ({ type: 'task.result', rid: cmd.rid, task });
     // Ledge (the user, through a front) gives as `ledge`; a session gives as itself.
@@ -219,8 +223,9 @@ export function createTasks(d: TasksDeps): Tasks {
       return { type: 'task.result', rid: cmd.rid, tasks: mine.sort((a, b) => a.at.localeCompare(b.at)) };
     }
     if (cmd.op === 'give') {
-      if (!cmd.to || (!cmd.title && !cmd.brain && !cmd.report)) return refuse('il faut un destinataire et un titre');
-      if ((cmd.brain || cmd.report) && cmd.to.trim().toLowerCase() !== LEDGE_GIVER) return refuse('une proposition de note ou un signalement va à Ledge');
+      if (!cmd.to || (!cmd.title && !cmd.brain && !cmd.report && !cmd.role)) return refuse('il faut un destinataire et un titre');
+      if ((cmd.brain || cmd.report || cmd.role) && cmd.to.trim().toLowerCase() !== LEDGE_GIVER) return refuse('une proposition ou un signalement va à Ledge');
+      if (cmd.role && !d.role) return refuse('ce Ledge ne prend pas de proposition de rôle');
       // A decision for the user: Ledge holds it, nobody is typed to, the fronts show it; its answer (done) wakes the asker.
       if (cmd.to.trim().toLowerCase() === LEDGE_GIVER) {
         if (ledge) return refuse('tu ne peux pas te confier une tâche');
@@ -228,10 +233,10 @@ export function createTasks(d: TasksDeps): Tasks {
         if (program !== undefined) return refuse("un programme hors Ledge n'écrit pas à l'utilisateur");
         const at = now();
         // A proposal about the user's notes: its title and detail are the daemon's, so the user reads what « oui » writes.
-        const asked = cmd.brain ? proposalTask(cmd.brain) : cmd.report ? reportTask(cmd.report) : { title: cmd.title!.trim(), text: cmd.text?.trim() };
+        const asked = cmd.brain ? proposalTask(cmd.brain) : cmd.role ? d.role!.ask(cmd.role) : cmd.report ? reportTask(cmd.report) : { title: cmd.title!.trim(), text: cmd.text?.trim() };
         const task: Task = { id: newId(), title: asked.title, ...(asked.text ? { text: asked.text } : {}), giver: me.id, giverName: me.name,
           owner: LEDGE_GIVER, ownerName: 'Ledge', state: 'open', at, updatedAt: at,
-          log: [{ at, by: me.name, what: 'confiée à Ledge (décision)', ...sides('give', me, { id: LEDGE_GIVER, name: 'Ledge' }) }], ...(cmd.brain ? { brain: cmd.brain } : {}), ...(cmd.report ? { report: cmd.report } : {}) };
+          log: [{ at, by: me.name, what: 'confiée à Ledge (décision)', ...sides('give', me, { id: LEDGE_GIVER, name: 'Ledge' }) }], ...(cmd.brain ? { brain: cmd.brain } : {}), ...(cmd.role ? { role: cmd.role } : {}), ...(cmd.report ? { report: cmd.report } : {}) };
         tasks.set(task.id, task); save();
         d.onTask?.(task, task.log[0]);
         return ok(task);
@@ -299,8 +304,11 @@ export function createTasks(d: TasksDeps): Tasks {
         const result = cmd.text?.trim();
         // OpenRig's closure reason: a giver must learn what came of its task.
         if (!result) return refuse('il faut un résultat : ledge task done <id> "<ce qui est fait, où, tests>"');
+        // A role's text is written now too, unless it moved since the user was shown it: the task then waits for another look.
+        const role = t.role && d.role ? d.role.answer(t.role, choice ?? result, t.giverName, now()) : undefined;
+        if (role && 'reason' in role) return refuse(role.reason);
         // The user answered a proposal about the notes: written (or not) now, and its proposer is told what came of it.
-        const written = t.brain && d.brain ? d.brain(t.brain, ledge && cmd.choice ? cmd.choice : result, t.giverName, now()) : undefined;
+        const written = t.brain && d.brain ? d.brain(t.brain, ledge && cmd.choice ? cmd.choice : result, t.giverName, now()) : role?.result;
         const done = put({ ...t, state: 'done', result: written ?? result }, me.name, `terminée : ${result}`, sides('done', ownerOf(t), giverOf(t)));
         tellGiver(done, me.name, `terminée par ${me.name} : ${quote(written ?? result)}`);
         return ok(done);

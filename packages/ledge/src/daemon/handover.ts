@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRIEF_MAX, isArchived, taskClosed, type ClientMessage, type Handover, type Routine, type Session, type Task, type Tool } from '@ledge/protocol';
+import { BRIEF_MAX, isArchived, taskClosed, type ClientMessage, type Handover, type Routine, type Session, type Autonomy, type Task, type Tool } from '@ledge/protocol';
 import type { Store } from './store.js';
 import type { Mailbox } from './mailbox.js';
 import { log } from '../log.js';
@@ -19,8 +19,9 @@ export interface HandoverDeps {
   mailbox: Pick<Mailbox, 'notify'>;
   tasks: { run(cmd: TaskCmd): { reason?: string }; all(): Task[] };
   /** Launches the relief as `session.launch` would. */
-  /** `agyModeArgs`: an agy relief starts in the mode its predecessor was launched in. */
-  launch(req: { tool: Tool; cwd: string; prompt: string; model?: string; effort?: string; agyModeArgs?: string[] }): Promise<Session>;
+  /** `agyModeArgs`: an agy relief starts in the mode its predecessor was launched in. `given`: the role of session `from`, with the
+   *  autonomy it was launched with, whatever the role's file says now (roles spec §5.2). */
+  launch(req: { tool: Tool; cwd: string; prompt: string; model?: string; effort?: string; agyModeArgs?: string[]; given?: { from: string; role: string; roleLabel?: string; autonomy?: Autonomy } }): Promise<Session>;
   /** Stops the relieved session's agent. */
   close(s: Session): Promise<unknown>;
   /** Where briefs are kept, one `<session id>.md` each. */
@@ -120,7 +121,8 @@ export function createHandovers(d: HandoverDeps): Handovers {
     ].join('\n');
     let relief: Session;
     try {
-      relief = await d.launch({ tool: s.tool, cwd: s.cwd, prompt, ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), ...(s.agyModeArgs?.length ? { agyModeArgs: s.agyModeArgs } : {}) });
+      relief = await d.launch({ tool: s.tool, cwd: s.cwd, prompt, ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), ...(s.agyModeArgs?.length ? { agyModeArgs: s.agyModeArgs } : {}),
+        ...(s.role ? { given: { from: s.id, role: s.role, ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}), ...(s.autonomy ? { autonomy: s.autonomy } : {}) } } : {}) });
     } catch (e) {
       const reason = (e as Error).message;
       log(`relief of ${s.name} (${id}) not launched: ${reason}`);

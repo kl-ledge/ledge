@@ -97,8 +97,9 @@ export const noteSubject = (task: string, choice: BrainChoice): string =>
 export const decisionSubject = (task: string, answer: string): string =>
   `decision:${task}:${createHash('sha256').update(answer).digest('base64url')}`;
 
-/** A decision a session put to the user, still open: what `task.answer` answers (a proposal about the notes is `brain.answer`'s). */
-const openUserDecision = (t: Task | undefined): t is Task => !!t && openDecision(t) && !t.brain;
+/** A decision a session put to the user, still open: what `task.answer` answers (a proposal about the notes is `brain.answer`'s, one about
+ *  a role is accepted where its text is read, never as a plain answer). */
+const openUserDecision = (t: Task | undefined): t is Task => !!t && openDecision(t) && !t.brain && !t.role;
 
 /** JSON with each object's keys sorted, so the phone's and the PC's copies of the same action give the same digest. */
 const stableJson = (v: unknown): string =>

@@ -29,6 +29,8 @@ export interface OmpLaunch {
   id?: string;
   /** The exact journal of the conversation to continue. */
   resumeFile?: string;
+  /** Added to OMP's own system prompt for the life of the process: its role and the roles it may launch (OMP has no start hook of Ledge's). */
+  appendSystemPrompt?: string;
 }
 export interface OmpHostDeps {
   store: Store;
@@ -55,8 +57,8 @@ interface Live { rpc: OmpRpc; tracking: Tracking; closing: boolean; generation: 
 /** `--model` takes `provider/id`; the id alone is ambiguous across providers, so the picker's ids carry both. */
 export const ompModelArgs = (model?: string, effort?: string): string[] => [...(model ? ['--model', model] : []), ...(effort ? ['--thinking', effort] : [])];
 
-export function ompArgs(o: { dir: string; cwd: string; dirs?: string[]; model?: string; effort?: string; approval?: OmpApproval; resumeFile?: string }): string[] {
-  return ['--mode', 'rpc-ui', '--session-dir', o.dir, '--cwd', o.cwd, '--approval-mode', o.approval ?? APPROVAL_MODE, ...ompModelArgs(o.model, o.effort), ...(o.dirs ?? []).flatMap(d => ['--add-dir', d]), ...(o.resumeFile ? ['--resume', o.resumeFile] : [])];
+export function ompArgs(o: { dir: string; cwd: string; dirs?: string[]; model?: string; effort?: string; approval?: OmpApproval; resumeFile?: string; appendSystemPrompt?: string }): string[] {
+  return ['--mode', 'rpc-ui', '--session-dir', o.dir, '--cwd', o.cwd, '--approval-mode', o.approval ?? APPROVAL_MODE, ...ompModelArgs(o.model, o.effort), ...(o.dirs ?? []).flatMap(d => ['--add-dir', d]), ...(o.appendSystemPrompt ? ['--append-system-prompt', o.appendSystemPrompt] : []), ...(o.resumeFile ? ['--resume', o.resumeFile] : [])];
 }
 
 interface OmpState { sessionFile?: string; sessionId?: string; model?: { id?: string; provider?: string }; thinkingLevel?: string }

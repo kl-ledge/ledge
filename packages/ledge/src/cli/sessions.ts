@@ -20,6 +20,8 @@ export interface SessionRow {
   /** The daemon's project (its id and name) when the session is in one, else null. */
   projectId: string | null; project: string | null;
   repo: string | null; cwd: string; branch: string | null; topic: string | null;
+  /** The role it was launched with (its id and name). */
+  role: string | null; roleLabel: string | null;
   archived: boolean; readOnly: boolean; startedAt: string; lastActivityAt: string;
 }
 
@@ -28,7 +30,7 @@ export function sessionRow(s: Session, projects?: Projects): SessionRow {
   return {
     id: s.id, name: s.name, tool: s.tool, state: s.state,
     projectId, project: projectId ? projects!.projects.find(p => p.id === projectId)?.name ?? null : null,
-    repo: s.repo ?? null, cwd: s.cwd, branch: s.branch ?? null, topic: s.topic ?? null,
+    repo: s.repo ?? null, cwd: s.cwd, branch: s.branch ?? null, topic: s.topic ?? null, role: s.role ?? null, roleLabel: s.roleLabel ?? s.role ?? null,
     archived: isArchived(s), readOnly: s.source === 'hook_only', startedAt: s.startedAt, lastActivityAt: s.lastActivityAt
   };
 }

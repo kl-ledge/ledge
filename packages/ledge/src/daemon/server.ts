@@ -6,7 +6,7 @@ import { homedir, hostname } from 'node:os';
 import { mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
+import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, type RoleTarget, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
 import { ATTACHMENT_LOCAL_MAX, ATTACHMENT_MAX, DEFAULT_RELAY_URL, NOTE_NOT_TYPED, PROTOCOL_PORT, SshAliasSchema, offers, offersAutoMode, parseClientMessage, pendingKey, type AttachmentRef, type ImageUpload, type ClientMessage, type DaemonInfo, type MobileState, type Decision, type DecidedBy, type Pending, type ServerMessage, type Session, type SessionEvent, type Tool, type OmpApproval, type CloseHow, type ModelRefusal, type RefusalCode, type AdoptFailure, backendOf, type ModeRefusal, CLAUDE_SWITCH_MODES } from '@ledge/protocol';
 import type { Store } from './store.js';
 import { handBack, type History } from './history.js';
@@ -90,6 +90,16 @@ import { httpsGetBytes, type HttpsGetBytes } from './usage/net.js';
 import { createTasks, type TasksJournal, type TaskWire } from './tasks.js';
 import { createRoutines, routineSchemaRefusal, type Routines, type RoutinesJournal } from './routines.js';
 import { createHandovers, heldNames } from './handover.js';
+import { resolveRole, roleText, type RolePart } from '../roles/assemble.js';
+import { autonomyArgs, chooseTool, type ToolWhy } from '../roles/launch.js';
+import { installedAgents } from '../brain/guide.js';
+import { gitInfo, type GitInfo } from './git.js';
+import { roleBlock, roleNow, rolesList, sessionRoles, roleTold } from '../roles/context.js';
+import { dropText, keepText } from '../roles/texts.js';
+import { readDefaultTool, writeDefaultTool } from '../roles/default.js';
+import { readRoleFiles } from '../roles/files.js';
+import { changeRefusal, deleteRole, roleHistory, saveRole } from '../roles/write.js';
+import { answerRole, checkRoleProposal, roleTask } from '../roles/propose.js';
 import { readTurn } from './context.js';
 import type { createDaemonUpdater } from '../update/run-update.js';
 import { serveSsh } from '../transport/ssh.js';
@@ -174,8 +184,8 @@ export function launchArgs(msg: { tool: TmuxTool; prompt?: string; continue?: bo
   const effort = msg.effort ? EFFORT_ARGS[msg.tool]?.(msg.effort) ?? [] : [];
   // Antigravity CLI takes the first prompt of an interactive session with `--prompt-interactive=<prompt>` so a prompt starting with `-` is never parsed as a flag.
   if (msg.tool === 'agy') return [...(msg.continue ? CONTINUE_ARGS.agy : []), ...model, ...effort, ...(more ?? []), ...(prompt ? [`--prompt-interactive=${prompt}`] : [])];
-  // The `--` only follows --add-dir: the option is variadic and would swallow the prompt.
-  return [...(msg.continue ? CONTINUE_ARGS[msg.tool] : []), ...model, ...effort, ...(more ?? []), ...(prompt ? [...(more ? ['--'] : []), prompt] : [])];
+  // The `--` follows --add-dir (variadic, it would swallow the prompt) and precedes a prompt that starts with `-`, which would be read as an option.
+  return [...(msg.continue ? CONTINUE_ARGS[msg.tool] : []), ...model, ...effort, ...(more ?? []), ...(prompt ? [...(more || prompt.startsWith('-') ? ['--'] : []), prompt] : [])];
 }
 
 export { resolveFolder };
@@ -1009,7 +1019,11 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   };
   /** The tasks' way out to the other machines: the hub's, once it exists below. */
   const taskWire: { current?: TaskWire } = {};
-  const tasks = createTasks({ store, mailbox, now, wire: taskWire, ...(opts.tasks ? { journal: opts.tasks } : {}), brain: (p, answer, by, at) => applyProposal(p, answer, by, at, notesDir()), onTask: (task, entry) => {
+  const tasks = createTasks({ store, mailbox, now, wire: taskWire, ...(opts.tasks ? { journal: opts.tasks } : {}), brain: (p, answer, by, at) => applyProposal(p, answer, by, at, notesDir()),
+    role: {
+      ask: p => roleTask(p, 'project' in p.target ? projects.projects.find(x => 'project' in p.target && x.id === p.target.project)?.name : undefined),
+      answer: (p, answer, by, at) => { const r = answerRole(p, answer, by, at); if ('result' in r && r.result.startsWith('écrit')) broadcast({ type: 'role.changed' }); return r; }
+    }, onTask: (task, entry) => {
     broadcast({ type: 'task.updated', task });
     tellNotices();
     // A session that handed it over sees it in its thread, as a message it sent (issue #92); Ledge has no thread.
@@ -1037,7 +1051,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     hub.machinesChanged(machines);
   }
   // The relief of a session whose context is nearly full (context handover spec §3.3). `launch` and `closeSession` are hoisted.
-  const handovers = createHandovers({ store, mailbox, tasks, routines: () => routines?.all() ?? [], launch: req => launch(req), close: s => closeSession(s),
+  const handovers = createHandovers({ store, mailbox, tasks, routines: () => routines?.all() ?? [], launch: ({ given, ...req }) => launch(given ? { ...req, given: relievedRole(given, req.cwd) } : req), close: s => closeSession(s),
     dir: join(paths().dir, 'handovers'), now, ...(opts.handoverBriefMs !== undefined ? { briefMs: opts.handoverBriefMs } : {}) });
   // Routines (spec 2026-11-23): Ledge's clock wakes a standing session; `respawn` and `launch` are hoisted.
   routines = createRoutines({ store, mailbox, tasks, ...(opts.routines ? { journal: opts.routines } : {}), ...(opts.home ? { home: opts.home } : {}),
@@ -1120,7 +1134,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       titles.set(c.session.id, c.session.title);
       tmux.setOption(c.session.tmuxSession, '@ledge_title', c.session.title).catch(e => log(`tab title not set for ${c.session.id}: ${(e as Error).message}`));
     }
-    if (c.type === 'removed') { panes?.drop(c.id); asides?.drop(c.id); previews.delete(c.id); titles.delete(c.id); labelled.delete(c.id); unlabelled.delete(c.id); lastState.delete(c.id); agyEdits.delete(c.id); heldCommands.drop(c.id); dropAgySettings(c.id); }
+    if (c.type === 'removed') { panes?.drop(c.id); asides?.drop(c.id); previews.delete(c.id); titles.delete(c.id); labelled.delete(c.id); unlabelled.delete(c.id); lastState.delete(c.id); agyEdits.delete(c.id); heldCommands.drop(c.id); dropAgySettings(c.id); dropText(c.id); }
     if (c.type === 'updated') {
       if (c.session.state === 'exited') { agyEdits.delete(c.session.id); heldCommands.drop(c.session.id); if (c.session.tool === 'agy') dropAgySettings(c.session.id); }
       const was = lastState.get(c.session.id); lastState.set(c.session.id, c.session.state);
@@ -1131,7 +1145,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -1569,7 +1583,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     try {
       const cwd = await resolveFolder(s.cwd, opts.home);
       const env = await agentEnv();
-      const spawned = await spawnSession({ tool: s.tool, id: s.id, name: s.name, args: [...(s.tool === 'agy' ? agyResumeModeArgs(s) : []), ...RESUME_ARGS[s.tool](key), ...(model ? MODEL_ARGS[s.tool](model) : []), ...(effort ? EFFORT_ARGS[s.tool]?.(effort) ?? [] : [])], cwd, tmux, now, env,
+      const spawned = await spawnSession({ tool: s.tool, id: s.id, name: s.name, args: [...(s.tool === 'agy' ? modeArgs(s) : []), ...RESUME_ARGS[s.tool](key), ...(s.tool === 'agy' ? [] : modeArgs(s)), ...(model ? MODEL_ARGS[s.tool](model) : []), ...(effort ? EFFORT_ARGS[s.tool]?.(effort) ?? [] : [])], cwd, tmux, now, env,
         taken: { names: store.all().filter(o => o.id !== s.id && o.state !== 'exited').map(o => o.name), ids: [] } });
       // Deleted or archived while it spawned: that request wins, the agent just started is stopped and not recorded.
       const cur = store.get(s.id);
@@ -1581,7 +1595,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       const { topic, topicSource, repo, repoPath, branch, worktree, repoId, project, transcriptPath } = s;
       // Its nickname as it is now: one given while it resumed stands.
       const label = cur.label;
-      store.upsert({ ...spawned, ...(label ? { label } : {}), agentSessionId: key, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(transcriptPath ? { transcriptPath } : {}), ...(topic ? { topic } : {}), ...(topicSource ? { topicSource } : {}), ...(repo ? { repo } : {}), ...(repoPath ? { repoPath } : {}), ...(branch ? { branch } : {}), ...(worktree !== undefined ? { worktree } : {}), ...(repoId ? { repoId } : {}), project });
+      store.upsert({ ...spawned, ...(label ? { label } : {}), ...roleOf(s), agentSessionId: key, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(transcriptPath ? { transcriptPath } : {}), ...(topic ? { topic } : {}), ...(topicSource ? { topicSource } : {}), ...(repo ? { repo } : {}), ...(repoPath ? { repoPath } : {}), ...(branch ? { branch } : {}), ...(worktree !== undefined ? { worktree } : {}), ...(repoId ? { repoId } : {}), project });
       log(`resumed ${spawned.name} (${spawned.tool}) in ${spawned.cwd} as ${spawned.id}${model || effort ? ` on ${model ?? 'its default model'}${effort ? ` · ${effort}` : ''}` : ''}`);
       return null;
     } catch (e) {
@@ -1598,10 +1612,13 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     store.upsert({ ...rest, state: 'starting', source: 'launcher' });
     try {
       const cwd = await resolveFolder(s.cwd, opts.home);
-      const spawned = await omp.launch({ id: s.id, name: s.name, cwd, resumeFile: file, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(s.approval ? { approval: s.approval } : {}) });
+      // A new process: its role is read again, as a hook would for the other tools.
+      const said = sessionRoles({ session: s.id, role: s.role, project: projectOf(s, projects) });
+      const system = roleTold(said, said.list);
+      const spawned = await omp.launch({ id: s.id, name: s.name, cwd, resumeFile: file, ...(system ? { appendSystemPrompt: system } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(s.approval ? { approval: s.approval } : {}) });
       const { topic, topicSource, repo, repoPath, branch, worktree, repoId, project } = s;
       const label = store.get(s.id)?.label;
-      store.upsert({ ...spawned, ...(label ? { label } : {}), ...(topic ? { topic } : {}), ...(topicSource ? { topicSource } : {}), ...(repo ? { repo } : {}), ...(repoPath ? { repoPath } : {}), ...(branch ? { branch } : {}), ...(worktree !== undefined ? { worktree } : {}), ...(repoId ? { repoId } : {}), project });
+      store.upsert({ ...spawned, ...roleOf(s), ...(label ? { label } : {}), ...(topic ? { topic } : {}), ...(topicSource ? { topicSource } : {}), ...(repo ? { repo } : {}), ...(repoPath ? { repoPath } : {}), ...(branch ? { branch } : {}), ...(worktree !== undefined ? { worktree } : {}), ...(repoId ? { repoId } : {}), project });
       log(`resumed ${spawned.name} (omp) in ${spawned.cwd} as ${spawned.id}`);
       return null;
     } catch (e) {
@@ -1788,6 +1805,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const r = tasks.run({ type: 'task.cmd', rid, by: LEDGE_GIVER, op: 'done', task, text: choice.yes ? 'oui' : 'non', choice });
     return r.reason !== undefined ? { reason: r.reason } : { ...(r.task?.result ? { result: r.task.result } : {}) };
   }
+  /** Why a role message about a project is refused: its files would be read by nobody. */
+  const unknownProject = (t: RoleTarget): string | undefined => ('project' in t && !projects.projects.some(p => p.id === t.project) ? `projet inconnu : ${t.project}` : undefined);
   /** A resolved row of the action registry through the daemon's own handler (`action.run`): its failure is the handler's `error`, or
    *  the reason its result carries. Ledge's own task commands go straight to the tasks: `by: 'ledge'` is never taken from a client. */
   async function applyRow(row: Pick<ChatAction, 'action' | 'args'>, rid: string): Promise<{ failure?: string }> {
@@ -1909,7 +1928,51 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   }
   /** The names given to launches still under way (#15): taken until their session is recorded. */
   const launchingNames = new Set<string>();
-  type LaunchReq = { tool: Tool; cwd: string; name?: string; prompt?: string; continue?: boolean; dirs?: string[]; model?: string; effort?: string; approval?: OmpApproval; agyModeArgs?: string[] };
+  type LaunchReq = { tool: Tool; cwd: string; name?: string; prompt?: string; continue?: boolean; dirs?: string[]; model?: string; effort?: string; approval?: OmpApproval; agyModeArgs?: string[]; /** The role it is launched with, already read and allowed. */ given?: GivenRole };
+  /** What a launched session keeps of its role: `text` what it is given, `git` what its folder's repository was read as. */
+  interface GivenRole { role: string; roleLabel?: string; autonomy?: Autonomy; text?: string; project: string | null; git?: GitInfo | null; /** The project its predecessor was put in by hand: the relief's too. */ place?: string }
+  const roleOf = (s: Pick<Session, 'role' | 'roleLabel' | 'autonomy'>) => ({ ...(s.role ? { role: s.role } : {}), ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}), ...(s.autonomy ? { autonomy: s.autonomy } : {}) });
+  /** The options of the autonomy a session was launched with. agy's are its own mode arguments, kept since before the roles. */
+  function modeArgs(s: { tool: Tool; autonomy?: Autonomy | undefined; agyModeArgs?: string[] | undefined }): string[] {
+    if (s.tool === 'agy' && s.agyModeArgs?.length) return agyModeArgs(s.agyModeArgs);
+    const level = autonomyArgs(s.tool, s.autonomy);
+    return 'reason' in level ? [] : level.args;
+  }
+  /** A relief's role: the file as it is now, else the text its predecessor was last given. */
+  function relievedRole(g: { from: string; role: string; roleLabel?: string; autonomy?: Autonomy }, cwd: string): GivenRole {
+    const from = store.get(g.from), project = projectOf(from ?? { cwd }, projects);
+    const { text } = roleNow({ session: g.from, role: g.role, project });
+    const { from: _f, ...kept } = g;
+    const place = projects.sessions?.find(x => x.session === g.from && x.machine === 'local')?.project;
+    return { ...kept, project, ...(text ? { text } : {}), ...(place ? { place } : {}) };
+  }
+  /**
+   * A launch with a role (roles spec §5.2), for `ledge start` and the fronts: the role read for the folder's project, the tool chosen and
+   * its autonomy turned into its options. Any of them that cannot be is a refusal with its reason, before anything starts.
+   */
+  async function launchRole(o: Omit<LaunchReq, 'tool' | 'given'> & { role: string; asked?: Tool; by?: string }): Promise<{ session: Session; why: ToolWhy; texts: RolePart['kind'][] }> {
+    const { role, asked, by, ...req } = o;
+    const cwd = await resolveFolder(req.cwd, opts.home);
+    const git = await gitInfo(cwd).catch(() => null);
+    const project = projectOf({ cwd, ...git }, projects);
+    const r = resolveRole(role, project);
+    if ('error' in r) throw new Error(r.error);
+    const { PATH } = await agentEnv();
+    const choice = chooseTool({ asked, head: r.head, installed: await installedAgents(PATH), preferred: readDefaultTool(), launcher: by ? store.get(by)?.tool : undefined });
+    if ('reason' in choice) throw new Error(choice.reason);
+    // The approval a person chose for OMP is theirs: it stands over the role's.
+    const autonomy = req.approval ? undefined : r.head.autonomie;
+    const level = autonomyArgs(choice.tool, autonomy);
+    if ('reason' in level) throw new Error(level.reason);
+    const model = req.model ?? r.head.modeles?.[choice.tool];
+    const session = await launch({ ...req, cwd, tool: choice.tool, ...(model ? { model } : {}), ...(level.approval ? { approval: level.approval } : {}),
+      given: { role, roleLabel: r.head.label ?? role, ...(autonomy ? { autonomy } : {}), text: roleText(r.parts, r.head.label ?? role), project, git } });
+    return { session, why: choice.why, texts: r.parts.map(p => p.kind) };
+  }
+  /** The role a tool with no start hook of Ledge's is told on its command line or in its first prompt. */
+  const givenText = (g: GivenRole): string => (g.text ? roleBlock(g.role, g.project, g.text) : roleTold(sessionRoles({ role: g.role, project: g.project })));
+  /** The record of a session launched with a role: the role, and its repository, read already. */
+  const recordOf = (g: GivenRole | undefined) => (g ? { ...roleOf(g), ...(g.git ?? {}) } : {});
   /** The old record put back over an interim one, with the nickname the interim one carries now (given, or removed, meanwhile). */
   function withLabelOf(old: Session, now: Session): Session {
     const { label: _l, ...rest } = old;
@@ -1942,7 +2005,17 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     if (req.continue) throw new Error('launch: OMP resumes an exact conversation, not the latest of a folder');
     const cwd = req.cwd;
     const dirs = req.dirs?.length ? await Promise.all(req.dirs.map(d => resolveFolder(d, opts.home))) : undefined;
-    const session = await omp.launch({ cwd, ...(req.name ? { name: req.name } : {}), ...(dirs ? { dirs } : {}), ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...(req.approval ? { approval: req.approval } : {}) });
+    const { given } = req;
+    const project = given ? given.project : projectOf({ cwd }, projects);
+    const system = [given ? givenText(given) : '', rolesList(project)].filter(Boolean).join('\n\n');
+    const { name, release } = holdName(req.name);
+    const started = await omp.launch({ cwd, name, ...(system ? { appendSystemPrompt: system } : {}), ...(dirs ? { dirs } : {}), ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...(req.approval ? { approval: req.approval } : {}) }).finally(release); // recorded by then: the host stores the session before it answers
+    if (given) {
+      placeGiven(started.id, given);
+      if (given.text) keepGiven(started.id, given.text);
+      store.upsert({ ...(store.get(started.id) ?? started), ...recordOf(given) });
+    }
+    const session = store.get(started.id) ?? started;
     store.touchRecent(session.cwd, session.project, session.startedAt);
     log(`launched ${session.name} (omp) in ${session.cwd} as ${session.id}`);
     const prompt = req.prompt?.trim();
@@ -1950,20 +2023,44 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     if (prompt) await omp.send(session.id, prompt).catch(e => log(`first prompt of ${session.id} failed: ${(e as Error).message}`));
     return store.get(session.id) ?? session;
   }
+  /** Draws a launch's name and holds it until the session is recorded: another launch meanwhile takes another one. */
+  function holdName(asked: string | undefined): { name: string; names: string[]; release: () => void } {
+    // The names other launches hold right now are not this one's to take (#15), its own aside.
+    const live = store.all(), own = asked !== undefined ? cleanName(asked) : '';
+    const names = [...namesInUse(live), ...heldNames(live), ...[...launchingNames].filter(n => n !== own)];
+    const name = pickName(names, openName(names, asked));
+    const mine = !launchingNames.has(name);
+    if (mine) launchingNames.add(name);
+    return { name, names, release: () => { if (mine) launchingNames.delete(name); } };
+  }
+  /** Before the agent starts: its hook reads its project's texts from the file. */
+  const placeGiven = (id: string, g: GivenRole) => {
+    if (!g.place) return;
+    const next = withSessionPlace(projects, { machine: 'local', session: id, project: g.place });
+    try { writeProjects(next, projectsFile); projects = next; broadcast(projectsMsg()); } catch (e) { log(`${id} not filed with its predecessor: ${(e as Error).message}`); }
+  };
+  const keepGiven = (id: string, text: string) => { try { keepText(id, text); } catch (e) { log(`role text of ${id} not kept: ${(e as Error).message}`); } };
   async function launchTmux(req: LaunchReq & { tool: TmuxTool }): Promise<Session> {
     if (req.dirs?.length && !MULTI_DIR_ARGS[req.tool]) throw new Error(`launch: ${req.tool} takes one folder`);
     if (req.effort && !EFFORT_ARGS[req.tool]) throw new Error(`launch: ${req.tool} takes its effort in the model id`);
     const cwd = req.cwd;
     const dirs = req.dirs?.length ? await Promise.all(req.dirs.map(d => resolveFolder(d, opts.home))) : undefined;
-    const live = store.all();
-    // The names other launches hold right now are not this one's to take (#15), its own aside.
-    const own = req.name !== undefined ? cleanName(req.name) : '';
-    const names = [...namesInUse(live), ...heldNames(live), ...[...launchingNames].filter(n => n !== own)];
     const env = await agentEnv();
-    const spawned = await spawnSession({ tool: req.tool, args: [...(req.tool === 'agy' && req.agyModeArgs ? agyModeArgs(req.agyModeArgs) : []), ...launchArgs({ ...req, dirs })], name: openName(names, req.name), cwd, tmux, now, env,
-      taken: { names, ids: live.map(s => s.id) } });
-    const session: Session = { ...spawned, ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}) };
-    store.upsert(session);
+    const { given } = req;
+    const mission = req.prompt?.trim();
+    // Cursor Agent's hook gives it no text: its role comes before its mission, in its first prompt.
+    const prompt = given && req.tool === 'cursor' ? `${[givenText(given), rolesList(given.project)].filter(Boolean).join('\n\n')}\n\n## Mission\n${mission || 'Elle n\'est pas encore donnée : attends-la, sans rien entreprendre.'}` : req.prompt;
+    const { name, names, release } = holdName(req.name);
+    let session: Session;
+    try {
+      const spawned = await spawnSession({ tool: req.tool, args: [...modeArgs({ tool: req.tool, autonomy: given?.autonomy, agyModeArgs: req.agyModeArgs }), ...launchArgs({ ...req, ...(prompt ? { prompt } : {}), dirs })], name, cwd, tmux, now, env,
+        prepare: id => { if (given) placeGiven(id, given); if (given?.text) keepGiven(id, given.text); else dropText(id); },
+        taken: { names, ids: store.all().map(s => s.id) } });
+      session = { ...spawned, ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...recordOf(given),
+        // Its first prompt opens with the role: what the session is about is its mission.
+        ...(given && req.tool === 'cursor' && mission ? { topic: cleanTopic(mission), topicSource: 'prompt' as const } : {}) };
+      store.upsert(session);
+    } finally { release(); }
     store.touchRecent(session.cwd, session.project, session.startedAt);
     log(`launched ${session.name} (${session.tool}) in ${session.cwd} as ${session.id}`);
     return session;
@@ -2352,7 +2449,46 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         // Any failure (bad folder, tmux) reaches the requester as an `error` without id, through the caller's catch.
         // A chat card's launch (`qid`) is from an older front: the chat left Ledge (#40).
         if (msg.qid !== undefined) return refuse(NO_CHAT);
-        return reply({ type: 'session.launched', id: (await launch(msg)).id });
+        const { role, tool, ...rest } = msg;
+        return reply({ type: 'session.launched', id: role ? (await launchRole({ ...rest, role, asked: tool })).session.id : (await launch(msg)).id });
+      }
+      case 'role.launch': {
+        const { type: _t, rid, tool, ...rest } = msg;
+        try {
+          const { session, why, texts } = await launchRole({ ...rest, ...(tool ? { asked: tool } : {}) });
+          return reply({ type: 'role.launched', rid, id: session.id, name: session.name, tool: session.tool, why, texts });
+        } catch (e) { return reply({ type: 'role.launched', rid, reason: (e as Error).message }); }
+      }
+      case 'tool.default': return writeDefaultTool(msg.tool);
+      // The role files (roles spec §5.4), for the local fronts: only the owner writes, a session proposes.
+      case 'role.list': return reply({ type: 'role.result', rid: msg.rid, files: readRoleFiles() });
+      case 'role.history': return reply({ type: 'role.result', rid: msg.rid, versions: roleHistory(msg.target) });
+      case 'role.save': {
+        const unknown = unknownProject(msg.target);
+        if (unknown) return reply({ type: 'role.result', rid: msg.rid, code: 'invalid', reason: unknown });
+        const r = saveRole({ target: msg.target, source: msg.source, base: msg.base, by: 'toi', at: now() });
+        if ('reason' in r) return reply({ type: 'role.result', rid: msg.rid, ...r });
+        reply({ type: 'role.result', rid: msg.rid, files: [r.file] });
+        return broadcast({ type: 'role.changed' });
+      }
+      case 'role.delete': {
+        const r = deleteRole({ target: msg.target, base: msg.base, by: 'toi', at: now() });
+        if ('reason' in r) return reply({ type: 'role.result', rid: msg.rid, ...r });
+        // What was proposed about a file that is gone has no answer left: closed, its author told.
+        const gone = new Set(r.removed.map(t => JSON.stringify(t)));
+        const about = (t: RoleTarget) => gone.has(JSON.stringify(t)) || (msg.target.kind === 'role' && t.kind === 'complement' && t.role === msg.target.role);
+        for (const t of tasks.all()) if (t.role && openDecision(t) && about(t.role.target)) tasks.run({ type: 'task.cmd', rid: msg.rid, by: LEDGE_GIVER, op: 'cancel', task: t.id, text: 'l’utilisateur a supprimé ce fichier' });
+        reply({ type: 'role.result', rid: msg.rid });
+        return broadcast({ type: 'role.changed' });
+      }
+      case 'role.answer': {
+        const t = tasks.all().find(x => x.id === msg.task);
+        if (!t?.role || t.owner !== LEDGE_GIVER || taskClosed(t)) return reply({ type: 'role.result', rid: msg.rid, code: 'unknown', reason: `aucune proposition de rôle en attente : ${msg.task}` });
+        const { yes, source } = msg.choice;
+        const why = yes ? changeRefusal({ target: t.role.target, source: source ?? t.role.source, base: msg.base }) : undefined;
+        if (why) return reply({ type: 'role.result', rid: msg.rid, ...why });
+        const r = tasks.run({ type: 'task.cmd', rid: msg.rid, by: LEDGE_GIVER, op: 'done', task: t.id, text: yes ? 'oui' : 'non' }, { yes, source, base: msg.base });
+        return reply({ type: 'role.result', rid: msg.rid, ...(r.reason !== undefined ? { code: 'unknown' as const, reason: r.reason } : { result: r.task?.result ?? '' }) });
       }
       case 'folder.list': return reply(await listFolder(msg.path, opts.home, msg.requestId));
       case 'folder.create': {
@@ -2785,6 +2921,12 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         if (msg.brain) {
           const pending = tasks.all().filter(t => t.giver === msg.by && t.brain && !taskClosed(t)).length;
           const why = msg.op === 'give' ? await checkProposal(msg.brain, pending, notesDir()) : 'une proposition de note se donne (give)';
+          if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
+        }
+        // A proposal about a role (roles spec §5.4), against the file as it is now.
+        if (msg.role) {
+          const pending = tasks.all().filter(t => t.giver === msg.by && t.role && !taskClosed(t)).length;
+          const why = msg.op === 'give' ? unknownProject(msg.role.target) ?? checkRoleProposal(msg.role, pending) : 'une proposition de rôle se donne (give)';
           if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
         }
         const route = async (): Promise<TaskResultMsg> => {
