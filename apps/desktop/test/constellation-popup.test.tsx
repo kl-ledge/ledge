@@ -164,6 +164,18 @@ describe('one popup', () => {
     expect(popup()).toHaveAccessibleName("Ada's chat");
   });
 
+  it('says what still runs over the chat, a line per command, until it ends', () => {
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const background = [{ id: 'c1', label: 'pnpm test:e2e', since: ago(65) }, { id: 'c2', label: 'pnpm dev', since: ago(0) }];
+    const { rerender } = render(app([session('Ada', { background })]));
+    click(agent('Ada'));
+    expect(within(inside().getByRole('list', { name: 'Running scripts' })).getAllByRole('listitem').map(li => li.textContent)).toEqual(['pnpm test:e2efor 1 h 05', 'pnpm devfor less than 1 min']);
+    rerender(app([session('Ada', { state: 'working', background })]));
+    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+    rerender(app([session('Ada')]));
+    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+  });
+
   it("a helper's thread, then its parent's with a click on the agent", () => {
     render(app([session('Ada', { state: 'working', helpers: [{ id: 'h1', kind: 'Explore', task: 'Look', state: 'working' }] })]));
     click(document.querySelector('button.board-moon')!);

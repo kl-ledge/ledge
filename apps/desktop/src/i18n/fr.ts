@@ -19,6 +19,8 @@ type PlanStatus = PlanDoc['status'];
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** « de Otto », « d’Iris ». */
 const deName = (n: string) => (/^[aeiouyhàâéèêîôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(n) ? `d’${n}` : `de ${n}`);
+/** How long something has lasted, in whole minutes: « moins d’1 min », « 6 min », « 1 h 05 », « 2 j ». */
+const lasted = (min: number) => (min < 1 ? 'moins d’1 min' : min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(min / 1440)} j`);
 const andList = (xs: readonly string[]) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(xs);
 /** A device in a sentence: a name the user gave is said bare, a model takes its article (« l'iPad », « cet iPad », « de l'iPad »). */
 const vowel = (w: string) => /^[aeiouyhàâéèêîôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(w);
@@ -1044,8 +1046,9 @@ export const fr = {
   board: {
     state: { work: 'Au travail', approval: 'Votre accord', question: 'Une question', free: 'Disponible', starting: 'Démarrage', error: 'Erreur', offline: 'Hors ligne' },
     /** How long a free agent has been so, in whole minutes. */
-    free: (min: number) => (min < 1 ? 'Disponible à l’instant' : min < 60 ? `Disponible depuis ${min} min`
-      : min < 1440 ? `Disponible depuis ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Disponible depuis ${Math.floor(min / 1440)} j`),
+    free: (min: number) => (min < 1 ? 'Disponible à l’instant' : `Disponible depuis ${lasted(min)}`),
+    /** A script its turn left running, since how many whole minutes. */
+    script: (min: number) => `Script en cours, ${lasted(min)}`,
     working: (n: number) => `${n} au travail`, calm: 'au calme',
     /** The bar's counters: each word follows its number. */
     counts: 'Agents affichés', count: { work: () => 'au travail', wait: (n: number) => plural(n, 'vous attend', 'vous attendent'), free: (n: number) => plural(n, 'disponible', 'disponibles') },
@@ -1064,6 +1067,7 @@ export const fr = {
     popup: {
       chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
+      scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
       /** An exchange's number, the one on its line: messages, and the tasks handed over. */
