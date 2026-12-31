@@ -1,6 +1,7 @@
 # Refonte de la vue « MR et PR »
 
 État : approuvé par l'utilisateur le 31 décembre 2026 avec trois corrections, reportées ici : pas de notion « à qui le tour », un dépôt absent du PC peut être confié, la MR de suite est créée après accord. Approche A.
+Maquette : `docs/mockups/mr-pr/index.html` (données inventées ; même mise en page que celle que l’utilisateur a validée, avec les trois corrections).
 Repères : **[U]** décidé par l'utilisateur, **[M]** visible dans la maquette validée, **[P]** proposition de l'agent, à relire.
 
 ## 1. But
@@ -22,7 +23,7 @@ Réussi si l'utilisateur voit en un coup d'œil laquelle de ses MR est approuvé
 ## 2. Contraintes
 
 - Référence : `kl/main` 495c008ba. Lecture par `gh` et `glab` avec le compte du PC, aucun jeton dans Ledge ; un même modèle pour les deux sites.
-- La maquette validée contient du code et des noms de collègues : elle reste hors du dépôt. Avant le premier code, en faire une version à données inventées dans `docs/mockups/mr-pr/`, même mise en page. Aucun nom, hôte ou adresse d'entreprise dans le dépôt, les tests ou les captures.
+- La première maquette validée contient du code et des noms de collègues : elle reste hors du dépôt. Aucun nom, hôte ou adresse d'entreprise dans le dépôt, les tests ou les captures.
 - Habillage actuel de Desktop, clair et sombre, français et anglais. Logos des fournisseurs, jamais les bots [U].
 - Le téléphone lit les mêmes messages : tout champ ajouté est facultatif, son écran ne change pas.
 - Les nouveaux gestes demandent un daemon à jour ; sinon ils sont absents et la vue dit de mettre Ledge à jour.
