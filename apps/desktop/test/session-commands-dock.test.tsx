@@ -104,3 +104,30 @@ describe('the « Commandes » tray', () => {
     expect(cmdDock()!.querySelector('.sa-row')).toHaveAttribute('title', `${watch.label} · running since ${at}`);
   });
 });
+
+describe('the thread\'s foot: a running command\'s description (question 4, (a))', () => {
+  const run = (patch: Partial<Extract<ThreadItem, { kind: 'tool' }>>): ThreadItem[] => [
+    ...items,
+    { kind: 'tool', id: 'toolu_fg', at: ago(14), turn: 1, tool: 'Bash', label: 'git log --oneline origin/main..HEAD | head -20', status: 'running', files: [], ...patch } as ThreadItem
+  ];
+  const foot = () => document.querySelector<HTMLElement>('.cw-foot');
+
+  it('shows the description Claude Code gave the command', async () => {
+    await openWith({ state: 'working' }, run({ description: 'Voir ce qui a changé' }));
+    await waitFor(() => expect(foot()).not.toBeNull());
+    expect(foot()!.querySelector('code')).toHaveTextContent(/^Voir ce qui a changé$/);
+    expect(foot()).toHaveTextContent('Commande');
+  });
+
+  it('cuts a long description as a command, and keeps its first line', async () => {
+    await openWith({ state: 'working' }, run({ description: 'Voir ce qui a changé depuis le dernier passage sur la branche\nsecond line' }));
+    await waitFor(() => expect(foot()).not.toBeNull());
+    expect(foot()!.querySelector('code')!.textContent).toBe('Voir ce qui a changé depuis le dernier…');
+  });
+
+  it('shows the command when there is no description (Codex, Cursor, Antigravity, an older daemon)', async () => {
+    await openWith({ state: 'working' }, run({}));
+    await waitFor(() => expect(foot()).not.toBeNull());
+    expect(foot()!.querySelector('code')!.textContent).toMatch(/^git log --oneline/);
+  });
+});
