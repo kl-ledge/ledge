@@ -25,7 +25,7 @@ import { physicalKeyboard } from '../ui/MessageField';
 import { windowLabel } from '../ui/Limits';
 import { BackLink, LinkStatus, linkView } from '../ui/Header';
 import { Notice } from '../ui/Notice';
-import { TaskFoot, askedBy } from './TaskFoot';
+import { TaskFoot, askedBy, type Sent } from './TaskFoot';
 import { ReplyView } from '../ui/ReplyView';
 import { RigItem } from '../ui/RigThread';
 import { TaskCard } from '../ui/TaskCard';
@@ -182,7 +182,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
   const [refused, setRefused] = useState(false);
   // What this session put to Ledge and still waits on the person (#40 D2): it takes the composer's place, one at a time.
   const asked = state.daemon?.taskAnswer ? askedBy(state.tasks.values(), sessionId) : [];
-  const [answered, setAnswered] = useState<string | null>(null);
+  const [answered, setAnswered] = useState<Sent | null>(null);
   // Chips are not persisted: only the draft text is.
   const images = useAttachments(store);
   // What a send took out of the field, by op id: it comes back if the PC does not take the reply.

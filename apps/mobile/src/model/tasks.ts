@@ -15,6 +15,10 @@ export function openDecisions(tasks: Iterable<PhoneTask>): PhoneTask[] {
   return [...tasks].filter(t => isDecision(t) && !taskClosed(t) && !t.routine).sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** The decisions this phone can open: a role's proposal outlives its session, and is answered on the PC once that one is archived or deleted. */
+export const answerable = (tasks: Iterable<PhoneTask>, sessions: ReadonlyMap<string, unknown>): PhoneTask[] =>
+  openDecisions(tasks).filter(t => !t.role || (t.giver !== undefined && sessions.has(t.giver)));
+
 /** The closed tasks of Ledge not put away yet, the oldest first: items of « À traiter ». */
 export function closedTasks(tasks: Iterable<PhoneTask>): PhoneTask[] {
   return [...tasks].filter(t => givenByLedge(t) && taskClosed(t) && !t.seen).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));

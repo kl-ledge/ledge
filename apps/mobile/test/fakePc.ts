@@ -12,6 +12,7 @@ import { startTestRelay, type TestRelay } from '../../../packages/ledge/test/mob
 // The daemon's own verification, not a copy: both modules import only node:crypto.
 import { createChallengeStore, CHALLENGE_TTL_MS } from '../../../packages/ledge/src/mobile/challenges';
 import { forgeSubject } from '../../../packages/ledge/src/mobile/forge';
+import { roleSubject } from '../../../packages/ledge/src/mobile/gateway';
 import {
   challengeOf, rpOf, verifyAssertion, verifyRegistration, type DeviceCredential
 } from '../../../packages/ledge/src/mobile/webauthn';
@@ -360,6 +361,11 @@ export function createDeviceCheck(publicUrl: string) {
         if (!credential || credential.rpId !== rp.rpId) return 'invalid';
         return { type: 'confirm.challenge', purpose: 'forge', challenge: challenges.issue({ deviceId, purpose: 'forge', subject: forgeSubject(m.forge.prId, m.forge.action) }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
       }
+      // A role's proposal: bound to it, to the version shown and to the text written (the harness always sends that text).
+      if (m.purpose === 'role') {
+        if (!m.task || m.base === undefined || !m.roleChoice || !credential || credential.rpId !== rp.rpId) return 'invalid';
+        return { type: 'confirm.challenge', purpose: 'role', challenge: challenges.issue({ deviceId, purpose: 'role', subject: roleSubject(m.task, m.base, m.roleChoice.source ?? '') }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
+      }
       // A session's own close or resume: bound to the session.
       if ((m.purpose === 'close' || m.purpose === 'act') && m.id) {
         if (!live) return 'unknown_session';
@@ -416,6 +422,19 @@ export function createDeviceCheck(publicUrl: string) {
       const challenge = challengeOf(m.assertion.clientDataJSON);
       if (challenge === null) return 'assertion_invalid';
       const verdict = challenges.consume(challenge, { deviceId, purpose: 'forge', subject: forgeSubject(m.prId, m.action) });
+      if (verdict === 'expired') return 'assertion_expired';
+      if (verdict !== 'ok') return 'assertion_invalid';
+      const verified = verifyAssertion(m.assertion, credential, rp, challenge);
+      if (!verified.ok) return 'assertion_invalid';
+      credential = { ...credential, counter: verified.counter };
+      return undefined;
+    },
+    /** The assertion of a « yes » to a role's proposal; undefined lets it through. The challenge is spent first. */
+    assertRole(m: Extract<PhoneClientMessage, { type: 'role.answer' }>): Reason | undefined {
+      if (!credential || !rp || !m.assertion) return 'confirm_required';
+      const challenge = challengeOf(m.assertion.clientDataJSON);
+      if (challenge === null) return 'assertion_invalid';
+      const verdict = challenges.consume(challenge, { deviceId, purpose: 'role', subject: roleSubject(m.task, m.base, m.choice.source ?? '') });
       if (verdict === 'expired') return 'assertion_expired';
       if (verdict !== 'ok') return 'assertion_invalid';
       const verified = verifyAssertion(m.assertion, credential, rp, challenge);

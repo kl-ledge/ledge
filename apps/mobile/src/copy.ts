@@ -48,6 +48,17 @@ const fr = {
       field: 'Le texte ajouté sous « Ajouts »', titleField: 'Titre', whenField: 'Quand la lire',
       failed: 'Pas envoyé : réessaie.', confirmRequired: 'Protège d’abord tes accords depuis Réglages : ajouter demande la passkey de cet appareil.', cancelled: 'Vérification annulée. Rien n’a été écrit.', expired: 'La vérification a expiré. Recommence.', stale: 'Déjà traitée ailleurs.'
     },
+    /** A role a session proposes to change (docs/mockups/roles/ledge-roles.html, « Téléphone »). */
+    role: {
+      tag: 'Rôle', change: (label: string) => `propose de modifier le rôle ${label}`, create: (label: string) => `propose de créer le rôle ${label}`,
+      complement: (label: string, project: string) => `propose de modifier le rôle ${label} pour le projet ${project}`, rules: (project: string) => `propose de modifier les règles du projet ${project}`,
+      why: (s: string) => `« ${s} »`, reading: 'Lecture du texte…', diff: 'Avant et après', removed: 'Retiré : ', added: 'Ajouté : ',
+      yes: 'Accepter', edit: 'Modifier', no: 'Refuser', field: 'Ta version', editYes: 'Enregistrer ma version', cancel: 'Annuler',
+      changed: 'Rôle modifié. L’ancienne version est gardée.', created: 'Rôle créé.', rulesChanged: 'Règles modifiées. L’ancienne version est gardée.', rulesCreated: 'Règles créées.',
+      refused: (told: string | null) => `Refusé : rien n’a changé.${told ? ` ${told} en est informé.` : ''}`,
+      moved: 'Le fichier a changé depuis cette proposition : relis avant d’accepter.', invalid: 'Ce texte ne peut pas être enregistré : il est trop long, ou il ressemble à un secret.',
+      confirmRequired: 'Protège d’abord tes accords depuis Réglages : accepter demande la passkey de cet appareil.'
+    },
     answerPlaceholder: 'Ta réponse…',
     plan: 'Plan à valider', diff: (file: string) => `Modifier ${file}`,
     age: { s: (n: number) => `${n} s`, min: (n: number) => `${n} min`, h: (n: number) => `${n} h`, d: (n: number) => `${n} j` },

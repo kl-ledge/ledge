@@ -6,6 +6,7 @@ import { href } from '../router';
 import { useMobile, type MobileStore } from '../state/store';
 import { buttonClass } from '../ui/Button';
 import { NoteProposal } from './cards/NoteProposal';
+import { RoleProposal } from './cards/RoleProposal';
 import { Icon } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Tag } from '../ui/Tag';
@@ -14,6 +15,9 @@ import { usePlatform } from './device';
 const full = (variant?: 'primary') => buttonClass({ variant, block: true });
 /** How long « Réponse envoyée à {n}. » stays before the foot closes (card 1). */
 export const SENT_MS = 3000;
+
+/** A decision just answered, and what its receipt says when it is not « Réponse envoyée à {n}. ». */
+export interface Sent { task: string; receipt?: string }
 
 /** What a session put to Ledge and still waits on the person, oldest first: its decisions and its proposals about the notes. */
 export const askedBy = (tasks: Iterable<PhoneTask>, sessionId: string): PhoneTask[] => openDecisions(tasks).filter(t => t.giver === sessionId);
@@ -27,7 +31,7 @@ export const askedBy = (tasks: Iterable<PhoneTask>, sessionId: string): PhoneTas
 export function TaskFoot({ store, session, tasks, sent, onSent }: {
   store: MobileStore; session: PhoneSession; tasks: readonly PhoneTask[];
   /** The decision just answered: its receipt shows for SENT_MS, even once the decision left the list; the thread holds it. */
-  sent: string | null; onSent: (task: string | null) => void;
+  sent: Sent | null; onSent: (sent: Sent | null) => void;
 }) {
   const state = useMobile(store);
   const platform = usePlatform();
@@ -45,8 +49,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'stale' | 'failed' | 'cancelled' | 'expired' | null>(null);
   useEffect(() => { setText(''); setError(null); }, [task?.id]);
-  const shown = sent ?? task?.id;
-  if (!shown) return null;
+  if (!sent && !task) return null;
   const name = task?.giverName ?? session.name;
   const head = (tag: string, words: string) => (
     <span className="flex flex-wrap items-center gap-1.5 text-body">
@@ -66,14 +69,23 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
   const offline = !state.fresh && <Notice title={D.offlineHint} tone="warning" role="status" />;
 
   if (sent !== null) {
-    const was = state.tasks.get(sent);
+    const was = state.tasks.get(sent.task);
     return frame(<>
-      {head(P.decision, P.asks)}
+      {sent.receipt === undefined && head(P.decision, P.asks)}
       {was && <b className="text-title font-semibold">{was.title}</b>}
-      <p role="status" className="flex items-center gap-2 rounded-control border border-ok/40 px-3 py-2.5 text-body"><Icon name="check" className="size-4 text-ok" />{D.sent(was?.giverName ?? name)}</p>
+      <p role="status" className="flex items-center gap-2 rounded-control border border-ok/40 px-3 py-2.5 text-body"><Icon name="check" className="size-4 text-ok" />{sent.receipt ?? D.sent(was?.giverName ?? name)}</p>
     </>);
   }
   if (!task) return null;
+
+  if (task.role) {
+    const role = task as PhoneTask & { role: NonNullable<PhoneTask['role']> };
+    return frame(<>
+      <RoleProposal key={task.id} task={role} store={store} fresh={state.fresh} keyless={keyless} count={tasks.length > 1 ? D.ofN(1, tasks.length) : null} onDone={receipt => setSent({ task: task.id, receipt })} />
+      {keyless && <><Notice title={P.role.confirmRequired} tone="warning" role="alert" /><a href={href({ name: 'connection' })} className={full()}>{D.openSettings}</a></>}
+      {offline || keyless || <p className="text-center text-meta text-muted">{copy.sessionEnd.check}</p>}
+    </>);
+  }
 
   if (task.brain) {
     const note = task as PhoneTask & { brain: NonNullable<PhoneTask['brain']> };
@@ -99,7 +111,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
     setBusy(true); setError(null);
     const r = await store.answerTask(task.id, answer);
     setBusy(false);
-    if (r.status === 'applied') { setSent(task.id); return; }
+    if (r.status === 'applied') { setSent({ task: task.id }); return; }
     setError(r.status === 'rejected' && (r.reason === 'stale' || r.reason === 'not_found') ? 'stale'
       : r.status === 'cancelled' ? 'cancelled' : r.status === 'expired' ? 'expired' : 'failed');
   };

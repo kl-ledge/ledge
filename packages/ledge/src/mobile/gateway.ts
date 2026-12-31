@@ -34,6 +34,7 @@ import { AttachmentError, type AttachmentStore } from '../daemon/attachments.js'
 import { createOutbox } from './outbox.js';
 import { createTerminalHost, type SpawnControl, type TerminalHost } from './terminal.js';
 import { fingerprint, OperationRegistry, type Outcome, type PhoneOperation, type Report } from './operations.js';
+import { proposalView } from '../roles/propose.js';
 import { capabilities, clip, forPhone, phoneTasks, toPhoneFullRequest, toPhoneItem, toPhoneSession, toPhoneTask, toPhoneThread } from './project.js';
 import { atelierOf, toPhoneProjects, toPhoneSessionOrder } from './project.js';
 import { canSwitch, toPhoneCommands, toPhoneModels } from './project.js';
@@ -77,6 +78,8 @@ interface Follower {
   /** Asked for the routines (`routine.list`): a phone that knows them, so its tasks carry their routine items (an older phone's
    *  strict task schema would refuse the whole list). */
   routines?: boolean;
+  /** Asked for the roles' proposals (`role.watch`), for the same reason. */
+  roles?: boolean;
   /** Asked for OpenRig's state (`rigs.state`): gets each change of it. */
   rigs?: boolean;
   /** Asked for the goals given to the operator (`rigs.goals`): gets each change of them. */
@@ -92,6 +95,10 @@ export const RIG_PHONE_ASKS = 50, RIG_PHONE_BODY = 4000, RIG_PHONE_DETAIL = 2000
 /** What a `note` challenge is bound to: the proposal and the exact choice, so the assertion covers what is written. */
 export const noteSubject = (task: string, choice: BrainChoice): string =>
   `note:${task}:${createHash('sha256').update(JSON.stringify([choice.yes, choice.text ?? null, choice.title ?? null, choice.when ?? null])).digest('base64url')}`;
+
+/** What a `role` challenge is bound to: the proposal, the version of the file it replaces and the exact text written. */
+export const roleSubject = (task: string, base: string | null, source: string): string =>
+  `role:${task}:${createHash('sha256').update(JSON.stringify([base, source])).digest('base64url')}`;
 
 /** What a `decision` challenge is bound to (#40): the decision and a digest of the exact answer, so an assertion sends that answer only. */
 export const decisionSubject = (task: string, answer: string): string =>
@@ -315,7 +322,7 @@ export function createPhoneGateway(deps: {
     if (f) f.pushStatus = push;
     const message: Extract<PhoneServerMessage, { type: 'snapshot' }> = {
     type: 'snapshot', protocol: PHONE_PROTOCOL, sessions: deps.sessions().filter(s => !isArchived(s)).map(s => projected(deviceId, s)), capabilities: capabilities(), daemon: { version: deps.version, boot: deps.boot, name: clip(hostname(), 40).text, ...(deps.pc?.canUpdate ? { update: true as const } : {}), ...(deps.pc?.canRestart ? { restart: true as const } : {}), checklist: true as const, commands: true as const, rigRows: true as const, ...(deps.closeSession ? { sessionClose: true as const } : {}), adopt: true as const,
-      ...(deps.terminal ? { terminal: true as const, helperTerminal: true as const } : {}), ...(deps.terminal?.inputAllowed() ? { terminalInput: true as const } : {}), ...(deps.openrig ? { openrig: true as const } : {}), ...(deps.usage ? { usage: true as const } : {}), broadcast: true as const, ...(projects ? { atelier: true as const } : {}), ...(settings ? { settings: true as const } : {}), ...(projects ? { projectEdit: true as const, sessionOrder: true as const } : {}), ...(deps.tasks ? { taskAnswer: true as const } : {}), ...(projects && deps.folders ? { projectFolders: true as const } : {}), ...(deps.rigs ? { rigs: true as const } : {}), ...(projects && deps.launch ? { launch: true as const } : {}), ...(deps.forge ? { forge: true as const } : {}) },
+      ...(deps.terminal ? { terminal: true as const, helperTerminal: true as const } : {}), ...(deps.terminal?.inputAllowed() ? { terminalInput: true as const } : {}), ...(deps.openrig ? { openrig: true as const } : {}), ...(deps.usage ? { usage: true as const } : {}), broadcast: true as const, ...(projects ? { atelier: true as const } : {}), ...(settings ? { settings: true as const } : {}), ...(projects ? { projectEdit: true as const, sessionOrder: true as const } : {}), ...(deps.tasks ? { taskAnswer: true as const, roleAnswer: true as const } : {}), ...(projects && deps.folders ? { projectFolders: true as const } : {}), ...(deps.rigs ? { rigs: true as const } : {}), ...(projects && deps.launch ? { launch: true as const } : {}), ...(deps.forge ? { forge: true as const } : {}) },
     ...(projects ? { projects: toPhoneProjects(projects) } : {}),
     ...(projects && toPhoneSessionOrder(projects) ? { sessionOrder: toPhoneSessionOrder(projects)! } : {}),
     device: { confirm: deps.credential(deviceId) !== null, ...(deps.credential(deviceId)?.recover ? { recover: true as const } : {}), push, ...(deps.contextNear ? { contextNear: deps.contextNear() } : {}), id: deviceId, ...ownInfo(deviceId), ...(settings ? { prefs: withOlderPhonePrefs(mobile.prefsOf!(deviceId)) } : {}) }
@@ -324,17 +331,15 @@ export function createPhoneGateway(deps: {
     return deps.models ? { ...message, daemon: { ...message.daemon, models: true } } : message;
   };
 
-  /** A task for that phone: its routine item only for a phone that knows routines. */
-  const phoneTask = (x: Task, routines: boolean | undefined): PhoneTask => {
-    const t = toPhoneTask(x);
-    if (routines || !t.routine) return t;
-    const { routine: _r, ...older } = t;
-    return older;
+  /** A task for that phone: its routine item or its role only for a phone that knows them. */
+  const phoneTask = (x: Task, f: Pick<Follower, 'routines' | 'roles'>): PhoneTask => {
+    const { routine, role, ...t } = toPhoneTask(x);
+    return { ...t, ...(routine && f.routines ? { routine } : {}), ...(role && f.roles ? { role } : {}) };
   };
   /** After a snapshot: Ledge's tasks, for a daemon that has them. */
   const sendTasks = (deviceId: string) => {
     if (!deps.tasks) return;
-    const knows = follower(deviceId).routines;
+    const knows = follower(deviceId);
     push(deviceId, { type: 'tasks', tasks: phoneTasks(deps.tasks(), Date.now()).map(x => phoneTask(x, knows)) }, 'tasks');
   };
 
@@ -390,7 +395,7 @@ export function createPhoneGateway(deps: {
   };
 
   /** The operations that act on a tracked session: the registry's own, the credential's, the device's and the chat's are handled before it. */
-  type SessionOperation = Exclude<PhoneOperation, { type: 'credential.register' | 'device.forget' | 'device.rename' | 'device.prefs' | 'context.set' | 'project.edit' | 'project.order' | 'session.order' | 'project.create' | 'project.delete' | 'project.folder.add' | 'project.folder.remove' | 'push.subscribe' | 'push.unsubscribe' | 'chat.relay' | 'chat.relay.cancel' | 'chat.launch' | 'session.launch' | 'chat.close' | 'chat.act' | 'chat.ignore' | 'chat.task' | 'task.seen' | 'task.answer' | 'daemon.update' | 'daemon.restart' | 'session.close' | 'session.resume' | 'session.broadcast' | 'term.open' | 'term.hold' | 'openrig.answer' | 'brain.answer' | 'rigs.act' | 'rigs.seats' | 'rigs.goal.send' | 'rigs.goal.reply' | 'forge.act' | 'point.act' | 'point.later' | 'operator.read' | 'routine.cmd' }>;
+  type SessionOperation = Exclude<PhoneOperation, { type: 'credential.register' | 'device.forget' | 'device.rename' | 'device.prefs' | 'context.set' | 'project.edit' | 'project.order' | 'session.order' | 'project.create' | 'project.delete' | 'project.folder.add' | 'project.folder.remove' | 'push.subscribe' | 'push.unsubscribe' | 'chat.relay' | 'chat.relay.cancel' | 'chat.launch' | 'session.launch' | 'chat.close' | 'chat.act' | 'chat.ignore' | 'chat.task' | 'task.seen' | 'task.answer' | 'daemon.update' | 'daemon.restart' | 'session.close' | 'session.resume' | 'session.broadcast' | 'term.open' | 'term.hold' | 'openrig.answer' | 'brain.answer' | 'role.answer' | 'rigs.act' | 'rigs.seats' | 'rigs.goal.send' | 'rigs.goal.reply' | 'forge.act' | 'point.act' | 'point.later' | 'operator.read' | 'routine.cmd' }>;
   /** Whether the operation needs the device's own check: an accept of a request that is not low, or a reply to an OMP (rpc) dialog, which is never low.
    *  Switching to auto mode always does, whatever the request: Claude Code then decides every later one without asking. */
   const needsAssertion = (msg: SessionOperation, s: Session): boolean => {
@@ -404,7 +409,7 @@ export function createPhoneGateway(deps: {
     `${id}:${key}${s?.pending?.source === 'rpc' && s.pending.requestId ? `:${s.pending.requestId}` : ''}`;
 
   /** The device check: the challenge is spent first, whatever the verdict, then the signature is verified and the counter kept. */
-  const checkAssertion = (deviceId: string, assertion: NonNullable<Extract<PhoneOperation, { type: 'session.decide' }>['assertion']> | undefined, purpose: 'decide' | 'launch' | 'close' | 'act' | 'pc' | 'terminal' | 'rig' | 'note' | 'project' | 'folder' | 'rigs' | 'forge' | 'routine' | 'decision', subject: string | undefined): Outcome | undefined => {
+  const checkAssertion = (deviceId: string, assertion: NonNullable<Extract<PhoneOperation, { type: 'session.decide' }>['assertion']> | undefined, purpose: 'decide' | 'launch' | 'close' | 'act' | 'pc' | 'terminal' | 'rig' | 'note' | 'role' | 'project' | 'folder' | 'rigs' | 'forge' | 'routine' | 'decision', subject: string | undefined): Outcome | undefined => {
     const cred = deps.credential(deviceId);
     const rp = deps.rp();
     if (!cred || !rp || !assertion || subject === undefined) return { status: 'rejected', reason: 'confirm_required' };
@@ -804,6 +809,22 @@ export function createPhoneGateway(deps: {
     }
     const rid = msg.op;
     return ask({ type: 'brain.answer', rid, task: msg.task, choice: msg.choice }, m => (m.type === 'brain.result' && m.rid === rid ? (m.reason === undefined ? true : { status: 'rejected', reason: 'stale' }) : undefined));
+  };
+
+  /** A role's proposal answered at the foot of its session's thread: a `yes` writes, so it needs the device's check over the version the
+   *  phone showed and that exact text. A file changed since, or a proposal closed meanwhile, is `stale`: the phone reads it again. */
+  const roleAnswer = async (deviceId: string, msg: Extract<PhoneOperation, { type: 'role.answer' }>): Promise<Outcome> => {
+    const t = deps.tasks?.().find(x => x.id === msg.task);
+    if (!t) return { status: 'rejected', reason: 'stale' };
+    if (!t.role || t.owner !== LEDGE_GIVER) return { status: 'rejected', reason: 'invalid' };
+    if (taskClosed(t)) return { status: 'rejected', reason: 'stale' };
+    if (msg.choice.yes) {
+      if (deps.credential(deviceId) === null) return { status: 'rejected', reason: 'confirm_required' };
+      const refused = checkAssertion(deviceId, msg.assertion, 'role', roleSubject(msg.task, msg.base, msg.choice.source ?? t.role.source));
+      if (refused) return refused;
+    }
+    const rid = msg.op;
+    return ask({ type: 'role.answer', rid, task: msg.task, choice: msg.choice, base: msg.base }, m => (m.type === 'role.result' && m.rid === rid ? (m.reason === undefined ? true : { status: 'rejected', reason: m.code === 'invalid' ? 'invalid' : 'stale' }) : undefined));
   };
 
   /**
@@ -1248,6 +1269,7 @@ export function createPhoneGateway(deps: {
     if (msg.type === 'term.hold') return termHold(deviceId, msg);
     if (msg.type === 'openrig.answer') return rigAnswer(deviceId, msg);
     if (msg.type === 'brain.answer') return brainAnswer(deviceId, msg);
+    if (msg.type === 'role.answer') return roleAnswer(deviceId, msg);
     if (msg.type === 'task.answer') return taskAnswer(deviceId, msg);
     if (msg.type === 'rigs.act') return rigsAct(deviceId, msg);
     if (msg.type === 'forge.act') return forgeAct(deviceId, msg);
@@ -1412,6 +1434,18 @@ export function createPhoneGateway(deps: {
         f.routines = true;
         return sendTasks(deviceId);
       }
+      case 'role.watch': {
+        const f = follower(deviceId);
+        if (f.roles) return;
+        f.roles = true;
+        return sendTasks(deviceId);
+      }
+      case 'role.show': {
+        const t = deps.tasks?.().find(x => x.id === msg.task);
+        if (!t?.role || taskClosed(t)) return push(deviceId, { type: 'role.proposal', task: msg.task, gone: true });
+        const target = t.role.target;
+        return push(deviceId, { type: 'role.proposal', task: t.id, proposal: proposalView(t.role, 'project' in target ? deps.projects?.().projects.find(p => p.id === target.project)?.name : undefined) });
+      }
       case 'routine.show': {
         const r = deps.routines?.().find(x => x.id === msg.routine);
         return push(deviceId, r ? { type: 'routine.detail', id: msg.routine, routine: toPhoneRoutineDetail(r) } : { type: 'routine.detail', id: msg.routine, gone: true });
@@ -1532,6 +1566,13 @@ export function createPhoneGateway(deps: {
           const challenge = deps.challenges.issue({ deviceId, purpose: 'note', subject: noteSubject(t.id, msg.choice) });
           return push(deviceId, { type: 'confirm.challenge', purpose: 'note', challenge, rpId: rp.rpId, credentialId: cred.id, expiresInMs: CHALLENGE_TTL_MS });
         }
+        if (msg.purpose === 'role') {
+          const cred = deps.credential(deviceId);
+          const t = msg.task ? deps.tasks?.().find(x => x.id === msg.task) : undefined;
+          if (!cred || cred.rpId !== rp.rpId || !t?.role || taskClosed(t) || !msg.roleChoice?.yes || msg.base === undefined) return invalid();
+          const challenge = deps.challenges.issue({ deviceId, purpose: 'role', subject: roleSubject(t.id, msg.base, msg.roleChoice.source ?? t.role.source) });
+          return push(deviceId, { type: 'confirm.challenge', purpose: 'role', challenge, rpId: rp.rpId, credentialId: cred.id, expiresInMs: CHALLENGE_TTL_MS });
+        }
         if (msg.purpose === 'rigs') {
           // Bound to that very action or change of seats: a check for one stop covers no other.
           const cred = deps.credential(deviceId);
@@ -1596,7 +1637,7 @@ export function createPhoneGateway(deps: {
       const op = OperationIdSchema.safeParse((raw as { op?: unknown } | null | undefined)?.op);
       // A model change the schema refuses (#58) is answered the same way.
       if (request === 'session.model' && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
-      if ((request === 'push.subscribe' || request === 'chat.launch' || request === 'session.launch' || request === 'chat.close' || request === 'chat.act' || request === 'chat.ignore' || request === 'chat.task' || request === 'task.seen' || request === 'task.answer' || request === 'session.close' || request === 'session.resume' || request === 'session.adopt' || request === 'session.broadcast' || request === 'term.open' || request === 'term.hold' || request === 'brain.answer' || request === 'rigs.act' || request === 'rigs.seats' || request === 'rigs.goal.send' || request === 'rigs.goal.reply' || request === 'forge.act') && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
+      if ((request === 'push.subscribe' || request === 'chat.launch' || request === 'session.launch' || request === 'chat.close' || request === 'chat.act' || request === 'chat.ignore' || request === 'chat.task' || request === 'task.seen' || request === 'task.answer' || request === 'session.close' || request === 'session.resume' || request === 'session.adopt' || request === 'session.broadcast' || request === 'term.open' || request === 'term.hold' || request === 'brain.answer' || request === 'role.answer' || request === 'rigs.act' || request === 'rigs.seats' || request === 'rigs.goal.send' || request === 'rigs.goal.reply' || request === 'forge.act') && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
       return push(deviceId, { type: 'error', code: 'invalid', ...(request !== undefined ? { request } : {}) });
     }
     const msg = parsed.data;
@@ -1753,7 +1794,7 @@ export function createPhoneGateway(deps: {
           }
           case 'task.updated': {
             if (!forPhone(m.task)) return;
-            for (const [deviceId, f] of followers) if (f.subscribed) push(deviceId, { type: 'task.updated', task: phoneTask(m.task, f.routines) });
+            for (const [deviceId, f] of followers) if (f.subscribed) push(deviceId, { type: 'task.updated', task: phoneTask(m.task, f) });
             return;
           }
           // The daemon updating or restarting itself, whoever asked. Never npm's output nor a command: both hold the PC's paths.

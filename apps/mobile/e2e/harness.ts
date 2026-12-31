@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DevicePollResponseSchema, DeviceStartResponseSchema, PHONE_PROTOCOL,
-  type PhoneClientMessage, type PhoneRoutine, type PhoneRoutineDetail, type PhoneTask, type PhoneForgeState, type PrDetail, type PhoneProject, type PhoneServerMessage, type PhoneSession, type PushSubscription, type ThreadItem, type PhoneHarnessUsage, type HumanAsk
+  type PhoneClientMessage, type PhoneRoutine, type PhoneRoleProposal, PhoneRoutineDetail, type PhoneTask, type PhoneForgeState, type PrDetail, type PhoneProject, type PhoneServerMessage, type PhoneSession, type PushSubscription, type ThreadItem, type PhoneHarnessUsage, type HumanAsk
 } from '@ledge/protocol';
 import { startAccountsRelay } from '../../relay/src/app';
 import type { AccountsConfig } from '../../relay/src/config';
@@ -119,6 +119,8 @@ export interface FakeDaemon {
   images: Record<string, string>;
   /** #40 D2: the snapshot says `daemon.taskAnswer` (a decision is answered at the foot of its session's thread). */
   taskAnswer: boolean;
+  /** Set: the snapshot says `daemon.roleAnswer`, and the PC answers `role.show` from these, by task; `role.answer` closes the task. */
+  roles: Record<string, PhoneRoleProposal> | null;
   /** The routine commands the phone sent (`routine.cmd`), in order; each is applied. */
   routineCmds: Extract<PhoneClientMessage, { type: 'routine.cmd' }>[];
   /** Replaces a session (or adds it) and tells the phone. */
@@ -131,7 +133,7 @@ function runDaemon(pc: FakePc): FakeDaemon {
   let seen = 0;
   let busy = false;
   const d: FakeDaemon = {
-    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], forge: null, forgeActs: [], routines: null, tasks: [], asks: null, images: {}, taskAnswer: false, routineCmds: [],
+    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], forge: null, forgeActs: [], routines: null, tasks: [], asks: null, images: {}, taskAnswer: false, roles: null, routineCmds: [],
     async update(s) {
       d.sessions = [...d.sessions.filter((x) => x.id !== s.id), s];
       await pc.send({ type: 'session.updated', session: s });
@@ -140,7 +142,7 @@ function runDaemon(pc: FakePc): FakeDaemon {
   };
   const snapshot = (): PhoneServerMessage => ({
     type: 'snapshot', protocol: PHONE_PROTOCOL, sessions: d.sessions,
-    capabilities: { claude: CAPS, codex: CAPS, cursor: CAPS, agy: CAPS, omp: { freeTextAnswer: false } }, daemon: { version: '0.0.0-e2e', name: PC_NAME, boot, ...(d.sessionClose ? { sessionClose: true as const } : {}), ...(d.terminal ? { terminal: true as const, terminalInput: true as const } : {}), ...(d.projects ? { atelier: true as const } : {}), ...(d.projectFolders ? { projectEdit: true as const, projectFolders: true as const } : {}), ...(d.broadcast ? { broadcast: true as const } : {}), ...(d.launch ? { launch: true as const } : {}), ...(d.usage ? { usage: true as const } : {}), ...(d.openrig ? { rigs: true as const } : {}), ...(d.forge ? { forge: true as const } : {}), ...(d.sessionOrder ? { sessionOrder: true as const, projectEdit: true as const } : {}), ...(d.asks ? { openrig: true as const } : {}), ...(d.taskAnswer ? { taskAnswer: true as const } : {}) },
+    capabilities: { claude: CAPS, codex: CAPS, cursor: CAPS, agy: CAPS, omp: { freeTextAnswer: false } }, daemon: { version: '0.0.0-e2e', name: PC_NAME, boot, ...(d.sessionClose ? { sessionClose: true as const } : {}), ...(d.terminal ? { terminal: true as const, terminalInput: true as const } : {}), ...(d.projects ? { atelier: true as const } : {}), ...(d.projectFolders ? { projectEdit: true as const, projectFolders: true as const } : {}), ...(d.broadcast ? { broadcast: true as const } : {}), ...(d.launch ? { launch: true as const } : {}), ...(d.usage ? { usage: true as const } : {}), ...(d.openrig ? { rigs: true as const } : {}), ...(d.forge ? { forge: true as const } : {}), ...(d.sessionOrder ? { sessionOrder: true as const, projectEdit: true as const } : {}), ...(d.asks ? { openrig: true as const } : {}), ...(d.taskAnswer ? { taskAnswer: true as const } : {}), ...(d.roles ? { roleAnswer: true as const } : {}) },
     ...(d.projects ? { projects: d.projects } : {}),
     ...(d.sessionOrder ? { sessionOrder: d.sessionOrder } : {}),
     ...(d.device || d.push || d.chat ? { device: { confirm: d.device ? d.device.registered : true, ...(d.push ? { push: d.push } : {}), ...(d.chat ? { chat: true as const } : {}) } } : {})
@@ -251,6 +253,14 @@ function runDaemon(pc: FakePc): FakeDaemon {
       return pc.send({ type: 'routine.detail', id: m.routine, routine: { ...rest, prompt: d.routines.prompts[r.id] ?? '…', ...(proposal ? { proposal } : {}) } });
     }
     if (d.routines && m.type === 'routine.cmd') { d.routineCmds.push(m); return pc.send({ type: 'operation.result', op: m.op, status: 'applied' }); }
+    if (d.roles && m.type === 'role.show') return pc.send({ type: 'role.proposal', task: m.task, ...(d.roles[m.task] ? { proposal: d.roles[m.task]! } : { gone: true as const }) });
+    if (d.roles && m.type === 'role.answer') {
+      const refused = m.choice.yes ? d.device?.assertRole(m) : undefined;
+      if (refused) return pc.send({ type: 'operation.result', op: m.op, status: 'rejected', reason: refused });
+      d.tasks = d.tasks.map(t => (t.id === m.task ? { ...t, state: 'done' as const } : t));
+      await pc.send({ type: 'tasks', tasks: d.tasks });
+      return pc.send({ type: 'operation.result', op: m.op, status: 'applied' });
+    }
     if (d.terminal && m.type.startsWith('term.')) return terminalMessage(m);
     if (d.openrig && m.type.startsWith('rigs.')) return rigsMessage(d.openrig, m);
     if (d.forge && m.type.startsWith('forge.')) return forgeMessage(d.forge, m);

@@ -1,6 +1,6 @@
 // What a session proposes about a role's text (roles spec 2026-12-31 §5.4): checked before the user is asked, written only on their yes,
 // and only while the file is the one they saw.
-import type { Autonomy, RoleFile, RoleHead, RoleProposal } from '@ledge/protocol';
+import type { Autonomy, PhoneRoleProposal, RoleFile, RoleHead, RoleProposal } from '@ledge/protocol';
 import { PENDING_MAX, readAnswer } from '../brain/write.js';
 import { readRoleFile, roleFileOf, rolesHome } from './files.js';
 import { hiddenIn } from '../visible.js';
@@ -46,6 +46,14 @@ export function roleTask(p: RoleProposal, project: string | undefined, home = ro
   // A new role's head is all new: the fronts show it whole.
   const changes = before || p.target.kind === 'complement' ? headChanges(p, before, home) : headChanges(p, before, home).filter(l => l.startsWith('autonomie') || l.startsWith('outils'));
   return { title, text: [p.why, ...(changes.length ? ['', ...changes] : []), '', 'oui — écrire ce texte, l’ancien reste dans l’historique', 'non — ne rien changer'].join('\n') };
+}
+
+/** A proposal as a screen away from this PC reads it: the file as it is now, what is proposed, and what the head changes. */
+export function proposalView(p: RoleProposal, project: string | undefined, home = rolesHome()): PhoneRoleProposal {
+  const now = readRoleFile(p.target, home);
+  const base = now?.fingerprint ?? null;
+  return { label: labelOf(p, home), ...('project' in p.target ? { project: project ?? p.target.project } : {}), ...(now ? {} : { create: true as const }), ...(base === p.base ? {} : { moved: true as const }),
+    before: now?.source ?? null, source: p.source, base, changes: headChanges(p, now, home) };
 }
 
 /** The user answered: what its author is told, or why nothing could be written and the question stands. Synchronous, as the task's close. */

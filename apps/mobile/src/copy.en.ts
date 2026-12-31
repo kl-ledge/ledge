@@ -48,6 +48,16 @@ export const en: Copy = {
       field: 'The text added under “Ajouts”', titleField: 'Title', whenField: 'When to read it',
       failed: 'Not sent: try again.', confirmRequired: 'Protect your accepts from Settings first: adding asks for this device’s passkey.', cancelled: 'Check cancelled. Nothing was written.', expired: 'The check expired. Start again.', stale: 'Already handled elsewhere.'
     },
+    role: {
+      tag: 'Role', change: (label: string) => `suggests changing the role ${label}`, create: (label: string) => `suggests creating the role ${label}`,
+      complement: (label: string, project: string) => `suggests changing the role ${label} for the project ${project}`, rules: (project: string) => `suggests changing the rules of the project ${project}`,
+      why: (s: string) => `“${s}”`, reading: 'Reading the text…', diff: 'Before and after', removed: 'Removed: ', added: 'Added: ',
+      yes: 'Accept', edit: 'Edit', no: 'Refuse', field: 'Your version', editYes: 'Save my version', cancel: 'Cancel',
+      changed: 'Role changed. The former version is kept.', created: 'Role created.', rulesChanged: 'Rules changed. The former version is kept.', rulesCreated: 'Rules created.',
+      refused: (told: string | null) => `Refused: nothing changed.${told ? ` ${told} is told.` : ''}`,
+      moved: 'The file changed since this proposal: read it again before you accept.', invalid: 'This text cannot be saved: it is too long, or it looks like a secret.',
+      confirmRequired: 'Protect your accepts from Settings first: accepting asks for this device’s passkey.'
+    },
     answerPlaceholder: 'Your answer…',
     plan: 'Plan to approve', diff: (file: string) => `Edit ${file}`,
     age: { s: (n: number) => `${n}s`, min: (n: number) => `${n} min`, h: (n: number) => `${n} h`, d: (n: number) => `${n} d` },

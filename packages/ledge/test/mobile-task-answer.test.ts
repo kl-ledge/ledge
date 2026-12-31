@@ -113,6 +113,6 @@ describe('task.answer from the phone', () => {
     const { g, asked } = make(); await enroll(g);
     expect(await prepare(g, roleProposal.id, 'oui')).toMatchObject({ type: 'error' });
     expect(await answer(g, { task: roleProposal.id })).toMatchObject({ status: 'rejected' }); expect(asked).toEqual([]);
-    expect(toPhoneTask(roleProposal)).not.toHaveProperty('role');
+    expect(toPhoneTask(roleProposal).role).toEqual({ target: { kind: 'role', role: 'relecteur' }, why: 'y' });
   });
 });
