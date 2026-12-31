@@ -12,7 +12,7 @@ const state = (o: Partial<OpenRigState> = {}): OpenRigState => ({
   rigs: [
     rig('kernel', 'running', [seat('advisor.lead', 'kernel'), seat('operator.lead', 'kernel')]),
     rig('ledge-dev', 'running', [seat('dev.build', 'ledge-dev'), seat('dev.review', 'ledge-dev')]),
-    rig('synapse-review', 'stopped', [seat('r.s1', 'synapse-review', { stopped: true })])
+    rig('skyline-review', 'stopped', [seat('r.s1', 'skyline-review', { stopped: true })])
   ], ...o
 });
 const waiting = (): Session => fakeSession('b', { name: 'Bix', state: 'waiting_permission', machineId: 'local', rig: { seat: 'dev-build@ledge-dev', name: 'ledge-dev' } });

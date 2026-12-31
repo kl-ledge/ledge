@@ -14,11 +14,11 @@ const session = (id: string, extra: Partial<Session>): Session =>
 const echoWorking = new URLSearchParams(location.search).get('echo') === 'run';
 const sessions: Session[] = [
   session('rex', { name: 'Rex', branch: 'feat/shell-mode', model: 'claude-opus-5-5', effort: 'high', context: { used: 62_000, window: 200_000, at: at(0) }, topic: 'Typecheck du desktop' }),
-  session('echo', { name: 'Echo', tool: 'codex', project: 'synapse', cwd: '/w/synapse', state: echoWorking ? 'working' : 'idle', branch: 'test/notifications', model: 'gpt-6.1', topic: 'Tests des notifications' })
+  session('echo', { name: 'Echo', tool: 'codex', project: 'skyline', cwd: '/w/skyline', state: echoWorking ? 'working' : 'idle', branch: 'test/notifications', model: 'gpt-6.1', topic: 'Tests des notifications' })
 ] as Session[];
 
 const D = '/w/ledge/apps/desktop/';
-const SYN = '/w/synapse/';
+const SYN = '/w/skyline/';
 const tool = (id: string, s: number, turn: number, name: string, label: string, extra: Record<string, unknown> = {}): ThreadItem =>
   ({ kind: 'tool', id, at: at(s), turn, tool: name, label, status: 'success', files: [], ...extra }) as ThreadItem;
 const shell = (id: string, s: number, turn: number, command: string, extra: Record<string, unknown> = {}): ThreadItem =>
@@ -75,7 +75,7 @@ const canned = (cmd: string): Partial<ThreadItem & { kind: 'shell' }> =>
 const snapshot = () => ({ type: 'snapshot', sessions, launcher: ['ledge'], daemon: { version: '0.73.4', install: 'npm', systemd: true, routing: true, aside: true } });
 const projects = { projects: [
   { id: 'ledge', name: 'ledge', color: 'blue', description: '', repos: [{ machine: 'local', path: '/w/ledge' }] },
-  { id: 'synapse', name: 'synapse', color: 'green', description: '', repos: [{ machine: 'local', path: '/w/synapse' }] }
+  { id: 'skyline', name: 'skyline', color: 'green', description: '', repos: [{ machine: 'local', path: '/w/skyline' }] }
 ], rules: [] };
 const usage = { harnesses: [
   { harness: 'claude', account: 'a1b2c3d4e5f6', status: 'ok', readAt: inMin(-1), windows: [{ kind: 'five_hour', pct: 34, resetsAt: inMin(65) }, { kind: 'seven_day', pct: 41, resetsAt: inMin(4000) }] },

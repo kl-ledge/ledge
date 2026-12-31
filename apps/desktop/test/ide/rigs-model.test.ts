@@ -12,7 +12,7 @@ const state = (o: Partial<OpenRigState> = {}): OpenRigState => ({
   rigs: [
     rig('kernel', 'running', [seat('a.one', 'kernel'), seat('a.two', 'kernel'), seat('a.three', 'kernel')]),
     rig('ledge-dev', 'running', [seat('dev.build', 'ledge-dev', { activity: 'running' }), seat('dev.review', 'ledge-dev')]),
-    rig('synapse-review', 'stopped', [1, 2, 3, 4].map(i => seat(`r.s${i}`, 'synapse-review', { stopped: true })))
+    rig('skyline-review', 'stopped', [1, 2, 3, 4].map(i => seat(`r.s${i}`, 'skyline-review', { stopped: true })))
   ], ...o
 });
 const AT = new Date().toISOString();
@@ -25,7 +25,7 @@ describe('rigsViewOf', () => {
     const v = view();
     expect(v.status).toBe('running'); expect(v.version).toBe('0.7.10');
     expect(v.kernel?.count).toBe(3); expect(v.kernel?.running).toBe(true);
-    expect(v.rigs.map(r => r.name)).toEqual(['ledge-dev', 'synapse-review']);
+    expect(v.rigs.map(r => r.name)).toEqual(['ledge-dev', 'skyline-review']);
     expect(v.rigs[1]).toMatchObject({ running: false, dot: 'off', seats: [], count: 0 });
   });
   it('joins a seat to its session, on the same machine only', () => {

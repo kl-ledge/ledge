@@ -23,7 +23,7 @@ const s = (id: string, name: string, project: string, extra: Partial<PhoneSessio
 const SESSIONS: PhoneSession[] = [
   { ...waiting(), id: 'otto', title: 'Otto · ledge' },
   s('nova', 'Nova', 'ledge', { topic: 'Choisir le dossier…' }),
-  s('tom', 'Tom', 'synapse', { state: 'idle' })
+  s('tom', 'Tom', 'skyline', { state: 'idle' })
 ];
 const ask = (id: string, summary: string, extra: Partial<HumanAsk> = {}): HumanAsk => ({
   id, kind: 'decision', alert: false, priority: 'routine', from: { seat: 'pilot-lead@ledge-dev', rig: 'ledge-dev', role: null }, summary, body: '', bodyTruncated: false,

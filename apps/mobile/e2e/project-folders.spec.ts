@@ -55,7 +55,7 @@ for (const lang of ['fr', 'en'] as const) {
         await page.getByRole('button', { name: P.add }).click();
         const sheet = page.getByRole('dialog', { name: P.newTitle });
         await expect(sheet.getByText(P.newBody)).toBeVisible();
-        await sheet.getByRole('textbox').fill('Synapse');
+        await sheet.getByRole('textbox').fill('Skyline');
         await expect(sheet.getByText(P.pickFirst)).toBeVisible();
         await expect(sheet.getByRole('button', { name: P.create, exact: true })).toBeDisabled();
         await shot(page, `new-${tag}`);

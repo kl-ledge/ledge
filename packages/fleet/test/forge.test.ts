@@ -74,7 +74,7 @@ describe('all my requests (issue #3)', () => {
     expect(listedPrs([on('a', pr(4)), on('b', pr(4))], [])[0]!.roles).toBeUndefined();
   });
   it('filters by role and by a search on ref, title and repository, case and accents aside', () => {
-    const list = [pr(1, { roles: ['author'], title: 'Délai S3', repo: 'synapse' }), pr(2, { roles: ['reviewer'], title: 'PDF', repo: 'paper-rendering' }),
+    const list = [pr(1, { roles: ['author'], title: 'Délai S3', repo: 'skyline' }), pr(2, { roles: ['reviewer'], title: 'PDF', repo: 'paper-rendering' }),
       pr(3, { roles: ['author', 'assignee'], title: 'Cache', repo: 'ledge' }), pr(4, { title: 'suivie', sessions: ['x'] })];
     expect(filterPrs(list, 'all', '').map(p => p.number)).toEqual([1, 2, 3, 4]);
     expect(filterPrs(list, 'author', '').map(p => p.number)).toEqual([1, 3]);

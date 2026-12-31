@@ -3,17 +3,17 @@
    shared with the phone. */
 import type { Exchange } from './exchanges';
 
-export interface SynapseTags { story?: string; objectif?: string }
+export interface ObsTags { story?: string; objectif?: string }
 
 const OBS_LINE = /^[ \t]*\[synapse-obs\][^\n]*(?:\n|$)/gm;
 const OBS_PAIR = /(story|objectif)=(\S+)/g;
 
 /** The text without its `[synapse-obs]` lines, and what the last of them says (null: none, or none with a story nor an objective). */
-export function synapseOf(text: string): { text: string; tags: SynapseTags | null } {
+export function obsOf(text: string): { text: string; tags: ObsTags | null } {
   if (!text.includes('[synapse-obs]')) return { text, tags: null };
-  let tags: SynapseTags | null = null;
+  let tags: ObsTags | null = null;
   for (const line of text.match(OBS_LINE) ?? []) {
-    for (const [, key, value] of line.matchAll(OBS_PAIR)) (tags ??= {})[key as keyof SynapseTags] = value!;
+    for (const [, key, value] of line.matchAll(OBS_PAIR)) (tags ??= {})[key as keyof ObsTags] = value!;
   }
   return { text: text.replace(OBS_LINE, '').trim(), tags };
 }
@@ -32,18 +32,18 @@ export { taskOf, type TaskNotice, type TaskStatus } from '@ledge/ui/thread/task'
 
 /** A prompt or an agent's text that carried `[synapse-obs]` lines: what is left to show, and what it noted. */
 export interface Marked {
-  text: string; tags: SynapseTags;
+  text: string; tags: ObsTags;
   /** An agent's text that notes another objective: the one before it (null: none was noted before). */
   was?: string | null;
 }
 
 /** The thread's markers in the order shown (each exchange's prompt, then what the agent said): by item id, the items that
  *  carried some, and the Story / Objectif the last of them leave (the page's heading). */
-export function marksOf(xs: readonly Exchange[]): { byId: ReadonlyMap<string, Marked>; latest: SynapseTags | null } {
+export function marksOf(xs: readonly Exchange[]): { byId: ReadonlyMap<string, Marked>; latest: ObsTags | null } {
   const byId = new Map<string, Marked>();
-  let latest: SynapseTags | null = null;
+  let latest: ObsTags | null = null;
   const read = (id: string, raw: string, said: boolean) => {
-    const { text, tags } = synapseOf(raw);
+    const { text, tags } = obsOf(raw);
     if (!tags) return;
     const was = latest?.objectif ?? null;
     byId.set(id, { text, tags, ...(said && tags.objectif !== undefined && tags.objectif !== was && { was }) });

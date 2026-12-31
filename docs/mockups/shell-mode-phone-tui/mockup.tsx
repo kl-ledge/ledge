@@ -266,7 +266,7 @@ function TuiEcho(): JSX.Element {
   ];
   return (
     <pre>
-      {bar(`synapse › ⎇ test/notifications › Echo · WSL`)}{'\n'}{'\n'}
+      {bar(`skyline › ⎇ test/notifications › Echo · WSL`)}{'\n'}{'\n'}
       {R(rows)}{'\n'}
       {keys(fr ? [['esc', 'retour'], ['r', 'écrire'], ['j k', 'défiler'], ['espace', 'déplier'], ['i', 'interrompre']] : [['esc', 'back'], ['r', 'write'], ['j k', 'scroll'], ['space', 'unfold'], ['i', 'interrupt']])}
     </pre>

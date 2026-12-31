@@ -34,7 +34,7 @@ const state = (working = false, o: Partial<OpenRigState> = {}): OpenRigState => 
   rigs: [
     rig('kernel', 'running', [seat('advisor.lead', 'kernel')]),
     rig('ledge-dev', 'running', [seat('dev.build', 'ledge-dev', working ? { activity: 'running' } : {}), seat('dev.review', 'ledge-dev')]),
-    rig('synapse-review', 'stopped', [seat('r.s1', 'synapse-review', { stopped: true })])
+    rig('skyline-review', 'stopped', [seat('r.s1', 'skyline-review', { stopped: true })])
   ], ...o
 });
 
