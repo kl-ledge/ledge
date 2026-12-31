@@ -21,6 +21,7 @@ export * from './tasks.js';
 export * from './routines.js';
 export * from './issues.js';
 export * from './brain.js';
+export * from './roles.js';
 export * from './packs.js';
 export * from './names.js';
 export * from './proposal.js';

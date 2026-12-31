@@ -36,6 +36,8 @@ import { RoutineChangedSchema, RoutineCmdSchema, RoutineListedSchema, RoutineLis
 import { IssuesCmdSchema, IssuesResultSchema } from './issues.js';
 import { ReportAgentResultSchema, ReportAgentSchema, ReportCreatedSchema, ReportCreateSchema, ReportIgnoredSchema, ReportIgnoreSchema, ReportPreviewReplySchema, ReportPreviewSchema } from './report.js';
 import { PacksDownloadSchema, PacksGalleryResultSchema, PacksShareSchema, PacksSharedSchema, PacksGallerySchema, PacksPreviewSchema, PacksExportedSchema, PacksExportSchema, PacksImageResultSchema, PacksImageSchema, PacksInspectedSchema, PacksInspectSchema, PacksInstalledSchema, PacksInstallSchema, PacksListedSchema, PacksListSchema, PacksRemovedSchema, PacksRemoveSchema, PacksUploadedSchema, PacksUploadSchema } from './packs.js';
+import { RoleAnswerSchema, RoleChangedSchema, RoleDeleteSchema, RoleHistorySchema, RoleLaunchSchema, RoleLaunchedSchema, RoleListSchema, RoleResultSchema, RoleSaveSchema, ToolDefaultSchema } from './roles.js';
+import { RoleIdSchema } from './roleTypes.js';
 import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainResultSchema } from './brain.js';
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
@@ -199,7 +201,8 @@ export const DaemonInfoSchema = z.object({ version: z.string(), install: z.enum(
   /** Takes `session.label`: a session's nickname, kept with it. A client sends one only to a daemon that says it. */ sessionLabel: z.boolean().optional(),
   /** Takes `daemon.stop` (native Windows, which has no SIGTERM): Desktop sends it only to a daemon that says it. */ daemonStop: z.boolean().optional(),
   /** Answers `agents.status` and `agents.install`: native Windows installs Claude Code and Codex per user. */ agents: z.boolean().optional(),
-  /** Its launcher answers `shell --nonce <N> <dir>` (#299): a free shell started through it gets the shell integration (OSC 633). */ freeShell: z.boolean().optional() });
+  /** Its launcher answers `shell --nonce <N> <dir>` (#299): a free shell started through it gets the shell integration (OSC 633). */ freeShell: z.boolean().optional(),
+  /** Answers the `role.*` messages and takes `role` on `session.launch`, and `tool.default` (roles spec). */ roles: z.boolean().optional() });
 export type DaemonInfo = z.infer<typeof DaemonInfoSchema>;
 export const UpdateFailureSchema = z.enum(['git-install', 'no-systemd', 'sessions-at-risk', 'npm-failed', 'busy']);
 /**
@@ -354,6 +357,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   HandoverResultSchema,
   TaskUpdatedSchema,
   BrainResultSchema,
+  RoleResultSchema, RoleLaunchedSchema, RoleChangedSchema,
   PacksListedSchema, PacksImageResultSchema, PacksUploadedSchema, PacksInspectedSchema, PacksInstalledSchema, PacksExportedSchema, PacksRemovedSchema, PacksGalleryResultSchema, PacksSharedSchema,
   /** Routines (spec 2026-11-23): the list, a command's answer, and every change to every front. */
   RoutineListedSchema, RoutineResultSchema, RoutineChangedSchema, RoutinePreviewedSchema,
@@ -462,6 +466,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     /** The agent's model and effort (#58), the agent's own default when left out. */
     model: ModelIdSchema.optional(), effort: EffortSchema.optional(),
     /** OMP only: its approval mode, `always-ask` when left out. */ approval: OmpApprovalSchema.optional(),
+    /** The role it works with (roles spec §5.7): sent only to a daemon whose snapshot says `roles`. */ role: RoleIdSchema.optional(),
     /** Routing by the fleet, removed before the message reaches the daemon. */ machineId: z.string().optional() }),
   /** The launch form's folder browser: list a folder's subfolders (home when no `path`), or make `name` inside `parent`
    *  and list it. Both are answered with a `folder.listing`. */
@@ -600,6 +605,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   HandoverBriefSchema,
   HandoverShowSchema,
   BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainAddSchema,
+  /** Roles (spec 2026-12-31): their files, a proposal's answer, a launch with one. */
+  RoleListSchema, RoleSaveSchema, RoleDeleteSchema, RoleHistorySchema, RoleAnswerSchema, RoleLaunchSchema, ToolDefaultSchema,
   PacksListSchema, PacksImageSchema, PacksUploadSchema, PacksInspectSchema, PacksInstallSchema, PacksExportSchema, PacksRemoveSchema, PacksGallerySchema, PacksPreviewSchema, PacksDownloadSchema, PacksShareSchema,
   /** Routines (spec 2026-11-23): `ledge routine …` and the Routines screens. */
   RoutineListSchema, RoutineCmdSchema, RoutinePreviewSchema,

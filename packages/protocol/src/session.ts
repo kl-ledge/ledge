@@ -6,6 +6,9 @@ export const ToolSchema = z.enum(['claude', 'codex', 'cursor', 'omp', 'agy']);
 /** OMP's `--approval-mode` as Ledge offers it: ask before writes and executions, approve file writes by themselves, or approve everything (auto). */
 export const OmpApprovalSchema = z.enum(['always-ask', 'write', 'yolo']);
 export type OmpApproval = z.infer<typeof OmpApprovalSchema>;
+/** What a role lets its agent do alone (roles spec §5.1): ask before everything, change files, or everything. */
+export const AutonomySchema = z.enum(['demander', 'modifs', 'auto']);
+export type Autonomy = z.infer<typeof AutonomySchema>;
 export type Tool = z.infer<typeof ToolSchema>;
 /** How Ledge drives a session's agent: through a tmux pane (Claude Code, Codex, Cursor Agent), or through the agent's own
  *  JSONL protocol with the daemon owning the process (OMP, spec 2026-10-20 §4). A session without it is a tmux one. */
@@ -236,6 +239,9 @@ export const SessionSchema =z.object({
   permissionMode: z.string().max(40).optional(),
   /** OMP: the approval mode it was launched with, kept by a resume; left out, `always-ask`. */
   approval: OmpApprovalSchema.optional(),
+  /** The role it was launched with (roles spec §5.2), its label then, and the autonomy given at launch: a resume, a model change and a
+   *  relief pass that one, whatever the role's file says since. An autonomy this reader does not know reads as none. */
+  role: z.string().max(40).optional(), roleLabel: z.string().max(200).optional(), autonomy: AutonomySchema.optional().catch(undefined),
   /** agy: the mode arguments it was launched with (`--mode`, `--settings`), given again by a resume. Empty or left out (a
    *  session Ledge 0.73 or before launched, or one it did not launch): agy's own default mode, Auto. */
   agyModeArgs: z.array(z.string()).optional(),
