@@ -1,6 +1,7 @@
-import { doingOf, heirsOf, liveHelpers, taskClosed, type Helper, type Project, type Projects, type Session, type Task } from '@ledge/protocol';
+import { doingOf, heirsOf, liveHelpers, taskClosed, type BackgroundCommand, type Helper, type Project, type Projects, type Session, type Task } from '@ledge/protocol';
 import { botState } from '@ledge/ui/bots/poseFor';
 import { taskOf } from '../../nav/agents';
+import { restingWithWork } from '../../session/background';
 import { sceneOf, sheetState, type AtelierScene, type RigRoomInfo } from '../layout';
 
 /** What the constellation shows, from the Atelier's scene: pure, its places are `place.ts`'s. */
@@ -18,6 +19,8 @@ export interface BoardAgent {
   topic: string | null;
   /** What it is running now, one line. */
   doing: string | null;
+  /** Its turn is over and these still run, oldest first: it counts at work. */
+  scripts: readonly BackgroundCommand[];
   helpers: readonly Helper[];
 }
 /** `key`: a project's id, `rig:<name>` or `NO_PROJECT`; `project` is null for « Sans projet » only (a rig's carries its name and colour). */
@@ -26,12 +29,20 @@ export interface BoardZone { key: string; project: Project | null; rig?: RigRoom
 /** « Sans projet »'s key, the word the project filter uses for it. */
 export const NO_PROJECT = 'none';
 
+const NO_SCRIPTS: readonly BackgroundCommand[] = [];
+/** The commands still running once an agent's turn is over, unless what it asked comes first. Only what its tool reports (Claude Code). */
+export const scriptsOf = (s: Session): readonly BackgroundCommand[] => (s.asks ? NO_SCRIPTS : restingWithWork(s)?.commands ?? NO_SCRIPTS);
+
 export function stateOf(s: Session): BoardState {
   // Even while its helpers still work: what it asked waits on the user.
   if (!s.offline && s.state === 'idle' && s.asks) return 'question';
+  if (scriptsOf(s).length > 0) return 'work';
   const state = sheetState(botState(s), s.offline);
   return state === 'working' ? 'work' : state === 'done' ? 'free' : state;
 }
+
+/** Whole minutes since a date, at the board's clock. */
+export const minutesSince = (at: string, now: number): number => Math.max(0, Math.floor((now - (Date.parse(at) || now)) / 60_000));
 
 /** What the user is waited for, whatever the agent does meanwhile: one back at work keeps the question it asked. */
 export function badgeOf(agent: Pick<BoardAgent, 'state' | 'session'>): 'approval' | 'question' | null {
@@ -158,7 +169,7 @@ export function boardOf(scene: AtelierScene, o: {
     return {
       session, seat, chain: chainIds.get(session.id)!, zone, state: stateOf(session),
       topic: (heldTask(session.id, o.tasks)?.title ?? taskOf(session)) || null,
-      doing: doing ? doing.label || doing.tool : null,
+      doing: doing ? doing.label || doing.tool : null, scripts: scriptsOf(session),
       helpers: o.helpers ? liveHelpers(session) : []
     };
   };

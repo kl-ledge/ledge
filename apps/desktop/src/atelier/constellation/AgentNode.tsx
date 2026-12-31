@@ -2,9 +2,11 @@ import { memo, type CSSProperties, type FocusEvent, type JSX, type MouseEvent, t
 import type { Helper, Session } from '@ledge/protocol';
 import { ProviderLogo, providerOf } from '@ledge/ui/logos/ProviderLogo';
 import { mascotOf, usePack } from '@ledge/ui/pack';
+import { Icon } from '@ledge/ui/ui/icons';
 import { SessionName } from '@ledge/ui/ui/SessionName';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
+import { SHELL_ICONS } from '../../shell/icons';
 import { helperState, sheetState } from '../layout';
 import type { BoardState } from './model';
 import { MOON_MAX, moonsOf, radiusOf } from './moons';
@@ -38,6 +40,8 @@ export interface AgentNodeProps {
   room: number | null;
   /** What it does, or since when it is free. */
   line: string | null;
+  /** At work only through a script its turn left running. */
+  script: boolean;
   helpers: readonly Helper[];
   /** The circle's centre, in its zone. */
   x: number; y: number;
@@ -62,16 +66,17 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
   const tag = badge ?? (state === 'error' ? 'error' : null);
   // As it is read on the board: the name shown, the state, what else is asked, what it does.
   const shown = p.label ? `${p.label} (${p.name})` : p.name;
-  const word = state === 'free' && p.line ? p.line : t.board.state[state];
+  const word = (state === 'free' || p.script) && p.line ? p.line : t.board.state[state];
   const spoken = [shown, word, badge !== null && badge !== state ? t.board.state[badge] : null, p.line === word ? null : p.line, topic].filter(Boolean).join(', ');
   return (
-    <div className={cls('board-agent', `is-${state}`, p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
+    <div className={cls('board-agent', `is-${state}`, p.script && 'is-script', p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
       <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected} title={topic ?? undefined}
         onClick={e => { if (e.ctrlKey || e.metaKey) api.beside(id); else api.toggle(id); }} onContextMenu={e => api.menu(id, e)} onPointerDown={e => api.press(id, e)}
         onPointerEnter={e => { if (e.pointerType !== 'touch') api.hover(id); }} onPointerLeave={() => api.hover(null)}
         onFocus={e => api.focus(id, e)} onBlur={() => api.blur()} className={cls(p.menuOpen && 'menu-open')}>
         <span className={cls('board-ring', pet !== null && 'pet-on')} style={{ width: r * 2, height: r * 2 }}>
           {pet ? <img className="board-pet" src={pet} alt="" draggable={false} /> : <ProviderLogo provider={providerOf(p.tool)} size={Math.round(r * LOGO)} />}
+          {p.script && <i><Icon d={SHELL_ICONS.terminal} size={15} /></i>}
         </span>
         <span className="board-label">
           <b><SessionName session={{ name: p.name, label: p.label }} /></b>

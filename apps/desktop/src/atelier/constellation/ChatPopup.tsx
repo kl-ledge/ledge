@@ -8,8 +8,9 @@ import { startViewOf } from '../../session/defaultView';
 import type { SessionView } from '../../session/prefs';
 import { SESSION_VIEWS } from '../../session/views';
 import { cls } from '../../shell/cls';
+import { SHELL_ICONS } from '../../shell/icons';
 import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
-import { badgeOf, stateOf } from './model';
+import { badgeOf, minutesSince, scriptsOf, stateOf } from './model';
 import { PopupTabs } from './PopupTabs';
 import { TaskList } from './TaskList';
 import type { RenderChat } from './types';
@@ -21,11 +22,13 @@ export interface ChatPopupProps extends PopupPlaceProps {
   /** One of its helpers: its thread. */
   helper?: string;
   /** The open tasks it holds, whoever gave them. */
-  tasks: readonly Task[]; now: number;
+  tasks: readonly Task[];
   /** Whether its agent's screen can be shown here. */
   screen: boolean;
   /** The session that took its seat meanwhile. */
   heir: Session | null;
+  /** The board's clock. */
+  now: number;
   renderChat: RenderChat;
   /** The keys of the page inside, which the board asks before its own. */
   keys: ScreenKeys;
@@ -58,6 +61,7 @@ export function ChatPopup({ session, helper, tasks, now, screen, heir, renderCha
   const chat = useMemo(() => renderChat({ session, ...(helper !== undefined && { helper }), view, onView: setView }), [renderChat, session, helper, view]);
 
   const state = stateOf(session), tone = badgeOf({ state, session }) ?? state;
+  const scripts = helper === undefined ? scriptsOf(session) : [];
   const kid = helper === undefined ? undefined : session.helpers.find(h => h.id === helper);
   const name = session.label ?? session.name;
   const asked = (listed || view === 'terminal') && session.pending && !session.offline;
@@ -85,6 +89,11 @@ export function ChatPopup({ session, helper, tasks, now, screen, heir, renderCha
         </div>
       )}
       <div className="board-popup-body">
+        {scripts.length > 0 && (
+          <ul className="board-popup-live" aria-label={t.board.popup.scripts}>
+            {scripts.map(c => <li key={c.id}><Icon d={SHELL_ICONS.terminal} size={16} /><code>{c.label}</code><small>{t.board.popup.scriptSince(minutesSince(c.since, now))}</small></li>)}
+          </ul>
+        )}
         {listed ? <TaskList tasks={tasks} now={now} /> : <ScreenKeysContext value={keys}><TabPlaceContext value={inside}>{chat}</TabPlaceContext></ScreenKeysContext>}
       </div>
     </section>

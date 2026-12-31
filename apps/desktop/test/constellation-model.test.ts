@@ -56,6 +56,33 @@ describe('state and badge', () => {
   });
 });
 
+describe('a script left running', () => {
+  const background = [{ id: 'c1', label: 'pnpm test:e2e', since: at(0) }];
+  const states = (extra: Partial<Session>) => { const a = only(session('a', { background, ...extra })); return [a.state, a.scripts.length]; };
+
+  it('its turn over, an agent is at work through it, and counted so', () => {
+    expect(states({})).toEqual(['work', 1]);
+    expect(tallyOf(board([session('a', { background }), session('b')]))).toEqual({ work: 1, wait: 0, free: 1 });
+  });
+
+  it('free again once it finished or was stopped (the daemon drops it), or once the session ended', () => {
+    const { background: _gone, ...rest } = session('a', { background });
+    expect(only(rest).state).toBe('free');
+    expect(states({ background: [] })).toEqual(['free', 0]);
+    expect(states({ state: 'exited' })).toEqual(['free', 0]);
+  });
+
+  it('what waits for the user, an error, a start or a lost machine comes first; in its turn it is plainly at work', () => {
+    expect(states({ asks: true })).toEqual(['question', 0]);
+    expect(states({ state: 'waiting_input' })).toEqual(['question', 0]);
+    expect(states({ state: 'waiting_permission' })).toEqual(['approval', 0]);
+    expect(states({ state: 'error' })).toEqual(['error', 0]);
+    expect(states({ state: 'starting' })).toEqual(['starting', 0]);
+    expect(states({ offline: true })).toEqual(['offline', 0]);
+    expect(states({ state: 'working' })).toEqual(['work', 0]);
+  });
+});
+
 describe('what an agent shows', () => {
   it('its topic is the open task it holds, taken first then the latest, else the session\'s', () => {
     const a = session('a', { topic: 'Subject' });

@@ -3,6 +3,7 @@ import type { DeviceWord } from '../settings/recovery';
 
 /** English counts only 1 as singular. */
 const pluralEn = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const lasted = (min: number) => (min < 1 ? 'less than 1 min' : min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(min / 1440)} d`);
 const andList = (xs: readonly string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs);
 /** A device in a sentence: a name the user gave is said bare, a model takes « the » or « this ». */
 const theDevice = (d: DeviceWord) => (d.named ? d.text : `the ${d.text}`);
@@ -976,8 +977,8 @@ export const en: Messages = {
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
-    free: min => (min < 1 ? 'Available just now' : min < 60 ? `Available for ${min} min`
-      : min < 1440 ? `Available for ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Available for ${Math.floor(min / 1440)} d`),
+    free: min => (min < 1 ? 'Available just now' : `Available for ${lasted(min)}`),
+    script: min => `Script running, ${lasted(min)}`,
     working: n => `${n} working`, calm: 'quiet',
     counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
     pair: (a, b, tasks) => `${a} and ${b}: ${tasks}`,
@@ -985,7 +986,7 @@ export const en: Messages = {
     tasks: {
       both: (running, waiting) => `${running} running, ${waiting} waiting`,
       tab: n => (n > 0 ? `Tasks ${n}` : 'Tasks'), running: n => `Running, ${n}`, waiting: n => `Waiting, ${n}`,
-      none: 'No task running or waiting.', taken: d => `taken ${d} ago`, given: d => `given ${d} ago`, underMinute: 'less than 1 min'
+      none: 'No task running or waiting.', taken: min => `taken ${lasted(min)} ago`, given: min => `given ${lasted(min)} ago`
     },
     hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
     empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.`, noRepo: 'this project' },
@@ -997,6 +998,7 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
+      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
       messages: 'Messages',

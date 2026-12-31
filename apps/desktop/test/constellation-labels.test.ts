@@ -4,7 +4,7 @@ import type { BoardAgent } from '../src/atelier/constellation/model';
 
 const ZONE = { x: 0, w: 820 };
 const one = (id: string, x: number, y: number, topic: string, o: { pet?: boolean; zone?: { x: number; w: number }; pending?: boolean } = {}): Labelled => ({
-  agent: { session: { id, name: id, state: o.pending ? 'waiting_permission' : 'working' }, state: o.pending ? 'approval' : 'work', topic, helpers: [] } as unknown as BoardAgent,
+  agent: { session: { id, name: id, state: o.pending ? 'waiting_permission' : 'working' }, state: o.pending ? 'approval' : 'work', topic, helpers: [], scripts: [] } as unknown as BoardAgent,
   at: { x, y }, zone: o.zone ?? ZONE, line: null, pet: o.pet ?? false
 });
 const K = 1.6;

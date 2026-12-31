@@ -95,6 +95,27 @@ describe('the constellation', () => {
     for (const [name, word] of Object.entries(says)) expect(agent(name).getAttribute('aria-label')).toContain(name === 'Fay' ? 'Disponible' : word);
   });
 
+  it('a script its turn left running: at work, since the oldest one, and the time goes on by itself', () => {
+    vi.useFakeTimers();
+    try {
+      const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+      const ada = session('Ada', { background: [{ id: 'c1', label: 'pnpm test:e2e', since: ago(6) }, { id: 'c2', label: 'pnpm dev', since: ago(2) }] });
+      const { rerender } = render(<LangProvider lang="fr">{board([ada, session('Ben')])}</LangProvider>);
+      expect(node('Ada')).toHaveClass('is-work', 'is-script');
+      expect(node('Ada')).toHaveTextContent('Script en cours, 6 min');
+      expect(agent('Ada')).toHaveAccessibleName("Ada, Script en cours, 6 min, Ada's work");
+      expect(node('Ada').querySelector('.board-ring > i svg')).not.toBeNull();
+      expect(zone('Shop')).toHaveTextContent('1 au travail');
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(node('Ada')).toHaveTextContent('Script en cours, 7 min');
+      const { background: _gone, ...done } = ada;
+      rerender(<LangProvider lang="fr">{board([done, session('Ben')])}</LangProvider>);
+      expect(node('Ada')).toHaveClass('is-free');
+      expect(node('Ada')).not.toHaveClass('is-script');
+      expect(node('Ada').querySelector('.board-ring > i')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('one at work that still waits for an answer says both', () => {
     render(board([session('Ada', { state: 'working', asks: true, running: [{ tool: 'Bash', label: 'pnpm test', since: soon() }] })]));
     expect(node('Ada')).toHaveTextContent('pnpm test');

@@ -30,7 +30,7 @@ import { Counters } from './Counters';
 import { detailAt, labelsOf } from './labels';
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
-import { badgeOf, countedIn, drawnOf, tallyOf, type BoardAgent, type Count } from './model';
+import { badgeOf, countedIn, drawnOf, minutesSince, tallyOf, type BoardAgent, type Count } from './model';
 import { radiusOf } from './moons';
 import { useBoardMotion } from './motion/useBoardMotion';
 import { PairPopup } from './PairPopup';
@@ -97,9 +97,10 @@ const PET_ROOM = 24;
 const REACH_MS = 400;
 
 /** What an agent does, in words, when it is not the tag's to say. */
-function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
+function lineOf({ state, doing, scripts, session }: BoardAgent, now: number, t: Messages): string | null {
+  if (scripts[0]) return t.board.script(minutesSince(scripts[0].since, now));
   if (state === 'work') return doing ?? t.board.state.work;
-  if (state === 'free') return t.board.free(Math.max(0, Math.floor((now - (Date.parse(session.lastActivityAt) || now)) / 60_000)));
+  if (state === 'free') return t.board.free(minutesSince(session.lastActivityAt, now));
   return state === 'starting' || state === 'offline' ? t.board.state[state] : null;
 }
 
@@ -383,7 +384,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
-              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} room={labels.get(id)?.room ?? null} line={lineOf(agent, now, t)} helpers={agent.helpers}
+              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} script={agent.scripts.length > 0} badge={badgeOf(agent)} topic={agent.topic} room={labels.get(id)?.room ?? null} line={lineOf(agent, now, t)} helpers={agent.helpers}
                 x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={dimmed(agent)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>
