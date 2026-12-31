@@ -62,7 +62,7 @@ function withPart(text: (x: string) => string, part: ReactNode): ReactNode {
 
 /** The IDE's « Nouvelle session » form, in a Modal (docs/mockups/ledge-ide-interactive.html, launchPage()): one row per field, the project
  *  as one of its folders on a machine, each agent's 5 h limit on its tile, and where the session opens. It sends as LaunchComposer does
- *  (send.ts): nothing while a field is missing, a launch is in flight or OMP cannot run on the machine. */
+ *  (send.ts), except that the first message is optional: nothing while a field is missing, a launch is in flight or OMP cannot run on the machine. */
 export function LaunchModal(p: {
   client: DaemonClient; projects: readonly Project[]; machines: readonly MachineState[]; sessions: readonly Session[];
   projectIdOf(s: Session): string | null; wanted: { project?: string; filter?: string };
@@ -136,7 +136,7 @@ export function LaunchModal(p: {
     setForm(f => (f.repos[0] !== undefined && infos.get(f.repos[0])?.exists === false && f.machine !== null ? withMachine(f, projects, f.machine, infos) : f));
   }, [infos, projects]);
 
-  const missing = missingOf(form, machines);
+  const missing = missingOf(form, machines, { promptOptional: true });
   // An agent the chosen machine does not launch (a Windows daemon, a remembered Cursor Agent) gives way to Claude Code.
   useEffect(() => {
     if (!tools.includes(form.tool)) setForm(f => withTool(f, 'claude', loadPick(f.project, 'claude')));
@@ -178,9 +178,9 @@ export function LaunchModal(p: {
   const shown = clean || auto;
   // Local dictation into the first message (spec §5.2, docs/mockups/voice-dictation board 5b): the reply field's mic and states.
   // Enter while listening launches once the final text is in; a click on the mic gives the field the focus first, so the final
-  // text lands as one undo step (spec §5.3).
+  // text lands as one undo step (spec §5.3). A dictation that heard nothing launches nothing by itself, though the message is optional.
   const setPrompt = (prompt: string) => setForm(f => ({ ...f, prompt }));
-  const voice = useDictation(field, { value: form.prompt, setValue: setPrompt, onSubmit: submit });
+  const voice = useDictation(field, { value: form.prompt, setValue: setPrompt, onSubmit: () => { if (form.prompt.trim()) submit(); } });
   const focusFirst = (go: () => void) => () => { field.current?.focus(); go(); };
   const dictation = { ...voice, micClick: focusFirst(voice.micClick), micDown: focusFirst(voice.micDown) };
   const listening = voice.state === 'listening';
@@ -287,7 +287,7 @@ export function LaunchModal(p: {
         <div className="launch-modal-dict">
           {voice.state === 'error' && <DictationNotice error={voice.error} onOpenWindowsSettings={actOnNotice(openMicPrivacy)} onOpenSettings={actOnNotice(p.onDictationSettings)} />}
           <div className="launch-modal-msg">
-            <textarea id={lbl('msg')} ref={field} className={cls('launch-modal-ta', tail && 'cw-dictating')} value={form.prompt} aria-invalid={tried && !form.prompt.trim()}
+            <textarea id={lbl('msg')} ref={field} className={cls('launch-modal-ta', tail && 'cw-dictating')} value={form.prompt}
               onChange={e => setPrompt(e.target.value)}
               // Keys dictation takes (Enter, Escape, the shortcut while listening) stop here: Ctrl+Entrée would launch the partial text.
               onKeyDown={e => { if (voice.onKeyDown(e)) e.stopPropagation(); }} />

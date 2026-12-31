@@ -125,13 +125,12 @@ describe('LaunchModal', () => {
     expect(screen.getByRole('button', { name: /^Claude Code/ })).toHaveTextContent('Limite non lue');
   });
 
-  it('« Lancer » looks disabled while a field is missing (the empty message at opening), then not', async () => {
-    const user = userEvent.setup();
-    render(ui(props()));
-    const go = screen.getByRole('button', { name: /Lancer/ });
-    expect(go).toHaveAttribute('aria-disabled', 'true');
-    await user.keyboard('Go');
-    expect(go).toHaveAttribute('aria-disabled', 'false');
+  it('« Lancer » is ready at opening, without a message; it looks disabled while no machine is online', async () => {
+    const p = props();
+    const view = render(ui(p));
+    expect(screen.getByRole('button', { name: /Lancer/ })).toHaveAttribute('aria-disabled', 'false');
+    view.rerender(ui({ ...p, machines: p.machines.map(m => ({ ...m, ready: false })) }));
+    expect(screen.getByRole('button', { name: /Lancer/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('OMP unavailable on the machine blocks sending: the reason shows, Ctrl+Entrée sends nothing', async () => {
@@ -203,14 +202,20 @@ describe('LaunchModal', () => {
     expect(p.onLaunch).toHaveBeenCalledTimes(1);
   });
 
-  it('an empty message is named and marked, nothing is sent; Enter alone in the textarea is a newline', async () => {
+  it('an empty message launches a session that waits for its first one: no prompt is sent', async () => {
     const user = userEvent.setup();
     const p = props();
     render(ui(p));
-    await user.keyboard(ctrlEnter);
-    expect(p.onLaunch).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Premier message' })).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('Écrivez la consigne');
+    await user.keyboard(`  ${ctrlEnter}`);
+    expect(p.onLaunch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(p.onLaunch).mock.calls[0]![0]).not.toHaveProperty('prompt');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Enter alone in the message is a newline', async () => {
+    const user = userEvent.setup();
+    const p = props();
+    render(ui(p));
     await user.keyboard('a{Enter}b');
     expect(screen.getByRole('textbox', { name: 'Premier message' })).toHaveValue('a\nb');
     expect(p.onLaunch).not.toHaveBeenCalled();
