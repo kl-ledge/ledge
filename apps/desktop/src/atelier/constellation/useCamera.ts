@@ -40,6 +40,8 @@ export interface CameraApi {
   frame(box: Box): void;
   /** Brings a board point to the centre when it is out of sight or against an edge. */
   reveal(p: Spot): void;
+  /** While the user reads a popup or carries an agent, a longer word in Ledge's corner does not move the board: it waits for the end. */
+  hold(on: boolean): void;
   /** + (and =), −, 0, Space. */
   keys: ScreenKeyHandler;
   /** Space is held: a press on a zone's title holds the board, not the zone. */
@@ -108,6 +110,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     let whole = true;
     /** Where Ledge's corner ended at the last fit of the whole board: what it says since then may be longer. */
     let cornerEnd = BESIDE.left;
+    let held = false;
     /** Stops the frame a glide waits for, in the window that owes it. */
     let drop = () => {};
     /** Where a glide ends. */
@@ -196,6 +199,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
       if (smooth) glide(to);
       else { jump(to); settle(); }
     };
+    /** The corner says something longer: a whole board leaves it its room. Shorter, it moves nothing. */
+    const makeRoom = () => { if (!held && whole && endOf(cornerOf()) > cornerEnd) refit(true); };
     const toScreen = (p: Spot): Spot => ({ x: p.x * now.s + now.x, y: p.y * now.s + now.y });
 
     return {
@@ -219,6 +224,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
         keepWhole(false);
         glide({ s: now.s, x: now.x + size.w / 2 - x, y: now.y + size.h / 2 - y });
       },
+      hold(on: boolean) { held = on; if (!on) makeRoom(); },
       // For the hook's own effects and gestures.
       hand: {
         halt, settle, around, jump, wheel(c: Camera) {
@@ -238,9 +244,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
           size = next;
           return changed;
         },
-        /** The corner says something longer: a whole board leaves it its room. Shorter, it moves nothing. */
-        corner() { if (whole && endOf(cornerOf()) > cornerEnd) refit(true); },
-        refit
+        makeRoom, refit
       }
     };
   }, []);
@@ -257,7 +261,7 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const stage = stageRef.current;
     if (!stage) return;
     // Each window tells sizes as it draws: a main window out of sight would tell nothing of a detached one.
-    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); else api.hand.corner(); });
+    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); else api.hand.makeRoom(); });
     observer.observe(stage);
     const corner = stage.querySelector(CORNER);
     if (corner) observer.observe(corner);

@@ -402,6 +402,32 @@ test('a message between agents: the bubble over Otto, an upright envelope to Nov
   expect(await seen(), 'nothing flew').toEqual([]);
 });
 
+test('a recent count without a place shows once its agent is pointed at, and the mouse reaches it', async ({ page }) => {
+  const daemon = await openBoard(page);
+  await page.keyboard.press('+');
+  await settled(page);
+  // An arrival has the others stand elsewhere: Otto is then right over Nova, and his name and his tag fill what is between them.
+  daemon.upsert(session('zed', { name: 'Zed', cwd: '/w/ledge', project: 'ledge', topic: 'Read the logs', startedAt: new Date().toISOString() }));
+  pushLinks(daemon, [...LINKS(), { a: 'nova', b: 'zed', n: 1, at: new Date().toISOString() }]);
+  await expect(agent(page, 'zed')).toBeVisible();
+  await calm(page);
+  daemon.remove('zed');
+  await expect(agents(page)).toHaveCount(TEAM.length);
+  await calm(page);
+  await untouched(page);
+  const count = stage(page).getByRole('button', { name: /^Nova and Otto, 5 messages/ });
+  await expect(count).toHaveClass(/unseen/);
+  const nova = await circle(page, 'nova');
+  await page.mouse.move(nova.x, nova.y);
+  await expect(count).not.toHaveClass(/unseen/);
+  const box = (await count.boundingBox())!, to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.board-chip')?.getAttribute('aria-label') ?? null, to)).toMatch(/^Nova and Otto/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(popup(page)).toHaveClass(/is-pair/);
+});
+
 test('arrival and exit leave no extra element', async ({ page }) => {
   const daemon = await openBoard(page);
   // The first chat takes the board's hint away for good: it is no part of what is compared.

@@ -79,6 +79,22 @@ describe("the board's camera", () => {
       expect(cam.fitted).toBe(true);
     });
 
+    it('while the view is held it stays, then leaves the longer word its room, unless a hand moved it meanwhile', () => {
+      render(<Stage world={TALL} corner />);
+      const at = middle();
+      act(() => cam.hold(true));
+      say(282);
+      expect(middle()).toBe(at);
+      act(() => cam.hold(false));
+      expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
+      act(() => cam.hold(true));
+      say(320);
+      act(() => cam.panBy(10, 0));
+      const moved = middle();
+      act(() => cam.hold(false));
+      expect(middle()).toBe(moved);
+    });
+
     it('once the view was moved by hand, the view stays and the corner keeps the room it had', () => {
       render(<Stage world={TALL} corner />);
       act(() => cam.panBy(10, 0));

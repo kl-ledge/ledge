@@ -1,4 +1,4 @@
-import { memo, type FocusEvent, type JSX } from 'react';
+import { memo, useLayoutEffect, type FocusEvent, type JSX, type RefObject } from 'react';
 import { Icon } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
 import { cls } from '../../shell/cls';
@@ -35,7 +35,7 @@ export function lineCurve({ a, b }: Pick<BoardLink, 'a' | 'b'>, ends: ReadonlyMa
  * pale, their count unseen but there for the Tab key, after every agent. With an agent pointed at, its own lines alone are lit,
  * each with its count. This comes after the zones in the page; z-index paints the lines under them (constellation.css).
  */
-export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, reached, flying, scale, far, onPair, api }: {
+export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, reached, flying, scale, far, onPair, api, atRest }: {
   lines: readonly BoardLink[]; ends: ReadonlyMap<string, LinkEnd>;
   /** The agent hovered, focused or chosen. */
   pointed: string | null;
@@ -51,6 +51,8 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
   far: boolean;
   onPair(line: BoardLink): void;
   api: CountApi;
+  /** Told here: the keys of the lines whose count shows with nobody pointed at. */
+  atRest: RefObject<ReadonlySet<string>>;
 }): JSX.Element {
   const { t } = useI18n();
   const taken = [...ends.values()].flatMap(e => e.taken);
@@ -63,17 +65,24 @@ export const LinkLayer = memo(function LinkLayer({ lines, ends, pointed, pair, r
     return [{ key, line, a, b, curve, lit, own, told: lit || own }];
   });
   const textOf = (line: BoardLink) => (line.count > 0 ? String(line.count) : t.board.task);
-  // Each count takes its place before the next one looks for its own; one that is only reached moves none of the others.
+  // Each count takes its place before the next one looks for its own; one that is only reached, or must show without a free place, comes
+  // after and moves none of the others.
   const spots = new Map<string, Spot>(), curves = drawn.map(d => d.curve);
-  for (const d of [...drawn.filter(x => x.own), ...drawn.filter(x => x.told && !x.own)]) {
-    const width = far && d.line.task ? ICON_HALF : ICON_HALF + 2 + textOf(d.line).length * LETTER_HALF;
-    // Without a place that reads as its line's, it is not told, as an old one; but one that is pointed at or chosen always shows.
-    const spot = chipSpot(d.curve, taken, scale, width, curves) ?? (d.lit ? chipOn(d.curve, taken, scale, width) : null);
-    if (!spot) continue;
-    const w = width * scale, h = CHIP_HALF.h * scale;
+  const widthOf = ({ line }: { line: BoardLink }) => (far && line.task ? ICON_HALF : ICON_HALF + 2 + textOf(line).length * LETTER_HALF);
+  const put = (d: (typeof drawn)[number], spot: Spot) => {
+    const w = widthOf(d) * scale, h = CHIP_HALF.h * scale;
     taken.push({ x0: spot.x - w, y0: spot.y - h, x1: spot.x + w, y1: spot.y + h });
     spots.set(d.key, spot);
+  };
+  // Without a place that reads as its line's, a count is not told, as an old one; but one that is pointed at or chosen always shows.
+  const crowded: typeof drawn = [];
+  for (const d of [...drawn.filter(x => x.own), ...drawn.filter(x => x.told && !x.own)]) {
+    const spot = chipSpot(d.curve, taken, scale, widthOf(d), curves);
+    if (spot) put(d, spot); else if (d.lit) crowded.push(d);
   }
+  const free = drawn.filter(d => d.own && spots.has(d.key)).map(d => d.line.key);
+  for (const d of crowded) put(d, chipOn(d.curve, taken, scale, widthOf(d)));
+  useLayoutEffect(() => { if (pointed === null) atRest.current = new Set(free); });
   // The Tab key goes from count to count as it went from agent to agent, whatever the sessions' ids.
   const rank = new Map([...ends.keys()].map((id, i) => [id, i]));
   const ranks = ({ a, b }: BoardLink) => [rank.get(a)!, rank.get(b)!].sort((x, y) => x - y) as [number, number];

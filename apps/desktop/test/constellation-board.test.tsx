@@ -14,6 +14,8 @@ import { LangProvider } from '../src/i18n/lang';
 import { mainOrder } from '../src/nav/agents';
 import { BOARDS, PROJECTS as BOARD_PROJECTS, projectIdOf as boardProjectOf } from './constellation-boards';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
+import { LinkLayer, type LinkEnd } from '../src/atelier/constellation/LinkLayer';
+import type { BoardLink } from '../src/atelier/constellation/links';
 
 // How many times each agent's name was drawn: the node draws its own only when something it shows changed.
 const draws = vi.hoisted(() => new Map<string, number>());
@@ -266,6 +268,33 @@ describe("the bar's counters", () => {
     fireEvent.click(counter('1 available'));
     fireEvent.click(screen.getByRole('button', { name: /^Ada and Ben/ }));
     expect(dimmed()).toEqual([]);
+  });
+});
+
+describe("Ledge's longer words", () => {
+  let width = 100, tell = () => {};
+  beforeEach(() => {
+    width = 100;
+    vi.stubGlobal('ResizeObserver', class { constructor(private readonly fn: () => void) {} observe(el: Element) { if (el.matches('.ledge-corner')) tell = this.fn; } unobserve() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(520);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.ledge-corner') ? width : 0; });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const longer = () => act(() => { width = 700; tell(); });
+
+  it.each([
+    ['a chat', () => { fireEvent.click(agent('Ada')); }, () => { fireEvent.click(agent('Ada')); }],
+    ['a carried agent', () => { fireEvent.pointerDown(agent('Ada'), { pointerId: 1, button: 0, clientX: 10, clientY: 10 }); fireEvent.pointerMove(window, { pointerId: 1, buttons: 1, clientX: 40, clientY: 10 }); }, () => { fireEvent.pointerUp(window, { pointerId: 1 }); }]
+  ])('wait for the end of %s before the board makes room for them', (_, begin, end) => {
+    render(board([{ ...TEAM[0]!, source: 'launcher' }, ...TEAM.slice(1)]));
+    const whole = world().style.transform;
+    begin();
+    expect(world().style.transform, 'the board had no need to slide').toBe(whole);
+    longer();
+    expect(world().style.transform).toBe(whole);
+    end();
+    expect(world().style.transform).not.toBe(whole);
   });
 });
 
@@ -606,6 +635,54 @@ describe('no label nor count covers a name, a circle or another count', () => {
       for (const o of circles) if (onCircle(l, o)) over.push(`the label of ${l.what} over the circle of ${o.what}`);
     });
     expect(over).toEqual([]);
+  });
+
+  it('a recent count without a place shows with its agent, long enough for the pointer to reach it', () => {
+    vi.useFakeTimers();
+    try {
+      opening('main', 560, 757);
+      const chip = screen.getByRole('button', { name: /^Basile et Capucine/ }), circle = agent('Basile');
+      expect(chip, 'hidden at rest').toHaveClass('unseen');
+      fireEvent.pointerEnter(circle);
+      expect(chip).not.toHaveClass('unseen');
+      fireEvent.pointerLeave(circle);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(chip).not.toHaveClass('unseen');
+      fireEvent.pointerEnter(chip);
+      act(() => { vi.advanceTimersByTime(5000); });
+      fireEvent.click(chip);
+      expect(chip).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(chip);
+      fireEvent.pointerLeave(chip);
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(chip).toHaveClass('unseen');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('an agent whose counts all show without it is left at once', () => {
+    render(board(TEAM, { links: [link('ada', 'ben')] }));
+    fireEvent.pointerEnter(agent('Ada'));
+    expect(node('Cleo')).toHaveClass('dim');
+    fireEvent.pointerLeave(agent('Ada'));
+    expect(node('Cleo')).not.toHaveClass('dim');
+  });
+
+  it('a count that must show without a place moves none of the others', () => {
+    const at = (seat: string, x: number, y: number, taken: LinkEnd['taken'] = []): [string, LinkEnd] => [seat, { x, y, r: 10, seat, zone: seat, name: seat, taken, badge: null, waits: false }];
+    // A gap between two walls where the two lines cross: the short count fits in it, the long one does not.
+    const ends = new Map([at('a', 0, 0), at('b', 1000, 0), at('c', 500, -400), at('d', 500, 400), at('wall', 0, 900, [{ x0: -500, y0: -500, x1: 465, y1: 500 }, { x0: 560, y0: -500, x1: 1500, y1: 500 }])]);
+    const line = (a: string, b: string, count: number): BoardLink => ({ key: `${a}\n${b}`, a, b, count, at: 0, hot: true, task: null });
+    const lines = [line('a', 'b', 1234567), line('c', 'd', 5)], none = { hover() {}, focus() {}, blur() {} };
+    const layer = (reached: string | null) => <LinkLayer lines={lines} ends={ends} pointed={null} pair={null} reached={reached} flying={new Set()} scale={1} far={false} onPair={() => {}} api={none} atRest={{ current: new Set() }} />;
+    const { rerender } = render(layer(null));
+    const chip = (name: RegExp) => screen.getByRole('button', { name });
+    const place = () => { const { left, top } = chip(/^c and d/).style; return [left, top]; };
+    const before = place();
+    expect(chip(/^a and b/)).toHaveClass('unseen');
+    rerender(layer('a\nb'));
+    expect(chip(/^a and b/)).not.toHaveClass('unseen');
+    expect(chip(/^c and d/)).not.toHaveClass('unseen');
+    expect(place()).toEqual(before);
   });
 
   it('an ordinary window opens on what each agent works on, one line each', () => {
