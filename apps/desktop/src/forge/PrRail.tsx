@@ -46,7 +46,7 @@ export function PrRail({ pr, detail, conditions, agent, mandate, others, now, on
       </>)}
       {card(<>{f.pipeline} <span className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</span>{detail.jobs.length > 0 && <button type="button" className="prs-btn q" onClick={onPipeline}>{f.pipeDetail}</button>}</>,
         pr.pipeline === 'none' && !detail.jobs.length ? <small>{f.noPipeline}</small> : <>{!!pr.stages?.length && <StageBars stages={pr.stages} />}<small>{pr.pipelineEndedAt ? f.ended(agoText(t, pr.pipelineEndedAt, now)) : f.pipeState[pr.pipeline]}</small></>)}
-      {(!review || mandate) && <AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} onOpen={onOpenAgent} />}
+      {(!review || mandate) && <AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />}
       {related.length > 0 && card(<>{f.sameTicket} <span className="prp-tk">{ticketOf(pr)}</span></>, related.map(r => {
         const fact = prFact(r);
         return <button key={r.id} type="button" className="prp-lnk" onClick={() => onOpenPr(r)}><span>{r.title}</span><small>{r.repo} {r.ref} · <span className={fact.kind === 'merged' ? 'ok' : undefined}>{factText(fact, t, r.target)}</span></small></button>;

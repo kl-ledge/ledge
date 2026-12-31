@@ -110,6 +110,12 @@ describe('« Fusionner ensuite »', () => {
     const x: PrText = { id: 'r', at: { kind: 'reply', threadId: 't1' }, body: 'Oui', headSha: 'a'.repeat(40), by: 'lou', state: 'proposed' };
     await page(pr(), { mandate: waiting(), texts: [x] }); expect(banner().getByText('1 texte à relire')).toBeTruthy();
   });
+  it.each([['forge', /GitLab ne l’a pas confirmée/], ['something new', /^Agent.*Fusion annulée\.$/]])('%s', async (reason, words) => {
+    await page(pr(), { mandate: mandate({ state: 'done', mergeAfter: { state: 'cancelled', until: ago(-1), reason } }) }); expect(agentCard()).toHaveTextContent(words);
+  });
+  it('its copy kept, for what it may still hold', async () => {
+    await page(pr({ state: 'merged' }), { mandate: mandate({ state: 'done', kept: { path: '/home/ana/copy', why: 'unpushed' } }) }); expect(agentCard()).toHaveTextContent('Sa copie de travail est gardée');
+  });
   it('given up by Ledge, it says why', async () => {
     await page(pr(), { mandate: mandate({ state: 'done', mergeAfter: { state: 'cancelled', until: ago(-1), reason: 'commented' } }) });
     expect(agentCard()).toHaveTextContent('Fusion annulée : un collègue a écrit.');

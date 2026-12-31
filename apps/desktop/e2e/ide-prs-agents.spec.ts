@@ -21,7 +21,7 @@ const VAT = "@@ -1,3 +1,6 @@\n const RATES = { BE: 21, FR: 20, DE: 19, LU: 17 };
 const thread = (id: string, line: number, code: string, body: string): PrThread => ({ id, resolvable: true, resolved: false, file: 'src/cart/merge.ts', line, code, comments: [{ id: `c-${id}`, author: 'lea.martin', at: ago(60), body }] });
 const base: Omit<PrDetail, 'pr'> = { description: 'Le panier d’un visiteur est gardé, puis réuni avec celui de son compte.', author: 'ana.roy', reviewers: [{ name: 'lea.martin', state: 'pending' }], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: '', mergeBlockers: [], verdicts: ['comment'], here: true };
 const DETAILS: Record<string, Omit<PrDetail, 'pr'>> = {
-  [MINE.id]: { ...base, files: [{ path: 'src/cart/merge.ts', added: 2, removed: 1, patch: CART, print: 'p1' }], threads: [
+  [MINE.id]: { ...base, mergeBlockers: ['not_approved'], files: [{ path: 'src/cart/merge.ts', added: 2, removed: 1, patch: CART, print: 'p1' }], threads: [
     thread('t1', 12, '+    if (!same) a.lines.push(line);', 'Et les quantités, quand l’article est déjà dans le panier du compte ?'), thread('t2', 11, '+    const same = a.lines.find(x => x.id === line.id);', 'Un panier expiré est-il ignoré ?')] },
   [THEIRS.id]: { ...base, author: 'lea.martin', reviewers: [], verdicts: ['comment', 'changes', 'approve'], here: false, files: [{ path: 'src/invoice/vat.ts', added: 4, removed: 1, patch: VAT, print: 'p2' }] },
   [PLANNED.id]: base
@@ -109,7 +109,7 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     await page.keyboard.press('Escape');
     await app.row(MINE.title).locator('.com').click();
     const mine = app.tab('!218'), now = mine.locator('.prp-now');
-    await expect(now.getByRole('button')).toHaveCount(1);
+    await expect(now.locator('.pri')).toBeVisible();
     await shot('own');
     app.put([mandate(MINE, { state: 'working' })]);
     await expect(now.locator('.prp-spin')).toBeVisible();
