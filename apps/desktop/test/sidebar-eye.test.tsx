@@ -17,7 +17,7 @@ const projectsBox = (side: ReturnType<typeof within>) => within(side.getByRole('
 const heads = () => [...document.querySelectorAll('.st-tree .st-project .st-main strong')].map(e => e.textContent);
 
 type User = Awaited<ReturnType<typeof boot>>['user'];
-const view = (box: ReturnType<typeof within>) => box.getByRole('button', { name: 'View' });
+const view = (box: ReturnType<typeof within>) => box.getByRole('button', { name: 'View options' });
 /** « Hide what is finished » in the View menu: whether it is on, then the menu closed as it was found. */
 async function hides(box: ReturnType<typeof within>, user: User): Promise<string | null> {
   await user.click(view(box));
@@ -101,7 +101,7 @@ describe('« Hide what is finished »', () => {
     const { side, user } = await boot({ projects: TWO_PROJECTS, sessions: [] });
     const box = projectsBox(side);
     // The projects come after the snapshot: the header is whole once they are in.
-    await box.findByRole('button', { name: 'View' });
+    await box.findByRole('button', { name: 'View options' });
     expect(box.getByRole('status')).toHaveTextContent(/^No session yet\.A session runs an agent in a folder or a project\.$/);
     expect(box.getByRole('button', { name: 'New session' })).toBeVisible();
     view(box).focus();

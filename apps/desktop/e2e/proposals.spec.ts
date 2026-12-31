@@ -70,7 +70,7 @@ test('New project › Let Ledge do it: the steps, then the proposal; uncheck one
   const made = sent[0]!.projects.projects.find(p => p.name === 'Paper')!;
   expect(made.repos).toEqual([{ machine: 'local', path: '/w/paper-fonts' }, { machine: 'local', path: '/w/paper-render' }]);
   // The explorer keeps a project with no live agent out until « Hide what is finished » is off: then Paper is there.
-  await page.locator('.st-head').getByRole('button', { name: 'View' }).click();
+  await page.locator('.st-head').getByRole('button', { name: 'View options' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Hide what is finished', checked: true }).click();
   await expect(sidebarProjects(page).getByRole('button', { name: /^Paper/ })).toBeVisible();
 });

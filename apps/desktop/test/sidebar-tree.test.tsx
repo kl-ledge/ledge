@@ -111,12 +111,12 @@ describe('the sidebar tree', () => {
     const projects = within(side.getByRole('region', { name: 'Projects' }));
     expect(projects.queryByRole('button', { name: 'New project' })).toBeNull();
     const choose = async (role: 'menuitemcheckbox' | 'menuitem', name: string) => {
-      await user.click(projects.getByRole('button', { name: 'View' }));
-      await user.click(within(screen.getByRole('menu', { name: 'View' })).getByRole(role, { name }));
+      await user.click(projects.getByRole('button', { name: 'View options' }));
+      await user.click(within(screen.getByRole('menu', { name: 'View options' })).getByRole(role, { name }));
       expect(screen.queryByRole('menu')).toBeNull();
     };
-    await user.click(projects.getByRole('button', { name: 'View' }));
-    expect(within(screen.getByRole('menu', { name: 'View' })).getAllByRole('menuitemcheckbox').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-checked'), b.getAttribute('aria-keyshortcuts')])).toEqual([
+    await user.click(projects.getByRole('button', { name: 'View options' }));
+    expect(within(screen.getByRole('menu', { name: 'View options' })).getAllByRole('menuitemcheckbox').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-checked'), b.getAttribute('aria-keyshortcuts')])).toEqual([
       ['Hide what is finished', 'true', 'H'], ['Group by branch', 'true', 'B'], ['Dense view', 'false', 'D']
     ]);
     expect(screen.getByRole('menuitemcheckbox', { name: 'Hide what is finished' })).toHaveAccessibleDescription(/^Finished/);
@@ -124,7 +124,7 @@ describe('the sidebar tree', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Fold all' })).toHaveFocus();
     await user.keyboard('{Escape}');
-    expect(projects.getByRole('button', { name: 'View' })).toHaveFocus();
+    expect(projects.getByRole('button', { name: 'View options' })).toHaveFocus();
 
     await choose('menuitemcheckbox', 'Hide what is finished');
     expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
@@ -145,11 +145,11 @@ describe('the sidebar tree', () => {
     expect(add).toBeVisible();
     await user.click(add);
     const form = within(await screen.findByRole('dialog', { name: 'New session' }));
-    expect(form.getByRole('button', { name: /^Project Payment/ })).toBeVisible();
+    expect(form.getByRole('button', { name: /^Project: Payment/ })).toBeVisible();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(side.getByRole('button', { name: 'New session' }));
-    expect(within(await screen.findByRole('dialog', { name: 'New session' })).getByRole('button', { name: /^Project Ledge/ })).toBeVisible();
+    expect(within(await screen.findByRole('dialog', { name: 'New session' })).getByRole('button', { name: /^Project: Ledge/ })).toBeVisible();
   });
 
   it('not grouped, each session has its branch after its name', async () => {

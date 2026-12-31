@@ -52,7 +52,7 @@ export const en: Messages = {
     allow: 'Yes', deny: 'No', reply: 'Reply', see: 'View',
     ofHelper: (parent) => `↳ ${parent}`,
     view: {
-      label: 'View', hideDone: 'Hide what is finished',
+      label: 'View options', hideDone: 'Hide what is finished',
       hides: (n) => (n ? `Finished, and ${n} ${pluralEn(n, 'project', 'projects')} with no live agent` : 'Finished sessions'),
       byBranch: 'Group by branch', dense: 'Dense view', foldAll: 'Fold all', unfoldAll: 'Unfold all', manage: 'Manage projects…'
     },
