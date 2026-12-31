@@ -241,6 +241,31 @@ describe('one popup', () => {
       rerender(app([both()]));
       expect(chip('2 commands')).toHaveAttribute('aria-expanded', 'false');
     });
+
+    it('is walked with Tab: the list comes after its count, and leaving both closes it', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      const row = within(list('Active subagents')!).getAllByRole('button')[0]!;
+      expect(chip('2 subagents').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      act(() => row.focus());
+      expect(list('Active subagents')).not.toBeNull();
+      act(() => inside().getByRole('textbox').focus());
+      expect(list('Active subagents')).toBeNull();
+    });
+
+    it('gives the focus to the reply field when what it lists ends', () => {
+      const { rerender } = render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      act(() => within(list('Active subagents')!).getAllByRole('button')[0]!.focus());
+      rerender(app([both({ helpers: [] })]));
+      expect(inside().getByRole('textbox')).toHaveFocus();
+      click(chip('2 commands'));
+      act(() => chip('2 commands').focus());
+      rerender(app([both({ helpers: [], background: [] })]));
+      expect(inside().getByRole('textbox')).toHaveFocus();
+    });
   });
 
   it("a helper's thread, then its parent's with a click on the agent", () => {

@@ -17,6 +17,8 @@ export interface WorkLineProps extends Omit<SubagentsDockProps, 'hasPending' | '
   onOpen(next: WorkList | null): void;
 }
 
+const replyField = (line: HTMLElement | null): HTMLElement | null => line?.closest('.session-reply')?.querySelector<HTMLElement>('textarea') ?? null;
+
 /** The list's tallest, its title included, and the least it keeps where a request card leaves no room. */
 const LIST_MAX = 250, LIST_MIN = 90, LIST_GAP = 12;
 
@@ -37,15 +39,25 @@ export function WorkLine({ helpers, commands, open, onOpen, onOpenHelper, ...row
   useLayoutEffect(() => {
     const line = root.current, page = line?.closest('.session-page');
     if (!open || !line || !page) return;
-    setRoom(Math.min(LIST_MAX, Math.max(LIST_MIN, line.getBoundingClientRect().top - page.getBoundingClientRect().top - LIST_GAP)));
+    const measure = () => setRoom(Math.min(LIST_MAX, Math.max(LIST_MIN, line.getBoundingClientRect().top - page.getBoundingClientRect().top - LIST_GAP)));
+    measure();
+    // A request card that comes, or the chat resized, moves the line while its list is open.
+    const seen = new ResizeObserver(measure);
+    seen.observe(page);
+    if (line.parentElement) seen.observe(line.parentElement);
+    return () => seen.disconnect();
   }, [open]);
-  // The focus was in the list that went: its count takes it.
+  // The focus was in the list that went: its count takes it, or the reply field when the count went too.
   const before = useRef(open);
   useLayoutEffect(() => {
     const was = before.current, page = root.current?.ownerDocument;
     before.current = open;
-    if (was && !open && page?.activeElement === page?.body) root.current?.querySelector<HTMLElement>(`[data-work="${was}"]`)?.focus();
+    if (was && !open && page?.activeElement === page?.body) (root.current?.querySelector<HTMLElement>(`[data-work="${was}"]`) ?? replyField(root.current))?.focus();
   }, [open]);
+  useLayoutEffect(() => {
+    const line = root.current, field = replyField(line);
+    return () => { if (before.current && line?.contains(line.ownerDocument.activeElement)) field?.focus(); };
+  }, []);
   useEffect(() => {
     const page = root.current?.ownerDocument;
     if (!open || !page) return;
@@ -61,17 +73,17 @@ export function WorkLine({ helpers, commands, open, onOpen, onOpenHelper, ...row
     </button>
   );
   return (
-    <div ref={root} className="work-line">
+    <div ref={root} className="work-line" onBlur={e => { if (open && e.relatedTarget && !root.current?.contains(e.relatedTarget)) onOpen(null); }}>
+      {sorted.length > 0 && chip('helpers', <SubagentMark state={sorted[0]!.state} offline={rows.offline} />,
+        [td.count(sorted.length), approvals > 0 ? td.approvals(approvals) : urgent > 0 ? td.waiting(urgent) : null].filter(Boolean).join(', '),
+        approvals > 0 ? 'is-approval' : urgent > 0 ? 'is-question' : undefined)}
+      {commands.length > 0 && chip('commands', <Icon d={SHELL_ICONS.terminal} size={14} />, tc.count(commands.length), 'is-commands')}
       {open && (
         <div className={cls('work-list', open === 'commands' && 'cmd-dock')} role="region" aria-label={open === 'helpers' ? td.label : tc.label} style={{ maxHeight: room }}>
           <h3>{open === 'helpers' ? td.title : tc.label}</h3>
           {open === 'helpers' ? <SubagentList {...rows} helpers={sorted} activeHelperId={null} onOpenHelper={id => { onOpen(null); onOpenHelper(id); }} /> : <CommandList commands={commands} now={rows.now} />}
         </div>
       )}
-      {sorted.length > 0 && chip('helpers', <SubagentMark state={sorted[0]!.state} offline={rows.offline} />,
-        [td.count(sorted.length), approvals > 0 ? td.approvals(approvals) : urgent > 0 ? td.waiting(urgent) : null].filter(Boolean).join(', '),
-        approvals > 0 ? 'is-approval' : urgent > 0 ? 'is-question' : undefined)}
-      {commands.length > 0 && chip('commands', <Icon d={SHELL_ICONS.terminal} size={14} />, tc.count(commands.length), 'is-commands')}
     </div>
   );
 }
