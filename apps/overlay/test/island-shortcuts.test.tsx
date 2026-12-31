@@ -20,7 +20,7 @@ const phase = () => document.querySelector('[data-surface]')?.getAttribute('data
  *  keys), D on an open card, and Ledge Desktop's tries through the shared storage. */
 describe('the island’s shortcuts', () => {
   let mock: Awaited<ReturnType<typeof createMockDaemon>>; let client: ReturnType<typeof createDaemonClient>; let detach: () => void;
-  const pimAsks = (): Session => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', branch: 'chore/deps', state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm test', tool: 'Bash', source: 'hook' } });
+  const pimAsks = (): Session => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', branch: 'chore/deps', state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm test', tool: 'Bash', source: 'hook' } });
   const say = async (s: Session) => { await act(async () => { mock.upsert(s); await sleep(50); }); await act(async () => { vi.advanceTimersByTime(300); await sleep(10); }); };
   const key = async (o: Parameters<typeof fireEvent.keyDown>[1]) => { await act(async () => { fireEvent.keyDown(window, o); await sleep(20); vi.advanceTimersByTime(400); await sleep(10); }); };
   beforeEach(async () => {

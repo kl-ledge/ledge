@@ -249,7 +249,7 @@ Chosen by the owner on 2026-11-23 (sprints of two weeks, Review on Friday, Plann
 | briefing | Iris | 08:00, 13:30, 16:30, mon-fri | Mail, calendar, invitations, Jira since last run; at 08:00 also 3 lines for the daily (done, next, blocked) and the preparation of the day's meetings |
 | garde-mr | Garde | 10:30, 15:00, mon-fri | MRs waiting for the owner's review > 24 h, own MRs with a failed pipeline or unanswered comment; « À toi »: run `backend-mr-reviewer` / `fsd-mr-reviewer`? |
 | cloture | Iris | 17:15, mon-fri | What was done, Jira worklogs to confirm, what stays open for tomorrow, unpushed branches |
-| prepa-compart | Iris | fri 10:05, weekly | Open subjects and questions with Compart before the Speos/Compart sync |
+| prepa-compart | Iris | fri 10:05, weekly | Open subjects and questions with Compart before the Sigma/Compart sync |
 | synthese-hebdo | Iris | fri 16:00, weekly | Half a page: delivered, unblocked, decided, risks — for the manager, the 121 and reviews |
 | hygiene-poste | Garde | fri 16:15, weekly | Stale worktrees, merged branches, disk; Docker networks overlapping `192.168.40.0/24` or `172.17.192.0/20` |
 | prepa-arch | Iris | thu 08:15, every 2 weeks, anchor 2026-11-26 (the next Arch & Design biweekly) | Open ADRs, changes in the Archi repository, subjects to raise |
