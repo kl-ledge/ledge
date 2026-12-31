@@ -59,7 +59,11 @@ for (const [theme, lang] of [['dark', 'fr'], ['light', 'fr'], ['dark', 'en'], ['
     await expect(row(page, 'Pim').locator('.st-bgcmd')).toHaveText(fr ? 'Lancer la suite e2e · en arrière-plan' : 'Lancer la suite e2e · in the background');
     await expect(row(page, 'Nova').getByRole('button', { name: /^Nova/ })).toHaveAttribute('title', fr ? 'Disponible, mais 2 sous-agents travaillent encore.' : 'Available, but 2 subagents are still working.');
     // Nova and Pim (a seat's session shows under « Rigs », not here).
-    await expect(page.locator('.st-project .st-tally .t-bg').first()).toHaveText('2');
+    // A project counts them once it is folded.
+    const ledge = page.locator('.st-project').first();
+    await ledge.locator('.st-main').click();
+    await expect(ledge.locator('.st-tally .t-bg')).toHaveText('2');
+    await ledge.locator('.st-main').click();
     await page.screenshot({ path: `e2e/.results/background-work/projects-${theme}-${lang}.png` });
 
     await page.getByRole('navigation', { name: fr ? 'Barre d’activité' : 'Activity bar' }).getByRole('button', { name: fr ? 'Rigs OpenRig' : 'OpenRig rigs' }).click();

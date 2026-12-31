@@ -35,17 +35,17 @@ const labels = () => within(screen.getByRole('menu')).getAllByRole('menuitem').m
 describe('the menu of another machine\'s project', () => {
   it('offers what a PC project offers, « Edit (on VM) », then « Take over on this PC » and « Hide on this PC »', () => {
     menuOn('vm:paper', remote());
-    expect(labels()).toEqual(['New session here', 'Add a folder…', 'Edit (on VM)', 'Take over on this PC', 'Hide on this PC', 'Delete project…']);
+    expect(labels()).toEqual(['New session here', 'Show in the Atelier', 'Add a folder…', 'Edit (on VM)', 'New project…', 'Take over on this PC', 'Hide on this PC', 'Delete project…']);
   });
 
   it('in French, word for word from the mockup', () => {
     menuOn('vm:paper', remote(), 'fr');
-    expect(labels()).toEqual(['Nouvelle session ici', 'Ajouter un dossier…', 'Modifier (sur VM)', 'Reprendre sur ce PC', 'Masquer sur ce PC', 'Supprimer le projet…']);
+    expect(labels()).toEqual(['Nouvelle session ici', 'Voir dans l’Atelier', 'Ajouter un dossier…', 'Modifier (sur VM)', 'Nouveau projet…', 'Reprendre sur ce PC', 'Masquer sur ce PC', 'Supprimer le projet…']);
   });
 
   it('a PC project keeps its own menu', () => {
     menuOn('ledge', remote());
-    expect(labels()).toEqual(['New session here', 'Add a folder…', 'Edit project…', 'Delete project…']);
+    expect(labels()).toEqual(['New session here', 'Show in the Atelier', 'Add a folder…', 'Edit project…', 'New project…', 'Delete project…']);
   });
 
   it('« Edit (on VM) » and « Delete » open the project by its key; « Take over » and « Hide » are this PC\'s', async () => {

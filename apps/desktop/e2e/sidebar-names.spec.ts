@@ -39,7 +39,7 @@ async function boot(page: Page, theme: 'dark' | 'light') {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`the grip: six dots, left of a project's chevron, on a session's name line (${theme})`, async ({ page }, info) => {
+  test(`the grip: six dots, left of a project's colour, on a session's name line (${theme})`, async ({ page }, info) => {
     await boot(page, theme);
     const project = row(page, 'Ledge');
     await project.hover();
@@ -48,11 +48,10 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(grip.locator('i')).toHaveCount(6);
     const p = await box(project);
     await page.screenshot({ path: info.outputPath(`grip-project-${theme}.png`), clip: { x: p.x - 6, y: p.y - 4, width: 150, height: p.height + 8 } });
-    // The chevron as drawn: its stroke, not its 16 px box, which has room around it.
-    const [g, chev] = [await box(grip.locator('i').first()), await box(project.locator('.st-chev svg path, .st-chev svg polyline').first())];
-    // Its dots end before the chevron's stroke starts, and sit on the row's middle.
+    const [g, dot] = [await box(grip.locator('i').first()), await box(project.locator('.side-swatch'))];
+    // Its dots end before the colour starts, and sit on the row's middle.
     const dotsRight = Math.max(...await grip.locator('i').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().right)));
-    expect(dotsRight).toBeLessThanOrEqual(chev.x - 1);
+    expect(dotsRight).toBeLessThanOrEqual(dot.x);
     expect(Math.abs(mid(await box(grip)) - mid(await box(project)))).toBeLessThanOrEqual(1);
     expect(g.width).toBe(2);
 
@@ -66,19 +65,7 @@ for (const theme of ['dark', 'light'] as const) {
     const logo = await box(otto.locator('.st-bot'));
     expect(Math.abs(mid(await box(sg)) - mid(logo))).toBeLessThanOrEqual(1);
     const sgRight = Math.max(...await sg.locator('i').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().right)));
-    expect(sgRight).toBeLessThan(logo.x - 2);
-
-    // A session with sub-agents: the grip stays left of their chevron's stroke, on the same line.
-    const nova = row(page, 'Nova');
-    await nova.hover();
-    const ng = nova.locator('.st-grip');
-    await expect(ng).toHaveCSS('opacity', '1');
-    const n = await box(nova);
-    await page.screenshot({ path: info.outputPath(`grip-session-kids-${theme}.png`), clip: { x: n.x - 6, y: n.y - 4, width: 170, height: n.height + 8 } });
-    const stroke = await box(nova.locator('.st-chev svg path, .st-chev svg polyline').first());
-    const ngRight = Math.max(...await ng.locator('i').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().right)));
-    expect(ngRight).toBeLessThanOrEqual(stroke.x - 1);
-    expect(Math.abs(mid(await box(ng)) - mid(stroke))).toBeLessThanOrEqual(1.5);
+    expect(sgRight).toBeLessThanOrEqual(logo.x);
   });
 
   test(`a nickname in place: F2, the field with the name beside it, Enter sends session.label; « KB Projet 1 (Echo) » shown (${theme})`, async ({ page }, info) => {
@@ -144,10 +131,10 @@ for (const view of [{ dense: false, byBranch: true }, { dense: true, byBranch: t
   });
 }
 
-// A session's sub-agents at work, folded: their pill (spinner and count) sits on the session's name line, centred on its logo and its
+// A session's sub-agents at work, folded: their count and its chevron sit on the session's name line, centred on its logo and its
 // name, in every view (owner's report after 0.67.0: the spinner was not aligned with the session).
 for (const dense of [false, true]) {
-  test(`the sub-agents' pill sits on the session's name line (compact ${dense})`, async ({ page }, info) => {
+  test(`the sub-agents' count sits on the session's name line (compact ${dense})`, async ({ page }, info) => {
     await page.addInitScript(v => { try { localStorage.setItem('desktop.sidebar', JSON.stringify({ hideDone: true, dense: v, byBranch: true })); } catch { /* ignore */ } }, dense);
     await boot(page, 'dark');
     const nova = row(page, 'Nova');
@@ -158,8 +145,7 @@ for (const dense of [false, true]) {
     const [p, logo, name] = [await box(pill), await box(nova.locator('.st-bot')), await box(nova.locator('.st-aname'))];
     expect(Math.abs(mid(p) - mid(logo))).toBeLessThanOrEqual(1);
     expect(Math.abs(mid(p) - mid(name))).toBeLessThanOrEqual(1.5);
-    // The spinner is centred in its pill.
-    const spin = await box(pill.locator('.st-kids-spin'));
-    expect(Math.abs(mid(spin) - mid(p))).toBeLessThanOrEqual(1);
+    // The chevron is centred with the figure.
+    expect(Math.abs(mid(await box(pill.locator('.st-turn'))) - mid(p))).toBeLessThanOrEqual(1);
   });
 }

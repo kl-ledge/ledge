@@ -245,7 +245,8 @@ describe('putting an agent away', () => {
 
   it('Move to… files Kit; New project… opens the project dialog; Escape closes only the menu', async () => {
     const { side, user } = await boot();
-    await user.click(side.getByRole('button', { name: /^No project/ }));            // filter « Sans projet »
+    fireEvent.contextMenu(side.getByRole('button', { name: /^No project/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));      // filter « Sans projet »
     await moveTo(user, 'Kit');
     expect(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ })).toBeVisible();
     expect(screen.getByRole('menuitem', { name: /New project…/ })).toHaveAttribute('title', 'From /tmp');

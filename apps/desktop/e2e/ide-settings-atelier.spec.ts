@@ -64,7 +64,8 @@ test('the Atelier tab: its bar, « Projects | Rigs », the subagents, the filter
   await expect(page.locator('.ide-atelier .board-moon')).not.toHaveCount(0);
 
   // The project filter, set from the explorer, shows in the bar; its cross gives every project back, no tab moves.
-  await page.locator('.ide-explorer').getByTitle('Show only Website in the atelier').click();
+  await page.locator('.ide-explorer').getByRole('button', { name: /^Website/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show in the Atelier' }).click();
   await expect(bar).toContainText('Website');
   await expect(seat(page, 'nova')).toHaveCount(0);
   await bar.getByRole('button', { name: 'Remove the filter: show every project' }).click();
@@ -130,7 +131,8 @@ test('in a narrow group, the Atelier bar keeps every control within reach', asyn
   await expect(groups(page)).toHaveCount(2);
   // Two groups near 330 px each, just over the 300 px minimum; a filter set, the longest bar.
   await page.setViewportSize({ width: 48 + 248 + 300 + 660, height: 1080 });
-  await page.locator('.ide-explorer').getByTitle('Show only Website in the atelier').click();
+  await page.locator('.ide-explorer').getByRole('button', { name: /^Website/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show in the Atelier' }).click();
   const group = (await groups(page).nth(0).boundingBox())!;
   for (const name of ['Remove the filter: show every project', 'Projects', 'Rigs', 'Hide subagents', 'Freeze animations']) {
     const b = (await abar(page).getByRole(/^(Projects|Rigs)$/.test(name) ? 'radio' : 'button', { name, exact: true }).boundingBox())!;

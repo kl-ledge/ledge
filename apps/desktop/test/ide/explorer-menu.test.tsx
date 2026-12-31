@@ -149,8 +149,11 @@ describe('Ctrl+click and « Ouvrir une session »', () => {
   it('Shift+click in the IDE tree picks sessions for a group message; Ctrl+click does not pick there', async () => {
     const { tree } = await mount({ broadcast: true });
     const row = (name: RegExp) => tree.getByRole('button', { name }).closest('[role=treeitem]')!;
-    // The daemon takes a broadcast once its info arrives: the project's ✉ says so.
-    await screen.findAllByTitle('Écrire à tout le projet…');
+    // The daemon takes a broadcast once its info arrives: the project's menu says so.
+    fireEvent.contextMenu(tree.getAllByRole('treeitem')[0]!);
+    await screen.findByRole('menuitem', { name: 'Écrire à tout le projet…' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     fireEvent.click(tree.getByRole('button', { name: /^Otto/ }), { shiftKey: true });
     expect(row(/^Otto/)).toHaveClass('picked');
     // Picking opens nothing: the workspace is still the atelier alone.

@@ -1,26 +1,29 @@
 import { NO_PROJECT, placeSessions, sessionOrderKey, type Projects, type Session } from '@ledge/protocol';
-import type { ProjectGroup } from './model';
+import { treeItems, type ProjectGroup } from './model';
 
 /**
  * Issue #16 (docs/mockups/ledge-reorder.html): putting projects and sessions in the order the person chooses. A session moves
- * within its group only: its project, or its branch when the tree is grouped by branch (2A). The daemon keeps the order
+ * within its group only: its project, or its branch when the tree gives that branch a heading (2A). The daemon keeps the order
  * (`sessions.order`, `projects.set` for the projects); nothing moves on screen before its `projects` broadcast.
  */
 export type How = 'up' | 'down' | 'top';
 
-/** Where a session can move: its project (null: « Sans projet »), what the announcement names, and the sessions it moves among. */
-export interface SessionGroup { project: string | null; label: string; sessions: readonly Session[]; /** The branch, when the group is one (by branch). */ branch?: string }
+/** Where a session can move: its project (null: « Sans projet »), what the announcement names, and the units it moves among, in the
+ *  order shown. A unit is a session, or the whole block of a shared branch, which a session outside it steps over. */
+export interface SessionGroup { project: string | null; label: string; units: readonly (readonly Session[])[] }
 
-/** The group of session `id` as the tree shows it. */
-export function sessionGroup(groups: readonly ProjectGroup[], byBranch: boolean, id: string, unassigned: string): SessionGroup | null {
-  for (const g of groups) {
-    const label = g.id === null ? unassigned : g.name;
-    if (byBranch && !g.flatten) {
-      for (const b of g.branches) if (b.sessions.some(s => s.id === id)) return { project: g.id, label: b.branch, sessions: b.sessions, branch: b.branch };
-    } else if (g.sessions.some(s => s.id === id)) return { project: g.id, label, sessions: g.sessions };
-  }
-  return null;
+/** The group of session `id` as the tree shows it: the sessions `shown` refuses are left out, but not `id` itself. */
+export function sessionGroup(groups: readonly ProjectGroup[], byBranch: boolean, id: string, unassigned: string, shown: (s: Session, project: string | null) => boolean = () => true): SessionGroup | null {
+  const g = groups.find(x => x.sessions.some(s => s.id === id));
+  if (!g) return null;
+  const items = treeItems(g.sessions.filter(s => s.id === id || shown(s, g.id)), byBranch && g.id !== null);
+  const own = items.find(i => i.sessions.some(s => s.id === id))!;
+  if (own.branch !== null) return { project: g.id, label: own.branch, units: own.sessions.map(s => [s]) };
+  return { project: g.id, label: g.id === null ? unassigned : g.name, units: items.map(i => i.sessions) };
 }
+
+/** Where the unit that holds session `id` is in its group, or -1. */
+export const unitOf = (g: SessionGroup, id: string): number => g.units.findIndex(u => u.some(s => s.id === id));
 
 /** The index `how` takes an item at `i` to among `n`, or null when it would not move. */
 export function target(i: number, n: number, how: How): number | null {

@@ -63,6 +63,10 @@ describe('the skin\'s tokens', () => {
     expect(dark['--term-bg']).toBe(dark['--well']);
     expect(dark['--radius-lg']).toBe('12px');
   });
+  it('the ink on an amber pill: dark on the dark theme\'s yellow, white on the light theme\'s brown', () => {
+    expect(hexToOklch(skinTokens({ theme: 'dark' })['--at-warning-ink']!)[0]).toBeCloseTo(0.2, 2);
+    expect(skinTokens({ theme: 'light' })['--at-warning-ink']).toBe('#ffffff');
+  });
   it('an accent chosen in Settings wins over the palette\'s coral', () => {
     const t = skinTokens({ theme: 'dark', accent: '#3366ff' });
     expect(t['--primary']).toBe(accentTokens('#3366ff', 'dark').sidebarPrimary);

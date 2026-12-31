@@ -59,7 +59,7 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
   }, [open, flip]);
 
   useEffect(() => {
-    if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    if (open) menu.current?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus();
   }, [open]);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
   }, [open]);
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
     if (items.length === 0) return;
     const at = items.indexOf(doc().activeElement as HTMLElement);
     let to: number;
@@ -110,4 +110,10 @@ export function Menu({ open, onOpenChange, label, className, menuClassName, flip
 export function MenuItem({ onSelect, ...rest }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onSelect' | 'role'> & { onSelect(e: ReactMouseEvent): void }): JSX.Element {
   const close = useContext(CloseMenu);
   return <button type="button" {...rest} role="menuitem" onClick={e => { close(); onSelect(e); }} />;
+}
+
+/** A setting in a menu, on or off: chosen, it closes the menu as any item does. */
+export function MenuCheck({ checked, onSelect, ...rest }: Omit<ComponentPropsWithoutRef<'button'>, 'onClick' | 'onSelect' | 'role'> & { checked: boolean; onSelect(e: ReactMouseEvent): void }): JSX.Element {
+  const close = useContext(CloseMenu);
+  return <button type="button" {...rest} role="menuitemcheckbox" aria-checked={checked} onClick={e => { close(); onSelect(e); }} />;
 }

@@ -76,9 +76,16 @@ export const fr = {
     waitTag: { approval: 'Accord', question: 'Question', error: 'Erreur' } as Record<'approval' | 'question' | 'error', string>,
     allow: 'Oui', deny: 'Non', reply: 'Répondre', see: 'Voir',
     ofHelper: (parent: string) => `↳ ${parent}`,
-    hideDone: 'Seulement les projets avec un agent actif (H)', moreProjects: (n: number) => `+${n} ${plural(n, 'projet', 'projets')} sans agent actif`,
-    dense: 'Mode compact (D)', byBranch: 'Grouper par branche (B)', branchTag: (b: string) => `Branche ${b}`,
-    machineTag: { tip: (m: string) => `Tourne sur ${m}`, off: (m: string) => `${m} est déconnectée`, project: (m: string) => `Projet du Ledge de ${m}` }, foldAll: 'Tout replier',
+    /** « Affichage » (docs/mockups/sidebar-projets/index.html, A). */
+    view: {
+      label: 'Affichage', hideDone: 'Masquer ce qui est fini',
+      hides: (n: number) => (n ? `Terminées, et ${n} ${plural(n, 'projet', 'projets')} sans agent actif` : 'Les sessions terminées'),
+      byBranch: 'Grouper par branche', dense: 'Vue dense', foldAll: 'Tout replier', unfoldAll: 'Tout déplier', manage: 'Gérer les projets…'
+    },
+    requests: (n: number) => `${n} ${plural(n, 'demande', 'demandes')}`,
+    requestsOut: (n: number, down: boolean) => `${n} ${plural(n, 'demande', 'demandes')} plus ${down ? 'bas' : 'haut'} dans la liste`,
+    branchTag: (b: string) => `Branche ${b}`,
+    machineTag: { tip: (m: string) => `Tourne sur ${m}`, off: (m: string) => `${m} est déconnectée`, project: (m: string) => `Projet du Ledge de ${m}` },
     /** Projects of other machines (#160 follow-up, option A, docs/mockups/ledge-remote-projects.html). */
     remote: {
       hidden: (n: number) => `${n} ${plural(n, 'masqué', 'masqués')} sur ce PC`, show: 'Afficher',
@@ -92,10 +99,9 @@ export const fr = {
     fold: (name: string) => `Replier ${name}`, unfold: (name: string) => `Déplier ${name}`,
     foldKids: (name: string) => `Masquer les sous-agents de ${name}`,
     unfoldKids: (name: string) => `Afficher les sous-agents de ${name}`,
-    newHere: (name: string) => `Nouvelle session dans ${name}`,
+    newHere: (name: string) => `Nouvelle session dans ${name}`, newLoose: 'Nouvelle session sans projet',
     newOn: (branch: string) => `Nouvelle session sur ${branch}`,
-    filterProject: (name: string) => `N’afficher que ${name} dans l’Atelier`,
-    moreDone: (n: number) => `+${n} ${plural(n, 'terminée', 'terminées')}`,
+    moreDone: (n: number) => `${n} ${plural(n, 'terminée', 'terminées')}`,
     archiveOne: (name: string) => `Archiver ${name}`,
     manageOne: (name: string) => `Gérer la session ${name}`,
     terminalOne: (name: string) => `Ouvrir le terminal de ${name}`,
@@ -112,7 +118,7 @@ export const fr = {
     // Les menus du clic droit dans la barre latérale : un projet, « Sans projet », l'en-tête Archives, une archive.
     ctx: {
       label: (name: string) => `Actions pour ${name}`,
-      newHere: 'Nouvelle session ici', broadcast: 'Écrire à tout le projet…', addFolder: 'Ajouter un dossier…', edit: 'Modifier le projet…',
+      newHere: 'Nouvelle session ici', broadcast: 'Écrire à tout le projet…', inAtelier: 'Voir dans l’Atelier', addFolder: 'Ajouter un dossier…', edit: 'Modifier le projet…',
       fold: 'Replier', unfold: 'Déplier', deleteProject: 'Supprimer le projet…', newSession: 'Nouvelle session…', newProject: 'Nouveau projet…',
       editOn: (m: string) => `Modifier (sur ${m})`, takeOver: 'Reprendre sur ce PC', hide: 'Masquer sur ce PC',
       deleteAll: (n: number) => `Tout supprimer (${n})…`,
@@ -998,7 +1004,7 @@ export const fr = {
     title: 'Raccourcis clavier',
     intro: 'Actifs lorsque la fenêtre a le focus. Les touches de navigation restent disponibles pour la saisie et le terminal lorsqu’ils ont le focus.',
     outro: 'Ctrl / ⌘ K ouvre la recherche depuis n’importe quelle vue. Y et N n’agissent que sur la demande épinglée de la session ouverte, jamais pendant la saisie.',
-    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Seulement les projets avec un agent actif, ou tous (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['Ctrl N ou N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
+    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Masquer ce qui est fini, ou tout afficher (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['Ctrl N ou N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
     /** Interface IDE only: the tab keys (VS Code's), after the others. */
     ide: { title: 'Onglets et groupes', rows: [['Ctrl W','Fermer l’onglet, ou le groupe vide'],['Ctrl ⇧ T','Rouvrir le dernier onglet fermé'],['Ctrl Tab / Ctrl ⇧ Tab','Onglet suivant / précédent du groupe'],['Ctrl Pg↓ / Pg↑','Onglet suivant / précédent du groupe'],['Ctrl 1…9','Aller au groupe N, depuis un terminal aussi'],['Ctrl ⇧ `','Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'],['Ctrl Alt ← / →','Déplacer l’onglet vers le groupe de gauche / de droite'],['Ctrl Alt ↑ / ↓','Déplacer l’onglet vers le groupe du haut / du bas'],['Ctrl \\','Diviser à droite'],['Ctrl B','Afficher / masquer la barre latérale'],['Ctrl J','Afficher / masquer le panneau du bas (terminaux)'],['Ctrl /','Ouvrir ou fermer Tâches']] as ReadonlyArray<readonly [string, string]> }
   },

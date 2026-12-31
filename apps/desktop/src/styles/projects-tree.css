@@ -1,0 +1,144 @@
+/* The sidebar's Projects view (docs/mockups/sidebar-projets/index.html, A): its head, « Nouvelle session », the tree and « ↓ 2 demandes ».
+   The Archives under it keep sidebar.css's rows. */
+.st-projects { flex: 1; min-height: 0; display: flex; flex-direction: column; --st-hover: color-mix(in srgb, var(--at-raise) 55%, transparent); }
+.st-head { flex: none; display: flex; align-items: center; height: 38px; padding: 0 8px 0 14px; font-size: 12px; color: var(--sidebar-foreground); }
+.st-head > span:first-child { font-weight: 600; }
+.st .st-head .st-icon { width: 26px; height: 26px; border-radius: 7px; }
+.st-view { margin-left: auto; }
+.st .st-head .st-icon[aria-expanded="true"] { background: var(--at-raise); color: var(--at-ink); }
+.st .st-new { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 8px; padding: 0 9px 0 10px; border-radius: 8px; background: var(--at-raise); color: var(--at-ink); font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.st .st-new:hover { background: color-mix(in srgb, var(--at-raise) 82%, var(--at-ink)); }
+.st-new > svg { flex: none; }
+.st-new > span { overflow: hidden; text-overflow: ellipsis; }
+.st-new kbd { flex: none; margin-left: auto; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--at-ink2) 18%, transparent); color: var(--at-ink2); font: 11px/17px 'Geist Mono', monospace; }
+
+/* « Affichage »: settings with their switch, then what it does at once. */
+.session-menu.st-view-menu { max-width: 340px; }
+.st-view-menu [role="menuitemcheckbox"] { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font-size: 13px; text-align: left; }
+.st-view-menu [role="menuitemcheckbox"]:hover, .st-view-menu [role="menuitemcheckbox"]:focus-visible { background: var(--accent); outline: none; }
+.st-view-menu [role="menuitemcheckbox"] > svg { flex: none; color: var(--muted-foreground); }
+.st-view-menu [role="menuitemcheckbox"] small { display: block; font-size: 11px; line-height: 16px; white-space: nowrap; color: var(--muted-foreground); }
+.st-switch { position: relative; flex: none; box-sizing: border-box; width: 28px; height: 16px; margin-left: auto; border: 1px solid var(--input); border-radius: 8px; background: var(--at-well); }
+.st-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted-foreground); }
+[aria-checked="true"] > .st-switch { border-color: transparent; background: var(--foreground); }
+[aria-checked="true"] > .st-switch::after { left: 14px; background: var(--popover); }
+
+/* The scrollbar shows only while the pointer or the focus is in the list; its room is kept, so nothing moves. */
+.st-list { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.st-list > .st-scroll { gap: 0; padding: 0 2px 10px 8px; scrollbar-width: auto; scrollbar-color: auto; }
+.st-list > .st-scroll::-webkit-scrollbar { width: 6px; }
+.st-list > .st-scroll::-webkit-scrollbar-track { background: transparent; }
+.st-list > .st-scroll::-webkit-scrollbar-thumb { border-radius: 3px; background: transparent; }
+.st-list > .st-scroll:hover::-webkit-scrollbar-thumb, .st-list > .st-scroll:focus-within::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--at-ink2) 40%, transparent); }
+.st .st-jump { position: absolute; left: 50%; z-index: 3; transform: translateX(-50%); height: 26px; padding: 0 12px; border-radius: 13px; background: var(--at-coral); color: var(--at-coral-ink); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 16px -4px rgb(0 0 0 / .5); }
+.st .st-jump.down { bottom: 10px; }
+.st .st-jump.up { top: 6px; }
+.st-list .st-empty { margin: 0; padding: 4px 8px; border: 0; }
+
+/* ---------- Rows ---------- */
+.st-tree { gap: 0; }
+.st-tree .st-row { min-height: 0; padding: 0; gap: 0; }
+.st-tree .st-row:not(.sel, .picked, .drop-over, .st-lifted):is(:hover, :focus-within) { background: var(--st-hover); }
+.st .st-tree .st-main { padding: 0; }
+.st-tree .st-agent.picked { background: color-mix(in srgb, var(--info) 18%, transparent); box-shadow: none; }
+.st-turn { display: grid; flex: none; color: var(--at-ink2); transition: transform .15s; }
+.st-turn.open { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .st-turn { transition: none; } }
+
+/* A project: the whole row folds it, « + » in its own column, its counts only while it is folded. */
+.st-tree .st-project { height: 32px; margin-top: 10px; }
+.st-tree .st-project:first-child { margin-top: 0; }
+.st .st-tree .st-project .st-main { flex: 1; align-self: stretch; flex-direction: row; align-items: center; gap: 8px; padding-left: 8px; }
+.st-tree .st-project .st-main strong { min-width: 0; font-weight: 600; }
+.st-tree .st-project .side-swatch, .st-tree .st-project .filter-none { box-sizing: border-box; flex: none; width: 9px; height: 9px; margin: 0; border-radius: 50%; }
+.st-tree .st-project .filter-none { border: 1.5px solid var(--at-ink2); }
+.st-tree .st-project .st-mtag { display: inline-flex; margin-left: 0; font: 500 10px/16px 'Geist Mono', monospace; color: var(--at-ink); overflow: visible; }
+.st-tree .st-project .st-turn.open { opacity: 0; }
+.st-tree .st-project:hover .st-turn, .st-tree .st-project:focus-within .st-turn { opacity: 1; }
+.st-tree .st-tally { margin-left: 4px; cursor: pointer; }
+.st-tree .st-tally[hidden] { display: none; }
+.st .st-tree .st-add { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 2px 0 4px; border-radius: 7px; color: var(--at-ink2); }
+.st .st-tree .st-add:hover { background: var(--at-raise); color: var(--at-ink); }
+
+/* A branch several sessions share. */
+.st-tree .st-branch { height: 24px; color: var(--at-ink2); }
+.st .st-tree .st-branch .st-main { flex: 1; align-self: stretch; flex-direction: row; align-items: center; gap: 6px; padding-left: 12px; }
+.st-branch .st-main > svg { flex: none; }
+.st-branch .st-bname { min-width: 0; font: 12px/24px 'Geist Mono', monospace; }
+.st-tree .st-branch .st-count { overflow: visible; }
+.st-tree .st-branch .st-acts { position: static; display: flex; padding: 0; margin-right: 4px; background: none; opacity: 0; }
+.st-tree .st-branch:hover .st-acts, .st-tree .st-branch:focus-within .st-acts { opacity: 1; }
+
+/* A session: the logo, then two lines. On the first its name, its branch, its marks, then its state in a column of its own; on the
+   second its topic, whole width, where the hover's actions come. So nothing can cover a waiting tag, nor the age a topic. */
+.st-tree .st-agent { display: grid; grid-template: 5px 18px auto auto 5px / 34px minmax(0, 1fr) auto 8px; min-height: 46px; align-items: start; }
+.st .st-tree .st-agent > .st-main { grid-area: 1 / 1 / -1 / -1; align-self: stretch; display: grid; grid-template: subgrid / subgrid; gap: 0; align-items: start; }
+.st-tree .st-agent > .st-bot { grid-area: 2 / 1; justify-self: end; width: 15px; margin: 0 9px 0 0; color: var(--at-ink); pointer-events: none; }
+.st-tree .st-line { grid-area: 2 / 2; display: flex; align-items: center; min-width: 0; height: 18px; font-size: 13px; line-height: 18px; color: var(--at-ink); }
+.st-tree .st-line > * { flex: none; }
+/* The branch gives way first: it shortens down to three characters and « … », then wraps under the line, which does not show it, and
+   the name has the whole line. */
+.st-tree .st-line > .st-names { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-content: flex-start; column-gap: 6px; min-width: 0; height: 18px; overflow: hidden; }
+.st-names > .st-aname { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.st-names > .st-on { flex: 1 1 4ch; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/18px 'Geist Mono', monospace; color: var(--at-ink2); }
+.st-tree .st-topic { grid-area: 3 / 2 / 4 / 4; line-height: 17px; }
+.st-tree .st-bgcmd { grid-area: 4 / 2 / 5 / 4; }
+.st-tree .st-line > .st-ctx { margin-left: auto; padding: 0 0 0 6px; background: none; font: 11px/18px 'Geist', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.st-tree .st-end { grid-area: 2 / 3; display: flex; align-items: center; gap: 5px; height: 18px; padding-left: 6px; color: var(--at-ink2); pointer-events: none; }
+.st-tree .st-time { display: inline-flex; align-items: center; margin: 0; font: 11px/18px 'Geist', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.st .st-tree .st-kids { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: 18px; margin: 0; padding: 0 4px; border: 0; border-radius: 5px; font: 600 11px/18px 'Geist', system-ui, sans-serif; color: var(--at-ink2); pointer-events: auto; }
+.st .st-tree .st-kids:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.st .st-tree .st-kids.on, .st-tree .st-kids.on .st-turn { color: var(--info); }
+.st-ring { box-sizing: border-box; flex: none; width: 11px; height: 11px; border: 2px solid color-mix(in srgb, var(--info) 30%, transparent); border-top-color: var(--info); border-radius: 50%; animation: st-spin 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .st-ring { animation: none; } }
+.st-tree .st-agent.done { opacity: 1; }
+.st-tree .st-agent:is(.done, .off) .st-aname { color: var(--at-ink2); }
+.st-tree .st-agent:is(.done, .off) .st-bot { opacity: .55; }
+.st-tree .st-agent > .st-acts { top: auto; right: 6px; bottom: 3px; padding: 0 0 0 8px; border-radius: 7px; background: color-mix(in srgb, var(--at-raise) 55%, var(--at-side)); }
+.st-tree .st-agent.sel > .st-acts { background: var(--at-raise); }
+.st-tree .st-agent.picked > .st-acts { display: none; }
+.st .st-tree .st-agent > .st-acts button { height: 20px; }
+
+/* A sub-agent, and « 1 terminée ». */
+.st-tree .st-agent.helper { grid-template: 26px / minmax(0, 1fr) auto 8px; min-height: 26px; }
+.st .st-tree .helper > .st-main { grid-area: 1 / 1 / 2 / 2; display: flex; flex-direction: row; align-items: center; gap: 5px; padding-left: 34px; }
+.st-tree .helper .st-line { flex: 0 1 auto; font-size: 12px; }
+.st-tree .helper .st-topic { flex: 1 1 0; min-width: 0; }
+.st-tree .helper > .st-end { grid-area: 1 / 2; align-self: center; }
+.st .st-tree .st-more button { flex: 1; height: 26px; padding-left: 34px; font-size: 12px; color: var(--at-ink2); }
+.st .st-tree .st-more button:hover { color: var(--at-ink); }
+
+/* Dense: one line. The actions have their own place before the state: they stand in for an age or a ring, never for a tag. */
+.st-dense .st-project { height: 28px; margin-top: 6px; }
+.st-dense .st-agent:not(.helper) { grid-template: 28px / 34px minmax(0, 1fr) auto auto 8px; min-height: 28px; align-items: center; }
+.st-dense .st-agent:not(.helper) > .st-bot { grid-area: 1 / 1; }
+.st .st-dense .st-agent:not(.helper) > .st-main { grid-area: 1 / 1 / 2 / 3; display: flex; flex-direction: row; align-items: center; gap: 7px; padding-left: 34px; }
+/* Its name, its marks, its topic, then its context by the state: the line's parts are the button's own. */
+.st-dense .st-agent:not(.helper) .st-line { display: contents; }
+.st-dense .st-agent:not(.helper) .st-ctx { order: 1; padding: 0; }
+.st-dense .st-agent:not(.helper) :is(.st-topic, .st-bgcmd) { flex: 1 1 0; min-width: 0; }
+.st-dense .st-agent:not(.helper) > .st-end { grid-area: 1 / 4; }
+.st-dense .st-agent:not(.helper) > .st-acts { position: static; grid-area: 1 / 3; background: none; }
+.st-dense .st-agent:not(.helper):is(:hover, :focus-within) > .st-end:not(:has(.at-tag)) { display: none; }
+
+/* A nickname's field: the row keeps its two lines, dense or not. */
+.st-tree .st-agent:has(> .st-renaming) { grid-template: 5px 18px auto auto 5px / 34px minmax(0, 1fr) auto 8px; min-height: 46px; align-items: start; }
+.st-tree .st-agent:has(> .st-renaming) > .st-bot { grid-area: 2 / 1; }
+.st .st-tree .st-agent > .st-main.st-renaming { grid-area: 2 / 2 / 4 / 4; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+
+/* The grip, in the row's left margin. */
+.st-tree .st-row > .st-grip { left: 0; }
+.st-tree .st-agent > .st-grip { top: 14px; }
+.st-dense .st-agent > .st-grip { top: 50%; }
+
+/* A narrow window's 64 px rail: the projects as swatches, with what waits in them. */
+@media (max-width: 850px) {
+  .st-head, .st .st-new, .st .st-jump, .st-list .st-empty, .st-offer, .st-rnote { display: none; }
+  .st .st-tree .st-row:not(.st-project) { display: none; }
+  .st-tree .st-project { justify-content: center; height: 36px; margin-top: 1px; }
+  .st .st-tree .st-project .st-main { flex: none; padding: 0; pointer-events: none; }
+  .st .st-tree .st-project .st-main > :not(.side-swatch, .filter-none), .st .st-tree .st-add { display: none; }
+  .st-tree .st-project .side-swatch { width: 16px; height: 16px; }
+  .st-tree .st-tally, .st-tree .st-tally[hidden] { position: absolute; top: 2px; right: 6px; display: flex; }
+  .st-tree .st-tally > span:not(.t-need) { display: none; }
+}
