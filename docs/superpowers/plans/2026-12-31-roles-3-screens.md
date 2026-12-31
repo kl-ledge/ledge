@@ -63,6 +63,10 @@
 - [ ] **Step 1: Failing tests:** the phone receives target label, why, before and after; `role.answer` `yes` needs an assertion bound to task, base and text, with its own purpose `role`; one for a note, or for another text, is refused; `no` needs none; `stale` shows the new text; an older phone sees a plain decision it cannot accept; no role text goes in a push notification.
 - [ ] **Step 2–4:** FAIL, implement as `brain.answer`, PASS. **Step 5:** Commit `feat(mobile): accept or refuse role changes`.
 
-### Task 5: Whole check
+### Task 5: « What's up ? » clips
+
+- [ ] As `AGENTS.md` (« What's up ? » video) asks, one clip for the grouped settings and the compact « Nouvelle session » (Ctrl+N included), one for the roles. Write each story first; Brainstorrming has the owner approve it before the recording. Commit `docs(whats-up): show the roles and the new launch window`.
+
+### Task 6: Whole check
 
 - [ ] On `feat/roles` once merged: `pnpm typecheck`, `pnpm test`, desktop and mobile e2e, one after the other with the token. Then a final review of the whole branch against the spec.

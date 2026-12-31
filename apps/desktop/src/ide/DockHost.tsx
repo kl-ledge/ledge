@@ -166,7 +166,7 @@ function StripTools({ group }: IDockviewHeaderActionsProps): JSX.Element {
   const g = c?.modelOf(group);
   return (
     <div className="ide-strip-tools">
-      <button type="button" title={t.ide.newSession} aria-label={t.ide.newSession} aria-keyshortcuts="N" onClick={() => { if (g) c!.onNewSession(g.id); }}>
+      <button type="button" title={t.ide.newSession} aria-label={t.ide.newSession} aria-keyshortcuts="Control+N N" onClick={() => { if (g) c!.onNewSession(g.id); }}>
         +
       </button>
       {/* No split in a detached window (v27: one group there). */}

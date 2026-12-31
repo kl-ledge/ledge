@@ -153,6 +153,7 @@ Selon l'outil :
 - OMP : `--append-system-prompt` au démarrage du processus, présent dans son aide ; son comportement en mode `rpc-ui` est à vérifier.
   Exception acceptée (*choix*) : une session OMP vidée garde le même processus, donc l'ancienne version du rôle, jusqu'à sa reprise.
 - Cursor Agent : le hook ne transmet pas de texte aujourd'hui. À défaut de mieux, le rôle précède la mission dans le premier message.
+  Avec un rôle, la liste des rôles l'accompagne ; sans rôle, Cursor ne la reçoit pas : son premier message est celui de l'utilisateur, intact.
   À vérifier avec le vrai Cursor : sur ce PC, `cursor-agent` ouvre actuellement Grok.
 - Le daemon garde pour chaque session le dernier texte donné. Si le rôle a disparu ou ne se lit plus, la session reçoit cette copie et
   une ligne qui le dit : une faute de frappe n'arrête pas les agents en cours. Sans copie, l'agent doit s'arrêter et le dire.
@@ -167,7 +168,11 @@ Le fichier contient le texte entier proposé, en-tête compris. `--project` vise
 projet se proposent avec `ledge role propose --instructions --project <id> …`.
 
 - La proposition est une décision pour l'utilisateur dans `tasks.json`, comme celles des notes (`brain`), avec le texte proposé, la
-  raison et l'empreinte de la version de départ. Trois en attente au plus par session. Un texte qui ressemble à un secret est refusé.
+  raison et l'empreinte de la version de départ. Trois en attente au plus par session. Un texte qui ressemble à un secret est refusé, comme un
+  caractère de contrôle ou invisible, dans le texte ou la raison : l'utilisateur doit voir tout ce qu'il accepte.
+- La proposition reste ouverte quand la session qui l'a faite se ferme (*choix*) : son texte est complet, et un relecteur se ferme souvent
+  juste après. Elle survit au redémarrage du daemon, son auteur fermé n'est pas réveillé par la réponse, et elle compte dans les trois en
+  attente de toutes les sessions.
 - « Accepter » : si l'empreinte est toujours celle du fichier, Ledge copie l'ancienne version dans `.historique`, puis écrit la
   nouvelle. Sinon rien n'est écrit : la proposition est comparée à la version actuelle et l'utilisateur décide à nouveau.
 - « Modifier » ouvre le texte proposé ; ce qui est enregistré est la version de l'utilisateur.

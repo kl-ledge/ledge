@@ -6,18 +6,20 @@ import type { ClientMessage, ServerMessage, Task } from '@ledge/protocol';
 import { PhoneClientMessageSchema } from '@ledge/protocol';
 import { softAuthenticator } from './mobile-soft-authenticator.js';
 import { flush, setup, stopAll } from './helpers/gateway.js';
+import { toPhoneTask } from '../src/mobile/project.js';
 
 const T0 = '2026-11-27T10:00:00.000Z';
 const rp = { rpId: 'relay.test', origin: 'https://relay.test' };
 const decision: Task = { id: 't000001', title: 'Fusionner #309 ?', text: 'oui / non', giver: 'a', giverName: 'Nova', owner: 'ledge', ownerName: 'Ledge', state: 'open', at: T0, updatedAt: T0, log: [] };
 const proposal: Task = { ...decision, id: 't000002', brain: { kind: 'add', note: 'machines', fact: 'Le Pi a 1 Go' } };
+const roleProposal: Task = { ...decision, id: 't000004', role: { target: { kind: 'role', role: 'relecteur' }, source: 'x', why: 'y', base: null } };
 const closed: Task = { ...decision, id: 't000003', state: 'done' };
 
 afterEach(stopAll);
 
 function make(result: (msg: Extract<ClientMessage, { type: 'action.run' }>) => Partial<Extract<ServerMessage, { type: 'action.result' }>> = () => ({})) {
   const asked: ClientMessage[] = [];
-  const g = setup({ tasks: () => [decision, proposal, closed], dispatch: async (msg: ClientMessage, reply: (m: ServerMessage) => void) => {
+  const g = setup({ tasks: () => [decision, proposal, roleProposal, closed], dispatch: async (msg: ClientMessage, reply: (m: ServerMessage) => void) => {
     asked.push(msg);
     if (msg.type === 'action.run') reply({ type: 'action.result', rid: msg.rid, action: msg.action, ...result(msg) });
   } });
@@ -105,5 +107,12 @@ describe('task.answer from the phone', () => {
     expect(await go()).toMatchObject({ status: 'rejected', reason: 'stale' });
     code = 'failed';
     expect(await go()).toMatchObject({ status: 'failed' });
+  });
+
+  it('never accepts a role’s text as a plain answer, and sends none of it (roles spec §5.4)', async () => {
+    const { g, asked } = make(); await enroll(g);
+    expect(await prepare(g, roleProposal.id, 'oui')).toMatchObject({ type: 'error' });
+    expect(await answer(g, { task: roleProposal.id })).toMatchObject({ status: 'rejected' }); expect(asked).toEqual([]);
+    expect(toPhoneTask(roleProposal)).not.toHaveProperty('role');
   });
 });
