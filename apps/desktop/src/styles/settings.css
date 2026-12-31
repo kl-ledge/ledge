@@ -1,9 +1,12 @@
 /* Réglages (docs/mockups/desktop-observatory/settings.css): left, the sections; right, cards of rows. */
 .settings-page{flex:1;min-height:0;display:flex}
-.settings-nav{width:224px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;padding:16px 12px;border-right:1px solid var(--border);overflow:auto}
+.settings-nav{width:232px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-right:1px solid var(--border);overflow:auto}
 .settings-back{justify-content:flex-start!important;margin:0 0 12px;color:var(--muted-foreground);white-space:nowrap}
 .settings-back kbd{margin-left:auto;font-size:9px!important}
-.settings-tab{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--muted-foreground);flex-shrink:0}
+.settings-tab{display:flex;align-items:center;gap:10px;height:31px;padding:0 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--muted-foreground);flex-shrink:0}
+/* The sections by family (docs/mockups/roles/refonte.html, tab 1). */
+.settings-family{display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.settings-family-title{margin:14px 10px 4px;font-size:12px;line-height:18px;font-weight:500;color:var(--muted-foreground)}
 .settings-tab>span{flex:1;white-space:nowrap}
 .settings-tab:hover{background:var(--sidebar-accent);color:var(--foreground)}
 .settings-tab.active{background:var(--sidebar-accent);color:var(--foreground);font-weight:500}
@@ -238,10 +241,11 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 .update-log code,.update-log small{display:block;width:max-content;max-width:100%;margin-top:4px}
 .update-log small{font-size:11px;color:var(--muted-foreground)}
 
-@media(max-width:1250px){.settings-back kbd{display:none!important}.settings-nav{width:196px}.settings-content{padding:24px 24px 48px}}
+@media(max-width:1250px){.settings-back kbd{display:none!important}.settings-content{padding:24px 24px 48px}}
 @media(max-width:900px){
  .settings-page{flex-direction:column}
  .settings-nav{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border);padding:8px 12px;overflow-x:auto}
+ .settings-family{flex-direction:row}.settings-family-title{display:none}
  .settings-back{margin:0 6px 0 0;flex-shrink:0}.settings-back kbd{display:none!important}
  .settings-content{padding:20px 16px 40px}
  .form-grid{grid-template-columns:1fr}
@@ -252,10 +256,11 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 
 /* In the IDE, Settings is a tab, often narrower than the window: the same narrow layouts follow the tab's width (its .ide-pane),
    not the window's. Lot 12c drops the window-width rules above with the old interface. */
-@container (max-width:1250px){.ide-pane .settings-back kbd{display:none!important}.ide-pane .settings-nav{width:196px}.ide-pane .settings-content{padding:24px 24px 48px}}
+@container (max-width:1250px){.ide-pane .settings-back kbd{display:none!important}.ide-pane .settings-content{padding:24px 24px 48px}}
 @container (max-width:900px){
  .ide-pane .settings-page{flex-direction:column}
  .ide-pane .settings-nav{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border);padding:8px 12px;overflow-x:auto}
+ .ide-pane .settings-family{flex-direction:row}.ide-pane .settings-family-title{display:none}
  .ide-pane .settings-back{margin:0 6px 0 0;flex-shrink:0}.ide-pane .settings-back kbd{display:none!important}
  .ide-pane .settings-content{padding:20px 16px 40px}
  .ide-pane .form-grid{grid-template-columns:1fr}

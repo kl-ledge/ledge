@@ -6,12 +6,13 @@ import { Button } from '@ledge/ui/ui/Button';
 import { Kbd } from '@ledge/ui/ui/Kbd';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n, type Lang } from '../i18n/lang';
-import { SECTIONS, type NavAction, type SectionId } from '../nav/state';
+import type { NavAction, SectionId } from '../nav/state';
 import { useScreenKeys } from '../nav/screenKeys';
 import type { Alerts } from '../notify/useAlerts';
 import type { ToastMark } from '../shell/Toast';
 import type { DaemonUpdates } from '../update/daemon';
 import { updateReady, useUpdate } from '../update/store';
+import { shownFamilies } from './families';
 import { General } from './General';
 import { WorkspaceSection } from './WorkspaceSection';
 import { Appearance } from './Appearance';
@@ -105,7 +106,7 @@ function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContex
   return <About ctx={ctx} />;
 }
 
-/** The mockup's Settings page: the sections on the left (« Back to the atelier » first, as Escape; a dot on Machines while a
+/** The mockup's Settings page: the sections on the left by family (settings/families.ts; « Back to the atelier » first, as Escape; a dot on Machines while a
  *  machine shows offline (not while it connects), on Mobile access while its link is down (and in the brand colour while a device
  *  asks for access), on About while an update of the app or of the local daemon waits), the section's title, hint and cards
  *  on the right, scrolled back to the top at each change of section. */
@@ -144,22 +145,31 @@ export function SettingsPage({ section: asked, ctx, noBack = false }: { section:
     : (id === 'shortcuts' && shortcutOff) || (id === 'island' && reopenOff) ? s.shortcuts.navInactive
     : null;
 
+  // Windows without WSL: no island and no phone yet (docs/mockups/ledge-windows-native.md §7).
+  const families = shownFamilies(id => !(isNative() && (id === 'island' || id === 'mobile')) && !(id === 'openrig' && noOpenRig));
+  const sectionTab = (id: SectionId): JSX.Element => {
+    const note = alert(id);
+    return (
+      <button key={id} type="button" className={id === section ? 'settings-tab active' : 'settings-tab'} aria-current={id === section ? 'page' : undefined}
+        onClick={() => dispatch({ type: 'settings', section: id })}>
+        <Icon d={SECTION_ICONS[id]} size={15} /><span>{t.sections[id]}</span>{id === 'dictation' && !dictationSeen && <b className="settings-new">{s.dictation.newPill}</b>}{note && <b className="side-alert" role="img" aria-label={note} />}
+        {id === 'mobile' && mobileAsks(ctx.mobile, pairingOpen) && <b className="side-alert mob-ask" role="img" aria-label={s.mobileAsks} />}
+        {id === 'mobile' && recoveryPoints.length > 0 && <b className="side-alert" role="img" aria-label={recoveryPoints.length === 1 ? s.mobileRecovery[recoveryPoints[0]!] : s.mobileRecovery.several(recoveryPoints.length)} />}
+      </button>
+    );
+  };
+
   return (
     <div className="settings-page">
       <nav className="settings-nav" aria-label={s.nav}>
         {!noBack && <Button variant="ghost" size="sm" className="settings-back" onClick={back}><Icon d={ICONS.chevronLeft.d} size={14} />{s.back}<Kbd>{t.crumb.escape}</Kbd></Button>}
         {/* Windows without WSL: no island and no phone yet (docs/mockups/ledge-windows-native.md §7). */}
-        {SECTIONS.filter(id => !(isNative() && (id === 'island' || id === 'mobile')) && !(id === 'openrig' && noOpenRig)).map(id => {
-          const note = alert(id);
-          return (
-            <button key={id} type="button" className={id === section ? 'settings-tab active' : 'settings-tab'} aria-current={id === section ? 'page' : undefined}
-              onClick={() => dispatch({ type: 'settings', section: id })}>
-              <Icon d={SECTION_ICONS[id]} size={15} /><span>{t.sections[id]}</span>{id === 'dictation' && !dictationSeen && <b className="settings-new">{s.dictation.newPill}</b>}{note && <b className="side-alert" role="img" aria-label={note} />}
-              {id === 'mobile' && mobileAsks(ctx.mobile, pairingOpen) && <b className="side-alert mob-ask" role="img" aria-label={s.mobileAsks} />}
-              {id === 'mobile' && recoveryPoints.length > 0 && <b className="side-alert" role="img" aria-label={recoveryPoints.length === 1 ? s.mobileRecovery[recoveryPoints[0]!] : s.mobileRecovery.several(recoveryPoints.length)} />}
-            </button>
-          );
-        })}
+        {families.map(f => f.id === null ? f.sections.map(sectionTab) : (
+          <div key={f.id} className="settings-family" role="group" aria-labelledby={`${titleId}-${f.id}`}>
+            <span id={`${titleId}-${f.id}`} className="settings-family-title">{s.families[f.id]}</span>
+            {f.sections.map(sectionTab)}
+          </div>
+        ))}
       </nav>
       <div className="settings-scroll" ref={scroller}>
         <section className="settings-content" key={section} aria-labelledby={titleId}>

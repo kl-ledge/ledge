@@ -6,6 +6,8 @@ import { boot, closeDaemons, TWO_PROJECTS } from './helpers';
 import { DEFAULT_ISLAND_PREFS } from '@ledge/protocol';
 import { SHORTCUTS_STATUS_KEY } from '@ledge/ui/globalShortcuts';
 import { desktopKeyRows, takenByLedge } from '../src/settings/globalShortcuts';
+import { SECTIONS } from '../src/nav/state';
+import { FAMILIES, shownFamilies } from '../src/settings/families';
 import { fr } from '../src/i18n/fr';
 import { en } from '../src/i18n/en';
 
@@ -25,8 +27,35 @@ describe('the Settings page', () => {
     expect(tab('General')).toHaveAttribute('aria-current', 'page');
     expect(nav().getAllByRole('button', { current: 'page' })).toHaveLength(1);
     expect(nav().getAllByRole('button').map(b => b.textContent)).toEqual([
-      'General', 'Workspace', 'Appearance', 'Island', 'Notifications', 'Sounds', 'Dictationnew', 'Machines', 'OpenRig', 'Mobile access', 'Projects', 'Notes', 'Keyboard shortcuts', 'About'
+      'General', 'Appearance', 'Workspace', 'Island', 'Notifications', 'Sounds', 'Projects', 'Notes', 'OpenRig', 'Machines', 'Mobile access', 'Dictationnew', 'Keyboard shortcuts', 'About'
     ]);
+  });
+
+  it('the sections by family, in order', () => {
+    expect(FAMILIES).toEqual([
+      { id: null, sections: ['general'] }, { id: 'display', sections: ['appearance', 'workspace', 'island'] },
+      { id: 'alerts', sections: ['notifications', 'sounds'] }, { id: 'agents', sections: ['projects', 'notes', 'openrig'] },
+      { id: 'devices', sections: ['machines', 'mobile'] }, { id: 'input', sections: ['dictation', 'shortcuts'] }, { id: 'ledge', sections: ['about'] }]);
+    expect(FAMILIES.flatMap(f => f.sections)).toEqual([...SECTIONS]);
+  });
+
+  it('each family is a group named by its title, which is no button, in English then in French', async () => {
+    const { user } = await boot({ projects: TWO_PROJECTS });
+    await user.keyboard('{Control>},{/Control}');
+    await screen.findByRole('heading', { level: 1, name: 'General' });
+    const titles = (region: HTMLElement) => within(region).getAllByRole('group').map(g => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent);
+    const english = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(titles(english)).toEqual(['Display', 'Alerts', 'Agents', 'Devices', 'Input', 'Ledge']);
+    expect(within(english).queryByRole('button', { name: 'Agents' })).toBeNull();
+    expect(within(within(english).getByRole('group', { name: 'Agents' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Projects', 'Notes', 'OpenRig']);
+    await user.click(screen.getByRole('radio', { name: 'Français' }));
+    const french = await screen.findByRole('navigation', { name: 'Sections des réglages' });
+    expect(titles(french)).toEqual(['Affichage', 'Alertes', 'Agents', 'Appareils', 'Saisie', 'Ledge']);
+  });
+
+  it('a family with no section left to show is not listed', () => {
+    const shown = shownFamilies(id => id === 'general' || id === 'mobile');
+    expect(shown).toEqual([{ id: null, sections: ['general'] }, { id: 'devices', sections: ['mobile'] }]);
   });
 
   it('a tab changes the section: its title, aria-current, and the scroll back at the top', async () => {

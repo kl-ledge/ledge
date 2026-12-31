@@ -12,9 +12,9 @@ const sess = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { mac
 describe('nav state', () => {
   beforeEach(() => localStorage.clear());
 
-  it('dictation sits between sounds and machines', () => {
+  it('dictation sits between mobile access and the keyboard shortcuts', () => {
     const i = SECTIONS.indexOf('dictation');
-    expect(SECTIONS.slice(i - 1, i + 2)).toEqual(['sounds', 'dictation', 'machines']);
+    expect(SECTIONS.slice(i - 1, i + 2)).toEqual(['mobile', 'dictation', 'shortcuts']);
   });
 
   it('starts on the atelier (lot 12c: no home view), even when a list view was stored', () => {
@@ -51,9 +51,9 @@ describe('nav state', () => {
     expect(reconcile(s, [fakeSession('local:otto')], null)).toBe(s);
     expect(reconcile(s, [], null).place).toEqual({ kind: 'overview', view: 'atelier', project: 'all' });
   });
-  it('the OpenRig menu has four sections; Settings has « OpenRig » after « Machines »', () => {
+  it('the OpenRig menu has four sections; Settings has « OpenRig » before « Machines »', () => {
     expect(OPENRIG_SECTIONS).toEqual(['missions', 'topology', 'specs', 'infrastructure']);
-    expect(SECTIONS[SECTIONS.indexOf('machines') + 1]).toBe('openrig');
+    expect(SECTIONS[SECTIONS.indexOf('openrig') + 1]).toBe('machines');
   });
   it('a section the page does not have (an older id) falls back to Missions', () => {
     const t0 = navReducer(initialNav(o), { type: 'openrig', section: 'infrastructure' });

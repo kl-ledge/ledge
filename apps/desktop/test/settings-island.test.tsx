@@ -64,9 +64,9 @@ async function open(prefs: IslandPrefs | null | 'unknown' = null) {
 }
 
 describe('Settings › Island', () => {
-  it('sits between Appearance and Notifications; the banner, then the mockup’s rows in order, the defaults while none was set', async () => {
+  it('sits between Workspace and Notifications; the banner, then the mockup’s rows in order, the defaults while none was set', async () => {
     await open();
-    expect(nav().getAllByRole('button').map(b => b.textContent).slice(0, 5)).toEqual(['General', 'Workspace', 'Appearance', 'Island', 'Notifications']);
+    expect(nav().getAllByRole('button').map(b => b.textContent).slice(0, 5)).toEqual(['General', 'Appearance', 'Workspace', 'Island', 'Notifications']);
     expect(screen.getByRole('region', { name: 'Island' })).toHaveTextContent('The island at the top of the screen: where it sits and what it signals.');
     expect(screen.getByRole('note')).toHaveTextContent('The island has no settings of its own any more.');
     expect([...document.querySelectorAll('.set-card .set-label')].map(l => l.textContent)).toEqual([

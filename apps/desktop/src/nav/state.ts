@@ -5,7 +5,8 @@ export type View = 'atelier';
 /** 'all', 'none' (Sans projet) or a project id. */
 export type ProjectFilter = string;
 export type SectionId = 'general' | 'workspace' | 'appearance' | 'island' | 'notifications' | 'sounds' | 'dictation' | 'machines' | 'openrig' | 'mobile' | 'projects' | 'notes' | 'shortcuts' | 'about';
-export const SECTIONS: readonly SectionId[] = ['general', 'workspace', 'appearance', 'island', 'notifications', 'sounds', 'dictation', 'machines', 'openrig', 'mobile', 'projects', 'notes', 'shortcuts', 'about'];
+/** In the order Settings lists them, family by family (settings/families.ts). */
+export const SECTIONS: readonly SectionId[] = ['general', 'appearance', 'workspace', 'island', 'notifications', 'sounds', 'projects', 'notes', 'openrig', 'machines', 'mobile', 'dictation', 'shortcuts', 'about'];
 
 /** The OpenRig page's sections, Missions first and by default (#162): the IDE's page has all four (#164). */
 export const OPENRIG_SECTIONS = ['missions', 'topology', 'specs', 'infrastructure'] as const;
