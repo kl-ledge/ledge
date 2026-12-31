@@ -200,7 +200,8 @@
 .prp textarea.prp-area { height: auto; min-height: 38px; padding: 8px 10px; resize: vertical; field-sizing: content; }
 .prp-new { align-items: flex-end; }
 .prp-new > .prs-btn.l { height: 38px; }
-.prp :is(input, textarea):disabled { opacity: .5; }
+/* A field that cannot be written now keeps the keyboard: disabled, it would leave what is typed to the app's shortcuts. */
+.prp :is(input:disabled, .prp-answer input:read-only, .prp-area:read-only) { opacity: .5; }
 .prp :is(input, textarea).bad { border-color: color-mix(in srgb, var(--destructive) 45%, transparent); }
 .prp .fg-ferr { flex-basis: 100%; }
 .prp-done > summary { cursor: pointer; color: var(--muted-foreground); }

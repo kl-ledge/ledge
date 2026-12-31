@@ -153,7 +153,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
   /** Windows without WSL (docs/mockups/ledge-windows-native.md §4): what `agents.status` answers, and how an `agents.install`
    *  ends (`hold`: never, the install still running); a successful one marks the agent found. Give `daemon.agents` too. */
   agents?: { status: AgentStatus[]; install?: (tool: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } };
-  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; /** The texts of the reviews, by the request's key, kept as the hidden ones; `people`: who can be asked to review. Give `daemon.forgeReview` too. */ texts?: Record<string, PrText[]>; people?: PrPerson[]; /** The patches `forge.file` gives, by path. */ patches?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
+  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; /** The texts of the reviews, by the request's key, kept as the hidden ones; `people`: who can be asked to review. Give `daemon.forgeReview` too. */ texts?: Record<string, PrText[]>; people?: PrPerson[]; /** The patches `forge.file` gives, by path. */ patches?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ /** How long the daemon takes to keep a text, and to say so. */ textDelayMs?: number; actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
   const threads = new Map(Object.entries(extras.threads ?? {}).map(([id, items]) => [id, [...items]]));
   const sessions = new Map(initial.map(s => [s.id, s]));
   /** OpenRig's state once an action changed it (`rigAct`). */
@@ -380,8 +380,8 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       if (msg.type === 'forge.text.set' && extras.forge) {
         const all = extras.forge.texts?.[msg.key] ?? [], id = msg.text.id ?? `text-${all.length + 1}`, text: PrText = { ...msg.text, id, by: 'owner' };
         extras.forge.texts = { ...extras.forge.texts, [msg.key]: all.some(x => x.id === id) ? all.map(x => (x.id === id ? text : x)) : [...all, text] };
-        ws.send(deskOf(extras.forge));
-        ws.send(JSON.stringify({ type: 'forge.text.reply', requestId: msg.requestId, ok: true, id }));
+        const forge = extras.forge, say = () => { ws.send(deskOf(forge)); ws.send(JSON.stringify({ type: 'forge.text.reply', requestId: msg.requestId, ok: true, id })); };
+        if (forge.textDelayMs) setTimeout(say, forge.textDelayMs); else say();
       }
       if (msg.type === 'forge.reviewers' && extras.forge) {
         ws.send(JSON.stringify({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: true, people: (extras.forge.people ?? []).filter(p => p.name.toLowerCase().includes((msg.query ?? '').toLowerCase())) }));

@@ -228,9 +228,8 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0)
     ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
       approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
-  const onWrite = review && offered.length > 0 && !ended && !moved ? (at: LineText['at']) =>
-    review.save({ at, body: '', state: 'proposed', headSha: review.headSha }).catch((e: unknown) => { notify(f.textNotKept(reason(e as Failure))); throw e; }) : undefined;
-  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} review={review} onWrite={onWrite} panel={panel} seen={seen} onReload={reload} reason={e => reason(e as Failure)}
+  const canWrite = !!review && offered.length > 0 && !ended && !moved;
+  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} review={review} canWrite={canWrite} panel={panel} seen={seen} onReload={reload} reason={e => reason(e as Failure)}
       onSeen={onSeen && ((path, print) => { onSeen(path, print).catch((e: Failure) => notify(f.notKept(reason(e)))); })}
       readFile={path => (fleet.prFile ? fleet.prFile(pr.id, pr.machineId, path, d.pr.headSha) : Promise.reject({ code: 'outdated' }))} />
     : tab === 'pipeline' ? <PrPipelineTab pr={pr} detail={d} now={at} down={down} why={why} busy={pending.has('rerun')} onRerun={rerun} readLog={readLog} />

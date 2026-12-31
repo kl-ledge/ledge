@@ -153,6 +153,110 @@ describe('commenting a line', () => {
   });
 });
 
+describe('the field of a new comment', () => {
+  const field = () => screen.getByRole('textbox', { name: 'Texte du commentaire' });
+  /** The daemon keeps the new text at once, and answers when `answer` is called. */
+  const slow = async () => {
+    const s = await show(), real = s.onText.getMockImplementation()!;
+    let answer!: () => void;
+    s.onText.mockImplementationOnce(async x => { const id = await real(x); await new Promise<void>(r => { answer = r; }); return id; });
+    return { ...s, answer: () => act(async () => { answer(); }) };
+  };
+
+  it('is there at once with the keyboard, before the daemon answers, and stays the same one after', async () => {
+    const { answer, texts, onText } = await slow();
+    fireEvent.click(plus(12));
+    const first = field();
+    expect(first).toHaveFocus();
+    await settle();
+    // The daemon's news came before its answer: one field all the same.
+    expect(field()).toBe(first);
+    fireEvent.change(first, { target: { value: 'non' } });
+    fireEvent.keyDown(first, { key: 'Enter', ctrlKey: true });
+    await answer(); await settle();
+    expect(texts()).toMatchObject([{ body: 'non', state: 'kept' }]);
+    expect(onText.mock.calls.filter(([x]) => x.id === undefined)).toHaveLength(1);
+    expect(document.querySelectorAll('.prp-mine')).toHaveLength(1);
+    expect(plus(12)).toHaveFocus();
+  });
+
+  it('« Jeter » before the answer leaves nothing', async () => {
+    const { answer, texts } = await slow();
+    fireEvent.click(plus(12)); await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' }));
+    await answer(); await settle();
+    expect(texts()).toMatchObject([{ state: 'dropped' }]);
+    expect(document.querySelector('.prp-mine')).toBeNull();
+  });
+
+  it('« Modifier » opens it at once too, and what is typed before the answer is kept', async () => {
+    const { onText, texts } = await show(pr(), {}, [line('t1', { body: 'Un' })]), real = onText.getMockImplementation()!;
+    let go!: () => void;
+    onText.mockImplementationOnce(async x => { await new Promise<void>(r => { go = r; }); return real(x); });
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' }));
+    expect(field()).toHaveFocus();
+    await settle();
+    fireEvent.change(field(), { target: { value: 'Un deux' } });
+    fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true });
+    await act(async () => { go(); }); await settle();
+    expect(texts()).toMatchObject([{ body: 'Un deux', state: 'kept' }]);
+    expect(screen.queryByRole('textbox', { name: 'Texte du commentaire' })).toBeNull();
+    expect(plus(12)).toHaveFocus();
+  });
+
+  it('« Modifier » while the daemon is stopped: the field opens and says so; its words outlive another tab', async () => {
+    const { onText } = await show(pr(), {}, [line('t1', { body: 'Un' })]);
+    onText.mockRejectedValue({ message: 'machine hors ligne' });
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' })); await settle();
+    expect(field()).toHaveFocus();
+    expect(screen.getByText('Texte non gardé : machine hors ligne')).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: 'Un deux' } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Commits/ })); await settle();
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ })); await settle();
+    expect(field()).toHaveValue('Un deux');
+  });
+
+  it('gone with the daemon\'s news, before its answer: the keyboard is on the « + », never nowhere', async () => {
+    const { onText } = await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]), real = onText.getMockImplementation()!;
+    onText.mockImplementation(async x => { await real(x); return new Promise<string>(() => {}); });
+    act(() => field().focus());
+    fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true }); await settle();
+    expect(plus(12)).toHaveFocus();
+  });
+
+  it('asked again on the same line, it is the one already empty', async () => {
+    const { answer, texts } = await slow();
+    fireEvent.click(plus(12)); fireEvent.click(plus(12)); await settle();
+    await answer(); await settle();
+    expect(texts()).toHaveLength(1);
+    expect(field()).toHaveFocus();
+  });
+
+  it('the daemon stopped: it opens, says so, and what is typed is still there after another tab', async () => {
+    const { onText, texts } = await show();
+    onText.mockRejectedValue({ message: 'machine hors ligne' });
+    fireEvent.click(plus(12)); await settle();
+    expect(field()).toHaveFocus();
+    expect(screen.getByText('Texte non gardé : machine hors ligne')).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: 'Pas perdu' } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Commits/ })); await settle();
+    onText.mockReset(); onText.mockImplementation(async () => 'late');
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ })); await settle();
+    expect(field()).toHaveValue('Pas perdu');
+    expect(onText).toHaveBeenCalledWith(expect.objectContaining({ body: 'Pas perdu', state: 'proposed' }));
+    expect(texts()).toEqual([]);
+  });
+
+  it('two lines asked for one after the other keep each its own words', async () => {
+    const { texts } = await show();
+    fireEvent.click(plus(12)); fireEvent.change(field(), { target: { value: 'Une' } });
+    fireEvent.click(plus(11)); await settle();
+    const all = screen.getAllByRole('textbox', { name: 'Texte du commentaire' });
+    fireEvent.change(all.find(x => x === document.activeElement)!, { target: { value: 'Deux' } });
+    await waitFor(() => expect(texts().map(x => [x.at.kind === 'line' && x.at.line, x.body]).sort()).toEqual([[11, 'Deux'], [12, 'Une']]));
+  });
+});
+
 describe('what is written is not lost', () => {
   const field = () => screen.getByRole('textbox', { name: 'Texte du commentaire' });
   it('not kept, it is still there after another tab, and is tried again', async () => {
@@ -347,7 +451,7 @@ describe('publishing', () => {
 
   it('a sending cut off: the text can be put aside, not changed, and is asked again even when its line has gone', async () => {
     const { prAct, texts } = await show(pr(), {}, [line('t1', { state: 'unsure', at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 9;' } }), { id: 'g', at: { kind: 'general' }, body: 'Voilà', headSha: HEAD, by: 'owner', state: 'unsure' }]);
-    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toBeDisabled();
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveAttribute('readonly');
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
     fireEvent.click(go()); await settle();
     expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t1', 'g'] }));
