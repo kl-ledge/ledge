@@ -23,6 +23,7 @@ import { reportOnClient } from './report.js';
 import { taskOnClient } from './task.js';
 import { handoverOnClient } from './handover.js';
 import { whoOnClient } from './who.js';
+import { runRole, startOnClient } from './role.js';
 import { takeImages } from '../attachmentText.js';
 import { paths } from '../paths.js';
 import { toolImages } from './toolImages.js';
@@ -662,6 +663,8 @@ export async function agyPaneMode(env: NodeJS.ProcessEnv = process.env): Promise
   const out = await new Promise<string | undefined>(r => execFile('tmux', ['-S', socket, 'capture-pane', '-p', '-t', pane], { timeout: 300 }, (e, stdout) => r(e ? undefined : stdout)));
   return out === undefined ? undefined : agyFooterMode(out);
 }
+/** A launch waits for its session to exist, within the 5 s Codex gives its hook. */
+const START_HOOK_MS = 3500;
 /** A PostToolUse that carries images waits for the daemon to reduce and store them: past it, the images are dropped. */
 export const CAPTURE_HOOK_MS = 1000;
 /**
@@ -745,7 +748,7 @@ async function relayMessage(client: Client, from: string, toolUseId: string | un
  * reason the agent reads, sent on the hook's own connection so the daemon already knows the sender. A failure is reported as no answer; a send that got no ack is reported
  * (the message may be delivered), not retried by the sandbox.
  */
-export async function runLedgeCommand(client: Client, cmd: NonNullable<ReturnType<typeof parseLedgeCommand>>, from: string, deadline: number, agent: Tool): Promise<string | undefined> {
+export async function runLedgeCommand(client: Client, cmd: NonNullable<ReturnType<typeof parseLedgeCommand>>, from: string, deadline: number, agent: Tool, cwd = process.cwd()): Promise<string | undefined> {
   const left = () => Math.max(0, deadline - Date.now());
   let r: { line: string; code: number };
   // A failure past the parse is an answer too: left to the sandbox, the command would fail there and be retried.
@@ -754,6 +757,8 @@ export async function runLedgeCommand(client: Client, cmd: NonNullable<ReturnTyp
     else if (cmd.cmd === 'read') r = await readOnClient(client, cmd.args, from, left());
     // A task or a proposal acts in the session's name: its key, which Codex hands its hooks with the session's id (agentIdArgs).
     else if (cmd.cmd === 'task') r = await taskOnClient(client, cmd.args, from, left(), presentedKey(process.env));
+    else if (cmd.cmd === 'start') r = await startOnClient(client, cmd.args, { by: from, cwd, ms: left() });
+    else if (cmd.cmd === 'role') r = await runRole(cmd.args, { cwd });
     else if (cmd.cmd === 'handover') r = await handoverOnClient(client, cmd.args, from, left());
     else if (cmd.cmd === 'brain') r = await brainWriteOnClient(client, cmd.args, from, left(), presentedKey(process.env));
     else if (cmd.cmd === 'report') { const key = presentedKey(process.env); r = await reportOnClient(client, cmd.args, { by: from, ...(key ? { key } : {}) }, left()); }
@@ -840,7 +845,7 @@ export async function runHook(eventName: string, stdin: string, opts: { port?: n
     }
     // An agy command answers within one budget from the process's start: no second wait after the connection, no retry.
     const agyBudget = command && agent === 'agy' && opts.timeoutMs === undefined ? (opts.startedAt ?? performance.timeOrigin) + AGY_COMMAND_BUDGET_MS : undefined;
-    const timeoutMs = opts.timeoutMs ?? (agyBudget !== undefined ? Math.max(0, agyBudget - Date.now()) : identify ? 1000 : intercept || command ? SEND_MESSAGE_MS : images.length ? CAPTURE_HOOK_MS : 100);
+    const timeoutMs = opts.timeoutMs ?? (agyBudget !== undefined ? Math.max(0, agyBudget - Date.now()) : identify ? 1000 : command?.cmd === 'start' ? START_HOOK_MS : intercept || command ? SEND_MESSAGE_MS : images.length ? CAPTURE_HOOK_MS : 100);
     deadline = Date.now() + timeoutMs;
     const client = await connectRetrying(opts.port, timeoutMs, agyBudget !== undefined ? 0 : opts.retryMs ?? HOOK_RETRY_MS);
     // The work after the connection keeps its own wait, however long the connection took (not an agy command's).
@@ -879,7 +884,7 @@ export async function runHook(eventName: string, stdin: string, opts: { port?: n
       routines = scheduled?.routines ?? [];
     }
     if (intercept) relayed = await relayMessage(client, mapped.id, str((payload as Payload).tool_use_id), input, deadline);
-    if (command) relayed = await runLedgeCommand(client, command, mapped.id, deadline, agent);
+    if (command) relayed = await runLedgeCommand(client, command, mapped.id, deadline, agent, mapped.cwd);
     // close() resolves once the handshake completes, i.e. after the send is flushed; one shared deadline
     await Promise.race([client.close(), new Promise(r => setTimeout(r, Math.max(0, deadline - Date.now())))]);
   } catch (e) {

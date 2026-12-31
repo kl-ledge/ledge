@@ -17,7 +17,7 @@ export function formatWho(sessions: readonly Session[], self?: string, projects?
   const rows = live.map(s => [
     s.id === self ? '*' : ' ', s.name, s.tool, s.state,
     registryName(s, projects) ?? `${s.repo ?? s.project}${s.worktree ? ` (${basename(s.cwd)})` : ''}`, s.branch ?? '-',
-    `${s.topic ?? '-'}${s.source === 'hook_only' ? ' · lecture seule' : ''}`
+    `${[s.roleLabel ?? s.role, s.topic].filter(Boolean).join(' · ') || '-'}${s.source === 'hook_only' ? ' · lecture seule' : ''}`
   ]);
   const head = [' ', 'NOM', 'OUTIL', 'ÉTAT', 'PROJET', 'BRANCHE', 'SUJET'];
   if (machines.length) {
