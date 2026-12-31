@@ -4,6 +4,22 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.94.0 - 2026-12-31
+
+### Nouveautés
+
+- **Un nouvel Atelier dans Ledge Desktop : vois tes agents travailler et se parler.** Les tables laissent la place à un tableau. Chaque projet y a sa zone, chaque agent est un cercle avec le logo de son outil, sa tâche et son état. Un trait relie ceux qui se sont écrit aujourd'hui, avec le nombre d'échanges quand il est récent.
+- **Le chat s'ouvre à côté de l'agent.** Un clic sur un agent ouvre sa session près de lui, en Fil ou en Terminal : tu lis, tu réponds et tu donnes ton accord sans quitter le tableau. Un clic sur un nombre montre l'échange entre les deux agents.
+- **Qui a besoin de toi, d'un coup d'œil.** La barre compte les agents au travail, ceux qui t'attendent et les disponibles ; un clic sur un compte les met en avant. Un agent dont la réponse finit par une question porte maintenant l'étiquette « Une question ».
+- **Les arrivées, les départs, les relèves et les premiers échanges s'animent.** La pause de l'Atelier et le réglage « réduire les animations » les arrêtent.
+- **Un pack peut décrire ses propres animations.** Le guide des packs explique comment. Les packs existants marchent toujours.
+
+### Autres
+
+- Les images de table, de fiches et de chaises d'un pack ne servent plus dans Ledge Desktop : l'Atelier n'a plus de tables.
+- Les échanges du jour sont comptés par le démon : mets-le aussi à jour pour les voir tous.
+- L'Atelier de l'iPad et l'application du téléphone ne changent pas.
+
 ## 0.93.1 - 2026-12-30
 
 ### Autres
