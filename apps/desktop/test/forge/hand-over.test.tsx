@@ -90,6 +90,10 @@ describe('once it is over', () => {
     await page(pr(), { mandate: mandate({ state, ...extra }) });
     expect(agentCard()).toHaveTextContent(words); expect(banner().getByRole('button', { name: 'Confier à un agent' })).toBeTruthy();
   });
+  it.each([['failed', { error: 'accès refusé' }, 'MR non confiée : accès refusé'], ['stopped', { name: 'Lou' }, 'Lou s’est arrêté avant d’avoir fini']] as const)('%s is still said when another session is on the branch', async (state, extra, words) => {
+    await page(pr(), { agent: { id: 'other', name: 'Otto', provider: 'anthropic' }, mandate: mandate({ session: 'gone', state, ...extra }) });
+    expect(agentCard()).toHaveTextContent('Otto'); expect(agentCard()).toHaveTextContent(words);
+  });
   it('« En bref » above the files, with the one to begin with; what it checked, under the thread', async () => {
     await page(theirs(), { mandate: mandate({ kind: 'review', state: 'done', summary: 'La TVA change par pays.', startWith: 'src/login.ts', checks: [{ threadId: 't1', ok: true, body: 'Une recherche vide répond.' }] }) }, { threads: [thread('t1')] });
     const brief = screen.getByText('En bref').parentElement!; expect(brief).toHaveTextContent('La TVA change par pays.'); expect(within(brief).getByRole('button', { name: 'login.ts' })).toBeTruthy();

@@ -15,6 +15,8 @@ export function AgentCard({ agent, mandate, kind, host, onOpen }: { agent: PrAge
   const handed = m && (isWorking(m) || !agent || agent.id === undefined || agent.id === m.session);
   const name = handed ? m.name ?? (agent && agent.id === m.session ? agent.name : f.deleg.fresh) : agent?.name;
   const provider = handed && m.tool ? providerOf(m.tool) : agent?.provider;
+  // Who is on the branch now does not hide how the last hand-over ended badly.
+  const lost = m && !handed ? (m.state === 'failed' ? f.deleg.refused(kind, m.error ?? '') : m.state === 'stopped' ? `${m.name ?? f.deleg.fresh} ${f.mandate.stopped}` : null) : null;
   const why = m?.mergeAfter?.state === 'cancelled' ? m.mergeAfter.reason ?? '' : 'owner';
   const end = why === 'forge' ? f.mergeUnsure(host) : why !== 'owner' ? f.mergeGivenUp(f.givenUp[why] ?? '') : null;
   return (
@@ -24,6 +26,7 @@ export function AgentCard({ agent, mandate, kind, host, onOpen }: { agent: PrAge
         <span><b>{name}</b><small className={handed && (m.state === 'failed' || m.state === 'stopped') ? 'bad' : undefined}>{handed ? (m.state === 'failed' ? f.deleg.refused(kind, m.error ?? '') : f.mandate[m.state]) : f.onBranch}</small></span>
         {agent && (!handed || agent.id === m.session) && <button type="button" className="prs-btn" onClick={onOpen}>{f.gesture.open}</button>}
       </div>}
+      {lost && <small className="bad fin">{lost}</small>}
       {end && <small className="bad fin">{end}</small>}
       {m?.kept && <small className="fin" title={m.kept.path}>{f.copyKept}</small>}
     </div></section>
