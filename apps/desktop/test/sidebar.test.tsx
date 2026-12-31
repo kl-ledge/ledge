@@ -24,14 +24,14 @@ describe('the sidebar shell', () => {
     expect(side.queryByRole('button', { name: /Search/ })).toBeNull();
   });
 
-  it('no project and no session: the Projects header has no button and the box offers « Create a session » (sidebar tidy, point 3)', async () => {
+  it('no project and no session: « New session » alone in the header, the box without a button of its own', async () => {
     const { side, user } = await boot({ projects: { projects: [], rules: [] }, sessions: [] });
     const box = side.getByRole('status');
-    expect(box).toHaveTextContent('No session yet.A session runs an agent in a folder or a project.Create a session');
+    expect(box).toHaveTextContent(/^No session yet\.A session runs an agent in a folder or a project\.$/);
     expect(box).toHaveClass('st-empty');
-    const header = box.previousElementSibling as HTMLElement;
-    expect(within(header).queryAllByRole('button')).toEqual([]);
-    await user.click(within(box).getByRole('button', { name: 'Create a session' }));
+    const projects = within(side.getByRole('region', { name: 'Projects' }));
+    expect(projects.getAllByRole('button')).toEqual([projects.getByRole('button', { name: 'New session' })]);
+    await user.click(projects.getByRole('button', { name: 'New session' }));
     expect(await screen.findByRole('dialog', { name: /New session/ })).toBeVisible();
   });
 
@@ -49,7 +49,7 @@ describe('the sidebar shell', () => {
   });
 
   it('the sidebar keys join the shortcuts list: in the ? dialog, in English and in French (#51)', async () => {
-    const sidebarRows = { en: [['← / →', 'Fold / unfold a project (sidebar)'], ['E', 'Archive the selected session'], ['H', 'Only projects with a live agent, or all (sidebar)'], ['Ctrl ⇧ E', 'Focus the sidebar']], fr: [['← / →', 'Plier / déplier un projet (barre latérale)'], ['E', 'Archiver la session sélectionnée'], ['H', 'Seulement les projets avec un agent actif, ou tous (barre latérale)'], ['Ctrl ⇧ E', 'Aller à la barre latérale']] } as const;
+    const sidebarRows = { en: [['← / →', 'Fold / unfold a project (sidebar)'], ['E', 'Archive the selected session'], ['H', 'Hide what is finished, or show it all (sidebar)'], ['Ctrl ⇧ E', 'Focus the sidebar']], fr: [['← / →', 'Plier / déplier un projet (barre latérale)'], ['E', 'Archiver la session sélectionnée'], ['H', 'Masquer ce qui est fini, ou tout afficher (barre latérale)'], ['Ctrl ⇧ E', 'Aller à la barre latérale']] } as const;
     for (const lang of ['en', 'fr'] as const) for (const row of sidebarRows[lang]) expect(MESSAGES[lang].shortcuts.rows).toContainEqual(row);
     const { user } = await boot({ projects: TWO_PROJECTS, sessions: listSessions() });
     (document.activeElement as HTMLElement | null)?.blur();

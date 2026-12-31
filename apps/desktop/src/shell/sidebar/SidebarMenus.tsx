@@ -75,16 +75,19 @@ export function SidebarMenuHost(p: SidebarMenuHostProps): JSX.Element | null {
       if (!project) return null;
       const id = project.id;
       const group = p.groups.find(g => g.id === id);
-      const has = !!group && group.branches.some(b => b.sessions.length > 0);
+      const has = !!group && group.sessions.length > 0;
       const remote = p.remote?.of(id) ?? null;
       title = project.name;
       head = <div className="session-menu-head"><strong><ProjectSwatch project={project} />{project.name}</strong></div>;
       items = <>
         {item(c.newHere, ICONS.plus.d, () => go({ type: 'modal', modal: { kind: 'launch', project: id } }))}
         {p.broadcast && item(c.broadcast, SHELL_ICONS.mail, () => go({ type: 'modal', modal: { kind: 'broadcast', to: { project: id } } }))}
+        {item(c.inAtelier, SHELL_ICONS.grid, () => go({ type: 'home', project: id }))}
+        {has && foldItem(projectKey(id))}
+        <hr />
         {item(c.addFolder, ICONS.folder.d, () => go({ type: 'modal', modal: { kind: 'project', edit: id, addFolder: true } }))}
         {item(remote ? c.editOn(remote.label) : c.edit, SHELL_ICONS.pencil, () => go({ type: 'modal', modal: { kind: 'project', edit: id } }))}
-        {has && foldItem(projectKey(id))}
+        {item(c.newProject, ICONS.plus.d, () => go({ type: 'modal', modal: { kind: 'project' } }))}
         {ro && (<>
           <hr />
           {item(m.up, [], () => ro.move('project', id, 'up'), { hint: m.upKey, keys: 'Alt+ArrowUp', disabled: !ro.can('project', id, 'up') })}
@@ -106,8 +109,10 @@ export function SidebarMenuHost(p: SidebarMenuHostProps): JSX.Element | null {
       head = <div className="session-menu-head"><strong>{t.side.unassigned}</strong></div>;
       items = <>
         {item(c.newSession, ICONS.plus.d, () => go({ type: 'modal', modal: { kind: 'launch' } }))}
-        {item(c.newProject, ICONS.folder.d, () => go({ type: 'modal', modal: { kind: 'project' } }))}
+        {item(c.inAtelier, SHELL_ICONS.grid, () => go({ type: 'home', project: 'none' }))}
         {foldItem(projectKey(null))}
+        <hr />
+        {item(c.newProject, ICONS.folder.d, () => go({ type: 'modal', modal: { kind: 'project' } }))}
       </>;
       break;
     case 'archives': {

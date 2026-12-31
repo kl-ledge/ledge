@@ -3,54 +3,43 @@ import { fold, taskOf } from '../../nav/agents';
 
 const UNASSIGNED = 'Sans projet';
 
-export const branchOf = (s: Pick<Session, 'branch'>): string => s.branch?.trim() || 'main';
-
-
-export interface BranchGroup {
-  branch: string;
-  worktree: boolean;
-  sessions: Session[];
+/** A session's branch, `main` as any other, or null when it is unknown. */
+export function branchOf(s: Pick<Session, 'branch'>): string | null {
+  return s.branch?.trim() || null;
 }
 
 export interface ProjectGroup {
   id: string | null;
   name: string;
   repo?: string;
-  flatten: boolean;
-  /** The project's sessions, by branch. */
-  branches: BranchGroup[];
-  /** The project's sessions in their order (issue #16: the person's), what the tree shows when it is not grouped by branch. */
+  /** The project's sessions in their order (issue #16: the person's). */
   sessions: Session[];
 }
 
-function branchGroups(sessions: readonly Session[]): BranchGroup[] {
+/** What a project lists: a session, or the block of a branch that several of its sessions share, under one heading. */
+export type TreeItem = { branch: null; sessions: [Session] } | { branch: string; sessions: Session[] };
+
+/** The items of a project whose tree shows `sessions`, in their order: grouped, a branch two of them share is one block, placed at the
+ *  first of them (docs/superpowers/specs/2026-12-31-sidebar-projects-design.md, point 5). */
+export function treeItems(sessions: readonly Session[], grouped: boolean): TreeItem[] {
   const byBranch = new Map<string, Session[]>();
-  const order: string[] = [];
-  for (const s of sessions) {
+  if (grouped) for (const s of sessions) {
     const b = branchOf(s);
-    if (!byBranch.has(b)) {
-      byBranch.set(b, []);
-      order.push(b);
-    }
-    byBranch.get(b)!.push(s);
+    if (b) byBranch.set(b, [...(byBranch.get(b) ?? []), s]);
   }
-  return order.map(branch => {
-    const group = byBranch.get(branch)!;
-    return { branch, worktree: group.some(x => x.worktree), sessions: group };
-  });
+  const items: TreeItem[] = [];
+  for (const s of sessions) {
+    const branch = branchOf(s);
+    const shared = branch ? byBranch.get(branch) : undefined;
+    if (!branch || !shared || shared.length < 2) items.push({ branch: null, sessions: [s] });
+    else if (shared[0] === s) items.push({ branch, sessions: shared });
+  }
+  return items;
 }
 
 function projectGroup(id: string | null, name: string, sessions: readonly Session[]): ProjectGroup {
-  const branches = branchGroups(sessions);
   const repo = sessions.find(s => s.repo)?.repo;
-  return {
-    id,
-    name,
-    ...(repo !== undefined ? { repo } : {}),
-    flatten: id === null || branches.length <= 1,
-    branches,
-    sessions: [...sessions]
-  };
+  return { id, name, ...(repo !== undefined ? { repo } : {}), sessions: [...sessions] };
 }
 
 /** A live agent (docs/mockups/ledge-projects-eye.html): neither ended nor archived — working, waiting, in error, at rest or offline. */
@@ -60,11 +49,10 @@ export const isLive = (s: Session): boolean => s.state !== 'exited' && !isArchiv
  *  the others it hides. Released: every project of the registry, those without a session included; « Sans projet » only with
  *  sessions. A project still shows while a session is dragged (to be dropped on it) and while it is the filter. */
 export function eyeGroups(groups: readonly ProjectGroup[], hideDone: boolean, keep: { dragging: boolean; filter?: string | null | undefined }): { shown: ProjectGroup[]; hidden: number } {
-  const sessions = (g: ProjectGroup) => g.branches.flatMap(b => b.sessions);
   const kept = (g: ProjectGroup) => (g.id !== null && keep.dragging) || (g.id !== null && keep.filter === g.id);
   // « Sans projet » is no project of the registry: without a session it is nowhere, neither shown nor counted.
-  const real = groups.filter(g => g.id !== null || sessions(g).length > 0);
-  const shown = real.filter(g => kept(g) || !hideDone || sessions(g).some(isLive));
+  const real = groups.filter(g => g.id !== null || g.sessions.length > 0);
+  const shown = real.filter(g => kept(g) || !hideDone || g.sessions.some(isLive));
   return { shown, hidden: hideDone ? real.length - shown.length : 0 };
 }
 

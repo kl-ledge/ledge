@@ -79,7 +79,7 @@ describe('F2 on a session page renames that session (#17)', () => {
 
   it('a finished session\'s page: F2 opens nothing (its menu greys Rename)', async () => {
     const { d, user } = await boot({ sessions: listSessions(), list: true, daemon: CAN });
-    await user.click(screen.getByRole('button', { name: '+1 finished' }));
+    await user.click(screen.getByRole('button', { name: '1 finished' }));
     await user.click(sessionRow('Bix'));
     await waitFor(() => expect(shown()).toBe('local:bix'));
     (document.activeElement as HTMLElement | null)?.blur();

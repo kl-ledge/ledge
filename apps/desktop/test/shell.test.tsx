@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { App } from '../src/App';
 import { boot, closeDaemons, declarations, openProjectEditor, TWO_PROJECTS, boardZone } from './helpers';
@@ -38,15 +38,15 @@ describe('the Atelier shell', () => {
     expect(side.getByRole('button', { name: /^Otto/ }).closest('[role="treeitem"]')!.querySelector('.st-time')).toHaveClass('t-approval');
     const pay = side.getByRole('button', { name: /^Payment Service Platform Migration Europe/ });
     expect(pay).toHaveTextContent('Payment Service Platform Migration Europe');
-    expect(pay).toHaveAttribute('title', 'Show only Payment Service Platform Migration Europe in the atelier');
     const none = side.getByRole('button', { name: /^No project/ }).closest('[role="treeitem"]')!;
     expect(none.querySelector('.st-tally .t-need')).toHaveTextContent('1');
     expect(side.getByRole('button', { name: /^Kit/ }).closest('[role="treeitem"]')!.querySelector('.st-time')).toHaveClass('t-question');
   });
 
-  it('a project row filters the Atelier tab; its bar shows the filter and clears it', async () => {
+  it('« Show in the Atelier » filters the Atelier tab on a project; its bar shows the filter and clears it', async () => {
     const { side, user } = await boot({ projects: TWO_PROJECTS });
-    await user.click(side.getByRole('button', { name: /^Ledge/ }));
+    fireEvent.contextMenu(side.getByRole('button', { name: /^Ledge/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));
     await waitFor(() => expect(abar().getByText('Ledge')).toBeVisible());
     await user.click(abar().getByRole('button', { name: 'Remove the filter: show every project' }));
     expect(abar().queryByText('Ledge')).toBeNull();
@@ -77,7 +77,8 @@ describe('the Atelier shell', () => {
 
   it('a filter naming a project the daemon removed falls back to every project', async () => {
     const { d, side, user } = await boot({ projects: TWO_PROJECTS });
-    await user.click(side.getByRole('button', { name: /^Ledge/ }));
+    fireEvent.contextMenu(side.getByRole('button', { name: /^Ledge/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));
     await waitFor(() => expect(abar().getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible());
     d.projects({ projects: [], rules: [] });
     await waitFor(() => expect(abar().queryByRole('button', { name: 'Remove the filter: show every project' })).toBeNull());

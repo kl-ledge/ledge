@@ -35,10 +35,11 @@ describe('the sidebar and the Atelier draw only what a push changes (#126)', () 
     try {
       const sessions = listSessions();
       const nova = sessions.find(s => s.name === 'Nova')!;
+      nova.state = 'idle';
       nova.lastActivityAt = new Date(now - 30_000).toISOString();
       const { side, d } = await boot({ sessions });
       const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-      const time = () => tree.getByRole('treeitem', { name: /^Nova/ }).querySelector(':scope > .st-time')!;
+      const time = () => tree.getByRole('treeitem', { name: /^Nova/ }).querySelector('.st-time')!;
       expect(time()).toHaveTextContent('now');
       await pause(500);
       clock.mockReturnValue(now + 40_000);

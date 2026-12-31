@@ -203,7 +203,7 @@ describe('the session page', () => {
       { kind: 'prompt', id: 'p', at: new Date(Date.now() - 95 * 60_000).toISOString(), turn: 1, text: 'Relis la PR' },
       { kind: 'reply', id: 'r', at: new Date(Date.now() - 90 * 60_000).toISOString(), turn: 1, text: 'Relue.' }
     ]);
-    await user.click(screen.getByRole('button', { name: '+1 finished' }));
+    await user.click(screen.getByRole('button', { name: '1 finished' }));
     await user.click(sessionRow('Bix'));
     await thread().findByText('Relue.');
     expect(document.querySelector('.turn.current .turn-end')).toHaveTextContent(/^Session ended at \d\d:\d\d · 1 h ago/);

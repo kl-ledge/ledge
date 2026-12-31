@@ -35,11 +35,16 @@ describe('the reorder logic', () => {
     // Branch x (b, d) swapped; a and c keep their places.
     expect(orderIds([a, b, c, d], [d, b])).toEqual(['local:a', 'local:d', 'local:c', 'local:b']);
   });
-  it('a session moves within its branch when the tree is grouped by branch, else within its project', () => {
-    const a = ses('a', { branch: 'main' }), b = ses('b', { branch: 'feat' }), c = ses('c', { branch: 'feat' });
-    const g: ProjectGroup = { id: 'ledge', name: 'Ledge', flatten: false, sessions: [a, b, c], branches: [{ branch: 'main', worktree: false, sessions: [a] }, { branch: 'feat', worktree: false, sessions: [b, c] }] };
-    expect(sessionGroup([g], true, 'local:c', 'No project')).toMatchObject({ project: 'ledge', label: 'feat', sessions: [b, c] });
-    expect(sessionGroup([g], false, 'local:c', 'No project')).toMatchObject({ project: 'ledge', label: 'Ledge', sessions: [a, b, c] });
+  it('a session moves within its branch when that branch has a heading, else among the project\'s sessions and blocks', () => {
+    const a = ses('a', { branch: 'main' }), b = ses('b', { branch: 'feat' }), c = ses('c', { branch: 'feat' }), d = ses('d', { branch: 'solo' });
+    const g: ProjectGroup = { id: 'ledge', name: 'Ledge', sessions: [a, b, d, c] };
+    expect(sessionGroup([g], true, 'local:c', 'No project')).toEqual({ project: 'ledge', label: 'feat', units: [[b], [c]] });
+    expect(sessionGroup([g], true, 'local:d', 'No project')).toEqual({ project: 'ledge', label: 'Ledge', units: [[a], [b, c], [d]] });
+    expect(sessionGroup([g], false, 'local:c', 'No project')).toEqual({ project: 'ledge', label: 'Ledge', units: [[a], [b], [d], [c]] });
+    // A branch whose other session is hidden has no heading: the one shown moves in the project.
+    expect(sessionGroup([g], true, 'local:c', 'No project', s => s.id !== 'local:b')?.units).toEqual([[a], [d], [c]]);
+    // « No project » is never grouped.
+    expect(sessionGroup([{ ...g, id: null }], true, 'local:c', 'No project')).toMatchObject({ label: 'No project', units: [[a], [b], [d], [c]] });
   });
   it('French ordinals: « 1re » for a session, « 1er » for a project, then « 2e » (design-ux)', () => {
     expect(ordinalFr(1, true)).toBe('1re');
@@ -80,6 +85,19 @@ describe('the tree, by the keyboard and the menus', () => {
     const before = sent(d).length;
     fireEvent.keyDown(side.getByRole('button', { name: /^Nova/ }), { key: 'ArrowUp', altKey: true });
     expect(sent(d)).toHaveLength(before);
+  });
+
+  it('a session outside a shared branch steps over the whole block, whose own order stays', async () => {
+    const mixed = [raw('ada', { startedAt: at(1), branch: 'x' }), raw('bob', { startedAt: at(2), branch: 'x' }), raw('cy', { startedAt: at(3) })];
+    const { d, side } = await boot({ sessions: mixed, projects: PROJECTS });
+    fireEvent.keyDown(side.getByRole('button', { name: /^Cy/ }), { key: 'ArrowUp', altKey: true });
+    await waitFor(() => expect(rows(side, /^Ledge/)).toEqual(['Cy', 'Ada', 'Bob']));
+    expect(sent(d).at(-1)).toMatchObject({ ids: ['local:cy', 'local:ada', 'local:bob'] });
+    expect(document.querySelector('.st-said')).toHaveTextContent('Cy is now 1 of 2 in Ledge.');
+    // In the block, a session moves among its own.
+    fireEvent.keyDown(side.getByRole('button', { name: /^Bob/ }), { key: 'ArrowUp', altKey: true });
+    await waitFor(() => expect(rows(side, /^Ledge/)).toEqual(['Cy', 'Bob', 'Ada']));
+    expect(document.querySelector('.st-said')).toHaveTextContent('Bob is now 1 of 2 in x.');
   });
 
   it('the session menu offers Move up, Move down, To the top of the project, greyed when they would not move', async () => {
