@@ -621,7 +621,7 @@ S'ouvre par `?`. Liste complète des raccourcis.
 
 #### Nouvelle session (`launch`)
 
-S'ouvre par `N`, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
+S'ouvre par `Ctrl+N` dans Ledge, sauf dans un terminal (depuis une fenêtre détachée, la fenêtre principale passe devant), `N` hors d'un champ, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
 - **Champs :** projet, où travailler (une nouvelle branche dans un worktree, ou le dossier du projet), agent (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP, avec la limite d'usage de son compte quand Ledge la lit ; aucune pour Antigravity CLI), modèle, permissions, premier message, et où ouvrir la session (groupe actif, à droite).
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 

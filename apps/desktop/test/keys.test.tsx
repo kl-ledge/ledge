@@ -190,9 +190,9 @@ describe('an open confirmation', () => {
 
 describe('a detached window', () => {
   type Detached = { listen: ReturnType<typeof useKeys> };
-  function Keys({ out, own, toTerminal = () => true, modal, atelier = true }: { out: Detached; own: (e: KeyboardEvent) => boolean; toTerminal?: (from: Document) => boolean; modal?: boolean; atelier?: boolean }) {
+  function Keys({ out, own, toTerminal = () => true, modal, atelier = true, dispatch = () => { throw new Error('no navigation from a detached window'); } }: { dispatch?: Parameters<typeof useKeys>[0]; out: Detached; own: (e: KeyboardEvent) => boolean; toTerminal?: (from: Document) => boolean; modal?: boolean; atelier?: boolean }) {
     const state = initialNav({ view: 'atelier', helpers: false, paused: false } as Overview);
-    out.listen = useKeys(() => { throw new Error('no navigation from a detached window'); }, { state: modal ? { ...state, modal: { kind: 'search' } } : state, order: [], screen: { current: own }, undo: () => false, toTerminal, atelier });
+    out.listen = useKeys(dispatch, { state: modal ? { ...state, modal: { kind: 'search' } } : state, order: [], screen: { current: own }, undo: () => false, toTerminal, atelier });
     return null;
   }
   const setup = (o: Partial<Parameters<typeof Keys>[0]> = {}, html = '<div class="ide-atelier"><b tabindex="0">board</b><textarea></textarea><i data-terminal tabindex="0"></i></div>') => {
@@ -226,6 +226,24 @@ describe('a detached window', () => {
     const other = setup({ modal: true });
     expect(other.press('b', { key: 'j' })).toBe(false);
     expect(other.own).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+N from any detached tab, a field too, opens the launch dialog in the main window and brings it forward', () => {
+    const dispatch = vi.fn(), front = vi.spyOn(window, 'focus').mockImplementation(() => {});
+    onTestFinished(() => front.mockRestore());
+    const { press } = setup({ atelier: false, dispatch }, '<textarea></textarea><i data-terminal tabindex="0"></i>');
+    expect(press('[data-terminal]', { key: 'n', ctrlKey: true })).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(press('textarea', { key: 'n', ctrlKey: true })).toBe(true);
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'modal', modal: { kind: 'launch' } });
+    expect(front).toHaveBeenCalledOnce();
+  });
+
+  it('Ctrl+N in a detached window under a dialog, here or in the main window, opens nothing and stays out of WebView2', () => {
+    const dispatch = vi.fn();
+    expect(setup({ modal: true, dispatch }).press('b', { key: 'n', ctrlKey: true })).toBe(true);
+    expect(setup({ dispatch }, '<b tabindex="0"></b><div aria-modal="true"></div>').press('b', { key: 'n', ctrlKey: true })).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('nothing is heard while another tab is in front, nor in a window without the Atelier', () => {
@@ -598,6 +616,20 @@ describe('N on a session page (the ide option, lot 2)', () => {
     fireEvent(window, ev);
     expect(ev.defaultPrevented).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each([['a confirmation', true], ['a dialog of its own', false]])('Ctrl+N under %s opens nothing, and WebView2 no window', (_, confirms) => {
+    const dispatch = vi.fn(), cancel = vi.fn();
+    function Under() {
+      useKeys(dispatch as never, { state: initialNav({ helpers: [], paused: false } as never), order: [], screen: { current: null }, undo: () => false, confirming: confirms ? { cancel } : null });
+      return confirms ? null : <div role="dialog" aria-modal="true" aria-label="pack"><textarea aria-label="nom" /></div>;
+    }
+    render(<Under />);
+    const at = confirms ? document.body : screen.getByLabelText('nom');
+    at.focus();
+    expect(fireEvent.keyDown(at, { key: 'n', ctrlKey: true })).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it('Review Focus 3: under [data-terminal], N, Y and Ctrl+` neither dispatch nor reach toTerminal', () => {
