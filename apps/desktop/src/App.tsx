@@ -898,8 +898,11 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     },
     moveTab: step => wsStore.update(w => moveActive(w, step)), moveTabVertical: step => wsStore.update(w => moveActiveVertical(w, step)) }), [onLayout, wsStore, termStore, dispatch]);
   termPanel.current.group = n => ideKeys.focusGroup?.(n);
+  const [handing, setHanding] = useState<{ pr: FleetPullRequest; kind: 'fix' | 'review'; threadId?: string; detail?: PrDetail } | null>(null);
   const asked = sessionMenu.asking ?? (actions.pending ? { cancel: actions.cancel, ...(actions.pending.page && { page: actions.pending.page }) } : null);
-  const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss } : null, toTerminal, atelier: front?.kind === 'atelier', asking: asked, ide: ideKeys });
+  const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss }
+    // « Confier à un agent », from its button on, while the request is still being read: once drawn, the window takes Escape itself.
+    : handing ? { cancel: () => { if (!document.querySelector('.prd-box')) setHanding(null); } } : null, toTerminal, atelier: front?.kind === 'atelier', asking: asked, ide: ideKeys });
   const close = () => dispatch({ type: 'modal', modal: null });
   // Bumped by each broadcast that reached someone: the sidebar's selection, kept until then, is emptied.
   const [broadcastSent, setBroadcastSent] = useState(0);
@@ -1081,7 +1084,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   };
   /** A request's agent: the session it was handed to, while it is there, else the session or seat on its branch (the most recently active). */
   const prMandateOf = (p: FleetPullRequest) => forge.desk?.mandates?.find(x => x.key === prKey(p.url)) ?? null;
-  const [handing, setHanding] = useState<{ pr: FleetPullRequest; kind: 'fix' | 'review'; threadId?: string; detail?: PrDetail } | null>(null);
   const handsOver = !!machines.find(m => m.id === 'local')?.daemon?.forgeMandates;
   const prAgentOf = (p: FleetPullRequest) => [...(prMandateOf(p)?.session ? [prMandateOf(p)!.session!] : []), ...p.sessions].map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
   // #299: a free shell's tab follows its folder (P;Cwd, design-ux qitem-20261113103231): « WSL · Ubuntu 1 · ledge ».

@@ -71,6 +71,21 @@ describe('the answers an agent offers on one’s own request', () => {
     await click(at().getByRole('button', { name: 'Jeter' })); expect(texts()[0]!.state).toBe('dropped');
     expect(at().getByRole('button', { name: 'Résoudre' })).toBeTruthy();
   });
+  it.each([['the button', () => fireEvent.click(document.activeElement!)], ['Ctrl+Enter', () => fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true })]] as const)('kept with %s, the keyboard goes to « Modifier »; someone gone elsewhere stays there', async (how, keep) => {
+    await show(pr(), [reply('r1', 't1'), reply('r2', 't2')]);
+    const at = (n: string) => within(card(`Remarque ${n}`)), focus = (n: string) => (how === 'the button' ? at(n).getByRole('button', { name: 'Garder' }) : at(n).getByRole('textbox')).focus();
+    focus('t1'); keep(); await settle();
+    expect(document.activeElement).toBe(at('t1').getByRole('button', { name: 'Modifier' }));
+    focus('t2'); keep(); at('t1').getByRole('button', { name: 'Modifier' }).focus(); await settle();
+    expect(document.activeElement).toBe(at('t1').getByRole('button', { name: 'Modifier' }));
+  });
+  it('« Modifier » opens the field at once, with the keyboard in it, and it stays open when the daemon does not keep it', async () => {
+    const { onText } = await show(pr(), [reply('r1', 't1', { state: 'kept' })]), at = () => within(card('Remarque t1'));
+    onText.mockImplementationOnce(() => { throw { code: 'offline', message: 'down' }; });
+    fireEvent.click(at().getByRole('button', { name: 'Modifier' }));
+    expect(document.activeElement).toBe(at().getByRole('textbox')); await settle();
+    expect(at().getByRole('textbox')).toBeTruthy(); expect(at().getByRole('alert')).toBeTruthy();
+  });
   it('the banner counts them and sends the kept ones only', async () => {
     const { prAct, notify } = await show(pr(), [reply('r1', 't1'), reply('r2', 't2'), text('g', { kind: 'general' })]);
     expect(banner()).toHaveTextContent('3 textes à relire'); expect(banner()).toHaveTextContent('0 sur 3 gardés. Personne ne les voit avant l’envoi.');

@@ -38,7 +38,7 @@ async function boot(page: Page, theme: 'dark' | 'light' = 'dark', width = 1440, 
   await page.setViewportSize({ width, height: 1000 });
   await page.addInitScript(([t, l]) => { try { localStorage.setItem('desktop.lang', l!); localStorage.setItem('desktop.theme', t!); } catch { /* ignore */ } }, [theme, lang]);
   await seedAtelier(page);
-  const forge = { prs: [MINE], mine: [THEIRS, PLANNED], details: DETAILS, texts: {} as Record<string, PrText[]>, mandates: [] as Mandate[], actFails: {} as Record<string, { message: string; code?: string; session?: string }> };
+  const forge = { prs: [MINE], mine: [THEIRS, PLANNED], details: DETAILS, texts: {} as Record<string, PrText[]>, mandates: [] as Mandate[], actFails: {} as Record<string, { message: string; code?: string; session?: string }>, textDelayMs: 0, detailDelayMs: 0 };
   const daemon = await fakeDaemon(page, sessions, { projects: twoProjects, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true, forgeDesk: true, forgeReview: true, forgeMandates: true }, forge });
   await page.goto('/');
   const activity = page.getByRole('navigation', { name: lang === 'fr' ? 'Barre d’activité' : 'Activity bar' });
@@ -70,6 +70,48 @@ test('from « Confier » to the texts sent', async ({ page }) => {
   await expect(view.locator('.prp-ag')).toHaveCount(0);
   expect(app.daemon.received.filter(m => m.type === 'forge.act')).toMatchObject([{ action: { kind: 'publish', verdict: 'comment', texts: ['r1'], headSha: 'a41c9e2' } }]);
   expect(app.forge.texts[MINE.url]).toMatchObject([{ id: 'r1', body: 'Oui, corrigé.', state: 'sent', by: 'lou' }, { id: 'r2', state: 'dropped' }]);
+});
+
+test('a slow daemon: « Modifier » opens at once, and no key reaches the shortcuts from there nor from « Confier »', async ({ page }) => {
+  // The window reads the models it offers: that is no command.
+  const app = await boot(page), commands = (from: number) => [...new Set(app.daemon.received.slice(from).map(m => m.type))].filter(x => !x.startsWith('forge.') && x !== 'models.list');
+  const launch = page.getByRole('dialog', { name: /Nouvelle session/ }), box = page.getByRole('dialog', { name: 'Confier à un agent' });
+  let from = app.daemon.received.length;
+  // While the request is being read, then with the window open and no field focused. « n » is « Nouvelle session ».
+  app.forge.detailDelayMs = 1000;
+  await app.row(MINE.title).getByRole('button', { name: 'Confier', exact: true }).click();
+  await page.keyboard.type('non?');
+  await expect(box).toHaveCount(0); await expect(launch).toHaveCount(0);
+  await expect(box).toBeVisible();
+  await page.keyboard.type('non?');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  expect(commands(from)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  // Given up before it was read: it does not open afterwards.
+  await app.row(MINE.title).getByRole('button', { name: 'Confier', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1300);
+  await expect(box).toHaveCount(0);
+  app.forge.detailDelayMs = 0;
+  app.put([mandate(MINE)], { [MINE.url]: REPLIES });
+  await app.row(MINE.title).locator('.com').click();
+  const offer = app.tab('!218').locator('.prp-ag').first();
+  await offer.getByRole('button', { name: 'Garder' }).click();
+  await offer.getByRole('button', { name: 'Modifier' }).focus();
+  const said = app.forge.texts[MINE.url]![0]!.body;
+  app.forge.textDelayMs = 1200; from = app.daemon.received.length;
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' non');
+  expect(app.forge.texts[MINE.url]![0]!.body, 'typed before the daemon answered').toBe(said);
+  await expect(offer.getByRole('textbox')).toHaveValue(`${said} non`);
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(() => app.forge.texts[MINE.url]![0]).toMatchObject({ body: `${said} non`, state: 'kept' });
+  // Done with it, the keyboard stays on that text.
+  await expect(offer.getByRole('button', { name: 'Modifier' })).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(commands(from)).toEqual([]);
 });
 
 test('refused, the window stays with the reason; a planned merge is given up', async ({ page }) => {
