@@ -103,6 +103,7 @@ export function SessionBar({ client, session, project, files, besideLink, notify
       {(switchable || session.model || session.context || modeOf(session)) && <span className="ide-bar-sep" aria-hidden="true" />}
       {session.branch && <span className="ide-bar-chip br mono" title={ti.branch(session.branch)}>{session.branch}</span>}
       {terminal && <span className="ide-bar-chip tm mono">{terminal}</span>}
+      {session.role && <span className="ide-bar-chip rl" title={t.session.roleTitle(session.roleLabel ?? session.role)}>{session.roleLabel ?? session.role}</span>}
       <span className="ide-bar-chip pj">{project}</span>
       {pr && (
         <button type="button" className="ide-bar-chip fg-chip mono" title={`${t.forge.host[pr.forge]} · pipeline ${t.forge.pipe[pr.pipeline]}`} onClick={onPr}>

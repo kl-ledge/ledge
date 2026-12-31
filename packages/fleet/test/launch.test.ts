@@ -18,3 +18,13 @@ describe('launch form: Antigravity CLI', () => {
     expect(withTool(withTool(claude, 'agy'), 'codex').repos).toEqual(['/w/shop']);
   });
 });
+
+describe('launch form: a role', () => {
+  const base = { ...launchDefaults([], [], {}, 'omp'), machine: 'local', repos: ['/w/shop'] };
+  it('goes with the launch; OMP is told an approval only when the owner chose one', () => {
+    expect(launchMessage(base, 'Nova')).not.toHaveProperty('role');
+    expect(launchMessage({ ...base, role: 'relecteur' }, 'Nova')).toMatchObject({ role: 'relecteur' });
+    expect(launchMessage({ ...base, role: 'relecteur' }, 'Nova')).not.toHaveProperty('approval');
+    expect(launchMessage({ ...base, role: 'relecteur', approvalPicked: true }, 'Nova')).toMatchObject({ approval: 'always-ask' });
+  });
+});

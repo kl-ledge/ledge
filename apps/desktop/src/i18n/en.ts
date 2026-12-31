@@ -1200,7 +1200,7 @@ export const en: Messages = {
     rigTerminalOnly: { title: 'No thread for this seat.', body: 'Ledge does not read the conversation of an OMP seat launched by OpenRig. Its Terminal view shows its screen: what you type there is sent to it.' },
     rigStopped: { title: 'Seat stopped.', body: 'Its terminal is gone: the OpenRig page shows its rig.' }, badgeStopped: 'Stopped',
     subagent: 'Subagent',
-    kidsPill: (n) => pluralEn(n, '1 subagent', `${n} subagents`), kidsPillTitle: 'Show the subagents in the sidebar',
+    kidsPill: (n) => pluralEn(n, '1 subagent', `${n} subagents`), roleTitle: role => `Role: ${role}`, kidsPillTitle: 'Show the subagents in the sidebar',
     subagentsDock: {
       label: 'Active subagents',
       title: 'Subagents',
@@ -1712,6 +1712,9 @@ export const en: Messages = {
     modelHints: { 'claude:fable': 'The most capable', 'claude:opus': 'Very capable, slower', 'claude:sonnet': 'Balanced, everyday use', 'claude:haiku': 'Fast and economical' } as Record<string, string>,
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     modal: {
+      role: 'Role', noRole: 'No role', mission: role => `What should ${role} do?`, alsoRules: p => `Also gets the rules of ${p}.`, roleAutonomy: 'The role’s autonomy',
+      onlyOn: (role, tools, why) => `${role} only runs on ${tools.join(', ').replace(/, ([^,]*)$/, ' or $1')}${why ? ` (${why})` : ''}.`,
+      roleNotOn: (role, machine) => `${role} does not exist on ${machine}: the session will start without a role.`, roleNotIn: (role, p) => `${role} does not exist in ${p}: the session will start without a role.`,
       project: 'Project', agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
       placeholder: 'What should the agent do? Optional: it can also wait for your first message.',
       unheardEmpty: 'Nothing heard: click Launch again to start without a message.', unheard: 'Nothing heard: click Launch again to start.',

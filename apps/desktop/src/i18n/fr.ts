@@ -1290,7 +1290,7 @@ export const fr = {
     rigTerminalOnly: { title: 'Pas de fil pour ce siège.', body: 'Ledge ne lit pas la conversation d’un siège OMP lancé par OpenRig. Sa vue Terminal montre son écran : ce que tu y tapes lui est envoyé.' },
     rigStopped: { title: 'Siège arrêté.', body: 'Son terminal n’existe plus : la page OpenRig montre son rig.' }, badgeStopped: 'Arrêté',
     subagent: 'Sous-agent',
-    kidsPill: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`), kidsPillTitle: 'Voir les sous-agents dans la barre latérale',
+    kidsPill: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`), roleTitle: (role: string) => `Rôle : ${role}`, kidsPillTitle: 'Voir les sous-agents dans la barre latérale',
     /** Active subagents dock above the reply field (docs/mockups/ledge-subagents-dock.html, D1–D7). */
     subagentsDock: {
       label: 'Sous-agents actifs',
@@ -1846,6 +1846,9 @@ export const fr = {
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     /** The IDE's New session modal (docs/mockups/ledge-ide-interactive.html, launchPage()). */
     modal: {
+      role: 'Rôle', noRole: 'Sans rôle', mission: (role: string) => `Quelle mission pour ${role} ?`, alsoRules: (p: string) => `Reçoit aussi les règles de ${p}.`, roleAutonomy: 'Autonomie du rôle',
+      onlyOn: (role: string, tools: readonly string[], why: string | null) => `${role} ne tourne que sur ${tools.join(', ').replace(/, ([^,]*)$/, ' ou $1')}${why ? ` (${why})` : ''}.`,
+      roleNotOn: (role: string, machine: string) => `${role} n’existe pas sur ${machine} : la session partira sans rôle.`, roleNotIn: (role: string, p: string) => `${role} n’existe pas dans ${p} : la session partira sans rôle.`,
       project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
       placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
       unheardEmpty: 'Rien entendu : cliquez encore sur Lancer pour démarrer sans message.', unheard: 'Rien entendu : cliquez encore sur Lancer pour démarrer.',

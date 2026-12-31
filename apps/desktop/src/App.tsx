@@ -47,6 +47,7 @@ import { LaunchModalPlace } from './launch/lazy';
 import type { LaunchWhere } from './launch/LaunchModal';
 import { openWhere } from './launch/modalModel';
 import { SettingsPlace } from './settings/lazy';
+import { useToldTool } from './settings/tool';
 import type { SettingsContext } from './settings/SettingsPage';
 import { daemonTarget, useDaemonUpdates } from './update/daemon';
 import { useUpdate } from './update/store';
@@ -255,6 +256,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   useEffect(() => { void appVersion().then(setDesktopVersion, () => {}); }, []);
   // Packs: the local daemon's; installing, exporting and removing one as a .zip when it says `packsFile`, the gallery when it says `packsGallery`, and sharing to it when it says `packsShare` (docs/mockups/ledge-packs-share.md).
   const localDaemon = machines.find(m => m.id === 'local')?.daemon;
+  useToldTool(fleetClient, localDaemon?.roles === true && machines.some(m => m.id === 'local' && m.ready));
   usePacksLink(fleetClient, localDaemon?.packs === true, { offered: localDaemon?.packsFile === true, version: localDaemon?.version ?? '', gallery: localDaemon?.packsGallery === true, share: localDaemon?.packsShare === true });
   // What OpenRig's rigs ask the person (the Rigs view's « Demandes »), on every machine whose daemon reads them
   // (docs/mockups/ledge-requests-all-machines.html). A machine that drops stays followed: its asks are kept, marked partial.

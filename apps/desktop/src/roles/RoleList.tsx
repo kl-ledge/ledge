@@ -4,13 +4,14 @@ import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
 import type { RoleSpot } from '../nav/state';
 import { ProjectSwatch } from '../projects/ProjectSwatch';
+import { SHELL_ICONS } from '../shell/icons';
 import { Marked, useFound } from '../settings/SearchContext';
 import { Card } from '../settings/controls';
 import { fileOf, ownRole, roleName, targetKey } from './model';
 import { changesOf, type RoleTask } from './proposal';
 import { ToolLogo } from './RoleProps';
 
-export const ROLE_ICON = ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M4 21c0-4 3.6-6 8-6s8 2 8 6'];
+const ROLE_ICON = SHELL_ICONS.role;
 const TEXT_ICON = ['M6 3h9l3 3v15H6z', 'M9 9h6', 'M9 13h6'];
 
 /** A line that opens a role, a project's rules or what a project adds. */

@@ -547,7 +547,7 @@ Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activ
 - Langue.
 - Lancement au démarrage de Windows.
 - « Au démarrage, reprendre les sessions ouvertes ».
-- **Agent par défaut :** le harnais proposé au lancement d'une nouvelle session.
+- **Agent par défaut :** le harnais proposé au lancement d'une nouvelle session. Il sert aussi aux rôles qu'un agent lance sans dire lequel.
 - **Contexte max :** le seuil de passation de relais.
 - **Alerte de limite d'usage :** au-delà de ce seuil, Ledge Desktop prévient une seule fois qu'une fenêtre d'usage d'un harnais (5 h, semaine, par modèle) approche de sa limite.
 - Vérification des mises à jour.
@@ -609,6 +609,7 @@ Les rôles de cette machine (`~/.ledge/roles`) : des consignes qu'un agent reço
 - Un rôle ouvert s'écrit directement dans la page : son nom, « Quand l'utiliser », ses consignes, et ses choix : l'outil (en imposer un demande de dire pourquoi), l'autonomie, le modèle de chaque outil.
 - « Là où il change » mène aux consignes en plus d'un projet, ou en ajoute.
 - « Enregistrer » garde la version précédente ; « Versions précédentes » permet d'y revenir. Quitter une page modifiée demande quoi faire. Un texte changé ailleurs entre-temps n'est jamais écrasé : on garde le sien ou on recharge l'autre.
+- Le premier bouton de « Nouvelle session » choisit le rôle : la session reçoit ses consignes, ce que le projet y ajoute et les règles du projet. Un rôle qui impose ses outils grise les autres, avec la raison ; son autonomie est dite dans le menu de l'agent. Le nom du rôle est ensuite en bas de la page de la session.
 - Un agent peut proposer un changement : « À valider » en tête de la liste, un point sur « Rôles » et une ligne dans la vue Tâches y mènent. La page montre la raison et les lignes avant et après ; « Refuser », « Modifier » ou « Accepter ». Rien n'est écrit sans « Accepter ».
 - Un rôle, avec les textes d'un projet, tient en 5 000 caractères.
 
