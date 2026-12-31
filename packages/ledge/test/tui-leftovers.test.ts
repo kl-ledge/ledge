@@ -1,16 +1,18 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSetup } from '../src/cli/setup.js';
 import { removeTuiLeftovers } from '../src/cli/tuiLeftovers.js';
 import { runUninstall } from '../src/cli/uninstall.js';
-import { linuxOnlySuite } from './platform.js';
 
-linuxOnlySuite('linux-flow')('what ledge tui left on a PC', () => {
+// On Windows too: the folders are fakes, and the platform and %LOCALAPPDATA% are given.
+describe('what ledge tui left on a PC', () => {
   let d: string, lad: string, launcher: string, dir: string;
   const windows = async () => lad;
-  const profile = (over: object = {}) => ({ name: 'Ledge', commandline: `wsl.exe -d Ubuntu --cd ~ --exec /bin/sh ${launcher}`, icon: 'C:\\x\\ledge.ico', ...over });
+  /** The launcher as `ledge tui` put it in the profile's command: quoted when it holds a space, as a temp folder may. */
+  const arg = () => /\s/.test(launcher) ? `"${launcher}"` : launcher;
+  const profile = (over: object = {}) => ({ name: 'Ledge', commandline: `wsl.exe -d Ubuntu --cd ~ --exec /bin/sh ${arg()}`, icon: 'C:\\x\\ledge.ico', ...over });
   const writeFragment = (profiles: object[]) => writeFileSync(join(dir, 'ledge.json'), `${JSON.stringify({ profiles }, null, 2)}\n`);
   /** The files as the last version with `ledge tui` wrote them. */
   const install = () => {
@@ -43,7 +45,7 @@ linuxOnlySuite('linux-flow')('what ledge tui left on a PC', () => {
     process.env.LEDGE_HOME = join(d, 'a b', '.ledge');
     launcher = join(process.env.LEDGE_HOME, 'tui.sh');
     install();
-    writeFragment([profile({ commandline: `wsl.exe -d Ubuntu --cd ~ --exec /bin/sh "${launcher}"` })]);
+    expect(readFileSync(join(dir, 'ledge.json'), 'utf8')).toContain('tui.sh\\"');
     await removeTuiLeftovers(windows);
     expect(existsSync(dir)).toBe(false);
   });
