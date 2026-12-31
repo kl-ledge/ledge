@@ -66,7 +66,7 @@ export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onG
         <small><b className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</b>{pr.pipelineEndedAt ? `, ${ago(pr.pipelineEndedAt)}` : ''}</small>
       </div>
       <div role="cell" className="go">
-        <span className={tone}>{factText(fact, t, pr.target)}</span>
+        <span className={tone}>{factText(fact, t, pr.target, pr.me)}</span>
         {action ? <button type="button" className="prs-btn" disabled={busy} onClick={own(() => onGesture(action))}>{f.gesture[action]}</button>
           : onHide && <button type="button" className="prs-mute" onClick={own(onHide)}>{f.hide}</button>}
       </div>

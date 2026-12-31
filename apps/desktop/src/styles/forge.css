@@ -196,11 +196,12 @@
 .prp-md.clamp { max-height: 190px; overflow: hidden; mask: linear-gradient(#000 65%, transparent); }
 .prp-answer, .prp-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .prp-answer { padding: 12px 14px; border-top: 1px solid var(--border); }
-.prp :is(input:not([type="checkbox"]), textarea) { flex: 1; min-width: 140px; height: 32px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--well); color: var(--foreground); font: inherit; }
+.prp :is(input:not([type="checkbox"], [type="radio"]), textarea) { flex: 1; min-width: 140px; height: 32px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--well); color: var(--foreground); font: inherit; }
 .prp textarea.prp-area { height: auto; min-height: 38px; padding: 8px 10px; resize: vertical; field-sizing: content; }
 .prp-new { align-items: flex-end; }
 .prp-new > .prs-btn.l { height: 38px; }
-.prp :is(input, textarea):disabled { opacity: .5; }
+/* A field that cannot be written now keeps the keyboard: disabled, it would leave what is typed to the app's shortcuts. */
+.prp :is(input:disabled, .prp-answer input:read-only, .prp-area:read-only) { opacity: .5; }
 .prp :is(input, textarea).bad { border-color: color-mix(in srgb, var(--destructive) 45%, transparent); }
 .prp .fg-ferr { flex-basis: 100%; }
 .prp-done > summary { cursor: pointer; color: var(--muted-foreground); }
@@ -229,7 +230,7 @@
 .prp .prp-seg button:hover { color: var(--foreground); }
 .prp .prp-seg button[aria-pressed="true"] { background: var(--accent); color: var(--foreground); }
 .prp-dv { display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 20px; align-items: start; padding: 0 26px 40px; }
-.prp-tree { position: sticky; top: 52px; display: flex; flex-direction: column; max-height: calc(100cqh - 68px); }
+.prp-tree { position: sticky; top: 50px; display: flex; flex-direction: column; max-height: calc(100cqh - 68px); }
 .prp-tree > div { overflow-y: auto; padding: 4px 6px 8px; }
 .prp-tree > .prp-h { flex: none; }
 .prp-fd { padding: 9px 6px 3px; font: 12px/17px 'Geist Mono', monospace; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
@@ -250,6 +251,8 @@
 .prp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .prp-two > .prp-ln { grid-template-columns: 38px 18px minmax(0, 1fr); min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prp-two > .prp-ln.none { display: block; background: color-mix(in srgb, var(--border) 60%, transparent); }
+.prp-lost { padding: 1px 0; }
+.prp-lost > .prp-inl { position: static; margin-left: 14px; }
 .prp-two > .prp-inl { grid-column: 1 / 3; }
 
 /* The pipeline: its jobs by stage, the chosen one's log. */
@@ -283,7 +286,55 @@
 .prp-cm .sha { padding: 4px 8px; border: 1px solid var(--input); border-radius: 7px; font: 12px 'Geist Mono', monospace; color: var(--muted-foreground); }
 button.prp-cm:hover .sha { color: var(--foreground); border-color: var(--muted-foreground); }
 
+/* The user's review: « + » on a line, their comments, « Ta review ». */
+.prp .prp-plus { position: absolute; z-index: 1; left: 3px; top: 1px; width: 18px; height: 18px; border-radius: 5px; background: var(--primary); color: var(--primary-foreground); font: 600 14px/17px Geist, 'Segoe UI', sans-serif; text-align: center; opacity: 0; }
+.prp-ln:hover > .prp-plus, .prp .prp-plus:focus-visible { opacity: 1; }
+.prp-mine { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--ide-pane, var(--background)); }
+.prp-mine .prs-r > .prs-btn.q:not(:first-child):last-child { margin-left: 0; }
+.prp-mine .prs-r > b + .prs-btn { margin-left: auto !important; }
+.prp-mine textarea.prp-area { min-height: 98px; }
+.prp-mine .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prp-dv.rv { grid-template-columns: 236px minmax(0, 1fr) 290px; gap: 14px; }
+.prp-dv > .prp-rail { top: 50px; max-height: calc(100cqh - 68px); overflow-y: auto; }
+.prp .prp-pd { display: block; width: 100%; margin-bottom: 5px; padding: 8px 10px; border-radius: 9px; background: var(--card); text-align: left; }
+.prp .prp-pd:hover { background: var(--accent); }
+.prp-pd b { flex: none; font-weight: 500; }
+.prp-pd .mono { display: flex; margin-left: auto; min-width: 0; font-size: 11.5px; }
+.prp-pd .mono > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.prp-pd > small { display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.prp-pd > small.two { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.prp-rev textarea.prp-area { display: block; width: 100%; min-height: 58px; margin-top: 8px; }
+.prp-rev .fin { display: block; margin-top: 8px; }
+.prp-vd { display: grid; gap: 5px; margin: 9px 0; }
+.prp-vd label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.prp-vd input, .prp-ask input[type="radio"] { flex: none; width: 15px; height: 15px; min-width: 0; margin: 0; accent-color: var(--primary); }
+.prp-moved .prs-btn.l, .prp .prs-btn.go { justify-content: center; width: 100%; }
+.prp .prs-btn.go { margin-top: 9px; }
+.prp-moved { display: grid; gap: 8px; margin-top: 9px; }
+/* « Demander une review », over the whole window. */
+.modal.prp-ask { display: flex; flex-direction: column; gap: 13px; width: min(530px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; overflow: auto; font-size: 13.5px; line-height: 20px; }
+.prp-ask h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.prp-ask small { font-size: 12.5px; color: var(--muted-foreground); }
+.prp-ask small.bad { color: var(--destructive); }
+.prp-ask .of { margin-top: -9px; overflow-wrap: anywhere; }
+.prp-ask input[type="search"], .prp-ask textarea { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--well); color: var(--foreground); font: inherit; }
+.prp-ask textarea { height: auto; padding: 8px 10px; resize: vertical; }
+.prp-ask .opts { display: grid; gap: 7px; max-height: 300px; overflow-y: auto; }
+.prp-ask .opt { display: flex; align-items: center; gap: 11px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 10px; cursor: pointer; }
+.prp-ask .opt:has(input:checked) { border-color: var(--muted-foreground); background: var(--card); }
+.prp-ask .opt b, .prp-ask .opt small { display: block; }
+.prp-ask .opt b { font-weight: 600; }
+.prp-ask .l { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted-foreground); }
+.prp-ask .foot { display: flex; justify-content: flex-end; gap: 8px; }
+.prp-ask .prs-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--input); border-radius: 8px; font-size: 13px; font-weight: 500; }
+.prp-ask .prs-btn:hover:not(:disabled) { background: var(--accent); }
+.prp-ask .prs-btn.pri { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.prp-ask .prs-btn.pri:hover:not(:disabled) { background: var(--primary-hover); }
+
 @container prp (max-width: 1125px) {
+  .prp-dv.rv { grid-template-columns: minmax(0, 1fr); }
+  .prp-dv.rv > .prp-tree { position: static; max-height: 240px; }
+  .prp-dv.rv > .prp-rail { order: -1; position: static; max-height: none; }
   .prp-gr { grid-template-columns: minmax(0, 1fr); }
   .prp-rail { position: static; }
 }

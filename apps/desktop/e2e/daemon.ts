@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Page, WebSocketRoute } from '@playwright/test';
-import type { BoardCard, OpenRigBoardChanged, OpenRigCardDetail, RigGraph, RigRow, RigSeatPermission, RigSnapshot, BrowserLive, OpenRigInfra, HumanAsk, HumanChannel, OpenRigAction, OpenRigAnswered, OpenRigDone, OpenRigState, RigSpec, RoleDetail, RoleSummary, ClientMessage, DaemonInfo, FoundRepo, IslandPrefs, Machines, ModelChoice, Projects, SlashCommand, Recent, Session, ThreadItem, Tool, UsageStateMessage, PullRequest, ForgeStatus, PrDetail, ForgeAction, FollowedSession, Task, Routine, RoutineRun, PeerStatus, AgentStatus, InstallableTool, OpenRigLaunched, OpenRigSpecDuplicated, OpenRigSpecRemoved, OpenRigSpecSearched, OpenRigSpecValidated, RigLaunch, SpecDetail, SpecEntry, SpecList, OpenRigMap, OpenRigUpdateAsk, OpenRigUpdateView, SeatAnswer, SeatAsk, PackEntry, PackManifest, PackProblem, GalleryPack } from '@ledge/protocol';
+import type { BoardCard, OpenRigBoardChanged, OpenRigCardDetail, RigGraph, RigRow, RigSeatPermission, RigSnapshot, BrowserLive, OpenRigInfra, HumanAsk, HumanChannel, OpenRigAction, OpenRigAnswered, OpenRigDone, OpenRigState, RigSpec, RoleDetail, RoleSummary, ClientMessage, DaemonInfo, FoundRepo, IslandPrefs, Machines, ModelChoice, Projects, SlashCommand, Recent, Session, ThreadItem, Tool, UsageStateMessage, PullRequest, ForgeStatus, PrDetail, PrPerson, PrText, ForgeAction, FollowedSession, Task, Routine, RoutineRun, PeerStatus, AgentStatus, InstallableTool, OpenRigLaunched, OpenRigSpecDuplicated, OpenRigSpecRemoved, OpenRigSpecSearched, OpenRigSpecValidated, RigLaunch, SpecDetail, SpecEntry, SpecList, OpenRigMap, OpenRigUpdateAsk, OpenRigUpdateView, SeatAnswer, SeatAsk, PackEntry, PackManifest, PackProblem, GalleryPack } from '@ledge/protocol';
 import { answerRoleFiles, type FakeRoleFiles } from './role-files';
 
 /** How long a launched session stays `starting` in the fake daemon before it is `working`. */
@@ -27,6 +27,10 @@ export interface Folder { parent: string | null; entries: string[]; repos?: { na
 
 /** A machine's answer to `repos.scan`: its repositories, or the fleet's `error` for a machine it cannot ask. */
 export type Found = { repos: FoundRepo[]; truncated?: boolean } | 'offline' | 'outdated';
+
+/** The owner's desk as the daemon sends it: the requests hidden, the files seen, and the texts of the reviews. */
+const deskOf = (f: { hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; texts?: Record<string, PrText[]> }): string =>
+  JSON.stringify({ type: 'forge.desk', hidden: f.hidden ?? {}, seen: f.seen ?? {}, ...(f.texts ? { texts: f.texts } : {}) });
 
 /** Simulates the local ledge daemon inside the page: a snapshot, then the machines list, and a `push` for later updates.
  *  Like the daemon (spec §5.3) it keeps the machines list: `machines.set` replaces it and is broadcast back as `machines`,
@@ -149,7 +153,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
   /** Windows without WSL (docs/mockups/ledge-windows-native.md §4): what `agents.status` answers, and how an `agents.install`
    *  ends (`hold`: never, the install still running); a successful one marks the agent found. Give `daemon.agents` too. */
   agents?: { status: AgentStatus[]; install?: (tool: InstallableTool) => 'hold' | { ok: boolean; code: number | null; output?: string; version?: string } };
-  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; /** The patches `forge.file` gives, by path. */ patches?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
+  forge?: { prs: PullRequest[]; /** Issue #3: the account's own requests no session follows. */ mine?: PullRequest[]; /** The requests hidden (`forge.desk`), kept while the page lives. Give `daemon.forgeDesk` too. */ hidden?: Record<string, string>; seen?: Record<string, Record<string, string>>; /** The texts of the reviews, by the request's key, kept as the hidden ones; `people`: who can be asked to review. Give `daemon.forgeReview` too. */ texts?: Record<string, PrText[]>; people?: PrPerson[]; /** The patches `forge.file` gives, by path. */ patches?: Record<string, string>; forges?: ForgeStatus[]; followed?: FollowedSession[]; details?: Record<string, Omit<PrDetail, 'pr'>>; logs?: Record<string, string>; commands?: Partial<Record<ForgeAction['kind'], string>>; /** An action refused, by kind: its code and message. */ /** How long the daemon takes to keep a text, and to say so. */ textDelayMs?: number; actFails?: Partial<Record<ForgeAction['kind'], { code?: string; message: string }>> } } = {}) {
   const threads = new Map(Object.entries(extras.threads ?? {}).map(([id, items]) => [id, [...items]]));
   const sessions = new Map(initial.map(s => [s.id, s]));
   /** OpenRig's state once an action changed it (`rigAct`). */
@@ -174,7 +178,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
     if (projects) ws.send(JSON.stringify({ type: 'projects', projects }));
     if (island !== 'unknown') ws.send(JSON.stringify({ type: 'island', prefs: island }));
     if (usage) ws.send(JSON.stringify({ type: 'usage.state', ...usage }));
-    if (extras.forge) ws.send(JSON.stringify({ type: 'forge.desk', hidden: extras.forge.hidden ?? {}, seen: extras.forge.seen ?? {} }));
+    if (extras.forge) ws.send(deskOf(extras.forge));
     if (extras.forge) ws.send(JSON.stringify({ type: 'forge.state', prs: extras.forge.prs, forges: extras.forge.forges ?? [], ...(extras.forge.followed ? { followed: extras.forge.followed } : {}), ...(extras.forge.mine ? { mine: extras.forge.mine } : {}) }));
     for (const b of browsers.values()) if (b.live.state !== 'none') ws.send(JSON.stringify({ type: 'browser.live', ...b.live }));
     ws.onMessage(m => {
@@ -370,11 +374,25 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
         const seen = { ...extras.forge.seen };
         if (msg.seen) { const { [msg.seen.path]: _, ...rest } = seen[msg.key] ?? {}; seen[msg.key] = msg.seen.print === null ? rest : { ...rest, [msg.seen.path]: msg.seen.print }; }
         extras.forge.seen = seen;
-        ws.send(JSON.stringify({ type: 'forge.desk', hidden, seen }));
+        ws.send(deskOf(extras.forge));
         ws.send(JSON.stringify({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }));
+      }
+      if (msg.type === 'forge.text.set' && extras.forge) {
+        const all = extras.forge.texts?.[msg.key] ?? [], id = msg.text.id ?? `text-${all.length + 1}`, text: PrText = { ...msg.text, id, by: 'owner' };
+        extras.forge.texts = { ...extras.forge.texts, [msg.key]: all.some(x => x.id === id) ? all.map(x => (x.id === id ? text : x)) : [...all, text] };
+        const forge = extras.forge, say = () => { ws.send(deskOf(forge)); ws.send(JSON.stringify({ type: 'forge.text.reply', requestId: msg.requestId, ok: true, id })); };
+        if (forge.textDelayMs) setTimeout(say, forge.textDelayMs); else say();
+      }
+      if (msg.type === 'forge.reviewers' && extras.forge) {
+        ws.send(JSON.stringify({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: true, people: (extras.forge.people ?? []).filter(p => p.name.toLowerCase().includes((msg.query ?? '').toLowerCase())) }));
       }
       if (msg.type === 'forge.act' && extras.forge) {
         const fail = extras.forge.actFails?.[msg.action.kind];
+        if (!fail && msg.action.kind === 'publish') {
+          const ids = msg.action.texts;
+          extras.forge.texts = Object.fromEntries(Object.entries(extras.forge.texts ?? {}).map(([k, all]) => [k, all.map(x => (ids.includes(x.id) ? { ...x, state: 'sent' as const } : x))]));
+          ws.send(deskOf(extras.forge));
+        }
         ws.send(JSON.stringify(fail ? { type: 'forge.act.reply', requestId: msg.requestId, ok: false, message: fail.message, ...(fail.code ? { code: fail.code } : {}) }
           : { type: 'forge.act.reply', requestId: msg.requestId, ok: true, command: extras.forge.commands?.[msg.action.kind] ?? '' }));
       }

@@ -2,15 +2,15 @@ import type { PrFact, PrSection } from '@ledge/protocol';
 import type { Messages } from '../i18n/messages';
 import { personName } from './names';
 
-/** A fact of `prFact` in words, the same in the table and on the page. `target`: the branch it goes into. */
-export function factText(f: PrFact, t: Messages, target: string): string {
+/** A fact of `prFact` in words, the same in the table and on the page. `target`: the branch it goes into; `me`: the user's own login there. */
+export function factText(f: PrFact, t: Messages, target: string, me?: string): string {
   const x = t.forge.fact;
   switch (f.kind) {
     case 'agent': return x.agent(f.name);
     case 'texts': return x.texts(f.count);
     case 'conflict': return x.conflict(target);
     case 'failed': return !f.job ? x.failed : f.infra === 'runner' ? x.noRunner(f.job) : f.infra ? x.systemError(f.job) : x.failedJob(f.job);
-    case 'changes': return x.changes(f.by.map(personName).join(', '));
+    case 'changes': return x.changes(f.by.map(who => (who === me ? t.forge.byYou : personName(who))).join(', '));
     case 'threads': return x.threads(f.count);
     case 'approvals': return x.approvals(f.given, f.required, f.noReviewer);
     case 'blocked': return x.blocked(x.reasons[f.reason] ?? f.reason.replaceAll('_', ' '));

@@ -46,7 +46,7 @@ export function Thread({ thread, ctx, patch, inDiff = false, onSeeInDiff }: { th
   const open = thread.resolvable && !thread.resolved;
   /** Whom an answer goes to: the last one who spoke, the user aside. */
   const to = thread.comments.filter(c => c.author !== ctx.me).at(-1)?.author;
-  const send = () => { const body = text.trim(); if (body && !busy) ctx.onReply(thread, body); };
+  const send = () => { const body = text.trim(); if (body && !busy && !ctx.down) ctx.onReply(thread, body); };
   return (
     <article className="prp-th">
       {thread.file && !inDiff && <>
@@ -58,7 +58,7 @@ export function Thread({ thread, ctx, patch, inDiff = false, onSeeInDiff }: { th
       {thread.comments.map((c, i) => <Note key={c.id} comment={c} ctx={ctx} extra={i > 0 ? undefined : thread.resolved ? <span className="ok">{f.resolved}</span> : open ? <small>{f.openThread}</small>
         : opinionOf(c.body) === 'for' ? <span className="ok">{f.opinionFor}</span> : undefined} />)}
       {open && <div className="prp-answer">
-        <input className={failure !== undefined ? 'bad' : undefined} aria-label={f.reply} placeholder={to ? f.replyTo(firstName(to)) : f.reply} value={text} disabled={ctx.down} title={ctx.why}
+        <input className={failure !== undefined ? 'bad' : undefined} aria-label={f.reply} placeholder={to ? f.replyTo(firstName(to)) : f.reply} value={text} readOnly={ctx.down} title={ctx.why}
           onChange={e => ctx.setDraft(key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <button type="button" className="prs-btn l" disabled={ctx.down || ctx.pending(`d:${thread.id}`)} title={ctx.why} onClick={() => ctx.onResolve(thread)}>{f.resolve}</button>
         {failure !== undefined && <NotPosted reason={failure} onRetry={send} />}
@@ -75,7 +75,7 @@ export function PrThreadTab({ detail, ctx, onSeeInDiff }: { detail: PrDetail; ct
   const patch = (x: PrThread) => detail.files.find(p => p.path === x.file)?.patch;
   const thread = (x: PrThread) => <Thread key={x.id} thread={x} ctx={ctx} patch={patch(x)} {...(x.file && detail.files.some(p => p.path === x.file) ? { onSeeInDiff: () => onSeeInDiff(x) } : {})} />;
   const failure = ctx.failed('c');
-  const send = () => { const body = ctx.draft('c').trim(); if (body && !ctx.pending('c')) ctx.onComment(body); };
+  const send = () => { const body = ctx.draft('c').trim(); if (body && !ctx.pending('c') && !ctx.down) ctx.onComment(body); };
   return <>
     {open.length > 0 && <><h2 className="prp-h bare">{f.openThreads} <span>{open.length}</span></h2>{open.map(thread)}</>}
     <section className="prp-cd"><h2 className="prp-h">{f.description}</h2><div className="prp-in">{detail.description.trim() ? <LongText text={detail.description} max={700} /> : <small>{f.noDescription}</small>}</div></section>
@@ -83,7 +83,7 @@ export function PrThreadTab({ detail, ctx, onSeeInDiff }: { detail: PrDetail; ct
       <div className="prp-th">{general.flatMap(x => x.comments).map(c => <Note key={c.id} comment={c} ctx={ctx} extra={opinionOf(c.body) === 'for' ? <span className="ok">{f.opinionFor}</span> : undefined} />)}</div></>}
     {done.length > 0 && <details className="prp-done"><summary>{f.resolvedThreads(done.length)}</summary><div>{done.map(thread)}</div></details>}
     <div className="prp-new">
-      <textarea rows={1} className={`prp-area${failure !== undefined ? ' bad' : ''}`} aria-label={f.commentLabel} placeholder={f.addComment} value={ctx.draft('c')} disabled={ctx.down} title={ctx.why}
+      <textarea rows={1} className={`prp-area${failure !== undefined ? ' bad' : ''}`} aria-label={f.commentLabel} placeholder={f.addComment} value={ctx.draft('c')} readOnly={ctx.down} title={ctx.why}
         onChange={e => ctx.setDraft('c', e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
       <button type="button" className="prs-btn l" disabled={ctx.down || ctx.pending('c') || !ctx.draft('c').trim()} title={ctx.why} onClick={send}>{f.comment}</button>
       {failure !== undefined && <NotPosted reason={failure} onRetry={send} />}

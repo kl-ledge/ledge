@@ -269,7 +269,7 @@ describe('a request\'s page', () => {
     const p = pr({ openThreads: 1 }), r = await show(p, { threads: THREADS });
     await r.again(p, { threads: THREADS }, { gone: true });
     expect(screen.getByRole('status')).toHaveTextContent('GitLab ne donne plus cette MR ou PR : la voici telle que Ledge l’a lue la dernière fois.');
-    expect(screen.getByRole('textbox', { name: 'Répondre' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Répondre' })).toHaveAttribute('readonly');
     expect(document.querySelector('.prp-main')).toHaveTextContent('Garde le panier.');
   });
   it('a detail that cannot be read says why, and is asked again', async () => {

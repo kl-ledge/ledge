@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { Fleet, FleetPullRequest } from '@ledge/fleet';
-import { prFact, sectionOf, type ForgeAction, type PrDetail, type PrThread } from '@ledge/protocol';
+import { prFact, sectionOf, type ForgeAction, type PrDetail, type PrText, type PrThread, type PrVerdict } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import type { Provider } from '../workspace/sessionTab';
 import { agoText, Avatar, Counts } from './bits';
+import { AskReviewer, type AskForReview, type FindReviewers } from './AskReviewer';
 import { factText } from './factText';
 import { MergeConfirm } from './MergeConfirm';
 import { personName } from './names';
@@ -12,6 +13,8 @@ import { PrChanges, type DiffTarget } from './PrChanges';
 import { PrCommits } from './PrCommits';
 import { PrPipelineTab } from './PrPipelineTab';
 import { PrRail } from './PrRail';
+import { anchorOf, lineTexts, reviewState, type LineText, type Review, type SaveText } from './review';
+import { ReviewPanel, type Publishing } from './ReviewPanel';
 import { PrThreadTab, type TalkContext } from './PrThreadTab';
 import { canMerge, firstTab, mergeConditions, ticketOf, type MachineReach, type PrTab } from './states';
 import '../styles/forge.css';
@@ -38,6 +41,11 @@ export interface PrPageProps {
   notify(text: string): void;
   /** The files marked « Vu », with the print each was seen at, and how to mark one; absent when the local daemon keeps none. */
   seen?: Readonly<Record<string, string>>; onSeen?(path: string, print: string | null): Promise<void>;
+  /** The user's texts on it, and how to keep one; absent when the local daemon keeps none (an older one): nothing is then offered to
+   *  review with. */
+  texts?: readonly PrText[]; onText?: SaveText;
+  /** Who can be asked to review it, and how; absent when its daemon cannot. */
+  reviewers?: { find: FindReviewers; ask: AskForReview; reason(e: unknown): string } | null;
   /** « Fusionner… » was pressed in the table: the confirmation opens, if the request can still be merged. Taken at once, so that
    *  it serves only one time. */
   askMerge?: boolean; onMergeTaken?(): void;
@@ -53,7 +61,7 @@ const NO_PRS: readonly FleetPullRequest[] = [];
 /** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
  *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
  *  request, again when it changes. */
-export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = false, onMergeTaken, seen, onSeen, now = Date.now }: PrPageProps): JSX.Element {
+export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = false, onMergeTaken, seen, onSeen, texts, onText, reviewers = null, now = Date.now }: PrPageProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, at = now();
   // Its machine down, offline, or the request as last read: every action off, its reason in the tip; « Ouvrir sur … » stays.
@@ -70,13 +78,20 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   /** The line « Voir dans le diff » goes to: asked once, a file chosen later by hand is not brought back to it. */
   const [target, setTarget] = useState<DiffTarget>();
   const [n, setN] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const [verdict, setVerdict] = useState<PrVerdict>('comment');
+  const [publishing, setPublishing] = useState<Publishing>({ s: 'idle' });
+  /** The head the user has read: what a review is about. A push changes the page, not this, until they looked at it. */
+  const [read, setRead] = useState<string | null>(null);
+  /** The forge refused a publication for a push this page has not shown yet. */
+  const [behind, setBehind] = useState(false);
   const reload = useCallback(() => setN(x => x + 1), []);
 
   // The detail, again when the request moves (a push, a pipeline, a comment). A failed read keeps what was read before.
   useEffect(() => {
     if (gone) return;
     let live = true;
-    fleet.prDetail(pr.id, pr.machineId).then(d => { if (live) { setDetail(d); setUnread(null); } }, (e: Failure) => { if (live) setUnread(reason(e)); });
+    fleet.prDetail(pr.id, pr.machineId).then(d => { if (live) { setDetail(d); setUnread(null); setRead(r => r ?? d.pr.headSha); } }, (e: Failure) => { if (live) setUnread(reason(e)); });
     return () => { live = false; };
   }, [fleet, gone, pr.id, pr.machineId, pr.updatedAt, pr.headSha, pr.pipeline, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const readLog = useCallback((jobId: string) => fleet.prDetail(pr.id, pr.machineId, { log: jobId }).then(d => d.log?.text), [fleet, pr.id, pr.machineId, pr.headSha, pr.pipelineEndedAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,25 +139,79 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   }, [askMerge, onMergeTaken, detail, ready]);
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
+  // The desk goes with the connection to the local daemon: while it is cut, what was written stays on screen.
+  const general = useRef<Review['general']['current']>(null);
+  const held = useRef<{ texts: readonly PrText[]; save: SaveText }>(undefined);
+  if (texts && onText) held.current = { texts, save: onText };
+  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', general, open: !!detail.verdicts?.length, reason: e => reason(e as Failure) } : undefined;
+  const moved = behind || (read !== null && detail !== null && read !== detail.pr.headSha), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
+  // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
+  // found again are to look at once more, never sent as they are.
+  const anchored = useRef(new Set<string>()), heads = useRef(new Map<string, PrDetail['files']>());
+  if (detail) heads.current.set(detail.pr.headSha, detail.files);
+  useEffect(() => {
+    if (!review || !detail || moved || read !== detail.pr.headSha) return;
+    for (const x of lineTexts(review.texts)) {
+      const key = `${x.id}:${read}`;
+      if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure') continue;
+      anchored.current.add(key);
+      const to = anchorOf(x, detail.files, heads.current.get(x.headSha)), at = to?.at ?? x.at, state = to?.sure && x.state !== 'proposed' ? 'kept' : 'proposed';
+      // Not sure of its line, it keeps the head it was written on: that is what asks the user to look.
+      if (to?.sure || at.line !== x.at.line || x.state !== 'proposed') review.save({ id: x.id, at, body: x.body, state, headSha: to?.sure ? read : x.headSha }).catch(() => anchored.current.delete(key));
+    }
+  });
+  /** Sends the texts named with the verdict, on the head that was read. */
+  const sending = useRef(false);
+  const publish = (as: PrVerdict, ids: string[]) => {
+    // Two clicks in a row see the same page: only this tells the second one.
+    if (sending.current || !read) return;
+    sending.current = true;
+    setPublishing({ s: 'sending' });
+    fleet.prAct(pr.id, pr.machineId, { kind: 'publish', verdict: as, texts: ids, headSha: read }).then(() => {
+      setPublishing({ s: 'idle' }); setVerdict('comment');
+      notify(as === 'approve' ? f.approvedToast : f.published);
+      reload();
+    }, (e: Failure) => {
+      if (e?.code === 'stale') { setPublishing({ s: 'idle' }); setBehind(true); reload(); return; }
+      const r = reason(e);
+      setPublishing(e?.code === 'verdict_failed' ? { s: 'verdict', reason: r } : { s: 'failed', reason: r });
+      if (tab !== 'changes') notify(f.approveFailed(r));
+      reload();
+    }).finally(() => { sending.current = false; });
+  };
+  const seeMoved = () => { setBehind(false); setRead(null); setPublishing({ s: 'idle' }); setTarget(undefined); setTab('changes'); reload(); };
+  const approve = () => {
+    const now = reviewState(detail!, review!.texts);
+    // What is already written is looked at first: approving from here never sends it unseen, nor leaves it behind in silence.
+    if (now.lines.length || now.general) { setVerdict('approve'); setTab('changes'); } else publish('approve', []);
+  };
   const where = (x: PrThread) => (x.file && x.line !== undefined ? `${x.file.split('/').pop()}:${x.line}` : null);
   const askFix = () => { if (onAskAgent(f.fixText(pr.ref, pr.failed?.job ?? detail?.jobs.find(j => j.status === 'fail')?.name ?? 'pipeline'))) onOpenAgent(); };
   const sendAll = () => { if (onAskAgent(f.notesText(pr.ref, open.map(x => f.note(x.comments[0]!.author, where(x), x.comments[0]!.body))))) onOpenAgent(); };
 
+  const canAsk = !!reviewers && section === 'mine' && !ended;
   const banner = () => {
     const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pr.pipelineEndedAt && pr.pipeline !== 'run' ? agoText(t, pr.pipelineEndedAt, at) : null);
-    let title = factText(fact, t, pr.target), note = `${pipe}.`;
+    let title = factText(fact, t, pr.target, pr.me), note = `${pipe}.`;
     if (fact.kind === 'merged') { title = f.mergedInto(pr.target); note = detail?.afterMerge && detail.afterMerge !== 'none' ? `${f.afterMerge(pr.target, f.pipeState[detail.afterMerge].toLowerCase())}.` : ''; }
     else if (fact.kind === 'closed') note = '';
     else if (fact.kind === 'ready') {
       if (nobody) title = f.readyUnread;
       note = `${pr.conflict === false ? f.noConflictAfter(pipe) : `${pipe}.`}${pr.approvals.required || pr.approvals.given ? '' : ` ${f.noApprovalAsked}`}`;
     } else if (fact.kind === 'failed' && fact.infra === 'runner') note = f.notTheCode;
+    const canApprove = section === 'review' && !ended && !approved && !!review && offered.includes('approve');
+    if (canApprove && detail?.sinceMe) note = `${note} ${f.filesSince(detail.sinceMe.files.length)}`;
+    if (canApprove && moved) note = f.fileMoved;
     const toAgent = agent && !ended && section !== 'review' ? (fact.kind === 'failed' && !fact.infra ? { label: f.askFix(agent.name), run: askFix } : open.length ? { label: f.sendAll(agent.name), run: sendAll } : null) : null;
     return (
       <div className="prp-now">
         <div><b>{title}</b>{note && <small>{note}</small>}</div>
         {fact.kind === 'failed' && section !== 'review' && <button type="button" className="prs-btn l" disabled={down || pending.has('rerun')} title={why} onClick={rerun}>{f.rerun}</button>}
         {toAgent && <button type="button" className="prs-btn l pri" disabled={down} title={why} onClick={toAgent.run}>{toAgent.label}</button>}
+        {canApprove && (moved ? <button type="button" className="prs-btn l pri" onClick={seeMoved}>{f.seeMoved}</button>
+          : <button type="button" className="prs-btn l pri" disabled={down || read === null || publishing.s === 'sending'} title={why} onClick={approve}>{publishing.s === 'sending' ? f.publishing : f.verdict.approve}</button>)}
+        {canAsk && fact.kind === 'approvals' && fact.noReviewer && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setAsking(true)}>{f.gesture.reviewer}</button>}
+        {canAsk && ready && <button type="button" className="prs-btn l" disabled={down} title={why} onClick={() => setAsking(true)}>{f.askReview}</button>}
         {ready && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setMerge(true)}>{f.gesture.merge}</button>}
       </div>
     );
@@ -155,7 +224,12 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     ['pipeline', <>{f.pipeline}{pr.pipeline !== 'none' && <PipeDot status={pr.pipeline} />}</>],
     ['commits', <>{f.commits}{detail && <span className="mut">{detail.commits.length}</span>}</>]
   ];
-  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} seen={seen} onReload={reload} reason={e => reason(e as Failure)}
+  // Always there on a request to review; on another, once something is written.
+  const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0)
+    ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
+      approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
+  const canWrite = !!review && offered.length > 0 && !ended && !moved;
+  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} review={review} canWrite={canWrite} panel={panel} seen={seen} onReload={reload} reason={e => reason(e as Failure)}
       onSeen={onSeen && ((path, print) => { onSeen(path, print).catch((e: Failure) => notify(f.notKept(reason(e)))); })}
       readFile={path => (fleet.prFile ? fleet.prFile(pr.id, pr.machineId, path, d.pr.headSha) : Promise.reject({ code: 'outdated' }))} />
     : tab === 'pipeline' ? <PrPipelineTab pr={pr} detail={d} now={at} down={down} why={why} busy={pending.has('rerun')} onRerun={rerun} readLog={readLog} />
@@ -163,6 +237,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     : <PrThreadTab detail={d} ctx={ctx} onSeeInDiff={x => { setTarget({ file: x.file!, line: x.line, code: x.code }); setTab('changes'); }} />);
   return (
       <div className="prp">
+        {asking && reviewers && <AskReviewer pr={pr} {...reviewers} onClose={() => setAsking(false)} />}
         <div className="prp-dh">
           {offline && <div className="fg-banner off" role="status"><span className="fg-dot" aria-hidden="true" /><span>{(reach === 'daemonDown' ? f.daemonDown : f.offline)(machine, readAt === null ? '' : hm(readAt))}</span></div>}
           {gone && !offline && <div className="fg-banner off" role="status"><span className="fg-dot" aria-hidden="true" /><span>{f.gone(f.host[pr.forge])}</span></div>}
@@ -180,7 +255,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
           {!detail ? unread === null && !gone && <p className="prp-empty" role="status">{f.loading}</p>
             : tab === 'changes' ? body(detail)
             : <div className="prp-gr"><div className="prp-main">{body(detail)}</div>
-              <PrRail pr={pr} detail={detail} conditions={conditions} agent={agent} others={others} now={at} onPipeline={() => setTab('pipeline')} onOpenAgent={onOpenAgent} onOpenPr={onOpenPr} /></div>}
+              <PrRail pr={pr} detail={detail} conditions={conditions} agent={agent} others={others} now={at} onPipeline={() => setTab('pipeline')} onOpenAgent={onOpenAgent} onOpenPr={onOpenPr} {...(canAsk && !down ? { onAsk: () => setAsking(true) } : {})} /></div>}
         </div>
       </div>
   );
