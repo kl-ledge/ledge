@@ -234,6 +234,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const termThread = useRef<() => void>(focusThread);
   // The shells this computer has (the bottom panel's « + ▾ », its shells' titles), asked once.
   const [avail, setAvail] = useState<ShellsAvailable | null>(null);
+  /** The place of the board's counters in the Atelier's bar. */
+  const [countersAt, setCountersAt] = useState<HTMLElement | null>(null);
   useEffect(() => { void shellsAvailable().then(setAvail, () => setAvail(NO_SHELLS)); }, []);
   // Ctrl + J inside an xterm toggles the bottom panel while the IDE is on (set below, with the layout).
   const termPanel = useRef<TermIdeKeys>({ on: () => false, toggle: () => {}, group: () => {} });
@@ -1144,10 +1146,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         return (
           <div className="ide-atelier">
             <IdeAtelierBar filter={pf === 'all' ? null : { name: fp?.name ?? t.side.unassigned, color: fp?.color ?? null }} onClearFilter={() => dispatch({ type: 'home', project: 'all' })}
-              grouping={offersRigs(sessions, sidebarOpenRig?.installed) ? grouping : null} onGrouping={setGrouping}
+              countersRef={setCountersAt} grouping={offersRigs(sessions, sidebarOpenRig?.installed) ? grouping : null} onGrouping={setGrouping}
               helpers={nav.helpers} onHelpers={() => dispatch({ type: 'helpers' })} paused={nav.paused} onPaused={() => dispatch({ type: 'paused' })}
               {...(windowOf(ws, keyOf(ATELIER_TAB)) === MAIN ? { onDetach: detachAtelier } : { onAttach: attachAtelier })} />
-            <AtelierTab client={fleetClient} page={chatPage} reading={popupChat} archived={fleetView.archived} machines={machines} nav={tnav} dispatch={dispatch} sessions={sessions} projects={treeProjects} order={order} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={sessionMenu}
+            <AtelierTab client={fleetClient} counters={countersAt} page={chatPage} reading={popupChat} archived={fleetView.archived} machines={machines} nav={tnav} dispatch={dispatch} sessions={sessions} projects={treeProjects} order={order} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={sessionMenu}
               onRename={sessionMenu.rename} onRevealCurrent={() => setRevealCurrent(n => n + 1)} onShell={shellOf} onChanges={(s, path) => changesFrom(tab, s, path)} canShowScreen={canShowScreen}
               onOpenTab={({ session: s, helper, view, where }) => { dispatch({ type: 'open', id: s.id, ...(helper !== undefined && { helper }), ...(where && { where }) }); wsStore.update(w => setView(w, keyOf(sessionTab(s)), view)); }}
               tasks={tasksApi.tasks} broadcast={canBroadcast(machines)} requests={openRequests(asks)}

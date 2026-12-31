@@ -979,6 +979,7 @@ export const en: Messages = {
     free: min => (min < 1 ? 'Available just now' : min < 60 ? `Available for ${min} min`
       : min < 1440 ? `Available for ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Available for ${Math.floor(min / 1440)} d`),
     working: n => `${n} working`, calm: 'quiet',
+    counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
     pair: (a, b, n) => (n === 0 ? `${a} and ${b}` : `${a} and ${b}, ${pluralEn(n, `${n} message`, `${n} messages`)} today`),
     readPair: 'read the exchange',
     task: 'Task', openTask: title => `Open task: ${title}`,

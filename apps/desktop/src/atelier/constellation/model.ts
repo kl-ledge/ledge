@@ -39,6 +39,17 @@ export function badgeOf(agent: Pick<BoardAgent, 'state' | 'session'>): 'approval
   return agent.state === 'work' && agent.session.asks ? 'question' : null;
 }
 
+/** The bar's counters: at work, waiting for the user, free. */
+export const COUNTS = ['work', 'wait', 'free'] as const;
+export type Count = typeof COUNTS[number];
+/** Whether a counter counts this agent. One back at work with its question unanswered is in two; an error, a start or a lost machine in none. */
+export const countedIn = (agent: Pick<BoardAgent, 'state' | 'session'>, count: Count): boolean => (count === 'wait' ? badgeOf(agent) !== null : agent.state === count);
+/** The agents shown, by counter; their helpers are not counted. */
+export function tallyOf(zones: readonly Pick<BoardZone, 'agents'>[]): Record<Count, number> {
+  const agents = zones.flatMap(z => z.agents), of = (count: Count) => agents.filter(a => countedIn(a, count)).length;
+  return { work: of('work'), wait: of('wait'), free: of('free') };
+}
+
 /** The open task a session holds: a taken one first, then the latest (as its page's header picks it). */
 const heldTask = (id: string, tasks: readonly Task[]): Task | undefined => tasks.filter(t => t.owner === id && !taskClosed(t))
   .sort((a, b) => Number(b.state === 'taken') - Number(a.state === 'taken') || b.updatedAt.localeCompare(a.updatedAt))[0];

@@ -3,7 +3,7 @@ import type { Session } from '@ledge/protocol';
 import { test, expect } from './fixtures';
 import { session, twoProjects } from './daemon';
 import { ideReady, pane } from './ide';
-import { agent, agents, bring, calm, camera, census, circle, fitButton, floor, LINKS, openBoard, percent, PLAYING, popup, pushLinks, say, settled, stage, TEAM, watchArrivals, wheelTo, zone, zoomBar } from './atelier-board';
+import { agent, agents, bring, calm, camera, census, circle, fitButton, floor, LINKS, member, openBoard, percent, PLAYING, popup, pushLinks, say, settled, stage, TEAM, watchArrivals, wheelTo, zone, zoomBar } from './atelier-board';
 
 // The Atelier as a constellation (docs/superpowers/specs/2026-12-30-atelier-constellation-design.md), in the app, with the real mouse and keyboard.
 
@@ -486,6 +486,47 @@ test('the keyboard in the terminal is shown on all four sides of its screen, in 
   expect(others).toEqual([left, left, left]);
   const [r, , b] = left!.split(' ').map(Number);
   expect(b! - r!, 'blue, not the screen’s own colour').toBeGreaterThan(40);
+});
+
+test('the bar counts who works, waits and is free; one pressed leaves its agents alone lit, and lets go at 0', async ({ page }) => {
+  const daemon = await openBoard(page);
+  const bar = page.getByRole('toolbar', { name: 'Atelier', exact: true }), counter = (word: string) => bar.getByRole('button', { name: new RegExp(`^\\d+ ${word}$`) });
+  const number = async (word: string) => Number.parseInt((await counter(word).textContent())!, 10);
+  const lit = () => stage(page).locator('.board-zone [data-agent]').evaluateAll(all => all.filter(e => !(e.closest('.board-agent') ?? e).classList.contains('dim')).map(e => e.getAttribute('data-agent')!.replace('local:', '')).sort());
+  // As the zones say it.
+  const zones = await stage(page).locator('.board-zone h2').allTextContents();
+  expect(await number('working')).toBe(zones.reduce((sum, z) => sum + Number(/(\d+) working/.exec(z)?.[1] ?? 0), 0));
+  expect(await number('waiting for you')).toBe(2);
+  await counter('waiting for you').click();
+  await page.mouse.move(5, 5);
+  await expect.poll(lit).toEqual(['luna', 'otto']);
+  // An agent under the pointer has the last word, and an open chat too.
+  await agent(page, 'pim').hover();
+  await expect.poll(lit).toEqual(['nova', 'pim']);
+  const at = await circle(page, 'pim');
+  await page.mouse.click(at.x, at.y);
+  await expect(popup(page)).toHaveCount(1);
+  await page.mouse.move(5, 5);
+  await expect.poll(lit).toEqual(['nova', 'pim']);
+  await page.keyboard.press('Escape');
+  await expect(popup(page)).toHaveCount(0);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await expect.poll(lit).toEqual(['luna', 'otto']);
+  // Both answered: the count falls to 0, and everybody is back.
+  daemon.upsert({ ...member('otto'), state: 'working', pending: undefined } as Session);
+  daemon.upsert({ ...member('luna'), state: 'working', pending: undefined } as Session);
+  await expect(counter('waiting for you')).toHaveText(/^0/);
+  await expect(counter('waiting for you')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await lit()).length).toBe(TEAM.length);
+  // The narrower the bar, the shorter they are; the buttons on the right stay whole in it.
+  for (const width of [1440, 1000, 860, 760]) {
+    await page.setViewportSize({ width, height: 800 });
+    await settled(page);
+    const frame = (await bar.boundingBox())!, last = (await bar.getByRole('button', { name: 'Detach', exact: true }).boundingBox())!;
+    expect(last.x + last.width, `${width} wide`).toBeLessThanOrEqual(frame.x + frame.width);
+    const cut = await bar.locator('.board-count').evaluateAll(all => all.filter(e => { const b = e.getBoundingClientRect(), room = e.closest('.ide-abar-sp')!.getBoundingClientRect(); return b.width > 0 && b.right > room.right + 1; }).length);
+    expect(cut, `${width} wide: no counter is cut`).toBe(0);
+  }
 });
 
 /** Thirty agents in three zones, with forty exchanges. */

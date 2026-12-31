@@ -216,6 +216,59 @@ describe('a press', () => {
   });
 });
 
+describe("the bar's counters", () => {
+  const waiting = { state: 'waiting_permission' as const, pending: { kind: 'permission' as const, text: 'npm test', source: 'hook' as const } };
+  const MIXED = [session('Ada', { state: 'working' }), session('Ben', waiting), session('Cleo', { cwd: '/w/docs', state: 'idle' }), session('Dan', { cwd: '/w/docs', state: 'idle', asks: true } as Partial<Session>)];
+  let bar: HTMLElement;
+  beforeEach(() => { bar = document.body.appendChild(document.createElement('div')); });
+  afterEach(() => bar.remove());
+  const counter = (name: string) => within(bar).getByRole('button', { name });
+  const dimmed = () => ['Ada', 'Ben', 'Cleo', 'Dan'].filter(n => screen.queryByRole('button', { name: new RegExp(`^${n},`) }) && node(n).classList.contains('dim'));
+
+  it('pressed, one leaves its agents alone lit; pressed again, or another, it lets go', () => {
+    render(board(MIXED, { counters: bar }));
+    expect(within(bar).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['1 working', '2 waiting for you', '1 available']);
+    fireEvent.click(counter('2 waiting for you'));
+    expect(counter('2 waiting for you')).toHaveAttribute('aria-pressed', 'true');
+    expect(dimmed()).toEqual(['Ada', 'Cleo']);
+    fireEvent.click(counter('1 working'));
+    expect(counter('2 waiting for you')).toHaveAttribute('aria-pressed', 'false');
+    expect(dimmed()).toEqual(['Ben', 'Cleo', 'Dan']);
+    fireEvent.click(counter('1 working'));
+    expect(dimmed()).toEqual([]);
+  });
+
+  it('fallen to 0, it lets go for good', () => {
+    const { rerender } = render(board(MIXED, { counters: bar }));
+    fireEvent.click(counter('1 working'));
+    rerender(board([session('Ada', { state: 'idle' }), ...MIXED.slice(1)], { counters: bar }));
+    expect(dimmed()).toEqual([]);
+    fireEvent.click(counter('0 working'));
+    expect(counter('0 working')).toHaveAttribute('aria-pressed', 'false');
+    rerender(board(MIXED, { counters: bar }));
+    expect(counter('1 working')).toHaveAttribute('aria-pressed', 'false');
+    expect(dimmed()).toEqual([]);
+  });
+
+  it('an agent hovered, or whose chat is open, decides alone who is dimmed', () => {
+    render(board(MIXED, { counters: bar, links: [link('ada', 'cleo')] }));
+    fireEvent.click(counter('2 waiting for you'));
+    fireEvent.pointerEnter(agent('Ada'));
+    expect(dimmed()).toEqual(['Ben', 'Dan']);
+    fireEvent.pointerLeave(agent('Ada'));
+    expect(dimmed()).toEqual(['Ada', 'Cleo']);
+    fireEvent.click(agent('Ada'));
+    expect(dimmed()).toEqual(['Ben', 'Dan']);
+  });
+
+  it('an exchange open dims nobody', () => {
+    render(board(MIXED, { counters: bar, links: [link('ada', 'ben')] }));
+    fireEvent.click(counter('1 available'));
+    fireEvent.click(screen.getByRole('button', { name: /^Ada and Ben/ }));
+    expect(dimmed()).toEqual([]);
+  });
+});
+
 describe('dropping an agent', () => {
   const carry = (name: string, to: readonly [number, number]) => { const [x, y] = middleOf('Shop'); down(agent(name), x, y); move(to[0], to[1]); };
 

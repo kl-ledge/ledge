@@ -3,7 +3,7 @@ import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Helper, Projects, Session, Task } from '@ledge/protocol';
 import { sceneOf } from '../src/atelier/layout';
 import { boardLinks } from '../src/atelier/constellation/links';
-import { badgeOf, boardOf, drawnOf, seatsOf, type BoardZone } from '../src/atelier/constellation/model';
+import { badgeOf, boardOf, drawnOf, seatsOf, tallyOf, type BoardZone } from '../src/atelier/constellation/model';
 import { planZone } from '../src/atelier/constellation/place';
 
 const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: id, color: 'blue' as const, description: '', repos: [] })), rules: [] };
@@ -18,6 +18,21 @@ const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
 const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
 const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
 const task = (id: string, extra: Partial<Task>): Task => ({ id, title: id, giver: 'x', giverName: 'x', owner: 'a', ownerName: 'a', state: 'open', at: at(0), updatedAt: at(0), log: [], ...extra });
+
+describe('the counts of the bar', () => {
+  it('approvals and questions wait; an error, a start or a lost machine is in none; helpers are not counted', () => {
+    const helper: Helper = { id: 'h', kind: 'Explore', task: 't', state: 'working' };
+    const zones = board([
+      session('a', { state: 'working', helpers: [helper, { ...helper, id: 'i' }] }), session('b', { state: 'waiting_permission' }), session('c', { state: 'waiting_input' }), session('d', { asks: true }),
+      session('e', { cwd: '/w/pay' }), session('f', { state: 'error' }), session('g', { state: 'starting' }), session('h', { state: 'working', offline: true })
+    ], { helpers: true });
+    expect(tallyOf(zones)).toEqual({ work: 1, wait: 3, free: 1 });
+  });
+
+  it('back at work with its question unanswered, an agent is counted at work, as in its zone, and still waits', () => {
+    expect(tallyOf(board([session('a', { state: 'working', asks: true })]))).toEqual({ work: 1, wait: 1, free: 0 });
+  });
+});
 
 describe('state and badge', () => {
   it('reads each state as the bots do', () => {

@@ -75,6 +75,15 @@ test('detached: pan, zoom, open a chat, type, rename, all in its window', async 
   expect(daemon.received.filter(m => /archive|kill|delete/.test(m.type)), 'its letters were no command').toEqual([]);
   await expect(agent(out, 'milo')).toBeFocused();
 
+  // The bar's counters came with it.
+  const waiting = out.getByRole('button', { name: '2 waiting for you', exact: true });
+  await out.locator('body').click({ position: { x: 5, y: 5 } });
+  await waiting.click();
+  await expect(waiting).toHaveAttribute('aria-pressed', 'true');
+  await expect(stage(out).locator('.board-zone .board-agent.dim')).toHaveCount(TEAM.length - 2);
+  await waiting.click();
+  await expect(stage(out).locator('.board-zone .board-agent.dim')).toHaveCount(0);
+
   await back(out);
   await expect(agents(page)).toHaveCount(TEAM.length);
   await settled(page);

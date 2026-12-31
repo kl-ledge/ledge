@@ -1047,6 +1047,8 @@ export const fr = {
     free: (min: number) => (min < 1 ? 'Disponible à l’instant' : min < 60 ? `Disponible depuis ${min} min`
       : min < 1440 ? `Disponible depuis ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Disponible depuis ${Math.floor(min / 1440)} j`),
     working: (n: number) => `${n} au travail`, calm: 'au calme',
+    /** The bar's counters: each word follows its number. */
+    counts: 'Agents affichés', count: { work: () => 'au travail', wait: (n: number) => plural(n, 'vous attend', 'vous attendent'), free: (n: number) => plural(n, 'disponible', 'disponibles') },
     pair: (a: string, b: string, n: number) => (n === 0 ? `${a} et ${b}` : `${a} et ${b}, ${plural(n, `${n} message`, `${n} messages`)} aujourd’hui`),
     readPair: 'lire l’échange',
     task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,

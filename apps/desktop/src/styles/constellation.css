@@ -241,3 +241,15 @@
 
 /* A nickname given in a detached Atelier (SessionMenu.tsx): the sidebar's field, in the session menu's box. */
 .rename-there { padding: 6px 10px; }
+
+/* The bar's counters (docs/mockups/atelier-constellation, `.cnt`). They take what the bar's other buttons leave: their words go first, then all of them. */
+.board-counts { display: flex; gap: 8px; }
+.ide-atelier .board-count { flex: none; display: flex; align-items: baseline; gap: 6px; height: 28px; padding: 3px 10px; border-radius: 8px; font-size: 13px; line-height: 22px; color: var(--at-ink); white-space: nowrap; cursor: pointer; }
+.ide-atelier .board-count:hover { background: var(--at-line); }
+.ide-atelier .board-count[aria-pressed=true] { background: var(--at-raise); }
+.ide-atelier .board-count:focus-visible { outline: 2px solid var(--at-coral); outline-offset: -2px; }
+.board-count > b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--at-ink2); }
+.board-count.is-work > b { color: var(--info); }
+.board-count.is-wait > b { color: var(--approval-text); }
+@container (max-width: 410px) { .board-count > span { display: none; } }
+@container (max-width: 150px) { .board-counts { display: none; } }

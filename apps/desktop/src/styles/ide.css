@@ -514,7 +514,7 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 .ide-abar-seg { display: inline-flex; border: 1px solid var(--input); border-radius: 7px; overflow: hidden; }
 .ide-atelier .ide-abar-seg button { padding: 2px 10px; font-size: 12px; color: var(--muted-foreground); }
 .ide-atelier .ide-abar-seg button[aria-checked=true] { background: var(--muted); color: var(--foreground); }
-.ide-abar .ide-abar-sp { flex: 1 0 0; }
+.ide-abar .ide-abar-sp { flex: 1 1 0; min-width: 0; height: 28px; overflow: hidden; container-type: inline-size; }
 .ide-atelier .ide-abar-btn { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid var(--input); border-radius: 6px; font-size: 12px; color: var(--foreground); }
 .ide-atelier .ide-abar-btn:hover { background: var(--accent); }
 .ide-atelier .ide-abar-icon { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--muted-foreground); }

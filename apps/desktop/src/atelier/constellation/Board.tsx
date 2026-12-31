@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type JSX, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Project, Projects, Session, SessionLink, Task } from '@ledge/protocol';
 import { mascotOf, packProps, packWears, usePack } from '@ledge/ui/pack';
 import { ZOOM_MIN } from '@ledge/ui/atelier/zoom';
@@ -25,10 +26,11 @@ import { useMessageClock } from '../MessageLayer';
 import { recipientsOf } from '../peer';
 import { ChatPopup } from './ChatPopup';
 import { AgentNode, type AgentApi } from './AgentNode';
+import { Counters } from './Counters';
 import { detailAt, labelsOf } from './labels';
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
-import { badgeOf, drawnOf, type BoardAgent } from './model';
+import { badgeOf, countedIn, drawnOf, tallyOf, type BoardAgent, type Count } from './model';
 import { radiusOf } from './moons';
 import { useBoardMotion } from './motion/useBoardMotion';
 import { PairPopup } from './PairPopup';
@@ -59,6 +61,8 @@ export interface BoardProps {
   broadcast?: boolean;
   /** OpenRig's open requests (#40 D1): Ledge's desk gives their number, a click opens the Rigs view on them. */
   requests?: number; onRequests?(): void;
+  /** Where the bar over the board shows its counters; null while there is none. */
+  counters?: HTMLElement | null;
   /** The day's exchanges, every machine's; null while none came. */
   links: readonly SessionLink[] | null;
   /** Draws a session's page in the popup. A new function draws it again: keep the same one while nothing it reads changed. */
@@ -103,7 +107,7 @@ function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages)
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, counters = null, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -124,6 +128,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const [reached, setReached] = useState<string | null>(null);
   /** The agent the keys act on: the last one reached or clicked. */
   const [chosenId, setChosen] = useState<string | null>(null);
+  /** The bar's counter pressed: its agents alone stay lit. */
+  const [counted, setCounted] = useState<Count | null>(null);
   /** The keys of the lines a message travels on. */
   const [flying, setFlying] = useState<ReadonlySet<string>>(NO_LINES);
   const clock = useMessageClock(sessions, cam.view);
@@ -325,6 +331,14 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const pointed = carried ? null : [hovered, focused, selected].find(id => id !== null) ?? null;
   const friends = useMemo(() => new Set(pointed === null ? [] : [pointed, ...lines.flatMap(l => (l.a === pointed ? [l.b] : l.b === pointed ? [l.a] : []))]), [pointed, lines]);
 
+  const tally = useMemo(() => tallyOf(zones.map(z => z.zone)), [zones]);
+  const pressed = counted !== null && tally[counted] > 0 ? counted : null;
+  // Fallen to 0, a counter is let go for good: its next agent must not dim the others by itself.
+  useEffect(() => { if (pressed === null) setCounted(null); }, [pressed]);
+  // An agent pointed at, an exchange read or an agent carried says who is dimmed, before any counter.
+  const only = pointed === null && pair === null && carried === null ? pressed : null;
+  const dimmed = (agent: BoardAgent) => (pointed !== null ? !friends.has(agent.session.id) : only !== null && !countedIn(agent, only));
+
   const pack = usePack();
   const { s: zoom } = cam.camera;
   const scale = labelScale(zoom), far = zoom < FAR, detail = detailAt(zoom);
@@ -346,7 +360,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const chat = (id: string) => { setChosen(id); popup.chat(id); };
   const heir = reading && selected !== null && selected !== reading.id ? byId.get(selected)?.agent.session ?? null : null;
   const pairOf = pair && { a: byId.get(pair.a)?.agent.session, b: byId.get(pair.b)?.agent.session };
-  return (
+  return <>
+    {counters && createPortal(<Counters tally={tally} pressed={pressed} onPress={count => setCounted(pressed === count || tally[count] === 0 ? null : count)} />, counters)}
     <div ref={cam.stageRef} className={cls('board-stage', (nav.paused || reduced) && 'still', carried && 'carrying')} id="view-panel-atelier" role="region" tabIndex={-1} aria-label={t.side.atelier}
       {...popup.floor}
       onDoubleClick={e => {
@@ -364,7 +379,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
               return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} room={labels.get(id)?.room ?? null} line={lineOf(agent, now, t)} helpers={agent.helpers}
-                x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={pointed !== null && !friends.has(id)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
+                x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={dimmed(agent)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>
         ))}
@@ -390,7 +405,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       {cam.fitted && zoom > ZOOM_MIN && <p className="board-hint">{t.board.hint}</p>}
       <ZoomBar cam={cam}>{tools}</ZoomBar>
     </div>
-  );
+  </>;
 }
 
 /** The zoom bar. It follows the camera by itself: a wheel turn draws its number and nothing else. */
