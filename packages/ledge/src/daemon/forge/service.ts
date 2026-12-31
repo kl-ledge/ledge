@@ -1,8 +1,11 @@
-import { isArchived, type ForgeAction, type ForgeKind, type PrRole, type ForgeStateMessage, type ForgeStatus, type PipeStatus, type PrDetail, type PullRequest, type Session } from '@ledge/protocol';
+import { isArchived, type ForgeAction, type ForgeKind, type PrPerson, type PrRole, type ForgeStateMessage, type ForgeStatus, type PipeStatus, type PrDetail, type PullRequest, type Session } from '@ledge/protocol';
 import type { Store } from '../store.js';
 import { log } from '../../log.js';
 import { githubReader } from './github.js';
+import { githubReview } from './github-review.js';
 import { gitlabReader } from './gitlab.js';
+import { gitlabReview } from './gitlab-review.js';
+import type { ForgeReviewer } from './review.js';
 import { signedInHosts } from './hosts.js';
 import { execForge, forgeOf, installedCli, type ForgeCli, type ForgeRepo, type ForgeRun } from './run.js';
 import { blockerText, mergeBlockersOf, targetKey, type BranchTarget, ForgeError, ForgeRefusal, type ForgeReader, type MinePr, type ReadPr, sameRequestKey } from './types.js';
@@ -46,7 +49,13 @@ export interface ForgeService {
   /** One file's patch at the head the person sees; ForgeRefusal `stale` when it has moved. */
   file(prId: string, path: string, headSha: string): Promise<string>;
   /** Re-reads the request, applies R5 and R6, acts, then reads the list again. Throws ForgeRefusal or ForgeError. */
-  act(prId: string, action: ForgeAction): Promise<{ command: string }>;
+  act(prId: string, action: Exclude<ForgeAction, { kind: 'publish' }>): Promise<{ command: string }>;
+  /** Who can be asked to review a request, those who already reviewed there first. */
+  people(prId: string, query?: string): Promise<PrPerson[]>;
+  /** Where a request is, for the publication of a review: also one that only another machine reads, when this one is signed in to its forge. */
+  reviewOf(prId: string): Promise<{ repo: ForgeRepo; number: number; reviewer: ForgeReviewer }>;
+  /** Something was written on a request: what was read of it is forgotten, and the list read again. */
+  touched(prId: string): void;
 }
 
 interface Followed { repo: ForgeRepo; targets: Map<string, { target: BranchTarget; sessions: Session[] }> }
@@ -84,7 +93,7 @@ const hostKey = (repo: ForgeRepo): string => `${repo.cli}:${repo.host}`;
 const strip = ({ blockers: _b, head: _h, notStarted: _n, ...pr }: ReadPr, sessions: string[], roles?: PrRole[]): PullRequest => ({ ...pr, sessions, ...(roles?.length ? { roles } : {}) });
 const isoAt = (ms: number): string => new Date(ms).toISOString();
 
-export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: () => Promise<NodeJS.ProcessEnv>; now?: () => number; readers?: Partial<Record<ForgeCli, ForgeReader>>;
+export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: () => Promise<NodeJS.ProcessEnv>; now?: () => number; readers?: Partial<Record<ForgeCli, ForgeReader>>; reviewers?: Partial<Record<ForgeCli, ForgeReviewer>>;
   /** The hosts each CLI is signed in to (signedInHosts by default); a test gives its own. */ signedIn?: (cli: ForgeCli) => Promise<Set<string>>;
   /** Whether each CLI is installed (looked up on the PATH by default); a test gives its own. */ installed?: (cli: ForgeCli) => Promise<boolean> }): ForgeService {
   const now = deps.now ?? Date.now;
@@ -111,6 +120,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     return hosts;
   };
   const readers: Record<ForgeCli, ForgeReader> = { gh: deps.readers?.gh ?? githubReader(run), glab: deps.readers?.glab ?? gitlabReader(run) };
+  const reviewers: Record<ForgeCli, ForgeReviewer> = { gh: deps.reviewers?.gh ?? (githubReview(run) as ForgeReviewer), glab: deps.reviewers?.glab ?? (gitlabReview(run) as ForgeReviewer) };
   /** Each followed request, by id, with the repository it was read from. */
   let entries = new Map<string, Entry>();
   /** The requests read per repository, kept while its forge is in error. */
@@ -376,8 +386,24 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     return { ...e, pr: withCi(read, e.repo) };
   }
 
+  function touched(prId: string): void {
+    for (const k of [...details.keys()]) if (k.startsWith(`${prId}|`)) details.delete(k);
+    mineForced = true;
+    void refresh().finally(() => schedule());
+  }
+  async function reviewOf(prId: string): Promise<{ repo: ForgeRepo; number: number; reviewer: ForgeReviewer }> {
+    const e = entries.get(prId);
+    if (e) return { repo: e.repo, number: e.pr.number, reviewer: reviewers[e.repo.cli] };
+    const m = /^([^/]+\/.+)#(\d{1,15})$/.exec(prId), repo = m && forgeOf(`https://${m[1]}`);
+    if (!repo) throw new ForgeRefusal('unavailable', 'this request is not known on this machine');
+    if (!(await isInstalled(repo.cli))) throw new ForgeRefusal('unavailable', `${repo.cli} is not installed on this machine`);
+    if (!(await hostsOf(repo.cli)).has(repo.host.toLowerCase())) throw new ForgeRefusal('unavailable', `${repo.cli} is not signed in to ${repo.host} on this machine`);
+    return { repo, number: Number(m[2]), reviewer: reviewers[repo.cli] };
+  }
+
   return {
-    state,
+    state, reviewOf, touched,
+    async people(prId, query) { const r = await reviewOf(prId); return r.reviewer.people(r.repo, r.number, query); },
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     refresh,
     readHosts() {
@@ -431,6 +457,11 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     },
 
     async act(prId, action) {
+      if (action.kind === 'askReviewers') {
+        const r = await reviewOf(prId);
+        try { return await r.reviewer.ask(r.repo, r.number, [...new Set(action.add)], action.message, now()); }
+        finally { touched(prId); }
+      }
       const e = await fresh(prId);
       const pr = e.pr;
       if (action.kind === 'merge') {
@@ -441,9 +472,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
       if (action.kind === 'rerun' && (pr.pipeline === 'run' || pr.pipeline === 'wait')) throw new ForgeRefusal('busy', 'the pipeline is still running');
       const { blockers: _b, ...core } = pr;
       const r = await readers[e.repo.cli].act(e.repo, core, action);
-      for (const k of [...details.keys()]) if (k.startsWith(`${prId}|`)) details.delete(k);
-      mineForced = true;
-      void refresh().finally(() => schedule());
+      touched(prId);
       return r;
     }
   };

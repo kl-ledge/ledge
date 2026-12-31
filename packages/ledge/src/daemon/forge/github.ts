@@ -1,4 +1,5 @@
-import { prIdOf, type ForgeAction, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
+import { githubVerdicts } from './github-review.js';
+import { prIdOf, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
 import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, pickFor, stageOf, ForgeError, ForgeRefusal, iso, JOB_ID, lastLine, notFound, ok, okJson, patchIn, patchOr, pipelineBlocks, seconds, SHA, shellJoin, sinceOf, THREAD_ID, withinBudget, type ForgeReader, type MinePr, type PrCore, type RawFile, type ReadDetail, type ReadPr } from './types.js';
@@ -389,7 +390,7 @@ export function githubReader(run: ForgeRun): ForgeReader {
         commits: (v.commits ?? []).map(c => ({ sha: c.oid, title: c.messageHeadline, author: c.authors?.[0]?.login || c.authors?.[0]?.name || '?', at: iso(c.committedDate), ...(SHA.test(c.oid) ? { url: `https://${repo.host}/${repo.path}/commit/${c.oid}` } : {}) })),
         ...(pr.state === 'merged' && gp.mergeCommit?.statusCheckRollup ? { afterMerge: pipelineOf(gp.mergeCommit.statusCheckRollup) } : {}),
         mergeCommand: shellJoin('gh', mergeArgs(repo, n, inf.method, SHA.test(v.headRefOid) ? v.headRefOid : '<head>')),
-        mergeBlockers: mergeBlockersOf(pr)
+        mergeBlockers: mergeBlockersOf(pr), verdicts: githubVerdicts(v.state === 'OPEN', mine)
       };
     },
 
@@ -456,4 +457,4 @@ function mergeArgs(repo: ForgeRepo, n: number, method: RepoInfo['method'], headS
   return ['pr', 'merge', String(Math.trunc(n)), '-R', repo.repo, `--${method}`, '--match-head-commit', headSha];
 }
 
-export type { ForgeAction, MinePr, PrCore };
+export type { MinePr, PrCore };

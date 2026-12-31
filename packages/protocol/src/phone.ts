@@ -18,7 +18,7 @@ import { PHONE_GOALS_MAX, PHONE_RIG_ROWS_MAX, PHONE_RIG_SEATS_MAX, PHONE_RIG_TEX
 import { QitemIdSchema, RigRowSchema } from './rigMessages.js';
 import { FolderPathSchema, ProjectColorSchema, ProjectIdSchema, ProjectNameSchema, projectNameKey, SESSION_ORDER_MAX } from './projects.js';
 import { MachineIdSchema } from './machines.js';
-import { ForgeActionSchema } from './forge.js';
+import { PhoneForgeActionSchema } from './forge.js';
 import { PHONE_FORGE_MESSAGE_MAX, PhoneForgeActErrorSchema, PhoneForgeErrorSchema, PhoneForgeRejectedSchema, PhoneForgeStateSchema, PhonePrDetailSchema } from './phoneForge.js';
 import { BrainChoiceSchema, TASK_TEXT_MAX } from './tasks.js';
 import { BrainProposalSchema } from './tasks.js';
@@ -399,7 +399,7 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
     /** A `launch` challenge: the « Nouvelle session » it covers, exactly as it will be sent. */
     launch: PhoneLaunchSchema.optional(),
     /** A `forge` challenge: the request and the action it covers, exactly as they will be sent. */
-    forge: z.object({ prId: z.string().min(1).max(500), action: ForgeActionSchema }).strict().optional(),
+    forge: z.object({ prId: z.string().min(1).max(500), action: PhoneForgeActionSchema }).strict().optional(),
     /** A `routine` challenge: the pending routine its « Activer » covers, and its key as the phone showed it; `routineOthers`, the
      *  other routines of a grouped request « Activer les N » covers with the same check. */
     routine: RoutineIdSchema.optional(), routineKey: RoutineKeySchema.optional(), routineOthers: z.array(PhoneRoutineRefSchema).max(ROUTINES_ACTIVE_MAX - 1).optional() }),
@@ -567,7 +567,7 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
   /** A request's detail; `log`: also that job's last lines. */
   z.object({ type: z.literal('forge.detail'), prId: z.string().min(1).max(500), log: z.string().min(1).max(40).optional() }).strict(),
   /** Rerun, merge, comment, reply or resolve: every one writes on the forge, so each needs the device's check over that very action (purpose `forge`). */
-  z.object({ type: z.literal('forge.act'), op: OperationIdSchema, prId: z.string().min(1).max(500), action: ForgeActionSchema, assertion: AssertionSchema.optional() }).strict(),
+  z.object({ type: z.literal('forge.act'), op: OperationIdSchema, prId: z.string().min(1).max(500), action: PhoneForgeActionSchema, assertion: AssertionSchema.optional() }).strict(),
   /** A running rig's seats per role (the Desktop's `openrig.seats`). One that removes a seat carries a passkey, purpose `rigs`. */
   z.object({ type: z.literal('rigs.seats'), op: OperationIdSchema, rig: RigNameSchema, seats: RigSeatCountsSchema, delegation: z.enum(['pairs', 'all']).optional(), assertion: AssertionSchema.optional() }).strict(),
   /** A goal to the operator (the Desktop's `openrig.goal.send`); `goalId` is the phone's, the same for a retry. */
