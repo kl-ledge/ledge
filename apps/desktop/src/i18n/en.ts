@@ -2754,6 +2754,18 @@ export const en: Messages = {
     emptyTitle: 'No open MR or PR',
     emptyBody: 'Ledge follows the branches of sessions and seats. An MR or PR opened from one of them shows up here.',
     emptyUnread: 'Ledge can’t read any forge for now: see above.',
+    deleg: {
+      title: 'Hand to an agent', check: 'Have an agent check it', present: 'Already on this branch', fresh: 'New agent', copyOf: (repo) => `In its own copy of ${repo}`,
+      absent: 'This repository is not on this PC: Ledge first clones it into its own folder, without touching yours.',
+      where: 'Where to fix', inPlace: 'Fix in this request', next: 'Fix in a follow-up request, created once you agree',
+      prompt: 'Instruction', mergeAfter: 'Merge afterwards, once everything is met',
+      reviewNote: (author) => `It does not touch the code. ${author ?? 'The author'} only sees what you publish.`, fixNote: 'It pushes its fixes. Its texts wait for your agreement.',
+      refused: (kind, why) => `${kind} not handed over: ${why}`,
+      reviewText: (ref) => `Review ${ref}: errors, forgotten cases, missing tests.`, checkText: (ref) => `Check that my comment on ${ref} has been dealt with, then review what changed since.`,
+      threadsText: (n) => (n === 1 ? 'Deal with the open remark. Add a test.' : `Deal with the ${n} open remarks. Add a test for each.`),
+      threadText: (who, where) => `Deal with ${who}’s remark${where ? ` (${where})` : ''}. Add a test.`,
+      jobText: (job, ref) => `The job ${job} fails on ${ref}. Find the cause and fix it.`, conflictText: (target) => `Resolve the conflict with ${target}.`
+    },
     prKind: { github: 'PR', gitlab: 'MR' }
   },
   routines: {

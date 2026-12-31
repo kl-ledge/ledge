@@ -299,3 +299,31 @@ button.prp-cm:hover .sha { color: var(--foreground); border-color: var(--muted-f
   .prp-dh { padding: 14px 14px 0; }
   .prp-gr { padding: 16px 14px 30px; }
 }
+
+/* « Confier à un agent » (docs/mockups/mr-pr/index.html, the window). The agent's menu may go past the box: it does not clip. */
+.modal.prd-box { width: min(530px, calc(100vw - 32px)); max-height: none; overflow: visible; border-radius: 14px; }
+.modal.prd-box > .modal-title { padding: 14px 14px 0 20px; border-bottom: 0; }
+.modal.prd-box > .modal-title h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
+.prd { display: flex; flex-direction: column; gap: 13px; padding: 0 20px 20px; font-size: 13.5px; line-height: 20px; }
+.prd p { margin: 0; }
+.prd-pr, .prd small { font-size: 12px; line-height: 17px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.prd-who, .prd-where { display: grid; gap: 7px; }
+.prd-opt { display: flex; align-items: center; gap: 11px; padding: 9px 11px; border: 1px solid var(--input); border-radius: 10px; cursor: pointer; }
+.prd-opt:has(input[name$="-who"]:checked) { border-color: var(--muted-foreground); background: var(--card); }
+.prd-opt b { display: block; font-weight: 600; }
+.prd-opt small { display: block; }
+.prd-opt.new { flex-wrap: wrap; }
+.prd-opt.new > label { display: flex; flex: 1 1 200px; align-items: center; gap: 11px; cursor: pointer; }
+.prd .prd-picks { flex-direction: row; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.prd input:is([type=radio], [type=checkbox]) { flex: none; width: auto; margin: 0; accent-color: var(--primary); }
+.prd-where label, .prd-c { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.prd-l { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted-foreground); }
+.prd-l textarea { width: 100%; min-height: 78px; max-height: 240px; padding: 8px 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--well); color: var(--foreground); font: inherit; font-size: 13.5px; line-height: 20px; resize: vertical; field-sizing: content; }
+.prd-note { color: var(--muted-foreground); }
+.prd-note.bad { color: var(--danger-text, var(--destructive)); overflow-wrap: anywhere; }
+.prd-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.prd .prs-btn.l { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--input); border-radius: 8px; font-size: 13px; font-weight: 500; }
+.prd .prs-btn.l:hover:not(:disabled) { background: var(--accent); }
+.prd .prs-btn.pri { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.prd .prs-btn.pri:hover:not(:disabled) { background: var(--primary-hover); }
+.prd :is(button, textarea, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

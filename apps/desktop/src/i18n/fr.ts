@@ -2963,6 +2963,19 @@ export const fr = {
     emptyTitle: 'Aucune MR ni PR ouverte',
     emptyBody: 'Ledge suit les branches des sessions et des sièges. Une MR ou PR ouverte depuis l’une d’elles apparaît ici.',
     emptyUnread: 'Ledge ne peut lire aucune forge pour l’instant : voir ci-dessus.',
+    // Handing a request to an agent (docs/mockups/mr-pr/index.html, the window).
+    deleg: {
+      title: 'Confier à un agent', check: 'Faire vérifier par un agent', present: 'Déjà sur cette branche', fresh: 'Nouvel agent', copyOf: (repo: string) => `Dans une copie à part de ${repo}`,
+      absent: 'Ce dépôt n’est pas sur ce PC : Ledge le clone d’abord dans son dossier, sans toucher aux tiens.',
+      where: 'Où corriger', inPlace: 'Corriger dans cette MR', next: 'Corriger dans une MR de suite, créée après ton accord',
+      prompt: 'Consigne', mergeAfter: 'Fusionner ensuite, quand tout est réuni',
+      reviewNote: (author: string | null) => `Il ne touche pas au code. ${author ?? 'L’auteur'} ne voit que ce que tu publies.`, fixNote: 'Il pousse ses corrections. Ses textes attendent ton accord.',
+      refused: (kind: string, why: string) => `${kind} non confiée : ${why}`,
+      reviewText: (ref: string) => `Relis ${ref} : erreurs, cas oubliés, tests manquants.`, checkText: (ref: string) => `Vérifie que mon commentaire sur ${ref} est bien traité, puis relis ce qui a changé depuis.`,
+      threadsText: (n: number) => (n === 1 ? 'Traite la remarque ouverte. Ajoute un test.' : `Traite les ${n} remarques ouvertes. Ajoute un test pour chacune.`),
+      threadText: (who: string, where: string | null) => `Traite la remarque de ${who}${where ? ` (${where})` : ''}. Ajoute un test.`,
+      jobText: (job: string, ref: string) => `Le job ${job} échoue sur ${ref}. Trouve la cause et corrige.`, conflictText: (target: string) => `Résous le conflit avec ${target}.`
+    },
     prKind: { github: 'PR', gitlab: 'MR' } as Record<'github' | 'gitlab', string>
   },
   // Routines (spec 2026-11-23-routines-design, docs/mockups/ledge-routines.html: cards 1-14, 19-24), tutoiement as the routine cards had it.
