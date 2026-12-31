@@ -192,7 +192,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const canAsk = !!reviewers && section === 'mine' && !ended;
   const banner = () => {
     const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pr.pipelineEndedAt && pr.pipeline !== 'run' ? agoText(t, pr.pipelineEndedAt, at) : null);
-    let title = factText(fact, t, pr.target), note = `${pipe}.`;
+    let title = factText(fact, t, pr.target, pr.me), note = `${pipe}.`;
     if (fact.kind === 'merged') { title = f.mergedInto(pr.target); note = detail?.afterMerge && detail.afterMerge !== 'none' ? `${f.afterMerge(pr.target, f.pipeState[detail.afterMerge].toLowerCase())}.` : ''; }
     else if (fact.kind === 'closed') note = '';
     else if (fact.kind === 'ready') {
