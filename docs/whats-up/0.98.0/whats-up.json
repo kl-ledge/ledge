@@ -1,0 +1,16 @@
+{
+  "version": "0.98.0",
+  "items": [
+    {
+      "id": "requests",
+      "title": "Tes MR et PR, d’un coup d’œil",
+      "text": "Un tableau dit où en est chaque demande. Ouvre-la pour lire les fichiers, répondre aux commentaires et fusionner.",
+      "video": "requests.mp4",
+      "poster": "requests-poster.png",
+      "en": {
+        "title": "Your requests at a glance",
+        "text": "A table says where each request stands. Open one to read its files, answer the comments and merge."
+      }
+    }
+  ]
+}
