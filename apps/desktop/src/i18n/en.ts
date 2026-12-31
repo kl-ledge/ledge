@@ -11,6 +11,9 @@ const thisDevice = (d: DeviceWord) => (d.named ? d.text : `this ${d.text}`);
 const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Desktop's copy in English, shaped by the French (see messages.ts, which loads it on demand). */
+/** A number with its thousands apart. */
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
 export const en: Messages = {
   asks: {
     pill: { decision: 'decision' },
@@ -320,7 +323,7 @@ export const en: Messages = {
       older: 'Daemon older than this Ledge Desktop? Update it. Installed with npm', git: 'Installed from a git clone'
     }
   },
-  sections: { general: 'General', workspace: 'Workspace', appearance: 'Appearance', island: 'Island', notifications: 'Notifications', sounds: 'Sounds', dictation: 'Dictation', machines: 'Machines', openrig: 'OpenRig', mobile: 'Mobile access', projects: 'Projects', notes: 'Notes', shortcuts: 'Keyboard shortcuts', about: 'About' },
+  sections: { general: 'General', workspace: 'Workspace', appearance: 'Appearance', island: 'Island', notifications: 'Notifications', sounds: 'Sounds', dictation: 'Dictation', machines: 'Machines', openrig: 'OpenRig', mobile: 'Mobile access', projects: 'Projects', roles: 'Roles', notes: 'Notes', shortcuts: 'Keyboard shortcuts', about: 'About' },
   settings: {
     nav: 'Settings sections', back: 'Back to the atelier',
     search: { label: 'Search settings', none: 'No setting by that name.', found: (n, q) => `${n} ${pluralEn(n, 'setting', 'settings')} found for “${q}”.` },
@@ -339,6 +342,7 @@ export const en: Messages = {
       openrig: '',
       mobile: 'Drive your agents from your phone, through the relay server. The content is end-to-end encrypted: the server can neither read nor change it.',
       projects: 'Projects, repositories and remembered folders.',
+      roles: 'Say “take a reviewer”: the agent starts a session with these instructions.',
       notes: 'What Ledge knows about your environment: your notes, for the sessions.',
       shortcuts: 'In the app, and anywhere in Windows.',
       about: 'Versions and updates.'
@@ -859,6 +863,34 @@ export const en: Messages = {
       edit: 'Edit', editLabel: 'Edit the island’s shortcut',
       title: 'In Ledge Desktop',
       note: 'Y and N act only on the pinned request of the open session, never while typing.'
+    },
+    roles: {
+      machine: m => `These roles are those of this machine (${m}).`, new: 'New role',
+      loading: 'Reading the roles…', failed: 'Ledge could not read or write the roles.', outdated: 'This machine’s Ledge is too old for roles. Update it in About.',
+      everywhere: 'Everywhere', none: 'No role yet.', rules: 'Project rules', noRules: 'None yet',
+      rulesCount: n => (n === 1 ? '1 rule, for every role started here' : `${n} rules, for every role started here`),
+      also: role => `${role}, in addition`, alsoIn: (role, project) => `${role}, in addition in ${project}`, alsoHint: 'Added to the general role, which does not change.',
+      rulesOf: project => `Rules of ${project}`, rulesHint: 'Added to every role started in this project, on this machine.',
+      old: 'Old roles', oldHint: 'Written in the old format. Open one, complete it and save to keep it.',
+      deleted: 'Deleted roles', deletedHint: 'Their versions are kept: open one to put it back.', inProject: project => `In ${project}`,
+      name: 'Name', namePlaceholder: 'Name of the role', when: 'When to use it', text: 'Instructions', textPlaceholder: 'What the agent must do, and how.', wholeFile: 'Whole file',
+      unread: why => `This file does not read: ${why}`,
+      tool: 'Tool', anyTool: 'All', allTools: 'All tools', only: names => `Only ${names}`, whyOnly: n => (n === 1 ? 'Why only this one?' : 'Why only these?'), whyPlaceholder: 'needs…',
+      autonomy: 'Autonomy', autonomies: { tool: ['Like the tool', 'Its usual setting'], demander: ['Ask', 'An approval for each action'], modifs: ['Auto edits', 'Writes files without asking'], auto: ['Auto', 'Works without asking'] },
+      model: 'Model', byDefault: 'Default', models: n => `${n} models`,
+      where: 'Where it changes', addFor: 'Add instructions for one project only', pickProject: 'Choose a project',
+      save: 'Save', saving: 'Saving…', cancel: 'Cancel', isSaved: 'Saved', saved: 'Saved, previous version kept', savedNew: 'Saved',
+      versions: 'Previous versions', noVersions: 'No previous version.', backTo: 'Go back to this version', count: (n, max) => `${thousands(n)} of ${thousands(max)} characters`,
+      remove: 'Delete', removed: 'Deleted', removeTitle: name => `Delete “${name}”?`, removeText: 'Its versions are kept, you can put it back.',
+      removeWith: projects => `Its additional instructions in ${projects.join(', ')} go with it. The versions are kept, you can put them back.`,
+      changedSince: 'This text changed in the meantime: read it again, then retry.', changedElsewhere: 'This text changed elsewhere while you were writing it.', goneElsewhere: 'This text was deleted elsewhere while you were writing it.',
+      changedHint: 'Your text is still here. Keep it, or load the other one.', keepMine: 'Keep my version', reload: 'Reload',
+      goneRole: 'This role no longer exists.', deletedRole: role => `“${role}” was deleted. Choose the version to put back.`,
+      unsaved: 'Unsaved changes', unsavedText: 'Do you want to save this text before you leave it?', dontSave: 'Don’t save',
+      needName: 'Give this role a name.', noId: 'This name needs at least one plain letter or a digit.', taken: id => `A role “${id}” already exists.`, needWhen: 'Say when to use it.', needReason: 'Say why this role imposes its tools.',
+      tooLong: (n, max) => `This text is too long: ${thousands(n)} characters, ${thousands(max)} at most.`,
+      tooLongIn: (role, project, n, max) => `“${role}” with the texts of ${project} makes ${thousands(n)} characters, ${thousands(max)} at most.`,
+      fileTooLong: (n, max) => `This file is too long: ${thousands(n)} characters, ${thousands(max)} at most.`
     },
     notes: {
       title: 'Notes', intro: 'A session Ledge launched gets the index of its project’s notes, and reads one with `ledge brain <name>`.',

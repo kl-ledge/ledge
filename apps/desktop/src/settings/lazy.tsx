@@ -1,6 +1,6 @@
 import { lazy, Suspense, type JSX } from 'react';
 import { ChunkBoundary } from '../shell/ChunkBoundary';
-import type { SectionId } from '../nav/state';
+import type { RoleSpot, SectionId } from '../nav/state';
 import type { SettingsContext } from './SettingsPage';
 
 type SettingsModule = typeof import('./SettingsPage');
@@ -19,6 +19,6 @@ const Page = lazy(() => (loaded
   : loadSettings().then(m => ({ default: m.SettingsPage }))));
 
 /** The Settings place, behind a sober wait (an empty page) the first time its chunk is fetched; a chunk that fails to load leaves a note (ChunkBoundary). */
-export function SettingsPlace(props: { section: SectionId; ctx: SettingsContext; noBack?: boolean; visit?: number }): JSX.Element {
+export function SettingsPlace(props: { section: SectionId; role?: RoleSpot; ctx: SettingsContext; noBack?: boolean; visit?: number }): JSX.Element {
   return <ChunkBoundary><Suspense fallback={<div className="settings-page" aria-busy="true" />}><Page {...props} /></Suspense></ChunkBoundary>;
 }

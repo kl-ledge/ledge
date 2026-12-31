@@ -59,12 +59,12 @@ export function Segmented<T extends string>({ label, value, options, disabled, d
 
 /** A block of rows: its optional title (which names it) and note stand above the bordered box that holds the rows.
  *  During a search it keeps its matching rows, all of them when its title matches, and hides when none is left. */
-export function Card({ title, hint, children }: { title?: string; hint?: ReactNode; children: ReactNode }): JSX.Element | null {
+export function Card({ title, mark, hint, children }: { title?: string; /** What stands before the title (a project's colour). */ mark?: ReactNode; hint?: ReactNode; children: ReactNode }): JSX.Element | null {
   const id = useId();
   const { empty, whole, register } = useCardSearch(title);
   return (
     <section className="set-card" aria-labelledby={title ? id : undefined} hidden={empty}>
-      {title && <h2 id={id}><Marked>{title}</Marked></h2>}
+      {title && <h2 id={id}>{mark}<Marked>{title}</Marked></h2>}
       {hint && <p className="set-card-note">{typeof hint === 'string' ? <Marked>{hint}</Marked> : hint}</p>}
       <div className="set-box"><div className="set-rows"><CardScope whole={whole} register={register}>{children}</CardScope></div></div>
     </section>

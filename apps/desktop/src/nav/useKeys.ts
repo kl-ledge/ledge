@@ -59,7 +59,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       // Ctrl , opens Settings on General; inside Settings it keeps the section open (it only closes the dialog).
       // Ctrl Z takes back what the toast offers (« Annuler »); in a field it stays the field's own undo.
       if (mod && !e.altKey && !e.shiftKey && key === 'z' && !typing(document.activeElement)) { if (undo()) e.preventDefault(); return; }
-      if (mod && !e.altKey && e.key === ',') { e.preventDefault(); dispatch(state.place.kind === 'settings' ? { type: 'settings', section: state.place.section } : { type: 'settings' }); return; }
+      if (mod && !e.altKey && e.key === ',') { e.preventDefault(); dispatch(state.place.kind === 'settings' ? { type: 'settings', section: state.place.section, ...(state.place.role && { role: state.place.role }) } : { type: 'settings' }); return; }
       if (e.key === 'Escape') {
         // A dialog closes first; then the screen may take it (even while typing: it decides); else navigation.
         if (!state.modal && screen.current?.(e)) { e.preventDefault(); return; }

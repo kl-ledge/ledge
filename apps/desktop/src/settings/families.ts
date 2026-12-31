@@ -9,7 +9,7 @@ export const FAMILIES: readonly Family[] = [
   { id: null, sections: ['general'] },
   { id: 'display', sections: ['appearance', 'workspace', 'island'] },
   { id: 'alerts', sections: ['notifications', 'sounds'] },
-  { id: 'agents', sections: ['projects', 'notes', 'openrig'] },
+  { id: 'agents', sections: ['projects', 'roles', 'notes', 'openrig'] },
   { id: 'devices', sections: ['machines', 'mobile'] },
   { id: 'input', sections: ['dictation', 'shortcuts'] },
   { id: 'ledge', sections: ['about'] }

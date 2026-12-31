@@ -538,7 +538,7 @@ Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
 #### Réglages (`settings`)
 
-Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
+Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Rôles, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
 
 **Rechercher.** Le champ en haut de la liste cherche un mot dans tous les réglages, sans tenir compte des accents ni des majuscules. Chaque section dit combien de réglages elle a trouvés, celles qui n'en ont pas disparaissent, et seuls les blocs concernés s'affichent, le mot surligné. Échap vide le champ.
 
@@ -601,6 +601,15 @@ Activer l'accès mobile, choisir le serveur relais, se connecter avec GitHub, vo
 ##### Projets (`projects`)
 
 « Nouveau projet », modifier, supprimer ; « Dossiers mémorisés » (« Oublier ») ; « Laisser Ledge organiser » pour que Ledge propose des projets.
+
+##### Rôles (`roles`)
+
+Les rôles de cette machine (`~/.ledge/roles`) : des consignes qu'un agent reçoit quand on lui dit « prends un relecteur ». La liste montre « Partout » (les rôles généraux), puis chaque projet avec ses « Règles du projet » (ajoutées à tous les rôles lancés là) et ce qu'il ajoute à un rôle ; les « Anciens rôles » et les « Rôles supprimés » sont à part.
+
+- Un rôle ouvert s'écrit directement dans la page : son nom, « Quand l'utiliser », ses consignes, et ses choix : l'outil (en imposer un demande de dire pourquoi), l'autonomie, le modèle de chaque outil.
+- « Là où il change » mène aux consignes en plus d'un projet, ou en ajoute.
+- « Enregistrer » garde la version précédente ; « Versions précédentes » permet d'y revenir. Quitter une page modifiée demande quoi faire. Un texte changé ailleurs entre-temps n'est jamais écrasé : on garde le sien ou on recharge l'autre.
+- Un rôle, avec les textes d'un projet, tient en 5 000 caractères.
 
 ##### Notes (`notes`)
 
