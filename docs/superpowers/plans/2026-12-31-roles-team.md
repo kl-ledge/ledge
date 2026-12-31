@@ -6,7 +6,7 @@ Coordination : Brainstorrming. L'utilisateur a approuvé le document et demandé
 |---|---|---|
 | Dev-Desktop | plan 1, puis plan 3 (tâches 1 à 3) | `.worktrees/settings-families`, `feat/settings-families` |
 | Dev-Daemon | plan 2, puis plan 3 (tâche 4) | `.worktrees/roles-daemon`, `feat/roles-daemon` |
-| Sidebar | vue Projets de la sidebar, proposition A choisie par l'utilisateur | `.worktrees/docs-sidebar-projets`, `feat/sidebar-projects` |
+| Dev-Projets | vue Projets de la sidebar, proposition A choisie par l'utilisateur (conçue par Sidebar, archivée) | `.worktrees/docs-sidebar-projets`, `feat/sidebar-projects` |
 | Relecteur-Ledge | relit chaque lot, ne corrige rien | `.worktrees/roles-review`, sans branche |
 
 - `feat/roles` est la branche commune. Brainstorrming y fusionne un lot une fois accepté par Relecteur-Ledge ; personne d'autre n'y écrit.
