@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { RoleTarget } from '@ledge/protocol';
 import { fingerprint, pathOf, readRoleFiles } from '../src/roles/files.js';
+import { linuxOnly } from './platform.js';
 import { offeredRoles, resolveRole, roleText } from '../src/roles/assemble.js';
 
 let home: string;
@@ -47,10 +48,14 @@ describe('role files', () => {
   it('reads only regular files with a role’s name', () => {
     put(role('relecteur'), REVIEWER);
     writeFileSync(join(home, 'roles', 'Autre.md'), REVIEWER); writeFileSync(join(home, 'roles', 'note.txt'), 'x');
-    symlinkSync(join(home, 'roles', 'relecteur.md'), join(home, 'roles', 'lien.md'));
     mkdirSync(join(home, 'roles', '.historique', 'relecteur'), { recursive: true });
     expect(readRoleFiles(home).map(f => f.target)).toEqual([role('relecteur')]);
     expect(readRoleFiles(join(home, 'nulle-part'))).toEqual([]);
+  });
+  linuxOnly('symlinks')('follows no link', () => {
+    put(role('relecteur'), REVIEWER);
+    symlinkSync(join(home, 'roles', 'relecteur.md'), join(home, 'roles', 'lien.md'));
+    expect(readRoleFiles(home).map(f => f.target)).toEqual([role('relecteur')]);
   });
   it('builds a path from valid ids only', () => {
     expect(pathOf(extra('relecteur'), home)).toBe(join(home, 'projets', 'berth', 'roles', 'relecteur.md'));
