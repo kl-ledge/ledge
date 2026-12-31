@@ -8,6 +8,7 @@ import { DayLinks } from './dayLinks.js';
 import { AttachmentStore } from './attachments.js';
 import { startServer } from './server.js';
 import type { OpenRigUpdatesFor } from './openrigUpdates.js';
+import { startBackgroundWatch } from './backgroundEnds.js';
 import { startPoller } from './poller.js';
 import { isPaneAddress, paneTmux, realTmux, routedTmux, type Tmux } from '../tmux.js';
 import { pickTmux, usesPaneHost } from '../panes/pick.js';
@@ -152,12 +153,13 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   ompLive = () => server.omp.liveCount();
   openrigUpdating = server.openrigUpdating;
   const poller = startPoller({ store, tmux, broadcastPreview: server.preview, labelExited: server.labelExited, hookEdits: server.hookEdits, hookCommands: server.hookCommands, modeBusy: server.modeBusy });
+  const backgroundWatch = startBackgroundWatch({ store });
   await writeFile(paths().pid, String(process.pid));
   log(`daemon started on ${server.port} with ${store.all().length} sessions`);
   let stopping: Promise<void> | null = null;
   const stop = () => stopping ??= (async () => {
     process.off('SIGTERM', onSignal); process.off('SIGINT', onSignal);
-    poller.stop(); usage.stop(); forge.stop();
+    poller.stop(); backgroundWatch.stop(); usage.stop(); forge.stop();
     // It starts nothing more from now on; only the call it is in is waited for, once all the rest is written.
     const issuesStopped = issues?.stop();
     await server.close(); await mobile?.stop(); await store.save(); await history.flush(); dayLinks.stop(); await dayLinks.flush();
