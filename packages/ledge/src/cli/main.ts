@@ -21,6 +21,7 @@ ledge task <give|list|show|take|done|refuse|pass|cancel> …   give another sess
 ledge role list | show <rôle>                                the roles a session can be launched with
 ledge role propose …                                         a session proposes a role's new text; the user decides
 ledge start <rôle> [--tool …] [--name …] -- "<mission>"      launch a session with a role (ledge start: details)
+ledge pr <show|propose|done> <mr> …                           the session a pull or merge request is handed to: read it, offer texts (ledge pr: details)
 ledge routine <add|once|list|show|run|pause|resume|edit|rm> … wake a standing session at set times (ledge routine: details)
 ledge issues <add|list|show|edit|pause|resume|rm|give|…>    give a repository's new issues to a rig (ledge issues: details)
 ledge report bug|feature "<titre>" "<détail>" | status <id> an agent reports a bug of Ledge or an idea; the user creates the issue
@@ -77,6 +78,7 @@ async function main(argv: string[]): Promise<number> {
     case 'read': { const { readMessage } = await import('./send.js'); const r = await readMessage(rest); console.log(r.line); return r.code; }
     case 'role': { const { runRole } = await import('./role.js'); const r = await runRole(rest); console.log(r.line); return r.code; }
     case 'start': { const { runStart } = await import('./role.js'); const r = await runStart(rest); console.log(r.line); return r.code; }
+    case 'pr': { const { runPr } = await import('./pr.js'); const r = await runPr(rest); console.log(r.line); return r.code; }
     case 'routine': { const { runRoutine } = await import('./routine.js'); const r = await runRoutine(rest); console.log(r.line); return r.code; }
     case 'issues': { const { runIssues } = await import('./issues.js'); const r = await runIssues(rest); console.log(r.line); return r.code; }
     case 'task': { const { runTask } = await import('./task.js'); const r = await runTask(rest); console.log(r.line); return r.code; }

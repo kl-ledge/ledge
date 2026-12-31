@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ForgeDeskEntrySchema, PR_TEXTS_MAX, prKey, PrTextSchema, type ForgeDeskChange, type ForgeDeskMessage, type ForgeTextSet, type PrText, type PullRequest } from '@ledge/protocol';
+import { ForgeDeskEntrySchema, MandateSchema, PR_TEXTS_MAX, prKey, PrTextSchema, type ForgeDeskChange, type ForgeDeskMessage, type ForgeTextSet, type Mandate, type PrText, type PullRequest } from '@ledge/protocol';
 import { z } from 'zod';
 import { renameRetry } from '../../fs-retry.js';
 import { log } from '../../log.js';
@@ -24,9 +24,14 @@ export const DESK_SEEN_MAX = 5000;
  * `listed`: this daemon has read the request itself. One only another machine reads is never taken for gone, as nothing here could tell.
  * `goneAt`: since when it is closed, or no longer listed.
  */
-const TextSchema = PrTextSchema.extend({ /** When it last went to the forge, to find it there when no answer came. */ sentAt: z.number().optional() });
+const TextSchema = PrTextSchema.extend({ /** When it last went to the forge, to find it there when no answer came. */ sentAt: z.number().optional(),
+  /** How many comments its thread had when an agent wrote it, to tell a later answer. */ answers: z.number().optional() });
 export type DeskText = z.infer<typeof TextSchema>;
-const EntrySchema = ForgeDeskEntrySchema.extend({ texts: z.array(TextSchema).optional(), listed: z.literal(true).optional(), goneAt: z.string().optional() });
+/** A mandate and what only the daemon needs of it: `prompt`, the owner's words; `copies`, every folder made for the request, removed when it
+ *  is over; `since`, the forge's time of the last comment when it was handed over; `tried`: the merge was asked for, and never is again. */
+const DeskMandateSchema = MandateSchema.extend({ prId: z.string(), prompt: z.string(), copies: z.array(z.string()), folder: z.string().optional(), since: z.string().optional(), tried: z.literal(true).optional() });
+export type DeskMandate = z.infer<typeof DeskMandateSchema>;
+const EntrySchema = ForgeDeskEntrySchema.extend({ mandate: DeskMandateSchema.optional(), texts: z.array(TextSchema).optional(), listed: z.literal(true).optional(), goneAt: z.string().optional() });
 type Entry = z.infer<typeof EntrySchema>;
 const FileSchema = z.object({ version: z.literal(1), requests: z.record(EntrySchema) });
 
@@ -42,6 +47,15 @@ export interface ForgeDesk {
   texts(url: string): DeskText[];
   /** Marks texts as they go. When the disk refuses it, the change is undone and it throws; `happened`: it stays in memory, as it is true. */
   mark(url: string, ids: readonly string[], change: Pick<PrText, 'state'> & Partial<Pick<DeskText, 'error' | 'forgeId' | 'sentAt'>>, happened?: boolean): Promise<void>;
+  /** Keeps an agent's text as `proposed`, in place of its own earlier one there that the owner has not kept. Throws ForgeRefusal once kept. */
+  propose(url: string, text: Pick<DeskText, 'at' | 'body' | 'why' | 'level' | 'headSha' | 'by' | 'answers'>): Promise<string>;
+  /** Puts a text back to sort, with the reason; one on its way is left alone. */
+  resort(url: string, id: string, note: NonNullable<PrText['note']>, answers?: number): Promise<void>;
+  /** The requests handed to an agent, by key. */
+  mandates(): Array<[string, DeskMandate]>;
+  mandate(url: string): DeskMandate | undefined;
+  /** Changes a request's mandate, or gives it one. As `mark` when the disk refuses it. */
+  setMandate(url: string, m: DeskMandate, happened?: boolean): Promise<void>;
   /** The owner cannot change these texts until the function given back is called. */
   hold(url: string, ids: readonly string[]): () => void;
   /** Drops the entries whose request is gone. `hosts`: the forges whose lists were all read; the others' entries are left alone. */
@@ -85,7 +99,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
   const changed = () => { for (const cb of listeners) cb(); };
   /** One entry replaced, or dropped once it says nothing any more. */
   const put = (key: string, e: Entry | undefined): void => {
-    if (e && (e.hidden !== undefined || Object.keys(e.seen ?? {}).length || e.texts?.length)) requests.set(key, e); else requests.delete(key);
+    if (e && (e.hidden !== undefined || Object.keys(e.seen ?? {}).length || e.texts?.length || e.mandate)) requests.set(key, e); else requests.delete(key);
   };
 
   /** Replaces one text by what it is now, whatever else changed in its request meanwhile; undefined: takes it out. */
@@ -98,14 +112,18 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
   /** Not worth keeping once its request is over: gone to the forge, put aside, or never written. */
   const done = (t: DeskText): boolean => t.state === 'sent' || t.state === 'dropped' || !t.body.trim();
 
+  /** Where a text goes, as one word: an agent has one text there at a time. */
+  const placeOf = (at: PrText['at']): string => (at.kind === 'reply' ? `reply ${at.threadId}` : at.kind === 'line' ? `line ${at.side} ${at.line} ${at.path}` : at.kind);
+
   return {
     state() {
-      const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {}, texts: Record<string, PrText[]> = {};
+      const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {}, texts: Record<string, PrText[]> = {}, mandates: Mandate[] = [];
       for (const [k, e] of requests) {
-        if (e.texts?.length) texts[k] = e.texts.map(({ sentAt: _s, ...t }) => t);
-         if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen;
+        if (e.texts?.length) texts[k] = e.texts.map(({ sentAt: _s, answers: _a, ...t }) => t);
+        if (e.mandate) { const { prId: _i, prompt: _p, copies: _c, folder: _f, since: _w, tried: _t, ...m } = e.mandate; mandates.push(m); }
+        if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen;
       }
-      return { type: 'forge.desk', hidden, seen, ...(Object.keys(texts).length ? { texts } : {}) };
+      return { type: 'forge.desk', hidden, seen, ...(Object.keys(texts).length ? { texts } : {}), ...(mandates.length ? { mandates } : {}) };
     },
     onChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async set(url, change) {
@@ -142,7 +160,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       if (had?.state === 'sent') throw new ForgeRefusal('not_offered', 'this text was sent');
       if (had && (held.has(had.id) || had.state === 'sending' || (had.state === 'unsure' && text.state !== 'dropped'))) throw new ForgeRefusal('busy', 'this text is on its way');
       if (!had && (texts.length >= PR_TEXTS_MAX || (!requests.has(key) && requests.size >= DESK_REQUESTS_MAX))) throw new ForgeRefusal('not_offered', 'too many texts are kept');
-      const next: DeskText = { id: had?.id ?? randomUUID(), by: had?.by ?? 'owner', ...(had?.why !== undefined ? { why: had.why } : {}), ...text };
+      const next: DeskText = { id: had?.id ?? randomUUID(), by: had?.by ?? 'owner', ...(had?.why !== undefined ? { why: had.why } : {}), ...(had?.level ? { level: had.level } : {}), ...(had?.answers !== undefined ? { answers: had.answers } : {}), ...text };
       putText(key, next.id, next);
       try { await write(); }
       catch (e) { if (requests.get(key)?.texts?.find(t => t.id === next.id) === next) putText(key, next.id, had); throw e; }
@@ -156,6 +174,40 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       catch (e) {
         if (!happened) for (const t of before) putText(key, t.id, t);
         else changed();
+        throw e;
+      }
+      changed();
+    },
+    async propose(url, text) {
+      const key = prKey(url), texts = requests.get(key)?.texts ?? [], place = placeOf(text.at);
+      const mine = texts.filter(t => t.by === text.by && placeOf(t.at) === place);
+      if (mine.some(t => held.has(t.id) || ['kept', 'sending', 'unsure', 'failed'].includes(t.state))) throw new ForgeRefusal('not_offered', 'the owner already kept your text there');
+      const had = mine.find(t => t.state === 'proposed');
+      if (!had && (texts.length >= PR_TEXTS_MAX || (!requests.has(key) && requests.size >= DESK_REQUESTS_MAX))) throw new ForgeRefusal('not_offered', 'too many texts are kept');
+      const next: DeskText = { id: had?.id ?? randomUUID(), ...text, state: 'proposed' };
+      putText(key, next.id, next);
+      try { await write(); }
+      catch (e) { if (requests.get(key)?.texts?.find(t => t.id === next.id) === next) putText(key, next.id, had); throw e; }
+      changed();
+      return next.id;
+    },
+    async resort(url, id, note, answers) {
+      const key = prKey(url), t = requests.get(key)?.texts?.find(x => x.id === id);
+      if (!t || held.has(id) || !(t.state === 'kept' || t.state === 'proposed' || t.state === 'failed')) return;
+      putText(key, id, { ...t, state: 'proposed', note, ...(answers !== undefined ? { answers } : {}) });
+      changed();
+      await write();
+    },
+    mandates: () => [...requests].flatMap(([k, e]) => (e.mandate ? [[k, { ...e.mandate }] as [string, DeskMandate]] : [])),
+    mandate(url) { const m = requests.get(prKey(url))?.mandate; return m && { ...m }; },
+    async setMandate(url, m, happened) {
+      const key = prKey(url), had = requests.get(key)?.mandate;
+      if (!requests.has(key) && requests.size >= DESK_REQUESTS_MAX) throw new ForgeRefusal('not_offered', 'too many requests are kept');
+      put(key, { ...requests.get(key), mandate: m });
+      try { await write(); }
+      catch (e) {
+        const { mandate: now, ...rest } = requests.get(key) ?? {};
+        if (!happened && now === m) put(key, { ...rest, ...(had ? { mandate: had } : {}) }); else changed();
         throw e;
       }
       changed();
@@ -175,7 +227,11 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
         if (goneAt !== undefined && now() - Date.parse(goneAt) >= DESK_KEEP_MS && (p || hosts.has(hostOf(key)))) {
           // What the owner wrote and never sent is not lost with the request.
           const left = (e.texts ?? []).filter(t => !done(t));
-          if (left.length && left.length === e.texts!.length && e.hidden === undefined && !e.seen) continue;
+          // A copy still there is not forgotten: nothing else says where it is.
+          const mandate = e.mandate?.copies.length ? e.mandate : undefined;
+          if (mandate && left.length === (e.texts?.length ?? 0) && e.hidden === undefined && !e.seen) continue;
+          if (mandate) { requests.set(key, { ...(left.length ? { texts: left } : {}), mandate, goneAt, ...(e.listed ? { listed: true as const } : {}) }); moved = dropped = true; continue; }
+          if (left.length && left.length === e.texts!.length && !e.mandate && e.hidden === undefined && !e.seen) continue;
           if (left.length) requests.set(key, { texts: left, goneAt, ...(e.listed ? { listed: true as const } : {}) }); else requests.delete(key);
           moved = dropped = true; continue;
         }

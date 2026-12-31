@@ -1,7 +1,7 @@
 import type { ForgeAction, PrText } from '@ledge/protocol';
 import { log } from '../../log.js';
 import type { ForgeDesk } from './desk.js';
-import { ForgeUnsure, isOwn, onLine, type ForgeReviewer, type ReviewView } from './review.js';
+import { BRANCH, ForgeUnsure, isOwn, onLine, type ForgeReviewer, type ReviewView } from './review.js';
 import type { ForgeRepo } from './run.js';
 import { ForgeError, ForgeRefusal } from './types.js';
 
@@ -45,6 +45,21 @@ export function createPublisher(deps: {
     await desk.mark(url, ids, change, true).catch(e => log(`forge desk: a sent text not kept: ${(e as Error).message}`));
   }
 
+  /** Opens the request a text describes, with the owner's title and words. */
+  async function open(url: string, repo: ForgeRepo, reviewer: ForgeReviewer, t: PrText): Promise<void> {
+    if (t.at.kind !== 'request') return;
+    const { branch, target, title } = t.at;
+    await desk.mark(url, [t.id], { state: 'sending', sentAt: now() });
+    try {
+      if (!BRANCH.test(branch) || !BRANCH.test(target) || branch === target) throw new ForgeRefusal('invalid', 'not a branch to open a request from');
+      await keep(url, [t.id], { state: 'sent', forgeId: await reviewer.open(repo, { branch, target, title: title.replace(/\s+/g, ' ').trim(), body: t.body }) });
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      await keep(url, [t.id], { state: e instanceof ForgeUnsure ? 'unsure' : 'failed', error });
+      throw e instanceof ForgeUnsure ? new ForgeError('error', error) : e;
+    }
+  }
+
   async function send(repo: ForgeRepo, number: number, reviewer: ForgeReviewer, action: Publish): Promise<void> {
     const view = await reviewer.view(repo, number);
     if (view.headSha !== action.headSha) throw new ForgeRefusal('stale', 'the request has new commits since you saw it');
@@ -54,19 +69,21 @@ export function createPublisher(deps: {
     if (action.verdict === 'comment' && !action.texts.length) throw new ForgeRefusal('invalid', 'nothing to publish');
     const url = view.url, all = desk.texts(url);
     const named = [...new Set(action.texts)].map(id => all.find(t => t.id === id));
-    if (named.some(t => !t || t.at.kind === 'request' || t.state === 'proposed' || t.state === 'dropped')) throw new ForgeRefusal('invalid', 'only the texts kept in the review can be published');
+    if (named.some(t => !t || t.state === 'proposed' || t.state === 'dropped')) throw new ForgeRefusal('invalid', 'only the texts kept in the review can be published');
     let todo = (named as PrText[]).filter(t => t.state !== 'sent');
     if (todo.some(t => t.at.kind === 'line' && t.headSha !== action.headSha && t.state !== 'unsure')) throw new ForgeRefusal('stale', 'a line comment was written on another commit');
     const release = desk.hold(url, todo.map(t => t.id));
     try {
-      const unsure = todo.filter(t => t.state === 'unsure');
+      const unsure = todo.filter(t => t.state === 'unsure' && t.at.kind !== 'request');
       const lost = unsure.length ? await settle(view, unsure) : [];
       if (lost.some(t => now() - (all.find(x => x.id === t.id)?.sentAt ?? 0) < UNSURE_WAIT_MS)) throw new ForgeRefusal('busy', 'the forge did not answer: the request does not show the text yet, try again in a moment');
       // Read again after a while and still not there: it did not go, and the owner may change it again.
       if (lost.length) await keep(url, lost.map(t => t.id), { state: 'failed', error: 'the forge did not take it' });
       if (lost.some(t => t.at.kind === 'line' && t.headSha !== action.headSha)) throw new ForgeRefusal('stale', 'a line comment was written on another commit');
-      todo = todo.filter(t => t.state !== 'unsure' || lost.includes(t));
+      todo = todo.filter(t => t.state !== 'unsure' || t.at.kind === 'request' || lost.includes(t));
       let went = 0;
+      const requests = todo.filter(t => t.at.kind === 'request');
+      todo = todo.filter(t => t.at.kind !== 'request');
       /** The last commit, when it was read since the last call. */
       let head: string | undefined = view.headSha;
       for (const step of reviewer.steps(repo, number, view, todo, action.verdict)) {
@@ -98,6 +115,8 @@ export function createPublisher(deps: {
         }
         went += texts.length;
       }
+      // Last, as it names what the review says. One whose answer was lost is asked again: the forge has one open request for a branch.
+      for (const t of requests) await open(url, repo, reviewer, t);
     } finally { release(); }
   }
 

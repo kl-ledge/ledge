@@ -379,8 +379,10 @@ export const MandateSchema = z.object({
   /** What the agent found of earlier remarks: said on the page, never sent. */
   checks: z.array(z.object({ threadId: z.string(), ok: z.boolean(), body: z.string() })).optional(),
   error: z.string().optional(),
+  /** The request is over and its copy stays, as it may hold work that is nowhere else: where it is, and why. */
+  kept: z.object({ path: z.string(), why: z.string() }).optional(),
   /** « Fusionner ensuite »: `head`, the commit the agent announced, the only one merged; `until`: given up then; `reason`: why it waits
-   *  or was cancelled, a `mergeBlockers` code or `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
+   *  or was cancelled, a `mergeBlockers` code or `agent` (it has not said it is done), `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
   mergeAfter: z.object({ state: z.enum(['waiting', 'merged', 'cancelled']), until: z.string().datetime(), head: z.string().optional(), reason: z.string().optional() }).optional()
 });
 export type Mandate = z.infer<typeof MandateSchema>;
@@ -430,3 +432,35 @@ export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.s
 export type ForgeMandateSet = z.infer<typeof ForgeMandateSetSchema>;
 export const ForgeMandateReplySchema = z.object({ type: z.literal('forge.mandate.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeMandateReply = z.infer<typeof ForgeMandateReplySchema>;
+
+// What the session a request is handed to may say of it, with `ledge pr` (§7). Nothing here publishes, approves or merges.
+/** One text an agent offers: it waits for the owner as `proposed`. */
+export const PrProposedTextSchema = z.object({ at: PrTextAtSchema, body: z.string().min(1).max(FORGE_BODY_MAX), why: z.string().min(1).max(4000).optional(), level: z.enum(['important', 'remark']).optional() }).strict();
+export type PrProposedText = z.infer<typeof PrProposedTextSchema>;
+export const PR_PROPOSED_MAX = 100;
+/** What `ledge pr propose` reads in its file. Each text is checked on its own, so that a wrong one does not take the others with it. */
+export const PrProposalSchema = z.object({
+  /** The commit the agent read; the request's last one when left out. */ head: z.string().regex(/^[0-9a-f]{7,64}$/).optional(),
+  texts: z.array(z.unknown()).max(PR_PROPOSED_MAX).optional(),
+  checks: z.array(z.object({ threadId: z.string().min(1).max(200), ok: z.boolean(), body: z.string().min(1).max(4000) }).strict()).max(PR_PROPOSED_MAX).optional(),
+  startWith: z.string().min(1).max(4096).optional()
+}).strict();
+export type PrProposal = z.infer<typeof PrProposalSchema>;
+/** A session → its daemon. `mr`: the request as the agent names it (`!41`, `#41`, its number or its web address). */
+export const PrCmdSchema = z.object({
+  type: z.literal('pr.cmd'), rid: z.string().min(1).max(100), by: z.string().min(1).max(200), key: z.string().max(200).optional(), mr: z.string().min(1).max(2048),
+  cmd: z.discriminatedUnion('op', [
+    z.object({ op: z.literal('show') }),
+    z.object({ op: z.literal('propose'), proposal: PrProposalSchema }),
+    z.object({ op: z.literal('done'), summary: z.string().min(1).max(4000), head: z.string().regex(/^[0-9a-f]{7,64}$/).optional() })
+  ])
+});
+export type PrCmd = z.infer<typeof PrCmdSchema>;
+/** `reason`: why nothing was done. `texts`: what became of each text proposed, in its order. `show`: the request without its patches, the
+ *  owner's words, and what to do. */
+export const PrResultSchema = z.object({
+  type: z.literal('pr.result'), rid: z.string(), reason: z.string().optional(),
+  texts: z.array(z.object({ id: z.string().optional(), reason: z.string().optional() })).optional(),
+  show: z.object({ brief: z.string(), detail: PrDetailSchema, texts: z.array(PrTextSchema) }).optional()
+});
+export type PrResult = z.infer<typeof PrResultSchema>;

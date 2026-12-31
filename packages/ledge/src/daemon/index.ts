@@ -25,6 +25,8 @@ import { tasksJournal } from './tasks.js';
 import { retryKeysJournal } from './retryKeys.js';
 import { routinesJournal } from './routines.js';
 import { createUsage } from './usage/service.js';
+import { createForgeCopies } from './forge/copies.js';
+import { execForge } from './forge/run.js';
 import { createForgeService } from './forge/service.js';
 import { createMachineIssues } from './issues/machine.js';
 import { homedir, hostname } from 'node:os';
@@ -144,9 +146,10 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   };
   const forge = createForgeService({ store, env: forgeEnv });
   // The watched repositories' new issues, given to an OpenRig seat (spec 2026-12-30): native Windows has no `rig`.
+  const forgeCopies = createForgeCopies(paths().dir, execForge(forgeEnv));
   const issues = (opts.platform ?? process.platform) === 'win32' ? undefined : createMachineIssues(forgeEnv);
   let onStop = () => {};
-  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, dayLinks, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, ...(issues ? { issues } : {}), followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
+  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, dayLinks, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, forgeCopies, ...(issues ? { issues } : {}), followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
   usage.start();
   forge.start();
   issues?.start();

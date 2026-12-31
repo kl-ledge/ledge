@@ -17,12 +17,18 @@ export interface ReviewView {
 }
 /** One call to the forge: it takes all its texts or none. `verdict`: it also gives the verdict. */
 export interface ReviewStep { texts: string[]; verdict?: true; /** Resolves with the forge's id of each text. */ run(): Promise<Record<string, string>> }
+/** A request to open: from a branch already pushed, in the same repository. */
+export interface NewRequest { branch: string; target: string; title: string; body: string }
+/** A branch name git takes, that no command nor path reads otherwise. */
+export const BRANCH = /^(?![-/.])(?!.*(?:\.\.|\/\/|@\{|\.lock$|[/.]$))[^\s\x00-\x20\x7f~^:?*[\\]{1,255}$/;
 export interface ForgeReviewer<V extends ReviewView = ReviewView> {
   view(repo: ForgeRepo, number: number): Promise<V>;
   /** The last commit, read alone: asked again before each call after the first. */
   head(repo: ForgeRepo, number: number): Promise<string>;
   /** The calls to make, in their order. Throws ForgeRefusal before anything goes when the forge would refuse the whole. */
   steps(repo: ForgeRepo, number: number, view: V, texts: readonly PrText[], verdict: PrVerdict): ReviewStep[];
+  /** Opens a request and gives its web address; the open one of that branch when there is already one, so that asking again is safe. */
+  open(repo: ForgeRepo, request: NewRequest): Promise<string>;
   people(repo: ForgeRepo, number: number, query?: string): Promise<PrPerson[]>;
   /** Adds reviewers to those asked, then leaves the message, unless the account left the same one a moment ago. */
   ask(repo: ForgeRepo, number: number, add: readonly string[], message: string | undefined, now: number): Promise<{ command: string }>;

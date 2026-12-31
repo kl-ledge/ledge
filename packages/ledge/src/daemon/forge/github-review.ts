@@ -1,7 +1,7 @@
 import type { PrVerdict } from '@ledge/protocol';
 import { ForgeUnsure, leftAlready, peopleOf, written, type ForgeReviewer, type OwnText, type ReviewStep, type ReviewView } from './review.js';
 import type { ForgeRepo, ForgeRun } from './run.js';
-import { ForgeError, ForgeRefusal, iso, okJson } from './types.js';
+import { ForgeError, ForgeRefusal, iso, notFound, ok, okJson } from './types.js';
 
 /**
  * A review on GitHub. Its lines, its general words and its verdict go in one `addPullRequestReview`, all or nothing, on the commit seen
@@ -112,6 +112,18 @@ export function githubReview(run: ForgeRun): ForgeReviewer<GithubView> {
         }
       });
       return steps;
+    },
+    async open(repo, { branch, target, title, body }) {
+      const path = `repos/${repo.path}`, owner = repo.path.split('/')[0]!;
+      const there = async (): Promise<string | undefined> => okJson<Array<{ html_url?: string }>>(await api(repo, [`${path}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`]), 'gh')[0]?.html_url;
+      const had = await there();
+      if (had) return had;
+      const ref = await api(repo, [`${path}/branches/${encodeURIComponent(branch)}`]);
+      if (notFound(ref)) throw new ForgeError('error', `the branch ${branch} is not on the forge`);
+      ok(ref, 'gh');
+      const url = written<{ html_url?: string }>(await api(repo, ['--method', 'POST', `${path}/pulls`, '--input', '-'], { title, head: branch, base: target, body }), 'gh')?.html_url;
+      if (!url) throw new ForgeUnsure('GitHub did not say that it opened the request');
+      return url;
     },
     async people(repo, n, query) {
       const j = (await read<{ repository?: { pullRequest?: { author?: { login?: string } | null } | null; pullRequests?: { nodes: Array<{ author?: { login?: string } | null; latestReviews?: { nodes: Array<{ author?: { login?: string; name?: string | null } | null }> } | null }> }; assignableUsers?: { nodes: Array<{ login: string; name?: string | null }> } } | null }>(
