@@ -92,6 +92,8 @@ function dressed(id: string, manifest: PackManifest, urls: ReadonlyMap<string, s
   return { id, name, palette, ...walk(pictures) };
 }
 
+/** The images to ask for: all a manifest names, but those of the tables and the sheets the Atelier no longer has. */
+const shownFiles = (m: PackManifest): string[] => packFiles({ ...m, atelier: m.atelier && { ...m.atelier, table: undefined, note: undefined } });
 /** The images the Atelier's animations show for a moment. */
 const animatedFiles = ({ mascots, atelier }: PackManifest): Set<string> => new Set([
   ...Object.values(mascots ?? {}).flat().flatMap(m => m?.moving ?? []), ...Object.values(atelier?.animations ?? {}).flatMap(a => a?.effect?.image ?? [])
@@ -112,7 +114,7 @@ let turn = 0;
 /** What the pack on screen was made from, to leave it alone when the daemon comes back with the same. */
 let wornFrom = '';
 async function wear(entry: WearableEntry): Promise<void> {
-  const mine = ++turn, files = packFiles(entry.manifest), urls = new Map<string, string>(), animated = animatedFiles(entry.manifest), pictures: HTMLImageElement[] = [], decoding: Promise<void>[] = [];
+  const mine = ++turn, files = shownFiles(entry.manifest), urls = new Map<string, string>(), animated = animatedFiles(entry.manifest), pictures: HTMLImageElement[] = [], decoding: Promise<void>[] = [];
   let next = 0, silent = false;
   const worker = async () => {
     while (next < files.length && !silent && mine === turn) {

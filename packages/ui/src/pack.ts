@@ -86,8 +86,4 @@ export function applyPack(p: Pack | null, theme: 'dark' | 'light', el: HTMLEleme
   el.toggleAttribute('data-pack-backdrops', !!worn && Object.values(worn.mascots ?? {}).flat().some(m => m?.backdrop));
   paint(el, 'surfaces', worn);
   paint(el, 'atelier', worn);
-  const ink = parseAccent(worn?.atelier?.ink);
-  if (ink) el.style.setProperty('--pack-ink', ink); else el.style.removeProperty('--pack-ink');
-  el.toggleAttribute('data-pack-no-walls', worn?.atelier?.walls === false);
-  el.toggleAttribute('data-pack-no-chairs', worn?.atelier?.chairs === false);
 }

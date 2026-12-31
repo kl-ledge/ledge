@@ -55,9 +55,11 @@ describe('a pack', () => {
 
   it('paints its scenery in the theme it has colours for, its mascots in both, and leaves nothing behind', () => {
     applyPack(pack, 'dark');
-    for (const a of ['data-pack', 'data-pack-mascots', 'data-pack-backdrops', 'data-pack-terminal', 'data-pack-floor', 'data-pack-no-chairs']) expect(root).toHaveAttribute(a);
+    for (const a of ['data-pack', 'data-pack-mascots', 'data-pack-backdrops', 'data-pack-terminal', 'data-pack-floor']) expect(root).toHaveAttribute(a);
     expect(root.style.getPropertyValue('--pack-floor')).toBe(`url("${url('floor')}")`);
-    expect(root.style.getPropertyValue('--pack-ink')).toBe('#112233');
+    // `ink`, `walls` and `chairs` are still accepted, and have no effect.
+    for (const a of ['data-pack-no-walls', 'data-pack-no-chairs']) expect(root).not.toHaveAttribute(a);
+    expect(root.style.getPropertyValue('--pack-ink')).toBe('');
     applyPack(pack, 'light');
     expect(root.getAttributeNames().filter(n => n.startsWith('data-pack'))).toEqual(['data-pack-mascots']);
     applyPack(null, 'light');

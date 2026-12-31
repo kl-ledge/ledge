@@ -66,6 +66,14 @@ it('the pack kept is worn at the start, without opening Settings', async () => {
   await waitFor(() => expect(wornPack()?.id).toBe('ocean'), { timeout: 10_000 });
 }, 20_000);
 
+it('the images of the tables and sheets the Atelier no longer has are not asked for', async () => {
+  const old = { ...OCEAN, manifest: { ...OCEAN.manifest, atelier: { floor: 'sea.png', table: 'wood.png', note: 'paper.png' } } } as PackEntry;
+  const { user, d } = await withPacks([old]);
+  await user.click(await within(await group()).findByRole('radio', { name: /^Ocean/ }));
+  await waitFor(() => expect(wornPack()).not.toBeNull());
+  expect(d.received.flatMap(m => m.type === 'packs.image' ? [m.file] : []).sort()).toEqual(['fish.png', 'sea.png']);
+}, 20_000);
+
 const PARADE = { ...OCEAN, manifest: { ...OCEAN.manifest, mascots: { claude: { rest: 'fish.png', moving: 'swim.png' } }, atelier: { animations: { arrive: { moves: 'walk', image: 'moving', effect: { image: 'foam.png', frames: 4 } }, connect: { effect: { image: 'gone.png', frames: 2 } } } } } } as PackEntry;
 it('nested strips get their blob URL', async () => {
   const { user } = await withPacks([PARADE]);

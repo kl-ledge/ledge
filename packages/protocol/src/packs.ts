@@ -38,12 +38,12 @@ export const PACK_SLOTS = {
   icons: { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor Agent', omp: 'OMP', agy: 'Antigravity' },
   surfaces: { frame: 'around the panels, repeated', explorer: 'behind the list of projects', thread: 'behind a conversation', terminal: 'behind a terminal' },
   atelier: {
-    floor: 'the ground under every table',
-    clouds: 'drift over the ground, under the tables: the four edges must join',
+    floor: 'the ground of the whole board',
+    clouds: 'drift over the ground, under the projects: the four edges must join',
     zone: 'a project\'s place, stretched with its agents, the corners kept',
-    table: 'a project\'s table, stretched with its agents, the ends kept',
+    table: 'no effect since Ledge 0.94, whose Atelier has no tables: accepted so that older packs stay valid',
     plaque: 'the sign with a project\'s name and counts, the ends kept',
-    note: 'the paper of an agent\'s sheet on the table',
+    note: 'no effect since Ledge 0.94, whose Atelier has no sheets: accepted so that older packs stay valid',
     message: 'what flies from an agent to another with a message, drawn pointing right'
   }
 } as const;
@@ -85,8 +85,8 @@ type Files<K extends string> = Record<K, z.ZodOptional<typeof PackFileSchema>>;
 const files = <K extends string>(slots: Record<K, string>) =>
   z.object(Object.fromEntries(Object.keys(slots).map(k => [k, PackFileSchema.optional()])) as Files<K>);
 
-/** The Atelier's scenery: its images, then `ink`, the colour of the text on `note`; `props`, what stands in the plants' place; `walls`
- *  and `chairs`, taken away by false; `animations`, how its agents come, go, take over and meet. */
+/** The Atelier's scenery: its images; `props`, what stands in the plants' place; `animations`, how its agents come, go, take over and
+ *  meet. `ink`, `walls` and `chairs` are accepted from older packs, and have no effect. */
 export const PackAtelierSchema = files(PACK_SLOTS.atelier).extend({
   ink: HexSchema.optional(), props: z.array(PackFileSchema).max(PACK_PROPS_MAX).optional(), walls: z.boolean().optional(), chairs: z.boolean().optional(),
   animations: PackAnimationsSchema.optional()

@@ -39,7 +39,7 @@ const decoded = (page: Page, selector: string) => page.locator(selector).evaluat
 
 test('the pack kept dresses the Atelier at the start: its ground, its mascots by agent, its icons', async ({ page }) => {
   await boot(page);
-  for (const place of [...Object.keys(PACK_SLOTS.atelier).filter(p => !['props', 'ink', 'walls', 'chairs', 'message'].includes(p)), 'no-walls', 'no-chairs']) await expect(html(page)).toHaveAttribute(`data-pack-${place}`, '');
+  for (const place of [...Object.keys(PACK_SLOTS.atelier).filter(p => !['props', 'table', 'note', 'message'].includes(p))]) await expect(html(page)).toHaveAttribute(`data-pack-${place}`, '');
   await expect(mascots(page)).toHaveCount(LIST.length);
   expect(new Set(await decoded(page, '.board-ring .board-pet'))).toEqual(new Set([64]));
   await expect(page.locator('.st-bot .pack-icon').first()).toBeVisible();
