@@ -106,7 +106,7 @@ import { openMockup } from './mockups/open';
 import { ATELIER_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
-import { TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
+import { DEFAULT_FILTERS, TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
 import { agentTerminalTab, beside, changesBeside, close as dropTab, closeGroup, cycleTab, detachGroup, emptyProposals, find as findTab, focusGroup, focusNth, focused, keyOf, MAIN, move as moveTab, moveActive, moveActiveVertical, moveTo as moveTabTo, moveToWindow, open as openTab, pageMoves, pages, parseRigRef, pin, rigTabRef, sessionOf, reconcile as reconcileTabs, setView, split as splitGroup, windowOf, type Tab } from './workspace/model';
 import { hasTerminal, projectLabel, providerOf, tabAlert, tabView } from './workspace/sessionTab';
 import { ChangesTabLabel, SessionTabLabel, tabProjectColour } from './ide/SessionTabLabel';
@@ -303,9 +303,9 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [openSession] = useOpenSession();
   const ideNow = useRef({ nav, openSession });
   ideNow.current = { nav, openSession };
-  // The Tasks view (#40 D3): the task whose detail replaces the list, and `seen`, which counts the « Voir dans Tâches » that brought
-  // one (the filters go back to All / Anyone).
-  const [tasksView, setTasksView] = useState<{ task: string | null; seen: number }>({ task: null, seen: 0 });
+  // The Tasks view (#40 D3): the task whose detail replaces the list, and the list's filters, for this run only.
+  const [shownTask, setShownTask] = useState<string | null>(null);
+  const [taskFilters, setTaskFilters] = useState(DEFAULT_FILTERS);
   // What every child dispatches: the action routed (routeNav) to the navigation, the tabs and the panels. Stable, as the
   // reducer's own dispatch.
   // The section the Settings tab was last left on (set below, as the place changes): where Ctrl+, and the tab bring it back.
@@ -323,7 +323,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     // A « Voir dans Tâches » that shows the Tasks view remembers the view it replaces, so Ctrl / goes back there (review-qa2, 2a).
     if (r.layout?.type === 'showView' && r.layout.view === 'tasks') { const l = layoutNow.current; if (!(l.sideOpen && l.sideView === 'tasks')) beforeTasks.current = l.sideOpen ? l.sideView : null; }
     if (r.layout) onLayout(r.layout);
-    if (r.tasks) { const task = r.tasks.task; setTasksView(x => ({ task, seen: x.seen + 1 })); }
+    if (r.tasks) setShownTask(r.tasks.task);
   }, [wsStore, onLayout]);
   // The bottom panel: its terminals and its tab, for this run only (R15).
   const [panelStore] = useState(() => createPanelStore());
@@ -1233,8 +1233,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         prsFailing={prsFailing(forge.prs)} prsStatus={<IdePrsStatus prs={forge.prs} onShow={() => { if (!(layout.sideOpen && layout.sideView === 'prs')) onLayout({ type: 'view', view: 'prs' }); }} />}
         routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
         explorer={layout.sideView === 'tasks'
-          ? <TasksView api={tasksApi} task={tasksView.task} seen={tasksView.seen} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
-              onShow={id => setTasksView(x => ({ ...x, task: id }))} report={reportHandlers} peer={peer} />
+          ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
+              onShow={setShownTask} report={reportHandlers} peer={peer} />
           : layout.sideView === 'routines'
           ? <IdeRoutines routines={routines} proposals={routineProposals} sessionOf={routineSession} machines={routineMachines} dirLabel={(r, path) => homeLabel(path, homeOf(r.machineId))} current={front?.kind === 'routine' ? front.ref : null} lit={routinesLit}
               running={routineActions.running} connecting={routinesConnecting} offline={localDown}

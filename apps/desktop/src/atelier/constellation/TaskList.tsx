@@ -8,7 +8,7 @@ import { SHELL_ICONS } from '../../shell/icons';
 import { minutesSince } from './model';
 import { givenAt, takenAt } from './tasks';
 
-/** The open tasks of a popup, those under way first; each one unfolds on its detail. To read only: they are answered elsewhere. */
+/** The open tasks between two agents, those under way first; each one unfolds on its detail. To read only: they are answered elsewhere. */
 export function TaskList({ tasks, now }: { tasks: readonly Task[]; now: number }): JSX.Element {
   const { t } = useI18n();
   const c = t.board.tasks;

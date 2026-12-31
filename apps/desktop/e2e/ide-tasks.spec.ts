@@ -43,6 +43,7 @@ async function boot(page: Page, theme: 'dark' | 'light' = 'dark') {
 /** « Tâches », a view of the activity bar since #40 D3 (Ctrl+/ opens it; the right panel keeps Conversation and Historique). */
 const tasks = (page: Page) => page.getByRole('complementary', { name: 'Tâches' });
 const rows = (page: Page) => tasks(page).locator('.rt-trow');
+const state = (page: Page, name: RegExp) => tasks(page).getByRole('group', { name: 'États affichés' }).getByRole('button', { name });
 const openTasks = async (page: Page) => { await page.locator('body').click({ position: { x: 900, y: 500 } }); await page.keyboard.press('Control+/'); await expect(tasks(page)).toBeVisible(); };
 const shot = async (page: Page, name: string, el: ReturnType<Page['locator']>) => {
   const b = (await el.boundingBox())!;
@@ -56,11 +57,16 @@ for (const theme of ['dark', 'light'] as const) {
     await openTasks(page);
     // The open tasks counted: t-11, t-13, t-14.
     await expect(tasks(page).locator('.ide-tasks-h')).toContainText('3 ouvertes');
-    await expect(rows(page)).toHaveCount(5);
-    await expect(rows(page).first()).toContainText('t-14 · de Ledge à Otto · prise');
+    // The finished ones are left out, and told.
+    await expect(rows(page)).toHaveCount(3);
+    await expect(tasks(page).locator('.rt-hidden')).toContainText('2 tâches terminées masquées');
+    await expect(rows(page).first()).toContainText('t-14 · de Ledge à Otto · en cours');
     await expect(rows(page).nth(1).locator('.mk')).toHaveText('?');
-    await expect(rows(page).nth(1)).toContainText('décision');
+    await expect(rows(page).nth(1)).toContainText('de Nova à toi · attend ta réponse');
     await shot(page, `tasks-list-${theme}`, tasks(page));
+    await tasks(page).getByRole('button', { name: 'Afficher' }).click();
+    await expect(rows(page)).toHaveCount(5);
+    await shot(page, `tasks-all-${theme}`, tasks(page));
     // The detail replaces the list.
     await rows(page).filter({ hasText: 't-12' }).click();
     const detail = tasks(page).getByRole('region', { name: 'Écrire le test du refus d’un IBAN vide' });
@@ -72,15 +78,16 @@ for (const theme of ['dark', 'light'] as const) {
     await detail.getByRole('button', { name: '‹ Tâches' }).click();
     await expect(rows(page)).toHaveCount(5);
     // Escape too, the filters kept.
-    await tasks(page).getByRole('combobox', { name: 'Filtres' }).selectOption('closed');
+    await state(page, /^En attente/).click();
+    await state(page, /^En cours/).click();
     await expect(rows(page)).toHaveCount(2);
     await rows(page).filter({ hasText: 't-12' }).click();
     await expect(detail).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(rows(page)).toHaveCount(2);
-    await expect(tasks(page).getByRole('combobox', { name: 'Filtres' })).toHaveValue('closed');
+    await expect(state(page, /^Terminées/)).toHaveAttribute('aria-pressed', 'true');
     // A decision awaited: « Répondre » opens the existing answer form.
-    await tasks(page).getByRole('combobox', { name: 'Filtres' }).selectOption('all');
+    await state(page, /^En attente/).click();
     await rows(page).filter({ hasText: 't-13' }).click();
     await tasks(page).getByRole('button', { name: 'Répondre' }).click();
     await expect(tasks(page).getByRole('textbox')).toBeVisible();
@@ -91,7 +98,7 @@ for (const theme of ['dark', 'light'] as const) {
 test('the local daemon goes away: the last list stays, dimmed under its banner; the rows still open, « Répondre » off', async ({ page }) => {
   const daemon = await boot(page);
   await openTasks(page);
-  await expect(rows(page)).toHaveCount(5);
+  await expect(rows(page)).toHaveCount(3);
   daemon.close();
   await expect(tasks(page).locator('.rt-banner')).toHaveText('Daemon local hors ligne : la liste est celle du dernier relevé.');
   await expect(tasks(page).locator('.rt-list')).toHaveClass(/dim/);

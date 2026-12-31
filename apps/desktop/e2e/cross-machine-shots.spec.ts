@@ -158,6 +158,8 @@ for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] 
   test(`« Tâches » with copies on machines that are down, ${theme} ${lang}`, async ({ page }) => {
     const pane = await tasksOn(page, theme, lang, COPIES, { name: 'PC', hostname: 'GCH-LAPTOP', machines: [down('VM'), down('NAS')] });
     await expect(pane.locator('.rt-news').first()).toBeVisible();
+    // An expired copy is a closed one: left out until asked for.
+    await pane.getByRole('button', { name: lang === 'fr' ? /^Terminées/ : /^Finished/ }).click();
     // Nothing on a row's line is cut: who it went to, its machine and its state wrap within the pane.
     for (const line of await pane.locator('.rt-tline').all()) {
       expect(await line.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);

@@ -13,7 +13,6 @@ const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Desktop's copy in English, shaped by the French (see messages.ts, which loads it on demand). */
 export const en: Messages = {
   asks: {
-    pill: { decision: 'decision' },
     recommendedBy: (seat) => `Recommended by ${seat}`,
     details: 'Details', answerOther: 'Answer another way…',
     progress: (n, total) => `${n}/${total} answered · the answer goes with the last one`,
@@ -1030,13 +1029,16 @@ export const en: Messages = {
   },
   /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
   tasks: {
-    filters: 'Filters', all: 'All', open: 'Open', closed: 'Closed', giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
+    filters: 'States shown', stage: { open: 'Waiting', taken: 'Running', closed: 'Finished' }, giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
     none: 'No task.', result: 'Result', reason: 'Reason', log: 'History', from: (giver: string, owner: string) => `from ${giver} to ${owner}`, close: 'Close',
     // The IDE's right panel (lot 12, docs/mockups/ledge-ide-tasks-history.html): the detail's way back, the filtered and the waiting lists.
-    back: 'Tasks', noneFiltered: 'No task matches these filters.', clearFilters: 'Clear filters',
+    back: 'Tasks', noneFiltered: 'No task matches these filters.', resetFilters: 'Back to the default view', allHidden: 'Every state is hidden.',
+    noneLive: 'Nothing waiting or running.', seeClosed: (n: number) => `See the finished ones (${n})`,
+    closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
+    you: 'you', yourAnswer: 'waits for your answer',
     connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
     // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
-    state: { open: 'to take', taken: 'taken', done: 'done', refused: 'refused', dropped: 'dropped' },
+    state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },
     noNews: (m: string, since: string) => `no news from ${m} since ${since}`,
     lost: 'result probably lost',
     seenAt: (when: string) => `state seen at ${when}`,

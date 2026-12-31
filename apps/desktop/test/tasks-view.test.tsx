@@ -1,10 +1,11 @@
 // « Tâches » (lot 12, docs/mockups/ledge-ide-tasks-history.html, cards 2 to 9), a view of the activity bar since #40 D3.
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Task } from '@ledge/protocol';
 import type { PeerView } from '@ledge/fleet';
 import { LangProvider } from '../src/i18n/lang';
-import { TasksPane, type ListState } from '../src/tasks/TasksView';
+import { DEFAULT_FILTERS, TasksPane, type ListState, type TaskFilters } from '../src/tasks/TasksView';
 import type { TasksApi } from '../src/tasks/useTasksApi';
 
 const T0 = '2026-11-09T09:12:00.000Z';
@@ -18,23 +19,27 @@ const TASKS = [
 ];
 const api = (tasks: Task[] = TASKS): TasksApi => ({ tasks, seen: vi.fn(), handover: vi.fn(), later: new Map(), near: 0.8, putLater: vi.fn(), answer: vi.fn(() => Promise.resolve(undefined)), answerNote: vi.fn() });
 
-function Tasks({ tasks = TASKS, state = 'ready' as ListState, seen = 0, onShow = vi.fn() as (id: string | null) => void, task: shown = null as string | null }) {
-  return <LangProvider lang="en"><TasksPane api={api(tasks)} task={shown} seen={seen} state={state} onShow={onShow} /></LangProvider>;
+const ALL: TaskFilters = { ...DEFAULT_FILTERS, closed: true };
+function Tasks({ tasks = TASKS, state = 'ready' as ListState, from = DEFAULT_FILTERS, onShow = vi.fn() as (id: string | null) => void, task: shown = null as string | null }) {
+  const [filters, setFilters] = useState(from);
+  return <LangProvider lang="en"><TasksPane api={api(tasks)} task={shown} filters={filters} onFilters={setFilters} state={state} onShow={onShow} /></LangProvider>;
 }
 const rows = () => screen.queryAllByRole('button').filter(b => b.classList.contains('rt-trow'));
+const ids = () => rows().map(r => r.dataset.task);
+const chip = (name: RegExp) => within(screen.getByRole('group', { name: 'States shown' })).getByRole('button', { name });
 
 describe('« Tâches »', () => {
-  it('the latest first, a mark each (? a decision awaited, ✓ done, ! refused, ○ open), then « id · from X to Y · state »', () => {
-    render(<Tasks />);
-    expect(rows().map(r => r.dataset.task)).toEqual(['t-14', 't-13', 't-12', 't-9']);
-    expect(rows().map(r => r.querySelector('.mk')!.textContent)).toEqual(['○', '?', '✓', '!']);
-    expect(rows()[1]).toHaveTextContent('t-13 · from Nova to Ledge · decision');
+  it('the latest first, a mark each (? a decision awaited, ✓ done, ! refused, ● running, ○ waiting), then « id · from X to Y · state »', () => {
+    render(<Tasks from={ALL} />);
+    expect(ids()).toEqual(['t-14', 't-13', 't-12', 't-9']);
+    expect(rows().map(r => r.querySelector('.mk')!.textContent)).toEqual(['●', '?', '✓', '!']);
+    expect(rows()[1]).toHaveTextContent('t-13 · from Nova to you · waits for your answer');
     expect(rows()[2]).toHaveTextContent('t-12 · from Ledge to Pim · done');
   });
 
   it('a click asks for the detail; the detail replaces the list: text, result, its history, « ‹ Tasks » back', () => {
     const onShow = vi.fn();
-    const { rerender } = render(<Tasks onShow={onShow} />);
+    const { rerender } = render(<Tasks from={ALL} onShow={onShow} />);
     fireEvent.click(rows()[2]!);
     expect(onShow).toHaveBeenCalledWith('t-12');
     rerender(<Tasks onShow={onShow} task="t-12" />);
@@ -49,27 +54,61 @@ describe('« Tâches »', () => {
     expect(onShow).toHaveBeenLastCalledWith(null);
   });
 
-  it('the filters are kept across a detail, and go back to All / Anyone with a « See » from elsewhere', () => {
-    const { rerender } = render(<Tasks />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filters' }), { target: { value: 'closed' } });
-    expect(rows().map(r => r.dataset.task)).toEqual(['t-12', 't-9']);
-    rerender(<Tasks task="t-12" />);
-    rerender(<Tasks />);
-    expect(screen.getByRole('combobox', { name: 'Filters' })).toHaveValue('closed');
-    rerender(<Tasks seen={1} />);
-    expect(screen.getByRole('combobox', { name: 'Filters' })).toHaveValue('all');
-    expect(rows()).toHaveLength(4);
+  it('opens on what waits and what runs; the finished ones are counted under the list, « Show » brings them', () => {
+    render(<Tasks />);
+    expect(ids()).toEqual(['t-14', 't-13']);
+    expect([/^Waiting 1$/, /^Running 1$/, /^Finished 2$/].map(n => chip(n).getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(screen.getByText('2 finished tasks hidden')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(ids()).toEqual(['t-14', 't-13', 't-12', 't-9']);
+    expect(chip(/^Finished/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('2 finished tasks hidden')).toBeNull();
   });
 
-  it('empty: « No task. »; filters leaving nothing: said, with « Clear filters »', () => {
+  it('each state is shown or hidden on its own', () => {
+    render(<Tasks />);
+    fireEvent.click(chip(/^Waiting/));
+    expect(ids()).toEqual(['t-14']);
+    fireEvent.click(chip(/^Running/));
+    expect(ids()).toEqual([]);
+    expect(screen.getByText('Every state is hidden.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default view' }));
+    expect(ids()).toEqual(['t-14', 't-13']);
+  });
+
+  it('the counts follow the giver', () => {
+    render(<Tasks />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Giver' }), { target: { value: 'ledge' } });
+    expect(ids()).toEqual(['t-14']);
+    expect(chip(/^Waiting 0$/)).toBeVisible();
+    expect(chip(/^Finished 2$/)).toBeVisible();
+  });
+
+  it('the filters are kept across a detail', () => {
+    const { rerender } = render(<Tasks />);
+    fireEvent.click(chip(/^Finished/));
+    fireEvent.click(chip(/^Running/));
+    rerender(<Tasks task="t-12" />);
+    rerender(<Tasks />);
+    expect(ids()).toEqual(['t-13', 't-12', 't-9']);
+  });
+
+  it('empty: « No task. »; filters leaving nothing: said, with the way back to the default view', () => {
     const { unmount } = render(<Tasks tasks={[]} />);
     expect(screen.getByText('No task.')).toBeInTheDocument();
     unmount();
     render(<Tasks tasks={[task('t-1')]} />);
     fireEvent.change(screen.getByRole('combobox', { name: 'Giver' }), { target: { value: 'decisions' } });
     expect(screen.getByText('No task matches these filters.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(rows()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default view' }));
+    expect(ids()).toEqual(['t-1']);
+  });
+
+  it('everything finished: said, with the way to the finished ones', () => {
+    render(<Tasks tasks={[task('t-1', { state: 'done' }), task('t-2', { state: 'dropped' })]} />);
+    expect(screen.getByText('Nothing waiting or running.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'See the finished ones (2)' }));
+    expect(ids()).toEqual(['t-2', 't-1']);
   });
 
   it('before the local daemon\'s first state: « Connecting… » in place of the list; offline: the last list dimmed under a banner, rows still open, Answer off', () => {
@@ -112,7 +151,7 @@ describe('« Tâches »: a task given to another machine (#81, mockup ledge-cros
   const down: PeerView = { name: 'PC', machines: [status('VM', 'unreachable'), status('NAS', 'unreachable')] };
   const up: PeerView = { name: 'PC', machines: [status('VM', 'linked'), status('NAS', 'linked')] };
   const show = (lang: 'fr' | 'en', peer: PeerView | null, shown: string | null = null) =>
-    render(<LangProvider lang={lang}><TasksPane api={api(COPIES)} task={shown} seen={0} state="ready" onShow={vi.fn()} peer={peer} /></LangProvider>);
+    render(<LangProvider lang={lang}><TasksPane api={api(COPIES)} task={shown} filters={ALL} onFilters={vi.fn()} state="ready" onShow={vi.fn()} peer={peer} /></LangProvider>);
   const row = (id: string) => rows().find(r => r.dataset.task === id)!;
 
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(now); });
@@ -120,7 +159,7 @@ describe('« Tâches »: a task given to another machine (#81, mockup ledge-cros
 
   it('the owner carries its machine; while its link is down, an open copy says since when, in orange, then « probably lost » in red', () => {
     show('fr', down);
-    expect(row('t-44')).toHaveTextContent('t-44 · de Nova à VM-test (VM) · prise');
+    expect(row('t-44')).toHaveTextContent('t-44 · de Nova à VM-test (VM) · en cours');
     expect(within(row('t-44')).getByTitle('Adresse : VM:VM-test')).toBeInTheDocument();
     expect(row('t-44').querySelector('.rt-news')).toHaveTextContent(/^sans nouvelles de VM depuis 18:40$/);
     expect(row('t-44').querySelector('.rt-news')).not.toHaveClass('lost');
@@ -145,7 +184,7 @@ describe('« Tâches »: a task given to another machine (#81, mockup ledge-cros
   it('the detail: « état vu à » in its meta, and a well that explains, orange then red', () => {
     show('fr', down, 't-44');
     const detail = screen.getByRole('region', { name: 'Task t-44' });
-    expect(detail.querySelector('.rt-meta')).toHaveTextContent(/^de Nova à VM-test \(VM\) · prise · état vu à 18:40$/);
+    expect(detail.querySelector('.rt-meta')).toHaveTextContent(/^de Nova à VM-test \(VM\) · en cours · état vu à 18:40$/);
     expect(detail.querySelector('.rt-news')).toHaveClass('warn');
     expect(detail.querySelector('.rt-news')).toHaveTextContent('Sans nouvelles de VM depuis 18:40. La tâche avance peut-être là-bas : son état se met à jour quand VM répond.');
     cleanup();
@@ -172,7 +211,7 @@ describe('« Tâches »: a task given to another machine (#81, mockup ledge-cros
 
   it('on the owner\'s machine, the task comes « de Nova (PC) »', () => {
     render(<LangProvider lang="fr"><TasksPane api={api([task('t-45', { giver: 'PC:nova', giverName: 'PC:Nova', owner: 'vm', ownerName: 'VM-test', state: 'taken', giverMachine: { daemonId: 'a'.repeat(32), name: 'PC', task: 't-45' } })])}
-      task={null} seen={0} state="ready" onShow={vi.fn()} /></LangProvider>);
-    expect(rows()[0]).toHaveTextContent('t-45 · de Nova (PC) à VM-test · prise');
+      task={null} filters={ALL} onFilters={vi.fn()} state="ready" onShow={vi.fn()} /></LangProvider>);
+    expect(rows()[0]).toHaveTextContent('t-45 · de Nova (PC) à VM-test · en cours');
   });
 });

@@ -13,8 +13,6 @@ export const tasksBetween = (tasks: readonly Task[], drawn: Drawn, a: string, b:
   const giver = drawn.get(t.giver), owner = drawn.get(t.owner);
   return !taskClosed(t) && ((giver === a && owner === b) || (giver === b && owner === a));
 });
-/** Those the agent holds, whoever gave them: another agent, the user, a program, another machine. */
-export const tasksHeld = (tasks: readonly Task[], drawn: Drawn, id: string): Task[] => tasks.filter(t => !taskClosed(t) && drawn.get(t.owner) === id);
 
 /** When a task last changed hands: when it was given, unless it was passed on since. */
 export const givenAt = (task: Task): string => task.log.filter(e => e.op === 'give' || e.op === 'pass').at(-1)?.at ?? task.at;

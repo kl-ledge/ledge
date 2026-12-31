@@ -526,41 +526,26 @@ describe('the open tasks', () => {
     expect(popup()).toHaveTextContent('No task running or waiting.');
   });
 
-  it("an agent's are a third tab of its chat, whoever gave them; the chat still opens on its usual view", () => {
-    const all = [...TASKS, task('t5', 'From the user', 'ledge', B, { giverName: 'Ledge' }), task('t6', 'From a script', 'local:ext:gw', B, { giverName: 'gw (hors Ledge)' }), task('t7', 'From afar', 'local:remote:x', B, { giverName: 'PC:Nova', ...taken(0) })];
-    render(app(TEAM, { tasks: all }));
+  it("an agent's chat has no tab for them: the line between two agents shows them", () => {
+    render(app(TEAM, { tasks: TASKS }));
     click(agent('Ben'));
-    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal', 'Tasks 5']);
-    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
-    click(tab('Tasks 5'));
-    expect(titles()).toEqual(['Write the page', 'From afar', 'Elsewhere', 'From the user', 'From a script']);
-    expect(popup()).toHaveTextContent('Nova (PC) to ben · taken less than 1 min ago');
-    expect(popup()!.querySelector('.board-popup-body textarea')).toBeNull();
-    click(tab('Thread'));
-    expect(field()).toBeVisible();
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
   });
 
   it('the arrows go through the tabs, and take the focus along', () => {
     render(app(TEAM, { tasks: TASKS }));
-    click(agent('Ben'));
-    act(() => tab('Thread').focus());
+    click(screen.getByRole('button', { name: /^Ada and Ben:/ }));
+    act(() => tab('Tasks 2').focus());
     press('ArrowLeft');
+    expect(tab('Messages')).toHaveFocus();
+    press('ArrowRight');
     expect(tab('Tasks 2')).toHaveFocus();
     expect(groups()).toEqual(['Running, 1', 'Waiting, 1']);
-    // The page takes the focus for its field, as when it comes back from the terminal.
-    press('ArrowRight');
-    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
   });
 
   // The fleet knows the local daemon's tasks alone: nothing is told of another machine's, not even that there are none.
   const far = session('Nas', { machineId: 'srv', machineName: 'NAS' });
   far.id = 'srv:nas';
-
-  it('an agent of another machine has no tab for its tasks', () => {
-    render(app([...TEAM, far], { tasks: TASKS }));
-    click(agent('Nas'));
-    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
-  });
 
   it.each([['srv:nas', B], [B, 'srv:nas']])('an exchange with one is its messages alone, without tabs (%s, %s)', (a, b) => {
     const { container } = render(app([...TEAM, far], { links: [{ a, b, n: 3, at: soon() }], tasks: TASKS }));
@@ -574,7 +559,7 @@ describe('the open tasks', () => {
   it("a relieved session's go to the one drawn in its place", () => {
     const heir = session('Zed', { relieves: { id: B, name: 'Ben', at: soon() }, state: 'working' });
     render(app([...TEAM.map(s => (s.name === 'Ben' ? { ...s, state: 'exited' as const } : s)), heir], { tasks: [TASKS[0]!] }));
-    click(agent('Zed'));
+    click(screen.getByRole('button', { name: /^(Ada and Zed|Zed and Ada): 1 running/ }));
     expect(tab('Tasks 1')).toBeVisible();
   });
 });

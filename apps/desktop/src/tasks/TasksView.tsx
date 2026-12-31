@@ -17,13 +17,20 @@ export { clock };
 /** Where the local daemon stands for these lists, which only come from its state: before its first state, gone, or there. */
 export type ListState = 'connecting' | 'offline' | 'ready';
 
-type StateFilter = 'all' | 'open' | 'closed';
+/** What a task is to the filters: waiting to be taken (or for the user's answer), under way, or closed whatever its end. */
+type Stage = 'open' | 'taken' | 'closed';
+const STAGES: readonly Stage[] = ['open', 'taken', 'closed'];
+const stageOf = (x: Task): Stage => taskClosed(x) ? 'closed' : x.state === 'taken' ? 'taken' : 'open';
 type GiverFilter = 'all' | 'ledge' | 'sessions' | 'decisions';
+/** What the list shows: each stage on or off, and whose tasks. */
+export type TaskFilters = Readonly<Record<Stage, boolean>> & { readonly giver: GiverFilter };
+/** The finished ones are left out: they soon outnumber the others by far. */
+export const DEFAULT_FILTERS: TaskFilters = { open: true, taken: true, closed: false, giver: 'all' };
 /** Who a task comes from: Ledge, a session for another, or a session asking the user (a decision, owner Ledge). */
 const giverOf = (x: Task): Exclude<GiverFilter, 'all'> => x.owner === LEDGE_GIVER ? 'decisions' : x.giver === LEDGE_GIVER ? 'ledge' : 'sessions';
-/** A row's mark: a decision awaited from the user, then done, refused or dropped, else open. */
-const markOf = (x: Task): ['asked' | 'done' | 'bad' | 'open', string] =>
-  openDecision(x) ? ['asked', '?'] : x.state === 'done' ? ['done', '✓'] : x.state === 'refused' || x.state === 'dropped' ? ['bad', '!'] : ['open', '○'];
+/** A row's mark: a decision awaited from the user, then done, refused or dropped, else under way or waiting. */
+const markOf = (x: Task): ['asked' | 'done' | 'bad' | 'taken' | 'open', string] =>
+  openDecision(x) ? ['asked', '?'] : x.state === 'done' ? ['done', '✓'] : x.state === 'refused' || x.state === 'dropped' ? ['bad', '!'] : x.state === 'taken' ? ['taken', '●'] : ['open', '○'];
 
 /** The tasks the view lists and counts: all but a routine's request, which Routines answers (its buttons are routine.cmd, not
  *  task.cmd's « Répondre », and the daemon titles it in French only). */
@@ -46,24 +53,21 @@ export function OfflineBanner(): JSX.Element {
 export interface ReportHandlers { client: DaemonClient; desktop: string | null; onEdit(task: string): void; onCreated(n: number, url: string | undefined): void; onOpenUrl(url: string): void }
 
 /**
- * The list and a task's detail (the chat's « Tâches » tab of before, docs/mockups/ledge-ide-tasks-history.html): two filters,
- * the latest first; a click opens the task in place of the list, « ‹ Tâches » (and Escape) brings the list back at the same place
+ * The list and a task's detail (docs/mockups/ledge-ide-tasks-history.html; its filters, docs/mockups/filtre-taches): a filter by
+ * state and one by giver, the latest first; a click opens the task in place of the list, « ‹ Tâches » (and Escape) brings the list back at the same place
  * with its filters. An agent's report (#40 D5) is a decision whose detail is its report card.
  */
-export function TasksPane({ api, task, seen, state, onShow, report, peer }: {
-  api: TasksApi; task: string | null; seen: number; state: ListState; onShow(id: string | null): void; report?: ReportHandlers;
+export function TasksPane({ api, task, filters, onFilters, state, onShow, report, peer }: {
+  api: TasksApi; task: string | null;
+  /** Held by the app, so that they last while another view is shown. */
+  filters: TaskFilters; onFilters(f: TaskFilters): void; state: ListState; onShow(id: string | null): void; report?: ReportHandlers;
   /** The local daemon's links to other machines (#81): whether a task given to one has news. */
   peer?: PeerView | null;
 }): JSX.Element {
   const { t } = useI18n();
   const tasks = shownTasks(api.tasks);
   const c = t.tasks;
-  const [filter, setFilter] = useState<StateFilter>('all');
-  const [giver, setGiver] = useState<GiverFilter>('all');
   const [answering, setAnswering] = useState<string | null>(null);
-  // A « Voir dans Tâches » from elsewhere: the filters back to All / Anyone (the first render keeps the defaults anyway).
-  const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } setFilter('all'); setGiver('all'); }, [seen]);
   // The list's scroll, kept while a detail replaces it, and given back on the way back.
   const listRef = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
@@ -77,7 +81,7 @@ export function TasksPane({ api, task, seen, state, onShow, report, peer }: {
   if (state === 'connecting') return <Connecting />;
 
   // « de Nova (PC) à VM-test »: a giver or an owner on another machine carries it (#81).
-  const from = (x: Task) => sayWhos(c.from, [x.giverName, x.ownerName]);
+  const from = (x: Task) => sayWhos(c.from, [x.giverName, x.owner === LEDGE_GIVER ? c.you : x.ownerName]);
   if (detail) {
     const asked = openDecision(detail);
     const r = detail.report;
@@ -112,21 +116,30 @@ export function TasksPane({ api, task, seen, state, onShow, report, peer }: {
     );
   }
 
-  const list = tasks.filter(x => (filter === 'all' || (filter === 'open') !== taskClosed(x)) && (giver === 'all' || giver === giverOf(x))).slice().reverse();
+  const given = tasks.filter(x => filters.giver === 'all' || filters.giver === giverOf(x));
+  const count = { open: 0, taken: 0, closed: 0 };
+  for (const x of given) count[stageOf(x)]++;
+  const list = given.filter(x => filters[stageOf(x)]).reverse();
+  const showClosed = () => onFilters({ ...filters, closed: true });
+  /** Why the list is empty, and the way out. */
+  const nothing = () => {
+    if (filters.open && filters.taken && !filters.closed && count.closed > 0) return <>{c.noneLive}<button type="button" className="rt-btn" onClick={showClosed}>{c.seeClosed(count.closed)}</button></>;
+    return <>{STAGES.some(k => filters[k]) ? c.noneFiltered : c.allHidden}<button type="button" className="rt-btn" onClick={() => onFilters(DEFAULT_FILTERS)}>{c.resetFilters}</button></>;
+  };
   const open = (id: string) => { scroll.current = listRef.current?.scrollTop ?? 0; onShow(id); };
   return (
     <div className="rt-pane" aria-label={c.back}>
       {offline && <OfflineBanner />}
-      <div className="rt-filters" role="group" aria-label={c.filters}>
-        <select aria-label={c.filters} value={filter} onChange={e => setFilter(e.target.value as StateFilter)}>
-          <option value="all">{c.all}</option><option value="open">{c.open}</option><option value="closed">{c.closed}</option>
-        </select>
-        <select aria-label={c.giver} value={giver} onChange={e => setGiver(e.target.value as GiverFilter)}>
+      <div className="rt-states" role="group" aria-label={c.filters}>
+        {STAGES.map(k => <button key={k} type="button" aria-pressed={filters[k]} onClick={() => onFilters({ ...filters, [k]: !filters[k] })}>{c.stage[k]} <span>{count[k]}</span></button>)}
+      </div>
+      <label className="rt-giver">{c.giver}
+        <select value={filters.giver} onChange={e => onFilters({ ...filters, giver: e.target.value as GiverFilter })}>
           <option value="all">{c.anyGiver}</option><option value="ledge">{c.ledge}</option><option value="sessions">{c.sessions}</option><option value="decisions">{c.decisions}</option>
         </select>
-      </div>
+      </label>
       {tasks.length === 0 ? <div className="rt-empty">{c.none}</div>
-        : list.length === 0 ? <div className="rt-empty">{c.noneFiltered}<button type="button" className="rt-btn" onClick={() => { setFilter('all'); setGiver('all'); }}>{c.clearFilters}</button></div>
+        : list.length === 0 ? <div className="rt-empty">{nothing()}</div>
           : (
             <div ref={listRef} className={cls('rt-list', offline && 'dim')}>
               {list.map(x => {
@@ -138,13 +151,14 @@ export function TasksPane({ api, task, seen, state, onShow, report, peer }: {
                     <b>{x.title}</b>
                     {/* Who gives to whom and the state, apart, so the line wraps rather than cuts them (#81: names carry their machine now). */}
                     <small className="rt-tline"><span className="rt-twho"><code>{x.id}</code> · {x.report && k === 'asked' ? x.giverName : from(x)}</span>
-                      <span className="rt-tstate">{' · '}{x.report && k === 'asked' ? <span className="rt-pill">{t.report.pill}</span> : k === 'asked' ? t.asks.pill.decision : t.tasks.state[x.state]}</span></small>
+                      {' '}<span className="rt-tstate">· {x.report && k === 'asked' ? <span className="rt-pill">{t.report.pill}</span> : k === 'asked' ? c.yourAnswer : t.tasks.state[x.state]}</span></small>
                     {news && <small className={cls('rt-news', news.lost && 'lost')}>{news.lost && `${c.lost} · `}{c.noNews(news.machine, sinceText(news.seenAt, t))}</small>}
                   </button>
                 );
               })}
             </div>
           )}
+      {list.length > 0 && !filters.closed && count.closed > 0 && <div className="rt-hidden"><span>{c.closedHidden(count.closed)}</span><button type="button" onClick={showClosed}>{c.showClosed}</button></div>}
     </div>
   );
 }
@@ -153,7 +167,7 @@ export function TasksPane({ api, task, seen, state, onShow, report, peer }: {
  * « Tâches » as a view of the activity bar (#40 D3, docs/mockups/ledge-remove-chat-d1-d3-d6.html, cards 5 and 6): the title and
  * the open tasks counted, then TasksPane. Escape on a task's detail brings the list back.
  */
-export function TasksView({ api, task, seen, state, onShow, report, peer }: Parameters<typeof TasksPane>[0]): JSX.Element {
+export function TasksView({ api, task, filters, onFilters, state, onShow, report, peer }: Parameters<typeof TasksPane>[0]): JSX.Element {
   const { t } = useI18n();
   const open = shownTasks(api.tasks).filter(x => !taskClosed(x)).length;
   const onKey = (e: KeyboardEvent) => {
@@ -164,7 +178,7 @@ export function TasksView({ api, task, seen, state, onShow, report, peer }: Para
     <aside className="ide-tasks" aria-label={t.tasks.back} onKeyDown={onKey}>
       <div className="ide-tasks-h"><span>{t.tasks.back}</span><small>{t.ide.tasksOpen(open)}</small></div>
       <div className="ide-tasks-b">
-        <TasksPane api={api} task={task} seen={seen} state={state} onShow={onShow} {...(report ? { report } : {})} peer={peer ?? null} />
+        <TasksPane api={api} task={task} filters={filters} onFilters={onFilters} state={state} onShow={onShow} {...(report ? { report } : {})} peer={peer ?? null} />
       </div>
     </aside>
   );

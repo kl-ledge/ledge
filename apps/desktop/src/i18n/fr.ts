@@ -33,7 +33,6 @@ const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const fr = {
   /** What OpenRig's rigs ask the person, in the Rigs view's « Demandes » (docs/mockups/ledge-human-operator-ab-lot1.html, #40 D1). */
   asks: {
-    pill: { decision: 'décision' },
     recommendedBy: (seat: string) => `Recommandé par ${seat}`,
     details: 'Détails', answerOther: 'Répondre autrement…',
     progress: (n: number, total: number) => `${n}/${total} répondues · la réponse part à la dernière`,
@@ -1108,13 +1107,17 @@ export const fr = {
   },
   /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
   tasks: {
-    filters: 'Filtres', all: 'Toutes', open: 'Ouvertes', closed: 'Closes', giver: 'Donneur', anyGiver: 'Tous', ledge: 'Ledge', sessions: 'Les sessions', decisions: 'Décisions',
+    filters: 'États affichés', stage: { open: 'En attente', taken: 'En cours', closed: 'Terminées' }, giver: 'Donneur', anyGiver: 'Tous', ledge: 'Ledge', sessions: 'Les sessions', decisions: 'Décisions',
     none: 'Aucune tâche.', result: 'Résultat', reason: 'Raison', log: 'Historique', from: (giver: string, owner: string) => `de ${giver} à ${owner}`, close: 'Fermer',
     // Le panneau de droite de l'IDE (lot 12, docs/mockups/ledge-ide-tasks-history.html) : le retour du détail, les listes filtrée et en attente.
-    back: 'Tâches', noneFiltered: 'Aucune tâche avec ces filtres.', clearFilters: 'Effacer les filtres',
+    back: 'Tâches', noneFiltered: 'Aucune tâche avec ces filtres.', resetFilters: 'Revenir à la vue par défaut', allHidden: 'Tous les états sont masqués.',
+    noneLive: 'Rien en attente ni en cours.', seeClosed: (n: number) => `Voir les terminées (${n})`,
+    closedHidden: (n: number) => plural(n, `${n} tâche terminée masquée`, `${n} tâches terminées masquées`), showClosed: 'Afficher',
+    /** A question to the user: who it goes to, and its state. */
+    you: 'toi', yourAnswer: 'attend ta réponse',
     connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
     // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
-    state: { open: 'à prendre', taken: 'prise', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
+    state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
     /** A task given to another machine (#81), on the giver's copy: no news while that machine's link is down, its result
      *  probably lost past the 90 days the owner keeps a closed task, and when its state was last told. */
     noNews: (m: string, since: string) => `sans nouvelles de ${m} depuis ${since}`,

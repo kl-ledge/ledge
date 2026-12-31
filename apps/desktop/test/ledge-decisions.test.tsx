@@ -85,6 +85,20 @@ describe('a decision a session puts to the user', () => {
   });
 });
 
+describe('the Tasks view\'s filters', () => {
+  it('last while Ledge runs: another view, then back', async () => {
+    const { d, user } = await boot({ machines: [{ id: 'local', label: 'Local' }], projects: PROJECTS, sessions: [fakeSession('otto', { name: 'Otto', cwd: '/w/ledge', state: 'working' })] });
+    d.push({ type: 'task.updated', task: given('t000001', { state: 'done' }) });
+    const icon = (name: string | RegExp) => within(screen.getByRole('navigation', { name: 'Activity bar' })).getByRole('button', { name });
+    await user.click(icon('Tasks (Ctrl+/)'));
+    await user.click(await view().findByRole('button', { name: /^Finished 1$/ }));
+    await user.click(icon('Routines'));
+    expect(screen.queryByRole('complementary', { name: 'Tasks' })).toBeNull();
+    await user.click(icon('Tasks (Ctrl+/)'));
+    expect(view().getByRole('button', { name: /^Finished 1$/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('decisionOptions', () => {
   it('reads one option per line, list marks left out; a single line offers none', () => {
     expect(decisionOptions('1. Oui\n2) Non\n\n* Plus tard')).toEqual(['Oui', 'Non', 'Plus tard']);
