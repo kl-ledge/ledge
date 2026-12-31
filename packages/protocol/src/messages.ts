@@ -42,7 +42,7 @@ import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, Br
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
 import { AgentsInstallSchema, AgentsInstalledSchema, AgentsListingSchema, AgentsStatusSchema } from './agents.js';
-import { ForgeActReplySchema, ForgeActSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeDelegateReplySchema, ForgeDelegateSchema, ForgeMandateReplySchema, ForgeMandateSetSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
+import { ForgeActReplySchema, ForgeActSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeDelegateReplySchema, ForgeDelegateSchema, ForgeMandateReplySchema, ForgeMandateSetSchema, PrCmdSchema, PrResultSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
 import { LinksMessageSchema } from './links.js';
 
@@ -357,7 +357,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   ForgeStateMessageSchema,
   ForgeDetailReplySchema, ForgeFileReplySchema,
   ForgeActReplySchema,
-  ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeTextReplySchema, ForgeReviewersReplySchema, ForgeDelegateReplySchema, ForgeMandateReplySchema,
+  ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeTextReplySchema, ForgeReviewersReplySchema, ForgeDelegateReplySchema, ForgeMandateReplySchema, PrResultSchema,
   HandoverResultSchema,
   TaskUpdatedSchema,
   BrainResultSchema,
@@ -609,7 +609,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   UsageAckSchema,
   ForgeDetailSchema, ForgeFileSchema,
   ForgeActSchema,
-  ForgeDeskSetSchema, ForgeTextSetSchema, ForgeReviewersSchema, ForgeDelegateSchema, ForgeMandateSetSchema,
+  ForgeDeskSetSchema, ForgeTextSetSchema, ForgeReviewersSchema, ForgeDelegateSchema, ForgeMandateSetSchema, PrCmdSchema,
   HandoverBriefSchema,
   HandoverShowSchema,
   BrainAnswerSchema, BrainListSchema, BrainNoteSchema, BrainAddSchema,

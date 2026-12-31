@@ -18,6 +18,7 @@ import { presentedKey } from '../auth.js';
 import { sessionBrain } from '../brain/index.js';
 import { fitContext, roleProject, sessionRoles, ROLES_SHORT } from '../roles/context.js';
 import { brainWriteOnClient } from '../brain/cli.js';
+import { prOnClient } from './pr.js';
 import { broadcastLine, parseLedgeCommand, readOnClient, sendOnClient } from './send.js';
 import { reportOnClient } from './report.js';
 import { taskOnClient } from './task.js';
@@ -666,7 +667,7 @@ export async function agyPaneMode(env: NodeJS.ProcessEnv = process.env): Promise
   const out = await new Promise<string | undefined>(r => execFile('tmux', ['-S', socket, 'capture-pane', '-p', '-t', pane], { timeout: 300 }, (e, stdout) => r(e ? undefined : stdout)));
   return out === undefined ? undefined : agyFooterMode(out);
 }
-/** A launch waits for its session to exist, within the 5 s Codex gives its hook. */
+/** A launch waits for its session to exist, and `ledge pr` for the forge, within the 5 s Codex gives its hook. */
 const START_HOOK_MS = 3500;
 /** A PostToolUse that carries images waits for the daemon to reduce and store them: past it, the images are dropped. */
 export const CAPTURE_HOOK_MS = 1000;
@@ -762,6 +763,7 @@ export async function runLedgeCommand(client: Client, cmd: NonNullable<ReturnTyp
     else if (cmd.cmd === 'task') r = await taskOnClient(client, cmd.args, from, left(), presentedKey(process.env));
     else if (cmd.cmd === 'start') r = await startOnClient(client, cmd.args, { by: from, cwd, ms: left() });
     else if (cmd.cmd === 'role') r = cmd.args[0] === 'propose' ? await proposeOnClient(client, cmd.args, { by: from, cwd, ms: left(), key: presentedKey(process.env) }) : await runRole(cmd.args, { cwd });
+    else if (cmd.cmd === 'pr') r = await prOnClient(client, cmd.args, { by: from, cwd, ms: left(), key: presentedKey(process.env) });
     else if (cmd.cmd === 'handover') r = await handoverOnClient(client, cmd.args, from, left());
     else if (cmd.cmd === 'brain') r = await brainWriteOnClient(client, cmd.args, from, left(), presentedKey(process.env));
     else if (cmd.cmd === 'report') { const key = presentedKey(process.env); r = await reportOnClient(client, cmd.args, { by: from, ...(key ? { key } : {}) }, left()); }
@@ -848,7 +850,7 @@ export async function runHook(eventName: string, stdin: string, opts: { port?: n
     }
     // An agy command answers within one budget from the process's start: no second wait after the connection, no retry.
     const agyBudget = command && agent === 'agy' && opts.timeoutMs === undefined ? (opts.startedAt ?? performance.timeOrigin) + AGY_COMMAND_BUDGET_MS : undefined;
-    const timeoutMs = opts.timeoutMs ?? (agyBudget !== undefined ? Math.max(0, agyBudget - Date.now()) : identify ? 1000 : command?.cmd === 'start' ? START_HOOK_MS : intercept || command ? SEND_MESSAGE_MS : images.length ? CAPTURE_HOOK_MS : 100);
+    const timeoutMs = opts.timeoutMs ?? (agyBudget !== undefined ? Math.max(0, agyBudget - Date.now()) : identify ? 1000 : command?.cmd === 'start' || command?.cmd === 'pr' ? START_HOOK_MS : intercept || command ? SEND_MESSAGE_MS : images.length ? CAPTURE_HOOK_MS : 100);
     deadline = Date.now() + timeoutMs;
     const client = await connectRetrying(opts.port, timeoutMs, agyBudget !== undefined ? 0 : opts.retryMs ?? HOOK_RETRY_MS);
     // The work after the connection keeps its own wait, however long the connection took (not an agy command's).

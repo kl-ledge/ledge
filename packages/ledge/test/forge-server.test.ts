@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ForgeDeskMessage, ForgeTextReply, ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
+import type { Mandate, ForgeDeskMessage, ForgeTextReply, ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { createForgeService } from '../src/daemon/forge/service.js';
@@ -10,6 +10,9 @@ import type { ForgeReader, ReadPr } from '../src/daemon/forge/types.js';
 import type { ForgeReviewer } from '../src/daemon/forge/review.js';
 import { connect, type Client } from '../src/client.js';
 import type { Tmux } from '../src/tmux.js';
+import { sessionKey } from '../src/auth.js';
+import { runPr } from '../src/cli/pr.js';
+import { forgeOf } from '../src/daemon/forge/run.js';
 
 function fakeTmux(): Tmux {
   const panes = new Set<string>();
@@ -41,7 +44,9 @@ function reader(prs: ReadPr[]): ForgeReader {
 /** A forge that takes every review. */
 const reviewer = (): ForgeReviewer => ({
   async view(repo, n) { return { url: `https://${repo.host}/${repo.path}/pull/${n}`, headSha: 'a'.repeat(40), open: true, verdicts: ['comment', 'changes', 'approve'], own: [] }; },
+  async head() { return 'a'.repeat(40); },
   steps: (_r, _n, _v, texts) => [{ texts: texts.map(t => t.id), verdict: true, async run() { return Object.fromEntries(texts.map(t => [t.id, 'R1'])); } }],
+  async open() { return 'https://github.com/acme/shop/pull/8'; },
   async people(_r, _n, query) { return [{ login: 'pim', name: query ?? '', knows: true }]; },
   async ask(_r, _n, add, message) { return { command: `ask ${add.join()} ${message}` }; }
 });
@@ -123,5 +128,42 @@ describe('server: pull and merge requests', () => {
     c.send({ type: 'forge.act', requestId: 'a1', prId: id, action: { kind: 'askReviewers', add: ['pim', 'pim'], message: 'Look?' } });
     expect(await c.next('forge.act.reply')).toMatchObject({ requestId: 'a1', ok: true, command: 'ask pim Look?' });
     await other.close();
+  });
+
+  it('hands a request to a new agent, whose texts come by `ledge pr`, from that session and its key alone', async () => {
+    const acts: string[] = [], mine = pr(226, 'feat/cart', { pipeline: 'ok' }), gh = reader([mine]), folder = mkdtempSync(join(tmpdir(), 'ledge-copy-'));
+    const forge = createForgeService({ store, run: noGit, signedIn: async cli => new Set(cli === 'gh' ? ['github.com'] : []), installed: async () => true,
+      readers: { gh: { ...gh, async mine() { return [{ pr: mine, repo: forgeOf('https://github.com/Lyssaen/ledge')!, roles: ['author'] }]; }, async act(_r, _p, a) { acts.push(a.kind); return { command: '' }; } } } });
+    await forge.refresh();
+    const forgeCopies = { async open() { return { path: folder, cloned: false }; }, async close() { return { removed: true as const }; } };
+    srv = await startServer({ store, tmux: fakeTmux(), port: 0, daemon: { version: '1.0.0', install: 'npm', systemd: false }, forge, forgeCopies });
+    c = await connect({ port: srv.port });
+    expect((await c.next('snapshot')).daemon?.forgeMandates).toBe(true);
+    await c.next('forge.desk');
+    const prId = mine.id;
+    c.send({ type: 'forge.detail', requestId: 'd1', prId });
+    expect((await c.next('forge.detail.reply') as ForgeDetailReply).detail).toMatchObject({ fork: false, here: false });
+    c.send({ type: 'forge.delegate', requestId: 'g1', prId, kind: 'fix', threads: [], followUp: false, mergeAfter: false, prompt: 'Mind the tests', launch: { tool: 'claude' } });
+    expect(await c.next('forge.delegate.reply')).toMatchObject({ requestId: 'g1', ok: true });
+    let m: Mandate | undefined;
+    while (!m?.session) { m = (await c.next('forge.desk') as ForgeDeskMessage).mandates![0]!; expect(m.error).toBeUndefined(); }
+    expect([m.state, store.get(m.session)?.cwd]).toEqual(['working', folder]);
+    // Another session, or this one without its key, is not heard.
+    store.upsert(mk('s1', 'main'));
+    c.send({ type: 'pr.cmd', rid: 'x1', by: m.session, mr: '226', cmd: { op: 'show' } });
+    expect((await c.next('pr.result')).reason).toContain('clé');
+    const as = (id: string) => ({ port: srv!.port, cwd: folder, env: { LEDGE_SESSION: id, LEDGE_SESSION_KEY: sessionKey(id)! } });
+    expect(await runPr(['show', '226'], as('s1'))).toMatchObject({ code: 1, line: expect.stringContaining('aucune demande') });
+    expect(await runPr(['show', '#226'], as(m.session))).toMatchObject({ code: 0, line: expect.stringContaining('Mind the tests') });
+    writeFileSync(join(folder, 't.json'), JSON.stringify({ texts: [{ at: { kind: 'general' }, body: 'Done' }, { at: { kind: 'reply', threadId: 'no' }, body: 'x' }] }));
+    expect(await runPr(['propose', '226', '--file', 't.json'], as(m.session))).toEqual({ code: 1, line: '1 texte proposé à l\'utilisateur, rien n\'est envoyé\n- texte 2 refusé : aucun fil no dans cette demande' });
+    writeFileSync(join(folder, 'bad.json'), '{ "texts": [], "publish": true }');
+    expect((await runPr(['propose', '226', '--file', 'bad.json'], as(m.session))).code).toBe(1);
+    expect((await runPr(['propose', '226', '--file', join(process.env.LEDGE_HOME!, 'token')], as(m.session))).line).toContain('à Ledge');
+    expect((await runPr(['done', '226', 'All fixed'], as(m.session))).code).toBe(0);
+    let desk = await c.next('forge.desk') as ForgeDeskMessage;
+    while (desk.mandates![0]!.state !== 'done') desk = await c.next('forge.desk') as ForgeDeskMessage;
+    expect(desk).toMatchObject({ mandates: [{ summary: 'All fixed' }], texts: { [mine.url.toLowerCase()]: [{ state: 'proposed', body: 'Done', by: m.session }] } });
+    expect(acts).toEqual([]);
   });
 });

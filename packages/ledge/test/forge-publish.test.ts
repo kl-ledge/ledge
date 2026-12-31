@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prKey, type PrText, type PrTextAt, type PrVerdict } from '@ledge/protocol';
@@ -164,12 +164,12 @@ describe('the texts on the desk', () => {
     clock += 2; d.sync(closed, new Set(['github.com']));
     expect(d.state().texts![prKey(GH)]!.map(x => x.id)).toEqual([b]);
   });
-  it.skipIf(process.platform === 'win32')('one that could not be written is refused, and not shown as kept', async () => {
-    const d = openDesk();
-    chmodSync(dir, 0o500);
+  it('one that could not be written is refused, and not shown as kept', async () => {
+    const d = createForgeDesk(join(dir, 'home', 'forge-desk.json'), () => clock);
+    // A plain file where its folder should be: no system can write below it, whoever runs the test.
+    writeFileSync(join(dir, 'home'), '');
     await expect(d.setText(GL, { at: general, body: 'One', state: 'kept', headSha: HEAD })).rejects.toThrow();
     expect(d.state().texts).toBeUndefined();
-    chmodSync(dir, 0o700);
   });
 });
 
@@ -220,6 +220,27 @@ describe('publishing on GitLab', () => {
     await t.send(ids);
     expect(t.states()).toEqual(['sent', 'sent']);
     expect(g.writes).toHaveLength(2);
+  });
+  it('a push while the review goes: what has not gone stays kept, with or without a lost answer', async () => {
+    for (const lost of [false, true]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-publish-'));
+      const g = gitlab(), t = setup('glab', g.run);
+      const ids = [await t.write(reply, 'One'), await t.write(general, 'Two'), await t.write(general, 'Three')];
+      g.on = (_c, i) => { if (i === 1) { g.head = NEXT; return lost ? { after: LOST } : undefined; } return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'stale' });
+      expect([g.writes.length, t.states()]).toEqual([1, ['sent', 'kept', 'kept']]);
+      // The verdict alone was left: the texts went, and it says so.
+      g.head = HEAD; g.on = (_c, i) => { if (i === 3) g.head = NEXT; return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'verdict_failed' });
+      expect([g.approved, g.writes.length, t.states()]).toEqual([false, 3, ['sent', 'sent', 'sent']]);
+    }
+  });
+  it('two general texts with the same words: the one that did not arrive is not taken for the other', async () => {
+    const g = gitlab(), t = setup('glab', g.run);
+    const ids = [await t.write(general, 'Thanks'), await t.write(general, 'Thanks')];
+    g.on = (_c, i) => (i === 2 ? { answer: LOST } : undefined);
+    await expect(t.send(ids)).rejects.toThrow('timed out');
+    expect(t.states()).toEqual(['sent', 'unsure']);
   });
   it('no answer and nothing there: unsure, not sent again at once, then read again before it is', async () => {
     const g = gitlab(), t = setup('glab', g.run);
@@ -307,8 +328,8 @@ describe('publishing on GitLab', () => {
   it('a line that GitLab would run as a command is written as text', async () => {
     const g = gitlab(), t = setup('glab', g.run);
     g.on = (_c, i) => (i === 1 ? { after: LOST } : undefined);
-    await t.send([await t.write(general, 'Then:\n/merge\n```\n/approve\n```\n  /close now')]);
-    expect(g.writes.map(w => w.json.body)).toEqual(['Then:\n\\/merge\n```\n/approve\n```\n  \\/close now']);
+    await t.send([await t.write(general, 'Then:\n/merge\n```npm test``` passes\n/approve\n<!--\n```\n-->\n  /close now')]);
+    expect(g.writes.map(w => w.json.body)).toEqual(['Then:\n\\/merge\n```npm test``` passes\n\\/approve\n<!--\n```\n-->\n  \\/close now']);
     expect(t.states()).toEqual(['sent']);
   });
   it('sends nothing for a text not kept, an unknown one, a comment without text, or a request that is over', async () => {
@@ -346,6 +367,16 @@ describe('publishing on GitHub', () => {
     expect(g.all.every(c => c.args.join(' ') === 'api graphql --input -')).toBe(true);
     expect(t.states()).toEqual(['sent', 'sent', 'sent', 'sent']);
     expect(t.texts().map(x => x.forgeId)).toEqual(['c3', 'c4', 'R2', 'c1']);
+  });
+  it('a push while the replies go: neither the review nor the approval follows', async () => {
+    for (const lost of [false, true]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-publish-'));
+      const g = github(), t = setup('gh', g.run);
+      const ids = [await t.write({ kind: 'reply', threadId: 'PRRT_1' }, 'One'), await t.write(general, 'Two')];
+      g.on = (_c, i) => { if (i === 1) { g.head = NEXT; return lost ? { after: LOST } : undefined; } return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'stale' });
+      expect([g.writes.length, g.reviews, t.states()]).toEqual([1, [], ['sent', 'kept']]);
+    }
   });
   it('no answer to the review: found again whole, verdict included, nothing goes twice', async () => {
     const g = github(), t = setup('gh', g.run);
@@ -416,5 +447,52 @@ describe('reviewers', () => {
       expect((await t.reviewer.people(t.repo, 7)).map(p => [p.login, p.knows])).toEqual([['nova', true], ['pim', false]]);
       expect((await t.reviewer.people(t.repo, 7, 'PI')).map(p => p.login)).toEqual(['pim']);
     }
+  });
+});
+
+describe('a follow-up request', () => {
+  const at = (extra = {}): PrTextAt => ({ kind: 'request', branch: 'fix/next', target: 'main', title: 'Next', ...extra });
+  /** A forge that knows one branch, and keeps the requests opened from it. */
+  const place = (forge: 'gh' | 'glab') => {
+    const base = forge === 'gh' ? github() : gitlab(), opened: Array<Record<string, any>> = [], w = { lost: false, branches: ['fix/next'], posts: 0 };
+    const run: ForgeRun = async (file, args, opts = {}) => {
+      const path = args.find(a => /^(repos|projects)\//.test(a)) ?? '', post = args.includes('POST');
+      const url = (i: number) => (forge === 'gh' ? { html_url: `https://github.com/acme/shop/pull/${i + 8}` } : { web_url: `https://gitlab.example/acme/shop/-/merge_requests/${i + 8}` });
+      if (post && /\/(pulls|merge_requests)$/.test(path)) { w.posts++; opened.push(JSON.parse(opts.input!)); return w.lost ? LOST : OK(url(opened.length - 1)); }
+      if (/state=open/.test(path)) return OK(opened.map((_o, i) => url(i)));
+      const b = /\/branches\/(.+)$/.exec(path);
+      if (b) return w.branches.includes(decodeURIComponent(b[1]!)) ? OK({ name: b[1] }) : { code: forge === 'gh' ? 1 : 0, stdout: '{}', stderr: '404 Not Found (HTTP 404)' };
+      return base.run(file, args, opts);
+    };
+    return { base, opened, w, t: setup(forge, run) };
+  };
+  for (const forge of ['gh', 'glab'] as const) {
+    it(`${forge}: opened once kept and sent, with the owner's title and words; its address is kept`, async () => {
+      const { opened, w, t } = place(forge);
+      const id = await t.write(at({ title: 'My title' }), 'Mine\n/merge', { state: 'proposed' });
+      await expect(t.send([id])).rejects.toMatchObject({ code: 'invalid' });
+      expect(w.posts).toBe(0);
+      await t.desk.setText(forge === 'gh' ? GH : GL, { id, at: at({ title: 'My title' }), body: 'Mine\n/merge', state: 'kept', headSha: HEAD });
+      await t.send([id]); await t.send([id]);
+      expect(opened).toEqual([forge === 'gh' ? { title: 'My title', head: 'fix/next', base: 'main', body: 'Mine\n/merge' } : { title: 'My title', source_branch: 'fix/next', target_branch: 'main', description: 'Mine\n\\/merge' }]);
+      expect(t.texts()).toMatchObject([{ state: 'sent', forgeId: expect.stringMatching(/\/8$/) }]);
+    });
+    it(`${forge}: a missing branch fails and says so; one already open for it is shown, not doubled, also after a lost answer`, async () => {
+      const { w, t } = place(forge);
+      const id = await t.write(at(), 'x');
+      w.branches = [];
+      await expect(t.send([id])).rejects.toThrow('fix/next is not on the forge');
+      expect([w.posts, t.states()]).toEqual([0, ['failed']]);
+      w.branches = ['fix/next']; w.lost = true;
+      await expect(t.send([id])).rejects.toThrow('timed out');
+      expect(t.states()).toEqual(['unsure']);
+      await t.send([id]);
+      expect([w.posts, t.states()]).toEqual([1, ['sent']]);
+    });
+  }
+  it('never from a name git or a command would read otherwise', async () => {
+    const { w, t } = place('glab');
+    for (const branch of ['--upload-pack=x', 'a..b', 'main', 'a b', 'x.lock']) await expect(t.send([await t.write(at({ branch }), 'x')])).rejects.toMatchObject({ code: 'invalid' });
+    expect(w.posts).toBe(0);
   });
 });

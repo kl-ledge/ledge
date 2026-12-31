@@ -1,7 +1,7 @@
 import type { PrText, PrVerdict } from '@ledge/protocol';
 import { ForgeUnsure, leftAlready, peopleOf, written, type ForgeReviewer, type OwnText, type ReviewStep, type ReviewView } from './review.js';
 import type { ForgeRepo, ForgeRun } from './run.js';
-import { ForgeError, ForgeRefusal, iso, okJson, THREAD_ID } from './types.js';
+import { ForgeError, ForgeRefusal, iso, notFound, ok, okJson, THREAD_ID } from './types.js';
 
 /**
  * A review on GitLab: one call per text, then the verdict (GitLab's REST documentation and source, read 2026-12-31). An approval names the
@@ -18,16 +18,10 @@ export interface GitlabView extends ReviewView { refs: Mr['diff_refs'] }
 
 /**
  * GitLab runs a line that starts with a command (`/merge`, `/approve`), and takes it out of the text. What the owner publishes is only
- * text: a backslash keeps such a line as it reads. Inside a block of code GitLab runs nothing, and shows a backslash.
+ * text: a backslash keeps such a line as it reads. Even in what looks like a block of code, where it shows: whether GitLab reads one there
+ * depends on the whole Markdown (a comment, an unclosed fence), and a mistake would merge.
  */
-export function asText(body: string): string {
-  let fence = '';
-  return body.split('\n').map(l => {
-    const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1];
-    if (f) { if (!fence) fence = f; else if (f[0] === fence[0] && f.length >= fence.length) fence = ''; return l; }
-    return fence ? l : l.replace(/^(\s*)\/(?=[a-z_]+(?:\s|$))/i, '$1\\/');
-  }).join('\n');
-}
+export const asText = (body: string): string => body.replace(/^(\s*)\/(?=[a-z_]+(?:\s|$))/gim, '$1\\/');
 
 /** What GitLab offers the account. `drafts`: whether it left some on this request, asked only when it matters. */
 export async function gitlabVerdicts(open: boolean, right: GitlabApprovalRight, reviewer: boolean, drafts: () => Promise<boolean>): Promise<PrVerdict[] | undefined> {
@@ -88,6 +82,7 @@ export function gitlabReview(run: ForgeRun): ForgeReviewer<GitlabView> {
         ...(right.user_has_approved ? { given: 'approve' as const } : asked ? { given: 'changes' as const } : {})
       };
     },
+    async head(repo, n) { return (await get<Mr>(repo, mrPath(repo, n))).sha; },
     steps(repo, n, v, texts, verdict) {
       const base = mrPath(repo, n);
       const steps: ReviewStep[] = texts.map(t => ({
@@ -120,6 +115,17 @@ export function gitlabReview(run: ForgeRun): ForgeReviewer<GitlabView> {
           return {};
         }
       }];
+    },
+    async open(repo, { branch, target, title, body }) {
+      const had = (await get<Mr[]>(repo, `${project(repo)}/merge_requests?state=opened&source_branch=${encodeURIComponent(branch)}`))[0]?.web_url;
+      if (had) return had;
+      const ref = await run('glab', ['api', '--hostname', repo.host, `${project(repo)}/repository/branches/${encodeURIComponent(branch)}`]);
+      if (notFound(ref)) throw new ForgeError('error', `the branch ${branch} is not on the forge`);
+      ok(ref, 'glab');
+      // GitLab runs the commands of a description too.
+      const url = (await send<Mr>(repo, 'POST', `${project(repo)}/merge_requests`, { source_branch: branch, target_branch: target, title, description: asText(body) }))?.web_url;
+      if (!url) throw new ForgeUnsure('GitLab did not say that it opened the request');
+      return url;
     },
     async people(repo, n, query) {
       const search = query?.trim() ? `&search=${encodeURIComponent(query.trim())}` : '';
