@@ -32,4 +32,4 @@ Branch `feat/sidebar-projects`. Tests first, one commit per task. Heavy commands
 - Vitest: the sidebar's files. Playwright: `sidebar*`, `reorder`, `atelier-explorer`, `projects-eye-visual`, `context-menus`,
   `background-work`, `proposals`, `shell`, `ide-settings-atelier`.
 - `sidebar-projects-visual.spec.ts`: usual, long and empty lists, hover, menu and dense, 248 px, light and dark, beside the mockup's.
-- The clip's story in `docs/whats-up/next-sidebar-projects.md`, not recorded before the owner approves it.
+- The clip's story, approved by the owner, then the clip itself in `docs/whats-up/0.97.0/`.
