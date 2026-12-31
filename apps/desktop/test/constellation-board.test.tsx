@@ -90,7 +90,7 @@ describe('the constellation', () => {
       session('Wes', { state: 'working' }), session('Ann', { state: 'waiting_permission' }), session('Quin', { asks: true }),
       session('Fay', { lastActivityAt: new Date(Date.now() - 12 * 60_000).toISOString() }), session('Sam', { state: 'starting' }), session('Eve', { state: 'error' }), session('Off', { offline: true })
     ])}</LangProvider>);
-    const says = { Wes: 'Au travail', Ann: 'Votre accord', Quin: 'Une question', Fay: 'Disponible depuis 12 min', Sam: 'Démarrage', Eve: 'Erreur', Off: 'Hors ligne' };
+    const says = { Wes: 'Au travail', Ann: 'Votre accord', Quin: 'Une question', Fay: 'Disponible, 12 min', Sam: 'Démarrage', Eve: 'Erreur', Off: 'Hors ligne' };
     for (const [name, word] of Object.entries(says)) expect(node(name)).toHaveTextContent(word);
     for (const [name, word] of Object.entries(says)) expect(agent(name).getAttribute('aria-label')).toContain(name === 'Fay' ? 'Disponible' : word);
   });
@@ -102,12 +102,12 @@ describe('the constellation', () => {
       const ada = session('Ada', { background: [{ id: 'c1', label: 'pnpm test:e2e', since: ago(6) }, { id: 'c2', label: 'pnpm dev', since: ago(2) }] });
       const { rerender } = render(<LangProvider lang="fr">{board([ada, session('Ben')])}</LangProvider>);
       expect(node('Ada')).toHaveClass('is-work', 'is-script');
-      expect(node('Ada')).toHaveTextContent('Script en cours, 6 min');
-      expect(agent('Ada')).toHaveAccessibleName('Ada, Script en cours, 6 min');
+      expect(node('Ada')).toHaveTextContent('Script, 6 min');
+      expect(agent('Ada')).toHaveAccessibleName('Ada, Script, 6 min');
       expect(node('Ada').querySelector('.board-ring > i svg')).not.toBeNull();
       expect(zone('Shop')).toHaveTextContent('1 au travail');
       act(() => { vi.advanceTimersByTime(60_000); });
-      expect(node('Ada')).toHaveTextContent('Script en cours, 7 min');
+      expect(node('Ada')).toHaveTextContent('Script, 7 min');
       const { background: _gone, ...done } = ada;
       rerender(<LangProvider lang="fr">{board([done, session('Ben')])}</LangProvider>);
       expect(node('Ada')).toHaveClass('is-free');
@@ -139,7 +139,7 @@ describe('the constellation', () => {
       session('Ben', { lastActivityAt: new Date(Date.now() - 12 * 60_000).toISOString() })
     ]));
     expect(screen.getByRole('button', { name: 'The editor (Ada), Working, pnpm test' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Ben, Available for 12 min' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Ben, Available, 12 min' })).toBeVisible();
   });
 
   it("a helper's state is a mark and a word, not a colour alone", () => {

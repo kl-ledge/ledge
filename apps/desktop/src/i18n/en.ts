@@ -975,8 +975,8 @@ export const en: Messages = {
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
-    free: min => (min < 1 ? 'Available just now' : `Available for ${lasted(min)}`),
-    script: min => `Script running, ${lasted(min)}`,
+    free: min => (min < 1 ? 'Available' : `Available, ${lasted(min)}`),
+    script: min => `Script, ${lasted(min)}`,
     working: n => `${n} working`, calm: 'quiet',
     counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
     pair: (a, b, tasks) => `${a} and ${b}: ${tasks}`,

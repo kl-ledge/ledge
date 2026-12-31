@@ -593,7 +593,7 @@ describe('beside its agent', () => {
       expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
       // Its circle, then the space for the tail.
       expect(popup()!.dataset.side).toBe('right');
-      expect(x - at).toBeGreaterThanOrEqual(54);
+      expect(x - at).toBeGreaterThanOrEqual(36 * world()[2] + 13);
       const calls = drawn.mock.calls.length, env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
       env.IS_REACT_ACT_ENVIRONMENT = false;
       // Towards the side with room: at the stage's edge it stays whole.
@@ -643,7 +643,9 @@ describe('the stage changes size', () => {
     resize(700);
     const x = left(), at = middle();
     expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
-    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 480).toBeGreaterThan(50);
+    // Clear of its circle, with the space for the tail.
+    const zoom = Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)![1]);
+    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 480).toBeGreaterThanOrEqual(36 * zoom + 13);
   });
 });
 

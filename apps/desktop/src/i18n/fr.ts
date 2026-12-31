@@ -1043,10 +1043,10 @@ export const fr = {
   /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
   board: {
     state: { work: 'Au travail', approval: 'Votre accord', question: 'Une question', free: 'Disponible', starting: 'Démarrage', error: 'Erreur', offline: 'Hors ligne' },
-    /** How long a free agent has been so, in whole minutes. */
-    free: (min: number) => (min < 1 ? 'Disponible à l’instant' : `Disponible depuis ${lasted(min)}`),
+    /** How long a free agent has been so, in whole minutes; short, so that the time is not cut under a small circle. */
+    free: (min: number) => (min < 1 ? 'Disponible' : `Disponible, ${lasted(min)}`),
     /** A script its turn left running, since how many whole minutes. */
-    script: (min: number) => `Script en cours, ${lasted(min)}`,
+    script: (min: number) => `Script, ${lasted(min)}`,
     working: (n: number) => `${n} au travail`, calm: 'au calme',
     /** The bar's counters: each word follows its number. */
     counts: 'Agents affichés', count: { work: () => 'au travail', wait: (n: number) => plural(n, 'vous attend', 'vous attendent'), free: (n: number) => plural(n, 'disponible', 'disponibles') },

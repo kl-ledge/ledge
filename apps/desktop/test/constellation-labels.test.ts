@@ -15,7 +15,7 @@ describe('what a label takes', () => {
   });
 
   it('its name and its state up close, its name alone from afar', () => {
-    const ada = one('Ada', 400, 150, { line: 'Available for 12 min' }), bare = one('Ada', 400, 150);
+    const ada = one('Ada', 400, 150, { line: 'Available, 12 min' }), bare = one('Ada', 400, 150);
     const near = box(ada, 1, 'all'), name = box(bare, 1, 'all');
     expect(near.y1 - near.y0).toBe(name.y1 - name.y0 + 18);
     expect(near.x1 - near.x0).toBeGreaterThan(name.x1 - name.x0);
