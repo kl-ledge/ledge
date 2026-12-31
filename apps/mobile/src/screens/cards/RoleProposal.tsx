@@ -69,13 +69,13 @@ export function RoleProposal({ task, store, fresh, keyless, count, onDone }: {
   const off = !fresh || busy;
   const refuse = <button type="button" className={HALF} disabled={off} onClick={() => { void send({ yes: false }); }}>{R.no}</button>;
   return (
-    <div className="flex min-h-0 flex-col gap-2.5" data-role-proposal={task.id}>
-      <div className="flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain">
+    <div className="flex min-h-0 flex-col gap-2.5 [&>button]:flex-none" data-role-proposal={task.id}>
+      <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain [&>*]:flex-none">
         <b className="text-title font-semibold break-words">{task.title}</b>
-        <span className="flex flex-wrap items-center gap-1.5 text-body">
+        <span className="flex items-baseline gap-1.5 text-body">
           <Tag tone="attention" label={R.tag} />
-          <span className="font-medium">{author}</span>{p && <span className="min-w-0 break-words text-muted">{headOf(task, p)}</span>}
-          {count && <span className="ml-auto text-small text-muted">{count}</span>}
+          <span className="min-w-0 flex-1 break-words"><span className="font-medium">{author}</span>{p && <span className="text-muted"> {headOf(task, p)}.</span>}</span>
+          {count && <span className="flex-none text-small text-muted">{count}</span>}
         </span>
         <p className="m-0 text-body break-words whitespace-pre-wrap text-muted">{R.why(task.role.why)}</p>
         {p?.moved && <Notice title={R.moved} tone="warning" role="status" />}

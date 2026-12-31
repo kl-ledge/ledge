@@ -32,6 +32,8 @@ async function shot(page: Page, name: string) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${process.env.SHOTS}/role-${name}.png` });
 }
+/** The proposal takes the height left: the tabs below it are never pushed out. */
+const tabsInView = (page: Page) => expect(page.getByRole('navigation', { name: c.nav.label })).toBeInViewport({ ratio: 1 });
 /** Paired with a passkey (Chromium's virtual authenticator), on the session's thread; its foot. */
 async function atFoot(page: Page, theme: 'dark' | 'light') {
   h.daemon.device = createDeviceCheck(h.url);
@@ -62,6 +64,7 @@ for (const theme of ['dark', 'light'] as const) {
       const foot = await atFoot(page, theme);
       await expect(foot.locator('[data-line="del"]')).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await tabsInView(page);
       await shot(page, `read-${theme}`);
       await foot.getByRole('button', { name: c.cards.role.yes }).click();
       await expect(page.getByText(c.cards.role.changed)).toBeVisible();
@@ -72,6 +75,7 @@ for (const theme of ['dark', 'light'] as const) {
       const foot = await atFoot(page, theme);
       await foot.getByRole('button', { name: c.cards.role.edit }).click();
       await expect(foot.getByRole('textbox')).toHaveValue(AFTER.join('\n'));
+      await tabsInView(page);
       await shot(page, `edit-${theme}`);
       await foot.getByRole('button', { name: c.cards.role.cancel }).click();
       await foot.getByRole('button', { name: c.cards.role.no }).click();
@@ -86,6 +90,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(foot.getByRole('button', { name: c.cards.role.yes })).toBeInViewport({ ratio: 1 });
       await expect(foot.getByRole('button', { name: c.cards.role.no })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await tabsInView(page);
       await shot(page, `long-${theme}`);
     });
   });

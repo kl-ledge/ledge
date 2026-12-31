@@ -58,8 +58,9 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
       {tasks.length > 1 && !sent && <span className="ml-auto text-small text-muted">{D.ofN(1, tasks.length)}</span>}
     </span>
   );
-  const frame = (children: ReactNode) => (
-    <footer aria-label={P.decision} className="flex flex-none flex-col gap-2.5 border-t border-line bg-bg pt-3 pb-4">{children}</footer>
+  // `shrink`: a role's text takes the height left, so the buttons and the tabs below stay in view.
+  const frame = (children: ReactNode, shrink = false) => (
+    <footer aria-label={P.decision} className={`flex ${shrink ? 'min-h-0 flex-initial' : 'flex-none'} flex-col gap-2.5 border-t border-line bg-bg pt-3 pb-4`}>{children}</footer>
   );
   const keyless = !(state.device?.confirm === true && platform);
   const noKey = <>
@@ -84,7 +85,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
       <RoleProposal key={task.id} task={role} store={store} fresh={state.fresh} keyless={keyless} count={tasks.length > 1 ? D.ofN(1, tasks.length) : null} onDone={receipt => setSent({ task: task.id, receipt })} />
       {keyless && <><Notice title={P.role.confirmRequired} tone="warning" role="alert" /><a href={href({ name: 'connection' })} className={full()}>{D.openSettings}</a></>}
       {offline || keyless || <p className="text-center text-meta text-muted">{copy.sessionEnd.check}</p>}
-    </>);
+    </>, true);
   }
 
   if (task.brain) {
