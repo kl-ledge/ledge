@@ -106,6 +106,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     let now = HOME;
     let size = { w: 0, h: 0 };
     let whole = true;
+    /** Where Ledge's corner ended at the last fit of the whole board: what it says since then may be longer. */
+    let cornerEnd = BESIDE.left;
     /** Stops the frame a glide waits for, in the window that owes it. */
     let drop = () => {};
     /** Where a glide ends. */
@@ -143,7 +145,16 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const move = (c: Camera) => { now = c; paint(); for (const l of listeners) l(); };
     const settle = () => { rested(); setCamera(c => (c.x === now.x && c.y === now.y && c.s === now.s ? c : now)); };
     const halt = () => { end = null; drop(); rested(); };
-    const keepWhole = (on: boolean) => { whole = on; setFitted(on); };
+    const cornerOf = () => stageRef.current?.querySelector<HTMLElement>(CORNER) ?? null;
+    const endOf = (corner: HTMLElement | null) => Math.max(BESIDE.left, corner ? corner.offsetLeft + corner.offsetWidth : 0);
+    /** A whole board makes room for the corner; the hand's view does not move for it, and the corner keeps within the room it had. */
+    const keepWhole = (on: boolean) => {
+      if (!on && !whole) return;
+      whole = on;
+      const corner = cornerOf();
+      if (corner) corner.style.maxWidth = on ? '' : `${cornerEnd - corner.offsetLeft}px`;
+      setFitted(on);
+    };
 
     const jump = (c: Camera) => { halt(); move(inSight(c)); };
     const glide = (to: Camera) => {
@@ -164,10 +175,8 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     };
     const framing = (b: Box, max: number): Camera => {
       if (size.w === 0 || size.h === 0 || b.w <= 0 || b.h <= 0) return HOME;
-      // Read at each fit: what the corner says changes at any moment, and that alone does not move the board.
-      const desk = stageRef.current?.querySelector<HTMLElement>(CORNER);
-      const beside = { ...BESIDE, left: Math.max(BESIDE.left, desk ? desk.offsetLeft + desk.offsetWidth : 0) };
-      const [best] = [UNDER, beside].map(({ left, top }) => {
+      if (whole) cornerEnd = endOf(cornerOf());
+      const [best] = [UNDER, { ...BESIDE, left: cornerEnd }].map(({ left, top }) => {
         const w = size.w - left - ROOM_RIGHT, h = size.h - top - ROOM_BOTTOM;
         const s = Math.max(ZOOM_MIN, Math.min(max, w / b.w, h / b.h));
         return { s, x: left + w / 2 - (b.x + b.w / 2) * s, y: top + h / 2 - (b.y + b.h / 2) * s };
@@ -177,6 +186,15 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const around = (s: number, at: Spot = { x: size.w / 2, y: size.h / 2 }): Camera => {
       const z = clampZoom(s), k = z / now.s;
       return { s: z, x: at.x - (at.x - now.x) * k, y: at.y - (at.y - now.y) * k };
+    };
+    /** The board or the stage changed: fitted, it stays whole. */
+    const refit = (smooth: boolean) => {
+      // A hidden tab has no size: the view is kept for its return.
+      if (size.w === 0 || size.h === 0) return;
+      if (!whole) { jump(now); settle(); return; }
+      const to = framing(box.current, FIT_MAX);
+      if (smooth) glide(to);
+      else { jump(to); settle(); }
     };
     const toScreen = (p: Spot): Spot => ({ x: p.x * now.s + now.x, y: p.y * now.s + now.y });
 
@@ -220,15 +238,9 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
           size = next;
           return changed;
         },
-        /** The board or the stage changed: fitted, it stays whole. */
-        refit(smooth: boolean) {
-          // A hidden tab has no size: the view is kept for its return.
-          if (size.w === 0 || size.h === 0) return;
-          if (!whole) { jump(now); settle(); return; }
-          const to = framing(box.current, FIT_MAX);
-          if (smooth) glide(to);
-          else { jump(to); settle(); }
-        }
+        /** The corner says something longer: a whole board leaves it its room. Shorter, it moves nothing. */
+        corner() { if (whole && endOf(cornerOf()) > cornerEnd) refit(true); },
+        refit
       }
     };
   }, []);
@@ -245,8 +257,10 @@ export function useCamera(world: { x?: number; y?: number; w: number; h: number 
     const stage = stageRef.current;
     if (!stage) return;
     // Each window tells sizes as it draws: a main window out of sight would tell nothing of a detached one.
-    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); });
+    const observer = new (view.ResizeObserver ?? ResizeObserver)(() => { if (api.hand.measure()) api.hand.refit(false); else api.hand.corner(); });
     observer.observe(stage);
+    const corner = stage.querySelector(CORNER);
+    if (corner) observer.observe(corner);
     return () => { observer.disconnect(); api.hand.land(); };
   }, [api, view]);
   useEffect(() => () => api.hand.halt(), [api]);

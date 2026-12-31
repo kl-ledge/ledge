@@ -242,6 +242,11 @@
 /* A nickname given in a detached Atelier (SessionMenu.tsx): the sidebar's field, in the session menu's box. */
 .rename-there { padding: 6px 10px; }
 
+/* Ledge's words end in an ellipsis where the view was moved by hand and leaves them less room (`keepWhole` in useCamera.ts). */
+.board-stage > .ledge-corner > .ledge-desk { grid-template-columns: auto minmax(0, auto); max-width: 100%; }
+.board-stage > .ledge-corner .ledge-bubble { min-width: 0; max-width: 100%; }
+.board-stage > .ledge-corner .ledge-bubble > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* The bar's counters (docs/mockups/atelier-constellation, `.cnt`). They take what the bar's other buttons leave: their words go first, then all of them. */
 .board-counts { display: flex; gap: 8px; }
 .ide-atelier .board-count { flex: none; display: flex; align-items: baseline; gap: 6px; height: 28px; padding: 3px 10px; border-radius: 8px; font-size: 13px; line-height: 22px; color: var(--at-ink); white-space: nowrap; cursor: pointer; }
