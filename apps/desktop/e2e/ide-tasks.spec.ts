@@ -63,6 +63,8 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(rows(page).first()).toContainText('t-14 · de Ledge à Otto · en cours');
     await expect(rows(page).nth(1).locator('.mk')).toHaveText('?');
     await expect(rows(page).nth(1)).toContainText('de Nova à toi · attend ta réponse');
+    // app.css takes every button's border off: an off filter keeps its own.
+    await expect(state(page, /^Terminées/)).toHaveCSS('border-top-width', '1px');
     await shot(page, `tasks-list-${theme}`, tasks(page));
     await tasks(page).getByRole('button', { name: 'Afficher' }).click();
     await expect(rows(page)).toHaveCount(5);

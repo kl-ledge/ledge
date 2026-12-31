@@ -1116,7 +1116,7 @@ export const fr = {
     /** A question to the user: who it goes to, and its state. */
     you: 'toi', yourAnswer: 'attend ta réponse',
     connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
+    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
     state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
     /** A task given to another machine (#81), on the giver's copy: no news while that machine's link is down, its result
      *  probably lost past the 90 days the owner keeps a closed task, and when its state was last told. */
@@ -1706,7 +1706,7 @@ export const fr = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · donnée par ${giver} · ${state}`,
-      seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
+      state: { open: 'à prendre', taken: 'prise' }, seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
     },
     notice: {
       task: 'TÂCHE', taskFrom: (name: string) => `Tâche de ${name}`, seeTask: 'Voir la tâche',

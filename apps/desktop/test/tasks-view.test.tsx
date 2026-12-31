@@ -104,6 +104,15 @@ describe('« Tâches »', () => {
     expect(ids()).toEqual(['t-1']);
   });
 
+  it('a button that goes with its click hands the focus to the filters', () => {
+    render(<Tasks />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(chip(/^Finished/)).toHaveFocus();
+    for (const name of [/^Waiting/, /^Running/, /^Finished/]) fireEvent.click(chip(name));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the default view' }));
+    expect(chip(/^Waiting/)).toHaveFocus();
+  });
+
   it('everything finished: said, with the way to the finished ones', () => {
     render(<Tasks tasks={[task('t-1', { state: 'done' }), task('t-2', { state: 'dropped' })]} />);
     expect(screen.getByText('Nothing waiting or running.')).toBeVisible();

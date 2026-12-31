@@ -1037,7 +1037,7 @@ export const en: Messages = {
     closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
     you: 'you', yourAnswer: 'waits for your answer',
     connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
+    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
     state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },
     noNews: (m: string, since: string) => `no news from ${m} since ${since}`,
     lost: 'result probably lost',
@@ -1579,7 +1579,7 @@ export const en: Messages = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · given by ${giver} · ${state}`,
-      seeTasks: 'See the tasks', pinned: 'Current task'
+      state: { open: 'to take', taken: 'taken' }, seeTasks: 'See the tasks', pinned: 'Current task'
     },
     notice: {
       task: 'TASK', taskFrom: (name: string) => `Task from ${name}`, seeTask: 'See the task',

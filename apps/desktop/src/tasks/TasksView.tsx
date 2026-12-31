@@ -70,6 +70,7 @@ export function TasksPane({ api, task, filters, onFilters, state, onShow, report
   const [answering, setAnswering] = useState<string | null>(null);
   // The list's scroll, kept while a detail replaces it, and given back on the way back.
   const listRef = useRef<HTMLDivElement>(null);
+  const statesRef = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const detail = task ? tasks.find(x => x.id === task) : undefined;
   useLayoutEffect(() => { if (!detail && listRef.current) listRef.current.scrollTop = scroll.current; }, [detail]);
@@ -120,18 +121,20 @@ export function TasksPane({ api, task, filters, onFilters, state, onShow, report
   const count = { open: 0, taken: 0, closed: 0 };
   for (const x of given) count[stageOf(x)]++;
   const list = given.filter(x => filters[stageOf(x)]).reverse();
-  const showClosed = () => onFilters({ ...filters, closed: true });
+  /** The buttons that leave with their click hand the focus to a filter, so that the keyboard goes on from there. */
+  const change = (f: TaskFilters, to: Stage) => { onFilters(f); statesRef.current?.querySelector<HTMLElement>(`[data-stage=${to}]`)?.focus({ preventScroll: true }); };
+  const showClosed = () => change({ ...filters, closed: true }, 'closed');
   /** Why the list is empty, and the way out. */
   const nothing = () => {
     if (filters.open && filters.taken && !filters.closed && count.closed > 0) return <>{c.noneLive}<button type="button" className="rt-btn" onClick={showClosed}>{c.seeClosed(count.closed)}</button></>;
-    return <>{STAGES.some(k => filters[k]) ? c.noneFiltered : c.allHidden}<button type="button" className="rt-btn" onClick={() => onFilters(DEFAULT_FILTERS)}>{c.resetFilters}</button></>;
+    return <>{STAGES.some(k => filters[k]) ? c.noneFiltered : c.allHidden}<button type="button" className="rt-btn" onClick={() => change(DEFAULT_FILTERS, 'open')}>{c.resetFilters}</button></>;
   };
   const open = (id: string) => { scroll.current = listRef.current?.scrollTop ?? 0; onShow(id); };
   return (
     <div className="rt-pane" aria-label={c.back}>
       {offline && <OfflineBanner />}
-      <div className="rt-states" role="group" aria-label={c.filters}>
-        {STAGES.map(k => <button key={k} type="button" aria-pressed={filters[k]} onClick={() => onFilters({ ...filters, [k]: !filters[k] })}>{c.stage[k]} <span>{count[k]}</span></button>)}
+      <div ref={statesRef} className="rt-states" role="group" aria-label={c.filters}>
+        {STAGES.map(k => <button key={k} type="button" data-stage={k} aria-pressed={filters[k]} onClick={() => onFilters({ ...filters, [k]: !filters[k] })}>{c.stage[k]} <span>{count[k]}</span></button>)}
       </div>
       <label className="rt-giver">{c.giver}
         <select value={filters.giver} onChange={e => onFilters({ ...filters, giver: e.target.value as GiverFilter })}>

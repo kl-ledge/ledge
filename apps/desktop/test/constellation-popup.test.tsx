@@ -530,6 +530,9 @@ describe('the open tasks', () => {
     render(app(TEAM, { tasks: TASKS }));
     click(agent('Ben'));
     expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
+    act(() => tab('Thread').focus());
+    press('ArrowRight');
+    expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('the arrows go through the tabs, and take the focus along', () => {
