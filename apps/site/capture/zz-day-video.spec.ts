@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { CDPSession, Page } from '@playwright/test';
+import type { Browser, CDPSession, Page } from '@playwright/test';
 import type { BrowserLive, ClientMessage, DaemonInfo, GalleryPack, MobileState, PackManifest, Session, ThreadItem } from '@ledge/protocol';
 import { test, expect, seedAtelier } from './fixtures';
 import { eight as seats, fakeDaemon, fakeRemote, session, twoProjects } from './daemon';
 import { walk as steps, WALK, type WalkStep } from './openrig-fixtures';
 import { fakeVoice } from './voice';
+import { LINKS, pushLinks, settled, stage } from './atelier-board';
 import { installCursor, Pointer, record, VIDEO, L, EN, LEDGE_VERSION } from './zz-rec';
 
 // TEMPORARY: the marketing site's captures of Missions, of the agent's browser and of the packs (a video each, and with ZZ_STILL=1 its
@@ -26,7 +27,9 @@ const TOPICS: Record<string, string> = L({
   otto: 'Wire the session list', nova: 'Fleet ssh reconnect', pim: 'Mascot motion', bix: 'Document the protocol',
   echo: 'Notification tests', luna: 'New home page', milo: 'Mobile layout', rio: 'Site accessibility'
 });
-const eight = seats.map(s => ({ ...s, topic: TOPICS[s.id] ?? s.project, title: `${s.name} · ${TOPICS[s.id] ?? s.project}` })) as Session[];
+/** Not all on Claude Code: the board shows each tool's logo, or its mascot. */
+const TOOLS: Partial<Record<string, Session['tool']>> = { pim: 'codex', echo: 'omp', milo: 'codex', rio: 'cursor' };
+const eight = seats.map(s => ({ ...s, tool: TOOLS[s.id] ?? s.tool, topic: TOPICS[s.id] ?? s.project, title: `${s.name} · ${TOPICS[s.id] ?? s.project}` })) as Session[];
 
 const pauseOn = (page: Page) => (ms: number) => page.waitForTimeout(STILL ? Math.min(ms, 250) : ms);
 /** The film of a story, or its poster alone: `poster()` answers true when the story can stop there. */
@@ -251,11 +254,30 @@ test('browser', async ({ page, browser }) => {
 
 // ── Packs ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PACK = 'lapins-cochons-dinde';
-const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MIME = { png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as const;
-const png = (path: string) => ({ mime: 'image/png' as const, data: readFileSync(path).toString('base64') });
+type Images = Record<string, { mime: 'image/png' | 'image/webp' | 'image/jpeg'; data: string }>;
+/** The invented second pack of the gallery: colours alone, a dark sea. */
+const OCEAN = { ledgePack: 1, name: L('Océan', 'Ocean'), palette: { dark: { base: '#10212e', coral: '#4fc3d9' } } } as PackManifest;
 
-test('packs', async ({ page }) => {
+/** A pack's preview, drawn as the gallery's robot draws it (e2e/gallery-preview.spec.ts): the Atelier wearing it, the scenery alone. */
+async function preview(browser: Browser, id: string, manifest: PackManifest, images: Images, theme: 'dark' | 'light'): Promise<Images[string]> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL! });
+  await look(page);
+  await page.addInitScript(([worn, th]) => { try { localStorage.setItem('desktop.pack', worn!); localStorage.setItem('desktop.theme', th!); } catch { /* ignore */ } }, [id, theme] as const);
+  await fakeDaemon(page, eight.map(s => ({ ...s, state: s.state === 'idle' ? 'idle' as const : 'working' as const })), { projects: twoProjects,
+    daemon: { version: LEDGE_VERSION, install: 'npm', systemd: true, packs: true } as DaemonInfo, packs: { dir: '/home/me/.ledge/packs', list: [{ ok: true, id, manifest }], images } });
+  await open(page);
+  await expect(page.locator('html')).toHaveAttribute('data-pack', '');
+  await expect(stage(page)).toBeVisible();
+  await settled(page);
+  await page.waitForTimeout(1200);
+  await page.addStyleTag({ content: '.zoom-controls, .board-hint { visibility: hidden }' });
+  const data = (await stage(page).screenshot()).toString('base64');
+  await page.close();
+  return { mime: 'image/png', data };
+}
+
+test('packs', async ({ page, browser }) => {
   const dir = join(process.env.PACKS ?? join(homedir(), '.ledge', 'packs'), PACK);
   const manifest = JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8')) as PackManifest;
   const pictures = readdirSync(dir).filter(f => /\.(png|webp|jpe?g)$/i.test(f));
@@ -265,19 +287,22 @@ test('packs', async ({ page }) => {
     about: L('Une prairie, des enclos de foin et une famille de lapins et de cochons d’Inde qui se partagent les agents. Chaque agent garde le même animal.', 'A meadow, hay pens and a family of rabbits and guinea pigs who share the agents. Each agent keeps the same animal.') };
   const ocean: GalleryPack = { id: 'ocean', name: L('Océan', 'Ocean'), author: '@mila-r', themes: ['dark'], images: 18, bytes: 310_000, version: 1, ledgePack: 1,
     zip: 'packs/ocean/ocean.zip', sha256: 'b'.repeat(64), previews: { dark: 'packs/ocean/dark.png' }, license: 'CC-BY-4.0', added: '2026-12-12' };
-  const share = join(ROOT, 'docs/mockups/ledge-packs-share');
+  const previews = { [`${PACK}/dark`]: await preview(browser, PACK, manifest, images, 'dark'), [`${PACK}/light`]: await preview(browser, PACK, manifest, images, 'light'), 'ocean/dark': await preview(browser, 'ocean', OCEAN, {}, 'dark') };
   await look(page);
   await page.addInitScript(() => { window.open = () => null; });
   await installCursor(page, { x: 760, y: 640 });
-  await fakeDaemon(page, eight, {
+  const daemon = await fakeDaemon(page, eight, {
     projects: twoProjects, machines: [{ id: 'local', label: 'WSL' }],
     daemon: { version: LEDGE_VERSION, install: 'npm', systemd: true, packs: true, packsFile: true, packsGallery: true, packsShare: true } as DaemonInfo,
     packs: { dir: '/home/me/.ledge/packs', list: [], images, gallery: { index: [lapins, ocean], manifests: { [PACK]: manifest }, download: 'ok', downloadMs: 1200,
-      previews: { [`${PACK}/dark`]: png(process.env.LAPINS_PREVIEW_DARK ?? join(share, 'apercu-lapins-dark.png')), [`${PACK}/light`]: png(process.env.LAPINS_PREVIEW_LIGHT ?? join(share, 'apercu-lapins-light.png')), 'ocean/dark': png(join(ROOT, 'docs/mockups/ledge-packs/atelier-dark.png')) } } }
+      previews } }
   });
   await open(page);
   await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible();
+  pushLinks(daemon, LINKS());
+  await expect(page.locator('.board-lines path')).toHaveCount(LINKS().length);
   await page.getByRole('button', { name: L(/Ajuster/, /Fit/) }).click();
+  await settled(page);
   const pause = pauseOn(page), p = new Pointer(page, 760, 640);
   await p.park();
   await pause(1200);
@@ -302,7 +327,7 @@ test('packs', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();
   await p.click(tab, 900);
-  await expect(page.locator('.ide-atelier button[data-agent] .bot image')).toHaveCount(eight.length);
+  await expect(page.locator('.board-zone [data-agent] .board-pet')).toHaveCount(eight.length);
   await p.to(760, 640, 800);
   if (STILL) await expect(page.locator('.toast-region .toast')).toHaveCount(0, { timeout: 15_000 });
   if (await shot.poster()) return;
