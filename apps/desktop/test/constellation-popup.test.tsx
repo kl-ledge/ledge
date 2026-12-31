@@ -552,6 +552,25 @@ describe('the open tasks', () => {
     expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
   });
 
+  // The fleet knows the local daemon's tasks alone: nothing is told of another machine's, not even that there are none.
+  const far = session('Nas', { machineId: 'srv', machineName: 'NAS' });
+  far.id = 'srv:nas';
+
+  it('an agent of another machine has no tab for its tasks', () => {
+    render(app([...TEAM, far], { tasks: TASKS }));
+    click(agent('Nas'));
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
+  });
+
+  it.each([['srv:nas', B], [B, 'srv:nas']])('an exchange with one is its messages alone, without tabs (%s, %s)', (a, b) => {
+    const { container } = render(app([...TEAM, far], { links: [{ a, b, n: 3, at: soon() }], tasks: TASKS }));
+    click(screen.getByRole('button', { name: /^Read the exchange between .*Nas/ }));
+    expect(container.ownerDocument.querySelector('.board-popup.is-pair')).not.toBeNull();
+    expect(inside().queryByRole('tab')).toBeNull();
+    expect(popup()).not.toHaveTextContent('No task running or waiting.');
+    expect(popup()!.querySelector('.board-popup-body')!.childElementCount).toBeGreaterThan(0);
+  });
+
   it("a relieved session's go to the one drawn in its place", () => {
     const heir = session('Zed', { relieves: { id: B, name: 'Ben', at: soon() }, state: 'working' });
     render(app([...TEAM.map(s => (s.name === 'Ben' ? { ...s, state: 'exited' as const } : s)), heir], { tasks: [TASKS[0]!] }));

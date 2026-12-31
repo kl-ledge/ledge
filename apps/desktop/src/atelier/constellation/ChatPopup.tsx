@@ -12,6 +12,7 @@ import { SHELL_ICONS } from '../../shell/icons';
 import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
 import { badgeOf, minutesSince, scriptsOf, stateOf } from './model';
 import { PopupTabs } from './PopupTabs';
+import { tasksKnown } from './tasks';
 import { TaskList } from './TaskList';
 import type { RenderChat } from './types';
 import { usePopupPlace, type PopupPlaceProps } from './usePopupPlace';
@@ -70,7 +71,7 @@ export function ChatPopup({ session, helper, tasks, now, screen, heir, renderCha
       id, label: <>{t.session.views[id]}{id === 'thread' && asked && <span className="view-badge">1</span>}</>, ...(id === 'terminal' && gone && { off: t.top.terminalGone })
     })),
     // The tasks are the agent's, not its helper's.
-    ...(helper === undefined ? [{ id: 'tasks' as const, label: t.board.tasks.tab(tasks.length) }] : [])
+    ...(helper === undefined && tasksKnown(session) ? [{ id: 'tasks' as const, label: t.board.tasks.tab(tasks.length) }] : [])
   ];
   return (
     <section ref={el} className="board-popup" role="dialog" aria-label={t.board.popup.chat(name)} tabIndex={-1} data-popup={session.id}>
