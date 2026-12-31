@@ -1,6 +1,8 @@
-# Rôles : des consignes réutilisables pour les agents lancés à la volée
+# Rôles, réglages par familles et « Nouvelle session »
 
-Date : 2026-12-31. État : **à valider par l'utilisateur**. Maquette : `docs/mockups/roles/ledge-roles.html`.
+Date : 2026-12-31. État : **à valider par l'utilisateur**. Écrans validés par l'utilisateur le 31 décembre
+dans `docs/mockups/roles/refonte.html` : réglages, rôles « B », « Nouvelle session ». `ledge-roles.html` ne sert plus que pour l'avant/après
+d'une proposition et le téléphone.
 Les points marqués *choix* sont des décisions de Ledge, que l'utilisateur peut corriger.
 
 ## 1. Pourquoi
@@ -21,6 +23,10 @@ Ce document ne reprend ni les équipes, ni l'adressage par `@rôle`, ni l'opéra
 - Un rôle tourne sur tous les outils, sauf s'il impose les siens.
 - Le Messager Teams envoie directement, sans montrer le message avant.
 - Un agent peut améliorer un rôle ; rien n'est écrit sans la validation de l'utilisateur.
+- Les Réglages sont rangés par familles, comme dans Hold, avec des barres de défilement plus discrètes.
+- Les rôles restent dans les Réglages, une page par rôle (proposition B ; la C, hors des Réglages, n'est pas retenue).
+- « Nouvelle session » devient compacte, et Ctrl+N l'ouvre.
+- Le bouton « Nouveau projet » quitte l'en-tête de la sidebar : on cliquait dessus en voulant ouvrir une session.
 
 ## 3. Buts et limites
 
@@ -175,27 +181,58 @@ projet se proposent avec `ledge role propose --instructions --project <id> …`.
 **Limite.** Cette validation est une règle donnée aux agents, pas un verrou : une session qui a un shell peut écrire dans
 `~/.ledge/roles` sans passer par Ledge, comme pour les notes.
 
-### 5.5 Écrans (voir la maquette)
+### 5.5 Réglages par familles
 
-- **Réglages › Rôles**, entre « Projets » et « Notes » : liste, portée « Partout » ou un projet, éditeur, versions précédentes.
-  Il montre les rôles de cette machine, et le dit.
-- **Tâches** : la proposition est une ligne ; l'avant/après s'ouvre dans un onglet, car le panneau est trop étroit.
-- **Nouvelle session** : une ligne « Rôle », « Aucun » par défaut. Les outils non permis sont grisés avec la raison. La liste vient de
-  la machine choisie ; une machine dont Ledge est trop ancien n'a pas cette ligne.
+- Général seul en tête ; **Affichage** (Apparence, Espace de travail, Île) ; **Alertes** (Notifications, Sons) ; **Agents** (Projets,
+  Rôles, Notes, OpenRig) ; **Appareils** (Machines, Accès mobile) ; **Saisie** (Dictée, Raccourcis clavier) ; **Ledge** (À propos).
+- Chaque groupe de réglages est un bloc avec son titre au-dessus, un réglage par ligne, la commande à droite. Page centrée, 820 px au plus.
+  Une liste ou un éditeur prend toute la largeur. Sous 1040 px, la commande passe sous son libellé (*choix*, seuil de Hold).
+- « Chercher un réglage » filtre rubriques et réglages, sans tenir compte des accents ni de la casse, et compte les résultats.
+- Aucun réglage n'est retiré, renommé ni remis à zéro. La maquette n'en montre que l'essentiel : la page reprend tous ceux d'aujourd'hui,
+  avec leurs textes, leurs états, leurs pastilles d'alerte et leurs liens directs (`settings`, `section`).
+- **Barres de défilement** : invisibles au repos, fines au survol ou au clavier dans la zone. Le défilement
+  à la molette et au clavier ne change pas. Appliqué à toute l'application, sauf aux terminaux (*choix*).
+
+### 5.6 Rôles
+
+- **Réglages › Rôles** : « À valider » s'il y a des propositions, puis « Partout », puis un bloc par projet avec ses règles et ses compléments.
+  La page montre les rôles de cette machine, et le dit.
+- **Page d'un rôle** : nom et « quand l'utiliser » s'écrivent en place ; outil, autonomie et modèle tiennent sur une ligne ; le texte
+  dessous ; « Là où il change » liste les projets qui le complètent ; « Versions précédentes » et « Supprimer » en bas. « Enregistrer »
+  n'apparaît qu'après un changement ; quitter une page modifiée demande quoi en faire (*choix*).
+- **Proposition d'un agent** : en haut de la page du rôle, avec la raison et l'avant/après. « Modifier » s'ajoute à « Refuser » et
+  « Accepter » de la maquette (§ 5.4). La ligne dans Tâches ouvre cette page.
 - **Téléphone** : la proposition dans le fil de la session, en une colonne. « Accepter » demande la vérification de l'appareil, comme
   pour une note.
-- Français et anglais, clair et sombre.
 
-Le mot « rôle » existe déjà dans OpenRig › Spécifications et dans le filtre des MR et PR : ces écrans ne changent pas.
+### 5.7 Nouvelle session
+
+- Le message d'abord, facultatif comme aujourd'hui. Dessous, trois boutons : rôle, projet (avec sa branche), agent.
+- Le menu de l'agent contient les limites d'usage, le modèle, l'effort et, pour OMP, les permissions. Le modèle garde sa recherche
+  actuelle. Une limite à 80 % ou plus se voit sur le bouton.
+- « Lancer dans le groupe actif » ou « à droite » est dans la flèche de « Lancer ». Le choix par projet reste retenu.
+- Un rôle qui impose ses outils sélectionne le premier installé et grise les autres, avec la raison. La liste des rôles vient de la
+  machine choisie ; une machine dont Ledge est trop ancien n'a pas ce bouton. L'autonomie du rôle s'affiche dans le menu de l'agent.
+- Nom modifiable dans le titre (F2), dictée, erreurs (nom pris, machine hors ligne, agent absent, Ledge trop ancien) : comme aujourd'hui.
+- **Ctrl+N** ouvre la fenêtre partout, même depuis un champ. Dans un terminal, la touche reste au shell (*choix*, la règle de Ledge pour
+  toutes ses touches). « N » seul reste.
+
+Les écrans sont en français et en anglais, en clair et en sombre. Le mot « rôle » existe déjà dans OpenRig › Spécifications et dans le
+filtre des MR et PR : ces écrans ne changent pas.
+
+La refonte de la vue Projets de la sidebar est un travail à part, confié à la session Sidebar (`docs/sidebar-projets`).
 
 ## 6. Lots
 
+0. **Petits gestes** : Ctrl+N et le bouton « Nouveau projet » retiré. Fait sur la branche `feat/new-session-ctrl-n`.
 1. **Rôles utilisables** : fichiers, `ledge role list|show`, `ledge start`, transmission aux cinq outils, rôle dans `ledge who`.
 2. **Amélioration** : `ledge role propose`, validation dans Tâches, historique.
-3. **Desktop** : Réglages › Rôles et la ligne de « Nouvelle session ».
-4. **Téléphone** : validation.
+3. **Réglages par familles** et barres de défilement. Ne dépend d'aucun autre lot, peut passer en premier.
+4. **« Nouvelle session » compacte**, sans le rôle si le lot 1 n'est pas livré.
+5. **Rôles dans Desktop** : Réglages › Rôles et le bouton « Rôle ». Après les lots 1 à 4.
+6. **Téléphone** : validation.
 
-Chaque lot se livre seul. Après le premier, les rôles s'écrivent à la main et les agents s'en servent déjà.
+Chaque lot se livre seul. Après le lot 1, les rôles s'écrivent à la main et les agents s'en servent déjà.
 
 ## 7. Tests
 
@@ -204,6 +241,8 @@ Chaque lot se livre seul. Après le premier, les rôles s'écrivent à la main e
 - Autonomie : option passée par outil, refus, gardée à la reprise même si le rôle a changé.
 - Transmission : rôle disparu, réponse trop longue, ordre des textes, relecture après modification, pour chaque outil ; un essai réel par outil installé.
 - Proposition : accepter, modifier, refuser, fichier changé entre-temps, secret, quatrième proposition, retour en arrière.
+- Réglages : chaque réglage actuel est présent et garde sa valeur ; liens directs, recherche, pastilles.
+- « Nouvelle session » : tout ce que la fenêtre actuelle sait lancer, avec les mêmes erreurs.
 - Desktop et téléphone : les états de la maquette dans les deux thèmes, au clavier aussi.
 
 ## 8. Laissé au constructeur

@@ -164,6 +164,9 @@ kbd{font:11px "Geist Mono",Consolas,monospace;border:1px solid var(--line);borde
 .chip span,.pr span.lg{background:none}
 .diff{padding:4px 0;font-size:13px;line-height:22px}.diff div{padding:2px 16px}.diff .d{color:var(--mut);text-decoration:line-through}.diff .a{background:color-mix(in srgb,var(--info) 13%,transparent)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--warn);display:inline-block;margin-left:auto;flex:none}
+/* Barres de défilement discrètes : invisibles au repos, fines au survol ou au clavier dans la zone qui défile. */
+*{scrollbar-width:thin;scrollbar-color:transparent transparent}
+html,:is(.scroll,.nav,.panel,.lm textarea):is(:hover,:focus-within){scrollbar-color:color-mix(in srgb,var(--mut) 40%,transparent) transparent}
 </style>
 </head>
 <body>
@@ -276,11 +279,11 @@ function launch(){const L=S.L,r=S.roles[L.role],p=S.pj[L.proj],only=r?.tools.len
  <div class="lc">${pr('lrole',r?ROLE_I+esc(r.l):ROLE_I+'<i>Rôle</i>')}${pr('lproj',`<span style="color:${p.c}">●</span>${p.n} <i>⎇ ${p.b}</i>`)}<span class="grow"></span>${pr('ltool',lg(L.tool)+TOOLS[L.tool][0]+(L.model!==DEF?` <i>${L.model}</i>`:'')+(L.eff!==DEF?` <i>${L.eff}</i>`:'')+(lim&&lim[0]>=80?` <span class="tag w">limite ${lim[0]} %</span>`:''))}</div>
  <div class="lf"><button title="Dicter (Ctrl+Espace)" style="color:var(--mut)">${I(...NI[6])}</button><span class="h grow">${lim&&lim[0]>=80?`Limite 5 h de ${TOOLS[L.tool][0]} presque atteinte, réinitialisée à ${lim[1]}.`:r?`Reçoit aussi les règles de ${p.n}.`:''}</span><span class="split"><button class="btn pri" data-go>${L.open==='right'?'Lancer à droite':'Lancer'} <kbd>Ctrl Entrée</kbd></button><button class="btn pri" data-m="lopen" title="Où l’ouvrir" aria-expanded="${S.menu==='lopen'}">▾</button></span></div>${pop}</div></div>`;
  return win('','Atelier','<div class="scroll"></div>','',over)}
-const SC=[['set','1. Réglages par catégories'],['b','2. Rôles · B, une page par rôle'],['c','3. Rôles · C, ce que reçoit l’agent'],['l','4. Nouvelle session']];
+const SC=[['set','1. Réglages par catégories'],['b','2. Rôles'],['l','3. Nouvelle session'],['c','Non retenue : Rôles C']];
 const NOTE={set:'Les rubriques sont rangées par familles, comme dans Hold, avec une recherche. Aucun réglage n’est retiré (la maquette en montre l’essentiel) ; essayez de chercher « son » ou « limite ».',
 b:'Les rôles restent dans les Réglages, famille « Agents ». Une liste pleine largeur, un bloc par projet. Chaque rôle s’ouvre comme un document ; ses réglages tiennent sur une ligne. Ouvrez « Relecteur » : un agent y propose un changement.',
 c:'Les rôles ont leur icône à gauche de la fenêtre, hors des Réglages. On lit d’un coup tout ce que l’agent recevra, projet compris, et on corrige sur place.',
-l:'Le message d’abord, le reste en trois pastilles. Changez l’agent, choisissez « Messager Teams », ou ouvrez la flèche à côté de « Lancer ».'};
+l:'Le message d’abord, le reste en trois pastilles. Changez l’agent, choisissez « Messager Teams », ou ouvrez la flèche à côté de « Lancer ». Dans Ledge, Ctrl+N ouvre cette fenêtre.'};
 function draw(){const sc=document.querySelector('.scroll')?.scrollTop||0;document.getElementById('bar').innerHTML=`<b>Refonte</b>${SC.map(([k,n])=>`<button data-sc="${k}" aria-pressed="${S.sc===k}">${n}</button>`).join('')}<span class="sp"></span><button data-th>Clair / sombre</button>`;
  document.getElementById('note').textContent=NOTE[S.sc];document.getElementById('app').innerHTML=S.sc==='c'?asm():S.sc==='l'?launch():settings();const e=document.querySelector('.scroll');if(e)e.scrollTop=sc}
 const cur=()=>S.roles[S.sc==='c'?S.asm:S.role];let tm;const toast=t=>{S.toast=t;clearTimeout(tm);tm=setTimeout(()=>{S.toast='';document.querySelector('.toast')?.remove()},2400)};
