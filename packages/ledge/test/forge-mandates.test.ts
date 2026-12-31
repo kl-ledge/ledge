@@ -279,6 +279,12 @@ describe('the agent\'s texts', () => {
     expect((await kinds({ followUp: true }))[0]!.at).toMatchObject({ kind: 'request', target: 'main' });
     expect((await kinds({})).map(t => t.at.kind)).toEqual(['reply', 'line', 'general']);
   });
+  it('its texts are in the language of those they are for: they go out in the owner\'s name', async () => {
+    for (const o of [{}, { followUp: true }, { kind: 'review' as const }]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-'));
+      expect((await handed(o)).w.starts[0]!.prompt).toContain('chaque réponse dans la langue du fil');
+    }
+  });
   it('no command a session has publishes, approves, comments or merges', async () => {
     for (const { shape } of ForgeActionSchema.options) {
       const kind = shape.kind.value;
