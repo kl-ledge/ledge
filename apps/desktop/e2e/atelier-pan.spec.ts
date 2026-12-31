@@ -1,12 +1,13 @@
 import type { Session } from '@ledge/protocol';
+import type { CDPSession, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { session } from './daemon';
 import { floor, openBoard, stage, wheelTo } from './atelier-board';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
-// The runners of CI draw without a GPU: whatever draws beside the board is counted with it. So CI runs what is tagged @alone by itself
-// (e2e.yml), and this file has no trace, which films the page. `trace` is a worker's option: it needs a file of its own.
-// Measured there, for sixty frames: 1000 ms so, 1050 to 1300 ms with the trace, 1900 to 2600 ms beside another test.
+// What a pan costs is counted, not timed. The runners of CI draw without a GPU: the same commit took 1000 ms there for sixty frames on
+// one machine and 1280 on another, while a fast machine gave 1000 ms to a board made heavy on purpose. The time is only written down.
+// A trace films the page, which draws beside the board. `trace` is a worker's option: it needs a file of its own.
 test.use({ trace: 'off' });
 test.setTimeout(60_000);
 
@@ -16,7 +17,36 @@ const CROWD: Session[] = NAMES.map((name, i) => session(name.toLowerCase(), { na
   state: (['working', 'idle', 'working', 'waiting_permission'] as const)[i % 4]!, ...(i % 3 === 0 ? { cwd: '/w/website', project: 'website' } : i % 3 === 1 ? { cwd: '/w/ledge', project: 'ledge' } : { cwd: '/tmp/x', project: 'x' }) }));
 const CHATTER = CROWD.flatMap((s, i) => [3, 6].flatMap(k => (i + k < CROWD.length ? [{ a: s.id, b: CROWD[i + k]!.id, n: i % 9 + 1, at: new Date().toISOString() }] : []))).slice(0, 40);
 
-test('30 agents: 60 frames in at most 1200 ms while panning', { tag: '@alone' }, async ({ page }) => {
+/** What sixty frames of a pan cost, in what does not depend on the machine but for `script`, the processor's own time. */
+interface Work {
+  ms: number;
+  /** Changes of the zones and the lines in the page. */
+  redrawn: number;
+  /** Places the board was seen at. */
+  places: number;
+  /** Layouts of the page. */
+  layouts: number;
+  /** Orders to draw what is on the page, all its layers together. */
+  orders: number;
+  /** The orders given again at each frame, for the layers the pan repaints. */
+  repainted: number;
+  /** Surface of the layers, in windows. */
+  surface: number;
+  /** Elements of the board under a filter, blurred or blurring what is behind them. */
+  filtered: number;
+  /** Milliseconds of processor spent in the page's scripts, whatever else the machine does meanwhile. */
+  script: number;
+}
+
+/** The most a pan of these thirty agents may cost: they gave 0 layout, 2419 orders, 519 of them again at each frame, 3.6 windows and 8
+ *  filters, the same whether the sixty frames took 1000 ms or 2600; and 40 to 60 ms of script. A board that needs more is heavier for everyone: find why before raising one. */
+const MOST = { layouts: 5, orders: 2650, repainted: 570, surface: 4, filtered: 8, script: 300 } satisfies Partial<Work>;
+const over = (w: Work) => (Object.keys(MOST) as (keyof typeof MOST)[]).filter(k => w[k] > MOST[k]);
+
+interface Layer { layerId: string; width: number; height: number; drawsContent: boolean; paintCount: number }
+
+/** Opens the board and takes it in hand. */
+async function hold(page: Page): Promise<{ x: number; y: number }> {
   await openBoard(page, { sessions: CROWD, links: CHATTER });
   await wheelTo(page, 100);
   const at = await floor(page);
@@ -25,7 +55,20 @@ test('30 agents: 60 frames in at most 1200 ms while panning', { tag: '@alone' },
   // Past the click, the board is in hand; then one move per frame, as a mouse gives.
   await page.mouse.move(at.x + 20, at.y, { steps: 3 });
   await expect(stage(page)).toHaveClass(/panning/);
-  const pan = () => stage(page).evaluate((el, { x, y }) => new Promise<{ ms: number; redrawn: number; places: number }>(done => {
+  return at;
+}
+
+/** Pans for sixty frames, and counts. */
+async function pan(page: Page, cdp: CDPSession, at: { x: number; y: number }): Promise<Work> {
+  let layers: Layer[] = [];
+  const events: { name: string; tdur?: number }[] = [];
+  const onLayers = (e: { layers?: Layer[] }) => { if (e.layers) layers = e.layers; };
+  const onEvents = (e: { value: object[] }) => { events.push(...(e.value as typeof events)); };
+  cdp.on('LayerTree.layerTreeDidChange', onLayers);
+  cdp.on('Tracing.dataCollected', onEvents);
+  await cdp.send('LayerTree.enable');
+  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline'] } });
+  const seen = await stage(page).evaluate((el, { x, y }) => new Promise<{ ms: number; redrawn: number; places: number }>(done => {
     let redrawn = 0, n = 0, start = 0;
     const world = el.querySelector<HTMLElement>('.board-world')!, places = new Set<string>();
     const drawn = new MutationObserver(list => { redrawn += list.length; });
@@ -39,32 +82,70 @@ test('30 agents: 60 frames in at most 1200 ms while panning', { tag: '@alone' },
     };
     requestAnimationFrame(frame);
   }), at);
-  /** Sixty frames of this same window without the board: what the machine gives just now. The board is out of the page meanwhile, or
-   *  one slow by itself, at rest, would pass for a slow machine. */
-  const rest = () => page.evaluate(() => new Promise<number>(done => {
-    const world = document.querySelector<HTMLElement>('.board-world')!;
-    let n = 0, start = 0;
-    const frame = (now: number) => { if (n === 0) start = now; if (n++ === 60) { world.style.display = ''; done(now - start); } else requestAnimationFrame(frame); };
-    world.style.display = 'none';
-    // Its own removal is not counted.
-    requestAnimationFrame(() => requestAnimationFrame(frame));
-  }));
-  // A busy machine drops frames whatever the board does. A pass that is too slow counts only when the window without its board, measured
-  // right after it, has its sixty frames in time. Of six passes that count, four must be good.
-  const good: number[] = [], slow: number[] = [];
-  let unsure = 0;
-  while (good.length < 4 && slow.length < 3 && unsure < 6) {
-    const { ms, redrawn, places } = await pan();
-    expect(redrawn, 'a pan draws no agent nor line again, whatever the machine').toBe(0);
-    expect(places, 'the board follows the pointer at each frame').toBeGreaterThanOrEqual(55);
-    if (ms <= 1200) good.push(Math.round(ms));
-    else if (await rest() <= 1100) slow.push(Math.round(ms));
-    else unsure++;
+  const ended = new Promise<void>(done => { cdp.once('Tracing.tracingComplete', () => done()); });
+  await cdp.send('Tracing.end');
+  await ended;
+  let orders = 0, repainted = 0, surface = 0;
+  for (const l of layers.filter(l => l.drawsContent && l.width > 0 && l.height > 0)) {
+    // A layer the page dropped meanwhile has no picture left to read.
+    const picture = await cdp.send('LayerTree.makeSnapshot', { layerId: l.layerId }).catch(() => undefined);
+    if (!picture) continue;
+    const { commandLog } = await cdp.send('LayerTree.snapshotCommandLog', { snapshotId: picture.snapshotId });
+    await cdp.send('LayerTree.releaseSnapshot', { snapshotId: picture.snapshotId });
+    orders += commandLog.length;
+    if (l.paintCount >= 30) repainted += commandLog.length;
+    surface += l.width * l.height / (1920 * 1080);
+  }
+  await cdp.send('LayerTree.disable');
+  cdp.off('LayerTree.layerTreeDidChange', onLayers);
+  cdp.off('Tracing.dataCollected', onEvents);
+  const filtered = await stage(page).evaluate(el => [...el.querySelectorAll('.board-world *')].filter(x => { const s = getComputedStyle(x); return s.filter !== 'none' || s.backdropFilter !== 'none'; }).length);
+  const work: Work = { ...seen, ms: Math.round(seen.ms), layouts: events.filter(e => e.name === 'Layout').length, orders, repainted, surface: Math.round(surface * 100) / 100, filtered,
+    script: Math.round(events.reduce((sum, e) => sum + (e.name === 'FunctionCall' ? (e.tdur ?? 0) / 1000 : 0), 0)) };
+  console.log(`pan of 30 agents, sixty frames: ${JSON.stringify(work)}`);
+  return work;
+}
+
+test('30 agents: a pan draws nothing again and stays light', { tag: '@alone' }, async ({ page }) => {
+  const at = await hold(page);
+  const work = await pan(page, await page.context().newCDPSession(page), at);
+  await page.mouse.up();
+  test.info().annotations.push({ type: 'pan', description: JSON.stringify(work) });
+  expect(work.redrawn, 'a pan draws no agent nor line again').toBe(0);
+  expect(work.places, 'the board follows the pointer at each frame').toBeGreaterThanOrEqual(55);
+  // A count that read nothing would pass for a light board.
+  expect(work.orders, 'the layers were read').toBeGreaterThan(500);
+  expect(work.script, 'the scripts were read').toBeGreaterThan(0);
+  expect(over(work), `more than a pan may cost: ${JSON.stringify(work)}`).toEqual([]);
+});
+
+/** What would make a pan heavy, and what must see it. */
+const HEAVY: { name: string; css?: string; each?: 'layout' | 'script'; seen: keyof typeof MOST }[] = [
+  { name: 'agents under a blur', css: '.board-agent { filter: blur(.4px) }', seen: 'filtered' },
+  { name: 'names that blur what is behind them', css: '.board-label { backdrop-filter: blur(8px) }', seen: 'filtered' },
+  { name: 'wide shadows', css: '.board-agent { box-shadow: 0 0 60px 20px rgb(0 0 0 / .4) }', seen: 'surface' },
+  { name: 'a layout at each frame', each: 'layout', seen: 'layouts' },
+  { name: 'twenty milliseconds of script at each frame', each: 'script', seen: 'script' },
+];
+
+test('a pan made heavy on purpose is seen', { tag: '@alone' }, async ({ page }) => {
+  const at = await hold(page);
+  const cdp = await page.context().newCDPSession(page);
+  for (const h of HEAVY) {
+    const css = await page.addStyleTag({ content: h.css ?? '/**/' });
+    await page.evaluate(each => {
+      const w = window as typeof window & { heavy?: number }, world = document.querySelector<HTMLElement>('.board-world')!;
+      let n = 0;
+      const frame = () => {
+        if (each === 'layout') { world.style.paddingLeft = `${n++ % 2}px`; void world.offsetWidth; }
+        if (each === 'script') for (const end = performance.now() + 20; performance.now() < end;);
+        w.heavy = requestAnimationFrame(frame);
+      };
+      if (each) frame();
+    }, h.each);
+    expect(over(await pan(page, cdp, at)), h.name).toContain(h.seen);
+    await page.evaluate(() => { const w = window as typeof window & { heavy?: number }; if (w.heavy) cancelAnimationFrame(w.heavy); w.heavy = undefined; });
+    await css.evaluate(el => { (el as HTMLElement).remove(); });
   }
   await page.mouse.up();
-  const passes = `good ${good.join(' ') || 'none'}, too slow ${slow.join(' ') || 'none'}, machine too busy ${unsure}`;
-  test.info().annotations.push({ type: 'pan', description: passes });
-  console.log(`pan of 30 agents, ms for 60 frames: ${passes}`);
-  test.skip(good.length < 4 && slow.length < 3, `this machine is too busy to say: ${passes}`);
-  expect(good.length, `sixty frames of a pan in 1200 ms, four times of six (${passes})`).toBeGreaterThanOrEqual(4);
 });
