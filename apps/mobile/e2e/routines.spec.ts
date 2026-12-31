@@ -42,7 +42,7 @@ const TASKS: PhoneTask[] = [
   ask(local(10, 23, 2, 10), { kind: 'approve', id: 'r3f9a12', name: 'point-hebdo' }),
   ask(local(10, 22, 18, 0), { kind: 'failed', id: 'r81c0d4', name: 'veille', reason: 'dossier introuvable : ~/veille' }, { giver: 'ledge', giverName: 'Ledge' })
 ];
-const ONE_SHOTS: PhoneRoutine[] = [['r000001', 'prepa-121', '2026-12-03T16:00'], ['r000002', 'prepa-comite-archi', '2026-12-07T15:00'], ['r000003', 'prepa-demo-compart', '2026-12-08T09:30']]
+const ONE_SHOTS: PhoneRoutine[] = [['r000001', 'prepa-121', '2026-12-03T16:00'], ['r000002', 'prepa-comite-archi', '2026-12-07T15:00'], ['r000003', 'prepa-demo-novadoc', '2026-12-08T09:30']]
   .map(([id, name, when]) => ({ ...base, id: id!, name: name!, target: iris, schedule: { kind: 'once', at: [when!] }, state: 'pending', createdBy: { kind: 'session', id: 'iris', name: 'Iris' }, key: `k-${id}` }));
 
 let h: Harness;
@@ -134,7 +134,7 @@ for (const [lang, theme] of [['fr', 'dark'], ['en', 'light']] as const) {
       h.daemon.routines = { list: ONE_SHOTS, prompts: {
         r000001: 'Prépare le 121 du 4 déc. : réalisations depuis le dernier 121 (synthèses hebdo), sujets à demander. Écris prepa-121/{date}.md.',
         r000002: 'Prépare le comité d’architecture du 8 déc. : ADR ouverts, changements du dépôt Archi, sujets à lever.',
-        r000003: 'Prépare la démo Compart du 8 déc. à 11:00 : état du connecteur, questions ouvertes, ce qu’il faut montrer.' } };
+        r000003: 'Prépare la démo Novadoc du 8 déc. à 11:00 : état du connecteur, questions ouvertes, ce qu’il faut montrer.' } };
       h.daemon.tasks = [ask(local(10, 23, 2, 58), { kind: 'approve', id: 'r000001', name: 'prepa-121', ids: ['r000001', 'r000002', 'r000003'] })];
       await pair(page, theme, lang);
       await go(page, '#/routines');  // #40 D4: the requests head Routines.
