@@ -115,9 +115,13 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       if (asking) { if (e.key === 'Escape') { e.preventDefault(); asking.cancel(); } return; }
       // Ctrl N from any detached tab: the form opens in the main window, which comes forward.
       if (isNew(e)) { if (!state.modal && !confirming && !dialogOn(document, page)) { dispatch({ type: 'modal', modal: { kind: 'launch' } }); focusMainWindow(); } return; }
-      // Its Atelier alone: a dialog opens in the main window, and the other shortcuts act there.
-      if (!atelier || state.modal || confirming || !page.querySelector('.ide-atelier')) return;
-      if (termKey(e, false, true) === 'thread') { if (toTerminal?.(page)) e.preventDefault(); return; }
+      if (state.modal || confirming) return;
+      // Ctrl + ² turns the front tab's view here as in the main window, whatever the tab; Ctrl Shift + ² goes back into its terminal.
+      const tk = termKey(e, false, true);
+      if (tk === 'leave') { if (latest.current.ctx.ide?.enterTerminal?.()) e.preventDefault(); return; }
+      if (tk === 'thread') { if (toTerminal?.(page)) e.preventDefault(); return; }
+      // Its Atelier alone takes the other keys: a dialog opens in the main window, and the other shortcuts act there.
+      if (!atelier || !page.querySelector('.ide-atelier')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'Escape' && typing(page.activeElement))) return;
       if (screen.current?.(e)) e.preventDefault();
     });
