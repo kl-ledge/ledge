@@ -49,25 +49,31 @@ function leadOf(request: { to: string; gave?: string }, by: ChainCard, members: 
  * title, by mission id, which stands in while the person has made no request of the mission. `operators`: the seats that take the person's requests and give them on. `updates` is the caller's to count, by card.
  */
 export function groupByMission(chains: readonly ChainCard[], titles: ReadonlyMap<string, { id: string; title: string; to?: string; gave?: string }>, tasks: ReadonlyMap<string, string> = new Map(), operators: ReadonlySet<string> = new Set()): MissionCard[] {
+  /** The missions that hold several GitHub issues: each issue then keeps its own card, and the mission's has the rest. */
+  const issuesOf = new Map<string, Set<string>>();
+  for (const { card: { mission, issue } } of chains) if (mission && issue) issuesOf.set(mission, (issuesOf.get(mission) ?? new Set()).add(issue.url));
+  const alone = (c: ChainCard): boolean => !!c.card.issue && (issuesOf.get(c.card.mission ?? '')?.size ?? 0) > 1;
   const groups = new Map<string, ChainCard[]>();
   for (const c of chains) {
-    const key = c.card.mission ? `mission:${c.card.mission}` : `chain:${c.card.id}`;
+    const key = c.card.mission && !alone(c) ? `mission:${c.card.mission}` : `chain:${c.card.id}`;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   return [...groups.values()].map(members => {
-    const first = members[0]!, mission = first.card.mission;
-    if (!mission) return { card: { ...first.card, ...(first.row ? { row: first.row } : {}), ...(first.request ? { lead: leadOf(first.request, first, members, operators) } : {}) }, ids: first.ids, members };
+    const first = members[0]!, mission = alone(first) ? undefined : first.card.mission;
+    if (!mission) return { card: { ...first.card, mission: undefined, ...(first.row ? { row: first.row } : {}), ...(first.request ? { lead: leadOf(first.request, first, members, operators) } : {}) }, ids: first.ids, members };
     const request = members.filter(m => m.request).sort((a, b) => a.request!.at.localeCompare(b.request!.at) || a.request!.id.localeCompare(b.request!.id))[0];
     const named = titles.get(mission) ?? request?.request;
+    // An issue's work that its team tagged with a mission stays the issue's card.
+    const about = members.find(m => m.card.issue)?.card;
     const by = deciding(members, request), partial = members.some(m => m.card.partial);
     const { since, waitsOn, holder, stalledSince, sent, denied } = by.card;
     // A mission read in part may hide a task still open: it is never announced « Livré ».
     const unsure = partial && !members.some(m => m.open);
     const card: BoardCard = {
-      id: named?.id ?? `mission:${mission}`, column: unsure ? 'waiting' : by.card.column, kind: unsure ? 'blocked' : by.card.kind, since, title: named?.title ?? tasks.get(mission) ?? mission, mission,
+      id: named?.id ?? `mission:${mission}`, column: unsure ? 'waiting' : by.card.column, kind: unsure ? 'blocked' : by.card.kind, since, title: named?.title ?? about?.title ?? tasks.get(mission) ?? mission, mission, ...(about?.issue ? { issue: about.issue } : {}),
       asks: [...new Set([...members].sort(oldestFirst).flatMap(m => m.card.asks))], updates: 0,
       ...(waitsOn ? { waitsOn } : {}), ...(holder ? { holder } : {}), ...(stalledSince ? { stalledSince } : {}),
-      ...(named?.to ? { lead: leadOf({ to: named.to, ...(named.gave ? { gave: named.gave } : {}) }, by, members, operators) } : {}), ...(by.row ? { row: by.row } : {}), ...(partial ? { partial: true } : {}), ...(sent ? { sent } : {}),
+      ...(named?.to ? { lead: leadOf({ to: named.to, ...(named.gave ? { gave: named.gave } : {}) }, by, members, operators) } : about?.lead ? { lead: about.lead } : {}), ...(by.row ? { row: by.row } : {}), ...(partial ? { partial: true } : {}), ...(sent ? { sent } : {}),
       // #196: a refusal is its own chain's, so it is shown once that chain speaks, with its holder.
       ...(denied ? { denied } : {})
     };

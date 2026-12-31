@@ -220,6 +220,14 @@ Une issue à étiquette de fonctionnalité t'est posée, sur le PC, l'île et le
 - **« Plus tard »**, ou une réponse de ton cru : elle reste « proposée » dans `ledge issues list`, et Ledge ne la redemande pas. Tu la lances quand tu veux avec `ledge issues give github.com/kl-ledge/ledge 283`.
 - Fermée sur GitHub entre-temps, elle n'est pas donnée.
 
+### Les issues dans « Missions »
+
+Chaque issue donnée a sa carte dans « Missions », avec une pastille « GitHub #43 », dans la colonne de son état. Son panneau donne le lien de l'issue et son auteur ; « Demande » montre le texte de l'issue. Une issue retenue parce que l'équipe est arrêtée a aussi sa carte, dans « En attente ».
+
+Quand l'équipe te pose une question sur l'issue, la carte passe dans « À toi ». Ledge relie la question à l'issue par son étiquette (`issue:43`), qu'il demande à l'équipe de mettre. Sans étiquette, ou si l'équipe a déjà fermé la tâche de l'issue, la question a sa propre carte.
+
+Les images dont une question donne le chemin s'affichent en vignettes, sur le PC et le téléphone ; un clic les agrandit.
+
 ### Un rig arrêté, et le coordinateur
 
 Quand des issues sont prêtes et que le rig est arrêté, par toi ou par un redémarrage de la machine (OpenRig dit alors ses sièges `detached`), Ledge les retient et demande au coordinateur (`coord-agent@ledge`) de relancer le rig : une seule ligne, étiquetée `ledge-wake`, avec le nom du rig, les numéros et la commande, sans un mot des issues. Le coordinateur démarre le rig ; Ledge donne les issues quand le siège tourne. Il ne redemande qu'après avoir revu le siège tourner, ou après une reprise (`resume`) ou un changement de siège.

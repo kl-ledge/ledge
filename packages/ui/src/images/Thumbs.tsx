@@ -45,12 +45,16 @@ export function ThumbsViewer({ client, refs, route, index, onIndex, onClose, tit
 
 /** A message's images as thumbnails, each opening the enlarged view (or, given `onOpen`, whatever the front does with the click instead; `alt` names each thumbnail, `tag` shows its size on it). `route` says whose daemon holds them (a session, or a chat turn's machine),
  *  `who` and `at` (« 14:02 ») name the sender in the view's title. `actions` adds a front's own buttons to the view (the island has none). */
-export function Thumbs({ client, refs, route, max, who, at, lang, copy, actions, align = 'start', className, onOpen, alt = '', tag = false }: { client: DaemonClient; refs: AttachmentRef[]; route: ThumbsRoute; max: { w: number; h: number }; who: string; at: string; lang: 'fr' | 'en'; copy: ThumbsCopy; actions?: (a: ThumbAction) => ReactNode; align?: 'start' | 'end'; className?: string; onOpen?(index: number): void; alt?: string; tag?: boolean }) {
+export function Thumbs({ client, refs, route, max, who, at, lang, copy, actions, align = 'start', className, onOpen, alt = '', tag = false, names, limit = refs.length }: { client: DaemonClient; refs: AttachmentRef[]; route: ThumbsRoute; max: { w: number; h: number }; who: string; at: string; lang: 'fr' | 'en'; copy: ThumbsCopy; actions?: (a: ThumbAction) => ReactNode; align?: 'start' | 'end'; className?: string; onOpen?(index: number): void; alt?: string; /** Each file's name, said under its thumbnail. */ names?: string[]; /** The thumbnails shown; « + n » opens the rest. */ limit?: number; tag?: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   if (refs.length === 0) return null;
   return (
     <div className={className} data-thumbs style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: align === 'end' ? 'flex-end' : 'flex-start' }}>
-      {refs.map((r, i) => <Thumb key={`${r.id}:${i}`} client={client} image={r} route={route} max={max} copy={copy} alt={alt} tag={tag} onOpen={() => (onOpen ? onOpen(i) : setOpen(i))} />)}
+      {refs.slice(0, limit).map((r, i) => {
+        const thumb = <Thumb key={`${r.id}:${i}`} client={client} image={r} route={route} max={max} copy={copy} alt={alt} tag={tag} onOpen={() => (onOpen ? onOpen(i) : setOpen(i))} />;
+        return names ? <figure key={`${r.id}:${i}`} style={{ margin: 0, minWidth: 0, maxWidth: '100%' }}>{thumb}<figcaption title={names[i]} style={{ maxWidth: max.w, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, color: 'var(--muted-foreground)' }}>{names[i]}</figcaption></figure> : thumb;
+      })}
+      {refs.length > limit && <button type="button" data-thumbs-more onClick={() => (onOpen ? onOpen(limit) : setOpen(limit))}>+ {refs.length - limit}</button>}
       {open !== null && <ThumbsViewer client={client} refs={refs} route={route} index={open} onIndex={setOpen} onClose={() => setOpen(null)} title={`${copy.capture} · ${who}, ${at}`} at={at} lang={lang} copy={copy} actions={actions} />}
     </div>
   );

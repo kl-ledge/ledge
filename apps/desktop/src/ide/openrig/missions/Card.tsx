@@ -45,7 +45,7 @@ export function useTimeOfDay(): (iso: string, seconds?: boolean) => string {
 export function useKindLabel(): (c: BoardCard) => string {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
-  return c => (c.sent ? m.sentLabels[c.sent.what] : m.kinds[c.kind]);
+  return c => (c.issue?.held ? m.issue.waiting : c.sent ? m.sentLabels[c.sent.what] : m.kinds[c.kind]);
 }
 
 /** The one fact a card says about what it waits on, what was last said of its work, or why it ended; null when it has none. Its panel says the same. */
@@ -55,6 +55,7 @@ export function useFact(): (c: BoardCard) => ReactNode {
   const nobody = `${m.nobody.charAt(0).toUpperCase()}${m.nobody.slice(1)}`;
   return card => {
     const name = (seat: string) => seatShown(seat, m.coordinatorName).name;
+    if (card.issue?.held) return card.issue.held.wokenAt ? m.issue.woken : m.issue.stopped;
     const w = card.waitsOn, who = card.holder ? name(card.holder.seat) : null;
     if (card.column === 'delivered') return card.kind === 'delivered' ? card.fact : w?.text;
     if (card.column === 'running') return card.fact;
@@ -112,6 +113,7 @@ export function Card({ card, selected, onOpen, openSeat, attach, machine = 'loca
   const act = actOf(card);
   // No word on a card that moves when OpenRig did not say what the seat does, nor on one refused or canceled.
   const doing = act === 'n' ? m.acts.waits : act === 'w' ? m.acts.works
+    : card.issue?.held ? m.issue.seatStopped
     : card.column === 'waiting' ? (card.kind === 'stalled' && !card.sent ? m.acts.silent : m.acts.waiting)
     : ended ? (card.kind === 'delivered' ? m.acts.ended : null)
     : card.holder?.activity ? m.acts.prompt : null;
@@ -135,6 +137,7 @@ export function Card({ card, selected, onOpen, openSeat, attach, machine = 'loca
           {denied && <DeniedMark />}
           {/* Above the stretched button for its tooltip's sake, so it opens the card itself; the keyboard has that button. */}
           {card.updates > 0 && <span role="img" className="kc-upd" title={m.updates(card.updates)} aria-label={m.updates(card.updates)} onClick={onOpen}>{card.updates}</span>}
+          {card.issue && <span className="kc-issue">{m.issue.mark(card.issue.number)}</span>}
           {card.loose && (attach
             ? <button ref={badge} type="button" className="kc-loose" aria-expanded={form !== null} title={m.attach.tip} disabled={attach.busy} onClick={attach.toggle}>{m.attach.badge} <span aria-hidden="true">▾</span></button>
             : <span className="kc-loose">{m.attach.badge}</span>)}

@@ -289,7 +289,7 @@ export function authRoutes(
       throw new Answer(429, 'rate_limited');
     }
     const result: PushSendResult = await sendPush(pushFetch, deps.vapid, msg, pushNow);
-    deps.log({ ev: 'push', account: accountId, host, result: result.result, ...(result.status !== undefined ? { status: result.status } : {}) });
+    deps.log({ ev: 'push', account: accountId, host, result: result.result, ...(result.status !== undefined ? { status: result.status } : {}), ...(result.reason ? { reason: result.reason } : {}) });
     json(res, 200, result);
   }
 

@@ -115,6 +115,8 @@ export interface FakeDaemon {
   tasks: PhoneTask[];
   /** #40: set, the snapshot says `daemon.openrig` and the PC answers `openrig.asks` with these (the Rigs tab's « Demandes »). */
   asks: HumanAsk[] | null;
+  /** The images the PC answers `attachment.get` from, by id (base64 PNG). */
+  images: Record<string, string>;
   /** #40 D2: the snapshot says `daemon.taskAnswer` (a decision is answered at the foot of its session's thread). */
   taskAnswer: boolean;
   /** The routine commands the phone sent (`routine.cmd`), in order; each is applied. */
@@ -129,7 +131,7 @@ function runDaemon(pc: FakePc): FakeDaemon {
   let seen = 0;
   let busy = false;
   const d: FakeDaemon = {
-    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], forge: null, forgeActs: [], routines: null, tasks: [], asks: null, taskAnswer: false, routineCmds: [],
+    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], forge: null, forgeActs: [], routines: null, tasks: [], asks: null, images: {}, taskAnswer: false, routineCmds: [],
     async update(s) {
       d.sessions = [...d.sessions.filter((x) => x.id !== s.id), s];
       await pc.send({ type: 'session.updated', session: s });
@@ -234,6 +236,10 @@ function runDaemon(pc: FakePc): FakeDaemon {
       if (d.usage) await pc.send({ type: 'usage.state', harnesses: d.usage, prefs: { alert: 0.8 } });
       if (d.tasks.length) await pc.send({ type: 'tasks', tasks: d.tasks });
       return;
+    }
+    if (m.type === 'attachment.get') {
+      const data = d.images[m.attachment];
+      return pc.send(data ? { type: 'attachment.data', requestId: m.requestId, attachment: m.attachment, mime: 'image/png', data } : { type: 'attachment.error', requestId: m.requestId, reason: 'not_found' });
     }
     if (d.asks && m.type === 'openrig.asks') return pc.send({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: d.asks });
     if (d.routines && m.type === 'routine.list') return pc.send({ type: 'routines', routines: d.routines.list });

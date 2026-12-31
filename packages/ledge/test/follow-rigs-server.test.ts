@@ -1,5 +1,6 @@
 // The daemon's own work once the operator is gone (#40, D11, `startServer({ followRigs: true })`): OpenRig followed from the start for
 // the island's notices and the urgent asks' push, and the retired operator's journal set aside, never deleted.
+import { topicOf } from '../src/mobile/push/notifier.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createECDH, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -103,8 +104,8 @@ describe('startServer({ followRigs: true }) (#40, D11)', () => {
     const ask: HumanAsk = { id: 'qitem-9', kind: 'decision', alert: false, priority: 'urgent', from: { seat: 'pilot-lead@ledge-dev', rig: 'ledge-dev', role: null }, summary: 'Fusionner ?',
       body: '', bodyTruncated: false, detail: null, evidenceRef: null, createdAt: T0, updatedAt: T0, questions: [] };
     rig.asks([ask, { ...ask, id: 'qitem-10', priority: 'routine' }, { ...ask, id: 'qitem-11', kind: 'update' }]);
-    await until(() => pushes.some(p => p.topic === 'ask-qitem-9') && pushes.some(p => p.topic === 'ask-qitem-10'));
-    expect(pushes.some(p => p.topic === 'ask-qitem-11')).toBe(false);
+    await until(() => pushes.some(p => p.topic === topicOf('ask-qitem-9')) && pushes.some(p => p.topic === topicOf('ask-qitem-10')));
+    expect(pushes.some(p => p.topic === topicOf('ask-qitem-11'))).toBe(false);
     const states = () => a.got.filter((m): m is Extract<ServerMessage, { type: 'operator.state' }> => m.type === 'operator.state');
     await until(() => states().some(m => m.notices.length > 0));
     expect(states().at(-1)!.notices.map(n => n.id)).toEqual(['rig.ask:qitem-9', 'rig.ask:qitem-10']);
@@ -112,7 +113,7 @@ describe('startServer({ followRigs: true }) (#40, D11)', () => {
     // Read again, the ask is not news: no second push.
     rig.asks([ask]);
     await new Promise(r => setTimeout(r, 50));
-    expect(pushes.filter(p => p.topic === 'ask-qitem-9')).toHaveLength(1);
+    expect(pushes.filter(p => p.topic === topicOf('ask-qitem-9'))).toHaveLength(1);
     // Answered elsewhere, it leaves the island.
     rig.asks([]);
     await until(() => states().at(-1)!.notices.length === 0);

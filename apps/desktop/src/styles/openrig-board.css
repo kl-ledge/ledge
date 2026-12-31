@@ -107,6 +107,11 @@
 .kc-jump svg { flex: none; width: 12px; height: 12px; stroke: var(--b-ink2); fill: none; stroke-width: 1.6; }
 .orb .kc-jump:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; background: var(--b-raise); }
 /* A task without a mission: its badge, and the attach choice in the card. */
+.orb .kc-issue { font: 500 10.5px 'Geist Mono', monospace; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--b-ink2); border: 1px solid var(--b-line2); border-radius: 999px; padding: 0 6px; }
+.orb .orb-issue { margin-top: 6px; }
+.orb .orb-shots { margin-top: 10px; }
+.orb .orb-shots [data-thumbs-more] { align-self: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--b-line2); border-radius: 8px; background: none; color: var(--b-ink2); font: inherit; cursor: pointer; }
+.orb .orb-issue-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .orb .kc-loose { font: 500 11px 'Geist', sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--b-ink); border: 1px dashed var(--b-ink2); border-radius: 6px; padding: 2px 7px; background: none; }
 .orb button.kc-loose { position: relative; z-index: 1; cursor: pointer; }
 .orb button.kc-loose:is(:hover, [aria-expanded=true]) { background: var(--b-raise); }

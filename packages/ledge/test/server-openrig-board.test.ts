@@ -1,5 +1,6 @@
 // #162: the Missions board in the daemon — the person's requests, unblock gestures and notes as `rig` runs them (always as the person
 // `ledge@external`), the board pushed to the fronts that asked, the gate's setup, and the board's notices on the phone.
+import { topicOf } from '../src/mobile/push/notifier.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createECDH, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -527,10 +528,10 @@ describe('#162 the server', () => {
     c.send({ type: 'openrig.board', requestId: 'b1' });
     await until(() => reads.length >= 2);
     set([card('a', { kind: 'stalled', column: 'waiting', stalledSince: T0 }), card('b', { updates: 4 })]);
-    await until(() => pushes.some(p => p.topic === 'board-a'));
+    await until(() => pushes.some(p => p.topic === topicOf('board-a')));
     await new Promise(r => setTimeout(r, 150));
-    expect(pushes.filter(p => p.topic === 'board-a')).toHaveLength(1);
-    expect(pushes.some(p => p.topic === 'board-b')).toBe(false);
+    expect(pushes.filter(p => p.topic === topicOf('board-a'))).toHaveLength(1);
+    expect(pushes.some(p => p.topic === topicOf('board-b'))).toBe(false);
   });
 
   it('no phone that takes pushes: the board notices are not marked said, they stay pending until one can hear them (I2)', async () => {

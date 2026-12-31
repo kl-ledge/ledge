@@ -10,6 +10,8 @@ import { askText, awaitingSeat, blockedOnOf, endedKind, holderOf, idOf, isAnswer
 import { actsByRow, createSent, rowOfAct, type AskPlace, type SentWhat, type StandingAct } from './openrigSent.js';
 import { attachedTo, permissionsOf } from './openrigSettled.js';
 import { answerText, reportsOf, requestOf as requestDetail, tasksOf, withinBudget } from './openrigTasks.js';
+import { askedIssue, type IssueBoard } from './issues/board.js';
+import { issueTextIn } from './issues/brief.js';
 import { groupByMission, type ChainCard, type MissionCard } from './openrigMissionCards.js';
 import {
   CHAIN_MAX, CHANGED_MS, HANDOFF_MAX, delegates, ENDS, holderNotes, isPerson, isSweep, obj, onRow, OPERATOR_RIGS, oneLine, queueReader, rigOf, saidIn, str, titleOf, toPerson, type Json,
@@ -72,6 +74,9 @@ export const withDeadline = (http: RigHttp, ms: number): RigHttp => {
 export type BoardRead = Omit<OpenRigBoardChanged, 'type' | 'requestId' | 'machineId' | 'gate'>;
 export type CardDetail = Omit<OpenRigCardDetail, 'type' | 'requestId' | 'machineId'>;
 export type ArchiveRead = Omit<OpenRigArchived, 'type' | 'requestId' | 'machineId'>;
+/** Issues whose questions are remembered, the oldest leaving first. */
+const ISSUE_ASKS_MAX = 500;
+
 export interface BoardDeps {
   state: () => Promise<OpenRigState>;
   http: RigHttp;
@@ -87,6 +92,7 @@ export interface BoardDeps {
   /** #196: the auto-mode refusal the seat's last turn stopped on (`deniedOf`), if any. */ denied?: (seat: string) => BoardDenied | undefined;
   /** When the person last opened the card (ISO): only update envelopes received after it count. Undefined: never opened. A time,
    *  not a count, so the journal keeping only its last envelopes never hides a new one. */ seen: (cardId: string) => string | undefined;
+  /** The watched repositories' issues (docs/mockups/ledge-issue-cards.html): the rows that give one, and those Ledge holds. */ issues?: () => IssueBoard;
   /** Ouvrir les maquettes (2A): the mockups the rows give as evidence or cite in their text; absent, a card shows none. */
   mockups?: (rows: readonly CardRow[]) => Promise<Mockup[]>;
   /** How long a card's detail may read OpenRig; default `DETAIL_BUDGET_MS`. */ detailBudgetMs?: number;
@@ -338,6 +344,16 @@ export function createBoard(deps: BoardDeps): BoardService {
     const had = mission ? requests.get(mission) : undefined;
     if (mission && r && (!had || r.at < had.at || (r.id === had.id && r.gave && r.gave !== had.gave))) requests.set(mission, r);
   };
+  /** The GitHub issue a chain's root row gives, as the issue watch knows it: a stranger's text in the row is never read for it. */
+  let watched: IssueBoard | undefined;
+  const issueOf = (root: Json) => watched?.given.get(idOf(root));
+  /** By an issue's row, and the row its work is at, the questions shown on its card: kept once answered, for its panel. */
+  const issueAsks = new Map<string, Set<string>>();
+  /** What an issue's card says of it: its own title, the issue, and the seat it was given to as the lead. */
+  const issueCard = (root: Json): Partial<Pick<BoardCard, 'title' | 'issue' | 'lead'>> => {
+    const of = issueOf(root), lead = str(root.destinationSession);
+    return of ? { issue: of.issue, ...(of.title ? { title: of.title } : {}), ...(lead ? { lead } : {}) } : {};
+  };
   /** A chain's request, when the person started it; their answer to a question is none. `rows`: the chain's and those it delegated. */
   const requestOf = (root: Json, whole: boolean, rows: readonly Json[], operators: ReadonlySet<string>): Pick<ChainCard, 'request'> => (whole && str(root.sourceSession) === PERSON && !isAnswer(root)
     ? { request: { id: idOf(root), title: titleOf(root), to: str(root.destinationSession) ?? '', at: str(root.tsCreated) ?? '', ...gaveTo(rows, operators) } } : {});
@@ -449,7 +465,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       const kind = toPerson(r) ? null : endedKind(r);
       if (!kind) continue;
       const got = await x.chainOf(r);
-      if (!got || got.hidden || (got.rank === RANK.seat && !ownMission(got.chain))) continue;
+      if (!got || got.hidden || (got.rank === RANK.seat && !ownMission(got.chain) && !issueOf(got.chain[0]!))) continue;
       const d = await x.follow(got.chain, got.rank);
       for (const id of d.roots) taken.set(id, Math.max(taken.get(id) ?? 0, got.rank));
       link(d.roots, d.mission, d.firm);
@@ -462,7 +478,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       if (out.has(id) || known(id, rank) || (rank < RANK.request && (taken.get(id) ?? -1) >= rank)) continue;
       const dest = str(r.destinationSession) ?? '';
       out.set(id, { ids, roots, live, given: rank >= RANK.given, open: false, row: idOf(r), ...(request ? { request } : {}), card: {
-        id, column: 'delivered', kind, since: str(r.tsUpdated) ?? '', title: titleOf(chain[0]!), asks: [], updates: 0,
+        id, column: 'delivered', kind, since: str(r.tsUpdated) ?? '', title: titleOf(chain[0]!), asks: [], updates: 0, ...issueCard(chain[0]!),
         ...(mission ? { mission } : {}), holder: { seat: dest },
         ...(kind === 'delivered' ? {} : { waitsOn: { kind: 'row', qitemId: idOf(r), text: oneLine(str(r.resolution) ?? reason ?? state) } }),
         ...(whole ? {} : { partial: true })
@@ -579,6 +595,7 @@ export function createBoard(deps: BoardDeps): BoardService {
   };
 
   const read = async (): Promise<BoardRead> => {
+    watched = deps.issues?.();
     const st = await deps.state();
     const where = reach(st);
     if (!('url' in where)) { stalled = []; return { openrig: where.openrig, missions: [], cards: [], ...full() }; }
@@ -626,6 +643,31 @@ export function createBoard(deps: BoardDeps): BoardService {
     const cards = new Map<string, ChainCard & { updated?: number; roots?: string[]; path?: string[]; own?: Set<string> }>();
     const attached = new Set<string>();
 
+    /** By an issue's row, the questions about it: the one its work waits on, and those its rig tagged with its number. Its work may have
+     *  been handed on: `at` is the row it is at. A number that two repositories' issues share in one rig says nothing. */
+    const issueRows: Array<{ root: Json; at: Json }> = [], rigIn = (seat: string | null): string => (seat ?? '').split('@').at(-1)!;
+    if (watched?.given.size && openAsks.length) for (const r of open) {
+      const root = issueOf(r) || !str(r.handedOffFrom) ? r : (await q.walkBack(r)).chain[0]!;
+      if (issueOf(root)) issueRows.push({ root, at: r });
+    }
+    const onIssue = new Map<string, HumanAsk[]>(), aboutIssue = new Set<string>(), issueWork = new Set(issueRows.map(i => idOf(i.at)));
+    if (issueRows.length) for (const a of openAsks) {
+      // The issue's own row, parked on the person, is already on its card.
+      if (issueWork.has(a.id)) continue;
+      const asking = listed.get(a.id), n = asking ? askedIssue(tagsOf(asking)) : undefined;
+      const tagged = n === undefined ? [] : issueRows.filter(i => issueOf(i.root)!.issue.number === n && rigIn(str(i.at.destinationSession)) === rigIn(a.from.seat));
+      const on = issueRows.find(i => str(i.at.blockedOn) === a.id) ?? (new Set(tagged.map(i => idOf(i.root))).size === 1 ? tagged[0] : undefined);
+      if (!on) continue;
+      aboutIssue.add(a.id);
+      onIssue.set(idOf(on.root), [...(onIssue.get(idOf(on.root)) ?? []), a]);
+      for (const id of [idOf(on.root), idOf(on.at)]) {
+        const had = issueAsks.get(id) ?? new Set<string>();
+        issueAsks.delete(id);
+        issueAsks.set(id, had.add(a.id));
+        if (issueAsks.size > ISSUE_ASKS_MAX) issueAsks.delete(issueAsks.keys().next().value!);
+      }
+    }
+
     // First the chains and where their delegations lead, so a chain taken in by another's card is not a card of its own.
     type Got = { chain: Json[]; whole: boolean; rank: number; hidden: boolean };
     type Seen = Got & Awaited<ReturnType<typeof follow>>;
@@ -635,7 +677,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       if (!keepsOpen(r)) continue;
       // A question is its own card or the one of the row it blocks (below); one the asks do not list only keeps its mission open.
       const listedAsk = askById.has(idOf(r)), unlisted = (!!str(r.humanIntent) || isPerson(str(r.destinationSession) ?? '')) && !listedAsk;
-      if (listedAsk && str(r.humanIntent)) continue;
+      if (listedAsk && (str(r.humanIntent) || aboutIssue.has(idOf(r)))) continue;
       const c = await chainOf(r);
       if (!c) continue;
       const hidden = c.hidden || unlisted;
@@ -671,19 +713,19 @@ export function createBoard(deps: BoardDeps): BoardService {
       const id = str(root.qitemId)!;
       // Delegated to by another card's chain: that card shows its work.
       if (taken(id)) continue;
-      const loose = rank === RANK.seat && !mission;
+      const issue = issueOf(root), loose = rank === RANK.seat && !mission && !issue;
       if (loose && !bySeat(root)) continue;
       const dest = str(last.destinationSession) ?? '';
       const ids = new Set([...chain, ...rows].map(c => str(c.qitemId)!));
       const blockedOn = str(last.blockedOn);
-      const mine = [...new Set([...openAsks.filter(a => ids.has(a.id) || a.id === blockedOn), ...(permissionsOn.get(str(last.qitemId) ?? '') ?? [])])];
+      const mine = [...new Set([...openAsks.filter(a => ids.has(a.id) || a.id === blockedOn), ...(permissionsOn.get(str(last.qitemId) ?? '') ?? []), ...(onIssue.get(id) ?? [])])];
       // A mission's questions are answered one after the other, the oldest first (#217).
       const placed = await placeOf(last, mine, !!mission, places);
       const { since, waitsOn, stalledSince, partial: placePartial } = placed;
       // 5B (docs/mockups/ledge-suivi-demandes.html, card 5 b; the owner's go, 2026-12-23): the person's request waiting on another seat's
       // row that moves (in progress there) is « En cours », held by that row's holder. Only the request's card says it: a seat's own task
       // waiting on work that has its own card stays a wait, and a task's or the map's place stays its row's own.
-      const moving = str(root.sourceSession) === PERSON && placed.kind === 'blocked' && waitsOn?.kind === 'row' && waitsOn.state === 'in-progress' && !!waitsOn.holder && !isPerson(waitsOn.holder);
+      const moving = (str(root.sourceSession) === PERSON || !!issue) && placed.kind === 'blocked' && waitsOn?.kind === 'row' && waitsOn.state === 'in-progress' && !!waitsOn.holder && !isPerson(waitsOn.holder);
       const column = moving ? 'running' : placed.column, kind = moving ? 'working' : placed.kind;
       const holderSeat = moving ? waitsOn.holder! : dest;
       const cardPartial = !whole || followPartial || placePartial, denied = places.denied.get(idOf(last));
@@ -694,7 +736,7 @@ export function createBoard(deps: BoardDeps): BoardService {
       }
 
       const card: BoardCard = {
-        id, column, kind, since, title: titleOf(root), asks: mine.map(a => a.id), updates: 0,
+        id, column, kind, since, title: titleOf(root), asks: mine.map(a => a.id), updates: 0, ...issueCard(root),
         ...(mission ? { mission } : {}), ...(waitsOn ? { waitsOn } : {}),
         ...(isPerson(holderSeat) ? {} : { holder: holderOf(holderSeat, seats.get(holderSeat)) }),
         ...(stalledSince ? { stalledSince } : {}), ...(cardPartial ? { partial: true } : {}),
@@ -828,9 +870,10 @@ export function createBoard(deps: BoardDeps): BoardService {
     for (const g of groups) { g.card.updates = counts.get(g.card.id) ?? 0; g.card.stamp = stampOf(g, q.peek, askById, newsOn.get(g.card.id) ?? []); Object.assign(g.card, await factOf(g, q)); }
     keepIndex(groups, chainOfRow, cards, iso(t - after));
     // Hidden or not, an open row keeps its mission out of the archive.
-    liveMissions = new Set(everyGroup.flatMap(g => (g.card.mission && isOpen(g) ? [g.card.mission] : [])));
+    liveMissions = new Set(everyGroup.flatMap(g => (isOpen(g) ? g.members.flatMap(m => m.card.mission ?? []) : [])));
 
-    const out = groups.map(g => g.card)
+    // An issue Ledge holds has no row: once it is given, its row's card takes over.
+    const out = [...groups.map(g => g.card), ...(watched?.held ?? [])]
       .sort((a, b) => COLUMN_ORDER.indexOf(a.column) - COLUMN_ORDER.indexOf(b.column) || b.since.localeCompare(a.since) || a.id.localeCompare(b.id));
     stalled = out.filter(c => c.kind === 'stalled');
     const missions = out.flatMap(c => (c.mission && liveMissions.has(c.mission) ? [{ id: c.mission, title: c.title }] : []));
@@ -851,6 +894,10 @@ export function createBoard(deps: BoardDeps): BoardService {
   const detailNews = new Map<string, ReadonlySet<string>>();
   const detail = async (id: string, o: { seenBefore?: string | null } = {}): Promise<CardDetail> => {
     const empty = (error: string): CardDetail => ({ id, thread: [], proofs: [], history: [], error });
+    // An issue Ledge holds has nothing in OpenRig: its card says all there is.
+    watched = deps.issues?.();
+    const held = watched?.held.find(c => c.id === id), text = watched?.texts.get(id);
+    if (held) return { id, thread: [], proofs: [], history: [], tasks: [], ...(text ? { request: { at: held.since, text, followups: [], answers: [] } } : {}) };
     const st = await deps.state();
     const where = reach(st);
     if (!('url' in where)) return empty(where.openrig);
@@ -877,8 +924,9 @@ export function createBoard(deps: BoardDeps): BoardService {
       return own;
     };
     const own = root ? await take(root) : [];
+    // An issue shown on its own card is not the mission it shares with others.
     // A mission's card speaks for every row of the mission, not only for its request's chain (#217).
-    const mission = named ?? known?.mission ?? missionOf([...rows.values()]);
+    const mission = named ?? known?.mission ?? (root && known && issueOf(root) ? null : missionOf([...rows.values()]));
     const questions = new Set<string>(), news = new Map<string, Json>();
     if (mission) {
       const { chainOf } = scope;
@@ -917,7 +965,8 @@ export function createBoard(deps: BoardDeps): BoardService {
     const first = new Set(own.map(idOf));
     const chain = [...own, ...[...rows.values()].filter(r => !first.has(idOf(r))).sort((a, b) => (str(a.tsCreated) ?? '').localeCompare(str(b.tsCreated) ?? ''))];
     const asks = await deps.asks().catch(() => [] as HumanAsk[]);
-    const ids = new Set([...chain.map(idOf), ...questions]);
+    const about = new Set(chain.flatMap(r => [...issueAsks.get(idOf(r)) ?? []]));
+    const ids = new Set([...chain.map(idOf), ...questions, ...about]);
     const blockers = new Set(chain.map(r => str(r.blockedOn)).filter((b): b is string => !!b));
     const thread: CardDetail['thread'] = [], history: CardDetail['history'] = [], drops: CardDetail['thread'] = [];
     for (const r of chain) {
@@ -968,20 +1017,21 @@ export function createBoard(deps: BoardDeps): BoardService {
     const onRows = actsByRow(acts, [...work.values()].filter(r => OPEN.has(str(r.state) ?? '')), () => mission);
     const { tasks, partial: tasksPartial } = await tasksOf({
       rows: work, q,
-      owner: async r => { const of = await scope.chainOf(r); return !of || of.hidden ? null : { loose: of.rank === RANK.seat && !mission }; },
+      owner: async r => { const of = await scope.chainOf(r); return !of || of.hidden ? null : { loose: of.rank === RANK.seat && !mission && !issueOf(of.chain[0]!) }; },
       place: (r, own) => {
-        const mine = openAsks.filter(a => own.has(a.id) || a.id === str(r.blockedOn) || (permissions.has(a.id) && busy.get(a.from.seat)?.qitemId === r.qitemId));
+        const mine = openAsks.filter(a => own.has(a.id) || a.id === str(r.blockedOn) || issueAsks.get(idOf(r))?.has(a.id) || (permissions.has(a.id) && busy.get(a.from.seat)?.qitemId === r.qitemId));
         return placeOf(r, mine, !!mission, places);
       },
       sentAt: row => onRows.get(row)?.at
     });
-    const waited = new Set(questions);
+    const waited = new Set([...questions, ...about]);
     for (const r of work.values()) {
       const on = str(r.blockedOn);
       if (onRow(on)) waited.add(on);
       blockedOnOf(await q.journal(r) ?? []).forEach(x => waited.add(x));
     }
-    const { request, partial: requestPartial } = await requestDetail({ rows: work, questions: waited, asks: openAsks.filter(a => waited.has(a.id) || work.has(a.id)), settled, q });
+    const gives = [...work.values()].find(r => issueOf(r)), said = gives && issueTextIn(str(gives.body) ?? '');
+    const { request, partial: requestPartial } = await requestDetail({ ...(said ? { issue: { at: str(gives.tsCreated) ?? '', text: said } } : {}), rows: work, questions: waited, asks: openAsks.filter(a => waited.has(a.id) || work.has(a.id)), settled, q });
     // A journal that failed now, though its earlier steps are shown, may hide the latest ones.
     if (tasksPartial || requestPartial || settledPartial || q.missed()) partial = true;
     if (news.size > CARD_REPORTS_MAX) partial = true;

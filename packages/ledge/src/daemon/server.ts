@@ -13,6 +13,7 @@ import { handBack, type History } from './history.js';
 import type { DayLinks } from './dayLinks.js';
 import { cycleTo, DECISION_MODE_MS, ModeOrigins } from './mode.js';
 import { AttachmentError, AttachmentStore } from './attachments.js';
+import { createAskImages, type AskImages } from './askImages.js';
 import { CaptureReducer } from './captureReducer.js';
 import { withImages } from '../attachmentText.js';
 import { isPaneAddress, isSeatSession, type Tmux } from '../tmux.js';
@@ -97,7 +98,7 @@ import type { MobileService } from '../mobile/service.js';
 import { createPhoneGateway, type PhoneGateway } from '../mobile/gateway.js';
 import { phoneLaunch } from '../mobile/launch.js';
 import { createNotifier } from '../mobile/push/notifier.js';
-import { decisionPayload, rigAskPayload } from '../mobile/push/triggers.js';
+import { decisionPayload, issueAlertPayload, rigAskPayload } from '../mobile/push/triggers.js';
 import { setAsideChatData, setAsideOperatorJournal } from './retired.js';
 import { createAskWatch, createNoticeFeed, noticesOf } from './notices.js';
 import { createAsides, type Asides } from './aside.js';
@@ -469,7 +470,13 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   const pullGate = () => { void gate.pull().then(n => { if (n.length) pushBoard(); }).catch(e => log(`openrig gate: ${(e as Error).message}`)); };
   const gateTimer = setInterval(pullGate, GATE_PULL_MS);
   gateTimer.unref?.();
+  let askImages: AskImages | undefined;
   const human = opts.human ?? createHumanChannel({ state: () => openrig.state(), run: execRun(agentEnv, platform), onEvent: () => { onQueueEvent(); pullGate(); },
+    images: ready => {
+      const made = createAskImages({ ready, dirsOf: seat => seatDirs(seat), reduce: raw => reducer.reduce(raw), put: (image, preview) => attachments.put(image, preview, ATTACHMENT_LOCAL_MAX), has: id => attachments.ref(id) !== null });
+      askImages = made;
+      return made.list;
+    },
     // Answers as the app « ledge » once the gate holds its token (#162); mission control otherwise.
     gate: { appToken: () => gate.appToken(), answersPath: join(paths().dir, 'openrig', 'answers.jsonl') } });
   /** « À toi »: OpenRig followed from the first front (desktop, TUI or phone) that asks; each change goes to all of them, and moves the goals. */
@@ -504,7 +511,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** The folders a seat's sessions work in, where a row's relative evidence is looked for: where each works now, then where it started. */
   const seatDirs = (seat: string): string[] => [...new Set(store.all().filter(x => x.rig?.seat === seat && !isArchived(x)).flatMap(x => [x.workdir, x.cwd].filter((d): d is string => !!d)))];
   const cardMockupsOf = (rows: readonly CardRow[]) => cardMockups(rows, seatDirs, { keys: mockupKeys, dates: mockupDates, home: mockupsHome });
-  const board: BoardService = opts.board ?? createBoard({ state: async () => map.saw(await openrig.state()), http: fetchHttp, asks: async () => askWatch.asks(), journal: () => gate.journal(), seen: id => boardSeen.get(id), background: resting, workedAt: seat => map.workedAt(seat), denied: deniedAt, proofState: (ref, seat) => knownRequest(opts.forge?.state(), store.all(), ref, seat), archiveAfter: () => archiveAfterMs, mockups: cardMockupsOf });
+  const board: BoardService = opts.board ?? createBoard({ state: async () => map.saw(await openrig.state()), http: fetchHttp, asks: async () => askWatch.asks(), journal: () => gate.journal(), seen: id => boardSeen.get(id), background: resting, workedAt: seat => map.workedAt(seat), denied: deniedAt, proofState: (ref, seat) => knownRequest(opts.forge?.state(), store.all(), ref, seat), archiveAfter: () => archiveAfterMs, mockups: cardMockupsOf, ...(opts.issues ? { issues: () => opts.issues!.board() } : {}) });
   const requests = opts.requests ?? createRequests({ state: () => openrig.state(), run: execRun(asLedge, platform), http: fetchHttp, lastRow: id => board.lastRow(id), openRows: id => board.openRows(id), cardOf: r => board.cardOf(r), missionOf: id => board.missionOf(id), missionOfRow: id => board.missionOfRow(id), teamOf: id => board.teamOf(id), ownRow: id => board.ownRow(id), refresh: () => board.read(), missed: () => board.missed() });
   // `rig` as the person, never as a seat, and on this machine's OpenRig, whatever host `rig host select` chose for the command line:
   // the API's calls go there too. A stop may take longer than a read.
@@ -750,7 +757,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   // Unsent images go after a day; the ones a session history refers to stay.
   const sweepAttachments = async () => {
     try {
-      const referenced = new Set(await history?.attachmentIds() ?? []);
+      const referenced = new Set([...await history?.attachmentIds() ?? [], ...askImages?.ids() ?? []]);
       const removed = await attachments.sweep(referenced);
       if (removed.length > 0) log(`attachments swept: ${removed.length}`);
     } catch (e) { log(`attachments sweep failed: ${(e as Error).message}`); }
@@ -2997,6 +3004,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
       void notifier.notify(boardPushPayload(e, badge), undefined).catch(err => log(`push failed (${err instanceof Error ? err.name : 'error'})`));
     };
+    opts.issues?.onAlert((text, scope, key) => {
+      const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
+      void notifier.insist(issueAlertPayload(text, scope, key, badge)).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
+    });
     notifyAsks = asks => {
       const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
       for (const a of asks) void notifier.notify(rigAskPayload(a, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));

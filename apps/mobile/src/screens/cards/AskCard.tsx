@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import type { HumanAnswer, HumanAsk } from '@ledge/protocol';
+import { askImageName, withoutImagePaths, type HumanAnswer, type HumanAsk } from '@ledge/protocol';
 import { copy, locale } from '../../copy';
 import { answerLabel, answerText, pillOf, whoOf, type AskEnd } from '../../model/cards';
 import { href } from '../../router';
 import type { MobileStore } from '../../state/store';
 import { Icon } from '../../ui/icons';
+import { PhoneThumbs } from '../../ui/PhoneThumbs';
 import { Card } from '../../ui/kit/Box';
 import { kitButtonClass } from '../../ui/kit/Controls';
 import { Pill } from '../../ui/kit/marks';
@@ -106,7 +107,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
   const spin = (key: string) => (turning === key || (end.kind === 'sending' && last?.key === key) ? <Spin /> : null);
   const several = ask.questions.length > 1;
   const answered = ask.questions.filter(q => answerLabel(ask, q.id) !== null || (end.kind === 'recorded' && end.answer.kind === 'choice' && end.answer.questionId === q.id)).length;
-  const body = ask.bodyTruncated && ask.body === ask.summary ? '' : ask.body;
+  const body = ask.bodyTruncated && ask.body === ask.summary ? '' : full ? withoutImagePaths(ask.body, ask.images) : ask.body;
   const urgent = ask.priority === 'routine' ? null : A.priority[ask.priority];
   const hint = (t: string, err = false) => <p className={`text-small [overflow-wrap:anywhere] ${err ? 'text-destructive' : 'text-muted'}`} role={err ? 'alert' : undefined}>{t}</p>;
   const apple = isApple();
@@ -177,6 +178,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
         ? <p className="text-body whitespace-pre-wrap [overflow-wrap:anywhere] text-muted">{body}</p>
         : <a href={open} className="line-clamp-3 text-body [overflow-wrap:anywhere] text-muted">{body}</a>)}
       {!full && !composing && (ask.bodyTruncated || body.length > 180 || body.split('\n').length > 3) && <a href={open} className="-mt-1 self-start text-[13px] font-medium underline-offset-2 hover:underline">{A.readAll}</a>}
+      {full && ask.images && <PhoneThumbs store={store} refs={ask.images} names={ask.images.map(askImageName)} limit={4} max={150} />}
       {full && (ask.evidenceRef || ask.detail) && (
         <dl className="grid grid-cols-[74px_minmax(0,1fr)] gap-x-3 gap-y-2 text-small">
           <dt className="text-muted">{copy.detail.asked}</dt><dd className="m-0">{timeOf(ask.createdAt)}</dd>

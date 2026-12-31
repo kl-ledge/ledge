@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import { sendUnblock } from '@ledge/fleet/openrigBoard';
-import { COORDINATOR_SEAT, exactAction, pendingKey, runnerRequest, SHELL, type BoardCard, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
+import { askImageName, COORDINATOR_SEAT, exactAction, pendingKey, runnerRequest, SHELL, withoutImagePaths, type BoardCard, type HumanAnswer, type HumanAsk, type OpenRigAnswered, type Session } from '@ledge/protocol';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { endOf } from '../../../asks/model';
 import { useI18n } from '../../../i18n/lang';
+import { Thumbs } from '../../../images/Thumbs';
 import { cls } from '../../../shell/cls';
 import { useAge, useTimeOfDay } from './Card';
 import { DeniedNeed, deniedOnCard } from './Denied';
@@ -133,7 +134,7 @@ export function Need({ client, machine, card, asks, sessionOf, perTask, answer, 
       {card.column === 'mine' && now && <AskNav open={open} now={now} after={after && after.id !== now.id ? after.seat : null}
         go={id => { setAfter(null); chooseAsk(machine, card.id, id); }} />}
       {[...gone, ...(now ? [now] : [])].map(a => (
-        <AskNeed key={a.id} ask={a} permission={isPermissionAsk(a, oldCard)} partial={partial(a)} second={!!refused} gone={a === now ? null : settled(a.id)} left={unanswered(a, recorded)} draft={draftOf(a.id)} guard={guard} openSeat={openSeat} refocus={refocus}
+        <AskNeed key={a.id} client={client} machine={machine} ask={a} permission={isPermissionAsk(a, oldCard)} partial={partial(a)} second={!!refused} gone={a === now ? null : settled(a.id)} left={unanswered(a, recorded)} draft={draftOf(a.id)} guard={guard} openSeat={openSeat} refocus={refocus}
           onDraft={d => setDrafts(was => new Map(was).set(a.id, d))}
           answer={async x => { setFlying(a.id); try { return await answer(a.id, x); } finally { setFlying(null); } }}
           onRecorded={q => setRecorded(was => new Set(was).add(`${a.id}:${q}`))} onUnsure={() => setUnsure(was => new Set(was).add(a.id))}
@@ -209,8 +210,8 @@ const Command = ({ text, tool }: { text: string; tool?: string | undefined }): J
 );
 
 /** A question or a permission OpenRig keeps for the person, answered with `openrig.answer`. */
-function AskNeed({ ask, permission, partial, second, gone, left, draft, guard, openSeat, refocus, onDraft, answer, onRecorded, onUnsure, onEnd }: {
-  ask: HumanAsk; permission: boolean; /** Its action is not all of the request. */ partial: boolean; /** Under a refusal of the auto mode, whose button is the one that stands out. */ second: boolean; /** Why nothing can be sent any more (settled elsewhere, or an answer that may have gone); null while it waits. */ gone: string | null;
+function AskNeed({ client, machine, ask, permission, partial, second, gone, left, draft, guard, openSeat, refocus, onDraft, answer, onRecorded, onUnsure, onEnd }: {
+  client: DaemonClient; machine: string; ask: HumanAsk; permission: boolean; /** Its action is not all of the request. */ partial: boolean; /** Under a refusal of the auto mode, whose button is the one that stands out. */ second: boolean; /** Why nothing can be sent any more (settled elsewhere, or an answer that may have gone); null while it waits. */ gone: string | null;
   /** Its questions without an answer. */ left: HumanAsk['questions']; draft: Draft; guard: Guard; openSeat: OpenSeat; refocus(): void;
   onDraft(d: Draft): void; answer(a: HumanAnswer): Promise<OpenRigAnswered>; onRecorded(questionId: string): void; onUnsure(): void; onEnd(end: 'sent' | 'already'): void;
 }): JSX.Element {
@@ -238,7 +239,7 @@ function AskNeed({ ask, permission, partial, second, gone, left, draft, guard, o
   // All that is known of it is then in view; for one written by hand, its body is the action itself.
   const [details, setDetails] = useState(unread || written);
   const text = runner ?? q?.question ?? ask.summary;
-  const body = ask.body === ask.summary || ask.body === text ? '' : ask.body;
+  const body = ask.body === ask.summary || ask.body === text ? '' : withoutImagePaths(ask.body, ask.images);
   // The question is what the block says; what the summary adds to it is with the rest.
   const about = ask.summary === text ? '' : ask.summary;
 
@@ -272,6 +273,7 @@ function AskNeed({ ask, permission, partial, second, gone, left, draft, guard, o
     <Notice className={cls('orb-ask', gone && 'sent')} refocus={refocus}>
       <b>{permission ? m.permissionNeeded : ask.goalId ? m.kinds.team_choice : m.kinds.question}</b> · <Agent seat={ask.from.seat} openSeat={openSeat} />
       <div className="orb-q">{text}</div>
+      {ask.images && <Thumbs client={client} refs={ask.images} route={{ machine }} max={{ w: 150, h: 110 }} who={seatName(ask.from.seat)} at={timeOf(ask.createdAt)} className="orb-shots" names={ask.images.map(askImageName)} limit={4} />}
       {ask.keptSince && !gone && <span className="orb-note orb-maybe-note">{m.maybe.note(timeOf(ask.keptSince))}</span>}
       {action && whole && <Command text={action.text} tool={action.tool} />}
       {unread && !gone && <span className="orb-note">{m.unknownCommand}</span>}
