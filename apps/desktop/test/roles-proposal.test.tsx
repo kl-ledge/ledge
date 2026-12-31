@@ -142,6 +142,13 @@ describe('nothing accepted is left unsaid', () => {
     show(propose({ source: RELECTEUR.source.replace('label: ', 'label:   ') }));
     expect(lines('add')).toEqual(['label:   Relecteur']);
   });
+  it('fields put in another order only are shown, never an empty card', () => {
+    const [, l, q] = RELECTEUR.source.split('\n');
+    const source = RELECTEUR.source.replace(`${l}\n${q}`, `${q}\n${l}`);
+    expect(source).not.toBe(RELECTEUR.source);
+    show(propose({ source }));
+    expect([...lines('add'), ...lines('del')]).not.toEqual([]);
+  });
   it('« Ask » taken out is flagged: the agent’s own setting may ask less', () => {
     const asks = roleFile(RELECTEUR.target, { ...RELECTEUR.head, autonomie: 'demander' }, 'x');
     const head = headWords(changesOf(propose({ source: formatRole({ label: 'Relecteur', quand: RELECTEUR.head.quand! }, 'x') }), [asks]), fr.settings.roles, x => x);

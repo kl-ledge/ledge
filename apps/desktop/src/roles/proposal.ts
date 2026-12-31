@@ -1,4 +1,4 @@
-import { openDecision, parseRole, type Autonomy, type RoleFile, type RoleHead, type RoleProposal, type Task, type Tool } from '@ledge/protocol';
+import { formatRole, openDecision, parseRole, type Autonomy, type RoleFile, type RoleHead, type RoleProposal, type Task, type Tool } from '@ledge/protocol';
 import type { Messages } from '../i18n/lang';
 import { lineDiff } from '../openrig/roles/model';
 import { fileOf } from './model';
@@ -26,7 +26,8 @@ export function changesOf(p: RoleProposal, files: readonly RoleFile[]): Changes 
   const was: RoleHead = { ...role, ...before?.head }, is: RoleHead = { ...role, ...next.head };
   const lines = diff([...aside(before?.source ?? ''), before?.body ?? ''].join('\n'), [...aside(p.source), next.body].join('\n'));
   // Neither a choice nor a line: the layout of the file changes, shown whole rather than nothing.
-  const same = lines.every(l => l.op === ' ') && JSON.stringify(was) === JSON.stringify(is);
+  // formatRole writes the fields in one order: moved ones are no choice either.
+  const same = lines.every(l => l.op === ' ') && formatRole(was, '') === formatRole(is, '');
   return { ...at, was, is, lines: same ? diff(before?.source ?? '', p.source) : lines };
 }
 const KNOWN = new Set(['label', 'quand', 'outils', 'raison', 'autonomie', 'modeles']);

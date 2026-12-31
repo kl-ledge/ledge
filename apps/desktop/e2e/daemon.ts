@@ -446,7 +446,8 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
         const id = `launched-${++launches}`;
         const project = msg.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || msg.cwd;
         const name = msg.name ?? `Agent ${launches}`;
-        const s = session(id, { name, tool: msg.tool, cwd: msg.cwd, project, title: `${name} · ${project}`, state: 'starting', startedAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() });
+        const roleLabel = extras.roleFiles?.files.find(f => f.target.kind === 'role' && f.target.role === msg.role)?.head.label;
+        const s = session(id, { ...(msg.role ? { role: msg.role, roleLabel: roleLabel ?? msg.role } : {}), name, tool: msg.tool, cwd: msg.cwd, project, title: `${name} · ${project}`, state: 'starting', startedAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() });
         sessions.set(id, s);
         ws.send(JSON.stringify({ type: 'session.updated', session: s }));
         ws.send(JSON.stringify({ type: 'session.launched', id }));

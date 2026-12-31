@@ -114,16 +114,17 @@ export function LaunchModal(p: {
   // One whose texts stop being read stays taken, as it was: the launch waits for the repair rather than leave without it.
   const found = taken && roles ? roles.find(x => x.id === taken.id) ?? null : taken;
   const role = taken && found?.problem ? { ...taken, problem: found.problem } : found;
-  const pickRole = (r: OfferedRole | null) => { setLostRole(null); setTaken(r); setForm(f => ({ ...f, approvalPicked: false, toolFromRole: false })); };
+  const pickRole = (r: OfferedRole | null) => { setLostRole(null); setTaken(r); setForm(f => ({ ...f, approvalPicked: false })); };
   useEffect(() => {
     if (!taken || !online || (hasRoles && (!roles || role))) return;
     const elsewhere = roleFiles?.some(f => 'role' in f.target && f.target.role === taken.id) ?? false;
     setLostRole(elsewhere && project ? m.roleNotIn(taken.label, project.name) : m.roleNotOn(taken.label, chosen.label));
     setTaken(null);
   }, [taken, online, hasRoles, roles, role, roleFiles, project, chosen, m]);
-  // An agent the role leaves out gives way to the first of its own that this machine launches.
+  // An agent the role leaves out, or one a role put there, gives way to the first of its own that this machine launches.
   const imposed = role?.head.outils?.filter(x => tools.includes(x));
-  const instead = leavesOut(role?.head, form.tool) ? imposed?.find(x => !(isNative() && form.machine === 'local' && missingOnThisPc(localAgents, x))) ?? imposed?.[0] : undefined;
+  const first = imposed?.find(x => !(isNative() && form.machine === 'local' && missingOnThisPc(localAgents, x))) ?? imposed?.[0];
+  const instead = first !== form.tool && (form.toolFromRole || leavesOut(role?.head, form.tool)) ? first : undefined;
   useEffect(() => { if (instead) setForm(f => ({ ...withTool(f, instead, loadPick(f.project, instead)), toolFromRole: true })); }, [instead]);
   const onlyOn = role?.head.outils?.length ? m.onlyOn(role.label, role.head.outils.map(x => t.launch.tools[x][0]), role.head.raison ?? null) : null;
   const noAgent = role !== null && !instead && leavesOut(role.head, form.tool);
@@ -186,7 +187,7 @@ export function LaunchModal(p: {
     setTried(true);
     if (refused || missing || launching || !project || unavailable || notHere || roleStop) return;
     // No name (none typed, or nothing left once cleaned): the daemon picks the first free one, so two launches never race for it.
-    const { name: _auto, ...msg } = sentMessage({ ...form, ...(byRole ? NO_PICK : {}), role: hasRoles && role ? role.id : null, ownModel: roleModel !== undefined && !byRole }, project.id, auto, { outdated, approvable, remember: !byRole });
+    const { name: _auto, ...msg } = sentMessage({ ...form, ...(byRole ? NO_PICK : {}), role: hasRoles && role ? role.id : null, toolFromRole: !!form.toolFromRole && first !== undefined, ownModel: roleModel !== undefined && !byRole }, project.id, auto, { outdated, approvable, remember: !byRole });
     // Ledge's own pick left as it is goes unsent too: the daemon chooses again at launch, so two launches never race for it.
     p.onLaunch(clean && clean !== auto ? { ...msg, name: clean } : msg, { name: clean || auto, project: project.name, projectId: project.id }, where);
   };

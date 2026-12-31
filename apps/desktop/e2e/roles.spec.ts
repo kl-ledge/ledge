@@ -40,4 +40,5 @@ test('write a role, accept a change, launch a session with it', async ({ page })
   await page.getByRole('textbox', { name: 'Premier message' }).fill('Le guide des rôles');
   await page.keyboard.press('Control+Enter');
   await expect.poll(() => received.find(m => m.type === 'session.launch')).toMatchObject({ role: 'ecrivain', prompt: 'Le guide des rôles' });
+  await expect(page.locator('.ide-bar-chip.rl')).toHaveText('Écrivain');
 });

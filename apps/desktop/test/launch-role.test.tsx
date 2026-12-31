@@ -232,6 +232,24 @@ describe('the « Rôle » button', () => {
     expect(await launch()).not.toHaveProperty('toolFromRole');
   });
 
+  it('the agent a role gave follows the next role, and stays the daemon’s to choose', async () => {
+    const two = roleFile({ kind: 'role', role: 'duo' }, { label: 'Duo', quand: 'x', outils: ['cursor', 'codex'] }, 'x');
+    const other = roleFile({ kind: 'role', role: 'autre' }, { label: 'Autre', quand: 'x', outils: ['codex', 'cursor'] }, 'x');
+    const { role, launch } = open({ files: { local: [two, other] } });
+    await role(/^Duo/); await role(/^Sans rôle/); await role(/^Duo/);
+    expect(await launch()).toMatchObject({ role: 'duo', tool: 'cursor', toolFromRole: true });
+    await role(/^Autre/);
+    expect(await launch()).toMatchObject({ role: 'autre', tool: 'codex', toolFromRole: true });
+  });
+
+  it('a role that takes any agent leaves the one shown', async () => {
+    const two = roleFile({ kind: 'role', role: 'duo' }, { label: 'Duo', quand: 'x', outils: ['cursor', 'codex'] }, 'x');
+    const { role, launch } = open({ files: { local: [two, RELECTEUR] } });
+    await role(/^Duo/); await role(/^Relecteur/);
+    const sent = await launch();
+    expect(sent).toMatchObject({ role: 'relecteur', tool: 'cursor' }); expect(sent).not.toHaveProperty('toolFromRole');
+  });
+
   it('an agent that cannot hold the role’s autonomy is said before the launch', async () => {
     const prudent = roleFile({ kind: 'role', role: 'prudent' }, { label: 'Prudent', quand: 'x', outils: ['cursor', 'codex'], autonomie: 'demander' }, 'x');
     const { role, user, launch } = open({ files: { local: [prudent] } });
