@@ -4,6 +4,28 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.96.0 - 2026-12-31
+
+### Nouveautés
+
+- **Les commandes en arrière-plan, sous tes yeux.** Au-dessus du champ de réponse, « Commandes » liste ce que ton agent laisse tourner en arrière-plan, et depuis quand. Au bas du fil, la commande en cours porte sa description plutôt que sa ligne de commande. Cela marche pour Claude Code.
+- **Dans l'Atelier, un agent dont une commande tourne encore reste au travail.** Son tour est fini, mais son cercle le dit, avec la durée. Avant, il passait pour disponible.
+- **L'Atelier montre les tâches entre tes agents.** Un trait porte le nombre de tâches en cours et en attente, à la place du nombre de messages. Un clic les ouvre dans l'onglet « Tâches », à côté des messages. Le chat d'un agent a aussi son onglet « Tâches ».
+
+### Corrections
+
+- **Atelier :** la zone d'un projet s'agrandit et se resserre avec son nombre d'agents. Avant, elle restait trop grande après un départ.
+- **Atelier :** sous un agent, tu lis ce qu'il fait maintenant, et plus sa première demande. Le coin de Ledge et les boutons « Détacher » et « Ramener » n'y sont plus : le menu de l'onglet détache et ramène l'Atelier.
+- **Téléphone :** l'image d'une question ouverte trop tôt finit par s'afficher. Ouverte avant que l'app soit reconnectée à ton PC, elle affichait « Image indisponible » et ne réessayait jamais.
+- **Ligne de commande :** la sortie d'une commande `ledge` envoyée à un autre programme n'est plus coupée à 64 Ko, par exemple avec `ledge status --json`.
+
+### Autres
+
+- **`ledge tui` n'existe plus.** Ledge Desktop et le téléphone le remplacent. La mise à jour retire aussi le profil « Ledge » qu'il avait ajouté à Windows Terminal. Un téléphone se lie et se retire maintenant depuis Ledge Desktop seulement.
+- Les commandes en arrière-plan demandent aussi la mise à jour du démon.
+- L'Atelier ne montre pas encore les tâches des agents d'une autre machine.
+- L'accueil du site montre les issues GitHub dans Missions.
+
 ## 0.95.0 - 2026-12-31
 
 ### Nouveautés
