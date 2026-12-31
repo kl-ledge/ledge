@@ -4,6 +4,18 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.95.1 - 2026-12-31
+
+### Corrections
+
+- **Sur le téléphone, l'image d'une question ouverte trop tôt finit par s'afficher.** Si tu ouvrais une question avant que l'app soit reconnectée à ton PC, par exemple depuis une notification, elle affichait « Image indisponible » et ne réessayait jamais. L'image arrive maintenant dès que le lien revient.
+
+### Autres
+
+- L'accueil du site montre les issues GitHub dans Missions.
+
+Rien d'autre ne change dans Ledge Desktop ni dans le démon.
+
 ## 0.95.0 - 2026-12-31
 
 ### Nouveautés
