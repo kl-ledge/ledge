@@ -10,7 +10,7 @@ import { execForge, type ForgeRun } from '../src/daemon/forge/run.js';
 // are stand-ins whose « repo clone » runs git. Nothing leaves this machine.
 const HOST = 'git.example.test', REPO = 'team/shop';
 let root: string, home: string, forge: string, bare: string, local: string, seed: string, env: NodeJS.ProcessEnv, head: string;
-let copies: ForgeCopies; let runs: string[][]; let breakClone: string | null;
+let copies: ForgeCopies; let runs: string[][]; let breakClone: string | null; let before: ((args: string[]) => void) | null;
 
 const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, env, stdio: 'pipe' }).toString().trim();
 const commit = (cwd: string, file: string, text: string): string => { writeFileSync(join(cwd, file), text); git(cwd, 'add', file); git(cwd, 'commit', '-q', '-m', `change ${file}`); return git(cwd, 'rev-parse', 'HEAD'); };
@@ -29,10 +29,11 @@ beforeEach(() => {
   git(root, 'clone', '-q', `https://${HOST}/${REPO}.git`, local);
   // Request 7: its branch, and the reference the forge keeps for it.
   git(seed, 'checkout', '-q', '-b', 'feat/x'); head = commit(seed, 'b.txt', 'two'); git(seed, 'push', '-q', 'origin', 'feat/x', 'HEAD:refs/merge-requests/7/head');
-  runs = []; breakClone = null;
+  runs = []; breakClone = null; before = null;
   const real = execForge(async () => env);
   const run: ForgeRun = async (file, args, opts) => {
     runs.push([file, ...args]);
+    before?.(args);
     if (file === 'git') return real(file, args, opts);
     const [, , repo, dir, , ...flags] = args;
     if (breakClone) { mkdirSync(join(dir!, '.git'), { recursive: true }); return { code: 1, stdout: '', stderr: `Cloning into '${dir}'...\n${breakClone}` }; }
@@ -131,6 +132,19 @@ describe('asked again for the same request', () => {
     expect(await open({ local })).toEqual({ path: folder('7-2'), cloned: false });
     expect(readFileSync(join(folder(), 'a.txt'), 'utf8')).toBe('unsaved');
   });
+  it('starts again from one whose making was cut short, its folder there or not', async () => {
+    const cut = () => { git(local, 'worktree', 'add', '-q', '--detach', folder(), 'HEAD'); const dir = git(folder(), 'rev-parse', '--absolute-git-dir'); writeFileSync(join(dir, 'locked'), 'initializing'); rmSync(join(folder(), 'a.txt')); };
+    git(local, 'fetch', '-q'); mkdirSync(join(home, 'worktrees', HOST, REPO), { recursive: true });
+    cut(); expect(await open({ local })).toEqual({ path: folder(), cloned: false }); expect(git(folder(), 'status', '--porcelain')).toBe('');
+    git(local, 'worktree', 'remove', folder()); cut(); rmSync(folder(), { recursive: true });
+    expect(await open({ local })).toEqual({ path: folder(), cloned: false });
+  });
+  it('leaves nothing in the owner’s folder when the making fails', async () => {
+    before = args => { if (args.includes('update-ref')) { const dir = git(folder(), 'rev-parse', '--absolute-git-dir'); writeFileSync(join(dir, 'locked'), 'initializing'); rmSync(join(dir, 'HEAD')); writeFileSync(join(dir, 'HEAD'), 'broken'); } };
+    const away = join(root, 'away'); git(local, 'worktree', 'add', '-q', '--detach', away); rmSync(away, { recursive: true });
+    await expect(open({ local })).rejects.toThrow(); before = null;
+    expect(git(local, 'worktree', 'list')).toContain(away); expect(git(local, 'worktree', 'list').split('\n')).toHaveLength(2); expect(existsSync(folder())).toBe(false);
+  });
   it('makes it again when its folder was removed by hand', async () => {
     await open({ local }); rmSync(folder(), { recursive: true });
     expect(await open({ local })).toEqual({ path: folder(), cloned: false });
@@ -181,6 +195,52 @@ describe('closing a copy', () => {
   it('keeps an unpushed commit when the forge does not answer', async () => {
     await open({ local }); commit(folder(), 'd.txt', 'x'); renameSync(bare, `${bare}.away`);
     await kept(/not pushed/);
+  });
+  it.each([['the owner’s clone', true], ['Ledge’s own clone', false]])('keeps a commit left for another one with a checkout, in %s', async (_n, mine) => {
+    await open(mine ? { local } : {}); const sha = commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '--detach', 'origin/main');
+    await kept(/not pushed/);
+    expect(await open(mine ? { local } : {})).toMatchObject({ path: folder('7-2') });
+    git(folder(), 'push', '-q', 'origin', `${sha}:refs/heads/saved`);
+    await removed();
+  });
+  it('a commit put on a branch as it was, then corrected and pushed, is not one left behind', async () => {
+    await open({ local }); commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '-b', 'fix'); writeFileSync(join(folder(), 'd.txt'), 'y'); git(folder(), 'commit', '-q', '-a', '--amend', '-m', 'better');
+    git(folder(), 'push', '-q', 'origin', 'HEAD:refs/heads/fix');
+    await removed();
+  });
+  it('removes one used again after the request was rewritten', async () => {
+    await open({ local }); git(seed, 'commit', '-q', '--amend', '-m', 'again'); const next = git(seed, 'rev-parse', 'HEAD'); git(seed, 'push', '-q', '-f', 'origin', 'HEAD:feat/x', 'HEAD:refs/merge-requests/7/head');
+    await open({ local, headSha: next }); git(local, 'fetch', '-q', '--prune');
+    await removed();
+  });
+  it('keeps one whose history of moves is gone', async () => {
+    await open({ local }); git(folder(), 'reflog', 'expire', '--expire=all', '--expire-unreachable=all', 'HEAD');
+    await kept(/moves/);
+  });
+  it('has that history even where the owner turned it off', async () => {
+    git(local, 'config', 'core.logAllRefUpdates', 'false'); await open({ local }); commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '--detach', 'origin/main');
+    await kept(/not pushed/);
+  });
+  it('keeps the last copy of a clone where only a local tag holds a commit; the forge’s own tags hold nothing back', async () => {
+    git(seed, 'checkout', '-q', '--detach'); commit(seed, 'r.txt', 'r'); git(seed, 'tag', 'v1'); git(seed, 'push', '-q', 'origin', 'v1');
+    await open(); git(folder(), 'fetch', '-q', '--tags'); commit(folder(), 'd.txt', 'x'); git(folder(), 'tag', 'wip'); git(folder(), 'reset', '-q', '--hard', head);
+    await kept(/wip/); git(folder(), 'tag', '-d', 'wip');
+    await removed(); expect(existsSync(clone())).toBe(false);
+  });
+  it('keeps a commit made while it is being closed', async () => {
+    await open(); before = args => { if (args.includes('refs/stash') && args.includes('--verify') && existsSync(folder()) && !existsSync(join(folder(), 'late.txt'))) commit(folder(), 'late.txt', 'x'); };
+    await kept(/while/); expect(existsSync(clone())).toBe(true);
+  });
+  it('removes the clone when its last copy was deleted by hand, unless that copy had a commit not pushed', async () => {
+    await open(); rmSync(folder(), { recursive: true });
+    await removed(); expect(existsSync(clone())).toBe(false);
+    await open(); commit(folder(), 'd.txt', 'x'); rmSync(folder(), { recursive: true });
+    await removed(); expect(existsSync(clone())).toBe(true);
+  });
+  it('reads a repository whose list of files is longer than a forge’s answer may be', async () => {
+    let bound: number | undefined; const small: ForgeRun = async (f, a, o) => { if (a.includes('ls-files')) bound = o?.maxOutput; return execForge(async () => env)(f, a, o); };
+    copies = createForgeCopies(home, small); await open({ local }); await removed();
+    expect(bound).toBeGreaterThan(50 * 1024 * 1024);
   });
   it('keeps one in the middle of a rebase', async () => {
     await open({ local }); git(folder(), 'checkout', '-q', '--detach');
