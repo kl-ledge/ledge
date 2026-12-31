@@ -37,6 +37,8 @@ export interface ForgeService {
   state(): ForgeStateMessage;
   onChange(cb: () => void): () => void;
   refresh(): Promise<void>;
+  /** The hosts whose requests were all read, none of their lists in error: a request they no longer list is gone. */
+  readHosts(): ReadonlySet<string>;
   start(): void;
   stop(): void;
   /** Kept 30 s. Throws ForgeRefusal (`unavailable`: not a followed request) or ForgeError. */
@@ -365,6 +367,14 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     state,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     refresh,
+    readHosts() {
+      const out = new Set<string>();
+      for (const k of mine.keys()) {
+        const host = k.slice(k.indexOf(':') + 1), st = statuses.get(k);
+        if (!backoff.has(k) && !backoff.has(`mine:${k}`) && (!st || st.status === 'ok')) out.add(host.toLowerCase());
+      }
+      return out;
+    },
     start() {
       if (started) return;
       started = true;

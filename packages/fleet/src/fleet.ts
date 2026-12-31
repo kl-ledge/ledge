@@ -1,11 +1,11 @@
-import { openRigUpdateActs, joinPath, samePath, broadcastLabel, broadcastRecipient, BROADCAST_LABEL_MAX, BROADCAST_SESSIONS_MAX, ClientMessageSchema, MESSAGE_MAX, ContextPrefsSchema, isArchived, projectOf, IslandPrefsSchema, UsagePrefsSchema, type UsagePrefs, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeStateMessage, type PrDetail, type RefusalCode, LEDGE_GIVER, ProjectsSchema, type Task, type IslandPrefs, type MobileState, type Projects, type ClientMessage, type Machine, type Routine, type ServerMessage, type Session, type Tool, type ImageUpload, type BrowserLive, type BrowserHand, type BrowserDialog } from '@ledge/protocol';
+import { openRigUpdateActs, joinPath, samePath, broadcastLabel, broadcastRecipient, BROADCAST_LABEL_MAX, BROADCAST_SESSIONS_MAX, ClientMessageSchema, MESSAGE_MAX, ContextPrefsSchema, isArchived, projectOf, IslandPrefsSchema, UsagePrefsSchema, type UsagePrefs, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeDeskMessage, type ForgeStateMessage, type PrDetail, type RefusalCode, LEDGE_GIVER, ProjectsSchema, type Task, type IslandPrefs, type MobileState, type Projects, type ClientMessage, type Machine, type Routine, type ServerMessage, type Session, type Tool, type ImageUpload, type BrowserLive, type BrowserHand, type BrowserDialog } from '@ledge/protocol';
 import { createDaemonClient, type DaemonClient, type DaemonStatus } from './client';
 import { LOCAL_MACHINE, loadMachines, machineUrl, parseMachines, probeMachine, qualify, shellCommand, splitId, terminalCommand, type BroadcastResult, type MachineConfig, type MobileError, type MachineState } from './machines';
 import type { TokenSource } from './token';
 import type { FleetFollowedSession, FleetForgeStatus, FleetPullRequest } from './forge';
 import { applyRoutineChange, fleetRoutines, type RoutineAsk, type RoutineFailure } from './routines';
 import { createFleetLinks } from './links';
-import { qualifyRemote, seenClones, unqualifyRemote, withFoundClones, withoutUrls } from '@ledge/protocol';
+import { prKey, qualifyRemote, seenClones, unqualifyRemote, withFoundClones, withoutUrls } from '@ledge/protocol';
 import type { RemoteProjects } from './machines';
 
 type Snapshot = Extract<ServerMessage, { type: 'snapshot' }>;
@@ -294,10 +294,12 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   let operatorResults: ReadonlyMap<string, OperatorResult[]> = new Map();
   /** Each machine's last `forge.state` (lot 8a), sessions qualified; a machine that falls takes its own out. */
   let forgeStates: ReadonlyMap<string, ForgeStateMessage> = new Map();
+  /** The local daemon's `forge.desk`: the requests hidden and the files seen. */
+  let desk: ForgeDeskMessage | null = null;
   const forgeListeners = new Set<() => void>();
   type ForgeFailure = { code: RefusalCode | 'offline' | 'outdated'; message: string };
   /** `forge.detail` / `forge.act` requestId -> the machine asked; `settle` when `prDetail` / `prAct` waits on it. */
-  const forgeAsks = new Map<string, { machine: string; kind: 'detail' | 'act'; settle?: (ok: boolean, value: unknown) => void }>();
+  const forgeAsks = new Map<string, { machine: string; kind: 'detail' | 'act' | 'desk'; settle?: (ok: boolean, value: unknown) => void }>();
   let forgeSeq = 0;
   /** Each machine's routines (spec 2026-11-23), as its daemon last listed them: kept while it is down (the list « du dernier
    *  relevé »), taken out when the machine is removed. */
@@ -319,13 +321,14 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     for (const [rid, a] of routineAsks) if (a.machine === machine) { routineAsks.delete(rid); a.settle(false, { code, message } satisfies RoutineFailure); }
   };
   const forgeChanged = () => { forgeListeners.forEach(fn => fn()); listeners.forEach(fn => fn()); };
-  const dropForge = (machine: string) => { if (forgeStates.has(machine)) { const next = new Map(forgeStates); next.delete(machine); forgeStates = next; forgeChanged(); } };
+  const dropForge = (machine: string) => { if (machine === 'local' && desk) { desk = null; forgeChanged(); } if (forgeStates.has(machine)) { const next = new Map(forgeStates); next.delete(machine); forgeStates = next; forgeChanged(); } };
   /** Each pending request of `machine` is answered `ok: false` with `code` (offline when it fell, outdated when its daemon does not know forge.*). */
   const answerFailedForge = (machine: string, code: 'offline' | 'outdated') => {
     const message = code === 'offline' ? 'hors ligne' : 'version trop ancienne';
     for (const [requestId, a] of forgeAsks) if (a.machine === machine) {
       forgeAsks.delete(requestId);
       if (a.settle) a.settle(false, { code, message } satisfies ForgeFailure);
+      else if (a.kind === 'desk') emit({ type: 'forge.desk.reply', requestId, ok: false, message });
       else emit(a.kind === 'detail' ? { type: 'forge.detail.reply', requestId, ok: false, message } : { type: 'forge.act.reply', requestId, ok: false, message });
     }
   };
@@ -592,6 +595,15 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       forgeStates = new Map(forgeStates).set(machine, tagged); forgeChanged();
       emit(tagged); return;
     }
+    // One desk for every request: the local daemon's, whatever another machine keeps for its own windows.
+    if (m.type === 'forge.desk') { if (machine === 'local') { desk = m; forgeChanged(); } return; }
+    if (m.type === 'forge.desk.reply') {
+      const a = forgeAsks.get(m.requestId);
+      if (a?.machine !== machine) return;
+      forgeAsks.delete(m.requestId);
+      if (!a.settle) emit(m); else if (m.ok) a.settle(true, undefined); else a.settle(false, { code: 'unavailable', message: m.message ?? '' } satisfies ForgeFailure);
+      return;
+    }
     // The routines: the list per machine, each change from any front, and the answer to a command, from the machine asked.
     if (m.type === 'routine.listed') { setRoutines(machine, m.routines); return; }
     if (m.type === 'routine.changed') { setRoutines(machine, applyRoutineChange(routineLists.get(machine) ?? [], m)); return; }
@@ -673,7 +685,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       if (m.request === 'openrig.queue') { answerFailedRigs(machine, 'outdated', ['queue']); return; }
       if (m.request === 'openrig.row') { answerFailedRigs(machine, 'outdated', ['row']); return; }
       if (m.request?.startsWith('openrig.')) { answerFailedRigs(machine, 'outdated'); return; }
-      if (m.request === 'forge.detail' || m.request === 'forge.act') { answerFailedForge(machine, 'outdated'); return; }
+      if (m.request === 'forge.detail' || m.request === 'forge.act' || m.request === 'forge.desk.set') { answerFailedForge(machine, 'outdated'); return; }
       if (m.request === 'routine.list') return;
       // Only a daemon that does not announce routines is too old for them; one that does refused this message's content (an
       // older one of those answers a schema failure this way, issue #22): a refusal of the form, not a version problem.
@@ -811,9 +823,9 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     });
   }
   /** `prDetail` / `prAct`: the request sent through `send`, its answer (or « hors ligne ») settling the promise. */
-  function forgeAsk<T>(msg: Extract<ClientMessage, { type: 'forge.detail' | 'forge.act' }>): Promise<T> {
+  function forgeAsk<T>(msg: Extract<ClientMessage, { type: 'forge.detail' | 'forge.act' | 'forge.desk.set' }>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      forgeAsks.set(msg.requestId, { machine: msg.machineId ?? 'local', kind: msg.type === 'forge.detail' ? 'detail' : 'act', settle: (ok, v) => (ok ? resolve(v as T) : reject(v)) });
+      forgeAsks.set(msg.requestId, { machine: msg.type === 'forge.desk.set' ? 'local' : msg.machineId ?? 'local', kind: msg.type === 'forge.detail' ? 'detail' : msg.type === 'forge.act' ? 'act' : 'desk', settle: (ok, v) => (ok ? resolve(v as T) : reject(v)) });
       api.send(msg);
     });
   }
@@ -825,6 +837,13 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     send(msg) {
       // The usage threshold and « Compris » go to the machine named (local by default); a front sends them to each machine it
       // means. Before the session routing below: an alert's `id` is not a session's. An offline machine: nothing to send.
+      if (msg.type === 'forge.desk.set') {
+        const target = peers.get('local');
+        forgeAsks.set(msg.requestId, { machine: 'local', kind: 'desk', settle: forgeAsks.get(msg.requestId)?.settle });
+        if (!available(target)) { answerFailedForge('local', 'offline'); return; }
+        if (!target!.snapshot?.daemon?.forgeDesk) { answerFailedForge('local', 'outdated'); return; }
+        target!.client.send(msg); return;
+      }
       // A request's detail and actions go to the machine that read it (`machineId`, local by default); a daemon without `forge` is too old.
       if (msg.type === 'forge.detail' || msg.type === 'forge.act') {
         const machine = msg.machineId ?? 'local', target = peers.get(machine);
@@ -1087,6 +1106,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       prAct(prId, machineId, action) {
         return forgeAsk<{ command: string }>({ type: 'forge.act', requestId: `forge-${Date.now()}-${++forgeSeq}`, prId, machineId, action });
       },
+      desk: () => desk,
+      setDesk(url, change) { return forgeAsk<void>({ type: 'forge.desk.set', requestId: `forge-${Date.now()}-${++forgeSeq}`, key: prKey(url), ...change }); },
       setUsageAlert(alert) {
         const prefs = UsagePrefsSchema.parse({ alert });
         // One threshold for every machine (M7): each daemon keeps its own copy, so each is told.

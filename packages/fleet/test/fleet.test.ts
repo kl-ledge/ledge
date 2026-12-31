@@ -484,6 +484,31 @@ describe('multi-machine connections', () => {
       local.emit({ type: 'forge.detail.reply', requestId: d.requestId, ok: true, detail: { pr: pr(226, ['same']), description: '', author: 'pim', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: 'gh pr merge', mergeBlockers: [] } });
       expect((await detail).pr.sessions).toEqual(['local:same']);
     });
+    it('one desk for every request: read from and written to the local daemon, whichever machine reads the request', async () => {
+      const { client, local, server, snapshot } = setup();
+      const url = 'https://GitLab.example/acme/shop/-/merge_requests/41/', key = 'https://gitlab.example/acme/shop/-/merge_requests/41';
+      local.emit({ ...snapshot, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true } });
+      expect(client.fleet!.desk()).toBeNull();
+      await expect(client.fleet!.setDesk(url, { hidden: AT })).rejects.toMatchObject({ code: 'outdated' });
+      local.emit({ ...snapshot, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true, forgeDesk: true } });
+      let changes = 0;
+      client.fleet!.onForge(() => changes++);
+      local.emit({ type: 'forge.desk', hidden: { [key]: AT }, seen: {} });
+      server.emit({ type: 'forge.desk', hidden: {}, seen: {} });
+      expect(client.fleet!.desk()).toEqual({ type: 'forge.desk', hidden: { [key]: AT }, seen: {} });
+      expect(changes).toBe(1);
+      const kept = client.fleet!.setDesk(url, { hidden: null });
+      const sent = local.sent.at(-1) as Extract<ClientMessage, { type: 'forge.desk.set' }>;
+      expect(sent).toMatchObject({ type: 'forge.desk.set', key, hidden: null });
+      expect(server.sent.filter(m => m.type === 'forge.desk.set')).toEqual([]);
+      local.emit({ type: 'forge.desk.reply', requestId: sent.requestId, ok: true });
+      await expect(kept).resolves.toBeUndefined();
+      const failed = client.fleet!.setDesk(url, { hidden: AT });
+      local.emit({ type: 'forge.desk.reply', requestId: (local.sent.at(-1) as Extract<ClientMessage, { type: 'forge.desk.set' }>).requestId, ok: false, message: 'disk full' });
+      await expect(failed).rejects.toMatchObject({ message: 'disk full' });
+      local.set('unreachable');
+      expect(client.fleet!.desk()).toBeNull();
+    });
     it('a daemon without forge: true does not count: its request is « version trop ancienne »', async () => {
       const { client, server } = setup();
       await expect(client.fleet!.prDetail('github.com/x/y#1', 'server')).rejects.toMatchObject({ code: 'outdated' });

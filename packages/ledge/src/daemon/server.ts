@@ -127,6 +127,7 @@ import type { ForgeService } from './forge/service.js';
 import { issuesSchemaRefusal } from './issues/commands.js';
 import type { IssueService } from './issues/service.js';
 import { ForgeError, ForgeRefusal } from './forge/types.js';
+import { createForgeDesk } from './forge/desk.js';
 import { execForge, installedCli, redact, type ForgeRun } from './forge/run.js';
 import { signedInHosts } from './forge/hosts.js';
 import { createIssue, issueBody, logExcerpt, systemLine } from './report.js';
@@ -724,7 +725,13 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   // The pull and merge requests, after every snapshot and on each change: to the local clients, and to the phones that asked (B5), which
   // the gateway gives no CLI message.
   const forge = opts.forge;
-  const unsubscribeForge = forge?.onChange(() => { const m = forge.state(); for (const c of localClients) send(c, m); gateway?.forward(m); });
+  // The requests hidden and the files seen, told to the local clients only: the phone shows neither.
+  const desk = createForgeDesk(join(paths().dir, 'forge-desk.json'));
+  desk.onChange(() => { for (const c of localClients) send(c, desk.state()); });
+  const sweepDesk = (): void => { if (forge) { const st = forge.state(); desk.sync([...st.prs, ...(st.mine ?? [])], forge.readHosts()); } };
+  const deskTimer = setInterval(sweepDesk, 60 * 60_000);
+  deskTimer.unref();
+  const unsubscribeForge = forge?.onChange(() => { sweepDesk(); const m = forge.state(); for (const c of localClients) send(c, m); gateway?.forward(m); });
   /** A forge request that failed: a refusal keeps its code; an error of gh or glab its (redacted) message. */
   const forgeFailure = (e: unknown): { message: string; code?: RefusalCode } =>
     e instanceof ForgeRefusal ? { code: e.code, message: e.message } : e instanceof ForgeError ? { message: e.message } : { message: redact(e instanceof Error ? e.message : String(e)).slice(0, 400) };
@@ -1145,7 +1152,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true, forgeDesk: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -1157,6 +1164,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const links = linksMsg(); if (links) reply(links); // who wrote to whom today
     const u = usageMsg(); if (u) reply(u); // the harnesses' limits
     const on = notices.current(); if (on) reply({ type: 'operator.state', ...on }); // what the island should show (urgent asks, decisions)
+    if (forge) reply(desk.state()); // before the requests: a hidden one never shows for an instant
     if (forge) reply(forge.state()); // the pull and merge requests of the sessions' branches
     for (const m of browserLive.states()) reply(m); // last: the agents' browsers that are not `none`
     for (const m of browserLive.hands(reply)) reply(m); // and whose page someone has the hand on
@@ -2402,6 +2410,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         try { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: true, detail: await forge.detail(msg.prId, msg.log ? { log: msg.log } : {}) }); }
         catch (e) { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
       }
+      case 'forge.desk.set': {
+        try { await desk.set(msg.key, { hidden: msg.hidden, seen: msg.seen }); return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }); }
+        catch (e) { return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: false, message: (e as Error).message }); }
+      }
       case 'forge.act': {
         if (!forge) return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
         try { return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: true, ...await forge.act(msg.prId, msg.action) }); }
@@ -3268,6 +3280,6 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     hookEdits: (id: string) => (agyEdits.get(id) ?? []).map(({ path, body, tool }) => ({ path, body, tool })),
     hookCommands: (id: string) => heldCommands.list(id),
     modeBusy: (id: string) => modeSwitching.has(id),
-    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of [...unsubscribeHistory, ...unsubscribeLinks]) u(); clearTimeout(linksTimer); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
+    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); clearInterval(deskTimer); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of [...unsubscribeHistory, ...unsubscribeLinks]) u(); clearTimeout(linksTimer); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
   };
 }

@@ -252,3 +252,23 @@ export function prRoleCounts(prs: readonly PullRequest[]): Record<PrRoleFilter, 
   return { all: open.length, author: n('author'), assignee: n('assignee'), reviewer: n('reviewer') };
 }
 
+
+/** A request's own key across machines, windows and remotes: its web address, whose case and final `/` do not count. */
+export const prKey = (url: string): string => url.trim().replace(/\/+$/, '').toLowerCase();
+
+// What the owner did with the requests, kept by their own machine's daemon whichever machine reads them (spec 2026-12-31-mr-pr, §8).
+/** One request: the `updatedAt` it was hidden at, and the files marked « Vu » with the print of the patch then seen. */
+export const ForgeDeskEntrySchema = z.object({ hidden: z.string().optional(), seen: z.record(z.string()).optional() });
+/** The whole desk, by `prKey`, after each snapshot and on every change. */
+export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), hidden: z.record(z.string()), seen: z.record(z.record(z.string())) });
+export type ForgeDeskMessage = z.infer<typeof ForgeDeskMessageSchema>;
+/** `null` takes the mark back. */
+const ForgeDeskChangeSchema = z.object({
+  hidden: z.string().datetime().nullable().optional(),
+  seen: z.object({ path: z.string().min(1).max(4096), print: z.string().min(1).max(100).nullable() }).optional()
+});
+export type ForgeDeskChange = z.infer<typeof ForgeDeskChangeSchema>;
+/** Client → its local daemon; `key`: the request's `prKey`. */
+export const ForgeDeskSetSchema = z.object({ type: z.literal('forge.desk.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), ...ForgeDeskChangeSchema.shape });
+export type ForgeDeskSet = z.infer<typeof ForgeDeskSetSchema>;
+export const ForgeDeskReplySchema = z.object({ type: z.literal('forge.desk.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional() });

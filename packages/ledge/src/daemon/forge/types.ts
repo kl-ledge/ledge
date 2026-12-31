@@ -1,4 +1,4 @@
-import type { ForgeAction, PipeStatus, PrDetail, PrRole, PrState, PullRequest, RefusalCode } from '@ledge/protocol';
+import { prKey, type ForgeAction, type PipeStatus, type PrDetail, type PrRole, type PrState, type PullRequest, type RefusalCode } from '@ledge/protocol';
 import { classify, errorText, type ForgeRepo, type ForgeRunResult } from './run.js';
 
 /** A request as a reader gives it: no sessions yet, and why it could not be merged apart from its pipeline (R5). */
@@ -34,7 +34,7 @@ export interface MinePr { pr: ReadPr; repo: ForgeRepo; roles: PrRole[] }
  * built from the git remote's path, whose case may differ, or which may still name a renamed or moved repository (the forge
  * redirects); the forge's own address is canonical in both reads (review of 8c552e4a, M1).
  */
-export const sameRequestKey = (pr: Pick<ReadPr, 'url'>): string => pr.url.trim().replace(/\/+$/, '').toLowerCase();
+export const sameRequestKey = (pr: Pick<ReadPr, 'url'>): string => prKey(pr.url);
 /** The roles in their fixed order (author, assignee, reviewer), each once. */
 export const ROLE_ORDER: readonly PrRole[] = ['author', 'assignee', 'reviewer'];
 export const sortRoles = (roles: Iterable<PrRole>): PrRole[] => { const set = new Set(roles); return ROLE_ORDER.filter(r => set.has(r)); };
