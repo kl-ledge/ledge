@@ -32,22 +32,25 @@ export function commentable(file: PrFile, patch: string): ReadonlyMap<number, Li
   return new Map(diffRows(patch).filter((r): r is DiffRow & { new: number } => (r.kind === 'add' || r.kind === 'same') && r.new !== undefined).map(r => [r.new, place(r)]));
 }
 
-/** Where a comment written on an older head goes now: the only line that still says the same, or, among lines that repeat, the only one
- *  between the same neighbours. `before`: the files of the head it was written on, when this page has read them. Null when that cannot be
- *  told, and the user looks at it again: a comment never goes to a line that only looks like its own. */
-export function anchorOf(text: LineText, files: readonly PrFile[], before?: readonly PrFile[]): LineText['at'] | null {
+/** Where a comment written on an older head goes now. `sure`: its line is known for certain, by the files of the head it was written on
+ *  (`before`, when this page has read them): the only line that says the same in both, or, when it repeats, the only one between the same
+ *  neighbours. Not sure, it is a likely place the user confirms. Null when nothing can be told. */
+export function anchorOf(text: LineText, files: readonly PrFile[], before?: readonly PrFile[]): { at: LineText['at']; sure: boolean } | null {
   const file = files.find(f => f.path === text.at.path || f.from === text.at.path);
   if (file?.patch === undefined || !text.at.code) return null;
-  const now = commentable(file, file.patch), same = [...now.values()].filter(x => x.code!.slice(1) === text.at.code!.slice(1));
-  const old = before?.find(f => f.path === text.at.path);
+  type Places = ReadonlyMap<number, LineText['at']>;
+  const says = (of: Places, n: number) => of.get(n)?.code?.slice(1), alike = (of: Places) => [...of.values()].filter(x => x.code!.slice(1) === text.at.code!.slice(1));
+  const now = commentable(file, file.patch), same = alike(now), old = before?.find(f => f.path === text.at.path);
   if (old?.patch !== undefined) {
-    if (old.patch === file.patch) return same.find(x => x.line === text.at.line) ?? null;
-    const was = commentable(old, old.patch), says = (of: ReadonlyMap<number, LineText['at']>, n: number) => of.get(n)?.code?.slice(1);
+    if (old.patch === file.patch) { const at = same.find(x => x.line === text.at.line); return at ? { at, sure: true } : null; }
+    const was = commentable(old, old.patch);
     const near = same.filter(x => [-1, 1].every(d => { const a = says(was, text.at.line + d); return a !== undefined && a === says(now, x.line + d); }));
-    if (near.length === 1) return near[0]!;
+    if (near.length === 1) return { at: near[0]!, sure: true };
+    // It was there more than once: the one left may well be another.
+    if (alike(was).length > 1) return null;
   }
   // A brace or an empty line alone in the patch proves nothing: its own may have left it.
-  return same.length === 1 && /\w/.test(text.at.code) ? same[0]! : null;
+  return same.length === 1 && /\w/.test(text.at.code) ? { at: same[0]!, sure: old?.patch !== undefined } : null;
 }
 
 /** How long after the last key a text is kept by the daemon. */
@@ -109,17 +112,22 @@ export function useWriting(field: string, text: PrText | undefined, save: (body:
     if (live.current.dirty) flush().catch(() => {});
     return () => { live.current.on = false; clearTimeout(timer.current); if (live.current.dirty) flush().catch(() => {}); };
   }, [flush]);
-  return { body, write, flush, error };
+  /** Adds a paragraph to what is written, whatever is still on its way; when it cannot be kept, it is taken out again. */
+  const append = (more: string): Promise<unknown> => {
+    const before = live.current.body.trimEnd(), next = before ? `${before}\n\n${more}` : more;
+    write(next);
+    return flush().catch((e: unknown) => { if (live.current.body === next) write(before); throw e; });
+  };
+  return { body, write, flush, append, error };
 }
 
 /** Whether the request no longer changes the comment's file. */
 export const fileGone = (text: LineText, files: readonly PrFile[]): boolean => !files.some(f => f.path === text.at.path || f.from === text.at.path);
 
 /** Puts a comment that has no line any more at the end of the general message, then aside: in that order, so that it is always somewhere. */
-export async function toGeneral(review: Review, id: string, body: string): Promise<void> {
-  const general = generalText(review.texts), before = (UNSAVED.get(`${review.pr}:general`) ?? general?.body ?? '').trimEnd(), text = review.texts.find(x => x.id === id);
-  await review.save({ ...(general ? { id: general.id } : {}), at: { kind: 'general' }, body: before ? `${before}\n\n${body}` : body, state: 'kept', headSha: review.headSha });
-  if (text) await review.save({ id, at: text.at, body, state: 'dropped', headSha: text.headSha });
+export async function toGeneral(review: Review, text: LineText, body: string): Promise<void> {
+  await review.general.current!(body);
+  await review.save({ id: text.id, at: text.at, body, state: 'dropped', headSha: text.headSha });
 }
 
 /** The review as the page holds it: its texts, how to keep one, and the head they are written on. */
@@ -129,6 +137,10 @@ export interface Review {
   texts: readonly PrText[]; save: SaveText; headSha: string;
   /** A publication is on its way: its texts cannot be changed. */
   locked: boolean;
+  /** Adds to the general message, through its field; null when there is none to add to. */
+  general: { current: ((more: string) => Promise<unknown>) | null };
+  /** The request can still be reviewed. */
+  open: boolean;
   /** A failure in words. */
   reason(e: unknown): string;
 }

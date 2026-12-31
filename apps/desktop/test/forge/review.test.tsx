@@ -118,16 +118,30 @@ describe('commenting a line', () => {
   });
 
   it('on a new head, once looked at, a comment follows its line; one whose line is lost is to write again', async () => {
-    const p = pr(), old = { headSha: 'c'.repeat(40) }, at = (l: number, code: string): Partial<LineText> => ({ ...old, at: { kind: 'line', path: 'src/login.ts', line: l, side: 'new', code } });
-    const { texts, again } = await show(p, {}, [line('same', at(12, '+const ttl = 30;')), line('moved', at(40, ' const c = 3;')), line('lost', at(12, '+const ttl = 9;'))]);
-    await settle();
-    expect(texts().map(x => [x.id, x.state, (x as LineText).at.line, x.headSha === HEAD])).toEqual([['same', 'kept', 12, true], ['moved', 'kept', 13, true], ['lost', 'proposed', 12, false]]);
-    // Not while a push has not been looked at.
-    const next = 'b'.repeat(40);
-    await again({ ...p, headSha: next }); await settle();
+    const p = pr(), next = 'b'.repeat(40), { texts, again } = await show(p, {}, [line('a'), line('b', { at: { kind: 'line', path: 'src/login.ts', line: 11, side: 'new', code: '+const b = 2;' } })]);
+    // Not while the push has not been looked at.
+    await again({ ...p, headSha: next }, { files: [{ path: 'src/login.ts', added: 2, removed: 1, patch: PATCH.replace('+const b = 2;', '+const z = 0;\n+const b = 3;') }] }); await settle();
     expect(texts()[0]!.headSha).toBe(HEAD);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
-    expect(texts().map(x => x.headSha === next)).toEqual([true, true, false]);
+    expect(texts().map(x => [x.id, x.state, (x as LineText).at.line, x.headSha === next])).toEqual([['a', 'kept', 13, true], ['b', 'proposed', 11, false]]);
+  });
+
+  it('written on a head this page has not read, it goes to its likely line and the user confirms', async () => {
+    const { texts } = await show(pr(), {}, [line('t1', { headSha: 'c'.repeat(40), at: { kind: 'line', path: 'src/login.ts', line: 40, side: 'new', code: ' const c = 3;' } })]);
+    await settle();
+    expect(texts()[0]).toMatchObject({ state: 'proposed', at: { line: 13 }, headSha: 'c'.repeat(40) });
+    expect(screen.getByText('La branche a bougé : vérifie que c’est toujours la bonne ligne.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(texts()[0]).toMatchObject({ state: 'kept', at: { line: 13 }, headSha: HEAD });
+  });
+
+  it('the Tab key still reaches a file whose last reached line has left it', async () => {
+    const p = pr(), { again } = await show(p);
+    act(() => plus(13).focus());
+    const files = [{ path: 'src/login.ts', added: 1, removed: 0, print: 'y', patch: '@@ -10,1 +10,2 @@\n const a = 1;\n+const b = 2;' }];
+    await again({ ...p, headSha: 'b'.repeat(40) }, { files });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
+    expect(document.querySelectorAll('.prp-plus[tabindex="0"]')).toHaveLength(1);
   });
 
   it('gives an unchanged line both its numbers, and a renamed file its old path', () => {
@@ -192,12 +206,32 @@ describe('what is written is not lost', () => {
     onText.mockRejectedValueOnce({ message: 'disque plein' });
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
     expect(texts()[0]!.state).toBe('kept');
-    expect(screen.getByText('Texte non gardé : disque plein')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'src/old.ts' })).toHaveTextContent('Texte non gardé : disque plein');
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
     expect(texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]);
     expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveValue('Presque.\n\nTexte t1');
     fireEvent.click(go()); await settle();
     expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['new1'] }));
+  });
+
+  it('… whatever the field of that message is still keeping, one at a time and in one message', async () => {
+    const lost = line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } });
+    const type = () => fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Presque.' } });
+    const move = () => fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' }));
+    // A save that has just failed.
+    const one = await show(pr(), {}, [lost]);
+    one.onText.mockRejectedValueOnce({ message: 'non' });
+    type(); fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' })); await settle();
+    move(); await settle();
+    expect(one.texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]);
+    one.unmount(); await settle();
+    expect(one.texts()).toHaveLength(2);
+    // A first save still on its way.
+    const two = await show(pr(), {}, [lost]), real = two.onText.getMockImplementation()!;
+    two.onText.mockImplementationOnce(async x => { await new Promise(r => setTimeout(r, 40)); return real(x); });
+    type(); fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' }));
+    move();
+    await waitFor(() => expect(two.texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]));
   });
 
   it('a push while a comment is typed: the keyboard stays in it, at the same place', async () => {
@@ -227,11 +261,16 @@ describe('where a comment goes after a push', () => {
   const WAS = '@@ -1,2 +1,5 @@\n a();\n+if (x) {\n+  b();\n+}\n c();';
   const NOW_ = '@@ -1,2 +1,8 @@\n a();\n+if (y) {\n+  z();\n+}\n+if (x) {\n+  b();\n+}\n c();';
   it('a line that repeats is followed by its neighbours, never taken by its number', () => {
-    expect(anchorOf(on(4, '+}'), file(NOW_), file(WAS))?.line).toBe(7);
+    expect(anchorOf(on(4, '+}'), file(NOW_), file(WAS))).toMatchObject({ at: { line: 7 }, sure: true });
     expect(anchorOf(on(4, '+}'), file(NOW_))).toBeNull();
     expect(anchorOf(on(4, '+}'), file(WAS))).toBeNull();
-    expect(anchorOf(on(4, '+}'), file(WAS), file(WAS))?.line).toBe(4);
-    expect(anchorOf(on(3, '+  b();'), file(NOW_))?.line).toBe(6);
+    expect(anchorOf(on(4, '+}'), file(WAS), file(WAS))).toMatchObject({ at: { line: 4 }, sure: true });
+    expect(anchorOf(on(3, '+  b();'), file(NOW_))).toMatchObject({ at: { line: 6 }, sure: false });
+  });
+
+  it('the commented line taken out, the comment does not go to the one like it', () => {
+    const was = '@@ -0,0 +1,6 @@\n+f() {\n+  a();\n+  return null;\n+g() {\n+  b();\n+  return null;', now = '@@ -0,0 +1,5 @@\n+f() {\n+  a();\n+g() {\n+  b();\n+  return null;';
+    expect(anchorOf(on(3, '+  return null;'), file(now), file(was))).toBeNull();
   });
 });
 

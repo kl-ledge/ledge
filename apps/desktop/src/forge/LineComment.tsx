@@ -45,9 +45,9 @@ export function LineComment({ text, review, gone, focus, left = false }: { text:
         <small className="bad">{text.state === 'unsure' ? f.unsure : f.fileGone}</small>
         {(error ?? refused) !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error ?? refused))}</small>}
         <div className="prs-r">
-          {text.state !== 'unsure' && body.trim() && <button type="button" className="prs-btn" disabled={review.locked || stuck || moving} onClick={() => {
+          {review.open && text.state !== 'unsure' && body.trim() && <button type="button" className="prs-btn" disabled={review.locked || stuck || moving} onClick={() => {
             setMoving(true); setRefused(null);
-            toGeneral(review, text.id, body).catch(setRefused).finally(() => setMoving(false));
+            toGeneral(review, text, body).catch(setRefused).finally(() => setMoving(false));
           }}>{f.toGeneral}</button>}
           <button type="button" className="prs-btn q" disabled={review.locked || moving} onClick={() => set('dropped')}>{f.drop}</button>
         </div>

@@ -159,9 +159,12 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, writing, 
   const [print, setPrint] = useState(file.print);
   if (print !== file.print) { setPrint(file.print); setLoaded(null); }
   const patch = file.patch ?? (loaded && loaded !== 'busy' && 'patch' in loaded ? loaded.patch : undefined);
+  const shown = useRef(file.print);
+  shown.current = file.print;
   const load = () => {
+    const of = file.print, put = (x: NonNullable<typeof loaded>) => { if (shown.current === of) setLoaded(x); };
     setLoaded('busy');
-    readFile(file.path).then(p => setLoaded({ patch: p }), (e: unknown) => setLoaded({ error: reason(e), stale: (e as { code?: string } | null)?.code === 'stale' }));
+    readFile(file.path).then(p => put({ patch: p }), (e: unknown) => put({ error: reason(e), stale: (e as { code?: string } | null)?.code === 'stale' }));
   };
   const line = (text: string, action?: ReactNode) => <div className="prp-big" role={loaded && typeof loaded === 'object' && 'error' in loaded ? 'alert' : undefined}><span>{text}</span>{action}</div>;
   const body = (): ReactNode => {
@@ -208,7 +211,10 @@ function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullP
   }, [rows, writing?.texts]);
   // One « + » for the Tab key in each file, the last one reached; the arrows go from line to line.
   const first = places ? rows.findIndex(r => r.new !== undefined && r.kind !== 'hunk' && r.kind !== 'del' && places.has(r.new)) : -1;
-  const [stop, setStop] = useState<number>();
+  const [reached, setStop] = useState<number>();
+  const placed = (i: number | undefined) => { const r = i === undefined ? undefined : rows[i]; return r && r.kind !== 'hunk' && r.kind !== 'del' && r.new !== undefined ? places?.get(r.new) : undefined; };
+  // After a push that line may be gone, or carry none.
+  const stop = placed(reached) ? reached : first;
   if (!near) return <div ref={mount} className="prp-code" style={{ height: height ?? patch.split('\n').length * 20 + 8 }} />;
   const mine = (x: LineText) => <div key={x.id} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === x.id} /></div>;
   const talk = (...ids: (number | undefined)[]) => {
@@ -222,8 +228,8 @@ function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullP
     all[all.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
   };
   const plus = (i: number | undefined): ReactNode => {
-    const row = i === undefined ? undefined : rows[i], place = row && row.kind !== 'hunk' && row.kind !== 'del' && row.new !== undefined ? places?.get(row.new) : undefined;
-    return place && <button type="button" className="prp-plus" data-plus={place.line} tabIndex={i === (stop ?? first) ? 0 : -1} aria-label={t.forge.commentLine(place.line)} onFocus={() => setStop(i)} onKeyDown={step} onClick={() => writing!.onAdd!(place)}>+</button>;
+    const place = placed(i);
+    return place && <button type="button" className="prp-plus" data-plus={place.line} tabIndex={i === stop ? 0 : -1} aria-label={t.forge.commentLine(place.line)} onFocus={() => setStop(i)} onKeyDown={step} onClick={() => writing!.onAdd!(place)}>+</button>;
   };
   const anchor = (i: number | undefined) => (i !== undefined && i === wanted ? { 'data-hit': '' } : {});
   return (

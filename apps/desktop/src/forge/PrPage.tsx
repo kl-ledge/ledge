@@ -140,9 +140,10 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
   // The desk goes with the connection to the local daemon: while it is cut, what was written stays on screen.
+  const general = useRef<Review['general']['current']>(null);
   const held = useRef<{ texts: readonly PrText[]; save: SaveText }>(undefined);
   if (texts && onText) held.current = { texts, save: onText };
-  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', reason: e => reason(e as Failure) } : undefined;
+  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', general, open: !!detail.verdicts?.length, reason: e => reason(e as Failure) } : undefined;
   const moved = behind || (read !== null && detail !== null && read !== detail.pr.headSha), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
   // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
   // found again are to look at once more, never sent as they are.
@@ -154,8 +155,9 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
       const key = `${x.id}:${read}`;
       if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure') continue;
       anchored.current.add(key);
-      const at = anchorOf(x, detail.files, heads.current.get(x.headSha)), state = at && x.state !== 'proposed' ? 'kept' : 'proposed';
-      if (at || x.state !== 'proposed') review.save({ id: x.id, at: at ?? x.at, body: x.body, state, headSha: at ? read : x.headSha }).catch(() => anchored.current.delete(key));
+      const to = anchorOf(x, detail.files, heads.current.get(x.headSha)), at = to?.at ?? x.at, state = to?.sure && x.state !== 'proposed' ? 'kept' : 'proposed';
+      // Not sure of its line, it keeps the head it was written on: that is what asks the user to look.
+      if (to?.sure || at.line !== x.at.line || x.state !== 'proposed') review.save({ id: x.id, at, body: x.body, state, headSha: to?.sure ? read : x.headSha }).catch(() => anchored.current.delete(key));
     }
   });
   /** Sends the texts named with the verdict, on the head that was read. */

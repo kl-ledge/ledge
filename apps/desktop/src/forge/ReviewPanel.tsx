@@ -1,4 +1,4 @@
-import { useId, type JSX } from 'react';
+import { useId, useLayoutEffect, type JSX } from 'react';
 import type { PrDetail, PrVerdict } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import type { DiffTarget } from './PrChanges';
@@ -29,6 +29,11 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
   const { lines, general, gone, kept, stopped } = reviewState(detail, review.texts);
   const note = useWriting(`${review.pr}:general`, general, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: { kind: 'general' }, body: b, state, headSha: review.headSha }), b => (b.trim() ? 'kept' : 'dropped'),
     id => review.texts.some(x => x.id === id && x.state === 'sent'));
+  useLayoutEffect(() => {
+    const field = review.general;
+    field.current = note.append;
+    return () => { field.current = null; };
+  });
   const offered = detail.verdicts ?? [], chosen = offered.includes(verdict) ? verdict : offered[0];
   const said = note.body.trim() !== '', sending = publishing.s === 'sending';
   // GitHub refuses changes asked without a word on the whole.
