@@ -1,5 +1,6 @@
 import type { PrFact, PrSection } from '@ledge/protocol';
 import type { Messages } from '../i18n/messages';
+import { personName } from './names';
 
 /** A fact of `prFact` in words, the same in the table and on the page. `target`: the branch it goes into. */
 export function factText(f: PrFact, t: Messages, target: string): string {
@@ -9,7 +10,7 @@ export function factText(f: PrFact, t: Messages, target: string): string {
     case 'texts': return x.texts(f.count);
     case 'conflict': return x.conflict(target);
     case 'failed': return !f.job ? x.failed : f.infra ? x.noRunner(f.job) : x.failedJob(f.job);
-    case 'changes': return x.changes(f.by.join(', '));
+    case 'changes': return x.changes(f.by.map(personName).join(', '));
     case 'threads': return x.threads(f.count);
     case 'approvals': return x.approvals(f.given, f.required, f.noReviewer);
     case 'blocked': return x.blocked(x.reasons[f.reason] ?? f.reason.replaceAll('_', ' '));

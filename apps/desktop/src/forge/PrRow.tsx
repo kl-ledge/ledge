@@ -1,24 +1,10 @@
 import type { JSX, MouseEvent } from 'react';
-import { prFact, type PipeStatus, type PrSection } from '@ledge/protocol';
+import { prFact, type PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
+import { agoText, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
+import { firstName, personName } from './names';
 import { factAction, factText, factTone, type PrGesture } from './factText';
 import type { ShownPr } from './useForge';
-
-/** A login as a name: « lea.martin » reads « Lea Martin ». */
-export const personName = (login: string): string => login.split(/[ .]/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase() + w.slice(1)).join(' ') || login;
-
-/** A person's round mark with their initials, ticked once they approved. */
-export function Avatar({ login, me, approved = false }: { login: string; me?: string; approved?: boolean }): JSX.Element {
-  const { t } = useI18n();
-  const mine = login === me;
-  return <span className={`prs-av${approved ? ' y' : ''}`} title={mine ? t.forge.you : personName(login)}>{mine ? t.forge.you : personName(login).split(' ').map(w => [...w][0]).join('')}</span>;
-}
-
-/** The pipeline's stages as small bars, the same everywhere. */
-export const StageBars = ({ stages }: { stages: readonly PipeStatus[] }): JSX.Element =>
-  <span className="prs-stg" aria-hidden="true">{stages.map((s, i) => <i key={i} className={s} />)}</span>;
-
-const PIPE_TONE: Record<PipeStatus, string> = { ok: 'ok', fail: 'bad', run: 'info', wait: 'info', skip: 'mut', none: 'mut' };
 
 export interface PrRowProps {
   pr: ShownPr; section: PrSection; now: number;
@@ -40,23 +26,21 @@ export interface PrRowProps {
 export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
-  const ago = (iso: string) => f.ago(Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000)));
+  const ago = (iso: string) => agoText(t, iso, now);
   const fact = prFact(pr), tone = factTone(fact), action = factAction(fact, section, can);
-  const approved = pr.approvedBy ?? [], given = Math.max(approved.length, pr.approvals.given);
-  const required = fact.kind === 'approvals' ? fact.required : pr.approvals.required;
+  const { by: approved, given, met, text: approvals } = approvalsOf(pr, t);
   const name = (login: string) => (login === pr.me ? f.you : personName(login));
 
   const approval = () => {
     const people = [...new Set([...approved, ...(pr.reviewers ?? [])])].slice(0, 4);
-    const text = required ? f.ofRequired(given, required) : given ? f.approved : required === 0 || pr.mergeable ? f.notRequired : f.noApproval;
     return <>
       {people.length > 0 && <span className="prs-r wrap">{people.map(n => <Avatar key={n} login={n} me={pr.me} approved={approved.includes(n)} />)}</span>}
-      <small className={given > 0 && given >= (required ?? 0) ? 'ok' : undefined}>{text}{pr.reviewers?.length === 0 && !given ? f.andNoReviewer : ''}</small>
+      <small className={given > 0 && met ? 'ok' : undefined}>{approvals}{pr.reviewers?.length === 0 && !given ? f.andNoReviewer : ''}</small>
     </>;
   };
   const writer = () => <>
     {pr.author && <span className="prs-r"><Avatar login={pr.author} me={pr.me} /><span>{name(pr.author)}</span></span>}
-    <small>{approved.length ? f.approvedBy(approved.map(n => (n === pr.me ? f.byYou : personName(n).split(' ')[0]!)).join(', ')) : given ? f.approved : f.noApprovalYet}</small>
+    <small>{approved.length ? f.approvedBy(approved.map(n => (n === pr.me ? f.byYou : firstName(n))).join(', ')) : given ? f.approved : f.noApprovalYet}</small>
   </>;
   const talk = () => {
     const last = pr.lastComment;
@@ -73,7 +57,7 @@ export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onG
     <div className={`prs-tr${current ? ' on' : ''}${pr.stale ? ' stale' : ''}`} role="row" data-pr={pr.id} onClick={open}>
       <div role="cell" className="ttl">
         <b><button type="button" title={f.rowTip} aria-current={current || undefined} onClick={e => { e.stopPropagation(); open(e); }}>{pr.title}</button></b>
-        <small><span className="mono">{pr.ref}</span> · {pr.repo}{section === 'mine' && pr.author && pr.me && pr.author !== pr.me ? ` · ${f.from(personName(pr.author).split(' ')[0]!)}` : ''}{agent ? ` · ${agent}` : ''} · {ago(pr.updatedAt)}</small>
+        <small><span className="mono">{pr.ref}</span> · {pr.repo}{section === 'mine' && pr.author && pr.me && pr.author !== pr.me ? ` · ${f.from(firstName(pr.author))}` : ''}{agent ? ` · ${agent}` : ''} · {ago(pr.updatedAt)}</small>
       </div>
       <div role="cell" className="appr">{section === 'mine' ? approval() : writer()}</div>
       <div role="cell" className="com">{talk()}</div>

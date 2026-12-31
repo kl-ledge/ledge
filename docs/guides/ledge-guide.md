@@ -416,13 +416,15 @@ En tête, « Actives » ou « Toutes », la liste des dépôts et une recherche 
 
 #### MR ou PR (`pr`)
 
-Une MR ou une PR, en quatre vues :
-- « Vue d'ensemble » : la description, les détails, le graphe du pipeline, « Relancer », le journal du job échoué, « Demander à X de corriger », et la revue avec « Fusionner » (seulement avec un pipeline réussi et l'approbation requise, après confirmation) ;
-- « Discussion » : les fils de commentaires ; on répond, on résout, on envoie un fil à l'agent ou « Tout envoyer à X » ;
-- « Modifications » : les fichiers, avec leurs commentaires en ligne ;
-- « Commits ».
+Une MR ou une PR. En haut : sa référence, son dépôt, son ticket, son titre, qui l'a ouverte et quand, ses branches, « Ouvrir sur GitHub / GitLab ». Puis un bandeau dit où elle en est, avec le même fait que le tableau, et porte ce qui peut se faire tout de suite : « Relancer » le pipeline, « Demander à X de corriger », « Tout envoyer à X » (les fils ouverts), « Fusionner… » quand toutes les conditions sont réunies. La fusion se confirme dans le bandeau, avec la commande exacte.
 
-« Ouvrir sur GitHub / GitLab » est là aussi.
+Quatre onglets dessous :
+- « Fil » : les fils ouverts d'abord, avec les lignes de code autour du commentaire et « Voir dans le diff », puis la description, les commentaires généraux et les fils résolus, repliés ; on répond, on résout, on commente. Un texte commencé est gardé si on change d'onglet ;
+- les fichiers modifiés, avec leurs commentaires ;
+- « Pipeline » : les jobs par étape, et le journal du job choisi (celui qui a échoué d'abord) ;
+- « Commits » : un clic ouvre le commit sur sa forge.
+
+Elle s'ouvre sur les fichiers pour une relecture, sur le pipeline s'il a échoué, sinon sur le fil. À droite : qui a approuvé (un avis écrit en commentaire est montré à part, ce n'est pas une approbation), le pipeline, l'agent présent sur la branche, ce qu'il manque pour fusionner et les MR du même ticket.
 
 Y renvoyer l'utilisateur pour suivre une MR ou une PR, faire corriger un pipeline ou fusionner.
 

@@ -3,7 +3,7 @@
  * machine's forges and daemon let the view show, and the conditions of a merge. Pure: no React, no fleet.
  */
 import type { FleetForgeStatus, FleetPullRequest } from '@ledge/fleet';
-import type { PrDetail } from '@ledge/protocol';
+import { sectionOf, type PipeStatus, type PrComment, type PrDetail } from '@ledge/protocol';
 
 /** How a machine's requests can be read and acted on: its daemon answers and serves them, is down (the local one) or offline
  *  (another machine), or is too old to serve them (no `daemon.forge`). */
@@ -49,37 +49,37 @@ export const loginCommand = (forge: FleetForgeStatus['forge'], host: string): st
 /** Whether no forge at all can be read now (state 10's second text). */
 export const noForgeReadable = (forges: readonly FleetForgeStatus[]): boolean => forges.length > 0 && forges.every(f => f.status !== 'ok');
 
-const KNOWN = new Set(['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'pipeline_not_started']);
-/** A condition of a merge (state 6), met or not. */
+/** What a merge needs (the page's « Pour fusionner »), met or not. */
 export type MergeCondition =
-  | { ok: true; key: 'pipeline' | 'noCi' | 'noChanges' }
-  | { ok: true; key: 'approved'; given: number; required: number }
-  | { ok: false; key: 'draft' | 'not_open' | 'pipeline_fail' | 'pipeline_run' | 'pipeline_wait' | 'pipeline_skip' | 'pipeline_not_started' }
+  | { ok: true; key: 'approvals' | 'noApprovalNeeded' | 'pipeline' | 'noCi' | 'noConflict' | 'notDraft' }
+  | { ok: false; key: 'draft' | 'not_open' | 'conflict' | 'pipeline_not_started' }
+  | { ok: false; key: 'pipeline'; state: PipeStatus }
+  | { ok: false; key: 'approvals'; missing: number }
+  | { ok: false; key: 'changes_requested'; who: string[] }
+  /** The forge refuses it for a reason of its own, by its code when it gives one. */
+  | { ok: false; key: 'blocked'; reason?: string }
   /** A code this front does not know: shown as is (the contract). */
-  | { ok: false; key: 'raw'; code: string }
-  | { ok: false; key: 'approvals'; given: number; required: number }
-  | { ok: false; key: 'changes_requested'; who: string };
+  | { ok: false; key: 'raw'; code: string };
 
-/** The conditions of a merge, refused ones first as the daemon gives them, then the met ones (state 6, 7). Every reason at
- *  once. `pipeline` is told by the pipeline's own state; `none` reaches the front only for a repository without any CI. */
-export function mergeConditions(pr: Pick<FleetPullRequest, 'pipeline' | 'approvals'>, detail: Pick<PrDetail, 'mergeBlockers' | 'reviewers'>): MergeCondition[] {
+const KNOWN = new Set(['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'pipeline_not_started', 'conflict', 'forge']);
+/** The conditions of a merge, always in the same order: the approvals, the pipeline, the conflicts, the draft, then what else stops it.
+ *  The daemon's codes decide; the pipeline's own state names its reason (`none` reaches the front only for a repository without any
+ *  CI). An older daemon does not tell the conflicts: nothing is claimed about them. */
+export function mergeConditions(pr: Pick<FleetPullRequest, 'pipeline' | 'approvals' | 'state' | 'conflict' | 'blocked'>, detail: Pick<PrDetail, 'mergeBlockers' | 'reviewers'>): MergeCondition[] {
   const b = new Set(detail.mergeBlockers);
-  const required = Math.max(1, pr.approvals.required ?? 0);
   const out: MergeCondition[] = [];
-  if (b.has('draft')) out.push({ ok: false, key: 'draft' });
   if (b.has('not_open')) out.push({ ok: false, key: 'not_open' });
-  if (b.has('approvals')) out.push({ ok: false, key: 'approvals', given: pr.approvals.given, required });
-  const asking = detail.reviewers.filter(r => r.state === 'changes').map(r => r.name);
-  if (b.has('changes_requested')) out.push({ ok: false, key: 'changes_requested', who: asking.join(', ') });
+  if (b.has('approvals')) out.push({ ok: false, key: 'approvals', missing: Math.max(1, (pr.approvals.required ?? 0) - pr.approvals.given) });
+  else out.push({ ok: true, key: pr.approvals.required || pr.approvals.given ? 'approvals' : 'noApprovalNeeded' });
+  if (b.has('changes_requested')) out.push({ ok: false, key: 'changes_requested', who: detail.reviewers.filter(r => r.state === 'changes').map(r => r.name) });
   if (b.has('pipeline_not_started')) out.push({ ok: false, key: 'pipeline_not_started' });
-  else if (b.has('pipeline') || (pr.pipeline !== 'ok' && pr.pipeline !== 'none')) {
-    const p = pr.pipeline === 'run' ? 'pipeline_run' : pr.pipeline === 'wait' ? 'pipeline_wait' : pr.pipeline === 'skip' ? 'pipeline_skip' : 'pipeline_fail';
-    out.push({ ok: false, key: p });
-  } else out.push({ ok: true, key: pr.pipeline === 'none' ? 'noCi' : 'pipeline' });
+  else if (b.has('pipeline') || (pr.pipeline !== 'ok' && pr.pipeline !== 'none')) out.push({ ok: false, key: 'pipeline', state: pr.pipeline });
+  else out.push({ ok: true, key: pr.pipeline === 'none' ? 'noCi' : 'pipeline' });
+  if (b.has('conflict') || pr.conflict) out.push({ ok: false, key: 'conflict' });
+  else if (pr.conflict === false) out.push({ ok: true, key: 'noConflict' });
+  out.push(b.has('draft') || pr.state === 'draft' ? { ok: false, key: 'draft' } : { ok: true, key: 'notDraft' });
+  if (b.has('forge')) out.push({ ok: false, key: 'blocked', ...(pr.blocked ? { reason: pr.blocked } : {}) });
   for (const code of b) if (!KNOWN.has(code)) out.push({ ok: false, key: 'raw', code });
-  // Nothing demanded and nobody has approved: there is no such condition to list.
-  if (!b.has('approvals') && (pr.approvals.given > 0 || (pr.approvals.required ?? 0) > 0)) out.push({ ok: true, key: 'approved', given: pr.approvals.given, required });
-  if (!b.has('changes_requested')) out.push({ ok: true, key: 'noChanges' });
   return out;
 }
 
@@ -93,3 +93,30 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').to
 /** Whether a request is in the filter's repository and holds its search: ref, title (and so its ticket), branch, author, repository; accents and case aside. */
 export const matchesPr = (p: Pick<FleetPullRequest, 'repo' | 'ref' | 'title' | 'branch' | 'author'>, f: Pick<PrsFilter, 'repo' | 'q'>): boolean =>
   (!f.repo || p.repo === f.repo) && fold(`${p.ref} ${p.title} ${p.branch} ${p.author ?? ''} ${p.repo}`).includes(fold(f.q.trim()));
+
+/** The ticket a request names in its title, else in its branch (« SHOP-142 »). */
+export const ticketOf = (p: Pick<FleetPullRequest, 'title' | 'branch'>): string | undefined => {
+  const at = /(?<![A-Za-z0-9])[A-Z][A-Z0-9]+-\d+(?![A-Za-z0-9])/;
+  return at.exec(p.title)?.[0] ?? at.exec(p.branch)?.[0];
+};
+/** The other requests of its ticket, the last moved first. */
+export function sameTicket<T extends Pick<FleetPullRequest, 'id' | 'url' | 'title' | 'branch' | 'updatedAt'>>(pr: T, all: readonly T[]): T[] {
+  const ticket = ticketOf(pr);
+  return ticket ? all.filter(p => p.id !== pr.id && p.url !== pr.url && ticketOf(p) === ticket).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : [];
+}
+
+/** An opinion written in a comment (« Review verdict: APPROVE »), as review agents leave them. It is not an approval. */
+export const opinionOf = (body: string): 'for' | 'changes' | null => {
+  const m = /Review verdict:\s*\**\s*([A-Z_]+)/.exec(body);
+  return m ? (m[1]!.startsWith('APPROVE') ? 'for' : 'changes') : null;
+};
+/** The last opinion each person wrote. */
+export function opinionsOf(comments: readonly PrComment[]): Array<{ author: string; opinion: 'for' | 'changes' }> {
+  const last = new Map<string, 'for' | 'changes'>();
+  for (const c of [...comments].sort((a, b) => a.at.localeCompare(b.at))) { const o = opinionOf(c.body); if (o) last.set(c.author, o); }
+  return [...last].map(([author, opinion]) => ({ author, opinion }));
+}
+
+export type PrTab = 'thread' | 'changes' | 'pipeline' | 'commits';
+/** The tab a request opens on: its changes when the user reviews it, its pipeline when it failed, else what is said on it. */
+export const firstTab = (pr: Pick<FleetPullRequest, 'roles' | 'pipeline'>): PrTab => (sectionOf(pr) === 'review' ? 'changes' : pr.pipeline === 'fail' ? 'pipeline' : 'thread');

@@ -979,6 +979,9 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const forge = useForge(fleet);
   // Issue #3: a request's tab reads in the whole list (followed and the account's own); the filter of « MR et PR » lives with the window.
   const prOf = (id: string) => forge.listed.find(p => p.id === id);
+  /** The requests as last listed: one deleted while its tab is open stays readable. */
+  const lastPr = useRef(new Map<string, (typeof forge.listed)[number]>());
+  useEffect(() => { for (const p of forge.listed) lastPr.current.set(p.id, p); }, [forge.listed]);
   // Routines (docs/mockups/ledge-routines.html): every machine's, their requests (tasks given to Ledge that carry
   // `routine`), the session each wakes, and what its page tells the app (unsaved changes, the close question).
   const routines = useRoutines(fleet);
@@ -1163,15 +1166,17 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
           canAct={answers} onMerge={p => { setPrMerge(m => ({ ...m, [p.id]: (m[p.id] ?? 0) + 1 })); onTab({ kind: 'pr', ref: p.id }); }}
           onRerun={async p => { try { const r = await fleet!.prAct(p.id, p.machineId, { kind: 'rerun' }); if (r.command) notify(r.command); } catch (e) { notify(t.forge.rerunFailed((e as { message?: string }).message ?? '')); } }}
+          afterMerge={p => fleet!.prDetail(p.id, p.machineId).then(d => d.afterMerge)}
           hidden={forge.desk?.hidden} {...(forge.desk ? { onHide: (p: FleetPullRequest) => {
             void fleet!.setDesk(p.url, { hidden: p.updatedAt }).then(() => notify(t.forge.hiddenToast), (e: { message?: string }) => notify(t.forge.hideFailed(e.message ?? '')));
           } } : {})} />;
       }
       if (tab.kind === 'pr') {
-        const p = prOf(tab.ref);
-        if (!p) return null;
+        const listed = prOf(tab.ref), p = listed ?? lastPr.current.get(tab.ref);
+        if (!p) return forge.reading ? null : <p className="prp-empty">{t.forge.goneBlank}</p>;
         const a = prAgentOf(p);
-        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge[p.id] ?? 0}
+        return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge[p.id] ?? 0} gone={!listed}
+          others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}
           onAskAgent={text => (a ? decisions.reply(a, text) : false)}

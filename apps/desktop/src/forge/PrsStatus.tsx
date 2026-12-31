@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { openPrs, type FleetPullRequest } from '@ledge/fleet';
 import { useI18n } from '../i18n/lang';
-import { PipeDot } from './PipeGraph';
+import { PipeDot } from './PipeDot';
 import { PrIcon } from './PrIcon';
 import '../styles/forge.css';
 

@@ -1,290 +1,180 @@
-import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { Fleet, FleetPullRequest } from '@ledge/fleet';
-import type { ForgeAction, PrDetail, PrFile, PrThread, PrReviewer } from '@ledge/protocol';
+import { prFact, sectionOf, type ForgeAction, type PrDetail, type PrThread } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { PipeDot, PipeGraph } from './PipeGraph';
-import { ProviderLogo } from '../ide/ProviderLogo';
 import type { Provider } from '../workspace/sessionTab';
+import { agoText, Avatar, Counts } from './bits';
+import { factText } from './factText';
 import { MergeConfirm } from './MergeConfirm';
-import { canMerge, mergeConditions, type MachineReach, type MergeCondition } from './states';
+import { personName } from './names';
+import { PipeDot } from './PipeDot';
+import { PrChanges } from './PrChanges';
+import { PrCommits } from './PrCommits';
+import { PrPipelineTab } from './PrPipelineTab';
+import { PrRail } from './PrRail';
+import { PrThreadTab, type TalkContext } from './PrThreadTab';
+import { canMerge, firstTab, mergeConditions, ticketOf, type MachineReach, type PrTab } from './states';
 import '../styles/forge.css';
-
-export type PrView = 'pipe' | 'disc' | 'diff' | 'commits';
 
 /** The agent on the request's branch: its session or seat. */
 export interface PrAgent { name: string; provider: Provider }
 
 export interface PrPageProps {
   pr: FleetPullRequest & { stale?: boolean };
-  /** Its machine: whether it can be acted on (states 4, 5), its name, when its requests were last read. */
+  /** The forge no longer lists it (deleted, or no longer the user's): it is shown as last read. */
+  gone?: boolean;
+  /** Its machine: whether it can be acted on, its name, when its requests were last read. */
   reach?: MachineReach; machine?: string; readAt?: number | null;
   fleet: Pick<Fleet, 'prDetail' | 'prAct'>;
   agent: PrAgent | null;
+  /** The other requests known, for those of the same ticket, and how to open one. */
+  others?: readonly FleetPullRequest[]; onOpenPr?(pr: FleetPullRequest): void;
   /** Sends `text` to the agent (a message to the session, a `rig send` to a seat); false when it was refused. */
   onAskAgent(text: string): boolean;
-  /** « Ouvrir X »: the agent's tab, to the right. */
+  /** Its agent's tab, to the right. */
   onOpenAgent(): void;
-  /** « Ouvrir sur GitHub / GitLab »: the system browser. */
+  /** The system browser. */
   onOpenUrl(url: string): void;
   notify(text: string): void;
   /** Raised each time « Fusionner… » is pressed in the table: the confirmation opens, if the request can still be merged. */
   askMerge?: number;
+  now?(): number;
 }
 
-/** A comment or a reply not posted (state 9): the reason under its field, the text kept, « Réessayer ». */
-function NotPosted({ reason, onRetry }: { reason: string; onRetry(): void }): JSX.Element {
-  const { t } = useI18n();
-  return <div className="fg-ferr" role="alert"><span>{t.forge.notPosted(reason)}</span><button type="button" className="fg-btn sm" onClick={onRetry}>{t.forge.retry}</button></div>;
-}
-
-/** The mockup's `md`: paragraphs, and blocks whose every line starts with « - » as lists. Text only, never HTML. */
-function Md({ text }: { text: string }): JSX.Element {
-  return <>{text.split(/\n\n+/).map((b, i) => {
-    const lines = b.split('\n');
-    return lines.every(l => l.startsWith('- ')) ? <ul key={i}>{lines.map((l, j) => <li key={j}>{l.slice(2)}</li>)}</ul> : <p key={i}>{b}</p>;
-  })}</>;
-}
-
-const hm = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toTimeString().slice(0, 5); };
-const base = (path: string) => path.split('/').pop() ?? path;
-const REVIEWER_DOT: Record<PrReviewer['state'], 'ok' | 'fail' | 'wait'> = { approved: 'ok', changes: 'fail', pending: 'wait' };
-
-/** A patch's lines, as the mockup's hunks: `@@` a header, `+` added, `-` removed, the rest context. */
-function Patch({ file, empty }: { file: PrFile; empty: string }): JSX.Element {
-  if (!file.patch) return <div className="fg-code"><div className="h">{empty}</div></div>;
-  return (
-    <div className="fg-code">
-      {file.patch.split('\n').map((l, i) => <div key={i} className={l.startsWith('@@') ? 'h' : l.startsWith('+') ? 'a' : l.startsWith('-') ? 'd' : undefined}>{l || ' '}</div>)}
-    </div>
-  );
-}
-
-/** A request in a tab (mockup prPage): its head (forge, ref, title, state, « Ouvrir sur … »), the line of its branch, and four
- *  views. « Vue d'ensemble »: description, details, the pipeline's graph with the failed job's log, « Relancer » and « Demander à
- *  X de corriger », the review with « Fusionner ». « Discussion »: the threads (reply, resolve, send one to the agent), « Tout
- *  envoyer à X », a new comment. « Modifications »: the files and the chosen one's patch with its threads. « Commits ». The
- *  detail is asked of the machine that read the request, again when it changes. */
 type Failure = { code?: string; message?: string };
-export function PrPage({ pr, fleet, agent, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0 }: PrPageProps): JSX.Element {
+const hm = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
+/** The texts being written, by request then by field: they outlive the tab, so that closing it or changing tab loses nothing. */
+const DRAFTS = new Map<string, Record<string, string>>();
+const NO_PRS: readonly FleetPullRequest[] = [];
+
+/** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
+ *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
+ *  request, again when it changes. */
+export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpenPr = () => {}, onAskAgent, onOpenAgent, onOpenUrl, notify, reach = 'ok', machine = pr.machineId, readAt = null, askMerge = 0, now = Date.now }: PrPageProps): JSX.Element {
   const { t } = useI18n();
-  const f = t.forge;
-  // The merge's confirmation, open under the review (MergeConfirm).
-  const [merge, setMerge] = useState(false);
-  const [failed_, setFailed] = useState<Record<string, string>>({});
+  const f = t.forge, at = now();
   // Its machine down, offline, or the request as last read: every action off, its reason in the tip; « Ouvrir sur … » stays.
-  const down = !!pr.stale || reach === 'offline' || reach === 'daemonDown';
-  const why = down ? f.machineOffline(machine) : undefined;
+  const offline = !!pr.stale || reach === 'offline' || reach === 'daemonDown', down = offline || gone;
+  const why = offline ? f.machineOffline(machine) : gone ? f.gone(f.host[pr.forge]) : undefined;
   const reason = (e: Failure) => (e?.code === 'busy' ? f.busy : e?.code === 'offline' ? f.machineOffline(machine) : e?.message || '');
-  const [view, setView] = useState<PrView>('pipe');
+  const [tab, setTab] = useState<PrTab>(() => firstTab(pr));
   const [detail, setDetail] = useState<PrDetail | null>(null);
-  const [log, setLog] = useState<PrDetail['log'] | null>(null);
-  const [file, setFile] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [unread, setUnread] = useState<string | null>(null);
+  const [merge, setMerge] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => DRAFTS.get(pr.id) ?? {});
+  const [failures, setFailures] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  /** The file « Voir dans le diff » asks for. */
+  const [seen, setSeen] = useState<string>();
   const [n, setN] = useState(0);
   const reload = useCallback(() => setN(x => x + 1), []);
 
-  // The detail, again when the request moves (a push, a pipeline, a comment), and the failed job's log.
+  // The detail, again when the request moves (a push, a pipeline, a comment). A failed read keeps what was read before.
   useEffect(() => {
+    if (gone) return;
     let live = true;
-    fleet.prDetail(pr.id, pr.machineId).then(d => {
-      if (!live) return;
-      setDetail(d);
-      const failed = d.jobs.find(j => j.status === 'fail');
-      if (failed) fleet.prDetail(pr.id, pr.machineId, { log: failed.id }).then(x => { if (live) setLog(x.log ?? null); }, () => {});
-      else setLog(null);
-    }, (e: { message?: string }) => { if (live && e?.message) notify(e.message); });
+    fleet.prDetail(pr.id, pr.machineId).then(d => { if (live) { setDetail(d); setUnread(null); } }, (e: Failure) => { if (live) setUnread(reason(e)); });
     return () => { live = false; };
-  }, [fleet, pr.id, pr.machineId, pr.updatedAt, pr.headSha, pr.pipeline, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fleet, gone, pr.id, pr.machineId, pr.updatedAt, pr.headSha, pr.pipeline, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const readLog = useCallback((jobId: string) => fleet.prDetail(pr.id, pr.machineId, { log: jobId }).then(d => d.log?.text), [fleet, pr.id, pr.machineId, pr.headSha, pr.pipelineEndedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** An action; its failure where the user looks (state 9): under its field for a comment or a reply (`field`, the text
-   *  kept), else a toast. */
-  const act = (action: ForgeAction, then?: () => void, field?: string) => {
-    if (field) setFailed(x => { const { [field]: _, ...rest } = x; return rest; });
-    fleet.prAct(pr.id, pr.machineId, action).then(r => { then?.(); if (action.kind === 'rerun' && r.command) notify(r.command); reload(); },
-      (e: Failure) => {
-        const r = reason(e);
-        if (field) setFailed(x => ({ ...x, [field]: r }));
-        else if (action.kind === 'resolve') notify(f.resolveFailed(r));
-        else if (action.kind === 'rerun') notify(f.rerunFailed(r));
-        else if (r) notify(r);
-      });
+  const setDraft = (key: string, text: string) => {
+    const next = { ...DRAFTS.get(pr.id), [key]: text };
+    if (!text) delete next[key];
+    if (Object.keys(next).length) DRAFTS.set(pr.id, next); else DRAFTS.delete(pr.id);
+    setDrafts(next);
   };
-  const draft = (k: string) => drafts[k] ?? '';
-  const setDraft = (k: string, v: string) => setDrafts(d => ({ ...d, [k]: v }));
-  const onEnter = (k: string, send: (body: string) => void) => (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    const body = draft(k).trim();
-    if (body) send(body);
+  /** An action, once at a time by `key`; its failure where the user looks: under its field for a text (kept), else a toast. */
+  const act = (key: string, action: ForgeAction) => {
+    if (pending.has(key)) return;
+    setPending(p => new Set(p).add(key));
+    setFailures(({ [key]: _, ...rest }) => rest);
+    const text = 'body' in action ? action.body : null;
+    fleet.prAct(pr.id, pr.machineId, action).then(r => {
+      // What was typed meanwhile stays.
+      if (text !== null && DRAFTS.get(pr.id)?.[key]?.trim() === text) setDraft(key, '');
+      if (action.kind === 'rerun' && r.command) notify(r.command);
+      reload();
+    }, (e: Failure) => {
+      const r = reason(e);
+      if (text !== null) setFailures(x => ({ ...x, [key]: r }));
+      else notify(action.kind === 'resolve' ? f.resolveFailed(r) : f.rerunFailed(r));
+    }).finally(() => setPending(p => { const x = new Set(p); x.delete(key); return x; }));
+  };
+  const rerun = () => act('rerun', { kind: 'rerun' });
+  const ctx: TalkContext = {
+    now: at, me: pr.me, down, why, draft: k => drafts[k] ?? '', setDraft, failed: k => failures[k], pending: k => pending.has(k),
+    onReply: (x, body) => act(`r:${x.id}`, { kind: 'reply', threadId: x.id, body }), onResolve: x => act(`d:${x.id}`, { kind: 'resolve', threadId: x.id }), onComment: body => act('c', { kind: 'comment', body })
   };
 
-  const merged = pr.state === 'merged';
-  const threads = detail?.threads ?? [];
-  const unresolved = threads.filter(x => !x.resolved);
-  const comments = threads.reduce((s, x) => s + x.comments.length, 0);
-  const failed = detail?.jobs.find(j => j.status === 'fail');
-  const where = (x: PrThread) => (x.file && x.line !== undefined ? `${base(x.file)}:${x.line}` : null);
-  const appr = `${pr.approvals.given}${pr.approvals.required !== undefined ? `/${pr.approvals.required}` : ''}`;
-
-  const conditions: MergeCondition[] = detail ? mergeConditions(pr, detail) : [];
-  const ready = detail !== null && canMerge(conditions);
+  const section = sectionOf(pr), fact = prFact(pr), ended = pr.state === 'merged' || pr.state === 'closed';
+  const conditions = useMemo(() => (detail ? mergeConditions(pr, detail) : []), [pr, detail]);
+  const ready = detail !== null && !ended && section !== 'review' && canMerge(conditions);
   const asked = useRef(0);
   useEffect(() => {
     if (!detail || askMerge === asked.current) return;
     asked.current = askMerge;
-    setView('pipe'); setMerge(ready);
+    setMerge(ready);
   }, [askMerge, detail, ready]);
-  const conditionText = (c: MergeCondition): string => {
-    if (c.ok) return c.key === 'approved' ? f.ok.approved(c.given, c.required) : f.ok[c.key];
-    switch (c.key) {
-      case 'draft': return f.blocker.draft(f.host[pr.forge]);
-      case 'approvals': return f.blocker.approvals(c.given, c.required);
-      case 'changes_requested': return f.blocker.changes_requested(c.who);
-      case 'raw': return c.code;
-      default: return f.blocker[c.key];
-    }
-  };
-  const askFix = () => { if (failed && onAskAgent(f.fixText(pr.ref, failed.name))) onOpenAgent(); };
-  const sendAll = () => {
-    if (onAskAgent(f.notesText(pr.ref, unresolved.map(x => f.note(x.comments[0]!.author, where(x), x.comments[0]!.body))))) onOpenAgent();
-  };
-  const sendThread = (x: PrThread) => {
-    if (onAskAgent(f.threadText(pr.ref, x.comments[0]!.author, where(x), x.comments[0]!.body))) { notify(f.sentTo(agent!.name)); onOpenAgent(); }
+  const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
+
+  const threads = detail?.threads ?? [], open = threads.filter(x => x.resolvable && !x.resolved);
+  const where = (x: PrThread) => (x.file && x.line !== undefined ? `${x.file.split('/').pop()}:${x.line}` : null);
+  const askFix = () => { if (onAskAgent(f.fixText(pr.ref, pr.failed?.job ?? detail?.jobs.find(j => j.status === 'fail')?.name ?? 'pipeline'))) onOpenAgent(); };
+  const sendAll = () => { if (onAskAgent(f.notesText(pr.ref, open.map(x => f.note(x.comments[0]!.author, where(x), x.comments[0]!.body))))) onOpenAgent(); };
+
+  const banner = () => {
+    const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pr.pipelineEndedAt && pr.pipeline !== 'run' ? agoText(t, pr.pipelineEndedAt, at) : null);
+    let title = factText(fact, t, pr.target), note = `${pipe}.`;
+    if (fact.kind === 'merged') { title = f.mergedInto(pr.target); note = detail?.afterMerge && detail.afterMerge !== 'none' ? `${f.afterMerge(pr.target, f.pipeState[detail.afterMerge].toLowerCase())}.` : ''; }
+    else if (fact.kind === 'closed') note = '';
+    else if (fact.kind === 'ready') {
+      if (nobody) title = f.readyUnread;
+      note = `${pr.conflict === false ? f.noConflictAfter(pipe) : `${pipe}.`}${pr.approvals.required || pr.approvals.given ? '' : ` ${f.noApprovalAsked}`}`;
+    } else if (fact.kind === 'failed' && fact.infra) note = f.notTheCode;
+    const toAgent = agent && !ended && section !== 'review' ? (fact.kind === 'failed' && !fact.infra ? { label: f.askFix(agent.name), run: askFix } : open.length ? { label: f.sendAll(agent.name), run: sendAll } : null) : null;
+    return (
+      <div className="prp-now">
+        <div><b>{title}</b>{note && <small>{note}</small>}</div>
+        {fact.kind === 'failed' && section !== 'review' && <button type="button" className="prs-btn l" disabled={down || pending.has('rerun')} title={why} onClick={rerun}>{f.rerun}</button>}
+        {toAgent && <button type="button" className="prs-btn l pri" disabled={down} title={why} onClick={toAgent.run}>{toAgent.label}</button>}
+        {ready && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setMerge(true)}>{f.gesture.merge}</button>}
+      </div>
+    );
   };
 
-  const comment = (c: PrThread['comments'][number]) => (
-    <div key={c.id} className="fg-c">
-      <span className="fg-av" aria-hidden="true">{(c.author[0] ?? '?').toUpperCase()}</span><b>{c.author}</b><span className="fg-c-at">{hm(c.at)}</span>
-      <div>{c.body}</div>
-    </div>
-  );
-  const thread = (x: PrThread, compact = false) => (
-    <div key={x.id} className={`fg-th${x.resolved ? ' res' : ''}`}>
-      {x.file && x.line !== undefined && (compact
-        ? <div className="fg-mono fg-mut" style={{ fontSize: 11 }}>{f.line(x.line)}</div>
-        : <><div className="fg-mono fg-mut" style={{ fontSize: 11 }}>{f.fileLine(x.file, x.line)}</div>{x.code && <div className="fg-code"><div className="a">{x.code}</div></div>}</>)}
-      {x.comments.map(comment)}
-      {x.resolved ? <span className="fg-mut" style={{ fontSize: 11.5 }}>{f.resolved}</span> : (
-        <div className="fg-go">
-          <input className={`fg-cin small${failed_[`r:${x.id}`] !== undefined ? ' bad' : ''}`} aria-label={f.replyPh} placeholder={f.replyPh} value={draft(`r:${x.id}`)} onChange={e => setDraft(`r:${x.id}`, e.target.value)}
-            disabled={down} title={why} onKeyDown={onEnter(`r:${x.id}`, body => act({ kind: 'reply', threadId: x.id, body }, () => setDraft(`r:${x.id}`, ''), `r:${x.id}`))} />
-          {x.resolvable && <button type="button" className="fg-btn" disabled={down} title={why} onClick={() => act({ kind: 'resolve', threadId: x.id })}>{f.resolve}</button>}
-          {agent && <button type="button" className="fg-btn" disabled={down} title={why ?? f.sendThreadTip} onClick={() => sendThread(x)}><ProviderLogo provider={agent.provider} size={12} />{agent.name}</button>}
-          {failed_[`r:${x.id}`] !== undefined && <NotPosted reason={failed_[`r:${x.id}`]!} onRetry={() => { const body = draft(`r:${x.id}`).trim(); if (body) act({ kind: 'reply', threadId: x.id, body }, () => setDraft(`r:${x.id}`, ''), `r:${x.id}`); }} />}
-        </div>
-      )}
-    </div>
-  );
-
-  const files = detail?.files ?? [];
-  const k = Math.min(file, Math.max(0, files.length - 1));
-  const tabs: [PrView, ReactNode][] = [
-    ['pipe', <><PipeDot status={pr.pipeline} />{f.tabs.pipe}</>],
-    ['disc', f.tabs.disc(comments)],
-    ['diff', f.tabs.diff(files.length)],
-    ['commits', f.tabs.commits(detail?.commits.length ?? 0)]
+  const files = detail?.files ?? [], ticket = ticketOf(pr);
+  const tabs: [PrTab, ReactNode][] = [
+    ['thread', <>{f.tab.thread}{open.length > 0 && <span className="prp-count">{open.length}</span>}</>],
+    ['changes', detail ? <>{f.fileCount(files.length)}<Counts file={{ added: files.reduce((s, x) => s + x.added, 0), removed: files.reduce((s, x) => s + x.removed, 0) }} /></> : f.tab.changes],
+    ['pipeline', <>{f.pipeline}{pr.pipeline !== 'none' && <PipeDot status={pr.pipeline} />}</>],
+    ['commits', <>{f.commits}{detail && <span className="mut">{detail.commits.length}</span>}</>]
   ];
-
-  let body: ReactNode;
-  if (!detail) body = <span className="fg-mut">{f.loading}</span>;
-  else if (view === 'diff') {
-    const sel = files[k];
-    const added = files.reduce((s, x) => s + x.added, 0), removed = files.reduce((s, x) => s + x.removed, 0);
-    body = !sel ? <span className="fg-mut">{f.noChange}</span> : (
-      <div className="fg-blk">
-        <div className="fg-blk-h"><b>{f.files}</b><span className="fg-sub"><span className="fg-add">+{added}</span> <span className="fg-del">−{removed}</span> · {f.fileCount(files.length)}</span></div>
-        <div className="fg-blk-b">
-          <div className="fg-files" role="listbox" aria-label={f.files}>
-            {files.map((x, i) => (
-              <button key={x.path} type="button" role="option" aria-selected={i === k} className={i === k ? 'on' : undefined} onClick={() => setFile(i)}>
-                <span>{x.path}</span><span className="p"><span className="fg-add">+{x.added}</span>{x.removed > 0 && <span className="fg-del">−{x.removed}</span>}</span>
-              </button>
-            ))}
-          </div>
-          <Patch file={sel} empty={f.noChange} />
-          {threads.filter(x => x.file === sel.path).map(x => thread(x, true))}
-        </div>
-      </div>
-    );
-  } else if (view === 'disc') {
-    body = (
-      <div className="fg-blk">
-        <div className="fg-blk-h"><b>{f.discussion}</b><span className="fg-sub">{f.discSub(unresolved.length, threads.length - unresolved.length)}</span><span className="fg-sp" />
-          {unresolved.length > 0 && agent && !merged && <button type="button" className="fg-btn" disabled={down} title={why} onClick={sendAll}>{f.sendAll(agent.name)}</button>}</div>
-        <div className="fg-blk-b">
-          {threads.length ? threads.map(x => thread(x)) : <span className="fg-mut">{f.noComment}</span>}
-          <div className="fg-go">
-            <input className={`fg-cin${failed_.c !== undefined ? ' bad' : ''}`} aria-label={f.addComment} placeholder={f.addComment} value={draft('c')} onChange={e => setDraft('c', e.target.value)}
-              disabled={down} title={why} onKeyDown={onEnter('c', body => act({ kind: 'comment', body }, () => setDraft('c', ''), 'c'))} />
-          </div>
-          {failed_.c !== undefined && <NotPosted reason={failed_.c} onRetry={() => { const body = draft('c').trim(); if (body) act({ kind: 'comment', body }, () => setDraft('c', ''), 'c'); }} />}
-        </div>
-      </div>
-    );
-  } else if (view === 'commits') {
-    body = (
-      <div className="fg-blk"><div className="fg-blk-b">
-        {detail.commits.map(c => <div key={c.sha} className="fg-crow"><span className="sha">{c.sha.slice(0, 7)}</span><b>{c.title}</b><span className="fg-mut">{c.author} · {hm(c.at)}</span></div>)}
-      </div></div>
-    );
-  } else {
-    body = <>
-      <div className="fg-grid">
-        <div className="fg-blk"><div className="fg-blk-h"><b>{f.description}</b></div><div className="fg-blk-b fg-desc"><Md text={detail.description} /></div></div>
-        <div className="fg-blk"><div className="fg-blk-h"><b>{f.details}</b></div><div className="fg-blk-b"><div className="fg-kv">
-          <span>{f.author}</span><span>{agent ? <span className="fg-cell"><ProviderLogo provider={agent.provider} size={12} />{agent.name}</span> : detail.author || '—'}</span>
-          <span>{f.reviewers}</span><span>{detail.reviewers.map(r => <span key={r.name} className="fg-cell"><PipeDot status={REVIEWER_DOT[r.state]} />{r.name} <span className="fg-mut">{f.reviewer[r.state]}</span></span>)}</span>
-          <span>{f.labels}</span><span>{detail.labels.map(l => <span key={l} className="fg-pill">{l}</span>).reduce<ReactNode[]>((a, x) => (a.length ? [...a, ' ', x] : [x]), [])}</span>
-          <span>{f.issue}</span><span className="fg-mono">{detail.issues.join(' ')}</span>
-          <span>{f.approvals}</span><span>{appr}</span>
-        </div></div></div>
-      </div>
-      <div className="fg-blk">
-        <div className="fg-blk-h"><PipeDot status={pr.pipeline} /><b>{f.pipeline}</b><span className="fg-pill">{f.pipe[pr.pipeline]}</span><span className="fg-sp" />
-          {pr.pipeline !== 'run' && !merged && <button type="button" className="fg-btn" disabled={down} title={why} onClick={() => act({ kind: 'rerun' })}>{f.rerun}</button>}</div>
-        <div className="fg-blk-b">
-          <div className="fg-graph-wrap"><PipeGraph jobs={detail.jobs} /></div>
-          {failed && log && log.jobId === failed.id && <div className="fg-log" data-keep-scroll>{log.text}</div>}
-          {failed && agent && <div className="fg-go">
-            <button type="button" className="fg-btn pri" disabled={down} title={why} onClick={askFix}>{f.askFix(agent.name)}</button>
-            <button type="button" className="fg-btn" onClick={onOpenAgent}>{f.openAgent(agent.name)}</button>
-          </div>}
-        </div>
-      </div>
-      <div className="fg-blk">
-        <div className="fg-blk-h"><b>{f.review}</b><span className="fg-sub">{f.reviewSub(appr, unresolved.length)}</span><span className="fg-sp" />
-          <button type="button" className="fg-btn" onClick={() => setView('disc')}>{f.seeDiscussion}</button>
-          {/* State 6: visible, off while a condition is missing; state 7: the main button once they all are met. */}
-          {!merged && <button type="button" className={`fg-btn${ready ? ' pri' : ''}`} disabled={!ready || down} title={why}
-            aria-expanded={merge} onClick={() => setMerge(true)}>{f.merge}</button>}
-        </div>
-        <div className="fg-blk-b">
-          {!merged && <div className="fg-check" role="list" aria-label={f.toMerge}>
-            <span className="fg-sub">{f.toMerge}</span>
-            {conditions.map((c, i) => <div key={i} role="listitem" className={c.ok ? 'y' : 'n'}><span aria-hidden="true">{c.ok ? '✓' : '✕'}</span>{conditionText(c)}</div>)}
-          </div>}
-          {merge && detail && <MergeConfirm pr={pr} fleet={fleet} command={detail.mergeCommand} machine={machine} notify={notify} blocked={!ready || down} why={why}
-            onDone={() => { setMerge(false); reload(); }} onReload={() => { setMerge(false); reload(); }} onCancel={() => setMerge(false)} />}
-          {unresolved.length ? unresolved.slice(-2).map(x => comment(x.comments[0]!)) : <span className="fg-mut">{f.nothing}</span>}
-        </div>
-      </div>
-    </>;
-  }
-
+  const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges key={seen} detail={d} ctx={ctx} at={seen} />
+    : tab === 'pipeline' ? <PrPipelineTab pr={pr} detail={d} now={at} down={down} why={why} busy={pending.has('rerun')} onRerun={rerun} readLog={readLog} />
+    : tab === 'commits' ? <PrCommits detail={d} now={at} host={f.host[pr.forge]} onOpenUrl={onOpenUrl} />
+    : <PrThreadTab detail={d} ctx={ctx} onSeeInDiff={x => { setSeen(x.file); setTab('changes'); }} />);
   return (
-    <div className="fg-page" data-keep-scroll>
-      {down && <div className="fg-banner off" role="status"><span className="fg-dot" aria-hidden="true" />
-        <span>{(reach === 'daemonDown' ? f.daemonDown : f.offline)(machine, readAt === null ? '' : hm(new Date(readAt).toISOString()))}</span></div>}
-      <div className="fg-head">
-        <span className="fg-pill">{f.kind[pr.forge]}</span><h3>{pr.ref} {pr.title}</h3>
-        <span className={`fg-pill${merged ? ' run' : ''}`}>{f.state[pr.state]}</span><span className="fg-sp" />
-        <button type="button" className="fg-btn" onClick={() => onOpenUrl(pr.url)}>{f.openOn(f.host[pr.forge])}</button>
+      <div className="prp">
+        <div className="prp-dh">
+          {offline && <div className="fg-banner off" role="status"><span className="fg-dot" aria-hidden="true" /><span>{(reach === 'daemonDown' ? f.daemonDown : f.offline)(machine, readAt === null ? '' : hm(readAt))}</span></div>}
+          {gone && !offline && <div className="fg-banner off" role="status"><span className="fg-dot" aria-hidden="true" /><span>{f.gone(f.host[pr.forge])}</span></div>}
+          {unread !== null && <div className="fg-banner" role="alert"><span className="fg-dot wait" aria-hidden="true" /><span>{f.notRead(unread)}</span><button type="button" className="prs-btn" onClick={reload}>{f.retry}</button></div>}
+          <div className="prp-meta"><span className="mono">{pr.ref}</span><span>{pr.repo}</span>{ticket && <span className="prp-tk">{ticket}</span>}{pr.state === 'draft' && <span>{f.fact.draft}</span>}
+            <button type="button" className="prs-btn q" onClick={() => onOpenUrl(pr.url)}>{f.openOn(f.host[pr.forge])}</button></div>
+          <h1>{pr.title}</h1>
+          <div className="prp-meta">{(pr.author ?? detail?.author) && <span className="prs-r"><Avatar login={(pr.author ?? detail?.author)!} me={pr.me} />{f.openedBy(pr.createdAt ? agoText(t, pr.createdAt, at) : null, pr.author === pr.me && pr.me ? f.byYou : personName((pr.author ?? detail?.author)!))}</span>}
+            <span className="mono">{pr.branch} → {pr.target}</span></div>
+          {merge && detail && !ended ? <MergeConfirm pr={pr} fleet={fleet} command={detail.mergeCommand} machine={machine} notify={notify} blocked={!ready || down} unread={nobody} why={why}
+            onDone={() => { setMerge(false); reload(); }} onReload={() => { setMerge(false); reload(); }} onCancel={() => setMerge(false)} /> : banner()}
+          <div className="prp-tl" role="tablist" aria-label={pr.ref}>{tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
+        </div>
+        <div className="prp-scroll" key={tab} data-keep-scroll>
+          {!detail ? unread === null && !gone && <p className="prp-empty" role="status">{f.loading}</p>
+            : tab === 'changes' ? body(detail)
+            : <div className="prp-gr"><div className="prp-main">{body(detail)}</div>
+              <PrRail pr={pr} detail={detail} conditions={conditions} agent={agent} others={others} now={at} onPipeline={() => setTab('pipeline')} onOpenAgent={onOpenAgent} onOpenPr={onOpenPr} /></div>}
+        </div>
       </div>
-      <span className="fg-sub fg-mono">{[pr.repo, `${pr.branch} → ${pr.target}`, ...(agent ? [agent.name] : []), ...(detail?.issues ?? [])].join(' · ')}</span>
-      <div className="fg-seg" role="tablist" aria-label={pr.ref}>
-        {tabs.map(([v, label]) => <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>{label}</button>)}
-      </div>
-      {body}
-    </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import type { FleetPullRequest } from '@ledge/fleet';
-import { PipeDot } from './PipeGraph';
+import { PipeDot } from './PipeDot';
 import { PrIcon } from './PrIcon';
 import '../styles/forge.css';
 

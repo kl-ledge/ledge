@@ -33,7 +33,7 @@ const DETAIL_41: Omit<PrDetail, 'pr'> = {
   threads: [{ id: 't1', resolvable: true, resolved: false, file: 'worker/retry.ts', line: 31, code: '+    if (attempt >= MAX_RETRIES) throw err;',
     comments: [{ id: 'c1', author: 'Tom', at: '2026-11-09T08:50:00.000Z', body: 'Le test « relance après 3 délais » attend encore 2 tentatives.' }] }],
   files: [
-    { path: 'worker/retry.ts', added: 18, removed: 6, patch: '@@ retry.ts  −28,7 +28,9 @@\n export async function withRetry(fn, attempt = 0) {\n   try { return await fn(); } catch (err) {\n-    if (attempt >= 2) throw err;\n+    if (attempt >= MAX_RETRIES) throw err;\n+    await sleep(backoff(attempt));\n     return withRetry(fn, attempt + 1);\n   }' },
+    { path: 'worker/retry.ts', added: 18, removed: 6, patch: '@@ -28,7 +28,8 @@\n export async function withRetry(fn, attempt = 0) {\n   try { return await fn(); } catch (err) {\n-    if (attempt >= 2) throw err;\n+    if (attempt >= MAX_RETRIES) throw err;\n+    await sleep(backoff(attempt));\n     return withRetry(fn, attempt + 1);\n   }' },
     { path: 'worker/retry.test.ts', added: 24, removed: 2 }
   ],
   commits: [{ sha: '91fe2c0aa', title: 'retry : backoff exponentiel', author: 'Tom', at: '2026-11-09T08:44:00.000Z' }],
@@ -54,7 +54,7 @@ async function boot(page: Page, theme: 'dark' | 'light' = 'dark', forge?: ForgeE
 const activity = (page: Page) => page.getByRole('navigation', { name: 'Barre d’activité' }).or(page.getByRole('navigation', { name: 'Activity bar' }));
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`MR et PR (${theme}): the view, the badge, a failed MR's overview, its discussion and changes`, async ({ page }) => {
+  test(`MR et PR (${theme}): the view, the badge, a failed MR's pipeline, its thread and changes`, async ({ page }) => {
     const daemon = await boot(page, theme);
     const button = activity(page).getByRole('button', { name: 'MR et PR', exact: true });
     // The badge: one open request whose pipeline failed.
@@ -69,21 +69,24 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(view.locator('.prs-tr').first()).toContainText('Tom');
     await view.locator('.prs-tr').first().click();
     const tab = page.getByRole('tabpanel', { name: /^!41/ });
-    await expect(tab.locator('.fg-graph .fg-node')).toHaveCount(3);
-    await expect(tab.locator('.fg-log')).toContainText('reçu :    2 tentatives');
+    // It failed: its page opens on the pipeline.
+    await expect(tab.getByRole('tab', { name: /^Pipeline/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(tab.locator('.prp-now b')).toHaveText('Le pipeline a échoué');
+    await expect(tab.locator('.prp-job')).toHaveCount(3);
+    await expect(tab.locator('.prp-log')).toContainText('reçu :    2 tentatives');
     await page.screenshot({ path: `e2e/.results/lot8b-overview-${theme}.png` });
 
-    // « Relancer »: the daemon's command comes back in a toast. « Fusionner »: off, the conditions say why (state 6).
-    await tab.getByRole('button', { name: 'Relancer' }).click();
-    await expect(tab.getByRole('button', { name: 'Fusionner' })).toBeDisabled();
-    await expect(tab.locator('.fg-check [role=listitem]')).toHaveText(['✕Le pipeline a échoué.', '✓Approuvée (1/1)', '✓Aucun changement demandé']);
+    // « Relancer »: the daemon's command comes back in a toast. No « Fusionner… »: the conditions say why (state 6).
+    await tab.locator('.prp-now').getByRole('button', { name: 'Relancer' }).click();
+    await expect(tab.getByRole('button', { name: /^Fusionner/ })).toHaveCount(0);
+    await expect(tab.getByRole('list', { name: 'Pour fusionner' }).getByRole('listitem')).toHaveText(['✓Approbations réunies', '✕Pipeline échoué', '✓Sortie de brouillon']);
     await expect.poll(() => daemon.received.filter(m => m.type === 'forge.act').map(m => (m as { action: { kind: string } }).action.kind)).toEqual(['rerun']);
 
-    await tab.getByRole('tab', { name: /^Discussion/ }).click();
-    await expect(tab.locator('.fg-th')).toHaveCount(1);
+    await tab.getByRole('tab', { name: /^Fil/ }).click();
+    await expect(tab.locator('.prp-th')).toHaveCount(1);
     await page.screenshot({ path: `e2e/.results/lot8b-discussion-${theme}.png` });
-    await tab.getByRole('tab', { name: /^Modifications/ }).click();
-    await expect(tab.locator('.fg-code .a').first()).toContainText('MAX_RETRIES');
+    await tab.getByRole('button', { name: 'Voir dans le diff' }).click();
+    await expect(tab.locator('.prp-code .add').first()).toContainText('MAX_RETRIES');
     await page.screenshot({ path: `e2e/.results/lot8b-changes-${theme}.png` });
   });
 }
@@ -114,15 +117,15 @@ async function open225(page: Page, actFails?: NonNullable<ForgeExtras>['actFails
   await activity(page).getByRole('button', { name: 'MR et PR', exact: true }).click();
   await page.getByRole('region', { name: 'MR et PR' }).locator('.prs-tr').first().click();
   const tab = page.getByRole('tabpanel', { name: /^#225/ });
-  await expect(tab.locator('.fg-check')).toBeVisible();
+  await expect(tab.getByRole('list', { name: 'Pour fusionner' })).toBeVisible();
   return { daemon, tab };
 }
 
 for (const theme of ['dark', 'light'] as const) {
   test(`state 7 (${theme}): every condition met, « Fusionner » asks on the spot with the exact command, then merges`, async ({ page }) => {
     const { daemon, tab } = await open225(page, undefined, theme);
-    await expect(tab.locator('.fg-check [role=listitem]')).toHaveText(['✓Pipeline réussi', '✓Approuvée (1/1)', '✓Aucun changement demandé']);
-    await tab.getByRole('button', { name: 'Fusionner' }).click();
+    await expect(tab.getByRole('list', { name: 'Pour fusionner' }).getByRole('listitem')).toHaveText(['✓Approbations réunies', '✓Pipeline réussi', '✓Sortie de brouillon']);
+    await tab.getByRole('button', { name: 'Fusionner…' }).click();
     const confirm = tab.getByRole('group', { name: 'Fusionner #225 dans main ?' });
     await expect(confirm.locator('code')).toHaveText('gh pr merge 225 --squash --match-head-commit 3f9c2ab');
     await expect(confirm).toContainText('Ledge lance, sur Local :');
@@ -135,17 +138,16 @@ for (const theme of ['dark', 'light'] as const) {
 
 test('state 8: the head moved, « Relire »; state 9: a comment not posted keeps its text, « Réessayer »', async ({ page }) => {
   const { tab } = await open225(page, { merge: { code: 'stale', message: 'head moved' }, comment: { message: 'GraphQL: Resource not accessible by integration' } });
-  await tab.getByRole('button', { name: 'Fusionner' }).click();
+  await tab.getByRole('button', { name: 'Fusionner…' }).click();
   const confirm = tab.getByRole('group', { name: 'Fusionner #225 dans main ?' });
   await confirm.getByRole('button', { name: 'Fusionner' }).click();
-  await expect(confirm).toContainText('La branche a bougé depuis votre lecture (nouveau commit 3f9c2ab). Relisez avant de fusionner.');
+  await expect(confirm).toContainText('La branche a bougé depuis ta lecture (nouveau commit 3f9c2ab). Relis avant de fusionner.');
   await expect(confirm.getByRole('button', { name: 'Relire' })).toBeVisible();
   await page.screenshot({ path: 'e2e/.results/lot8b-merge-stale.png' });
-  await tab.getByRole('tab', { name: /^Discussion/ }).click();
-  const field = tab.getByRole('textbox', { name: 'Ajouter un commentaire…  (Entrée)' });
+  const field = tab.getByRole('textbox', { name: 'Commentaire', exact: true });
   await field.fill('Corrigé dans le dernier commit.');
-  await field.press('Enter');
-  await expect(tab.getByRole('alert')).toHaveText(/Non publié : GraphQL: Resource not accessible by integration\. Votre texte est gardé\.Réessayer/);
+  await field.press('Control+Enter');
+  await expect(tab.locator('.prp-new').getByRole('alert')).toHaveText(/Non publié : GraphQL: Resource not accessible by integration\. Ton texte est gardé\.Réessayer/);
   await expect(field).toHaveValue('Corrigé dans le dernier commit.');
   await page.screenshot({ path: 'e2e/.results/lot8b-comment-failed.png' });
 });
@@ -188,16 +190,16 @@ test('state 2: the chip « PR ? » when the session\'s forge cannot be read; sta
 test.describe('state 11: under 1280 px', () => {
   // 300 px under the 1100 it was: the chat's right panel left with #40 PR 4, and the page stacks on its own width.
   test.use({ viewport: { width: 800, height: 800 } });
-  test('Description and Détails stack, the four views and the review\'s buttons wrap, nothing is hidden', async ({ page }) => {
+  test('the column goes under the page, the four tabs and the banner\'s buttons wrap, nothing is hidden', async ({ page }) => {
     await boot(page);
     await activity(page).getByRole('button', { name: 'MR et PR', exact: true }).click();
     await page.getByRole('region', { name: 'MR et PR' }).locator('.prs-tr').first().click();
     const tab = page.getByRole('tabpanel', { name: /^!41/ });
-    await expect(tab.locator('.fg-graph .fg-node')).toHaveCount(3);
-    const [d, k] = await Promise.all([tab.locator('.fg-grid > .fg-blk').nth(0).boundingBox(), tab.locator('.fg-grid > .fg-blk').nth(1).boundingBox()]);
+    await expect(tab.locator('.prp-job')).toHaveCount(3);
+    const [d, k] = await Promise.all([tab.locator('.prp-main').boundingBox(), tab.locator('.prp-rail').boundingBox()]);
     expect(k!.y).toBeGreaterThan(d!.y + d!.height - 1);
-    for (const name of ['Relancer', 'Demander à Tom de corriger', 'Voir la discussion', 'Fusionner']) await expect(tab.getByRole('button', { name })).toBeVisible();
-    for (const name of [/^Vue d'ensemble/, /^Discussion/, /^Modifications/, /^Commits/]) expect((await tab.getByRole('tab', { name }).boundingBox())!.height).toBeGreaterThan(20);
+    for (const name of ['Relancer', 'Demander à Tom de corriger']) await expect(tab.locator('.prp-now').getByRole('button', { name })).toBeVisible();
+    for (const name of [/^Fil/, /^2 fichiers/, /^Pipeline/, /^Commits/]) expect((await tab.getByRole('tab', { name }).boundingBox())!.height).toBeGreaterThan(20);
     await page.screenshot({ path: 'e2e/.results/lot8b-narrow.png' });
   });
 });

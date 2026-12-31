@@ -1,8 +1,9 @@
-import { useId, useMemo, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { closedPrs, openPrs, type FleetPullRequest } from '@ledge/fleet';
-import { isActive, prKey, sectionOf, type PrSection } from '@ledge/protocol';
+import { isActive, prKey, sectionOf, type PipeStatus, type PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import type { PrGesture } from './factText';
+import { PIPE_TONE } from './bits';
 import { PrRow } from './PrRow';
 import { cliOf, loginCommand, matchesPr, NO_PRS_FILTER, type ForgeLine, type PrsFilter } from './states';
 import type { ShownPr } from './useForge';
@@ -36,6 +37,8 @@ export interface PrsViewProps {
   canAct?(pr: FleetPullRequest): boolean;
   /** « Relancer », the row waiting until it settles; « Fusionner… » opens the page on its confirmation. */
   onRerun?(pr: FleetPullRequest): Promise<void>; onMerge?(pr: FleetPullRequest): void;
+  /** The target branch's pipeline on a merged request's commit, read when « Fusionnées récemment » is unfolded. */
+  afterMerge?(pr: FleetPullRequest): Promise<PipeStatus | undefined>;
   /** The requests hidden, by `prKey`, at which `updatedAt`; `onHide` absent when no daemon keeps them. */
   hidden?: Readonly<Record<string, string>>; onHide?(pr: FleetPullRequest): void;
 }
@@ -44,7 +47,7 @@ export interface PrsViewProps {
  *  reviews, those only a session follows), the most recently moved first; the merged ones of the last days, folded. « Actives » leaves
  *  out those that no longer move and those the user hid, and the last line says how many. */
 export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadable = false, reading = false, machineLabel = id => id, time = hhmm, onCopy, filter: held, onFilter, now = Date.now,
-  canAct = () => true, onRerun, onMerge, hidden = {}, onHide }: PrsViewProps): JSX.Element {
+  canAct = () => true, onRerun, onMerge, afterMerge, hidden = {}, onHide }: PrsViewProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const id = useId();
@@ -82,6 +85,17 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
   const away = filter.show === 'all' ? [] : found.filter(p => !active(p));
   const unread = away.filter(p => sectionOf(p) === 'review' && p.state !== 'draft' && !(p.me !== undefined && p.approvedBy?.includes(p.me))).length;
   const recent = merged.filter(p => matchesPr(p, filter));
+  // One at a time: each is several reads of its forge.
+  const [after, setAfter] = useState<Readonly<Record<string, PipeStatus | null>>>({});
+  const next = unfold && afterMerge ? recent.find(p => !p.stale && canAct(p) && !(p.id in after)) : undefined;
+  const read = useRef(afterMerge); read.current = afterMerge;
+  useEffect(() => {
+    if (!next) return;
+    let live = true;
+    const keep = (s: PipeStatus | null) => { if (live) setAfter(a => ({ ...a, [next.id]: s })); };
+    read.current!(next).then(s => keep(s ?? null), () => keep(null));
+    return () => { live = false; };
+  }, [next?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const repos = [...new Set([...open, ...merged].map(p => p.repo))].sort((a, b) => a.localeCompare(b));
   const counts = { active: live.length, all: found.length };
 
@@ -140,6 +154,7 @@ export function PrsView({ prs, agentOf, current, onOpen, lines = [], noneReadabl
             {unfold && recent.map(p => (
               <button key={p.id} type="button" className={`prs-done${p.stale ? ' stale' : ''}`} title={f.rowTip} onClick={e => onOpen(p, e.ctrlKey || e.metaKey)}>
                 <b>{p.title}</b><span className="mono">{p.ref}</span><small>{p.repo}</small><small className="at">{f.ago(Math.max(1, Math.floor((at - Date.parse(p.updatedAt)) / 60_000)))}</small>
+                <small className={`after ${after[p.id] ? PIPE_TONE[after[p.id]!] : ''}`}>{after[p.id] && after[p.id] !== 'none' && f.targetPipe(p.target, f.pipeState[after[p.id]!].toLowerCase())}</small>
               </button>
             ))}
           </section>

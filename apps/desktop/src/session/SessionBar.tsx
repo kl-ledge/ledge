@@ -16,7 +16,7 @@ import { SHELL_ICONS } from '../shell/icons';
 import type { PillLook } from './browserLive';
 import { reliefDone, reliefText } from './relief';
 import type { FleetForgeStatus, FleetPullRequest } from '@ledge/fleet';
-import { PipeDot } from '../forge/PipeGraph';
+import { PipeDot } from '../forge/PipeDot';
 import '../styles/forge.css';
 
 export interface SessionBarProps {

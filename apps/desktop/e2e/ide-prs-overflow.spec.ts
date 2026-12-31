@@ -28,7 +28,7 @@ const DETAIL: Omit<PrDetail, 'pr'> = {
   jobs: [{ id: 'j1', name: `build:${LONG_WORD}`, column: 0, columnName: 'build', status: 'run' }],
   threads: [{ id: 't1', resolvable: true, resolved: false, file: `${LONG_REPO}/src/main/java/be/sigma/email/sender/NotificationService.java`, line: 31, code: `+    ${LONG_LINE}`,
     comments: [{ id: 'c1', author: 'Joffrey', at: AT, body: `Why ${LONG_WORD}?` }] }],
-  files: [{ path: `${LONG_REPO}/pom.xml`, added: 1, removed: 1, patch: `@@ pom.xml  −28,3 +28,3 @@\n-    <paper-lib.version>3.6.2</paper-lib.version>\n+    ${LONG_LINE}` }],
+  files: [{ path: `${LONG_REPO}/pom.xml`, added: 1, removed: 1, patch: `@@ -28,1 +28,1 @@\n-    <paper-lib.version>3.6.2</paper-lib.version>\n+    ${LONG_LINE}` }],
   commits: [{ sha: '8bd5d0c9a', title: `chore: ${LONG_WORD}`, author: 'lda', at: AT }],
   mergeCommand: 'glab mr merge 47 --squash', mergeBlockers: ['pipeline']
 };
@@ -64,18 +64,17 @@ for (const [label, viewport] of [['narrow', { width: 338, height: 1147 }], ['med
       await shot(page, `list-${label}-${theme}`);
       expect.soft(await sideways(page, '.prs'), 'the list').toBeLessThanOrEqual(0);
 
-      // The request's page, each of its views: the description, the discussion, the changes.
+      // The request's page, each of its tabs.
       await view.locator('.prs-tr').first().click();
       const tab = page.getByRole('tabpanel', { name: /^!47/ });
-      await expect(tab.locator('.fg-desc')).toContainText('Pins');
+      await expect(tab.locator('.prp-main')).toContainText('Pins');
       await shot(page, `page-${label}-${theme}`);
-      expect.soft(await sideways(page, '.fg-page'), 'the overview').toBeLessThanOrEqual(0);
-      for (const name of ['Discussion', 'Modifications', 'Commits']) {
+      expect.soft(await sideways(page, '.prp-scroll'), 'the thread').toBeLessThanOrEqual(0);
+      for (const name of ['1 fichier', 'Pipeline', 'Commits']) {
         const sub = tab.getByRole('tab', { name: new RegExp(`^${name}`) });
-        if (await sub.count() === 0) continue;
         await sub.click();
-        await shot(page, `page-${name.toLowerCase()}-${label}-${theme}`);
-        expect.soft(await sideways(page, '.fg-page'), name).toBeLessThanOrEqual(0);
+        await shot(page, `page-${name.toLowerCase().replace(' ', '-')}-${label}-${theme}`);
+        expect.soft(await sideways(page, '.prp-scroll'), name).toBeLessThanOrEqual(0);
       }
     });
   }
