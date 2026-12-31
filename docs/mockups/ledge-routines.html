@@ -518,7 +518,7 @@ const R = () => { const x = t(); return [
   {id:'r1a2b3c', name:'briefing', s:'Iris', tool:'claude', dir:'~/assistant', st:'working', times:['08:00','13:30','16:30'], days:x.monfri, state:'enabled', next:[x.today,'13:30'], last:['08:00','resumed'], late:'08:42',
     prompt:'Briefing de {slot} (précédent : {last}). Relis etat.md, collecte, compare, écris journal/{date}.md, mets les décisions dans À toi.'},
   {id:'r5e6f70', name:'revue-prs', s:'Otto', tool:'codex', dir:'~/Workspace/ledge', st:'idle', times:['09:00'], days:x.monfri, state:'enabled', next:[x.tomorrow,'09:00'], last:['09:00','delivered']},
-  {id:'r9d8e7f', name:'nettoyage-branches', s:'Pim', tool:'claude', dir:'~/Workspace/synapse', st:'gone', times:['19:30'], days:x.fri, state:'paused', last:['19:30','launched']},
+  {id:'r9d8e7f', name:'nettoyage-branches', s:'Pim', tool:'claude', dir:'~/Workspace/skyline', st:'gone', times:['19:30'], days:x.fri, state:'paused', last:['19:30','launched']},
 ]; };
 
 const who = (r, withState=true) => `<span class="who">${logo(r.tool)}<span><b style="font-weight:500">${r.s}</b></span>${withState?`<span class="dot ${r.st==='working'?'work':r.st==='idle'?'idle':''}"></span><span class="mut" style="font-size:11px">${t().st[r.st==='gone'?'off':r.st]}</span>`:''}</span>`;
@@ -552,8 +552,8 @@ const explorer = (o={}) => { const x = t();
   return `<aside class="exp"><div class="h"><span>${L==='fr'?'Projets':'Projects'}</span><span>+ N</span></div>
     <div class="srow proj">▾ assistant<span class="br">1</span></div>${s('Iris','claude','work','main', ck(x.clockTipN(2, x.today+' 13:30')))}
     <div class="srow proj">▾ ledge<span class="br">3</span></div>${s('Otto','codex','idle','review', ck(x.clockTip('revue-prs', x.tomorrow+' 09:00')))}${s('Ida','claude','idle','ide-shell')}${s('Lu','claude','work','lot-12')}
-    <div class="srow proj">▸ synapse<span class="br">0</span></div>
-    <div class="srow proj" style="margin-top:8px;font-weight:400;color:var(--muted-foreground);font-size:11px;letter-spacing:.06em">▾ ${L==='fr'?'ARCHIVES':'ARCHIVES'}</div>${s('Nova','claude','','~/veille', ck(x.clockTip('veille', x.today+' 18:00')))}${s('Pim','claude','','synapse')}
+    <div class="srow proj">▸ skyline<span class="br">0</span></div>
+    <div class="srow proj" style="margin-top:8px;font-weight:400;color:var(--muted-foreground);font-size:11px;letter-spacing:.06em">▾ ${L==='fr'?'ARCHIVES':'ARCHIVES'}</div>${s('Nova','claude','','~/veille', ck(x.clockTip('veille', x.today+' 18:00')))}${s('Pim','claude','','skyline')}
   </aside>`;
 };
 const rightChat = (inner='') => `<aside class="right"><div class="ch"><span class="m"></span><div><b>Ledge<i>.</i></b><small>${L==='fr'?'Opérateur · 6 sessions, 2 dépôts':'Operator · 6 sessions, 2 repositories'}</small></div></div><div class="rt"><span class="on">${L==='fr'?'Conversation':'Conversation'}</span><span>${L==='fr'?'Tâches':'Tasks'}</span><span>${L==='fr'?'Historique':'History'}</span></div><div class="msgs">${inner}</div></aside>`;

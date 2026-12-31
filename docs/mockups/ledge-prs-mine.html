@@ -157,14 +157,14 @@ const I = { search:['M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15','m16 16 5 5'
 const PRS = [
   {f:'github', ref:'#231', title:'Lot 9 : fenêtres détachées', repo:'ledge', st:'review', p:'ok', roles:['created'], agent:'Otto', th:2},
   {f:'github', ref:'#88', title:'Rendu des polices variables dans le PDF', repo:'paper-rendering', st:'review', p:'fail', roles:['review'], agent:null, th:5},
-  {f:'gitlab', ref:'!141', title:'Worker : relance sur délai S3', repo:'synapse', st:'open', p:'run', roles:['created','assigned'], agent:'Tom', th:0},
+  {f:'gitlab', ref:'!141', title:'Worker : relance sur délai S3', repo:'skyline', st:'open', p:'run', roles:['created','assigned'], agent:'Tom', th:0},
   {f:'github', ref:'#12', title:'Clé de mise à jour : nouvelle paire', repo:'kl-ledge/ledge', st:'review', p:'ok', roles:['review','assigned'], agent:null, th:1},
   {f:'gitlab', ref:'!77', title:'Refus d’un IBAN vide', repo:'sigma-front', st:'draft', p:'wait', roles:['created'], agent:'Pim', th:0},
   {f:'github', ref:'#90', title:'Mise à jour de pdf-lib 1.17', repo:'paper-rendering', st:'open', p:'none', roles:['review'], agent:null, th:0},
 ];
 const CLOSED = [
   {f:'github', ref:'#228', title:'Lot 5 : groupes liés', repo:'ledge', st:'merged', p:'ok', roles:['created'], agent:'Iris', th:0},
-  {f:'gitlab', ref:'!139', title:'Cache des modèles', repo:'synapse', st:'closed', p:'fail', roles:['review'], agent:null, th:0},
+  {f:'gitlab', ref:'!139', title:'Cache des modèles', repo:'skyline', st:'closed', p:'fail', roles:['review'], agent:null, th:0},
 ];
 const host = f => f==='github'?'GitHub':'GitLab';
 const pills = (x) => `<span class="rl">${x.roles.map(r=>`<span class="rp ${r==='review'?'rev':''}">${t().pill[r]}</span>`).join('')}${x.agent?`<span class="rp trk">${t().pill.tracked}</span>`:''}</span>`;

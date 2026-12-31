@@ -42,7 +42,7 @@ const state = (o: Partial<OpenRigState> = {}): OpenRigState => ({
   rigs: [
     rig('kernel', 'running', [seat('advisor.lead', 'kernel'), seat('operator.agent', 'kernel')]),
     rig('ledge-dev', 'running', [seat('dev.build', 'ledge-dev'), seat('dev.build-2', 'ledge-dev'), seat('dev.review', 'ledge-dev', { runtime: 'codex' })], { snapshot: '2 h' }),
-    rig('synapse-review', 'stopped', [seat('r.s1', 'synapse-review', { stopped: true })])
+    rig('skyline-review', 'stopped', [seat('r.s1', 'skyline-review', { stopped: true })])
   ], ...o
 });
 const waitingSession = { id: 'bix', name: 'Bix', tool: 'claude', state: 'waiting_permission', machineId: 'local', rig: { seat: 'dev-build@ledge-dev' } } as unknown as Session;
@@ -52,7 +52,7 @@ const MACHINES = [machine('local', 'locale'), machine('srv', 'legion', 'legion')
 
 function mount(o: { section?: OpenRigSection; machine?: string; sessions?: Session[]; output?: RigOutputEntry[]; role?: string; asks?: HumanAsk[]; machines?: MachineState[] } = {}) {
   const f = fake(), dispatch = vi.fn(), onTab = vi.fn(), onLaunch = vi.fn(), notify = vi.fn();
-  const output = o.output ?? [entry(1, 'local', 'rig ps'), entry(2, 'srv', 'rig up remote'), entry(3, 'local', 'rig down synapse-review --snapshot')];
+  const output = o.output ?? [entry(1, 'local', 'rig ps'), entry(2, 'srv', 'rig up remote'), entry(3, 'local', 'rig down skyline-review --snapshot')];
   const props = { client: f.client, machines: o.machines ?? MACHINES, machine: o.machine ?? 'local', section: o.section ?? 'missions', role: o.role, seat: undefined,
     projects: null, sessions: o.sessions ?? [], asks: o.asks ?? [] as HumanAsk[], output, dispatch, onTab, onLaunch, notify } as const;
   const r = render(<LangProvider lang="fr"><OpenRigView {...props} /></LangProvider>);
@@ -108,7 +108,7 @@ describe('Missions on a daemon without the board (R12: the tiles)', () => {
     const m = mount(); m.f.state('local', state());
     const recent = within(body('Missions')).getByRole('group', { name: 'Dernières commandes' });
     expect(recent).toHaveTextContent('rig ps');
-    expect(recent).toHaveTextContent('rig down synapse-review --snapshot');
+    expect(recent).toHaveTextContent('rig down skyline-review --snapshot');
     expect(recent).not.toHaveTextContent('rig up remote');
     await userEvent.click(within(recent).getByRole('button', { name: 'Tout voir' }));
     expect(m.dispatch).toHaveBeenCalledWith({ type: 'openrig', machine: 'local', section: 'infrastructure' });

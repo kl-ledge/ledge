@@ -557,7 +557,7 @@ const AG = {
   ida:{name:'Ida', kind:'session', prov:'anthropic', model:'Opus 5.5', ctx:21, st:'idle', branch:'docs/ide-workspace-mockup', proj:'ledge',
     files:[['docs/mockups/ledge-ide-interactive.html',1100,0]],
     msgs:[{t:'user',h:"Fais une maquette interactive de l'espace de travail."},T('Write','docs/mockups/ledge-ide-interactive.html'),{t:'agent',h:'Le prototype est prêt : chaque option agit sur la page.'}]},
-  tom:{name:'Tom', kind:'session', prov:'omp', model:'GLM-5', ctx:12, st:'idle', branch:'main', proj:'synapse', files:[],
+  tom:{name:'Tom', kind:'session', prov:'omp', model:'GLM-5', ctx:12, st:'idle', branch:'main', proj:'skyline', files:[],
     msgs:[{t:'user',h:'Résume les erreurs du worker de la nuit.'},T('Read','logs/worker-2026-11-04.log'),{t:'agent',h:'Trois erreurs, toutes des délais S3 entre 02:10 et 02:14. Rien depuis.'}]},
   lead:{name:'lead', kind:'seat', rig:'ledge-dev', role:'orchestrateur', prov:'anthropic', model:'Opus 5.5', ctx:44, st:'work', branch:'main', files:[],
     msgs:[{t:'user',h:'<span class="mut">operator · rig send</span><br>Découpe la refonte IDE validée.'},T('Bash','rig queue create #224 coque IDE → dev-front'),T('Bash','rig queue create #225 layout.ts → dev-back'),{t:'agent',h:'#224 et #225 sont sur la queue. Je suis la revue #222.'}]},
@@ -581,14 +581,14 @@ const AG = {
   rio:{name:'Rio', kind:'session', prov:'anthropic', model:'Sonnet 5.5', ctx:48, st:'off', branch:'feat/seat-term', proj:'ledge', arch:'hier',
     files:[['apps/desktop/src/term/capture.ts',41,0],['apps/desktop/src/term/copy.ts',22,3]],
     msgs:[{t:'user',h:'Copie depuis un terminal : OSC 52 et Maj + glisser.'},T('Edit','apps/desktop/src/term/copy.ts +22 −3'),{t:'agent',h:'Fait et poussé : PR #221 fusionnée.'}]},
-  uma:{name:'Uma', kind:'session', prov:'openai', model:'GPT-6.1', ctx:27, st:'off', branch:'main', proj:'synapse', arch:'il y a 4 j', files:[],
+  uma:{name:'Uma', kind:'session', prov:'openai', model:'GPT-6.1', ctx:27, st:'off', branch:'main', proj:'skyline', arch:'il y a 4 j', files:[],
     msgs:[{t:'user',h:'Liste les buckets S3 du worker.'},T('Bash','aws s3 ls'),{t:'agent',h:'Trois buckets, tous en eu-west-1.'}]},
   sol:{name:'Sol', kind:'session', prov:'anthropic', model:'Opus 5.5', ctx:66, st:'off', branch:'feat/harness-usage', proj:'ledge', arch:'il y a 2 sem.',
     files:[['packages/protocol/src/usage.ts',140,0]],
     msgs:[{t:'user',h:"Lis les limites d'usage de chaque harnais."},T('Write','packages/protocol/src/usage.ts +140'),{t:'agent',h:'Les fenêtres 5 h et semaine sont lues pour Claude Code et Codex.'}]},
 };
 const OR = {daemon:'run', kernel:'run', perm:'Auto',
-  rigs:{'ledge-dev':{state:'run', perm:'Auto', snap:'10:42'}, 'synapse-review':{state:'stop', perm:'Standard', snap:'hier 18:03', n:4}},
+  rigs:{'ledge-dev':{state:'run', perm:'Auto', snap:'10:42'}, 'skyline-review':{state:'stop', perm:'Standard', snap:'hier 18:03', n:4}},
   extra:0};
 const TD = {
   't-pim':{title:'Pim · tmux', kind:'attaché', agent:'pim', body:`<span class="d">tmux · ledge-pim · attaché</span>
@@ -626,7 +626,7 @@ const PRS = [
     stages:[['lint','ok','0:39'],['typecheck','ok','1:08'],['test','ok','3:05'],['e2e','ok','4:20']], notes:[['reviewer',"Le WebglAddon n'est pas libéré quand l'onglet se ferme (ligne 88)."]]},
   {id:'gh-225', host:'github', num:'#225', title:'layout.ts : sérialiser les dispositions', repo:'ledge', branch:'feat/layout-225', agent:'back', state:'open', pipe:'ok', appr:'1/1', ok:true,
     stages:[['lint','ok','0:40'],['typecheck','ok','1:10'],['test','ok','2:47']], notes:[['lead','Approuvé.']]},
-  {id:'gl-41', host:'gitlab', num:'!41', title:'Worker : relance sur délai S3', repo:'synapse', branch:'fix/s3-timeout', agent:'tom', state:'open', pipe:'fail', appr:'1/1', ok:true,
+  {id:'gl-41', host:'gitlab', num:'!41', title:'Worker : relance sur délai S3', repo:'skyline', branch:'fix/s3-timeout', agent:'tom', state:'open', pipe:'fail', appr:'1/1', ok:true,
     stages:[['build','ok','2:02'],['test','fail','1:31'],['deploy:staging','skip','']], notes:[],
     log:'<span class="r">FAIL</span> worker/retry.test.ts › relance après 3 délais\n  attendu : 3 tentatives\n  reçu :    2 tentatives\n<span class="d">Job #8812 · test · runner srv-build</span>'},
   {id:'gh-219', host:'github', num:'#219', title:'Fil : rendu des sous-agents', repo:'ledge', branch:'feat/subagents', agent:'ida', state:'merged', pipe:'ok', appr:'1/1', ok:true,
@@ -845,7 +845,7 @@ function sidebar(){
     const rigRow = (name) => { const R = OR.rigs[name]; return `<div class="row" data-act="topo" data-arg="${name}" title="Ouvrir sa topologie"><span class="chev">${R.state==='run'?'▾':'▸'}</span>${dot(R.state==='run'?(rigSeats(name).some(a=>AG[a].st==='ask')?'ask':'work'):'off')}<b>${name}</b><span class="meta">${R.state==='run'?rigSeats(name).length+' sièges':'arrêté'}</span></div>`
       + (R.state==='run' ? rigSeats(name).map(a=>agentRow(a)).join('') : ''); };
     return `<aside class="explorer"><div class="ex-h"><span>Rigs</span><span class="mut" style="text-transform:none;letter-spacing:0">OpenRig 0.7 · ${OR.daemon==='run'?'en marche':'arrêté'}</span></div><div class="tree">
-      ${rigRow('ledge-dev')}${rigRow('synapse-review')}
+      ${rigRow('ledge-dev')}${rigRow('skyline-review')}
       <div class="ex-h" style="padding-top:14px"><span>Kernel OpenRig</span></div><div class="row" data-act="topo" data-arg="kernel" title="Ouvrir sa topologie"><span class="chev">▾</span>${dot(OR.kernel==='run'?'idle':'off')}<b>kernel</b><span class="meta">${OR.kernel==='run'?'3 sièges':'arrêté'}</span></div>${rigSeats('kernel').map(a=>agentRow(a)).join('')}
       <div class="row mut" data-act="newtab" data-arg="openrig">${ic.mach.replace(/18/g,'12')} Page OpenRig : daemon, kernel, rigs</div>
       <div class="mut" style="font-size:11.5px;padding:8px 8px 0">Clic sur un rig : sa topologie dans un onglet.</div></div></aside>`;
@@ -1015,14 +1015,14 @@ function orPageBody(runPill, btns, conf){
         <div class="blk-b">${conf('kernel')}${rigSeats('kernel').map(a=>`<span class="row" style="padding:0" data-act="open" data-arg="${a}">${dot(AG[a].st)}${logo(AG[a].prov)}<span>${AG[a].name} · ${AG[a].role}</span><span class="mut" style="margin-left:8px;font-size:11px">ouvrir</span></span>`).join('')}</div></div>
     </div>
     <div class="blk"><div class="blk-h"><b>Rigs</b><span class="sp"></span><span class="sub">Permissions au lancement</span><span class="segc">${['Spec','Auto','Standard','Ouvert','YOLO','Verrouillé'].map(p=>`<span class="${OR.perm===p?'on':''}" data-act="orperm" data-arg="${p}">${p}</span>`).join('')}</span></div>
-      ${conf('ledge-dev')}${conf('synapse-review')}
+      ${conf('ledge-dev')}${conf('skyline-review')}
       <div style="overflow-x:auto"><table class="tbl" style="min-width:720px"><thead><tr><th>Rig</th><th>État</th><th>Sièges</th><th>Permissions</th><th>Dernier snapshot</th><th></th></tr></thead><tbody>
         <tr><td><span class="cell">${dot(R['ledge-dev'].state==='run'?'work':'off')}<b>ledge-dev</b></span></td><td>${runPill(R['ledge-dev'].state)}</td><td>${rigSeats('ledge-dev').length}</td><td>${R['ledge-dev'].perm}</td><td class="mono" style="font-size:11.5px">${R['ledge-dev'].snap}</td>
           <td><div class="acts"><button class="btn" data-act="topo" data-arg="ledge-dev">Topologie</button>${OR.daemon==='run'?btns('ledge-dev', R['ledge-dev'].state):''}</div></td></tr>
         ${R['ledge-dev'].state==='run'?Object.keys(roles).map(r=>`<tr class="seat"><td><span class="cell">${roles[r].map(a=>`${dot(AG[a].st)}${logo(AG[a].prov,12)}<span data-act="open" data-arg="${a}" style="cursor:pointer">${AG[a].name}</span>`).join(' ')}</span></td><td class="mut">${r}</td>
           <td><span class="step"><button data-act="seats" data-arg="${r}:-1">−</button><span>${roles[r].length}</span><button data-act="seats" data-arg="${r}:1">+</button></span></td><td class="mut">${roles[r].some(a=>AG[a].prov==='openai')?'Standard':OR.perm}</td><td class="mono mut" style="font-size:11.5px">contexte ${Math.max(...roles[r].map(a=>AG[a].ctx))} %</td><td></td></tr>`).join(''):''}
-        <tr><td><span class="cell">${dot(R['synapse-review'].state==='run'?'work':'off')}<b>synapse-review</b></span></td><td>${runPill(R['synapse-review'].state)}</td><td>${R['synapse-review'].n}</td><td>${R['synapse-review'].perm}</td><td class="mono" style="font-size:11.5px">${R['synapse-review'].snap}</td>
-          <td><div class="acts"><button class="btn" data-act="topo" data-arg="synapse-review">Topologie</button>${OR.daemon==='run'?btns('synapse-review', R['synapse-review'].state):''}</div></td></tr>
+        <tr><td><span class="cell">${dot(R['skyline-review'].state==='run'?'work':'off')}<b>skyline-review</b></span></td><td>${runPill(R['skyline-review'].state)}</td><td>${R['skyline-review'].n}</td><td>${R['skyline-review'].perm}</td><td class="mono" style="font-size:11.5px">${R['skyline-review'].snap}</td>
+          <td><div class="acts"><button class="btn" data-act="topo" data-arg="skyline-review">Topologie</button>${OR.daemon==='run'?btns('skyline-review', R['skyline-review'].state):''}</div></td></tr>
       </tbody></table></div></div>
     <div class="blk"><div class="blk-h"><b>Sortie</b><span class="sub">les commandes rig lancées depuis cet onglet</span></div><div class="term" style="max-height:170px">${st.out.slice(-9).join('\n')}</div></div>
   </div>`;
@@ -1094,8 +1094,8 @@ function topoPage(ref='ledge-dev'){
     <div class="topo-box" style="height:170px"><svg viewBox="0 0 320 170"><g stroke="var(--input)" stroke-width="1.2" fill="none"><path d="M160 35 L70 130"/><path d="M160 35 L250 130"/></g></svg>${kn('op')}${kn('adv')}${kn('qw')}</div>
     <div class="go"><button class="btn pri" data-act="open" data-arg="op">Parler à l'operator</button>
     ${OR.kernel==='run'?`<button class="btn" data-act="or" data-arg="kernel:restart">Redémarrer</button><button class="btn" data-act="or" data-arg="kernel:stop">Arrêter</button>`:`<button class="btn pri" data-act="or" data-arg="kernel:start">Démarrer</button>`}<button class="btn" data-act="newtab" data-arg="openrig">Page OpenRig</button></div>${st.confirm&&st.confirm.target==='kernel'?orConfirm('kernel'):''}</div>`; }
-  if (ref==='synapse-review') { const R = OR.rigs[ref], s = R.state==='run'?'idle':'off', Q = {lead:[160,30], 'dev-1':[90,110], 'dev-2':[230,110], reviewer:[160,190]};
-    return `<div class="page"><div style="display:flex;align-items:center;gap:10px"><h3>synapse-review</h3><span class="pill ${R.state==='run'?'run':'stop'}">${R.state==='run'?'en marche':'arrêté'}</span></div>
+  if (ref==='skyline-review') { const R = OR.rigs[ref], s = R.state==='run'?'idle':'off', Q = {lead:[160,30], 'dev-1':[90,110], 'dev-2':[230,110], reviewer:[160,190]};
+    return `<div class="page"><div style="display:flex;align-items:center;gap:10px"><h3>skyline-review</h3><span class="pill ${R.state==='run'?'run':'stop'}">${R.state==='run'?'en marche':'arrêté'}</span></div>
     <div class="topo-box"><svg viewBox="0 0 320 220"><g stroke="var(--input)" stroke-width="1.2" fill="none"><path d="M160 30 L90 110"/><path d="M160 30 L230 110"/><path d="M90 110 L160 190"/><path d="M230 110 L160 190"/></g></svg>
       ${Object.keys(Q).map(n=>`<div class="tnode ${s==='off'?'off':''}" style="left:${Q[n][0]}px;top:${Q[n][1]}px;border-color:${col0(s)}">${dot(s)}${n}</div>`).join('')}</div>
     <span class="sub">Dernier snapshot : ${R.snap}. ${R.state==='run'?'':'Les sièges apparaissent quand le rig tourne.'}</span>

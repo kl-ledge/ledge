@@ -12,8 +12,8 @@ const gh226 = {
 };
 /** The mockup's `gl-41`, with its pipeline (build ok, test fail, deploy:staging skip: three columns). */
 const gl41 = {
-  id: 'gitlab.com/synapse/synapse#41', forge: 'gitlab', host: 'gitlab.com', repo: 'synapse/synapse', number: 41, ref: '!41',
-  url: 'https://gitlab.com/synapse/synapse/-/merge_requests/41', title: 'Worker : relance sur délai S3',
+  id: 'gitlab.com/skyline/skyline#41', forge: 'gitlab', host: 'gitlab.com', repo: 'skyline/skyline', number: 41, ref: '!41',
+  url: 'https://gitlab.com/skyline/skyline/-/merge_requests/41', title: 'Worker : relance sur délai S3',
   state: 'open', branch: 'fix/s3-timeout', target: 'main', headSha: '91fe2c0091fe2c0091fe2c0091fe2c0091fe2c00',
   pipeline: 'fail', approvals: { given: 1, required: 1 }, mergeable: true, openThreads: 1, updatedAt: AT, sessions: ['s-tom']
 };
@@ -30,7 +30,7 @@ const gl41Detail = {
     comments: [{ id: '1', author: 'tom', at: AT, body: 'Le test « relance après 3 délais » attend encore 2 tentatives.' }] }],
   files: [{ path: 'worker/retry.ts', added: 18, removed: 6, patch: '@@ -28,7 +28,9 @@' }, { path: 'worker/retry.test.ts', added: 24, removed: 2 }],
   commits: [{ sha: '91fe2c0', title: 'retry : backoff exponentiel', author: 'Tom', at: AT }],
-  mergeCommand: 'glab api --method PUT projects/synapse%2Fsynapse/merge_requests/41/merge', mergeBlockers: ['pipeline']
+  mergeCommand: 'glab api --method PUT projects/skyline%2Fskyline/merge_requests/41/merge', mergeBlockers: ['pipeline']
 };
 
 describe('pull and merge requests', () => {

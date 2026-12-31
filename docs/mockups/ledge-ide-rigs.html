@@ -781,7 +781,7 @@ const AG = {
   ida:{name:'Ida', kind:'session', prov:'anthropic', model:'Opus 5.5', ctx:21, st:'idle', branch:'docs/ide-workspace-mockup', proj:'ledge',
     files:[['docs/mockups/ledge-ide-interactive.html',1100,0]],
     msgs:[{t:'user',h:"Fais une maquette interactive de l'espace de travail."},T('Write','docs/mockups/ledge-ide-interactive.html'),{t:'agent',h:'Le prototype est prêt : chaque option agit sur la page.'}]},
-  tom:{name:'Tom', kind:'session', prov:'omp', model:'GLM-5', ctx:12, st:'idle', branch:'main', proj:'synapse', files:[],
+  tom:{name:'Tom', kind:'session', prov:'omp', model:'GLM-5', ctx:12, st:'idle', branch:'main', proj:'skyline', files:[],
     msgs:[{t:'user',h:'Résume les erreurs du worker de la nuit.'},T('Read','logs/worker-2026-11-04.log'),{t:'agent',h:'Trois erreurs, toutes des délais S3 entre 02:10 et 02:14. Rien depuis.'}]},
   lead:{name:'lead', kind:'seat', rig:'ledge-dev', role:'orchestrateur', prov:'anthropic', model:'Opus 5.5', ctx:44, st:'work', branch:'main', files:[],
     msgs:[{t:'user',h:'<span class="mut">operator · rig send</span><br>Découpe la refonte IDE validée.'},T('Bash','rig queue create #224 coque IDE → dev-front'),T('Bash','rig queue create #225 layout.ts → dev-back'),{t:'agent',h:'#224 et #225 sont sur la queue. Je suis la revue #222.'}]},
@@ -805,14 +805,14 @@ const AG = {
   rio:{name:'Rio', kind:'session', prov:'anthropic', model:'Sonnet 5.5', ctx:48, st:'off', branch:'feat/seat-term', proj:'ledge', arch:'hier',
     files:[['apps/desktop/src/term/capture.ts',41,0],['apps/desktop/src/term/copy.ts',22,3]],
     msgs:[{t:'user',h:'Copie depuis un terminal : OSC 52 et Maj + glisser.'},T('Edit','apps/desktop/src/term/copy.ts +22 −3'),{t:'agent',h:'Fait et poussé : PR #221 fusionnée.'}]},
-  uma:{name:'Uma', kind:'session', prov:'openai', model:'GPT-6.1', ctx:27, st:'off', branch:'main', proj:'synapse', arch:'il y a 4 j', files:[],
+  uma:{name:'Uma', kind:'session', prov:'openai', model:'GPT-6.1', ctx:27, st:'off', branch:'main', proj:'skyline', arch:'il y a 4 j', files:[],
     msgs:[{t:'user',h:'Liste les buckets S3 du worker.'},T('Bash','aws s3 ls'),{t:'agent',h:'Trois buckets, tous en eu-west-1.'}]},
   sol:{name:'Sol', kind:'session', prov:'anthropic', model:'Opus 5.5', ctx:66, st:'off', branch:'feat/harness-usage', proj:'ledge', arch:'il y a 2 sem.',
     files:[['packages/protocol/src/usage.ts',140,0]],
     msgs:[{t:'user',h:"Lis les limites d'usage de chaque harnais."},T('Write','packages/protocol/src/usage.ts +140'),{t:'agent',h:'Les fenêtres 5 h et semaine sont lues pour Claude Code et Codex.'}]},
 };
 const OR = {daemon:'run', kernel:'run', perm:'Auto',
-  rigs:{'ledge-dev':{state:'run', perm:'Auto', snap:'10:42'}, 'synapse-review':{state:'stop', perm:'Standard', snap:'hier 18:03', n:4}},
+  rigs:{'ledge-dev':{state:'run', perm:'Auto', snap:'10:42'}, 'skyline-review':{state:'stop', perm:'Standard', snap:'hier 18:03', n:4}},
   extra:0};
 const TD = {
   't-pim':{title:'Pim · tmux', kind:'attaché', agent:'pim', body:`<span class="d">tmux · ledge-pim · attaché</span>
@@ -850,7 +850,7 @@ const PRS = [
     stages:[['lint','ok','0:39'],['typecheck','ok','1:08'],['test','ok','3:05'],['e2e','ok','4:20']], notes:[['reviewer',"Le WebglAddon n'est pas libéré quand l'onglet se ferme (ligne 88)."]]},
   {id:'gh-225', host:'github', num:'#225', title:'layout.ts : sérialiser les dispositions', repo:'ledge', branch:'feat/layout-225', agent:'back', state:'open', pipe:'ok', appr:'1/1', ok:true,
     stages:[['lint','ok','0:40'],['typecheck','ok','1:10'],['test','ok','2:47']], notes:[['lead','Approuvé.']]},
-  {id:'gl-41', host:'gitlab', num:'!41', title:'Worker : relance sur délai S3', repo:'synapse', branch:'fix/s3-timeout', agent:'tom', state:'open', pipe:'fail', appr:'1/1', ok:true,
+  {id:'gl-41', host:'gitlab', num:'!41', title:'Worker : relance sur délai S3', repo:'skyline', branch:'fix/s3-timeout', agent:'tom', state:'open', pipe:'fail', appr:'1/1', ok:true,
     stages:[['build','ok','2:02'],['test','fail','1:31'],['deploy:staging','skip','']], notes:[],
     log:'<span class="r">FAIL</span> worker/retry.test.ts › relance après 3 délais\n  attendu : 3 tentatives\n  reçu :    2 tentatives\n<span class="d">Job #8812 · test · runner srv-build</span>'},
   {id:'gh-219', host:'github', num:'#219', title:'Fil : rendu des sous-agents', repo:'ledge', branch:'feat/subagents', agent:'ida', state:'merged', pipe:'ok', appr:'1/1', ok:true,
@@ -872,7 +872,7 @@ const LAYOUTS = () => ({
 });
 let st = {
   big:true, right:true, bottom:false, sideOpen:true, side:'rigs', btab:'term',
-  panes:{}, rigFold:{}, rigOpts:null, orSec:'apercu', orRole:'implémentation', machMenu:false, rl:{open:location.hash==='#lancer', from:'synapse-review', name:'synapse-review', perm:'Standard', snap:true, mach:'WSL', seats:{lead:1,'implémentation':2,revue:1}, brief:''}, mach:'WSL',
+  panes:{}, rigFold:{}, rigOpts:null, orSec:'apercu', orRole:'implémentation', machMenu:false, rl:{open:location.hash==='#lancer', from:'skyline-review', name:'skyline-review', perm:'Standard', snap:true, mach:'WSL', seats:{lead:1,'implémentation':2,revue:1}, brief:''}, mach:'WSL',
   groups:[], focus:null, terms:[], layoutName:'Revue Pim + Nova', layouts:{},
   menu:null, pal:false, lim:false, toast:null, drafts:{}, saving:false, drag:null, confirm:null, archOpen:true,
   set:{section:'Espace de travail', openIn:'active', boot:'last', rightAsks:true, rightSummary:true, limits:true, alert:80, webgl:12, typeNoConfirm:false, ext:'Cursor'},
@@ -1382,7 +1382,7 @@ function rigLaunchModal(){
   const seg = (k, vals) => `<span class="segc">${vals.map(v=>`<span class="${L[k]===v?'on':''}" data-act="rlset" data-arg="${k}:${v}">${v}</span>`).join('')}</span>`;
   const cmd = `rig up ${L.name} --host ${L.mach} --perm ${L.perm}${L.snap && L.from!=='new' ? ' --from-snapshot' : ''}`;
   const body = op ? `
-      <label>Ce que tu veux</label><textarea class="ta cin" data-rlbind="brief" placeholder="Ex. : une équipe pour relire la MR !412 de synapse, un lead et deux relecteurs.">${esc(L.brief)}</textarea>
+      <label>Ce que tu veux</label><textarea class="ta cin" data-rlbind="brief" placeholder="Ex. : une équipe pour relire la MR !412 de skyline, un lead et deux relecteurs.">${esc(L.brief)}</textarea>
       <span></span><span class="sub">L'operator du kernel propose une équipe dans son fil. Rien ne démarre avant que tu valides.</span>
       <span></span><div class="go"><button class="btn pri" data-act="rlgo">Demander à l'operator <span class="kbd">Ctrl Entrée</span></button><button class="btn" data-act="rlclose">Annuler</button></div>` : `
       <label>Nom</label>${L.from==='new' ? `<input class="cin rl-name" data-rlbind="name" value="${esc(L.name)}">` : `<span class="inp mono">${L.name}<span class="mut">· ~/.openrig/rigs/${L.name}.yaml</span></span>`}
@@ -1396,7 +1396,7 @@ function rigLaunchModal(){
     <div class="page"><div><h3>Lancer un rig</h3><span class="sub">Sur ${L.mach}. Ctrl+Entrée lance, Échap ferme.</span></div>
     <div class="fld">
       <label>Partir de</label><div class="agents rl-from">
-        ${card('synapse-review', `${dot('off')}synapse-review`, `Spec enregistrée · ${OR.rigs['synapse-review'].n} sièges · ${OR.rigs['synapse-review'].state==='run'?'déjà en marche':'arrêté'}`, OR.rigs['synapse-review'].state==='run')}
+        ${card('skyline-review', `${dot('off')}skyline-review`, `Spec enregistrée · ${OR.rigs['skyline-review'].n} sièges · ${OR.rigs['skyline-review'].state==='run'?'déjà en marche':'arrêté'}`, OR.rigs['skyline-review'].state==='run')}
         ${card('ledge-dev', `${dot('work')}ledge-dev`, 'Déjà en marche · gère-le dans sa vue Rig', OR.rigs['ledge-dev'].state==='run')}
         ${card('new', `${rx.plus}Rig vide`, 'Un lead, un siège d’implémentation, à compléter')}
         ${card('operator', `${ic.bot||''}Composer avec l'operator`, kOff ? 'Le kernel doit tourner' : 'Décris le besoin, il propose l’équipe', kOff)}
@@ -1480,7 +1480,7 @@ function atelierPage(g){
     <div class="ahint mut">L'atelier validé (open-space en quinconce) s'affiche tel quel dans cet onglet ; ce dessin le résume. Clic sur un agent : sa session · Ctrl+clic : à droite.</div></div>`;
 }
 const SPEC = {
-  'synapse-review': {roles:[['lead','anthropic',1],['implémentation','anthropic',2],['revue','openai',1]]},
+  'skyline-review': {roles:[['lead','anthropic',1],['implémentation','anthropic',2],['revue','openai',1]]},
   'nouveau': {roles:[['lead','anthropic',1],['implémentation','anthropic',1]]},
 };
 function rigRoles(ref){

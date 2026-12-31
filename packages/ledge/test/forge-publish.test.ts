@@ -88,6 +88,12 @@ function github() {
     const c: Call = { args, input: opts.input, json: opts.input?.startsWith('{') ? JSON.parse(opts.input) : undefined };
     s.all.push(c);
     const query: string = c.json?.query ?? '', v = c.json?.variables ?? {}, at = new Date(clock).toISOString();
+    if (query) {
+      // As GitHub does: a variable declared and not used, or used and not declared, refuses the whole call.
+      const [head, ...body] = query.split('{'), names = (t: string) => [...new Set([...t.matchAll(/\$(\w+)/g)].map(m => m[1]!))].sort();
+      expect(names(body.join('{'))).toEqual(names(head!));
+      expect(names(head!)).toEqual(expect.arrayContaining(Object.keys(v)));
+    }
     const write = query.startsWith('mutation') || args.includes('POST');
     if (!write) {
       if (query.includes('assignableUsers')) return OK({ data: { repository: { pullRequest: { author: { login: 'lead' } }, pullRequests: { nodes: [{ author: { login: 'pim' }, latestReviews: { nodes: [{ author: { login: 'nova', name: 'Nova' } }] } }] }, assignableUsers: { nodes: [{ login: 'pim', name: 'Pim' }, { login: 'nova', name: 'Nova' }, { login: 'lead', name: null }] } } } });

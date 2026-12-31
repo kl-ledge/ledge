@@ -15,7 +15,7 @@ const rig = (name: string, status: string, nodes: RigSeat[]): Rig => ({ id: name
 const DEV = [seat('dev.build', 'ledge-dev', { activity: 'running' }), seat('dev.review', 'ledge-dev')];
 const state = (o: Partial<OpenRigState> = {}): OpenRigState => ({
   installed: true, version: '0.7.10', daemon: { state: 'running' }, kernel: { state: 'ready' }, at: '2026-11-08T10:00:00.000Z',
-  rigs: [rig('kernel', 'running', [seat('operator.agent', 'kernel')]), rig('ledge-dev', 'running', DEV), rig('synapse', 'stopped', [])], ...o
+  rigs: [rig('kernel', 'running', [seat('operator.agent', 'kernel')]), rig('ledge-dev', 'running', DEV), rig('skyline', 'stopped', [])], ...o
 });
 const graphOf = (name: string, ids: string[]): RigGraph => ({
   pods: [{ id: 'dev', label: 'Project' }],
@@ -194,13 +194,13 @@ describe('the Rig tab', () => {
   });
 
   it('a stopped rig has no ± nor Snapshot now, and offers Start', async () => {
-    const m = mount({ state: state({ rigs: [rig('synapse', 'stopped', [])] }), graph: graphOf('synapse', ['dev.build']) }, { rigName: 'synapse' });
+    const m = mount({ state: state({ rigs: [rig('skyline', 'stopped', [])] }), graph: graphOf('skyline', ['dev.build']) }, { rigName: 'skyline' });
     expect(await screen.findByText('arrêté')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Snapshot maintenant' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Un siège de/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
-    expect(m.f.acts().at(-1)!.action).toMatchObject({ kind: 'rig.start', rig: 'synapse' });
+    expect(m.f.acts().at(-1)!.action).toMatchObject({ kind: 'rig.start', rig: 'skyline' });
   });
   it('a rig that stops while its confirmation is open closes it and drops the controls', async () => {
     const m = await ready(mount());

@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
-import type { SynapseTags } from '../session/markers';
+import type { ObsTags } from '../session/markers';
 import { useTabPlace } from '../workspace/tabPlace';
 
 /** What an IDE session tab's page knows that its tab menu says (lot 3, option A: the page has no heading row): whether the
  *  external terminal applies (the heading's button), and the Story / Objectif its shown thread leaves. */
-export interface TabExtras { external: boolean; tags: SynapseTags | null }
+export interface TabExtras { external: boolean; tags: ObsTags | null }
 
 export interface TabExtrasStore {
   get(key: string): TabExtras | undefined;

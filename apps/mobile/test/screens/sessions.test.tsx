@@ -13,8 +13,8 @@ const fleet = () => snapshot([
   session('pim', { name: 'Pim', project: 'ledge', branch: 'feat/ide-shell', state: 'waiting_permission', pending: pending({ key: 'kp' }),
     helpers: [{ id: 'h1', kind: 'Explore', task: 'a', state: 'working' }, { id: 'h2', kind: 'Explore', task: 'b', state: 'working' }, { id: 'h3', kind: 'Explore', task: 'c', state: 'exited', finishedAt: '2026-10-14T10:00:00.000Z' }] }),
   session('ida', { name: 'Ida', project: 'ledge', branch: 'mockup', context: ctx(21) }),
-  session('lou', { name: 'Lou', project: 'synapse', state: 'exited', exitedAt: new Date().toISOString() }),
-  session('tom', { name: 'Tom', tool: 'omp', project: 'synapse', branch: 'main', context: ctx(12) }),
+  session('lou', { name: 'Lou', project: 'skyline', state: 'exited', exitedAt: new Date().toISOString() }),
+  session('tom', { name: 'Tom', tool: 'omp', project: 'skyline', branch: 'main', context: ctx(12) }),
   session('lead', { name: 'lead', project: 'ledge', state: 'working', rig: { name: 'ledge-dev', role: 'orchestrateur' }, context: ctx(44) })
 ]);
 const rows = (region: string) => within(screen.getByRole('region', { name: region })).getAllByRole('link');
@@ -35,9 +35,9 @@ describe('Sessions (m2-sessions.html §1)', () => {
     const t = setup();
     t.deliver(fleet());
     render(<Sessions store={t.store} />);
-    expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label'))).toEqual(['ledge', 'synapse', 'Rig ledge-dev']);
+    expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label'))).toEqual(['ledge', 'skyline', 'Rig ledge-dev']);
     expect(rows('ledge').map(a => a.getAttribute('href'))).toEqual(['#/thread/pim', '#/thread/nova', '#/thread/ida']);
-    expect(rows('synapse').map(a => a.getAttribute('href'))).toEqual(['#/thread/tom', '#/thread/lou']);
+    expect(rows('skyline').map(a => a.getAttribute('href'))).toEqual(['#/thread/tom', '#/thread/lou']);
     expect(rows('Rig ledge-dev')).toHaveLength(1);
   });
 
@@ -50,7 +50,7 @@ describe('Sessions (m2-sessions.html §1)', () => {
     expect(within(pim!).getByLabelText('2 sous-agents au travail')).toBeInTheDocument();
     expect(nova).toHaveTextContent('au travail · 38 %term-webgl');
     expect(ida).toHaveTextContent('disponible · 21 %mockup');
-    expect(rows('synapse')[1]).toHaveTextContent(/terminée à \d\d:\d\d/);
+    expect(rows('skyline')[1]).toHaveTextContent(/terminée à \d\d:\d\d/);
     expect(rows('Rig ledge-dev')[0]).toHaveTextContent('au travail · 44 %orchestrateur');
   });
 

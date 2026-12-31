@@ -7,7 +7,7 @@ import { Menu, MenuItem } from '../shell/Menu';
 import { SHELL_ICONS } from '../shell/icons';
 import { cls } from '../shell/cls';
 import type { Tab } from '../workspace/model';
-import { tagLabel, type SynapseTags } from '../session/markers';
+import { tagLabel, type ObsTags } from '../session/markers';
 import { reliefDone, reliefText } from '../session/relief';
 import { useBackquote } from '../term/keys';
 import { isNative } from '../native/state';
@@ -17,7 +17,7 @@ export interface TabMenuProps {
   /** The tab's session, for a session or seat tab: its relief, under way or failed (a line) or done (an entry), and the one it relieves. */
   session?: Session;
   /** The Story / Objectif its shown thread leaves (the page's, published to the menu): lines under the header. */
-  tags?: SynapseTags | null;
+  tags?: ObsTags | null;
   onView?: () => void;
   /** « Ouvrir dans un terminal externe », present when the external terminal applies (the page's condition). */
   onExternal?: () => void;
