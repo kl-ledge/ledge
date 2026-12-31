@@ -9,7 +9,7 @@ Date : 2026-10-09 · Projet personnel, hors story Jira · Auteur : Joffrey Desan
 Références visuelles, par ordre de priorité :
 
 - [Maquette interactive validée](../../mockups/ledge-prototype.html), avec ses fichiers dans `../../mockups/prototype/`.
-- [Version HTML autonome](../../mockups/ledge-prototype-standalone.html), ouvrable sans serveur, et aperçus [sombre](../../mockups/ledge-prototype-dark.png) / [clair](../../mockups/ledge-prototype-light.png).
+- [Version HTML autonome](../../mockups/ledge-prototype-standalone.html), ouvrable sans serveur, et aperçus [sombre](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-prototype-dark.png) / [clair](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-prototype-light.png).
 - Sources des mascottes : [géométrie SVG](../../mockups/prototype/mascot-svg.js), [expressions et gestes](../../mockups/prototype/mascot.css), [rythmes individuels](../../mockups/prototype/mascots.js), [matières liées au thème](../../mockups/prototype/prototype.css).
 - [Étude initiale](../../mockups/mascots.html) : exploration historique. La variante Souple et le choix d’une matière indépendant du thème ne sont pas retenus.
 
