@@ -6,6 +6,7 @@ import type { DaemonClient, MachineState } from '@ledge/fleet';
 import type { ClientMessage, ServerMessage } from '@ledge/protocol';
 import { LangProvider } from '../../src/i18n/lang';
 import { LaunchModal } from '../../src/launch/LaunchModal';
+import { Modal } from '../../src/shell/Modal';
 import { LaunchModalPlace, loadComposer } from '../../src/launch/lazy';
 import { forgetModels } from '../../src/launch/useModels';
 import type { UsageGroup } from '../../src/usage/model';
@@ -339,6 +340,30 @@ describe('LaunchModal', () => {
     expect(p.onNewProject).toHaveBeenCalledTimes(1);
   });
 
+  it.each([['Projet', 'menu', projectButton], ['Agent', 'dialog', agentButton]] as const)('with the %s menu open, a click beside the window closes the menu only; the next one closes the window', async (name, role, button) => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    render(<LangProvider lang="fr"><Modal title="Nouvelle session" onClose={close}><LaunchModal {...props()} /></Modal></LangProvider>);
+    await user.type(message(), 'Relis la PR');
+    await user.click(button());
+    expect(screen.getByRole(role, { name })).toBeVisible();
+    await user.click(document.querySelector('.modal-backdrop')!);
+    expect(screen.queryByRole(role, { name })).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    expect(message()).toHaveValue('Relis la PR');
+    await user.click(document.querySelector('.modal-backdrop')!);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('the Project menu opens on the chosen project', async () => {
+    const user = userEvent.setup();
+    render(ui(props()));
+    await user.click(projectButton());
+    await user.click(screen.getByRole('menuitem', { name: /\/w\/ledge\/docs/ }));
+    await user.click(projectButton());
+    expect(screen.getByRole('menuitem', { name: /\/w\/ledge\/docs/ })).toHaveFocus();
+  });
+
   it('a refused launch and a timeout are said in the footer', () => {
     const p = props();
     const view = render(ui({ ...p, launch: { status: 'refused', message: 'codex: command not found' } }));
@@ -468,6 +493,19 @@ describe('local dictation in the first message (docs/mockups/voice-dictation, bo
       await user.keyboard('{Escape}');
       expect(closed).toHaveBeenCalledTimes(1);
     } finally { window.removeEventListener('keydown', global); }
+  });
+
+  it('a taken name stays said while the message is dictated', async () => {
+    setDictationPrefs({ enabled: true });
+    const user = userEvent.setup();
+    render(<LangProvider lang="fr"><Modal title="Nouvelle session" onClose={vi.fn()}><LaunchModal {...props({ sessions: [{ id: 'local:otto', name: 'Otto', state: 'working' }] as never })} /></Modal></LangProvider>);
+    await flush();
+    await user.click(screen.getByRole('button', { name: /^Renommer/ }));
+    await user.keyboard('otto{Enter}');
+    message().focus();
+    ctrlSpace(message());
+    expect(screen.getByRole('button', { name: 'Arrêter la dictée' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Otto est déjà/);
   });
 
   it('Enter while listening stops, then launches with the final text, not the partial', async () => {

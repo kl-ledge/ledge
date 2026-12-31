@@ -199,7 +199,7 @@ export function LaunchModal(p: {
         <span className="launch-modal-tname">
           <span className="dot" aria-hidden="true">·</span>
           <input autoFocus className={cls('launch-modal-tfield', refused && 'bad')} value={typed} placeholder={auto} maxLength={100} spellCheck={false} autoComplete="off"
-            aria-label={m.name} aria-invalid={refused || undefined} aria-describedby={lbl('sub')}
+            aria-label={m.name} aria-invalid={refused || undefined} aria-describedby={listening && !nameError ? undefined : lbl('sub')}
             onFocus={e => e.currentTarget.select()}
             onChange={e => { const name = e.target.value; setForm(f => ({ ...f, name })); }}
             onBlur={keepName}
@@ -261,7 +261,8 @@ export function LaunchModal(p: {
       </div>
       <div className="launch-modal-foot">
         <MicButton dictation={dictation} onOpenSettings={p.onDictationSettings} />
-        {listening ? <ListenRow dictation={voice} /> : (
+        {/* A refused name is said over the listening row: the mic itself still shows that it listens. */}
+        {listening && !nameError ? <ListenRow dictation={voice} /> : (
           <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : undefined}>{bad ?? hint}</p>
         )}
         <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null} />
