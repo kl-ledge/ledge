@@ -782,10 +782,16 @@ it('the hint is there while the board is whole, and only then', () => {
   down(world()); move(160, 160); up(); expect(hint()).toBeNull();
 });
 
-it('paused, nothing moves nor fades', () => {
-  const css = declarations('constellation.css', '.board-stage.still *');
+it('paused, nothing moves nor fades, the chat popup aside; reduced motion holds that one too', () => {
+  const rule = '.board-stage.still :not(.board-popup):not(.board-popup *)';
+  const css = declarations('constellation.css', rule);
   expect(css).toContain('animation:none!important');
   expect(css).toContain('transition:none!important');
+  const stage = document.createElement('div');
+  stage.className = 'board-stage still';
+  stage.innerHTML = '<div class="board-agent"><i></i></div><div class="board-popup"><div class="session-page"><i></i></div></div>';
+  expect([...stage.querySelectorAll('*')].map(el => el.matches(rule))).toEqual([true, true, false, false, false]);
+  expect(readSheet()).toContain('@media (prefers-reduced-motion: reduce) { .board-stage *, .board-stage *::after { animation: none !important;');
 });
 
 it('three levels: everything, then the topic without what it does under .62, then the name and the badge under .42', () => {

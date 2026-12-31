@@ -246,7 +246,7 @@ describe('the deletion copy', () => {
   it('fr agrees in number with the agents and the folders; en with the agents', () => {
     const fr = MESSAGES.fr.projects.delete;
     const en = MESSAGES.en.projects.delete;
-    expect(fr.lead('Ledge')).toBe('Ledge disparaît de la barre latérale et de l’atelier. Ses dépôts restent intacts sur vos machines.');
+    expect(fr.lead('Ledge')).toBe('Ledge disparaît de la barre latérale et de l’Atelier. Ses dépôts restent intacts sur vos machines.');
     expect(`${fr.agents(1, 'Otto')} ${fr.toNone(1)}`).toBe('1 agent (Otto) passera dans « Sans projet ».');
     expect(`${fr.agents(2, 'Otto, Bix')} ${fr.toNone(2)}`).toBe('2 agents (Otto, Bix) passeront dans « Sans projet ».');
     expect(fr.toProject(1, 'Docs')).toBe('rejoindra Docs.');

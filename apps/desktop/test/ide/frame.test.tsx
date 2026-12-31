@@ -183,7 +183,7 @@ describe('the IDE tabs carry the place (whole-branch review)', () => {
     await user.keyboard('{Control>},{/Control}');
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Réglages'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Général' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Retour à l’atelier/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Retour à l’Atelier/ })).toBeNull();
   });
 
   it('N on the Atelier tab after a session tab opens New session (the place is the overview again)', async () => {

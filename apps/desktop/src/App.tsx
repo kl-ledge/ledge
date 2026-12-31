@@ -234,7 +234,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const termThread = useRef<() => void>(focusThread);
   // The shells this computer has (the bottom panel's « + ▾ », its shells' titles), asked once.
   const [avail, setAvail] = useState<ShellsAvailable | null>(null);
-  /** The place of the board's counters in the Atelier's bar. */
+  // The place of the board's counters in the Atelier's bar.
   const [countersAt, setCountersAt] = useState<HTMLElement | null>(null);
   useEffect(() => { void shellsAvailable().then(setAvail, () => setAvail(NO_SHELLS)); }, []);
   // Ctrl + J inside an xterm toggles the bottom panel while the IDE is on (set below, with the layout).

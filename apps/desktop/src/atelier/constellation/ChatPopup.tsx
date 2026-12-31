@@ -30,7 +30,6 @@ export interface ChatPopupProps extends PopupPlaceProps {
   onClose(): void;
 }
 
-
 /**
  * An agent's real chat beside it: its session's page, compact, under a small header. The view starts on « Vue par défaut d'une session »
  * and lasts until the popup closes; mount it again for another session.

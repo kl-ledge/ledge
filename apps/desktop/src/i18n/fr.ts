@@ -92,7 +92,7 @@ export const fr = {
     unfoldKids: (name: string) => `Afficher les sous-agents de ${name}`,
     newHere: (name: string) => `Nouvelle session dans ${name}`,
     newOn: (branch: string) => `Nouvelle session sur ${branch}`,
-    filterProject: (name: string) => `N’afficher que ${name} dans l’atelier`,
+    filterProject: (name: string) => `N’afficher que ${name} dans l’Atelier`,
     moreDone: (n: number) => `+${n} ${plural(n, 'terminée', 'terminées')}`,
     archiveOne: (name: string) => `Archiver ${name}`,
     manageOne: (name: string) => `Gérer la session ${name}`,
@@ -359,7 +359,7 @@ export const fr = {
   },
   sections: { general: 'Général', workspace: 'Espace de travail', appearance: 'Apparence', island: 'Île', notifications: 'Notifications', sounds: 'Sons', dictation: 'Dictée', machines: 'Machines', openrig: 'OpenRig', mobile: 'Accès mobile', projects: 'Projets', notes: 'Notes', shortcuts: 'Raccourcis clavier', about: 'À propos' } as Record<SectionId, string>,
   settings: {
-    nav: 'Sections des réglages', back: 'Retour à l’atelier',
+    nav: 'Sections des réglages', back: 'Retour à l’Atelier',
     saved: (what: string) => `Réglage enregistré · ${what}`,
     hints: {
       general: 'Langue, démarrage, agent par défaut, contexte max et mises à jour.',
@@ -403,7 +403,7 @@ export const fr = {
       /** « Ouvrir dans… » (lot 11, docs/mockups/ledge-ide-open-in.html): the editor, what this PC lacks, Zed's limit. */
       openIn: 'Ouvrir dans…', notInstalled: 'non installé', zedNoWsl: 'pas les dossiers WSL',
       openInSaved: (editor: string) => `Ouvrir dans… : ${editor}`,
-      boot: 'Au démarrage', bootLast: 'La dernière disposition', bootFixed: 'La disposition', bootAtelier: 'L’atelier seul',
+      boot: 'Au démarrage', bootLast: 'La dernière disposition', bootFixed: 'La disposition', bootAtelier: 'L’Atelier seul',
       bootNone: 'Enregistrez d’abord une disposition.', bootDeleted: (name: string) => `« ${name} » a été supprimée : Ledge rouvre la dernière disposition.`,
       bootList: 'Disposition ouverte au démarrage',
       bootSaved: (choice: string) => `Au démarrage : ${choice}`,
@@ -735,7 +735,7 @@ export const fr = {
       count: (n: number, max: number) => `${n} ${plural(n, 'machine', 'machines')} · ${max} au plus`,
       addTitle: 'Ajouter une machine',
       editTitle: (label: string) => `Modifier ${label}`,
-      label: 'Nom', labelAria: 'Nom de la machine', labelHint: 'Comme il apparaît dans l’atelier et l’île.', labelPlaceholder: 'Serveur de dev',
+      label: 'Nom', labelAria: 'Nom de la machine', labelHint: 'Comme il apparaît dans l’Atelier et l’île.', labelPlaceholder: 'Serveur de dev',
       alias: 'Alias SSH', aliasHint: 'Nom d’un bloc Host de ~/.ssh/config dans WSL.', aliasPlaceholder: 'gpu-box',
       aliasInvalid: 'Lettres, chiffres, point, tiret ou souligné, sans espace.',
       before: 'Avant d’ajouter un serveur',
@@ -833,7 +833,7 @@ export const fr = {
     projects: {
       title: 'Projets',
       onThisPc: 'Sur ce PC', onMachine: (m: string) => `Sur ${m}`, takeOver: 'Reprendre',
-      note: 'Un projet regroupe des dépôts de travail, sur une ou plusieurs machines, et leurs conversations. Il apparaît dans l’atelier dès qu’un agent y travaille.',
+      note: 'Un projet regroupe des dépôts de travail, sur une ou plusieurs machines, et leurs conversations. Il apparaît dans l’Atelier dès qu’un agent y travaille.',
       /** A clone found by its Git origin (#160, docs/mockups/ledge-same-repo-machines.html, card 5). */
       autoChip: 'auto',
       noRepo: 'Aucun dossier : à compléter', addFolder: 'Ajouter un dossier', addFolderLabel: (n: string) => `Ajouter un dossier à ${n}`, edit: 'Modifier', editLabel: (n: string) => `Modifier ${n}`, delete: 'Supprimer', deleteLabel: (n: string) => `Supprimer ${n}`,
@@ -996,7 +996,7 @@ export const fr = {
     title: 'Raccourcis clavier',
     intro: 'Actifs lorsque la fenêtre a le focus. Les touches de navigation restent disponibles pour la saisie et le terminal lorsqu’ils ont le focus.',
     outro: 'Ctrl / ⌘ K ouvre la recherche depuis n’importe quelle vue. Y et N n’agissent que sur la demande épinglée de la session ouverte, jamais pendant la saisie.',
-    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Seulement les projets avec un agent actif, ou tous (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’atelier'],['0','Ajuster l’atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
+    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Seulement les projets avec un agent actif, ou tous (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
     /** Interface IDE only: the tab keys (VS Code's), after the others. */
     ide: { title: 'Onglets et groupes', rows: [['Ctrl W','Fermer l’onglet, ou le groupe vide'],['Ctrl ⇧ T','Rouvrir le dernier onglet fermé'],['Ctrl Tab / Ctrl ⇧ Tab','Onglet suivant / précédent du groupe'],['Ctrl Pg↓ / Pg↑','Onglet suivant / précédent du groupe'],['Ctrl 1…9','Aller au groupe N, depuis un terminal aussi'],['Ctrl ⇧ `','Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'],['Ctrl Alt ← / →','Déplacer l’onglet vers le groupe de gauche / de droite'],['Ctrl Alt ↑ / ↓','Déplacer l’onglet vers le groupe du haut / du bas'],['Ctrl \\','Diviser à droite'],['Ctrl B','Afficher / masquer la barre latérale'],['Ctrl J','Afficher / masquer le panneau du bas (terminaux)'],['Ctrl /','Ouvrir ou fermer Tâches']] as ReadonlyArray<readonly [string, string]> }
   },
@@ -1132,7 +1132,7 @@ export const fr = {
   },
   rooms: { kernel: 'Kernel', coordination: 'Coordination', manageRig: 'Gérer' },
   zoom: {
-    bar: "Zoom de l'atelier", out: 'Dézoomer', outTitle: 'Dézoomer (−)', in: 'Zoomer', inTitle: 'Zoomer (+)',
+    bar: "Zoom de l'Atelier", out: 'Dézoomer', outTitle: 'Dézoomer (−)', in: 'Zoomer', inTitle: 'Zoomer (+)',
     reset: 'Revenir à 100 %', fit: 'Ajuster', fitTitle: 'Tout voir (0)'
   },
   list: {
@@ -1840,11 +1840,11 @@ export const fr = {
     preview: (n: number, ms: string) => `${n} dépôt${plural(n, '', 's')}${ms ? ` sur ${ms}` : ''}`, firstSession: ' · le projet apparaîtra dans l’Atelier avec la première session', newName: 'Nouveau projet',
     create: 'Créer le projet', save: 'Enregistrer', saving: 'Enregistrement…', cancel: 'Annuler', deleteProject: 'Supprimer le projet',
     saved: (n: string) => `${n} enregistré.`,
-    created: (n: string) => `Projet ${n} créé. Il apparaîtra dans la barre latérale et l’atelier avec sa première session.`,
+    created: (n: string) => `Projet ${n} créé. Il apparaîtra dans la barre latérale et l’Atelier avec sa première session.`,
     createdWith: (n: string, names: readonly string[]) => `Projet ${n} créé. ${new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)} ${plural(names.length, 'rejoint', 'rejoignent')} le projet.`,
     /** The deletion view (`.pe-delete`): `names` is the agents' names already joined (four at most, then « … »). */
     delete: {
-      lead: (n: string) => `${n} disparaît de la barre latérale et de l’atelier. Ses dépôts restent intacts sur vos machines.`,
+      lead: (n: string) => `${n} disparaît de la barre latérale et de l’Atelier. Ses dépôts restent intacts sur vos machines.`,
       noAgents: 'Aucun agent dans ce projet.',
       agents: (n: number, names: string) => `${n} agent${plural(n, '', 's')} (${names})`,
       toNone: (n: number) => `${plural(n, 'passera', 'passeront')} dans « Sans projet ».`,
@@ -2737,7 +2737,7 @@ export const fr = {
       browse: '↑↓ choisir', open: 'Entrée ouvrir', close: 'Échap fermer', archived: (project: string) => `${project} · archivée`,
       current: 'actuelle', stopped: 'arrêté',
       commands: {
-        newSession: 'Nouvelle session', atelier: 'Ouvrir l’atelier', settings: 'Ouvrir les réglages', prs: 'MR et PR',
+        newSession: 'Nouvelle session', atelier: 'Ouvrir l’Atelier', settings: 'Ouvrir les réglages', prs: 'MR et PR',
         terminal: 'Nouveau terminal', split: 'Diviser le groupe à droite', splitDown: 'Diviser le groupe en bas', bottom: 'Afficher ou masquer le panneau du bas',
         launchRig: 'Lancer un rig…', rigView: (rig: string) => `Vue Rig : ${rig}`, orSection: (section: string) => `OpenRig : ${section}`, showMachine: (machine: string) => `Afficher la machine : ${machine}`,
         saveDisposition: 'Enregistrer la disposition…', disposition: (name: string) => `Disposition : ${name}`,
