@@ -5,6 +5,16 @@
 .settings-back kbd{margin-left:auto;font-size:9px!important}
 .settings-tab{display:flex;align-items:center;gap:10px;height:31px;padding:0 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--muted-foreground);flex-shrink:0}
 /* The sections by family (docs/mockups/roles/refonte.html, tab 1). */
+.settings-search{display:flex;align-items:center;gap:8px;height:32px;margin-bottom:8px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--set-box,var(--card));color:var(--muted-foreground);flex-shrink:0}
+.settings-search:focus-within{border-color:var(--ring)}
+.settings-search input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:13px;color:var(--foreground)}
+.settings-page .settings-search input:focus-visible{outline:0;box-shadow:none}
+.settings-search input::placeholder{color:var(--muted-foreground)}
+.settings-search input::-webkit-search-cancel-button{display:none}
+.settings-none{margin:0;padding:10px;font-size:12.5px;color:var(--muted-foreground)}
+.settings-count{font-style:normal;font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.settings-page mark{border-radius:2px;background:color-mix(in srgb,var(--warning) 28%,transparent);color:inherit}
+.set-card[hidden]{display:none}
 .settings-family{display:flex;flex-direction:column;gap:2px;flex-shrink:0}
 .settings-family-title{margin:14px 10px 4px;font-size:12px;line-height:18px;font-weight:500;color:var(--muted-foreground)}
 .settings-tab>span{flex:1;white-space:nowrap}
@@ -231,7 +241,7 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 .set-tag.auto{border:1px dashed var(--input)}
 .project-actions{display:flex;gap:2px;flex-shrink:0}
 .project-count{white-space:nowrap}
-.set-hint.empty{margin:0;padding:12px 0;border-top:1px solid var(--border)}
+.set-hint.empty{margin:0;padding:12px 16px}
 
 /* About */
 .about-hero{display:flex;align-items:center;gap:14px;padding:14px 0}
@@ -249,6 +259,7 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 @media(max-width:900px){
  .settings-page{flex-direction:column}
  .settings-nav{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border);padding:8px 12px;overflow-x:auto}
+ .settings-search{width:180px;margin:0 6px 0 0}
  .settings-family{flex-direction:row}.settings-family-title{display:none}
  .settings-back{margin:0 6px 0 0;flex-shrink:0}.settings-back kbd{display:none!important}
  .settings-content{padding:20px 16px 40px}
@@ -263,6 +274,7 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 @container (max-width:900px){
  .ide-pane .settings-page{flex-direction:column}
  .ide-pane .settings-nav{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border);padding:8px 12px;overflow-x:auto}
+ .ide-pane .settings-search{width:180px;margin:0 6px 0 0}
  .ide-pane .settings-family{flex-direction:row}.ide-pane .settings-family-title{display:none}
  .ide-pane .settings-back{margin:0 6px 0 0;flex-shrink:0}.ide-pane .settings-back kbd{display:none!important}
  .ide-pane .settings-content{padding:20px 16px 40px}
@@ -362,7 +374,7 @@ input[type=color]{width:34px;height:32px;padding:2px;border-radius:var(--radius-
 .set-well.pair-result>svg{margin-top:2px}
 .device-rename .set-input{flex:1;min-width:180px;max-width:280px}
 /* Settings › Notes (docs/mockups/ledge-brain-notes.html, part 3). */
-.notes-state{margin:0;padding:10px 0}
+.notes-state{margin:0;padding:10px 16px}
 .note-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:12px 0;border-top:1px solid var(--border);min-width:0}
 .note-main{display:flex;flex-direction:column;gap:4px;min-width:0}
 .note-name{font:11px 'Geist Mono',monospace;color:var(--muted-foreground);font-weight:400}

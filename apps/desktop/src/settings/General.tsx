@@ -173,13 +173,13 @@ export function UpdatesCard({ saved }: { saved(what: string): void }): JSX.Eleme
 
   return (
     <Card title={c.title}>
-      <Row label={c.version(app)} hint={phaseHint(phase, c)}>
+      <Row label={c.version(app)} searchAs={c.version(null)} hint={phaseHint(phase, c)}>
         {phase.kind === 'current' && <span className="set-tag ok"><Icon d={ICONS.check.d} size={12} />{c.upToDate}</span>}
         {installing && <span className="set-tag">{c.installingTag(phase.percent)}</span>}
         {installable && <Button size="sm" variant="primary" onClick={() => { const notes = notesBeforeInstall(phase); if (notes) openWhatsNew(notes); else void updater.install(); }}>{phase.kind === 'failed' ? c.retry : c.install}</Button>}
       </Row>
       <SwitchRow label={c.auto} hint={c.autoHint} checked={auto} onChange={on => { updater.setAuto(on); saved(on ? c.autoOn : c.autoOff); }} />
-      <Row label={checkedLabel} hint={c.source}>
+      <Row label={checkedLabel} searchAs={c.never} hint={c.source}>
         <Button size="sm" variant="outline" disabled={checking || installing} onClick={() => void updater.check()}>
           <span className={checking ? 'ledge-spin' : undefined} style={{ display: 'inline-flex' }}><Icon d={ICONS.refresh.d} size={14} /></span>{c.check}
         </Button>

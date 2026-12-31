@@ -4,6 +4,7 @@ import { Button } from '@ledge/ui/ui/Button';
 import { useI18n } from '../i18n/lang';
 import { useDnd, useSoundPrefs } from '../notify/prefs';
 import { Card, Row, Segmented, SwitchRow } from './controls';
+import { Found, Marked, NotSearched } from './SearchContext';
 import type { SettingsContext } from './SettingsPage';
 
 /** Settings › Sounds (settings.tsx, `sounds`): off by default on Desktop; the options are frozen while sounds are off. Test goes
@@ -39,9 +40,9 @@ export function Sounds({ ctx }: { ctx: SettingsContext }): JSX.Element {
           <div className="set-row stack">
             <div className="check-list">
               {CATEGORIES.map(k => (
-                <label key={k}>
-                  <input type="checkbox" checked={sounds.categories[k]} onChange={e => { setSounds({ categories: { [k]: e.target.checked } }); saved(c.categorySaved(c.categories[k], e.target.checked)); }} />{c.categories[k]}
-                </label>
+                <Found key={k} label={c.categories[k]}><label>
+                  <input type="checkbox" checked={sounds.categories[k]} onChange={e => { setSounds({ categories: { [k]: e.target.checked } }); saved(c.categorySaved(c.categories[k], e.target.checked)); }} /><span><Marked>{c.categories[k]}</Marked></span>
+                </label></Found>
               ))}
             </div>
           </div>
@@ -49,7 +50,7 @@ export function Sounds({ ctx }: { ctx: SettingsContext }): JSX.Element {
             onChange={on => { setSounds({ onlyWhenTerminalBehind: on }); saved(c.behindSaved(on)); }} />
         </fieldset>
       </Card>
-      <p className="set-footnote">{c.note}</p>
+      <NotSearched><p className="set-footnote">{c.note}</p></NotSearched>
     </>
   );
 }

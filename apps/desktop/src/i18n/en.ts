@@ -323,6 +323,7 @@ export const en: Messages = {
   sections: { general: 'General', workspace: 'Workspace', appearance: 'Appearance', island: 'Island', notifications: 'Notifications', sounds: 'Sounds', dictation: 'Dictation', machines: 'Machines', openrig: 'OpenRig', mobile: 'Mobile access', projects: 'Projects', notes: 'Notes', shortcuts: 'Keyboard shortcuts', about: 'About' },
   settings: {
     nav: 'Settings sections', back: 'Back to the atelier',
+    search: { label: 'Search settings', none: 'No setting by that name.', found: (n, q) => `${n} ${pluralEn(n, 'setting', 'settings')} found for “${q}”.` },
     families: { display: 'Display', alerts: 'Alerts', agents: 'Agents', devices: 'Devices', input: 'Input', ledge: 'Ledge' },
     saved: (what) => `Setting saved · ${what}`,
     hints: {

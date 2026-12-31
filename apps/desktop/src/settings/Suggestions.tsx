@@ -10,6 +10,7 @@ import { ProjectSwatch } from '../projects/ProjectSwatch';
 import { rememberProposal } from '../projects/proposals';
 import { useLedgeScan } from '../projects/useLedgeScan';
 import { useTheme } from '../shell/theme';
+import { Marked, useCardSearch } from './SearchContext';
 import type { SettingsContext } from './SettingsPage';
 
 const NO_STATE: ProjectsState = { projects: [], rules: [] };
@@ -42,11 +43,13 @@ export function Suggestions({ ctx }: { ctx: SettingsContext }): JSX.Element {
   // Said after the scan too: the machines skipped, and those whose walk was cut short (« · parcours limité »).
   const told = scan.steps.filter(s => (s.state === 'done' ? s.truncated : s.state !== 'waiting'));
 
+  const { empty } = useCardSearch(c.title);
+
   return (
-    <section className="set-card ledge-suggest" aria-labelledby="ledge-suggest-title">
+    <section className="set-card ledge-suggest" aria-labelledby="ledge-suggest-title" hidden={empty}>
       <div className="ledge-suggest-head">
         <ResidentMascot size={40} theme={theme} paused={ctx.paused || scan.status !== 'scanning'} reducedMotion={reduced} />
-        <div><h2 id="ledge-suggest-title">{c.title}</h2><p className="set-hint">{c.hint}</p></div>
+        <div><h2 id="ledge-suggest-title"><Marked>{c.title}</Marked></h2><p className="set-hint"><Marked>{c.hint}</Marked></p></div>
         {scan.status !== 'scanning' && <Button variant={scan.status === 'done' ? 'ghost' : 'primary'} size="sm" onClick={run}>{scan.status === 'done' ? l.again : c.ask}</Button>}
       </div>
       {scan.status === 'scanning' && (

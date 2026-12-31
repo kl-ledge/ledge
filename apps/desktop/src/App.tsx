@@ -1146,7 +1146,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           </div>
         );
       }
-      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack /> : null;
+      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={tnav.place} /> : null;
       if (tab.kind === 'pr') {
         const p = prOf(tab.ref);
         if (!p) return null;
