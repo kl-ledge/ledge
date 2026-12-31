@@ -1096,7 +1096,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       desk, forge, copies: opts.forgeCopies, session: id => store.get(id), local: pr => folderOf(pr.host, pr.repo),
       start: async ({ cwd, prompt, launch: { role, tool, toolFromRole, ...how } }) => (role ? (await launchRole({ ...how, cwd, prompt, role, ...(toolFromRole ? { planned: tool } : { asked: tool }) })).session : launch({ ...how, tool, cwd, prompt })),
       tell: (id, text) => mailbox.notify(id, text, `pr-${randomUUID()}`),
-      inside: path => store.all().some(s => s.state !== 'exited' && [s.cwd, s.workdir].some(f => f !== undefined && (f === path || f.startsWith(path + sep)))),
+      inside: path => store.all().filter(s => s.state !== 'exited' && [s.cwd, s.workdir].some(f => f !== undefined && (f === path || f.startsWith(path + sep)))).map(s => s.id),
       onEnded: end => notifyMerge?.(end)
     });
   }
@@ -2474,7 +2474,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         if (!mandates) return reply({ type: 'forge.delegate.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
         const { type: _t, requestId, ...ask } = msg;
         try { return reply({ type: 'forge.delegate.reply', requestId, ok: true, ...await mandates.delegate(ask) }); }
-        catch (e) { return reply({ type: 'forge.delegate.reply', requestId, ok: false, ...forgeFailure(e) }); }
+        catch (e) { return reply({ type: 'forge.delegate.reply', requestId, ok: false, ...forgeFailure(e), ...(e instanceof ForgeRefusal && e.session !== undefined ? { session: e.session } : {}) }); }
       }
       case 'forge.mandate.set': {
         try {
