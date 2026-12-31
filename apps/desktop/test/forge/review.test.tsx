@@ -180,6 +180,15 @@ describe('the field of a new comment', () => {
     expect(plus(12)).toHaveFocus();
   });
 
+  it('typed at once, before the daemon was even asked: one field when its news comes first', async () => {
+    const { answer, texts } = await slow();
+    fireEvent.click(plus(12)); fireEvent.change(field(), { target: { value: 'n' } }); await settle();
+    expect(field()).toHaveValue('n');
+    await answer(); await settle();
+    expect(field()).toHaveValue('n');
+    expect(texts()).toHaveLength(1);
+  });
+
   it('« Jeter » before the answer leaves nothing', async () => {
     const { answer, texts } = await slow();
     fireEvent.click(plus(12)); await settle();
@@ -187,6 +196,20 @@ describe('the field of a new comment', () => {
     await answer(); await settle();
     expect(texts()).toMatchObject([{ state: 'dropped' }]);
     expect(document.querySelector('.prp-mine')).toBeNull();
+  });
+
+  it.each(['Garder', 'Jeter'])('another tab and back before the answer makes one comment, not two; then « %s »', async done => {
+    const { answer, texts, onText } = await slow();
+    fireEvent.click(plus(12));
+    fireEvent.change(field(), { target: { value: 'Bonjour' } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Commits/ })); await settle();
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ })); await settle();
+    expect(field()).toHaveValue('Bonjour');
+    fireEvent.change(field(), { target: { value: 'Bonjour à toi' } });
+    fireEvent.click(screen.getByRole('button', { name: done }));
+    await answer(); await settle();
+    expect(onText.mock.calls.filter(([x]) => x.id === undefined)).toHaveLength(1);
+    expect(texts()).toMatchObject([{ body: 'Bonjour à toi', state: done === 'Garder' ? 'kept' : 'dropped' }]);
   });
 
   it('« Modifier » opens it at once too, and what is typed before the answer is kept', async () => {

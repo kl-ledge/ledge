@@ -60,6 +60,8 @@ export interface Draft {
   /** The comments there were on that line before it. */
   before: ReadonlySet<string>;
   id?: string;
+  /** The daemon is making its text: a field shown again meanwhile waits for that one instead of making another. */
+  making?: Promise<string>;
   /** The daemon's text has been shown: once it goes, so does the field. */
   shown?: boolean;
 }
@@ -79,7 +81,7 @@ export const isBlank = (pr: string, key: string, body: string): boolean => !(UNS
 export function withDrafts(mine: readonly LineText[], drafts: readonly Draft[], headSha: string): { texts: LineText[]; of: ReadonlyMap<string, Draft> } {
   const of = new Map<string, Draft>(), waiting = drafts.filter(d => d.id === undefined);
   for (const d of drafts) if (d.id !== undefined && mine.some(x => x.id === d.id)) of.set(d.id, d);
-  const texts = mine.filter(x => of.has(x.id) || !waiting.some(d => x.at.path === d.at.path && x.at.line === d.at.line && !x.body && !d.before.has(x.id)));
+  const texts = mine.filter(x => of.has(x.id) || !waiting.some(d => x.at.path === d.at.path && x.at.line === d.at.line && !d.before.has(x.id)));
   for (const d of drafts) {
     if (d.shown || (d.id !== undefined && of.has(d.id))) continue;
     of.set(d.key, d);
