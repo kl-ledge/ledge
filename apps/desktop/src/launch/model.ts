@@ -1,2 +1,2 @@
-// The launch form's model is shared with `ledge tui`.
+// The launch form's model lives in `@ledge/fleet`.
 export * from '@ledge/fleet/launch';

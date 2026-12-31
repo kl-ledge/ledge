@@ -2,7 +2,7 @@ version: "0.2"
 name: ledge-dev
 summary: >
   Équipe de développement de Ledge. Le lead reçoit les objectifs et les découpe ; tout écran
-  (Desktop, île, mobile, TUI) passe d'abord par une maquette de l'UX/UI, validée par l'utilisateur,
+  (Desktop, île, mobile) passe d'abord par une maquette de l'UX/UI, validée par l'utilisateur,
   avant qu'un dev l'implémente ; un reviewer Codex vérifie chaque livraison contre le diff et la maquette.
 
 culture_file: CULTURE.md

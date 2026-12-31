@@ -41,16 +41,16 @@ export const setupFr: {
     },
     terminal: {
       title: 'Linux, sans Windows',
-      card: 'Un serveur ou un poste, tout dans le terminal.',
-      gives: 'Un serveur ou un poste Linux, avec Ledge entièrement dans le terminal. Le téléphone peut s’y relier aussi.',
+      card: 'Un serveur ou un poste, sans fenêtre.',
+      gives: 'Vos agents tournent sur un serveur ou un poste Linux, dans des sessions que vous retrouvez depuis n’importe quel terminal.',
       needs: ['Node 22.13 ou plus récent, Git et tmux.', 'systemd, pour que Ledge démarre avec la machine.', 'Au moins un agent installé.'],
       steps: [
         { title: 'Installez Ledge', blocks: [{ command: 'install', where: 'Linux' }] },
         { title: 'Lancez un agent', blocks: [{ command: 'claude', where: 'Linux' }] },
-        { title: 'Ouvrez Ledge dans un autre terminal', blocks: [{ command: 'tui', where: 'Linux' }, '`tab` mène à la prochaine session qui attend. `y` autorise, `n` refuse, un chiffre répond à une question, `?` ouvre l’aide.'] }
+        { title: 'Retrouvez vos sessions', blocks: [{ command: 'status', where: 'Linux' }, 'La liste dit ce que chacune attend. `ledge attach`, suivi de son identifiant, vous remet dans son terminal pour lui répondre.'] }
       ],
-      check: ['Votre session est dans la vue d’ensemble, et son état change quand l’agent travaille.'],
-      note: 'Pour relier un téléphone, ouvrez Réglages › Accès mobile dans `ledge tui`, puis suivez les étapes du [téléphone](#phone).'
+      check: ['Votre session est dans la liste, et son état change quand l’agent travaille.'],
+      note: 'Pour suivre ces agents dans une fenêtre, ajoutez la machine à un PC qui a Ledge Desktop : voyez [Un serveur, par SSH](#server). Un téléphone se relie depuis Ledge Desktop, pas depuis cette machine seule.'
     },
     noWsl: {
       title: 'Windows sans WSL',
@@ -69,7 +69,7 @@ export const setupFr: {
       title: 'Un téléphone ou une tablette',
       card: 'Répondre à vos agents de n’importe où.',
       gives: 'Vos sessions, vos demandes et vos PR dans la poche, chiffrées de bout en bout.',
-      needs: ['Un Ledge qui tourne sur votre PC ou votre serveur.', 'Un compte GitHub, le même des deux côtés.', 'Un relais. Celui de Ledge, `app.kl-ledge.dev`, est sur invitation : sans invitation, [hébergez le vôtre](#relay).'],
+      needs: ['Ledge Desktop sur votre PC.', 'Un compte GitHub, le même des deux côtés.', 'Un relais. Celui de Ledge, `app.kl-ledge.dev`, est sur invitation : sans invitation, [hébergez le vôtre](#relay).'],
       steps: [
         { title: 'Activez l’accès sur le PC', blocks: ['Dans Réglages › Accès mobile, activez l’accès, saisissez l’adresse du serveur relais, puis « Se connecter avec GitHub ».'] },
         { title: 'Ouvrez la même adresse sur le téléphone', blocks: ['Connectez-vous avec le même compte GitHub.'] },

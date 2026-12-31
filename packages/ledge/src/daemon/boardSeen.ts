@@ -4,7 +4,7 @@ import { renameRetry } from '../fs-retry.js';
 import { dirname } from 'node:path';
 
 /**
- * #162: when the person last opened each card of the Missions board (`openrig.card`), kept by the daemon so that the Desktop, the TUI
+ * #162: when the person last opened each card of the Missions board (`openrig.card`), kept by the daemon so that Desktop
  * and the phone count the same unseen updates. A time, not a count: the gate's journal keeps only its last envelopes, so a count of
  * the ones seen would hide new ones once older ones are dropped; a time never does.
  */

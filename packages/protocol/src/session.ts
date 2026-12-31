@@ -287,7 +287,7 @@ export const helperAtWork = (h: Pick<Helper, 'state'>): boolean => h.state === '
 
 /**
  * The helpers a list shows under their session (issue #47): every one but those that finished (`exited`) or stopped (`idle`, an
- * interrupt). A finished one stays in the session's thread, never in Desktop's tree, the phone's list or `ledge tui`.
+ * interrupt). A finished one stays in the session's thread, never in Desktop's tree or the phone's list.
  */
 export const liveHelpers = <H extends Pick<Helper, 'state'>>(s: { helpers?: readonly H[] | undefined }): H[] =>
   (s.helpers ?? []).filter(h => h.state !== 'exited' && h.state !== 'idle');

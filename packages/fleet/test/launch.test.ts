@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { launchDefaults, launchMessage, MULTI_REPO_TOOLS, toggleRepo, withTool } from '@ledge/fleet/launch';
+import { launchDefaults, launchMessage, MULTI_REPO_TOOLS, toggleRepo, withTool } from '../src/launch.js';
 
-// The launch form the TUI and Desktop share: Antigravity CLI takes several folders, a model and an effort, like Claude Code.
+// Desktop's launch form: Antigravity CLI takes several folders, a model and an effort, like Claude Code.
 describe('launch form: Antigravity CLI', () => {
   const base = { ...launchDefaults([], [], {}, 'agy'), prompt: 'fix it', machine: 'local', repos: ['/w/shop'] };
   it('keeps several folders and sends the others as dirs', () => {

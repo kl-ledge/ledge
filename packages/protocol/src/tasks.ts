@@ -104,7 +104,7 @@ export const taskClosed = (t: Pick<Task, 'state'>): boolean => t.state === 'done
 /** A decision a session put to the user (`ledge task give ledge …`), not answered yet: an item of « À toi » on every front. */
 export const openDecision = (t: Pick<Task, 'owner' | 'state'>): boolean => t.owner === LEDGE_GIVER && !taskClosed(t);
 
-/** `ledge task …`, as its session `by`; a front (Desktop, the TUI, the phone, the chat's card) gives as `ledge`.
+/** `ledge task …`, as its session `by`; a front (Desktop, the phone) gives as `ledge`.
  *  `cancel`: by its giver, or by Ledge for any task. `seen` (Ledge only) puts a closed task of Ledge's away from « À toi ». `qid` and `row` name
  *  the chat's task card a `give` comes from, which then follows its task. */
 export const TaskCmdSchema = z.object({

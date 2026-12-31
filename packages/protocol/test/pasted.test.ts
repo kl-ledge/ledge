@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTopic, hasPaste, parseRigPrompt, pastedParts, pasteFolds, promptOneLine, topicSource } from '../src/index.js';
+import { cleanTopic, hasPaste, parseRigPrompt, pastedParts, pasteFolds, topicSource } from '../src/index.js';
 
 // docs/mockups/ledge-pasted-text.md §7. Sample text invented.
 const ID = 'a1b2c3';
@@ -63,7 +63,6 @@ describe('pastedParts: a prompt split into what was typed and what was pasted', 
     const open = `<pasted_content id="${ID}">\n`;
     expect(pastedParts(`${open}${'\n'.repeat(50)}`)).toEqual([{ kind: 'pasted', text: '', lines: 0, cut: true }]);
     expect(pastedParts(`Regarde\n${open}  \n`)).toEqual([{ kind: 'typed', text: 'Regarde' }, { kind: 'pasted', text: '', lines: 0, cut: true }]);
-    expect(promptOneLine(`${open}\n`, (n, cut) => (cut ? 'collé' : tag(n)))).toBe('[collé]');
   });
 
   it('an OpenRig envelope prompt is still read by parseRigPrompt first, as today', () => {
@@ -72,15 +71,11 @@ describe('pastedParts: a prompt split into what was typed and what was pasted', 
   });
 });
 
-describe('folding, one line and the topic', () => {
+describe('folding and the topic', () => {
   it('a paste folds past 8 lines or 800 characters', () => {
     expect(pasteFolds({ text: 'x', lines: 8 })).toBe(false);
     expect(pasteFolds({ text: 'x', lines: 9 })).toBe(true);
     expect(pasteFolds({ text: 'x'.repeat(801), lines: 1 })).toBe(true);
-  });
-
-  it('a folded exchange\'s line shows each paste as [collé · N lignes]', () => {
-    expect(promptOneLine(`Ce message sort au build ?\n${paste('a\nb\nc')}\nJe n'ai rien  touché`, tag)).toBe('Ce message sort au build ? [collé · 3 lignes] Je n\'ai rien touché');
   });
 
   it('the topic comes from the typed words, else from the paste\'s first line; never from a tag', () => {

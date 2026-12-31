@@ -59,7 +59,7 @@ Une session écrit à une session d'une autre machine par son adresse `<machine>
   attente sont alors jetés, avec un avis à leurs auteurs.
 - **Ce qui s'affiche.** `ledge who` ajoute la colonne MACHINE, les sessions des autres machines par leur adresse, et une ligne par
   machine sans liste fraîche. `ledge who --json` reste local (chaque ligne gagne `address` et `machine`) ; `--all-machines` ajoute
-  les autres. Jusqu'au lot 3, les cartes de Desktop, du téléphone et de la TUI montrent l'adresse brute (`PC:Nova`).
+  les autres. Jusqu'au lot 3, les cartes de Desktop et du téléphone montrent l'adresse brute (`PC:Nova`).
 
 ## Vérification prévue
 

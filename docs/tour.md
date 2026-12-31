@@ -73,37 +73,6 @@ Everything the island no longer shows lives in Ledge Desktop: a session's thread
 
 A session started with plain `claude`, without the launcher, is still visible through its hooks, read-only.
 
-## In a terminal
-
-`ledge tui` is the same Ledge in a terminal: a WSL tab, a server over SSH, a tmux pane. The projects by branch take the left column, a session that waits marked in its row; the selected session's card has its request and the keys that answer it, with the last lines of its terminal under it (a 100-column terminal, the sessions simulated). `y` allows, `n` denies, digits pick a question's option, `↵` opens the thread, `a` puts the terminal on the session's pane and comes back when tmux detaches. `tab` jumps to the next session that waits, `+` starts a session, `,` opens the settings (French or English); a decision a session puts to you is answered on its Session screen with `D`.
-
-```text
- ◖ ledge  4 sessions · 1 machine · 2 t’attendent                                            Local ●
-╭─ PROJETS ────────────────────────────────╮╭─ OTTO · CÂBLER LA LISTE DES SESSIONS ────────────────╮
-│ ■ Ledge 3 sessions                       ││ ◆ Votre accord  Claude Code · opus · high · Local ·… │
-│   ⎇ release/LEDGE-42-v0.5.0              ││   ↳ Explore · Lire le code                           │
-│ ▌  ◆ Otto   Câbler la… Votre accord +1   ││                                                      │
-│   ⎇ fix/LEDGE-42-ssh-reconnect           ││ Veut exécuter : npm test  Bash                       │
-│    ● Nova   Reconnexi… Au travail        ││                                                      │
-│   ⎇ docs/protocol                        ││  Autoriser y    Refuser n    Toujours A              │
-│    ○ Bix    Documente… Disponible        ││  Refuser en expliquant r                             │
-│ ■ Website 1 session                      │╰──────────────────────────────────────────────────────╯
-│   ⎇ feat/WEB-18-homepage                 │╭─ TERMINAL · LEDGE-OTTO ──────────────────────────────╮
-│    ? Luna   Nouvelle … Une question      ││   ✓ Read src/App.tsx                                 │
-│                                          ││   ✓ Edit src/App.tsx  +12 −3                         │
-│                                          ││   ✗ npm test  2 échecs                               │
-│                                          ││                                                      │
-│                                          ││   Je relance les tests après correction.             │
-│                                          ││                                                      │
-│                                          │╰──────────────────────────────────────────────────────╯
-│                                          │╭─ ÉCHANGES ───────────────────────────────────────────╮
-│                                          ││ 16:42 Otto → Nova  Les tests passent, tu peux rebas… │
-│                                          ││                                                      │
-│                                          ││                                                      │
-╰──────────────────────────────────────────╯╰──────────────────────────────────────────────────────╯
-  j k  naviguer   ↵  ouvrir   tab  suivante en attente   y n  répondre   a  attacher (tmux)
-```
-
 ## Settings
 
 The island has no settings of its own: they live in Ledge Desktop's Settings (`Ctrl+,`), whose sections are Général, Espace de travail, Apparence, Île, Notifications, Sons, Machines, Accès mobile, Projets, Notes, Raccourcis clavier and À propos. Île holds what concerns the island: « Afficher l'île », an « Aperçu de l'île », « Écran », « Position de l'île » (À gauche, Centre or À droite), « Taille de l'île » (Auto, then 100 % to 200 %), and under « Ce que fait l'île », « Autoriser et répondre depuis l'île », « Avis quand un agent a terminé » (the 6 s « Terminé » card) and « Raccourci pour rouvrir une demande ». Apparence has the theme (Galet or Signal), the interface scale and reduced motion; Notifications, do-not-disturb and what happens when an agent finishes.

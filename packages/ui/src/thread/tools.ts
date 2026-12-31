@@ -17,7 +17,7 @@ export function shortPath(path: string): string {
   return two.length <= TARGET_MAX ? two : cut(parts.at(-1) ?? two);
 }
 /** The raw target behind a call: the daemon's label is the path or the command itself; test fixtures write "Tool · x". */
-export function rawTarget(item: Pick<ToolItem, 'tool' | 'label'>): string {
+function rawTarget(item: Pick<ToolItem, 'tool' | 'label'>): string {
   let s = item.label.trim();
   const prefix = `${item.tool} · `;
   if (s.startsWith(prefix)) s = s.slice(prefix.length);

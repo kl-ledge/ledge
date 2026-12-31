@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { fleetProjectOf, sameRepository, type Projects, type ServerMessage, type Session } from '@ledge/protocol';
-import { withProject, withRemoteBroughtIn, type Fleet } from '@ledge/fleet';
+import { createDaemonClient, createFleetClient, createTokenSource, LOCAL_MACHINE, withProject, withRemoteBroughtIn, type Fleet } from '@ledge/fleet';
 import { startServer } from '../src/daemon/server.js';
 import { Store } from '../src/daemon/store.js';
 import { ensureLedgeDir, paths } from '../src/paths.js';
 import { serveSsh } from '../src/transport/ssh.js';
 import type { Tmux } from '../src/tmux.js';
-import { createTuiFleet } from '../src/tui/fleet.js';
+import { readDaemonToken } from '../src/auth.js';
 import { until } from './helpers.js';
 
 // Issue #185 over SSH: two real daemons, each with its own LEDGE_HOME, joined by the real `serveSsh` and the real `ledge bridge`.
@@ -54,7 +54,11 @@ async function thisPc(remote: { env: NodeJS.ProcessEnv; port: number }, greeting
   const ssh: typeof serveSsh = (ws, alias, o) => serveSsh(ws, alias, { ...o, spawn: () => node([join(FIXTURES, 'ssh-bridge.ts'), String(remote.port)], { ...remote.env, ...(greeting ? { GREETING: greeting } : {}) }) });
   const srv = await startServer({ store: new Store(), tmux, port: 0, ssh, daemon: { version: '0.0.0-pc', install: 'npm', systemd: false } });
   cleanup.push(() => srv.close());
-  const client = createTuiFleet({ port: srv.port });
+  // A front's fleet as Desktop makes it: this PC's daemon, and the machines it lists through its `/ssh/<alias>`.
+  const token = createTokenSource(async () => { const t = readDaemonToken(); return t ? { kind: 'token', token: t } : { kind: 'absent' }; });
+  const client = createFleetClient([LOCAL_MACHINE],
+    c => createDaemonClient({ url: c.url.replace(LOCAL_MACHINE.url!, `ws://127.0.0.1:${srv.port}`), WebSocketImpl: WebSocket as never, token: c.token }),
+    { prefix: 'test', keepStale: true, machinesFromDaemon: true, token });
   cleanup.push(() => client.close());
   // The sessions as the front gets them: qualified, each with its machine.
   let sessions: Session[] = [];

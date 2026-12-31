@@ -18,8 +18,8 @@ matter there.
 - **One git worktree per task**, from an up-to-date `main`:
   `git worktree add -b fix/issue82-update-restart ../ledge-issue82 origin/main`. Branch names look like
   `fix/…`, `feat/…`, `chore/…`, `docs/…`, with the issue number when there is one.
-- **A screen changes only from an approved mockup.** Any visible change to Desktop, the island, the phone app or
-  `ledge tui` starts from a mockup in `docs/mockups/` that the owner approved. A state, text or interaction the
+- **A screen changes only from an approved mockup.** Any visible change to Desktop, the island or the phone app
+  starts from a mockup in `docs/mockups/` that the owner approved. A state, text or interaction the
   mockup does not show is asked for, not invented. A fix with no visible effect needs none.
 - **English** in code, comments, commit messages and docs. Every visible text goes through the project's catalogue,
   in French and English.

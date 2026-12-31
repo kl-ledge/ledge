@@ -31,7 +31,7 @@ export function remarkHighlight() {
 
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkHighlight);
 
-/** The Markdown tree the reader and the threads render (remark, GFM, highlights), for a renderer without the DOM: the TUI.
+/** The Markdown tree the reader and the threads render (remark, GFM, highlights), without the DOM: what the tests compare.
  *  A highlight is a node of type `highlight`. */
 export function parseMarkdown(text: string): Root {
   return processor.runSync(processor.parse(text)) as Root;

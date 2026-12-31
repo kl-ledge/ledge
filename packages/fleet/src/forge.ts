@@ -1,4 +1,4 @@
-/** The pull and merge requests as every front shows them (IDE lot 8, docs/mockups/ledge-ide-interactive.html): Desktop, the TUI. */
+/** The pull and merge requests as Desktop shows them (IDE lot 8, docs/mockups/ledge-ide-interactive.html). */
 import { PR_ROLE_ORDER, type FollowedSession, type ForgeStatus, type PullRequest } from '@ledge/protocol';
 
 // Issue #3: the filter of « MR et PR », shared with the phone, lives in @ledge/protocol.

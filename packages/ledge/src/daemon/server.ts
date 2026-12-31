@@ -479,7 +479,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     },
     // Answers as the app « ledge » once the gate holds its token (#162); mission control otherwise.
     gate: { appToken: () => gate.appToken(), answersPath: join(paths().dir, 'openrig', 'answers.jsonl') } });
-  /** « À toi »: OpenRig followed from the first front (desktop, TUI or phone) that asks; each change goes to all of them, and moves the goals. */
+  /** « À toi »: OpenRig followed from the first front (desktop or phone) that asks; each change goes to all of them, and moves the goals. */
   const followAsks = () => human.start(l => {
     // The island's notices and the urgent asks' push (#40, D11): the daemon's own.
     const fresh = askWatch.read(l);

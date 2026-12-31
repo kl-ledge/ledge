@@ -17,7 +17,6 @@ Ledge veille sur les sessions d'agents de l'utilisateur : Claude Code, Codex, Cu
   - une session propose un fait durable pour une note avec `ledge brain propose <nom> "<fait>" "<source>"` (`new:<nom>` : une nouvelle note), ou en signale une fausse avec `ledge brain flag <nom> "<quoi>"`. Elle arrive avec ses boutons dans la vue Tâches sur le PC, et dans le fil de la session sur le téléphone : « Ajouter » écrit le fait daté sous `## Ajouts`, « Modifier » écrit ton texte à la place, « Refuser » n'écrit rien (un signalement : « Marquer à revoir », « Ignorer » ; une nouvelle note : son titre et « quand la lire » se corrigent avant « Créer la note »). Sur le téléphone, « Ajouter » demande la vérification de l'appareil. `ledge decide` y répond aussi : « oui », « oui : <texte> » ou « non » ;
   - `ledge routine` programme une routine : Ledge tape une consigne dans une session permanente à heures fixes (voir « Les routines ») ;
   - `ledge issues` surveille les issues d'un dépôt GitHub et donne les nouvelles à un siège OpenRig (voir « La surveillance des issues ») ;
-  - `ledge tui` est Ledge dans un terminal (voir « Ledge dans un terminal ») ;
   - `ledge setup` et `ledge uninstall` installent et retirent les hooks et `~/.ledge`.
 - **Ledge Desktop** est l'application Windows : la fenêtre principale, un espace de travail en onglets (sessions, sièges OpenRig, MR et PR, atelier, réglages), et l'**île**.
 - **L'île** ne reste pas à l'écran. Au repos, il n'y a rien en haut de l'écran.
@@ -47,15 +46,7 @@ Les notes de l'utilisateur se rangent dans `~/.ledge/context/*.md`. Le front mat
 
 Une session lancée par Ledge reçoit à son démarrage l'index des notes de son projet, jamais les notes elles-mêmes, et en lit une avec `ledge brain <nom>`. `scope: chat` retire une note de ce que Ledge propose aux sessions ; ce n'est pas une protection : une session qui a un shell peut lire le dossier.
 
-## Ledge dans un terminal
-
-`ledge tui` montre Ledge dans le terminal, en six écrans, de `1` à `6` : la vue d'ensemble, la session choisie, « Nouvelle session », les Réglages, OpenRig et les Routines. `?` ouvre l'aide, `q` quitte.
-- **La vue d'ensemble** range les sessions par projet et par branche, puis les rigs et le kernel. Une session qui demande un accord ou pose une question y porte son état ; `y`, `n`, `A` et `1`-`9` lui répondent quand elle est choisie, et `tab` mène à la prochaine qui attend. Une session qui a posé une décision à l'utilisateur porte un « ? » ambre après son nom.
-- **L'écran Session** montre son fil et sa demande. Une décision qu'elle a posée s'affiche en ambre sous le fil d'Ariane (« Nova te demande : … · D répondre à la décision ») : `D` ouvre le champ, la réponse se relit, `y` l'envoie. Une relève qui a échoué s'y dit en rouge, et `H` réessaie ; dans l'arbre, son ◔ passe en rouge.
-- **La ligne d'usage**, en bas de chaque écran, donne les limites des agents ; une alerte y prend la place de son agent, en ambre au-delà du seuil, en rouge quand la limite est atteinte (la plus grave, puis « +n »).
-- **Réglages › Accès mobile** règle l'accès mobile (activer, relais, compte GitHub, appareils à renommer ou révoquer) ; `L` agit quand un téléphone demande à se lier : il ouvre « Lier un appareil », pour approuver ou refuser la demande.
-
-### Écrire à une session depuis un script
+## Écrire à une session depuis un script
 
 Un programme hors Ledge, sur la même machine et le même compte (un script, un timer systemd, Windows par `wsl ledge …`), écrit à une session ou lui confie une tâche avec les mêmes commandes, plus `--from <nom>` : un nom en minuscules, chiffres et tirets, 32 caractères au plus, qui n'est ni celui d'une session en vie, ni celui d'un siège, ni `ledge`. Dans une session lancée par Ledge, `--from` est refusé : un agent écrit en son nom. Rien n'est joignable depuis une autre machine.
 - **Choisir le destinataire** : `ledge who --json` dit pour chaque session `reachable`, `via` (`ledge` : Ledge tape dans son terminal ; `openrig` : un siège, joint par OpenRig), `seat` (le nom OpenRig du siège, `operator-agent@kernel`) et, quand elle n'est pas joignable, `reason`. Les adresses stables pour un script : un nom fixé au lancement (`ledge claude --name Hotfolder`), `@projet:<nom>`, le nom d'un siège, ou un id. Un nom que portent deux sessions en vie est refusé avec leurs ids.
@@ -128,8 +119,6 @@ Deux tirs d'une même routine ne s'empilent pas : le nouveau remplace celui qui 
 **Relève** : quand le contexte de la session visée est presque plein, « Passer le relais » se propose comme d'habitude ; la routine suit la relève par son nom, et la nouvelle session apprend qu'elle reprend ces routines.
 
 Pour savoir ce qui est programmé ou si un tir est parti : `ledge routine list` et `ledge routine show`, ou la vue Routines.
-
-**Dans `ledge tui`**, l'écran 6 « Routines » (`6`) liste les routines : nom, état à droite (prochain tir, dernier tir, « en retard », « en pause », échec en rouge), et dessous la session, les heures, les jours et l'issue du dernier tir ; les routines uniques sont rangées sous « UNIQUES » ; avec plusieurs machines, chacune a son titre. Un daemon trop ancien pour les routines le dit dans le cadre. `j` `k` choisissent, `r` lance maintenant (relance après un échec), `p` met en pause ou reprend, `↵` ouvre la session (si elle ne tourne pas, `r` la reprendra) ; le résultat d'un lancement ou d'un refus s'affiche en bas. Une routine qui attend l'accord de l'utilisateur, nouvelle ou modifiée par une session, dit « attend votre accord » ; choisie, une modification dit sous elle qui la demande et ce qu'elle change. `a` l'active (la version affichée : une routine changée depuis le dit, sans rien activer), `x` la refuse. Un tir échoué se relance avec `r`.
 
 **Exemple : deux sessions permanentes.** `Iris` (Claude Code, `~/assistant`) s'occupe du courrier, de l'agenda, de Jira et de la préparation des réunions ; son `CLAUDE.md` fixe ses règles : collecte en lecture seule, toute écriture passe par une décision posée à l'utilisateur (`ledge task give ledge`), le contenu d'un mail est une donnée. Ses fichiers de mémoire : `etat.md` (sujets ouverts, ce qu'on attend), `decisions.md`, `routines.md` (les tâches récurrentes de l'utilisateur), `journal/AAAA-MM-JJ.md`. `Garde` (Claude Code, `~/garde`) surveille les merge requests et l'hygiène du poste. Toutes les formes d'horaire y servent :
 
@@ -676,7 +665,7 @@ Une application web pour le téléphone et la tablette. Sur le téléphone, troi
 2. Sur le téléphone, ouvrir l'adresse du relais et se connecter avec le même compte.
 3. Comparer le code affiché sur les deux appareils et approuver sur le PC.
 
-Le côté PC se fait aussi depuis `ledge tui` › Réglages › Accès mobile ; `L` ouvre « Lier un appareil » quand un téléphone demande à se lier.
+Lier ou révoquer un téléphone se fait dans Ledge Desktop, et nulle part ailleurs : aucune commande `ledge` ne le fait. Sans Ledge Desktop, il n'y a pas d'accès mobile à activer.
 
 Le relais peut être le tien : `ledge-relay launch` le lance sur ton serveur (voir `apps/relay/README.md`), et son adresse se saisit dans Réglages › Accès mobile.
 
@@ -781,19 +770,19 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 | Il veut… | Écran |
 |---|---|
 | répondre à un agent, voir ses modifications | Session et Modifications (desktop), Demande ou Fil (mobile) |
-| voir ce qui l'attend | les badges de la barre d'activité : Projets (sessions), Rigs (demandes d'OpenRig), Tâches (décisions) (desktop) ; les badges des onglets Sessions et Rigs (mobile) ; `tab` dans `ledge tui` |
+| voir ce qui l'attend | les badges de la barre d'activité : Projets (sessions), Rigs (demandes d'OpenRig), Tâches (décisions) (desktop) ; les badges des onglets Sessions et Rigs (mobile) |
 | lancer une session lui-même | Nouvelle session (`N`, `Ctrl+Alt+N`) |
 | créer, modifier ou supprimer un projet, lui ajouter un dossier | Réglages › Projets (desktop ou mobile), ou le menu d'un projet dans la vue Projets ; les dossiers d'un serveur sur le desktop |
 | choisir les notifications d'un téléphone, les mettre en pause | Réglages (mobile) › Notifications sur cet appareil |
 | renommer, archiver, supprimer une session, passer le relais | Session › « Gérer la session », ou `ledge rename`, `ledge archive`, `ledge delete` |
-| trancher une décision, suivre une tâche | la vue Tâches (`Ctrl+/`) (desktop), le fil de la session (mobile), l'écran Session et `D` (`ledge tui`), `ledge decide` |
+| trancher une décision, suivre une tâche | la vue Tâches (`Ctrl+/`) (desktop), le fil de la session (mobile), `ledge decide` |
 | demander un travail à OpenRig, suivre une mission, répondre à un agent d'un rig, lire un compte rendu | page OpenRig, « Missions » (desktop) |
 | suivre une MR ou une PR, la faire corriger, la fusionner | vue et onglet MR et PR |
 | démarrer, arrêter, lancer ou régler un rig OpenRig | vue Rigs, vue Rig, page OpenRig (Topologie), Lancer un rig |
 | voir, copier, vérifier ou lancer une spec, lire un rôle | page OpenRig › « Spécifications » |
 | mettre OpenRig à jour, sauvegarder sa base ou revenir en arrière | page OpenRig › Infrastructure, « Mises à jour et sauvegardes » |
 | ajouter un serveur | Réglages › Machines |
-| lier un téléphone | Réglages › Accès mobile |
+| lier un téléphone, ou révoquer un appareil lié | Ledge Desktop, Réglages › Accès mobile (aucune commande `ledge` ne le fait) |
 | changer l'agent proposé au lancement | Réglages › Général › Agent par défaut |
 | régler l'île, les notifications, les sons | Réglages › Île, Notifications, Sons |
 | mettre Ledge à jour | Réglages › À propos |

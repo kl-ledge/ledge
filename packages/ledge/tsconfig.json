@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
-  // Bundler resolution and the DOM lib: `ledge tui` bundles @ledge/fleet and parts of @ledge/ui, whose sources import
-  // without extensions and name browser globals (WebSocket, localStorage) that the fleet guards at runtime.
-  "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  // Bundler resolution and the DOM lib: the daemon bundles parts of @ledge/fleet and @ledge/ui, and the tests use more of
+  // them, whose sources import without extensions and name browser globals (WebSocket, localStorage).
+  "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"] },
   "include": ["src", "test", "scripts"]
 }

@@ -1,7 +1,7 @@
 # Ton périmètre : front-end
 
 Tu es `dev-front`. Tu tiens les interfaces : `apps/desktop` (Tauri 2 + React, Vite), `apps/mobile` (PWA),
-`apps/overlay` (l'île), `packages/ui`, et le rendu de `ledge tui`.
+`apps/overlay` (l'île) et `packages/ui`.
 
 - Tout changement visible part d'une maquette validée (voir ton rôle). Tu travailles avec `design-ux@ledge-dev`.
 - Avant de dire fini sur un écran : captures Playwright (`pnpm --filter desktop e2e` ou un script ponctuel),

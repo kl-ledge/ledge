@@ -1,7 +1,6 @@
 import { initCopy } from './copy.ts';
 import { initScene } from './scene.ts';
 import { initShowcase } from './showcase.ts';
-import { initTui } from './tui.ts';
 import { initVideos } from './videos.ts';
 
 // The page is complete without this script; it only sets things in motion. A visitor who asked for reduced motion gets
@@ -16,5 +15,4 @@ try {
 initCopy();
 initVideos(still);
 initShowcase(still);
-initTui(still);
 initScene(still);

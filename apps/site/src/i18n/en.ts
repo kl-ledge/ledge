@@ -170,26 +170,6 @@ export const en: Catalogue = {
   },
   everywhere: {
     title: 'The request reaches you wherever you are.',
-    terminal: {
-      title: 'In a terminal',
-      text: '{tui} opens the same Ledge in a WSL tab, on a server over SSH or in a tmux pane. One key is enough to answer.',
-      spriteAlt: 'Ledge in a terminal, in eleven frames: the overview with two requests, "y" allows Otto, a digit answers Luna\'s question, Iris\'s terminal moves forward, its thread opens, then "New session"',
-      play: 'Play the demo',
-      pause: 'Pause the demo',
-      frames: {
-        overview: 'Two sessions are waiting for you.',
-        approve: '"y" allows Otto: it goes back to work.',
-        next: 'Tab moves to the next one: Luna asks a question.',
-        answer: 'A digit answers. Nobody is waiting any more.',
-        down: '"j" moves down to Iris: its terminal, live.',
-        progress: 'Iris makes progress: it fixes the header image.',
-        green: 'Lighthouse is green again.',
-        thread: 'Enter opens the session\'s thread.',
-        back: 'Back to the overview.',
-        newSession: 'New session: an instruction, an agent, a project.',
-        allWorking: 'Everyone is working.'
-      }
-    },
     notch: {
       title: 'At the top of the screen',
       text: 'The island, on Windows. An approval request arrives there right away, with its two answers. The rest passes there one card at a time: a notice closes by itself, a question waits for your answer. You keep typing where you were.',

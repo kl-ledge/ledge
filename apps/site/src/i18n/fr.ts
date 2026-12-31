@@ -169,26 +169,6 @@ export const fr = {
   },
   everywhere: {
     title: 'La demande arrive là où vous êtes.',
-    terminal: {
-      title: 'Dans un terminal',
-      text: '{tui} ouvre le même Ledge dans un onglet WSL, sur un serveur en SSH ou dans un volet tmux. Une touche suffit pour répondre.',
-      spriteAlt: 'Ledge dans un terminal, en onze images : la vue d\'ensemble avec deux demandes, « y » autorise Otto, un chiffre répond à la question de Luna, le terminal d\'Iris avance, son fil s\'ouvre, puis Nouvelle session',
-      play: 'Lire la démonstration',
-      pause: 'Mettre la démonstration en pause',
-      frames: {
-        overview: 'Deux sessions vous attendent.',
-        approve: '« y » autorise Otto : il repart au travail.',
-        next: 'Tab passe à la suivante : Luna pose une question.',
-        answer: 'Un chiffre répond. Plus personne n’attend.',
-        down: '« j » descend sur Iris : son terminal en direct.',
-        progress: 'Iris avance : elle corrige l’image d’en-tête.',
-        green: 'Lighthouse repasse au vert.',
-        thread: 'Entrée ouvre le fil de la session.',
-        back: 'Retour à la vue d’ensemble.',
-        newSession: 'Nouvelle session : une consigne, un agent, un projet.',
-        allWorking: 'Tout le monde travaille.'
-      }
-    },
     notch: {
       title: 'En haut de l\'écran',
       text: 'L\'île, sur Windows. Une demande d\'accord y arrive tout de suite, avec ses deux réponses. Le reste y passe une carte à la fois : un avis se ferme seul, une question attend votre réponse. Vous continuez à taper là où vous étiez.',

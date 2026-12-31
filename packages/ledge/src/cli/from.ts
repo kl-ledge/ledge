@@ -1,6 +1,6 @@
 import { ExternalNameSchema, HELD_TEXT, PEER_TEXT, externalId, isPeerCode, KEY_REUSED, KEY_REUSED_TEXT, NOT_SAVED, NOT_SAVED_TEXT, notSavedWhy, retryKeyOf } from '@ledge/protocol';
-import { defaultLang, loadSettings } from '../tui/settings.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
+import { langOf } from './lang.js';
 
 /** A session's deadline: Codex kills a hook after 5 s, and the hook calls `ledge send`/`task`/`read` in-process. */
 export const SESSION_MS = 4000;
@@ -15,9 +15,9 @@ export const BAD_ID = '--id : lettres, chiffres et . _ : - (64 caractères au pl
 const RETRY_ID = /^[A-Za-z0-9._:-]{1,64}$/;
 
 /** A refusal's line: a retry key sent again with another recipient or text, or a keyed send not saved to disk, says so
- *  in the user's language (the TUI's setting, else the locale, as `ledge routine`); any other gives the daemon's reason. */
+ *  in the user's language (`langOf`, as `ledge routine`); any other gives the daemon's reason. */
 export function refusalLine(r: { reason?: string; code?: string; args?: Record<string, string> }, by: string, rid: string, env: NodeJS.ProcessEnv = process.env): string {
-  const lang = () => loadSettings().lang ?? defaultLang(env);
+  const lang = () => langOf(env);
   if (r.code === KEY_REUSED) return KEY_REUSED_TEXT[lang()](retryKeyOf(by, rid));
   if (r.code === NOT_SAVED) return NOT_SAVED_TEXT[lang()](notSavedWhy(r.reason ?? '') ?? r.reason ?? '?');
   // Another machine's refusals (cross-machine sessions): written here, in the reader's language, from their code and values.
@@ -27,7 +27,7 @@ export function refusalLine(r: { reason?: string; code?: string; args?: Record<s
 
 /** A message kept for another machine (`held`): where it waits, in the reader's language. */
 export function heldLine(r: { reason?: string; code?: string; args?: Record<string, string> }, env: NodeJS.ProcessEnv = process.env): string {
-  const lang = loadSettings().lang ?? defaultLang(env);
+  const lang = langOf(env);
   const why = r.code === 'held_down' ? 'down' : r.code === 'held_late' ? 'late' : undefined;
   const text = why && r.args?.machine ? HELD_TEXT[why][lang](r.args.machine) : r.reason ?? '';
   return lang === 'en' ? `held: ${text}` : `en attente : ${text}`;

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { cells, cut, row, wrapSegs } from '../src/tui/model/cells.js';
+import { cells, cut, row, wrapSegs } from '../src/cli/cells.js';
 
 const text = (lines: { text: string }[][]) => lines.map(l => l.map(s => s.text).join(''));
 
-describe('tui cells', () => {
+describe('cells', () => {
   it('counts an emoji and a wide character as two cells, an accent as none', () => {
     expect(cells('abc')).toBe(3);
     expect(cells('✅')).toBe(2);

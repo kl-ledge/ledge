@@ -96,7 +96,7 @@ describe('ledge task give --id', () => {
 describe('a key sent again with another recipient or text (review of 0c45410c, finding 1)', () => {
   const FR = 'la clé --id mr118 a déjà servi pour un autre envoi (autre destinataire ou autre texte) ; le premier envoi reste : change de clé';
   const EN = 'key --id mr118 was already used for a different send (another recipient or text); the first send stands: use a new key';
-  it('is said in the user\'s language, from the TUI\'s setting, else the locale', () => {
+  it('is said in the user\'s language, from the saved setting, else the locale', () => {
     const home = process.env.LEDGE_HOME;
     process.env.LEDGE_HOME = mkdtempSync(join(tmpdir(), 'ledge-key-reused-'));
     try {
