@@ -263,14 +263,12 @@ test.describe('a press', () => {
 
 for (const lang of ['fr', 'en'] as const) test(`a chat's header tells the state whole beside a long nickname, which is cut (${lang})`, async ({ page }) => {
   await realFonts(page);
-  const at = new Date().toISOString();
-  const tasks = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, title: 'Read', giver: 'nova', giverName: 'Nova', owner: 'otto', ownerName: 'Otto', state: 'taken' as const, at, updatedAt: at, log: [] }));
-  await openBoard(page, { sessions: TEAM.map(s => (s.id === 'otto' ? { ...s, label: 'Release and publishing of Desktop' } : s)), tasks, storage: { 'desktop.lang': lang } });
+  await openBoard(page, { sessions: TEAM.map(s => (s.id === 'otto' ? { ...s, label: 'Release and publishing of Desktop, the island and the phone' } : s)), storage: { 'desktop.lang': lang } });
   await page.evaluate(() => document.fonts.ready);
   const otto = await circle(page, 'otto');
   await page.mouse.click(otto.x, otto.y);
-  // The widest: many tasks, and the thread's badge.
-  await popup(page).getByRole('tab', { name: /12$/ }).click();
+  // The widest: the terminal shown, and the thread's badge.
+  await popup(page).getByRole('tab', { name: 'Terminal' }).click();
   await expect(popup(page).locator('.view-badge')).toBeVisible();
   const state = popup(page).locator('.board-popup-state'), name = popup(page).locator('.board-popup-head > b');
   await expect(state).toHaveText(lang === 'fr' ? 'Votre accord' : 'Your approval');
@@ -278,7 +276,7 @@ for (const lang of ['fr', 'en'] as const) test(`a chat's header tells the state 
   expect(await state.evaluate(cut), 'the state is cut').toBe(false);
   expect(await name.evaluate(cut), 'the nickname is cut').toBe(true);
   expect((await name.boundingBox())!.width, 'enough of it is left to tell').toBeGreaterThan(40);
-  await expect(name).toHaveAttribute('title', 'Release and publishing of Desktop (Otto)');
+  await expect(name).toHaveAttribute('title', 'Release and publishing of Desktop, the island and the phone (Otto)');
 });
 
 test('popup inside the window at 1024 × 700, on both views, beside each agent', async ({ page }) => {
