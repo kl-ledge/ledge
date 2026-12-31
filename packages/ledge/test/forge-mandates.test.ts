@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ForgeActionSchema, prKey, type ForgeDelegate, type MergeEnd, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
+import { ForgeActionSchema, ForgeDelegateSchema, prKey, type ForgeDelegate, type MergeEnd, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
 import type { Closed, CopyRequest } from '../src/daemon/forge/copies.js';
 import { createForgeDesk, DESK_KEEP_MS } from '../src/daemon/forge/desk.js';
 import { createMandates, lineIn, LOOK_AGAIN_MS, MERGE_WAIT_MS, type StartRequest } from '../src/daemon/forge/mandates.js';
@@ -62,9 +62,9 @@ const line = (n: number, side: 'old' | 'new' = 'new') => ({ at: { kind: 'line', 
 
 describe('handing a request over', () => {
   it('starts a new agent in a copy at the last commit, with the owner\'s words and the rules', async () => {
-    const { w, mandate } = await handed();
+    const { w, mandate } = await handed({ launch: ForgeDelegateSchema.shape.launch.parse({ tool: 'omp', approval: 'write' }) });
     expect(w.asked).toMatchObject([{ host: 'gitlab.example', repo: 'acme/shop', number: 41, headSha: HEAD, local: '/owner/shop' }]);
-    expect(w.starts[0]).toMatchObject({ cwd: '/copies/1', launch: { tool: 'claude' } });
+    expect(w.starts[0]).toMatchObject({ cwd: '/copies/1', launch: { tool: 'omp', approval: 'write' } });
     const told = w.starts[0]!.prompt;
     for (const s of ['Mind the tests', 'd1', 'git push origin HEAD:refs/heads/fix/cart', 'Jamais de --force', 'Ne publie, ne commente, n’approuve et ne fusionne rien']) expect(told).toContain(s);
     expect(mandate()).toMatchObject({ kind: 'fix', state: 'working', session: 'new', tool: 'codex', name: 'N-new', threads: ['d1'], copies: ['/copies/1'] });
@@ -266,11 +266,19 @@ describe('the end of a mandate', () => {
     clock += 24 * 60 * 60_000 + 1; await h.m.tick();
     expect(h.w.removed).toEqual(['/copies/1']);
   });
-  it('no copy goes under a session that still works in it', async () => {
+  it('a copy an agent still works in is not moved to another commit under it: that agent goes on there, another waits', async () => {
     const h = await handed();
     h.w.sessions.get('new')!.cwd = '/copies/1';
     await h.m.command('new', '!41', { op: 'done', summary: 'ok' });
-    h.w.onStart = async () => { throw new Error('codex is not installed'); };
+    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
+    await expect(h.m.delegate(ask({ launch: undefined, session: 'elsewhere' }))).rejects.toMatchObject({ code: 'busy' });
+    await h.m.delegate(ask({ launch: undefined, session: 'new' })); await settle();
+    expect([h.w.asked.length, h.mandate()]).toMatchObject([1, { state: 'working', session: 'new', folder: '/copies/1', copies: ['/copies/1'] }]);
+  });
+  it('no copy goes under a session that still works in it', async () => {
+    const h = await handed();
+    await h.m.command('new', '!41', { op: 'done', summary: 'ok' });
+    h.w.onStart = async () => { h.w.sessions.get('new')!.cwd = '/copies/1'; throw new Error('codex is not installed'); };
     await h.m.delegate(ask()); await settle();
     expect([h.mandate().state, h.w.removed]).toEqual(['failed', ['/copies/2']]);
     h.w.sessions.get('new')!.state = 'exited'; h.w.pr.state = 'closed'; await h.m.tick();

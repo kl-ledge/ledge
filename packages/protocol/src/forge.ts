@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ModelIdSchema, EffortSchema } from './models.js';
 import { RoleIdSchema } from './roleTypes.js';
-import { ToolSchema } from './session.js';
+import { OmpApprovalSchema, ToolSchema } from './session.js';
 import { RefusalCodeSchema } from './refusal.js';
 
 /**
@@ -420,7 +420,8 @@ export type ForgeTextReply = z.infer<typeof ForgeTextReplySchema>;
 export const ForgeDelegateSchema = z.object({
   type: z.literal('forge.delegate'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500),
   session: z.string().min(1).max(200).optional(),
-  launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional() }).optional(),
+  launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional(),
+    /** OMP only, as in `session.launch`. */ approval: OmpApprovalSchema.optional() }).optional(),
   kind: z.enum(['fix', 'review']), threads: z.array(z.string().min(1).max(200)).max(PR_TEXTS_MAX), followUp: z.boolean(), mergeAfter: z.boolean(),
   prompt: z.string().max(FORGE_BODY_MAX)
 });

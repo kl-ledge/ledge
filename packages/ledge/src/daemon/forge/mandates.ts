@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sep } from 'node:path';
 import { FORGE_BODY_MAX, prKey, PrProposedTextSchema, type ForgeDelegate, type ForgeStateMessage, type MergeEnd, type PrCmd, type PrComment, type PrDetail, type PrProposal, type PrResult, type PrText, type PullRequest, type Session } from '@ledge/protocol';
 import { log } from '../../log.js';
 import type { ForgeCopies } from './copies.js';
@@ -355,8 +356,11 @@ export function createMandates(deps: {
         const had = desk.mandate(key), startedAt = iso(), since = lastWord(d);
         // Looked at last, as the merge may have gone while the request was read.
         if (had?.tried && had.mergeAfter?.state === 'waiting') throw new ForgeRefusal('busy', 'its merge was asked for, and the forge has not answered yet');
-        // An agent already on the branch keeps its own folder.
-        const own = s && pr.sessions.includes(s.id) ? s.workdir || s.cwd : undefined;
+        // An agent already on the branch keeps its own folder, and one in a copy of this request goes on there.
+        const at = s && (s.workdir || s.cwd), within = (path: string): boolean => at === path || !!at?.startsWith(path + sep);
+        const own = s && pr.sessions.includes(s.id) ? at : had?.copies.find(within);
+        // A copy used again is moved to the last commit: never under an agent, whose work in hand would be mixed with it.
+        if (own === undefined && had?.copies.some(deps.inside)) throw new ForgeRefusal('busy', 'an agent still works in the copy of this request: give it to that agent, or end its session');
         await desk.setMandate(key, {
           key, prId: pr.id, kind: ask.kind, state: 'working', startedAt, threads, followUp: ask.followUp, prompt: ask.prompt, copies: had?.copies ?? [], ...(had?.kept ? { kept: had.kept } : {}),
           ...(s ? { tool: s.tool, name: s.name } : ask.launch ? { tool: ask.launch.tool, ...(ask.launch.name ? { name: ask.launch.name } : {}) } : {}), ...(since ? { since } : {}),
