@@ -236,6 +236,10 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
    * The account's own requests on every host a CLI is signed in to, each host every MINE_MS (at once when an action forced it). A host
    * in error keeps its last list and waits as a followed repository does; a host no longer signed in is forgotten.
    */
+  /** The hosts whose own requests could not be read last time, by `cli:host`. */
+  const mineFailed = new Map<string, ForgeStatus>();
+  /** Set once every list was asked for: before, an empty state means nothing. */
+  let readOnce = false;
   async function readMine(): Promise<void> {
     const force = mineForced;
     mineForced = false;
@@ -251,14 +255,17 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
         try {
           mine.set(k, { at: now(), prs: await readers[cli].mine(host, isoAt(now() - MINE_KEEP_MS)) });
           backoff.delete(bk);
+          mineFailed.delete(k);
         } catch (e) {
           const failures = (b?.failures ?? 0) + 1;
           backoff.set(bk, { failures, until: now() + Math.min(BACKOFF_MAX_MS, SLOW_MS * 2 ** failures) });
-          log(`forge: own requests on ${host} not read: ${e instanceof Error ? e.message : String(e)}`);
+          const message = e instanceof Error ? e.message : String(e), at = isoAt(now());
+          mineFailed.set(k, { forge: kindOf(cli), host, status: 'error', message, at, since: mineFailed.get(k)?.since ?? at, retryAt: isoAt(backoff.get(bk)!.until), ...(had ? { readAt: isoAt(had.at) } : {}) });
+          log(`forge: own requests on ${host} not read: ${message}`);
         }
       }));
     }));
-    for (const k of [...mine.keys()]) if (!live.has(k)) mine.delete(k);
+    for (const m of [mine, mineFailed]) for (const k of [...m.keys()]) if (!live.has(k)) m.delete(k);
   }
 
   function rebuild(fl: Map<string, Followed>): void {
@@ -313,7 +320,8 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     const used = new Set([...fl.values()].map(f => hostKey(f.repo)));
     const followedSessions = [...fl.values()].flatMap(f => [...f.targets.values()].flatMap(t => t.sessions.map(s => ({ session: s.id, forge: kindOf(f.repo.cli), host: f.repo.host, repo: f.repo.path }))))
       .sort((a, b) => a.session.localeCompare(b.session));
-    return { type: 'forge.state', prs, forges: [...statuses].filter(([k]) => used.has(k)).map(([, s]) => s), followed: followedSessions, mine: own };
+    return { type: 'forge.state', prs, forges: [...statuses].filter(([k]) => used.has(k)).map(([, s]) => s), followed: followedSessions, mine: own,
+      ...(readOnce ? {} : { reading: true as const }), ...(mineFailed.size ? { mineFailed: [...mineFailed.values()] } : {}) };
   }
 
   async function refreshOnce(): Promise<void> {
@@ -321,6 +329,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     const fl = followed();
     followedKey = keyOf(fl);
     await Promise.all([...[...fl.values()].map(readRepo), readMine()]);
+    readOnce = true;
     rebuild(followed());
   }
   /** One refresh at a time; a call during one runs another right after. */

@@ -363,6 +363,7 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
       reviewers: { nodes: [{ username: 'marc', mergeRequestInteraction: { reviewState: 'APPROVED' } }, { username: 'nina', mergeRequestInteraction: { reviewState: 'REQUESTED_CHANGES' } }, { username: 'sam', mergeRequestInteraction: { reviewState: 'UNREVIEWED' } }] },
       detailedMergeStatus: 'REQUESTED_CHANGES', headPipeline: pipe('FAILED', ['success', 'failed', 'skipped'], [{ name: 'unit', failureMessage: 'There is an unknown failure, please try again' }], '2026-11-12T10:30:00Z'),
       notes: { nodes: [{ author: { username: 'nina' }, createdAt: '2026-11-12T10:00:00Z', body: '<!-- bot -->\n**Look** at `x`:\n\n> quoted\n[here](https://example.com)' }] } });
+    expect(own({ userNotesCount: 4 }).comments).toBe(4);
     expect(p).toMatchObject({ author: 'lea', me: 'ana', createdAt: '2026-11-01T08:00:00.000Z', approvedBy: ['marc'], changesBy: ['nina'], reviewers: ['nina', 'sam'], conflict: false, blockers: ['approvals', 'changes_requested'],
       stages: ['ok', 'fail', 'skip'], pipelineEndedAt: '2026-11-12T10:30:00.000Z', failed: { job: 'unit' }, lastComment: { author: 'nina', at: '2026-11-12T10:00:00.000Z', text: 'Look at x: quoted here' } });
     expect(p.failed).not.toHaveProperty('infra');

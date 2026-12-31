@@ -605,6 +605,22 @@ describe('the account\'s own requests (issue #3)', () => {
     await s.refresh();
     expect(gh.mineReads).toHaveLength(2);
     expect(s.state().forges).toEqual([]);
+    // Said apart, with the time of its last read: the other host's requests are current.
+    expect(s.state().mineFailed).toEqual([{ forge: 'github', host: 'github.com', status: 'error', message: 'HTTP 502', at: at(MINE_MS), since: at(MINE_MS), retryAt: at(2 * MINE_MS), readAt: at(0) }]);
+    gh.mineFail = undefined;
+    clock += 10 * MINE_MS;
+    await s.refresh();
+    expect(s.state()).not.toHaveProperty('mineFailed');
+  });
+
+  it('says its first read is not over until every list was asked for', async () => {
+    const s = service(fakeReader());
+    expect(s.state().reading).toBe(true);
+    let told = 0;
+    s.onChange(() => told++);
+    await s.refresh();
+    expect(s.state()).not.toHaveProperty('reading');
+    expect(told).toBe(1);
   });
 
   it('never reads a host the CLI is not signed in to, nor a CLI not installed', async () => {

@@ -14,7 +14,7 @@ export const forgeSubject = (prId: string, action: ForgeAction): string => {
 };
 
 /** A request as the phone's list shows it: what only Desktop's table tells (last comment, stages, names) would double the frame for nothing. */
-const listed = ({ author: _a, me: _m, createdAt: _c, conflict: _x, approvedBy: _ab, changesBy: _cb, reviewers: _r, lastComment: _l, stages: _s, pipelineEndedAt: _e, failed: _f, blocked: _b, ...pr }: PullRequest): PullRequest => pr;
+const listed = ({ author: _a, me: _m, createdAt: _c, conflict: _x, approvedBy: _ab, changesBy: _cb, reviewers: _r, lastComment: _l, comments: _n, stages: _s, pipelineEndedAt: _e, failed: _f, blocked: _b, ...pr }: PullRequest): PullRequest => pr;
 
 /** The list without the CLIs' messages (they may hold a path or a host's own words), within the phone's bounds. */
 export function phoneForgeState(m: ForgeStateMessage): PhoneForgeState {

@@ -1093,6 +1093,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       prs: () => [...forgeStates].flatMap(([machine, st]) => st.prs.map(p => ({ ...p, machineId: machine }) as FleetPullRequest)),
       mine: () => [...forgeStates].flatMap(([machine, st]) => (st.mine ?? []).map(p => ({ ...p, machineId: machine }) as FleetPullRequest)),
       forges: () => [...forgeStates].flatMap(([machine, st]) => st.forges.map(f => ({ ...f, machineId: machine }) as FleetForgeStatus)),
+      mineFailed: () => [...forgeStates].flatMap(([machine, st]) => (st.mineFailed ?? []).map(f => ({ ...f, machineId: machine }) as FleetForgeStatus)),
+      readingForges: () => [...forgeStates.values()].some(st => st.reading),
       followed: () => [...forgeStates].flatMap(([machine, st]) => (st.followed ?? []).map(f => ({ ...f, machineId: machine }) as FleetFollowedSession)),
       onForge(cb) { forgeListeners.add(cb); return () => { forgeListeners.delete(cb); }; },
       routines: () => fleetRoutines(routineLists),

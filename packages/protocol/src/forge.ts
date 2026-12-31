@@ -85,6 +85,8 @@ export const PullRequestSchema = z.object({
   approvedBy: z.array(z.string()).optional(), changesBy: z.array(z.string()).optional(), reviewers: z.array(z.string()).optional(),
   /** The latest comment by a person or a bot, as plain text cut at 200 characters. */
   lastComment: z.object({ author: z.string(), at: z.string().datetime(), text: z.string() }).optional(),
+  /** How many comments people and bots left, as the forge counts them. */
+  comments: z.number().int().nonnegative().optional(),
   /** The pipeline by stage (GitLab) or by workflow (GitHub), in the order of the detail's graph; an unknown status reads `none`. */
   stages: z.preprocess(noneForUnknown, z.array(PipeStatusSchema)).optional(),
   pipelineEndedAt: z.string().datetime().optional(),
@@ -138,6 +140,10 @@ export const ForgeStateMessageSchema = z.object({
    * both; a followed one carries its `roles` in `prs`. Absent from a daemon older than this field.
    */
   mine: z.preprocess(dropUnknownPrs, z.array(PullRequestSchema)).optional(),
+  /** The daemon has not finished its first read: an empty list says nothing yet. */
+  reading: z.literal(true).optional(),
+  /** The hosts where the account's own requests cannot be read now (status `error`): those in `mine` are their last read. */
+  mineFailed: z.preprocess(dropUnknownForges, z.array(ForgeStatusSchema)).optional(),
   machineId: z.string().optional()
 });
 export type ForgeStateMessage = z.infer<typeof ForgeStateMessageSchema>;
@@ -264,7 +270,7 @@ export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), 
 export type ForgeDeskMessage = z.infer<typeof ForgeDeskMessageSchema>;
 /** `null` takes the mark back. */
 const ForgeDeskChangeSchema = z.object({
-  hidden: z.string().datetime().nullable().optional(),
+  hidden: z.string().datetime({ offset: true }).nullable().optional(),
   seen: z.object({ path: z.string().min(1).max(4096), print: z.string().min(1).max(100).nullable() }).optional()
 });
 export type ForgeDeskChange = z.infer<typeof ForgeDeskChangeSchema>;

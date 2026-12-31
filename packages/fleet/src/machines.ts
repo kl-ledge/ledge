@@ -106,6 +106,10 @@ export interface Fleet {
   mine(): FleetPullRequest[];
   /** Each machine's forges (`gh` / `glab` missing, not signed in, in error), with the machine. */
   forges(): FleetForgeStatus[];
+  /** The hosts where a machine cannot read the account's own requests now: those in `mine` are its last read. */
+  mineFailed(): FleetForgeStatus[];
+  /** A machine has not finished its first read of the requests. */
+  readingForges(): boolean;
   /** Each machine's followed sessions (qualified) and the forge of their repository: for the chip « PR ? » (`sessionForge`). */
   followed(): FleetFollowedSession[];
   /** Called when a machine's requests or forges change, or a machine falls. */

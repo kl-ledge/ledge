@@ -15,7 +15,7 @@ interface GlMr {
   source_branch: string; target_branch: string; sha: string; updated_at: string; reviewers?: GlUser[]; author?: GlUser;
   description?: string | null; labels?: string[]; detailed_merge_status?: string;
   head_pipeline?: { id: number; project_id?: number; status: string; finished_at?: string | null } | null;
-  project_id?: number; source_project_id?: number; created_at?: string; has_conflicts?: boolean;
+  project_id?: number; source_project_id?: number; created_at?: string; has_conflicts?: boolean; user_notes_count?: number;
 }
 /** The list's query (R1, review of d266f114): the merge requests of the followed branch names only, with their source project. */
 const listQuery = (without: ReadonlySet<string>): string => `query($p: ID!, $b: [String!], $a: String) { currentUser { username } project(fullPath: $p) { mergeRequests(sourceBranches: $b, first: 100, after: $a, sort: UPDATED_DESC) { pageInfo { hasNextPage endCursor } nodes { iid state sourceBranch updatedAt sourceProject { fullPath } ${reviewersField(without)} ${pipelineField(without)} } } } }`;
@@ -42,7 +42,7 @@ export const MINE_PER_LIST = 100;
 const MINE_FIELDS: readonly string[] = [
   'iid', 'title', 'state', 'draft', 'webUrl', 'sourceBranch', 'targetBranch', 'diffHeadSha', 'updatedAt', 'detailedMergeStatus', 'approved', 'approvalsLeft',
   'approvalsRequired', 'approvedBy { nodes { username } }', 'resolvableDiscussionsCount', 'resolvedDiscussionsCount', 'project { fullPath }', 'sourceProject { fullPath }',
-  'author { username }', 'createdAt'
+  'author { username }', 'createdAt', 'userNotesCount'
 ];
 /** Who was asked to review it, with each one's answer. */
 const reviewersField = (without: ReadonlySet<string>): string => `reviewers { nodes { username${without.has('mergeRequestInteraction') || without.has('reviewState') ? '' : ' mergeRequestInteraction { reviewState }'} } }`;
@@ -57,7 +57,7 @@ const NOTES_FIELD = 'notes(filter: ONLY_COMMENTS, last: 1) { nodes { author { us
  * field is an error.
  */
 const HEAVY = ['notes', 'stages', 'jobs', 'finishedAt', 'mergeRequestInteraction'] as const;
-export const MINE_OPTIONAL: ReadonlySet<string> = new Set([...HEAVY, 'conflicts', 'reviewState', 'failureMessage', 'detailedMergeStatus', 'approved', 'approvalsLeft', 'approvalsRequired', 'resolvableDiscussionsCount', 'resolvedDiscussionsCount']);
+export const MINE_OPTIONAL: ReadonlySet<string> = new Set([...HEAVY, 'conflicts', 'reviewState', 'failureMessage', 'detailedMergeStatus', 'approved', 'approvalsLeft', 'approvalsRequired', 'resolvableDiscussionsCount', 'resolvedDiscussionsCount', 'userNotesCount']);
 const fieldName = (f: string): string => f.split(/[\s{(]/, 1)[0]!;
 export const mineQuery = (field: string, without: ReadonlySet<string> = new Set()): string => {
   const base = MINE_FIELDS.filter(f => !without.has(fieldName(f))).join(' ');
@@ -115,7 +115,7 @@ interface GlMineNode extends GlTold {
   detailedMergeStatus?: string | null; approved?: boolean | null; approvalsLeft?: number | null; approvalsRequired?: number | null;
   approvedBy?: { nodes: GlUser[] } | null; resolvableDiscussionsCount?: number | null; resolvedDiscussionsCount?: number | null;
   project?: { fullPath: string } | null; sourceProject?: { fullPath: string } | null;
-  author?: GlUser | null; createdAt?: string | null; conflicts?: boolean | null; notes?: { nodes: Array<{ author?: GlUser | null; createdAt?: string; body?: string }> } | null;
+  author?: GlUser | null; createdAt?: string | null; userNotesCount?: number | null; conflicts?: boolean | null; notes?: { nodes: Array<{ author?: GlUser | null; createdAt?: string; body?: string }> } | null;
 }
 /** A merge request as the mine query reads it, as `read` would give it from the REST answers. `me`: the account's own name there. */
 export function fromMineNode(host: string, n: GlMineNode, me?: string): { pr: ReadPr; repo: ForgeRepo } | null {
@@ -131,6 +131,7 @@ export function fromMineNode(host: string, n: GlMineNode, me?: string): { pr: Re
     openThreads: open ? Math.max(0, (n.resolvableDiscussionsCount ?? 0) - (n.resolvedDiscussionsCount ?? 0)) : 0,
     updatedAt: iso(n.updatedAt), head: n.sourceProject?.fullPath ?? '',
     author: n.author?.username, me, createdAt: n.createdAt ? iso(n.createdAt) : undefined,
+    comments: n.userNotesCount ?? undefined,
     lastComment: lastCommentOf((n.notes?.nodes ?? []).map(c => ({ author: c.author?.username, at: c.createdAt, body: c.body })))
   }, { approvedBy: (n.approvedBy?.nodes ?? []).map(u => u.username ?? '?'), required, missing: open && approvalMissing(required, n.approved, n.approvalsLeft),
     asked: (n.reviewers?.nodes ?? []).map(u => u.username ?? '?'), status: n.detailedMergeStatus, conflicts: n.conflicts, told: toldOf(n) }) };
@@ -232,6 +233,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       url: mr.web_url, title: mr.title, state, branch: mr.source_branch, target: mr.target_branch, headSha: mr.sha,
       pipeline: glStatus(mr.head_pipeline?.status), openThreads: discussions.filter(isOpen).length, updatedAt: iso(mr.updated_at), head,
       author: mr.author?.username, me, createdAt: mr.created_at ? iso(mr.created_at) : undefined,
+      comments: mr.user_notes_count,
       lastComment: lastCommentOf(discussions.flatMap(notesOf).map(n => ({ author: n.author?.username, at: n.created_at, body: n.body })))
     }, { approvedBy: (approvals.approved_by ?? []).map(a => a.user?.username ?? '?'), required, missing: approvalMissing(required, approvals.approved, approvals.approvals_left),
       asked: (mr.reviewers ?? []).map(u => u.username ?? '?'), status: mr.detailed_merge_status, conflicts: mr.has_conflicts, told }) };

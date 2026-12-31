@@ -43,7 +43,7 @@ export function prFact(pr: PullRequest, desk: { agent?: string; texts?: number }
   const short = required !== undefined && given < required;
   if (short || (!pr.mergeable && !pr.blocked)) {
     if (!short && required !== undefined) return { kind: 'changes', by: [] };
-    return { kind: 'approvals', given, required: required ?? given + 1, noReviewer: !pr.reviewers?.length && !pr.approvedBy?.length };
+    return { kind: 'approvals', given, required: required ?? given + 1, noReviewer: pr.reviewers?.length === 0 && !pr.approvedBy?.length };
   }
   if (pr.blocked) return { kind: 'blocked', reason: pr.blocked };
   return pr.pipeline === 'skip' ? { kind: 'blocked', reason: 'pipeline_skip' } : { kind: 'ready' };
@@ -51,6 +51,8 @@ export function prFact(pr: PullRequest, desk: { agent?: string; texts?: number }
 
 /** How long a request stays among the active ones after its last movement. */
 export const ACTIVE_DAYS = 7;
+/** A date to the second: two reads of one request may write the same date with and without its milliseconds. */
+const second = (at: string): number => Math.floor(Date.parse(at) / 1000);
 /** Whether « Actives » shows it: it moved less than ACTIVE_DAYS ago, and since it was hidden (`hiddenAt`: its `updatedAt` then). */
 export const isActive = (pr: Pick<PullRequest, 'updatedAt'>, now: number, hiddenAt?: string): boolean =>
-  now - Date.parse(pr.updatedAt) < ACTIVE_DAYS * 24 * 60 * 60_000 && pr.updatedAt !== hiddenAt;
+  now - Date.parse(pr.updatedAt) < ACTIVE_DAYS * 24 * 60 * 60_000 && (hiddenAt === undefined || second(pr.updatedAt) !== second(hiddenAt));

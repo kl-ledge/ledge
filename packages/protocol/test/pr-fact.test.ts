@@ -76,7 +76,8 @@ describe('the fact a request shows', () => {
 
   it('a request of a daemon older than these fields has a fact too', () => {
     const { author: _a, me: _m, conflict: _c, approvedBy: _b, changesBy: _h, reviewers: _r, ...old } = pr({ approvals: { given: 0 }, mergeable: false });
-    expect(prFact(old)).toEqual({ kind: 'approvals', given: 0, required: 1, noReviewer: true });
+    // It does not say who was asked, so nothing is told of it.
+    expect(prFact(old)).toEqual({ kind: 'approvals', given: 0, required: 1, noReviewer: false });
     expect(prFact({ ...old, roles: ['reviewer'] })).toEqual({ kind: 'notApprovedByMe' });
   });
 });
@@ -92,5 +93,7 @@ describe('an active request', () => {
     const p = pr({ updatedAt: at(DAY) });
     expect(isActive(p, NOW, p.updatedAt)).toBe(false);
     expect(isActive({ ...p, updatedAt: at(60_000) }, NOW, p.updatedAt)).toBe(true);
+    // The same date written without its milliseconds is not a movement.
+    expect(isActive(p, NOW, p.updatedAt.replace('.000Z', 'Z'))).toBe(false);
   });
 });

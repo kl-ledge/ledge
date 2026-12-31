@@ -30,10 +30,10 @@ interface GqlRollup { state?: string | null; contexts?: { pageInfo?: { hasNextPa
 const TALK = `latestReviews: latestOpinionatedReviews(first: 20) { nodes { author { login } state } }
   comments(last: 1) { nodes { author { login } createdAt bodyText } }
   lastReviews: reviews(last: 3) { nodes { author { login } submittedAt bodyText comments(last: 1) { nodes { bodyText } } } }`;
-/** Whether it can be merged; a GitHub Enterprise may not have the first one yet, and is then asked again without it. */
-const MERGE_STATE = 'mergeStateStatus';
+/** Whether it can be merged, and how many comments it has; a GitHub Enterprise may not have both yet, and is then asked again without them. */
+const NEWER = ['mergeStateStatus', 'totalCommentsCount'];
 const listNode = (state: boolean): string => `number title url state isDraft headRefName headRefOid baseRefName updatedAt reviewDecision headRepository { nameWithOwner }
-  author { login } createdAt mergeable ${state ? MERGE_STATE : ''}
+  author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''}
   reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name slug } } } }
   ${TALK}
   reviewThreads(first: 100) { nodes { isResolved } }
@@ -50,7 +50,7 @@ interface GqlPr {
   reviewDecision?: string | null; headRepository?: { nameWithOwner: string } | null;
   reviewRequests?: { nodes: Array<{ requestedReviewer?: GhReviewer | null }> }; latestReviews?: { nodes: Array<{ author?: { login?: string } | null; state?: string }> };
   reviewThreads?: { nodes: Array<{ isResolved: boolean }> };
-  author?: { login?: string } | null; createdAt?: string; mergeable?: string; mergeStateStatus?: string;
+  author?: { login?: string } | null; createdAt?: string; mergeable?: string; mergeStateStatus?: string; totalCommentsCount?: number | null;
   comments?: { nodes: Array<{ author?: { login?: string } | null; createdAt?: string; bodyText?: string }> };
   lastReviews?: { nodes: Array<{ author?: { login?: string } | null; submittedAt?: string | null; bodyText?: string; comments?: { nodes: Array<{ bodyText?: string }> } }> };
   commits?: { nodes: Array<{ commit?: { statusCheckRollup?: GqlRollup | null } }> };
@@ -143,7 +143,7 @@ export function checksOf(r: GqlRollup | null | undefined): Pick<PrCore, 'stages'
   return present({ stages: groups.map(g => stageOf(all.filter(c => c.group === g).map(c => c.status))), failed, pipelineEndedAt: last ? iso(last) : undefined });
 }
 /** What a request's own node tells: its author, its dates, who reviewed it, its last comment and whether it conflicts. */
-type Told = Pick<GqlPr, 'author' | 'createdAt' | 'mergeable' | 'mergeStateStatus' | 'comments' | 'lastReviews'>;
+type Told = Pick<GqlPr, 'author' | 'createdAt' | 'mergeable' | 'mergeStateStatus' | 'totalCommentsCount' | 'comments' | 'lastReviews'>;
 /** GitHub's own refusals of a merge that neither the review nor the pipeline explains. */
 const REFUSED = new Set(['BLOCKED', 'BEHIND']);
 /** A GraphQL answer with errors is refused whole, even with data: a field left null by an error must never read as « nothing ». */
@@ -206,6 +206,7 @@ export function githubReader(run: ForgeRun): ForgeReader {
       pipeline, approvals: { given }, mergeable: blockers.length === 0, openThreads, updatedAt: iso(p.updatedAt), blockers, head,
       author: told.author?.login, me, createdAt: told.createdAt ? iso(told.createdAt) : undefined, conflict, approvedBy, changesBy, blocked: refused,
       reviewers: [...new Set([...(p.reviewRequests ?? []).map(reviewerName), ...changesBy])].filter(n => !approvedBy.includes(n)),
+      comments: told.totalCommentsCount ?? undefined,
       lastComment: lastCommentOf([...(told.comments?.nodes ?? []).map(c => ({ author: c.author?.login ?? 'ghost', at: c.createdAt, body: c.bodyText })),
         ...(told.lastReviews?.nodes ?? []).map(r => ({ author: r.author?.login ?? 'ghost', at: r.submittedAt, body: r.bodyText || r.comments?.nodes[0]?.bodyText }))]),
       ...checksOf(checks)
@@ -252,19 +253,19 @@ export function githubReader(run: ForgeRun): ForgeReader {
     return core(repo, pr, threads, head, n.commits?.nodes[0]?.commit?.statusCheckRollup, n, me);
   }
 
-  /** The hosts whose GitHub does not know MERGE_STATE. */
-  const noMergeState = new Set<string>();
-  /** A read query's answer, asked again without MERGE_STATE where the host does not know it (gh exits 1, the errors on stdout). */
+  /** The hosts whose GitHub does not know NEWER. */
+  const noNewer = new Set<string>();
+  /** A read query's answer, asked again without NEWER where the host does not know them (gh exits 1, the errors on stdout). */
   async function ask<T extends { errors?: Array<{ message?: string }> }>(host: string, body: (state: boolean) => string): Promise<T> {
     const args = host === 'github.com' ? ['api', 'graphql', '--input', '-'] : ['api', '--hostname', host, 'graphql', '--input', '-'];
-    const state = !noMergeState.has(host);
+    const state = !noNewer.has(host);
     const r = await run('gh', args, { input: body(state) });
     if (state) {
       let errors: Array<{ message?: string }> | undefined;
       try { errors = (JSON.parse(r.stdout) as T).errors; } catch { errors = undefined; }
-      if (errors?.length && missingFields(errors, new Set([MERGE_STATE]))) {
-        noMergeState.add(host);
-        log(`forge: ${host}: GitHub has no ${MERGE_STATE}; pull requests read without`);
+      if (errors?.length && missingFields(errors, new Set(NEWER))) {
+        noNewer.add(host);
+        log(`forge: ${host}: GitHub has no ${NEWER.join(' or ')}; pull requests read without`);
         return ask(host, body);
       }
     }
@@ -341,7 +342,7 @@ export function githubReader(run: ForgeRun): ForgeReader {
 
     async detail(repo, n, opts) {
       const v = okJson<GhPrView>(await run('gh', ['pr', 'view', String(n), '-R', repo.repo, '--json', VIEW_FIELDS]), 'gh');
-      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? MERGE_STATE : ''} ${TALK} commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
+      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
       type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
       const g = await ask<{ data?: { viewer?: { login?: string }; repository?: { pullRequest?: Extra | null } | null }; errors?: Array<{ message?: string }> }>(
         repo.host, state => JSON.stringify({ query: q(state), variables: { o: ownerOf(repo), r: nameOf(repo), n: Math.trunc(n) } }));

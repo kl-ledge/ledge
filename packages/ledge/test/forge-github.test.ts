@@ -360,7 +360,8 @@ describe('GitHub: what a request carries for the table (MR and PR rework)', () =
     const reviews = (...nodes: Node[]) => ({ nodes });
     const line = { author: { login: 'marc' }, submittedAt: '2026-11-08T11:00:00Z', bodyText: '', comments: { nodes: [{ bodyText: `why\n\nthis  ${'x'.repeat(300)}` }] } };
     const bare = { author: { login: 'sam' }, submittedAt: '2026-11-08T12:00:00Z', bodyText: '', comments: { nodes: [] } };
-    const { pr } = await read({ comments, lastReviews: reviews(line, bare) });
+    const { pr } = await read({ comments, lastReviews: reviews(line, bare), totalCommentsCount: 7 });
+    expect(pr.comments).toBe(7);
     expect(pr.lastComment).toMatchObject({ author: 'marc', at: '2026-11-08T11:00:00.000Z' });
     expect(pr.lastComment!.text).toHaveLength(200);
     expect(pr.lastComment!.text.startsWith('why this xxx')).toBe(true);
