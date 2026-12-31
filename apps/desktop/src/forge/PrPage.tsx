@@ -219,6 +219,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const askFix = () => { if (onAskAgent(f.fixText(pr.ref, pr.failed?.job ?? detail?.jobs.find(j => j.status === 'fail')?.name ?? 'pipeline'))) onOpenAgent(); };
   const sendAll = () => { if (onAskAgent(f.notesText(pr.ref, open.map(x => f.note(x.comments[0]!.author, where(x), x.comments[0]!.body))))) onOpenAgent(); };
 
+  const wroteOn = useRef<string>(undefined);
   const [cancelling, setCancelling] = useState(false);
   const cancelMerge = () => {
     setCancelling(true);
@@ -279,8 +280,12 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     ['pipeline', <>{f.pipeline}{pr.pipeline !== 'none' && <PipeDot status={pr.pipeline} />}</>],
     ['commits', <>{f.commits}{detail && <span className="mut">{detail.commits.length}</span>}</>]
   ];
-  // Always there on a request to review; on another, once something is written.
-  const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0 || generalText(review.texts) !== undefined)
+  // Always there on a request to review; on another, once something is written. A general message emptied here keeps its field, to be
+  // written again: it is gone at the next opening, or once sent.
+  const message = review ? generalText(review.texts) : undefined;
+  if (message) wroteOn.current = pr.id;
+  const emptied = wroteOn.current === pr.id && review?.texts.filter(x => isOwn(x) && x.at.kind === 'general').at(-1)?.state === 'dropped';
+  const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0 || message !== undefined || emptied)
     ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
       offers={section === 'review' ? offers.filter(x => x.at.kind !== 'line') : []} sorting={sorting} approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
   const side = section === 'review' && mandate ? <><AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />{panel}</> : panel;

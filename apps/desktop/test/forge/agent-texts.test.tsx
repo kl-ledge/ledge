@@ -112,9 +112,13 @@ describe('the answers an agent offers on one’s own request', () => {
     expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ at: { ...at, title: 'Nouveau titre' }, body: 'Autre texte' }));
   });
   it('the user’s general message keeps its place there, with nothing left on the lines', async () => {
-    await show(pr(), [text('g', { kind: 'general' }, { by: 'owner', state: 'kept', body: 'Repris d’une ligne' })]);
+    const { texts } = await show(pr(), [text('g', { kind: 'general' }, { by: 'owner', state: 'kept', body: 'Repris d’une ligne' })]);
     fireEvent.click(screen.getByRole('tab', { name: /fichier/ })); await settle();
     expect(within(screen.getByRole('region', { name: 'Ta review' })).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message général' }).value).toBe('Repris d’une ligne');
+    // Emptied, to write it again: the field stays, though nothing is kept any more.
+    const field = () => within(screen.getByRole('region', { name: 'Ta review' })).getByRole<HTMLTextAreaElement>('textbox', { name: 'Message général' });
+    fireEvent.change(field(), { target: { value: '' } }); fireEvent.blur(field()); await act(async () => { await new Promise(r => setTimeout(r, 900)); });
+    expect(texts()[0]!.state).toBe('dropped'); expect(field().value).toBe('');
   });
 });
 
