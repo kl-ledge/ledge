@@ -41,7 +41,7 @@ export const ToolDefaultSchema = z.object({ type: z.literal('tool.default'), too
 /** `stale`: the file changed since `base` (`current` is it now, null once gone); `invalid`: the text cannot be saved. */
 export const RoleResultSchema = z.object({
   type: z.literal('role.result'), rid: z.string(), reason: z.string().optional(), code: z.enum(['stale', 'invalid', 'unknown']).catch('unknown').optional(),
-  files: z.array(RoleFileSchema).optional(), versions: z.array(RoleVersionSchema).optional(), current: RoleFileSchema.nullable().optional(),
+  files: z.array(RoleFileSchema).optional(), /** With `files`: the deleted ones whose history can bring them back. */ deleted: z.array(RoleTargetSchema).optional(), versions: z.array(RoleVersionSchema).optional(), current: RoleFileSchema.nullable().optional(),
   /** What came of an answer (the text its proposer is told). */ result: z.string().optional()
 });
 export type RoleResult = z.infer<typeof RoleResultSchema>;

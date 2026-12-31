@@ -69,7 +69,10 @@ function proposedText(file: string): { source: string } | { error: string } {
   try {
     const path = realpathSync(file);
     if (path.startsWith(realpathSync(rolesHome()) + sep)) return { error: 'copie d\'abord le fichier hors du dossier de Ledge, et corrige ta copie' };
-    if (statSync(path).size > ROLE_SOURCE_MAX * 4) return { error: `le fichier est trop long : ${ROLE_SOURCE_MAX} caractères au plus` };
+    const st = statSync(path);
+    // A device or a pipe says it is empty and is read without end.
+    if (!st.isFile()) return { error: `${file} n'est pas un fichier ordinaire` };
+    if (st.size > ROLE_SOURCE_MAX * 4) return { error: `le fichier est trop long : ${ROLE_SOURCE_MAX} caractères au plus` };
     const source = readFileSync(path, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     return source.length > ROLE_SOURCE_MAX ? { error: `le fichier fait ${source.length} caractères, ${ROLE_SOURCE_MAX} au plus` } : { source };
   } catch (e) { return { error: `${file} ne se lit pas (${(e as NodeJS.ErrnoException).code ?? 'erreur'})` }; }
@@ -131,7 +134,7 @@ const TEXT = { role: 'rôle', complement: 'complément', rules: 'règles' } as c
 /** « Rex · Relecteur · codex (demandé) · ~/x · rôle et règles de Berth ». A reason a newer daemon invents is left out. */
 export function startLine(o: { name: string; label: string; tool: Tool; why?: string; cwd: string; project?: string; texts: NonNullable<RoleLaunched['texts']> }): string {
   const home = homedir();
-  const cwd = o.cwd === home || o.cwd.startsWith(`${home}/`) ? `~${o.cwd.slice(home.length)}` : o.cwd;
+  const cwd = o.cwd === home || o.cwd.startsWith(home + sep) ? `~${o.cwd.slice(home.length)}` : o.cwd;
   const why = o.why ? WHY[o.why] : undefined;
   if (o.texts.length === 1 && o.texts[0] === 'role') return [o.name, o.label, `${o.tool}${why ? ` (${why})` : ''}`, cwd, 'rôle seul, aucune règle de projet sur cette machine'].join(' · ');
   const texts = o.texts.map(t => TEXT[t]).join(', ').replace(/, ([^,]*)$/, ' et $1');

@@ -2,7 +2,7 @@
 // change was not made on, never a text no session could be launched with. The former version always goes to `.historique` first.
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ProjectIdSchema, ROLE_SOURCE_MAX, ROLE_TEXT_MAX, type RoleFile, type RoleTarget, type RoleVersion } from '@ledge/protocol';
+import { ProjectIdSchema, RoleIdSchema, ROLE_SOURCE_MAX, ROLE_TEXT_MAX, type RoleFile, type RoleTarget, type RoleVersion } from '@ledge/protocol';
 import { redact } from '../daemon/forge/run.js';
 import { fingerprint, pathOf, readRoleFile, readRoleFiles, roleFileOf, rolesHome } from './files.js';
 import { writePrivate } from './texts.js';
@@ -24,9 +24,11 @@ export function secretLike(text: string): boolean {
 const STALE: Record<'changed' | 'gone' | 'there', string> = {
   changed: 'le fichier a changé depuis : compare avec sa version actuelle', gone: 'le fichier n’existe plus', there: 'le fichier existe déjà'
 };
-/** The refusal of a change made on another version than the file's own, or undefined. */
+/** The refusal of a change made on another version than the file's own, or on one that cannot be read; else undefined. */
 function stale(o: Pick<RoleChange, 'target' | 'base'>, home: string): Refusal | undefined {
   const current = readRoleFile(o.target, home) ?? null;
+  // A link, a file too long or one Ledge may not read: what would be replaced is unknown, and could not go to the history.
+  if (current?.error && !current.source) return { code: 'invalid', current, reason: `le fichier actuel ne se lit pas : ${current.error}` };
   if ((current?.fingerprint ?? null) === o.base) return undefined;
   return { code: 'stale', current, reason: STALE[!current ? 'gone' : o.base === null ? 'there' : 'changed'] };
 }
@@ -108,6 +110,18 @@ export function changeRefusal(o: Pick<RoleChange, 'target' | 'base'> & { source:
   if (late) return late;
   const why = invalid(o.target, o.source, home);
   return why ? { code: 'invalid', reason: why, current: readRoleFile(o.target, home) ?? null } : undefined;
+}
+
+/** The files deleted since, that their history can bring back. */
+export function deletedRoles(home = rolesHome()): RoleTarget[] {
+  const ids = (dir: string, valid: (n: string) => boolean): string[] => { try { return readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory() && valid(e.name)).map(e => e.name).sort(); } catch { return []; } };
+  const isRole = (n: string) => RoleIdSchema.safeParse(n).success;
+  const all: RoleTarget[] = [
+    ...ids(join(home, 'roles', '.historique'), isRole).map(role => ({ kind: 'role' as const, role })),
+    ...ids(join(home, 'projets'), n => ProjectIdSchema.safeParse(n).success).flatMap((project): RoleTarget[] => [
+      { kind: 'rules', project }, ...ids(join(home, 'projets', project, '.historique', 'roles'), isRole).map(role => ({ kind: 'complement' as const, role, project }))])
+  ];
+  return all.filter(t => !readRoleFile(t, home) && versions(historyDir(t, home)).length);
 }
 
 export function saveRole(o: RoleChange & { source: string }, home = rolesHome()): { file: RoleFile } | Refusal {

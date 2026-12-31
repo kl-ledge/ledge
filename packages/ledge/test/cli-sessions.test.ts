@@ -43,7 +43,7 @@ describe('ledge status, offline', () => {
 
   it('gives an agent what it needs to act by id', () => {
     expect(sessionRow(session({ branch: 'main' }), projects)).toEqual({
-      id: 'a1', name: 'Otto', tool: 'claude', state: 'idle', projectId: 'tv', project: 'IPTV', repo: null, cwd: '/home/u/iptv', branch: 'main', topic: null,
+      id: 'a1', name: 'Otto', tool: 'claude', state: 'idle', projectId: 'tv', project: 'IPTV', repo: null, cwd: '/home/u/iptv', branch: 'main', topic: null, role: null, roleLabel: null,
       archived: false, readOnly: false, startedAt: '2026-11-24T10:00:00.000Z', lastActivityAt: '2026-11-24T11:57:00.000Z'
     });
   });

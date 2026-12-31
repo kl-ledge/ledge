@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { LEDGE_GIVER, TASK_TEXT_MAX } from '@ledge/protocol';
 import { connect } from '../client.js';
+import { readAnswer } from '../brain/write.js';
 import { runOnClient, daemonDown } from './action.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
 
@@ -30,7 +31,18 @@ export async function runDecide(args: string[], opts: { port?: number; env?: Nod
       client.send({ type: 'task.cmd', rid: randomUUID(), by: LEDGE_GIVER, op: 'list' });
       const asked = ((await client.next('task.result', DECIDE_MS)).tasks ?? []).filter(t => t.owner === LEDGE_GIVER);
       if (!asked.length) return { line: 'aucune décision en attente', code: 0 };
-      return { line: asked.map(t => [`${t.id}  de ${t.giverName}  ${t.title}`, ...(t.text ? t.text.split('\n').map(l => `    ${l}`) : [])].join('\n')).join('\n\n'), code: 0 };
+      return { line: asked.map(t => [`${t.id}  de ${t.giverName}  ${t.title}`, ...(t.text ? t.text.split('\n').map(l => `    ${l}`) : []),
+        // What « oui » writes: read before it is accepted (roles spec §5.4).
+        ...(t.role ? ['', '    Texte proposé :', ...t.role.source.trimEnd().split('\n').map(l => `    | ${l}`)] : [])].join('\n')).join('\n\n'), code: 0 };
+    }
+    client.send({ type: 'task.cmd', rid: randomUUID(), by: LEDGE_GIVER, op: 'list' });
+    const asked = (await client.next('task.result', DECIDE_MS)).tasks?.find(t => t.id === op.task);
+    const said = asked?.role ? readAnswer(op.text) : undefined;
+    if (asked?.role && said?.yes) {
+      if (said.text !== undefined) return { line: 'refusé : le texte d\'un rôle se corrige dans Ledge, pas ici : réponds « oui » ou « non »', code: 1 };
+      client.send({ type: 'role.answer', rid: randomUUID(), task: op.task, choice: { yes: true }, base: asked.role.base });
+      const r = await client.next('role.result', DECIDE_MS);
+      return r.reason !== undefined ? { line: `refusé : ${r.reason}`, code: 1 } : { line: `${r.result} ; réponse envoyée à ${asked.giverName}`, code: 0 };
     }
     // The one way an answer goes (task.answer, as the chat's card): typed here by the user, so confirmed.
     const r = await runOnClient(client, 'task.answer', { task: op.task, answer: op.text }, { confirmed: true, ms: DECIDE_MS });
