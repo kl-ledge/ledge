@@ -36,7 +36,7 @@ const routines = (): Routine[] => [
     ] },
   { ...base, id: 'r5e6f70', name: 'revue-prs', target: { name: 'Otto', cwd: '~/Workspace/ledge', tool: 'codex' }, state: 'enabled', schedule: { kind: 'recurring', times: ['09:00'], days: [...WEEK] },
     prompt: 'Revue des PR ouvertes.', nextRuns: [at('2026-11-24T08:00:00Z')], runs: [{ at: at('2026-11-23T08:00:00Z'), slot: '09:00', outcome: 'delivered' }] },
-  { ...base, id: 'r9d8e7f', name: 'nettoyage-branches', target: { name: 'Pim', cwd: '~/Workspace/synapse', tool: 'claude' }, state: 'paused',
+  { ...base, id: 'r9d8e7f', name: 'nettoyage-branches', target: { name: 'Pim', cwd: '~/Workspace/skyline', tool: 'claude' }, state: 'paused',
     schedule: { kind: 'recurring', times: ['19:30'], days: ['fri'] }, prompt: 'Nettoie les branches fusionnées.' },
   { ...base, id: 'r200001', name: 'bilan-sprint', target: iris, state: 'enabled', schedule: { kind: 'recurring', times: ['16:00'], days: ['thu'], every: { weeks: 2, anchor: '2026-11-27' } },
     prompt: 'Bilan du sprint.', nextRuns: [at('2026-11-26T15:00:00Z'), at('2026-12-10T15:00:00Z'), at('2026-12-24T15:00:00Z')] },

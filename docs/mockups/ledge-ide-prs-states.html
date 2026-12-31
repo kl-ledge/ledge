@@ -237,7 +237,7 @@ const P = {
   p226:{forge:'github', ref:'#226', title:'Coque IDE : WorkspaceShell', repo:'ledge', st:'draft', pipe:'run', agent:'Pim', n:0, m:'WSL'},
   p222:{forge:'github', ref:'#222', title:'Terminal de siège : capture et copie', repo:'ledge', st:'review', pipe:'ok', agent:'dev-front', n:1, m:'WSL'},
   p225:{forge:'github', ref:'#225', title:'layout.ts : sérialiser les dispositions', repo:'ledge', st:'open', pipe:'ok', agent:'dev-back', n:0, m:'WSL'},
-  p41:{forge:'gitlab', ref:'!41', title:'Worker : relance sur délai S3', repo:'synapse', st:'open', pipe:'fail', agent:'Tom', n:0, m:'srv-build'},
+  p41:{forge:'gitlab', ref:'!41', title:'Worker : relance sur délai S3', repo:'skyline', st:'open', pipe:'fail', agent:'Tom', n:0, m:'srv-build'},
   p219:{forge:'github', ref:'#219', title:'Fil : rendu des sous-agents', repo:'ledge', st:'merged', pipe:'ok', agent:'Ida', n:0, m:'WSL'},
 };
 const row = (t, p, stale) => `<div class="row ${stale?'stale':''}">${pipeDot(p.pipe)}<span style="min-width:0;flex:1"><b>${p.ref}</b> ${p.title}<small>${t.host[p.forge]} · ${p.repo} · ${t.st[p.st]} · ${p.agent} · pipeline ${t.pst[p.pipe]} · ${t.comm(p.n)}</small></span></div>`;

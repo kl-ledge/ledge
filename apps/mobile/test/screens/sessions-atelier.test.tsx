@@ -19,8 +19,8 @@ const all = [
   session('nova', { name: 'Nova', tool: 'codex', project: 'ledge', state: 'working' }),
   session('pim', { name: 'Pim', project: 'ledge', state: 'waiting_permission', pending: pending({ key: 'kp' }),
     helpers: [{ id: 'h1', kind: 'Explore', task: 'lit le code', state: 'working' }, { id: 'h2', kind: 'Review', task: 'relit', state: 'exited', finishedAt: '2026-10-14T10:00:00.000Z' }] }),
-  session('lou', { name: 'Lou', project: 'synapse', state: 'exited' }),
-  session('tom', { name: 'Tom', tool: 'omp', project: 'synapse' }),
+  session('lou', { name: 'Lou', project: 'skyline', state: 'exited' }),
+  session('tom', { name: 'Tom', tool: 'omp', project: 'skyline' }),
   session('front', { name: 'dev-front', project: 'ledge', state: 'waiting_input', rig: { name: 'ledge-dev', role: 'dev.front' } }),
   session('lead', { name: 'lead', project: 'ledge', state: 'working', rig: { name: 'ledge-dev', role: 'pilot.lead' } }),
   session('op', { name: 'operator', project: 'kernel', rig: { name: 'kernel', role: 'operator' } })
@@ -39,7 +39,7 @@ const regions = () => screen.getAllByRole('region').map(r => r.getAttribute('ari
 describe('the islands (m2-sessions.html §7)', () => {
   it('by project: the projects, then the rigs, as the list; by rig: the rigs, then « Hors rig »', () => {
     expect(islands(all, 'projects').map(i => [i.name, i.sessions.map(s => s.id)])).toEqual([
-      ['ledge', ['pim', 'nova']], ['synapse', ['tom', 'lou']], ['ledge-dev', ['front', 'lead']], ['kernel', ['op']]
+      ['ledge', ['pim', 'nova']], ['skyline', ['tom', 'lou']], ['ledge-dev', ['front', 'lead']], ['kernel', ['op']]
     ]);
     expect(islands(all, 'rigs').map(i => [i.kind, i.name, i.sessions.map(s => s.id)])).toEqual([
       ['rig', 'ledge-dev', ['front', 'lead']], ['rig', 'kernel', ['op']], ['outside', 'Hors rig', ['pim', 'nova', 'tom', 'lou']]
@@ -47,8 +47,8 @@ describe('the islands (m2-sessions.html §7)', () => {
   });
 
   it('a project\'s island has its most pressing request\'s dot, a rig\'s none; a sub-agent its own state\'s', () => {
-    const [ledge, synapse, rig] = islands(all, 'projects');
-    expect([islandDot(ledge!), islandDot(synapse!), islandDot(rig!)]).toEqual(['perm', null, null]);
+    const [ledge, skyline, rig] = islands(all, 'projects');
+    expect([islandDot(ledge!), islandDot(skyline!), islandDot(rig!)]).toEqual(['perm', null, null]);
     expect(islandDot({ id: 'p', kind: 'project', name: 'p', sessions: [all[4]!, all[0]!] })).toBe('ask');
     expect(all[1]!.helpers.map(helperDot)).toEqual(['work', 'done']);
   });
@@ -70,7 +70,7 @@ describe('the Atelier on a phone (§7)', () => {
     toAtelier();
     expect(screen.getByRole('group', { name: 'Regrouper par' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Filtrer les sessions' })).toBeNull();
-    expect(regions()).toEqual(['ledge', 'synapse', 'Rig ledge-dev', 'Rig kernel']);
+    expect(regions()).toEqual(['ledge', 'skyline', 'Rig ledge-dev', 'Rig kernel']);
     expect(t.storage.getItem('ledge.mobile.sessions.mode')).toBe('atelier');
   });
 
@@ -164,14 +164,14 @@ describe('the long press (§8)', () => {
   it('on a row of the list too, a session out of a rig named by its project; a short tap still opens the thread', () => {
     vi.useFakeTimers();
     page();
-    const row = within(screen.getByRole('region', { name: 'synapse' })).getAllByRole('link')[0]!;
+    const row = within(screen.getByRole('region', { name: 'skyline' })).getAllByRole('link')[0]!;
     fireEvent.pointerDown(row, { button: 0, clientX: 10, clientY: 10 });
     act(() => { vi.advanceTimersByTime(LONG_PRESS_MS - 100); });
     fireEvent.pointerUp(row);
     expect(fireEvent.click(row)).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     press(row);
-    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(/^OMTomsynapse$/);
+    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(/^OMTomskyline$/);
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le fil' }));
     expect(location.hash).toBe('#/thread/tom');
   });
@@ -179,7 +179,7 @@ describe('the long press (§8)', () => {
   it('a finger that moves scrolls, and opens nothing', () => {
     vi.useFakeTimers();
     page();
-    const row = within(screen.getByRole('region', { name: 'synapse' })).getAllByRole('link')[0]!;
+    const row = within(screen.getByRole('region', { name: 'skyline' })).getAllByRole('link')[0]!;
     fireEvent.pointerDown(row, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(row, { clientX: 10, clientY: 40 });
     act(() => { vi.advanceTimersByTime(LONG_PRESS_MS); });

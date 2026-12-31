@@ -13,14 +13,14 @@ import { setup } from './setup';
 // actions with Monter / Descendre; a project's heading does the same.
 afterEach(() => { localStorage.clear(); vi.useRealTimers(); });
 
-const PROJECTS: PhoneProject[] = [{ id: 'ledge', name: 'ledge', color: 'blue' }, { id: 'synapse', name: 'synapse', color: 'green' }];
+const PROJECTS: PhoneProject[] = [{ id: 'ledge', name: 'ledge', color: 'blue' }, { id: 'skyline', name: 'skyline', color: 'green' }];
 const at = (min: number) => new Date(Date.UTC(2026, 10, 26, 9, min)).toISOString();
 const fleet = (order: Record<string, string[]> = {}, caps = true): PhoneServerMessage => {
   const base = snapshot([
     session('pim', { name: 'Pim', project: 'ledge', projectId: 'ledge', state: 'waiting_permission', pending: pending({ key: 'kp' }), startedAt: at(1) }),
     session('ida', { name: 'Ida', project: 'ledge', projectId: 'ledge', startedAt: at(2) }),
     session('nova', { name: 'Nova', project: 'ledge', projectId: 'ledge', state: 'working', startedAt: at(3) }),
-    session('echo', { name: 'Echo', project: 'synapse', projectId: 'synapse', startedAt: at(4) })
+    session('echo', { name: 'Echo', project: 'skyline', projectId: 'skyline', startedAt: at(4) })
   ]);
   return { ...base, daemon: { version: '0.70.0', name: 'PC', atelier: true, projectEdit: true, ...(caps ? { sessionOrder: true } : {}) }, projects: PROJECTS, sessionOrder: order } as PhoneServerMessage;
 };
@@ -37,7 +37,7 @@ describe('the kept order (card 7)', () => {
   it('a project group follows the PC\'s order, not the state; a session never listed comes last; rigs as before', () => {
     const kept = { projects: PROJECTS, order: { ledge: ['nova', 'ida'] } };
     const s = (fleet() as unknown as { sessions: Parameters<typeof sessionGroups>[0] }).sessions;
-    expect(sessionGroups(s, 'all', kept).map(g => [g.name, g.sessions.map(x => x.id)])).toEqual([['ledge', ['nova', 'ida', 'pim']], ['synapse', ['echo']]]);
+    expect(sessionGroups(s, 'all', kept).map(g => [g.name, g.sessions.map(x => x.id)])).toEqual([['ledge', ['nova', 'ida', 'pim']], ['skyline', ['echo']]]);
     // Without a kept order (an older PC), those waiting first, as before.
     expect(sessionGroups(s, 'all').find(g => g.name === 'ledge')!.sessions.map(x => x.id)).toEqual(['pim', 'nova', 'ida']);
   });
@@ -100,7 +100,7 @@ describe('Monter / Descendre (card 6)', () => {
     expect(within(sheet).getByRole('heading')).toHaveTextContent('ledge');
     expect(within(sheet).getByRole('button', { name: 'Monter' })).toBeDisabled();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Descendre' }));
-    expect(t.of('project.order').map(m => m.ids)).toEqual([['synapse', 'ledge']]);
+    expect(t.of('project.order').map(m => m.ids)).toEqual([['skyline', 'ledge']]);
   });
 
   it('offline, or a PC without the kept order: the actions have no Monter', () => {

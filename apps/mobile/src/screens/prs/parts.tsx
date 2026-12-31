@@ -23,7 +23,7 @@ export function PipeChip({ pipeline, short = false }: { pipeline: PipeStatus; sh
   return <Chip tone={PIPE_TONE[pipeline]} flat={pipeline === 'none'}>{short ? C.pipe[pipeline] : C.pipeline[pipeline]}</Chip>;
 }
 
-/** The last part of a repository's path, as a row names it (« synapse » for `team/synapse`). */
+/** The last part of a repository's path, as a row names it (« skyline » for `team/skyline`). */
 export const repoName = (repo: string): string => repo.split('/').at(-1) ?? repo;
 
 /** The words a forge's sentences need: its host's name (GitHub), its CLI (glab), what it calls a request (MR). */

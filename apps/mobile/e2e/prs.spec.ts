@@ -17,7 +17,7 @@ test.describe.configure({ mode: 'serial' });
 
 const T = '2026-11-11T10:05:00.000Z';
 const front = { id: 's-front', name: 'dev-front', tool: 'claude' as const, project: 'ledge', repo: 'ledge', title: 'dev-front · ledge', state: 'working' as const, helpers: [], startedAt: T, lastActivityAt: T, unread: false };
-const tom = { ...front, id: 's-tom', name: 'Tom', tool: 'omp' as const, project: 'synapse', repo: 'synapse', title: 'Tom · synapse' };
+const tom = { ...front, id: 's-tom', name: 'Tom', tool: 'omp' as const, project: 'skyline', repo: 'skyline', title: 'Tom · skyline' };
 const merged = pr({ id: 'github.com/acme/ledge#222', number: 222, ref: '#222', title: 'Terminal de siège : capture et copie', state: 'merged', branch: 'feat/seat-term', url: 'https://github.com/acme/ledge/pull/222',
   // Issue #3: the merged and closed ones stay 7 days; this one was merged a moment ago.
   updatedAt: new Date(Date.now() - 60_000).toISOString() });

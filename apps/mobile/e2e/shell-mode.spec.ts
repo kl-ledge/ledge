@@ -17,7 +17,7 @@ const T0 = Date.now() - 1_800_000;
 const at = (m: number) => new Date(T0 + m * 60_000).toISOString();
 const base = { project: 'ledge', repo: 'ledge', helpers: [], startedAt: at(0), lastActivityAt: at(20), unread: false };
 const rex = { ...base, id: 's-rex', name: 'Rex', tool: 'claude' as const, title: 'Rex · ledge', state: 'idle' as const, branch: 'feat/shell-mode' };
-const echo = { ...base, id: 's-echo', name: 'Echo', tool: 'codex' as const, project: 'synapse', repo: 'synapse', title: 'Echo · synapse', state: 'working' as const, branch: 'test/notifications' };
+const echo = { ...base, id: 's-echo', name: 'Echo', tool: 'codex' as const, project: 'skyline', repo: 'skyline', title: 'Echo · skyline', state: 'working' as const, branch: 'test/notifications' };
 
 const TESTS = ['> desktop@0.73.4 test /w/ledge/apps/desktop', '> vitest run reply', '',
   ' ✓ test/reply.test.tsx > the field sends what is typed', ' ✓ test/reply.test.tsx > a refused send gives its text back',

@@ -1,7 +1,7 @@
 import type { Goal, PhoneOpenRigState, PhoneServerMessage, RigGraph, RigSeat } from '@ledge/protocol';
 
 // OpenRig on the PC as the Rigs tab gets it (docs/contracts/mobile-openrig-contract.md): a daemon, a kernel, two rigs (ledge-dev running with
-// five seats, synapse-review stopped), the topology of each, a queue, routing and goals to Max.
+// five seats, skyline-review stopped), the topology of each, a queue, routing and goals to Max.
 
 export const seat = (logicalId: string, extra: Partial<RigSeat> = {}, rig = 'ledge-dev'): RigSeat => ({
   logicalId, session: `${logicalId.replace('.', '-')}@${rig}`, runtime: 'claude-code', model: null, sessionStatus: 'running', lifecycleState: 'running',
@@ -19,9 +19,9 @@ export const ledgeDev = (extra: Partial<Rig> = {}): Rig => ({
   ...extra
 });
 
-export const synapse = (): Rig => ({
-  id: 'r2', name: 'synapse-review', status: 'stopped', lifecycleState: 'stopped', seats: 3, running: 0, attention: 0, uptime: null, snapshot: '08:00',
-  nodes: [seat('lead.main', { stopped: true }, 'synapse-review'), seat('rev.one', { stopped: true }, 'synapse-review'), seat('rev.two', { stopped: true }, 'synapse-review')]
+export const skyline = (): Rig => ({
+  id: 'r2', name: 'skyline-review', status: 'stopped', lifecycleState: 'stopped', seats: 3, running: 0, attention: 0, uptime: null, snapshot: '08:00',
+  nodes: [seat('lead.main', { stopped: true }, 'skyline-review'), seat('rev.one', { stopped: true }, 'skyline-review'), seat('rev.two', { stopped: true }, 'skyline-review')]
 });
 
 export const kernel = (): Rig => ({
@@ -31,7 +31,7 @@ export const kernel = (): Rig => ({
 
 export const openrig = (extra: Partial<PhoneOpenRigState> = {}): PhoneOpenRigState => ({
   installed: true, version: '0.7.10', daemon: { state: 'running', startedAt: '2026-11-11T09:12:00.000Z' }, kernel: { state: 'ready' },
-  rigs: [kernel(), ledgeDev(), synapse()], at: '2026-11-11T10:00:00.000Z', ...extra
+  rigs: [kernel(), ledgeDev(), skyline()], at: '2026-11-11T10:00:00.000Z', ...extra
 });
 
 export const ledgeGraph = (): RigGraph => ({
@@ -61,12 +61,12 @@ export const kernelGraph = (): RigGraph => ({
 });
 
 /** A stopped rig's topology, which the daemon reads from its spec when no seat runs. */
-export const synapseGraph = (): RigGraph => ({
+export const skylineGraph = (): RigGraph => ({
   pods: [{ id: 'lead', label: 'lead' }, { id: 'rev', label: 'rev' }],
   seats: [
-    { logicalId: 'lead.main', pod: 'lead', runtime: 'claude-code', status: 'stopped', session: 'lead-main@synapse-review', attention: false },
-    { logicalId: 'rev.one', pod: 'rev', runtime: 'claude-code', status: 'stopped', session: 'rev-one@synapse-review', attention: false },
-    { logicalId: 'rev.two', pod: 'rev', runtime: 'claude-code', status: 'stopped', session: 'rev-two@synapse-review', attention: false }
+    { logicalId: 'lead.main', pod: 'lead', runtime: 'claude-code', status: 'stopped', session: 'lead-main@skyline-review', attention: false },
+    { logicalId: 'rev.one', pod: 'rev', runtime: 'claude-code', status: 'stopped', session: 'rev-one@skyline-review', attention: false },
+    { logicalId: 'rev.two', pod: 'rev', runtime: 'claude-code', status: 'stopped', session: 'rev-two@skyline-review', attention: false }
   ],
   links: [{ from: 'lead.main', to: 'rev.one', kind: 'delegates_to' }, { from: 'lead.main', to: 'rev.two', kind: 'delegates_to' }]
 });

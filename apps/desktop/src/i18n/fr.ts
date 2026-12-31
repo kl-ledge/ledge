@@ -2714,7 +2714,7 @@ export const fr = {
       resume: 'Reprise', resumeLast: (date: string) => `Reprendre le dernier snapshot (${date})`, noSnapshot: 'Aucun snapshot',
       noFresh: 'Le Ledge de cette machine est trop ancien pour relancer les sièges à neuf.', gone: 'Ce choix n’est plus proposé : choisis une carte.',
       command: 'Commande', go: 'Lancer', keys: 'Ctrl Entrée', cancel: 'Annuler', opensTab: (name: string) => `Ouvre la vue Rig de ${name}.`, more: 'Plus d’options',
-      want: 'Ce que tu veux', wantPlaceholder: 'Ex. : une équipe pour relire la MR !412 de synapse, un lead et deux relecteurs.',
+      want: 'Ce que tu veux', wantPlaceholder: 'Ex. : une équipe pour relire la MR !412 de skyline, un lead et deux relecteurs.',
       wantHint: 'L’operator du kernel propose une équipe dans son fil. Rien ne démarre avant que tu valides.',
       ask: 'Demander à l’operator', asking: 'Envoi…', composing: 'L’operator compose une équipe dans son fil.',
       daemonStopped: (machine: string) => `Le daemon OpenRig est arrêté sur ${machine}.`,
