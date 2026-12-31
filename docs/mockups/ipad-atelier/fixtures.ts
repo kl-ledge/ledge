@@ -39,7 +39,7 @@ export const ompSeats: Session[] = [
 ];
 
 const COLORS = ['blue', 'green', 'violet', 'amber', 'rose', 'teal'] as const;
-const NAMES = ['Ledge', 'Website', 'Speos API', 'Docs', 'Mobile', 'Infra'];
+const NAMES = ['Ledge', 'Website', 'Sigma API', 'Docs', 'Mobile', 'Infra'];
 /** Six projects, two or three agents each. */
 export const manyProjects: Projects = {
   projects: NAMES.map((name, i) => ({ id: name.toLowerCase().replace(/ /g, '-'), name, color: COLORS[i]!, description: '', repos: [{ machine: 'local', path: `/w/${name.toLowerCase()}` }] })),

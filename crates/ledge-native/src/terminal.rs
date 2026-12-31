@@ -208,9 +208,9 @@ mod tests {
         ));
         assert!(title_matches(
             "PowerShell - Windows Terminal",
-            "Pim · speos-api"
+            "Pim · sigma-api"
         ));
-        assert!(!title_matches("Visual Studio Code", "Pim · speos-api"));
+        assert!(!title_matches("Visual Studio Code", "Pim · sigma-api"));
     }
     #[test]
     fn open_refuses_an_empty_command() {

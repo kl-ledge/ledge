@@ -11,7 +11,7 @@ test.setTimeout(90_000);
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const sessions: Session[] = [session('otto', { name: 'Otto', project: 'ledge', cwd: '/w/ledge', branch: 'feat/lot-9', state: 'idle' })];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'forge' | 'number' | 'title' | 'repo'>): PullRequest => {
-  const host = p.forge === 'github' ? 'github.com' : 'gitlab.speos.lan';
+  const host = p.forge === 'github' ? 'github.com' : 'gitlab.sigma.lan';
   return { id: `${host}/${p.repo}#${p.number}`, host, ref: p.forge === 'github' ? `#${p.number}` : `!${p.number}`, url: `https://example.invalid/${p.number}`, branch: `b${p.number}`,
     state: 'open', target: 'main', headSha: 'a41c9e2', pipeline: 'ok', approvals: { given: 1, required: 1 }, mergeable: true, openThreads: 0, updatedAt: ago(p.number), sessions: [], ...p };
 };
@@ -22,7 +22,7 @@ const MINE: PullRequest[] = [
   pr({ forge: 'github', number: 88, title: 'Rendu des polices variables dans le PDF', repo: 'paper-rendering', state: 'review', pipeline: 'fail', openThreads: 5, roles: ['reviewer'], updatedAt: ago(2) }),
   pr({ forge: 'gitlab', number: 141, title: 'Worker : relance sur délai S3', repo: 'synapse', pipeline: 'run', roles: ['author', 'assignee'], updatedAt: ago(3) }),
   pr({ forge: 'github', number: 12, title: 'Clé de mise à jour : nouvelle paire', repo: 'kl-ledge/ledge', state: 'review', openThreads: 1, roles: ['assignee', 'reviewer'], updatedAt: ago(4) }),
-  pr({ forge: 'gitlab', number: 77, title: 'Refus d’un IBAN vide', repo: 'speos-front', state: 'draft', pipeline: 'wait', roles: ['author'], updatedAt: ago(5) }),
+  pr({ forge: 'gitlab', number: 77, title: 'Refus d’un IBAN vide', repo: 'sigma-front', state: 'draft', pipeline: 'wait', roles: ['author'], updatedAt: ago(5) }),
   pr({ forge: 'github', number: 90, title: 'Mise à jour de pdf-lib 1.17', repo: 'paper-rendering', pipeline: 'none', roles: ['reviewer'], updatedAt: ago(6) }),
   pr({ forge: 'github', number: 228, title: 'Lot 5 : groupes liés', repo: 'ledge', state: 'merged', roles: ['author'], updatedAt: ago(60 * 24) }),
   pr({ forge: 'gitlab', number: 139, title: 'Cache des modèles', repo: 'synapse', state: 'closed', pipeline: 'fail', roles: ['reviewer'], updatedAt: ago(60 * 48) }),

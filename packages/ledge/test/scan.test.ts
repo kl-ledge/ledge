@@ -41,14 +41,14 @@ describe('scanRepos', () => {
   it('names a repository by its manifest: package.json’s name, else pom.xml’s own artifactId (not its parent’s); a broken one names nothing (#22)', async () => {
     const home = tmp();
     repo(join(home, 'w/front'));
-    writeFileSync(join(home, 'w/front/package.json'), JSON.stringify({ name: '@speos/communication-front', version: '1.0.0' }));
+    writeFileSync(join(home, 'w/front/package.json'), JSON.stringify({ name: '@sigma/communication-front', version: '1.0.0' }));
     repo(join(home, 'w/back'));
-    writeFileSync(join(home, 'w/back/pom.xml'), '<project><parent><artifactId>speos-parent</artifactId></parent><groupId>be.speos</groupId><artifactId>communication-api</artifactId></project>');
+    writeFileSync(join(home, 'w/back/pom.xml'), '<project><parent><artifactId>sigma-parent</artifactId></parent><groupId>be.sigma</groupId><artifactId>communication-api</artifactId></project>');
     repo(join(home, 'w/broken'));
     writeFileSync(join(home, 'w/broken/package.json'), '{ not json');
     const out = await scanRepos({ home });
     const named = Object.fromEntries(out.repos.map(r => [posixPath(r.path.slice(home.length + 1)), r.manifest]));
-    expect(named).toEqual({ 'w/back': 'communication-api', 'w/broken': undefined, 'w/front': '@speos/communication-front' });
+    expect(named).toEqual({ 'w/back': 'communication-api', 'w/broken': undefined, 'w/front': '@sigma/communication-front' });
     expect(out.repos.find(r => r.path.endsWith('broken'))).not.toHaveProperty('manifest');
   });
 

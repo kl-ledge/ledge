@@ -5,7 +5,7 @@ import { fakeDaemon, session } from './daemon';
 /** The island, in the real app with a real mouse and keyboard (issue #27, docs/mockups/ledge-dynamic-island.html). */
 
 const DAEMON: DaemonInfo = { version: '0.64.0', install: 'npm', systemd: false, routines: true, routineGroups: true } as DaemonInfo;
-const pim = (extra: Partial<Session> = {}) => session('b', { name: 'Pim', tool: 'codex', project: 'speos-api', branch: 'chore/deps', ...extra });
+const pim = (extra: Partial<Session> = {}) => session('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', branch: 'chore/deps', ...extra });
 const asks = (extra: Partial<Session> = {}) => pim({ state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm up --latest && pnpm test', tool: 'Bash', source: 'hook' }, ...extra });
 const question = pim({ state: 'waiting_input', pending: { kind: 'question', text: 'Which strategy?', options: ['Backfill', 'Shadow table'], source: 'hook' } });
 /** Lets a CSS transition finish in real time (the page's clock may be frozen; transitions do not follow it). */
@@ -160,7 +160,7 @@ test('two at once: « +1 more », « Later, next », and the pill reopens on the
   d.upsert(asks());
   await expect(island(page)).toHaveAttribute('data-phase', 'open');
   d.upsert(session('c', { name: 'Bix', tool: 'cursor', project: 'boutique', branch: 'feat/migration', state: 'waiting_input', pending: { kind: 'question', text: 'Gradual migration?', source: 'hook' } }));
-  await expect(card(page).locator('.di-meta')).toHaveText('speos-api · chore/deps · +1 more');
+  await expect(card(page).locator('.di-meta')).toHaveText('sigma-api · chore/deps · +1 more');
   await page.getByRole('button', { name: 'Later, next Esc' }).click();
   await expect(card(page)).toContainText('Bix asks you a question');
   await expect(island(page)).toHaveAttribute('data-phase', 'open');
@@ -179,7 +179,7 @@ test('Do not disturb: nothing opens, a finish is dropped; leaving it, the island
   // Desktop turns Do not disturb off (its key, heard as a `storage` event).
   await page.evaluate(() => { localStorage.setItem('desktop.dnd', '0'); window.dispatchEvent(new StorageEvent('storage', { key: 'desktop.dnd', newValue: '0' })); });
   await expect(card(page)).toContainText('Pim wants to run a command');
-  await expect(card(page).locator('.di-meta')).toHaveText('speos-api · chore/deps · +1 more');
+  await expect(card(page).locator('.di-meta')).toHaveText('sigma-api · chore/deps · +1 more');
   // The card's text is there (inert) while the island is still opening; the island's keys wait for it to be open.
   await expect(island(page)).toHaveAttribute('data-phase', 'open');
   await page.keyboard.press('Escape');
