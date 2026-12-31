@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates missions.mp4, browser.mp4 and packs.mp4; with ZZ_STILL=1, their posters (desktop-*.png) and the setup page's stills
+# Regenerates missions.mp4, browser.mp4 and packs.mp4; with ZZ_STILL=1, their posters (desktop-*.png), desktop-issues.png and the setup page's stills
 # (setup-*.png). Copies the temporary files into apps/desktop/e2e, runs them, removes them.
 set -u
 # ZZ_LANG=en records the English version into $SITE_CAPTURE_OUT/en/ (French, into $SITE_CAPTURE_OUT/video/, otherwise).

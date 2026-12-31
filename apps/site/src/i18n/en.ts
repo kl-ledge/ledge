@@ -89,6 +89,7 @@ export const en: Catalogue = {
         { term: 'A feature? You decide', text: 'Now or later, from the PC, the island or the phone.' },
         { term: 'The team takes it on', text: 'With your instructions, and the work that already exists.' }
       ],
+      alt: 'Missions: four GitHub issues, one per column, from "Yours" to "Delivered"',
       link: 'Set up the watch'
     }
   },
