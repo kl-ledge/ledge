@@ -253,7 +253,9 @@ describe("the bar's counters", () => {
   });
 
   it('an agent hovered, or whose chat is open, decides alone who is dimmed', () => {
-    render(board(MIXED, { counters: bar, links: [link('ada', 'cleo')] }));
+    // A task: its count shows without them, so that nothing waits for the pointer.
+    const task: Task = { id: 't', title: 'Read', giver: 'ada', giverName: 'Ada', owner: 'cleo', ownerName: 'Cleo', state: 'taken', at: soon(), updatedAt: soon(), log: [] };
+    render(board(MIXED, { counters: bar, tasks: [task] }));
     fireEvent.click(counter('2 waiting for you'));
     fireEvent.pointerEnter(agent('Ada'));
     expect(dimmed()).toEqual(['Ben', 'Dan']);
@@ -266,7 +268,7 @@ describe("the bar's counters", () => {
   it('an exchange open dims nobody', () => {
     render(board(MIXED, { counters: bar, links: [link('ada', 'ben')] }));
     fireEvent.click(counter('1 available'));
-    fireEvent.click(screen.getByRole('button', { name: /^Ada and Ben/ }));
+    fireEvent.click(screen.getByRole('button', { name: /between Ada and Ben$/ }));
     expect(dimmed()).toEqual([]);
   });
 });
@@ -416,9 +418,12 @@ describe('dropping an agent', () => {
   });
 });
 
+const given = (id: string, giver: string, owner: string, state: Task['state'] = 'open'): Task =>
+  ({ id, title: 'Write the page', giver, giverName: giver, owner, ownerName: owner, state, at: soon(), updatedAt: soon(), log: [] });
+
 describe('the lines', () => {
   it('hover dims the agents without a link', () => {
-    render(board(TEAM, { links: [link('ada', 'cleo')] }));
+    render(board(TEAM, { tasks: [given('t', 'ada', 'cleo')] }));
     fireEvent.pointerEnter(agent('Ada'));
     expect([node('Ada'), node('Cleo'), node('Ben')].map(n => n.classList.contains('dim'))).toEqual([false, false, true]);
     fireEvent.pointerLeave(agent('Ada'));
@@ -428,15 +433,32 @@ describe('the lines', () => {
     expect(node('Ben')).toHaveClass('dim');
   });
 
-  it('a count says who, how many, and is chosen; a task alone has no number', () => {
-    const task: Task = { id: 't', title: 'Write the page', giver: 'ada', giverName: 'Ada', owner: 'cleo', ownerName: 'Cleo', state: 'open', at: soon(), updatedAt: soon(), log: [] };
-    render(board(TEAM, { links: [link('ada', 'ben', 4)], tasks: [task] }));
-    const count = screen.getByRole('button', { name: 'Ada and Ben, 4 messages today, read the exchange' });
-    expect(count).toHaveTextContent(/^4$/);
-    expect(screen.getByRole('button', { name: 'Ada and Cleo, Open task: Write the page, read the exchange' })).toHaveTextContent(/^Task$/);
+  it('a count tells the tasks, running then waiting, never the messages, and is chosen', () => {
+    render(board(TEAM, { links: [link('ada', 'cleo', 40)], tasks: [given('t', 'ada', 'cleo', 'taken'), given('u', 'cleo', 'ada', 'taken'), given('v', 'ada', 'cleo'), given('w', 'ada', 'cleo', 'done')] }));
+    const count = screen.getByRole('button', { name: 'Ada and Cleo: 2 running, 1 waiting' });
+    expect([...count.querySelectorAll('span')].map(s => s.textContent)).toEqual(['2', '1']);
+    expect(count).not.toHaveClass('unseen');
+    expect(document.querySelector('.board-lines path')).toHaveClass('task');
     fireEvent.click(count);
     expect(count).toHaveAttribute('aria-expanded', 'true');
-    expect([node('Ada'), node('Ben'), node('Cleo')].map(n => n.classList.contains('sel'))).toEqual([true, true, false]);
+    expect([node('Ada'), node('Cleo'), node('Ben')].map(n => n.classList.contains('sel'))).toEqual([true, true, false]);
+    expect(document.querySelector('.board-lines path')).toHaveClass('on');
+  });
+
+  it('a line with waiting tasks only is told apart, and its count has one number', () => {
+    render(board(TEAM, { tasks: [given('t', 'ada', 'cleo')] }));
+    expect(screen.getByRole('button', { name: 'Ada and Cleo: 0 running, 1 waiting' })).toHaveTextContent(/^1$/);
+    expect(document.querySelector('.board-lines path')).toHaveClass('wait');
+    expect(document.querySelector('.board-lines path')).not.toHaveClass('task');
+  });
+
+  it('without a task, even a fresh line has no number: an envelope comes with its agents', () => {
+    render(board(TEAM, { links: [link('ada', 'ben', 4)] }));
+    const letter = screen.getByRole('button', { name: 'Read the exchange between Ada and Ben' });
+    expect(letter).toHaveTextContent(/^$/);
+    expect(letter).toHaveClass('unseen');
+    fireEvent.pointerEnter(agent('Ben'));
+    expect(letter).not.toHaveClass('unseen');
   });
 
   it('an old line is drawn without its count until one of its agents is pointed at', () => {
@@ -445,7 +467,6 @@ describe('the lines', () => {
     expect(document.querySelector('.board-chip')).toHaveClass('unseen');
     fireEvent.pointerEnter(agent('Ben'));
     expect(document.querySelector('.board-chip')).not.toHaveClass('unseen');
-    expect(document.querySelector('.board-chip')).toHaveTextContent('2');
   });
 });
 
@@ -482,7 +503,7 @@ describe('the count of an old line', () => {
 describe('the Tab key and the counts', () => {
   const old = (a: string, b: string): SessionLink => ({ ...link(a, b), at: new Date(Date.now() - 3_600_000).toISOString() });
   const chip = (name: RegExp) => screen.getByRole('button', { name });
-  const AB = /^Ada and Ben/, AC = /^Ada and Cleo/;
+  const AB = /between Ada and Ben$/, AC = /between Ada and Cleo$/;
 
   it('goes through the agents, each count once, then the zoom bar, and back', async () => {
     const user = userEvent.setup();
@@ -494,7 +515,7 @@ describe('the Tab key and the counts', () => {
       seen.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!);
     }
     const only = (re: RegExp) => seen.filter(x => re.test(x));
-    expect(only(/^(Ada|Ben|Cleo)[, ]/).map(x => x.split(/, \d|, [A-Z]/)[0])).toEqual(['Ada', 'Ben', 'Cleo', 'Ada and Ben', 'Ada and Cleo']);
+    expect(only(/^(Ada|Ben|Cleo),|^Read the exchange/).map(x => x.split(/, [A-Z]/)[0])).toEqual(['Ada', 'Ben', 'Cleo', 'Read the exchange between Ada and Ben', 'Read the exchange between Ada and Cleo']);
     expect(seen.findIndex(x => /zoom/i.test(x))).toBeGreaterThan(seen.findIndex(x => AC.test(x)));
     expect(seen.at(-1)).toBe('After');
     const back: string[] = [];
@@ -619,7 +640,7 @@ describe('no label nor count covers a name, a circle or another count', () => {
       }
     }
     const chips = [...document.querySelectorAll<HTMLElement>('.board-chip:not(.unseen)')].map((el): Rect => {
-      const half = far && el.classList.contains('task') ? 17 : 20 + el.textContent!.length * 3.7;
+      const parts = [...el.querySelectorAll('span')], half = parts.length === 0 ? 15 : 11 + parts.reduce((sum, p) => sum + 9.5 + p.textContent!.length * 3.7, 0) + (parts.length - 1) * 4.5;
       return { what: el.getAttribute('aria-label')!, x0: px(el, 'left') - half * k, x1: px(el, 'left') + half * k, y0: px(el, 'top') - 12.5 * k, y1: px(el, 'top') + 12.5 * k };
     });
     expect(chips.length).toBeGreaterThan(1);
@@ -637,11 +658,11 @@ describe('no label nor count covers a name, a circle or another count', () => {
     expect(over).toEqual([]);
   });
 
-  it('a recent count without a place shows with its agent, long enough for the pointer to reach it', () => {
+  it('the envelope of a recent line shows with its agent, long enough for the pointer to reach it', () => {
     vi.useFakeTimers();
     try {
       opening('main', 560, 757);
-      const chip = screen.getByRole('button', { name: /^Basile et Capucine/ }), circle = agent('Basile');
+      const chip = screen.getByRole('button', { name: /entre Iris et Noé$/ }), circle = agent('Noé');
       expect(chip, 'hidden at rest').toHaveClass('unseen');
       fireEvent.pointerEnter(circle);
       expect(chip).not.toHaveClass('unseen');
@@ -660,26 +681,41 @@ describe('no label nor count covers a name, a circle or another count', () => {
   });
 
   it('an agent whose counts all show without it is left at once', () => {
-    render(board(TEAM, { links: [link('ada', 'ben')] }));
+    const task: Task = { id: 't', title: 'Read', giver: 'ada', giverName: 'Ada', owner: 'ben', ownerName: 'Ben', state: 'taken', at: soon(), updatedAt: soon(), log: [] };
+    render(board(TEAM, { tasks: [task] }));
     fireEvent.pointerEnter(agent('Ada'));
     expect(node('Cleo')).toHaveClass('dim');
     fireEvent.pointerLeave(agent('Ada'));
     expect(node('Cleo')).not.toHaveClass('dim');
   });
 
-  it('a count that must show without a place moves none of the others', () => {
+  it('between two agents one over the other, a count stands beside the tag of the first, not on it', () => {
+    const tag = { x0: -46, y0: 74, x1: 46, y1: 100 };
+    const ends = new Map<string, LinkEnd>([
+      ['a', { x: 0, y: 0, r: 27, seat: 'a', zone: 'z', name: 'a', waits: true, badge: tag, taken: [{ x: 0, y: 0, r: 29 }, { x0: -100, y0: 34, x1: 100, y1: 100 }] }],
+      ['b', { x: 0, y: 138, r: 27, seat: 'b', zone: 'z', name: 'b', waits: false, badge: null, taken: [{ x: 0, y: 138, r: 29 }, { x0: -100, y0: 172, x1: 100, y1: 212 }] }]
+    ]);
+    const line: BoardLink = { key: 'a\nb', a: 'a', b: 'b', count: 0, at: 0, hot: false, task: given('t', 'a', 'b'), running: 2, waiting: 1 };
+    render(<LinkLayer lines={[line]} ends={ends} pointed={null} pair={null} reached={null} flying={new Set()} scale={1} onPair={() => {}} api={{ hover() {}, focus() {}, blur() {} }} atRest={{ current: new Set() }} />);
+    const { left, top } = screen.getByRole('button', { name: /^a and b/ }).style;
+    expect(Math.abs(parseFloat(left))).toBeGreaterThanOrEqual(46 + 43);
+    // Under the topic, which is wider than the tag.
+    expect(parseFloat(top) - 15).toBeGreaterThanOrEqual(74);
+  });
+
+  it('a task without a free place is told all the same, and moves none of the others', () => {
     const at = (seat: string, x: number, y: number, taken: LinkEnd['taken'] = []): [string, LinkEnd] => [seat, { x, y, r: 10, seat, zone: seat, name: seat, taken, badge: null, waits: false }];
+    const task: Task = { id: 't', title: 'Read', giver: 'a', giverName: 'a', owner: 'b', ownerName: 'b', state: 'taken', at: soon(), updatedAt: soon(), log: [] };
     // A gap between two walls where the two lines cross: the short count fits in it, the long one does not.
     const ends = new Map([at('a', 0, 0), at('b', 1000, 0), at('c', 500, -400), at('d', 500, 400), at('wall', 0, 900, [{ x0: -500, y0: -500, x1: 465, y1: 500 }, { x0: 560, y0: -500, x1: 1500, y1: 500 }])]);
-    const line = (a: string, b: string, count: number): BoardLink => ({ key: `${a}\n${b}`, a, b, count, at: 0, hot: true, task: null });
-    const lines = [line('a', 'b', 1234567), line('c', 'd', 5)], none = { hover() {}, focus() {}, blur() {} };
-    const layer = (reached: string | null) => <LinkLayer lines={lines} ends={ends} pointed={null} pair={null} reached={reached} flying={new Set()} scale={1} far={false} onPair={() => {}} api={none} atRest={{ current: new Set() }} />;
-    const { rerender } = render(layer(null));
+    const line = (a: string, b: string, running: number): BoardLink => ({ key: `${a}\n${b}`, a, b, count: 0, at: 0, hot: false, task, running, waiting: 0 });
+    const long = line('a', 'b', 1234567), short = line('c', 'd', 5), none = { hover() {}, focus() {}, blur() {} };
+    const layer = (lines: BoardLink[]) => <LinkLayer lines={lines} ends={ends} pointed={null} pair={null} reached={null} flying={new Set()} scale={1} onPair={() => {}} api={none} atRest={{ current: new Set() }} />;
+    const { rerender } = render(layer([short]));
     const chip = (name: RegExp) => screen.getByRole('button', { name });
     const place = () => { const { left, top } = chip(/^c and d/).style; return [left, top]; };
     const before = place();
-    expect(chip(/^a and b/)).toHaveClass('unseen');
-    rerender(layer('a\nb'));
+    rerender(layer([long, short]));
     expect(chip(/^a and b/)).not.toHaveClass('unseen');
     expect(chip(/^c and d/)).not.toHaveClass('unseen');
     expect(place()).toEqual(before);

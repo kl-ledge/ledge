@@ -7,8 +7,9 @@ import type { Spot } from './place';
 /** A line stays hot this long after the pair's last message; one dated ahead of the clock (another machine's) is no hotter. */
 export const HOT_MS = 600_000;
 
-/** `a` and `b`: ids of the sessions drawn, `a < b`. `count`: today's messages, 0 and `at` 0 for a task nobody wrote about. */
-export interface BoardLink { key: string; a: string; b: string; count: number; at: number; hot: boolean; task: Task | null }
+/** `a` and `b`: ids of the sessions drawn, `a < b`. `count`: today's messages, 0 and `at` 0 for a task nobody wrote about. `running` and
+ *  `waiting`: the open tasks between the two, taken or not yet; `task`, the latest of them. */
+export interface BoardLink { key: string; a: string; b: string; count: number; at: number; hot: boolean; task: Task | null; running: number; waiting: number }
 
 /** `drawn`: any session id of a relay chain → the session drawn for it (`drawnOf`). */
 export function boardLinks({ links, sessions, tasks, drawn, now }: {
@@ -19,7 +20,7 @@ export function boardLinks({ links, sessions, tasks, drawn, now }: {
     const [a, b] = x < y ? [x, y] : [y, x];
     const key = `${a}\n${b}`;
     let line = lines.get(key);
-    if (!line) lines.set(key, line = { key, a, b, count: 0, at: 0, hot: false, task: null });
+    if (!line) lines.set(key, line = { key, a, b, count: 0, at: 0, hot: false, task: null, running: 0, waiting: 0 });
     return line;
   };
   /** The two circles a line joins; none when an end is not on the board, or both are one circle. */
@@ -44,7 +45,9 @@ export function boardLinks({ links, sessions, tasks, drawn, now }: {
 
   for (const task of tasks) {
     const line = taskClosed(task) ? null : between(task.giver, task.owner);
-    if (line && (!line.task || task.updatedAt > line.task.updatedAt)) line.task = task;
+    if (!line) continue;
+    if (task.state === 'taken') line.running++; else line.waiting++;
+    if (!line.task || task.updatedAt > line.task.updatedAt) line.task = task;
   }
 
   return [...lines.values()]
@@ -140,15 +143,20 @@ function placeAt(c: Curve, taken: readonly Taken[], scale: number, width: number
 const onLine = (c: Curve, taken: readonly Taken[], scale: number, width: number): Place =>
   CHIP_PLACES.map(t => placeAt(c, taken, scale, width, t, 0)).reduce((best, next) => (next.cost < best.cost ? next : best));
 
+const besideLine = (c: Curve, taken: readonly Taken[], scale: number, width: number): Place[] =>
+  CHIP_SHIFTS.flatMap(shift => CHIP_PLACES.flatMap(t => [placeAt(c, taken, scale, width, t, -shift), placeAt(c, taken, scale, width, t, shift)]));
+
 /** The place of the line's count that covers none of `taken` (labels, circles, counts already placed), nearest the middle: on the line,
  *  or beside it when nothing is free there, but only where no other of `lines` is nearer: it would be read as that one's. Null when
  *  there is none. `scale`: how much the count is enlarged, once zoomed out; `width`: half of this one's own. */
 export function chipSpot(c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w, lines: readonly Curve[] = []): Spot | null {
   const on = onLine(c, taken, scale, width);
   if (on.cost < 1) return on.spot;
-  const free = CHIP_SHIFTS.flatMap(shift => CHIP_PLACES.flatMap(t => [placeAt(c, taken, scale, width, t, -shift), placeAt(c, taken, scale, width, t, shift)]))
-    .filter(p => p.cost < 1).sort((p, q) => p.cost - q.cost);
+  const free = besideLine(c, taken, scale, width).filter(p => p.cost < 1).sort((p, q) => p.cost - q.cost);
   return free.find(({ spot }) => { const own = apart(spot, c); return lines.every(l => l === c || apart(spot, l) > own); })?.spot ?? null;
 }
 /** For a count that must show, free place or not: on its line, where it covers the least. */
 export const chipOn = (c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w): Spot => onLine(c, taken, scale, width).spot;
+/** For a task's count, which always shows: on its line or beside it, where it covers the least, even if another line is nearer. */
+export const chipNear = (c: Curve, taken: readonly Taken[], scale = 1, width = CHIP_HALF.w): Spot =>
+  [onLine(c, taken, scale, width), ...besideLine(c, taken, scale, width)].reduce((best, next) => (next.cost < best.cost ? next : best)).spot;

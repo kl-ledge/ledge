@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent } from 'react';
-import { isArchived, isOmpSeat, type Session } from '@ledge/protocol';
+import { useLayoutEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
+import { isArchived, isOmpSeat, type Session, type Task } from '@ledge/protocol';
 import { AgentMark } from '../../session/AgentMark';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../../i18n/lang';
@@ -10,6 +10,8 @@ import { SESSION_VIEWS } from '../../session/views';
 import { cls } from '../../shell/cls';
 import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
 import { badgeOf, stateOf } from './model';
+import { PopupTabs } from './PopupTabs';
+import { TaskList } from './TaskList';
 import type { RenderChat } from './types';
 import { usePopupPlace, type PopupPlaceProps } from './usePopupPlace';
 
@@ -18,6 +20,8 @@ export interface ChatPopupProps extends PopupPlaceProps {
   session: Session;
   /** One of its helpers: its thread. */
   helper?: string;
+  /** The open tasks it holds, whoever gave them. */
+  tasks: readonly Task[]; now: number;
   /** Whether its agent's screen can be shown here. */
   screen: boolean;
   /** The session that took its seat meanwhile. */
@@ -31,17 +35,19 @@ export interface ChatPopupProps extends PopupPlaceProps {
 }
 
 /**
- * An agent's real chat beside it: its session's page, compact, under a small header. The view starts on « Vue par défaut d'une session »
+ * An agent's real chat beside it: its session's page, compact, under a small header, and the tasks it holds. The view starts on « Vue par défaut d'une session »
  * and lasts until the popup closes; mount it again for another session.
  */
-export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onHeir, onTab, onClose, ...place }: ChatPopupProps): JSX.Element {
+export function ChatPopup({ session, helper, tasks, now, screen, heir, renderChat, keys, onHeir, onTab, onClose, ...place }: ChatPopupProps): JSX.Element {
   const { t } = useI18n();
   const el = useRef<HTMLElement>(null);
   const [chosen, setView] = useState<SessionView>(() => (helper === undefined ? startViewOf(session, undefined, screen) : 'thread'));
+  /** Its tasks, in place of the page: a tab of this popup only, no view of a session. */
+  const [listed, setListed] = useState(false);
   const ended = isArchived(session) || session.state === 'exited';
   // A stopped OMP seat has no terminal left, as on its page.
   const gone = ended && isOmpSeat(session), view = gone ? 'thread' : chosen;
-  usePopupPlace(el, view, place);
+  usePopupPlace(el, listed ? 'thread' : view, place);
   // Before the page inside takes it for its field.
   useLayoutEffect(() => { el.current?.focus({ preventScroll: true }); }, []);
 
@@ -54,26 +60,21 @@ export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onH
   const state = stateOf(session), tone = badgeOf({ state, session }) ?? state;
   const kid = helper === undefined ? undefined : session.helpers.find(h => h.id === helper);
   const name = session.label ?? session.name;
-  const turn = (e: KeyboardEvent<HTMLElement>) => {
-    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || gone) return;
-    e.preventDefault();
-    setView(view === 'thread' ? 'terminal' : 'thread');
-  };
+  const asked = (listed || view === 'terminal') && session.pending && !session.offline;
+  const tabs = [
+    ...SESSION_VIEWS.map(({ view: id }) => ({
+      id, label: <>{t.session.views[id]}{id === 'thread' && asked && <span className="view-badge">1</span>}</>, ...(id === 'terminal' && gone && { off: t.top.terminalGone })
+    })),
+    // The tasks are the agent's, not its helper's.
+    ...(helper === undefined ? [{ id: 'tasks' as const, label: t.board.tasks.tab(tasks.length) }] : [])
+  ];
   return (
     <section ref={el} className="board-popup" role="dialog" aria-label={t.board.popup.chat(name)} tabIndex={-1} data-popup={session.id}>
       <header className="board-popup-head">
         <AgentMark session={session} size={16} />
         <b title={session.label ? `${session.label} (${session.name})` : session.name}>{name}</b>
         <span className={cls('board-popup-state', `is-${ended ? 'free' : tone}`)}>{helper !== undefined ? t.board.popup.helper(kid?.kind) : ended ? t.stateLabel.done : t.board.state[tone]}</span>
-        <div className="view-switch" role="tablist" aria-label={t.session.views.label} onKeyDown={turn}>
-          {SESSION_VIEWS.map(({ view: v, icon }) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} {...(v === 'terminal' && gone && { 'aria-disabled': true, title: t.top.terminalGone })}
-              onClick={() => { if (v === 'thread' || !gone) setView(v); }}>
-              <Icon d={icon} size={13} />{t.session.views[v]}
-              {v === 'thread' && view === 'terminal' && session.pending && !session.offline && <span className="view-badge">1</span>}
-            </button>
-          ))}
-        </div>
+        <PopupTabs label={t.session.views.label} tabs={tabs} shown={listed ? 'tasks' : view} onShow={id => { setListed(id === 'tasks'); if (id !== 'tasks') setView(id); }} />
         <button type="button" className="board-popup-act" data-keep aria-label={t.board.popup.tab} title={t.board.popup.tab} onClick={e => onTab(view, e)}><Icon d={ICONS.external.d} size={15} /></button>
         <button type="button" className="board-popup-act" aria-label={t.board.popup.close} title={t.board.popup.closeKey} onClick={onClose}><Icon d={ICONS.close.d} size={15} /></button>
       </header>
@@ -84,7 +85,7 @@ export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onH
         </div>
       )}
       <div className="board-popup-body">
-        <ScreenKeysContext value={keys}><TabPlaceContext value={inside}>{chat}</TabPlaceContext></ScreenKeysContext>
+        {listed ? <TaskList tasks={tasks} now={now} /> : <ScreenKeysContext value={keys}><TabPlaceContext value={inside}>{chat}</TabPlaceContext></ScreenKeysContext>}
       </div>
     </section>
   );

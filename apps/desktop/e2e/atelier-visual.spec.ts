@@ -48,7 +48,15 @@ const TEAM = (l: Lang): Session[] => ROWS.map(([name, tool, project, state, topi
   ...(name === 'Otto' && { pending: { kind: 'permission' as const, text: 'git push origin v0.93.0', tool: 'Bash', source: 'hook' as const } })
 }));
 const LINKS: SessionLink[] = [{ a: 'nova', b: 'otto', n: 14, at: ago(2) }, { a: 'milo', b: 'pim', n: 2, at: ago(40) }, { a: 'echo', b: 'kai', n: 2, at: ago(50) }, { a: 'lia', b: 'tao', n: 1, at: ago(60) }];
-const TASK = (l: Lang): Task => ({ id: 'k1', title: l === 'fr' ? 'Vérifier le contraste' : 'Check the contrast', giver: 'luna', giverName: 'Luna', owner: 'rio', ownerName: 'Rio', state: 'open', at: ago(20), updatedAt: ago(20), log: [] });
+/** Waiting between Luna and Rio; both kinds between Nova and Otto, one with a long title; under way between Kai and Echo. */
+const TASKS = (l: Lang): Task[] => ([
+  ['luna', 'rio', 'open', 4, 'Vérifier le contraste', 'Check the contrast'], ['nova', 'otto', 'taken', 25, 'Écrire les notes de version', 'Write the release notes'],
+  ['nova', 'otto', 'taken', 8, 'Vérifier que la reconnexion après la mise en veille tient sur les trois machines avant de pousser le tag', 'Check that the reconnection after sleep holds on the three machines before the tag is pushed'],
+  ['otto', 'nova', 'open', 0, 'Relire la liste des changements', 'Read the list of changes again'], ['kai', 'echo', 'taken', 130, 'Exporter en PDF', 'Export to PDF']
+] as const).map(([giver, owner, state, min, fr, en], i) => ({
+  id: `k${i}`, title: l === 'fr' ? fr : en, text: l === 'fr' ? 'En clair et en sombre, au moins 4,5:1.' : 'Light and dark, 4.5:1 at least.', giver, giverName: giver[0]!.toUpperCase() + giver.slice(1), owner, ownerName: owner[0]!.toUpperCase() + owner.slice(1),
+  state, at: ago(min + 1), updatedAt: ago(min), log: [{ at: ago(min + 1), by: giver, what: '', op: 'give' as const }, ...(state === 'taken' ? [{ at: ago(min), by: owner, what: '', op: 'take' as const }] : [])]
+}));
 
 const WORDS = {
   fr: { ask: 'Le délai double à chaque essai, plafond à 30 s ?', yes: 'C’est ça, et on arrête après une heure hors ligne.', done: 'La reconnexion est dans les notes. Il ne reste que le tag à pousser.', start: 'Prépare la v0.93', say: 'La liste est câblée, à toi la reconnexion.' },
@@ -92,7 +100,7 @@ async function open(page: Page, { lang, theme, pack }: { lang: Lang; theme: 'dar
   if (pack) await appPolicy(page);
   // One line more than the exchanges: the task between Luna and Rio.
   const daemon = await openBoard(page, {
-    sessions: TEAM(lang), links: LINKS, drawn: LINKS.length + 1, projects: PROJECTS(lang), tasks: [TASK(lang)], threads: { otto: threadOf(lang), nova: [], luna: [] },
+    sessions: TEAM(lang), links: LINKS, drawn: LINKS.length + 1, projects: PROJECTS(lang), tasks: TASKS(lang), threads: { otto: threadOf(lang), nova: [], luna: [] },
     daemon: { version: '0.95.0', install: 'npm', systemd: true, archive: true, sessionLabel: true, terminalStream: true, packs: true } as DaemonInfo,
     ...(pack && { packs: worn(packFolder!) }), storage: { 'desktop.lang': lang, 'desktop.theme': theme, ...(pack && { 'desktop.pack': 'worn' }) }
   });
@@ -126,12 +134,18 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await settled(page);
     await shot('chat');
     await near('chat-zoom', popup(page), 4);
+    await popup(page).getByRole('tab', { name: lang === 'fr' ? /^Tâches/ : /^Tasks/ }).click();
+    await near('chat-tasks-zoom', popup(page), 4);
     await page.keyboard.press('Escape');
     await expect(popup(page)).toHaveCount(0);
 
-    await stage(page).locator('.board-chip', { hasText: /^14|^15/ }).click();
+    await stage(page).getByRole('button', { name: lang === 'fr' ? /^(Nova et Otto|Otto et Nova) :/ : /^(Nova and Otto|Otto and Nova):/ }).click();
     await expect(popup(page)).toHaveClass(/is-pair/);
     await settled(page);
+    await shot('tasks');
+    await popup(page).locator('summary').first().click();
+    await near('tasks-zoom', popup(page), 4);
+    await popup(page).getByRole('tab', { name: 'Messages' }).click();
     await shot('exchange');
     await popup(page).getByRole('button').last().focus();
     await page.keyboard.press('Escape');

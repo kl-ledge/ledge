@@ -5,7 +5,7 @@ import { useCallback, useMemo, type JSX } from 'react';
 import { daemonStore, type DaemonClient } from '@ledge/fleet';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { setPack } from '@ledge/ui/pack';
-import type { ClientMessage, Projects, Session, SessionLink, ThreadItem } from '@ledge/protocol';
+import type { ClientMessage, Projects, Session, SessionLink, Task, ThreadItem } from '@ledge/protocol';
 import './pointer';
 import { fakeBackend, fakeSurface, type FakeSurface } from './term-fakes';
 import type { Decisions } from '../src/fleet/decisions';
@@ -287,10 +287,8 @@ describe('the view and the draft', () => {
     setDefaultView('terminal');
     render(app());
     const tab = (name: string) => inside().getByRole('tab', { name });
-    const icons = () => inside().getAllByRole('tab').map(el => el.querySelectorAll('svg').length);
     click(agent('Ada'));
     expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
-    expect(icons()).toEqual([1, 1]);
     click(tab('Thread'));
     expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
     click(agent('Ada')); click(agent('Ada'));
@@ -444,8 +442,9 @@ describe('an exchange', () => {
     click(chip);
     expect(popup()).toHaveAccessibleName('Exchange between Ada and Ben');
     await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
-    // The line's number: the day's, which the threads may not all hold.
-    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent(/^3 exchanges today$/);
+    // No open task between them: on their messages.
+    expect(inside().getByRole('tab', { name: 'Messages' })).toHaveAttribute('aria-selected', 'true');
+    expect(popup()).not.toHaveTextContent('today');
     // Logos, as on the board: no mascot.
     expect(popup()!.querySelectorAll('.conv-who .logo')).toHaveLength(2);
     expect(popup()!.querySelector('.conv-who [class*="bot"]')).toBeNull();
@@ -479,6 +478,73 @@ describe('an exchange', () => {
     click(document.querySelector('.board-chip')!);
     click(inside().getByRole('button', { name: "Open Ben's chat" }));
     expect(popup()).toHaveAccessibleName("Ben's chat");
+  });
+});
+
+describe('the open tasks', () => {
+  const before = (min: number) => new Date(Date.now() - min * 60_000 - 1000).toISOString();
+  const task = (id: string, title: string, giver: string, owner: string, o: Partial<Task> = {}): Task =>
+    ({ id, title, text: `${title}, in detail.`, giver, giverName: giver.replace('local:', ''), owner, ownerName: owner.replace('local:', ''), state: 'open', at: before(25), updatedAt: before(1), log: [{ at: before(25), by: 'x', what: 'given', op: 'give' }], ...o });
+  const A = 'local:ada', B = 'local:ben', C = 'local:cleo';
+  const taken = (min: number): Partial<Task> => ({ state: 'taken', log: [{ at: before(25), by: 'x', what: 'given', op: 'give' }, { at: before(min), by: 'x', what: 'taken', op: 'take' }] });
+  const TASKS = [task('t1', 'Write the page', A, B, taken(8)), task('t2', 'Read it again', B, A), task('t3', 'Old one', A, B, { state: 'done' }), task('t4', 'Elsewhere', C, B)];
+  const groups = () => [...popup()!.querySelectorAll('.board-tasks h3')].map(h => h.textContent);
+  const titles = () => [...popup()!.querySelectorAll('.board-task b')].map(b => b.textContent);
+  const tab = (name: string) => inside().getByRole('tab', { name });
+
+  it('come first in an exchange, those under way before the others, each with its detail', () => {
+    render(app(TEAM, { tasks: TASKS }));
+    click(screen.getByRole('button', { name: 'Ada and Ben: 1 running, 1 waiting' }));
+    expect(tab('Tasks 2')).toHaveAttribute('aria-selected', 'true');
+    expect(groups()).toEqual(['Running, 1', 'Waiting, 1']);
+    expect(titles()).toEqual(['Write the page', 'Read it again']);
+    expect([...popup()!.querySelectorAll('.board-task small')].map(s => s.textContent)).toEqual(['ada to ben · taken 8 min ago', 'ben to ada · given 25 min ago']);
+    const row = popup()!.querySelector('details')!;
+    expect(row.open).toBe(false);
+    expect(row).toHaveTextContent('Write the page, in detail.');
+    click(tab('Messages'));
+    expect(popup()!.querySelector('.board-tasks')).toBeNull();
+  });
+
+  it('an exchange open on its tasks stays there when the last one ends', () => {
+    const { rerender } = render(app(TEAM, { tasks: [TASKS[0]!] }));
+    click(screen.getByRole('button', { name: /^Ada and Ben:/ }));
+    rerender(app(TEAM, { tasks: [{ ...TASKS[0]!, state: 'done' }] }));
+    expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+    expect(popup()).toHaveTextContent('No task running or waiting.');
+  });
+
+  it("an agent's are a third tab of its chat, whoever gave them; the chat still opens on its usual view", () => {
+    const all = [...TASKS, task('t5', 'From the user', 'ledge', B, { giverName: 'Ledge' }), task('t6', 'From a script', 'local:ext:gw', B, { giverName: 'gw (hors Ledge)' }), task('t7', 'From afar', 'local:remote:x', B, { giverName: 'PC:Nova', ...taken(0) })];
+    render(app(TEAM, { tasks: all }));
+    click(agent('Ben'));
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal', 'Tasks 5']);
+    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
+    click(tab('Tasks 5'));
+    expect(titles()).toEqual(['Write the page', 'From afar', 'Elsewhere', 'From the user', 'From a script']);
+    expect(popup()).toHaveTextContent('Nova (PC) to ben · taken less than 1 min ago');
+    expect(popup()!.querySelector('.board-popup-body textarea')).toBeNull();
+    click(tab('Thread'));
+    expect(field()).toBeVisible();
+  });
+
+  it('the arrows go through the tabs, and take the focus along', () => {
+    render(app(TEAM, { tasks: TASKS }));
+    click(agent('Ben'));
+    act(() => tab('Thread').focus());
+    press('ArrowLeft');
+    expect(tab('Tasks 2')).toHaveFocus();
+    expect(groups()).toEqual(['Running, 1', 'Waiting, 1']);
+    // The page takes the focus for its field, as when it comes back from the terminal.
+    press('ArrowRight');
+    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it("a relieved session's go to the one drawn in its place", () => {
+    const heir = session('Zed', { relieves: { id: B, name: 'Ben', at: soon() }, state: 'working' });
+    render(app([...TEAM.map(s => (s.name === 'Ben' ? { ...s, state: 'exited' as const } : s)), heir], { tasks: [TASKS[0]!] }));
+    click(agent('Zed'));
+    expect(tab('Tasks 1')).toBeVisible();
   });
 });
 

@@ -980,9 +980,13 @@ export const en: Messages = {
       : min < 1440 ? `Available for ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Available for ${Math.floor(min / 1440)} d`),
     working: n => `${n} working`, calm: 'quiet',
     counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
-    pair: (a, b, n) => (n === 0 ? `${a} and ${b}` : `${a} and ${b}, ${pluralEn(n, `${n} message`, `${n} messages`)} today`),
-    readPair: 'read the exchange',
-    task: 'Task', openTask: title => `Open task: ${title}`,
+    pair: (a, b, tasks) => `${a} and ${b}: ${tasks}`,
+    readPair: 'read the exchange', readBetween: (a, b) => `Read the exchange between ${a} and ${b}`,
+    tasks: {
+      both: (running, waiting) => `${running} running, ${waiting} waiting`,
+      tab: n => (n > 0 ? `Tasks ${n}` : 'Tasks'), running: n => `Running, ${n}`, waiting: n => `Waiting, ${n}`,
+      none: 'No task running or waiting.', taken: d => `taken ${d} ago`, given: d => `given ${d} ago`, underMinute: 'less than 1 min'
+    },
     hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
     empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.`, noRepo: 'this project' },
     isolate: 'Isolate this project',
@@ -995,7 +999,7 @@ export const en: Messages = {
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
-      today: (n: number) => `${pluralEn(n, `${n} exchange`, `${n} exchanges`)} today`,
+      messages: 'Messages',
       relay: 'Handover', relieved: (n: string) => `${n} took over`
     }
   },

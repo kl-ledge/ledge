@@ -72,13 +72,13 @@ describe('a bubble', () => {
     expect(bubbles()[0]).toHaveTextContent('The list is ready');
     expect(bubbles()[0]!.closest('[aria-live=polite]')!.querySelector('.board-fly')).toBeNull();
     fireEvent.click(bubbles()[0]!);
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'true');
     // Again: it stays open, a bubble only opens.
     fireEvent.click(bubbles()[0]!);
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'true');
     // The same exchange as the line's own count, which closes it.
-    fireEvent.click(screen.getByRole('button', { name: /^Ada et Cleo/ }));
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /entre Ada et Cleo$/ }));
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('three bubbles at most: the oldest leaves, its envelope goes on', async () => {
