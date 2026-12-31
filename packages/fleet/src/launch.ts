@@ -12,7 +12,12 @@ export interface LaunchForm { tool: Tool; prompt: string; project: string | null
   /** The agent's name as typed; blank or absent, Ledge picks a free one. */
   name?: string;
   /** OMP's approval mode; the others ignore it. `always-ask` is what a daemon passes when nothing is sent. */
-  approval: OmpApproval }
+  approval: OmpApproval;
+  /** The role it works with (roles spec §5.7), only for a daemon that has them. Its autonomy decides OMP's approval, unless the owner chose
+   *  one here (`approvalPicked`). */
+  role?: string | null; approvalPicked?: boolean;
+  /** With a role: the agent was put by it, not chosen here, so the daemon takes the first installed of the role's. */ toolFromRole?: boolean;
+  /** With a role: the model was chosen here, the agent's own default included. */ ownModel?: boolean }
 /** The model and effort chosen for an agent, as the form keeps them per project. */
 export interface ModelPick { model: string | null; effort: string | null }
 export const NO_PICK: ModelPick = { model: null, effort: null };
@@ -98,6 +103,7 @@ export function launchMessage(f: LaunchForm, name: string): LaunchMessage {
   const { tool } = f;
   const prompt = f.prompt.trim();
   return { type: 'session.launch', tool, cwd, ...(MULTI_REPO_TOOLS.has(tool) && rest.length ? { dirs: rest } : {}), name, ...(prompt ? { prompt } : {}),
-    ...(f.model ? { model: f.model } : {}), ...(f.effort ? { effort: f.effort } : {}), ...(tool === 'omp' && f.approval !== 'always-ask' ? { approval: f.approval } : {}),
+    ...(f.model ? { model: f.model } : {}), ...(f.effort ? { effort: f.effort } : {}), ...(tool === 'omp' && (f.role ? f.approvalPicked : f.approval !== 'always-ask') ? { approval: f.approval } : {}),
+    ...(f.role ? { role: f.role, ...(f.toolFromRole ? { toolFromRole: true } : {}), ...(f.ownModel ? { ownModel: true } : {}) } : {}),
     ...(f.machine ? { machineId: f.machine } : {}) };
 }

@@ -16,8 +16,8 @@ export function ompBlocked(form: Pick<LaunchForm, 'tool'>, online: boolean, mode
 
 /** The message sent for `form`: the model chosen is remembered for the project (unless the daemon is too old for models, which then
  *  takes none), and OMP's approval mode goes only to a daemon that takes it (an older one launches it asking). */
-export function sentMessage(form: LaunchForm, project: string, name: string, o: { outdated: boolean; approvable: boolean }): LaunchMessage {
-  if (!o.outdated) savePick(project, form.tool, { model: form.model, effort: form.effort });
+export function sentMessage(form: LaunchForm, project: string, name: string, o: { outdated: boolean; approvable: boolean; /** False: the model is the role's, not a choice to remember. */ remember?: boolean }): LaunchMessage {
+  if (!o.outdated && o.remember !== false) savePick(project, form.tool, { model: form.model, effort: form.effort });
   const sent = { ...(o.outdated ? withPick(form, NO_PICK) : form), approval: o.approvable ? form.approval : 'always-ask' as const };
   return launchMessage(sent, name);
 }

@@ -38,6 +38,17 @@ beforeEach(() => { localStorage.setItem('desktop.lang', 'fr'); });
 afterEach(() => { cleanup(); localStorage.clear(); });
 
 describe('the IDE session tab\'s bottom bar (lot 2, task 6)', () => {
+  it('names the role the session was launched with', () => {
+    shown({ role: 'relecteur', roleLabel: 'Relecteur' });
+    expect(screen.getByTitle('Rôle : Relecteur')).toHaveTextContent('Relecteur');
+    cleanup();
+    shown({ role: 'relecteur' });
+    expect(screen.getByTitle('Rôle : relecteur')).toBeVisible();
+    cleanup();
+    shown();
+    expect(screen.queryByTitle(/^Rôle/)).toBeNull();
+  });
+
   it('model, context, branch, project and « Interrompre », which sends session.interrupt for its id', async () => {
     const { sent, user } = shown();
     expect(bar()).toHaveTextContent('Sonnet 5.5');

@@ -208,7 +208,8 @@ projet se proposent avec `ledge role propose --instructions --project <id> …`.
 - **Proposition d'un agent** : en haut de la page du rôle, avec la raison et l'avant/après. « Modifier » s'ajoute à « Refuser » et
   « Accepter » de la maquette (§ 5.4). La ligne dans Tâches ouvre cette page.
 - **Téléphone** : la proposition dans le fil de la session, en une colonne. « Accepter » demande la vérification de l'appareil, comme
-  pour une note.
+  pour une note. Une proposition dont la session est archivée ou supprimée se traite sur le PC (*choix*) : son fil n'est plus sur le
+  téléphone, qui ne la compte alors dans aucune pastille.
 
 ### 5.7 Nouvelle session
 

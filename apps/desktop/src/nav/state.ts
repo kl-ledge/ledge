@@ -1,12 +1,14 @@
-import type { Projects, Session } from '@ledge/protocol';
+import type { Projects, RoleTarget, Session } from '@ledge/protocol';
 import type { Overview } from './overview';
 
 export type View = 'atelier';
 /** 'all', 'none' (Sans projet) or a project id. */
 export type ProjectFilter = string;
-export type SectionId = 'general' | 'workspace' | 'appearance' | 'island' | 'notifications' | 'sounds' | 'dictation' | 'machines' | 'openrig' | 'mobile' | 'projects' | 'notes' | 'shortcuts' | 'about';
+export type SectionId = 'general' | 'workspace' | 'appearance' | 'island' | 'notifications' | 'sounds' | 'dictation' | 'machines' | 'openrig' | 'mobile' | 'projects' | 'roles' | 'notes' | 'shortcuts' | 'about';
+/** What Settings › Rôles has open: a role, a project's rules, what a project adds to a role, or a role being made. */
+export type RoleSpot = RoleTarget | 'new';
 /** In the order Settings lists them, family by family (settings/families.ts). */
-export const SECTIONS: readonly SectionId[] = ['general', 'appearance', 'workspace', 'island', 'notifications', 'sounds', 'projects', 'notes', 'openrig', 'machines', 'mobile', 'dictation', 'shortcuts', 'about'];
+export const SECTIONS: readonly SectionId[] = ['general', 'appearance', 'workspace', 'island', 'notifications', 'sounds', 'projects', 'roles', 'notes', 'openrig', 'machines', 'mobile', 'dictation', 'shortcuts', 'about'];
 
 /** The OpenRig page's sections, Missions first and by default (#162): the IDE's page has all four (#164). */
 export const OPENRIG_SECTIONS = ['missions', 'topology', 'specs', 'infrastructure'] as const;
@@ -24,7 +26,7 @@ export type Place =
   | { kind: 'overview'; view: View; project: ProjectFilter }
   /** helper : la page d'un sous-agent de `id` ; focus : la réponse prend le focus à l'arrivée (« Répondre ») ; item : le message (id du fil) que la page met en vue et allume (« Voir dans le fil de X »). */
   | { kind: 'session'; id: string; helper?: string; focus?: 'reply'; item?: string; doc?: string; view: View; project: ProjectFilter }
-  | { kind: 'settings'; section: SectionId; back: Exclude<Place, { kind: 'settings' }> }
+  | { kind: 'settings'; section: SectionId; /** Section 'roles': the one open, its list when absent. */ role?: RoleSpot; back: Exclude<Place, { kind: 'settings' }> }
   /** OpenRig on a machine (docs/mockups/ledge-openrig.html): its daemon, its kernel and its rigs. `machine`: the one shown, local when absent.
    *  `section` 'specs': its specs and their roles, `role` the one to open (library id), `seat` the seat
    *  it is seen from (`rig/logicalId`), from the spec when absent. `section` 'missions': `card` is the one to open. `section` 'specs': `team` is the one whose spec to show. */
@@ -57,7 +59,7 @@ export type NavAction =
   /** Sets the current place's project filter without going anywhere (a session page stays open; in Settings, the place behind). */
   | { type: 'filter'; project: ProjectFilter }
   | { type: 'open'; id: string; helper?: string; focus?: 'reply'; item?: string; /** A file to open in its side pane on arrival (a request's source). */ doc?: string; /** IDE only: where the tab opens, over the setting « Ouvrir une session »; the reducer ignores it. */ where?: 'active' | 'right' }
-  | { type: 'settings'; section?: SectionId }
+  | { type: 'settings'; section?: SectionId; role?: RoleSpot }
   /** The OpenRig page, on a machine (the one shown before, else local), on the section given, else the one shown before.
    *  `role`: open that role, seen from `seat` (`rig/logicalId`) or from its spec; null once it is open, so that the same link works again. `card`: Missions opens it. `team`: Spécifications shows its spec. */
   | { type: 'openrig'; machine?: string; section?: OpenRigSection; role?: string | null; seat?: string; card?: string; /** Missions: the task that card is to show, should the card have another id by now. */ row?: string; team?: TeamRef }
@@ -94,7 +96,7 @@ export function navReducer(s: NavState, a: NavAction): NavState {
       return { ...s, place: { kind: 'session', id: a.id, ...(a.helper !== undefined && { helper: a.helper }), ...(a.focus !== undefined && { focus: a.focus }), ...(a.item !== undefined && { item: a.item }), ...(a.doc !== undefined && { doc: a.doc }), view: b.view, project: b.project }, modal: null };
     }
     case 'settings':
-      return { ...s, place: { kind: 'settings', section: a.section ?? 'general', back: baseOf(place) }, modal: null };
+      return { ...s, place: { kind: 'settings', section: a.section ?? 'general', ...(a.section === 'roles' && a.role !== undefined && { role: a.role }), back: baseOf(place) }, modal: null };
     case 'openrig': {
       const b = baseOf(place);
       const prev = b.kind === 'openrig' ? b : undefined;

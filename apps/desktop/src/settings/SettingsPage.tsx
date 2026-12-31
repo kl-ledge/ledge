@@ -6,7 +6,7 @@ import { Button } from '@ledge/ui/ui/Button';
 import { Kbd } from '@ledge/ui/ui/Kbd';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n, type Lang } from '../i18n/lang';
-import type { NavAction, SectionId } from '../nav/state';
+import type { NavAction, RoleSpot, SectionId } from '../nav/state';
 import { useScreenKeys } from '../nav/screenKeys';
 import type { Alerts } from '../notify/useAlerts';
 import type { ToastMark } from '../shell/Toast';
@@ -29,6 +29,11 @@ import { SHELL_ICONS } from '../shell/icons';
 import { Mobile, mobileAsks, mobileDown, PHONE } from './Mobile';
 import { Projects } from './Projects';
 import { Notes } from './Notes';
+import type { TasksApi } from '../tasks/useTasksApi';
+import { roleTasks } from '../roles/proposal';
+import { NewRole, Roles } from '../roles/Roles';
+import { roleEntries } from '../roles/model';
+import { useRoles } from '../roles/useRoles';
 import { Shortcuts } from './Shortcuts';
 import { About } from './About';
 import { shownOf } from './machineDrafts';
@@ -63,6 +68,8 @@ export interface SettingsContext {
   /** Projects of other machines (#160 follow-up, option A): Settings › Projects lists them by machine. */
   remote?: { fleet: FleetProjects; actions: RemoteProjectActions; /** The local daemon is connected: « Reprendre » writes to it. */ ready: boolean };
   sessions: readonly Session[];
+  /** Ledge's tasks: the proposals about a role are answered on its page. */
+  tasks?: Pick<TasksApi, 'tasks' | 'answerRole'>;
   dispatch(a: NavAction): void;
   alerts: Alerts;
   daemonUpdates: DaemonUpdates;
@@ -86,13 +93,14 @@ const SECTION_ICONS: Record<SectionId, readonly string[]> = {
   openrig: SHELL_ICONS.rig,
   mobile: PHONE,
   projects: ICONS.folder.d,
+  roles: SHELL_ICONS.role,
   notes: ['M6 3h9l3 3v15H6z', 'M9 9h6', 'M9 13h6', 'M9 17h4'],
   shortcuts: ['M2 6h20v12H2z', 'M6 10h.01', 'M10 10h.01', 'M14 10h.01', 'M18 10h.01', 'M7 14h10'],
   about: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M12 16v-4', 'M12 8h.01']
 };
 
 /** A section's cards. */
-function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContext }): JSX.Element {
+function SectionBody({ section, role, ctx }: { section: SectionId; role: RoleSpot | undefined; ctx: SettingsContext }): JSX.Element {
   if (section === 'general') return <General ctx={ctx} />;
   if (section === 'workspace') return <WorkspaceSection ctx={ctx} />;
   if (section === 'appearance') return <Appearance ctx={ctx} />;
@@ -104,6 +112,7 @@ function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContex
   if (section === 'openrig') return <OpenRigSettings client={ctx.client} machines={ctx.machines} />;
   if (section === 'mobile') return <Mobile ctx={ctx} />;
   if (section === 'projects') return <Projects ctx={ctx} />;
+  if (section === 'roles') return <Roles ctx={ctx} at={role} />;
   if (section === 'notes') return <Notes ctx={ctx} />;
   if (section === 'shortcuts') return <Shortcuts ctx={ctx} />;
   return <About ctx={ctx} />;
@@ -114,7 +123,7 @@ function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContex
  *  asks for access), on About while an update of the app or of the local daemon waits), the section's title, hint and cards
  *  on the right, scrolled back to the top at each change of section. « Chercher un réglage » keeps, in the nav, the sections with a
  *  match and their count, and in the page the matching rows; when the section asked has none, the first that has one shows instead. */
-export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { section: SectionId; ctx: SettingsContext; /** Changes each time something leads to a section, the open one included: the search is then cleared. */ visit?: number; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
+export function SettingsPage({ section: asked, role, ctx, noBack = false, visit }: { section: SectionId; /** Section 'roles': the one open. */ role?: RoleSpot; ctx: SettingsContext; /** Changes each time something leads to a section, the open one included: the search is then cleared. */ visit?: number; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
   const { t } = useI18n();
   const s = t.settings;
   const update = useUpdate();
@@ -128,13 +137,14 @@ export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { s
   const [query, setQuery] = useState('');
   const searched = query.trim();
   const index = useMemo(() => settingsIndex(t), [t]);
-  const counts = countsOf(searched, index, useAbsent(ctx, t, searched !== ''));
+  const roles = useRoles(ctx.client, ctx.machines, searched !== '');
+  const counts = countsOf(searched, { ...index, roles: [...index.roles, ...roleEntries(roles.files, ctx.projects?.projects ?? [], t.settings.roles)] }, useAbsent(ctx, t, searched !== ''));
   const listed = searched ? families.map(f => ({ ...f, sections: f.sections.filter(id => counts[id] > 0) })).filter(f => f.sections.length > 0) : families;
   const section: SectionId = searched && counts[offered] === 0 ? listed[0]?.sections[0] ?? offered : offered;
   // A link to a section shows it whole; a section picked among the results keeps the search.
   const picked = useRef(false);
   useLayoutEffect(() => { if (!picked.current) setQuery(''); picked.current = false; }, [asked, visit]);
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section, role]);
   // Dictation wears « nouveau » until it was visited: the pill stays while the section is open (board 1) and goes once it is left.
   const dictationSeen = useDictationPrefs().prefs.seen;
   useEffect(() => { if (section === 'dictation') return () => { setDictationPrefs({ seen: true }); }; }, [section]);
@@ -158,6 +168,7 @@ export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { s
     : id === 'mobile' && mobileDown(ctx.mobile) ? s.mobileOffline
     : id === 'about' && (updateReady(update) || ctx.machines.some(m => ctx.daemonUpdates.of(m.id).offer !== 'none')) ? s.updateWaiting
     : (id === 'shortcuts' && shortcutOff) || (id === 'island' && reopenOff) ? s.shortcuts.navInactive
+    : id === 'roles' && roleTasks(ctx.tasks?.tasks ?? []).length > 0 ? s.roles.proposal.waiting
     : null;
 
   const sectionTab = (id: SectionId): JSX.Element => {
@@ -192,12 +203,13 @@ export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { s
       <div className="settings-scroll" ref={scroller}>
         <section className="settings-content" key={section} aria-labelledby={titleId}>
           {/* Inside a section a header is no banner (HTML-AAM); role="none" says so to the tools that miss the rule, so the top bar stays the only one. */}
-          <header className={section === 'openrig' ? 'settings-head aside' : 'settings-head'} role="none">
+          <header className={section === 'openrig' ? 'settings-head aside' : section === 'roles' && role && !searched ? 'settings-head role-open' : section === 'roles' && !searched ? 'settings-head with-act' : 'settings-head'} role="none">
             <h1 id={titleId}>{t.sections[section]}</h1>{searched ? <p role="status">{s.search.found(counts[section], searched)}</p> : s.hints[section] && <p>{s.hints[section]}</p>}
             {section === 'openrig' && <OpenRigMachine machines={ctx.machines} />}
+            {section === 'roles' && !role && !searched && <NewRole ctx={ctx} />}
           </header>
           <EscapeLayersContext.Provider value={layers}><SettingsSearch.Provider value={searched}><SectionIndex.Provider value={index[section]}>
-            <SectionBody section={section} ctx={ctx} />
+            <SectionBody section={section} role={role} ctx={ctx} />
           </SectionIndex.Provider></SettingsSearch.Provider></EscapeLayersContext.Provider>
         </section>
       </div>

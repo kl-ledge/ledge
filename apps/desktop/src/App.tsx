@@ -29,7 +29,7 @@ import { daemonTokenSource, onOpenTarget, shellsAvailable, onTrayAction, openUrl
 import { parseTarget, targetAction } from './open/target';
 import { useAppearance } from './shell/theme';
 import { usePacksLink } from './packs/store';
-import { initialNav, navReducer, reconcile, type NavAction, type NavState, type OpenRigSection, type SectionId } from './nav/state';
+import { initialNav, navReducer, reconcile, type NavAction, type NavState, type OpenRigSection, type RoleSpot, type SectionId } from './nav/state';
 import { ASKS_MACHINE, askMachine, openRequests } from './asks/model';
 import { loadOverview, saveOverview } from './nav/overview';
 import { ScreenKeysContext, type ScreenKeys } from './nav/screenKeys';
@@ -47,6 +47,7 @@ import { LaunchModalPlace } from './launch/lazy';
 import type { LaunchWhere } from './launch/LaunchModal';
 import { openWhere } from './launch/modalModel';
 import { SettingsPlace } from './settings/lazy';
+import { useToldTool } from './settings/tool';
 import type { SettingsContext } from './settings/SettingsPage';
 import { daemonTarget, useDaemonUpdates } from './update/daemon';
 import { useUpdate } from './update/store';
@@ -103,6 +104,8 @@ import { liveTabs, loadLiveTabs, machineOf, nextMemo, saveLiveTabs, toResume } f
 import { useOpenSession } from './workspace/openPrefs';
 import { useWebglMax } from './term/webglPrefs';
 import { openMockup } from './mockups/open';
+import { currentDraft, leavesDraft } from './roles/draft';
+import { LeaveRole } from './roles/LeaveRole';
 import { ATELIER_TAB, PRS_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
@@ -254,6 +257,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   useEffect(() => { void appVersion().then(setDesktopVersion, () => {}); }, []);
   // Packs: the local daemon's; installing, exporting and removing one as a .zip when it says `packsFile`, the gallery when it says `packsGallery`, and sharing to it when it says `packsShare` (docs/mockups/ledge-packs-share.md).
   const localDaemon = machines.find(m => m.id === 'local')?.daemon;
+  useToldTool(fleetClient, localDaemon?.roles === true && machines.some(m => m.id === 'local' && m.ready));
   usePacksLink(fleetClient, localDaemon?.packs === true, { offered: localDaemon?.packsFile === true, version: localDaemon?.version ?? '', gallery: localDaemon?.packsGallery === true, share: localDaemon?.packsShare === true });
   // What OpenRig's rigs ask the person (the Rigs view's « Demandes »), on every machine whose daemon reads them
   // (docs/mockups/ledge-requests-all-machines.html). A machine that drops stays followed: its asks are kept, marked partial.
@@ -311,11 +315,15 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // reducer's own dispatch.
   // The section the Settings tab was last left on (set below, as the place changes): where Ctrl+, and the tab bring it back.
   const lastSettings = useRef<SectionId>('general');
+  const lastRole = useRef<RoleSpot | undefined>(undefined);
   // How many times something led to Settings: a tab focused or drawn again is none (the search there is kept).
   const settingsVisits = useRef(0);
-  const dispatch = useCallback((a: NavAction) => {
+  const [roleAsk, setRoleAsk] = useState<{ then(): void } | null>(null);
+  const dispatch = useCallback(function go(a: NavAction) {
+    // A role with unsaved changes (Settings › Rôles) asks before its page is left; the answer sends the action again.
+    if (leavesDraft(a)) { setRoleAsk({ then: () => go(a) }); return; }
     if (a.type === 'settings') settingsVisits.current++;
-    const r = routeNav(a, { isSeat: id => knownNow.current.find(s => s.id === id)?.rig != null, modalOpen: ideNow.current.nav.modal !== null, openSession: ideNow.current.openSession, lastSettings: lastSettings.current,
+    const r = routeNav(a, { isSeat: id => knownNow.current.find(s => s.id === id)?.rig != null, modalOpen: ideNow.current.nav.modal !== null, openSession: ideNow.current.openSession, lastSettings: lastSettings.current, lastRole: lastRole.current,
       // A new session tab starts on « Vue par défaut d'une session » (#300) when that is the Terminal and the session has a live
       // screen (startViewOf): the tab's view, OMP's rule and « no terminal → Fil » keep their priority, and changing the setting
       // leaves open tabs alone.
@@ -495,11 +503,11 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const reportCreated = (n: number, url: string | undefined) => notify(t.report.created(n), url ? { label: t.report.open, run: () => openUrl(url), tone: 'ok', undo: false } : undefined);
   const frontKey = front ? keyOf(front) : null;
   const lastOpenRig = useRef(new Map<string, { section?: OpenRigSection; role?: string; seat?: string }>());
-  if (place.kind === 'settings') lastSettings.current = place.section;
+  if (place.kind === 'settings') { lastSettings.current = place.section; lastRole.current = place.role; }
   if (place.kind === 'openrig') lastOpenRig.current.set(place.machine ?? 'local', { ...(place.section ? { section: place.section } : {}), ...(place.role !== undefined ? { role: place.role } : {}), ...(place.seat !== undefined ? { seat: place.seat } : {}) });
   /** The NavAction that shows a non-agent tab where it was left. */
   const tabAction = useCallback((tab: Tab): NavAction | null => tab.kind === 'atelier' ? { type: 'home' }
-    : tab.kind === 'settings' ? { type: 'settings', section: lastSettings.current }
+    : tab.kind === 'settings' ? { type: 'settings', section: lastSettings.current, ...(lastRole.current && { role: lastRole.current }) }
     : tab.kind === 'openrig' ? { type: 'openrig', machine: tab.ref, section: 'missions', ...lastOpenRig.current.get(tab.ref) } : null, []);
   useEffect(() => {
     if (!front) return;
@@ -943,7 +951,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // What the Settings page's sections receive; « Setting saved · … » goes through the app's toast, once per accepted change
   // (in the language just chosen, for the language itself: the render that speaks it has not happened yet).
   const settings: SettingsContext = {
-    notify: (text, mark) => notify(text, undefined, mark), saved: (what, l) => notify((l ? messagesFor(l) : t).settings.saved(what)), fleet, client: fleetClient, machines, projects, island, mobile, mobileError, projectIdOf, remote: { fleet: fleetProj, actions: remoteActions, ready: !localDown && !!projects }, sessions, dispatch, alerts, daemonUpdates,
+    notify: (text, mark) => notify(text, undefined, mark), saved: (what, l) => notify((l ? messagesFor(l) : t).settings.saved(what)), fleet, client: fleetClient, machines, projects, island, mobile, mobileError, projectIdOf, remote: { fleet: fleetProj, actions: remoteActions, ready: !localDown && !!projects }, sessions, tasks: tasksApi, dispatch, alerts, daemonUpdates,
     lang, setLang, paused: nav.paused, applyDisposition: applyAndTell
   };
 
@@ -1014,6 +1022,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [closeAsk, setCloseAsk] = useState<{ key: string; then?: () => void } | null>(null);
   const closePass = useRef<string | null>(null);
   closeGuard.current = key => {
+    if (key === keyOf(SETTINGS_TAB) && currentDraft()) { setRoleAsk({ then: () => wsStore.close(key) }); return true; }
     if (!key.startsWith('routine:') || closePass.current === key || !routineDirt.current.get(key)?.dirty) return false;
     setCloseAsk({ key });
     return true;
@@ -1110,7 +1119,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       wsStore.update(w => { const hit = findTab(w, keyOf(tab)); const how = clickIntent(); return hit ? beside(how?.from ? pin(w, how.from) : w, hit.group.id, 'changes', s.id, how?.preview ? { preview: true } : {}) : w; });
     };
     const body: TabBody = tab => {
-      const tnav = tabNav(nav, tab, lastSettings.current);
+      const tnav = tabNav(nav, tab, lastSettings.current, lastRole.current);
       if (tab.kind === 'session' || tab.kind === 'seat') {
         const s = known.find(x => x.id === tab.ref);
         if (!s) return null;
@@ -1158,7 +1167,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           </div>
         );
       }
-      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={settingsVisits.current} /> : null;
+      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} {...(tnav.place.role && { role: tnav.place.role })} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'prs') {
         const answers = (p: FleetPullRequest) => reachOf(machines.find(m => m.id === p.machineId)) === 'ok';
         return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} current={null}
@@ -1261,7 +1270,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
         explorer={layout.sideView === 'tasks'
           ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
-              onShow={setShownTask} report={reportHandlers} peer={peer} />
+              onShow={setShownTask} onRole={role => dispatch({ type: 'settings', section: 'roles', role })} report={reportHandlers} peer={peer} />
           : layout.sideView === 'routines'
           ? <IdeRoutines routines={routines} proposals={routineProposals} sessionOf={routineSession} machines={routineMachines} dirLabel={(r, path) => homeLabel(path, homeOf(r.machineId))} current={front?.kind === 'routine' ? front.ref : null} lit={routinesLit}
               running={routineActions.running} connecting={routinesConnecting} offline={localDown}
@@ -1436,6 +1445,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       <WhatsNew />
       {actions.pending && <ConfirmDialog c={actions.pending} onConfirm={actions.confirm} onCancel={actions.cancel} />}
       <PairingDialog shown={pairing} mobile={mobile} fleet={fleet} notify={notify} />
+      {roleAsk && <LeaveRole client={fleetClient} notify={notify} onClose={() => setRoleAsk(null)} onLeave={() => { setRoleAsk(null); roleAsk.then(); }} />}
       {closeAsk && (() => {
         // The routine page's close question (card 4): Enregistrer, Ne pas enregistrer, Annuler.
         const { key, then } = closeAsk;

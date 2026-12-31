@@ -425,6 +425,28 @@ describe('multi-machine connections', () => {
     expect(got.filter(m => m.type === 'models.listing').at(-1)).toMatchObject({ requestId: 'm2' });
     expect(got.filter(m => m.type === 'error')).toEqual([]);
   });
+  it('reads the roles of the machine named, and only its answer; writes and the default agent stay on this machine', () => {
+    const { client, local, server, got } = setup();
+    client.fleet!.select('server');
+    const answers = () => got.filter(m => m.type === 'role.result');
+    client.send({ type: 'role.list', rid: 'r1', machineId: 'server' });
+    client.send({ type: 'role.list', rid: 'r2' });
+    client.send({ type: 'role.save', rid: 'r3', target: { kind: 'role', role: 'x' }, source: 'y', base: null });
+    client.send({ type: 'tool.default', tool: 'codex' });
+    expect(server.sent).toEqual([{ type: 'role.list', rid: 'r1' }]);
+    expect(local.sent.map(m => m.type)).toEqual(['role.list', 'role.save', 'tool.default']);
+    local.emit({ type: 'role.result', rid: 'r1', files: [] }); // not the machine asked
+    expect(answers()).toEqual([]);
+    server.emit({ type: 'role.result', rid: 'r1', files: [] });
+    server.emit({ type: 'role.changed' });
+    local.emit({ type: 'role.result', rid: 'r2', files: [] });
+    expect(answers().map(m => m.type === 'role.result' && m.rid)).toEqual(['r1', 'r2']);
+    expect(got.some(m => m.type === 'role.changed')).toBe(false);
+    client.send({ type: 'role.list', rid: 'r4', machineId: 'server' });
+    server.set('unreachable');
+    client.send({ type: 'role.list', rid: 'r5', machineId: 'server' });
+    expect(answers().slice(-2)).toEqual([{ type: 'role.result', rid: 'r4', code: 'unknown', reason: 'offline' }, { type: 'role.result', rid: 'r5', code: 'unknown', reason: 'offline' }]);
+  });
   describe('pull and merge requests (lot 8a)', () => {
     const AT = '2026-11-08T10:00:00.000Z';
     const pr = (n: number, sessions: string[], extra = {}) => ({ id: `github.com/Lyssaen/ledge#${n}`, forge: 'github' as const, host: 'github.com', repo: 'Lyssaen/ledge', number: n, ref: `#${n}`,

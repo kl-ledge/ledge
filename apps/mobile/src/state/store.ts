@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   AdoptFailureSchema, PhoneClientMessageSchema, withOlderPhonePrefs, type PhoneSessionOrder, type Assertion, type DeviceKind, type DevicePrefs, type PcAction, type PhoneFolder, type PhoneLaunch, type OperationReason, type ProjectColor, type AttachmentRef, type CapabilitiesByTool, type Credential, type ImageUpload, type PhoneClientMessage, type PhonePending, type PhoneServerMessage,
-  type ModelRefusal, type PhoneChecklist, type PhoneModelChoice, type PhoneProject, type PhoneRigRow, type PhoneSlashCommand, type PhoneSession, type PhoneTask, type PushSubscription, type ThreadItem, type BrainChoice, type PhoneHarnessUsage, type HumanAsk, type HumanAnswer, type HumanChannel, type PhoneRigAction, type ForgeAction, type PhoneRoutine, type PhoneRoutineDetail
+  type ModelRefusal, type PhoneChecklist, type PhoneModelChoice, type PhoneProject, type PhoneRigRow, type PhoneSlashCommand, type PhoneSession, type PhoneTask, type PushSubscription, type ThreadItem, type BrainChoice, type PhoneRoleProposal, type RoleChoice, type PhoneHarnessUsage, type HumanAsk, type HumanAnswer, type HumanChannel, type PhoneRigAction, type ForgeAction, type PhoneRoutine, type PhoneRoutineDetail
 } from '@ledge/protocol';
 import type { PhoneLink } from '../link/link';
 import { getAssertion } from '../link/webauthn';
@@ -89,6 +89,8 @@ export interface MobileState {
   /** Routines shown whole (`routine.show`), by id, as the PC last sent them; `gone`: the PC has no such routine now. A routine that
    *  changes is dropped from here, so what « Activer » covers is read again. Never cached. */
   routineDetails: Record<string, PhoneRoutineDetail | 'gone'>;
+  /** The roles' proposals read whole (`role.show`), by task; `gone`: closed meanwhile. Never cached. */
+  roleProposals: Record<string, PhoneRoleProposal | 'gone'>;
 }
 
 /** The request a challenge is asked for, as `session.decide` names it. */
@@ -110,6 +112,8 @@ export type ConfirmRequest = { purpose: 'register' } | { purpose: 'decide'; id: 
   | { purpose: 'pc'; action: 'update'; version: string } | { purpose: 'pc'; action: 'restart' }
   /** A « yes » to a proposal about the notes (`brain.answer`), bound to that exact choice. */
   | { purpose: 'note'; task: string; choice: BrainChoice }
+  /** A « yes » to a role's proposal (`role.answer`), bound to that text and that version of the file. */
+  | { purpose: 'role'; task: string; roleChoice: RoleChoice; base: string | null }
   /** Deleting a project (`project.delete`), bound to it and to where its agents go. */
   | { purpose: 'project'; project: string; moveTo: string | null }
   /** Adding a folder of this PC to a project (`project.folder.add`), bound to both. */
@@ -273,6 +277,10 @@ export interface MobileStore {
   canLaunchAgain(op: string): boolean;
   /** Answers a proposal about the notes, at the foot of its session's thread (#40 D2): a « yes » asks for the device's check over that exact choice. */
   answerNote(task: string, choice: BrainChoice): Promise<ActionResult>;
+  /** Asks the PC for a role's proposal whole, once a link; `again`: read anew, the file having changed. It lands in `getState().roleProposals`. */
+  showRole(task: string, again?: boolean): void;
+  /** Answers a role's proposal: a « yes » asks for the device's check over that text and the version of the file shown (`base`). */
+  answerRole(task: string, choice: RoleChoice, base: string | null): Promise<ActionResult>;
   /** A decision a session put to Ledge, answered in its thread (#40 D2): `task.answer`, signed over that exact answer (purpose `decision`). */
   answerTask(task: string, answer: string): Promise<ActionResult>;
   /** Stops listening to the link and every timer. */
@@ -341,6 +349,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     asksChannel: null,
     routines: null,
     routineDetails: {},
+    roleProposals: {},
     checklists: new Map(),
     pc: null
   };
@@ -412,6 +421,9 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
   let asksAsked = false;
   /** The routines were asked on this link: once per link, the PC then sends each change. */
   let routinesAsked = false;
+  /** Whether this link's PC was told this phone knows roles, and the proposals asked and not answered yet. */
+  let rolesAsked = false;
+  const roleAsks = new Set<string>();
   /** The routines whose detail was asked on this link and not answered yet. */
   const detailAsks = new Set<string>();
   const set = (patch: Partial<MobileState>) => { state = { ...state, ...patch }; notify(); };
@@ -473,14 +485,14 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     if (visible !== null) send({ type: 'presence', visible });
     if (lastThread && state.threads.get(lastThread)?.status !== 'gone') askThread(lastThread);
     asksAsked = false;
-    routinesAsked = false;
+    routinesAsked = false; rolesAsked = false; roleAsks.clear();
     detailAsks.clear();
     images.back();
   }
 
   function onLost() {
     asksAsked = false;
-    routinesAsked = false;
+    routinesAsked = false; rolesAsked = false; roleAsks.clear();
     detailAsks.clear();
     // A list asked on the lost channel never comes: it is asked again. Those already answered stay.
     for (const tool of [...modelAsks]) if (!state.models[tool]) modelAsks.delete(tool);
@@ -523,6 +535,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         // OpenRig's asks, once per link: the PC then pushes them whole at each change (the Rigs tab's « Demandes » and its amber badge).
         if (m.daemon.openrig && !asksAsked && ready()) { asksAsked = true; send({ type: 'openrig.asks' }); }
         // The routines, once per link: a PC that has them answers with the list, then sends each change; an older one never answers.
+        if (!rolesAsked && m.daemon.roleAnswer && ready()) { rolesAsked = true; send({ type: 'role.watch' }); }
         if (!routinesAsked && ready()) { routinesAsked = true; send({ type: 'routine.list' }); }
         adoptRunsOf(m.sessions);
         // The instructions and interrupts left uncertain (those in flight on this link are `sending`) go again if this PC may not have applied them.
@@ -605,6 +618,10 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         set({ routines, routineDetails: detailsKept(state.routineDetails, routines) });
         return;
       }
+      case 'role.proposal':
+        roleAsks.delete(m.task);
+        set({ roleProposals: { ...state.roleProposals, [m.task]: m.proposal ?? 'gone' } });
+        return;
       case 'routine.detail':
         detailAsks.delete(m.id);
         set({ routineDetails: { ...state.routineDetails, [m.id]: m.routine ?? 'gone' } });
@@ -796,7 +813,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     lastThread = null;
     threadAsks = [];
     asksAsked = false;
-    routinesAsked = false;
+    routinesAsked = false; rolesAsked = false; roleAsks.clear();
     detailAsks.clear();
     settle(new Error('lost'));
     previewsDirty = false;
@@ -1141,6 +1158,12 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
       return true;
     },
 
+    showRole(task, again) {
+      if (closed || !ready() || roleAsks.has(task) || (!again && state.roleProposals[task] !== undefined)) return;
+      roleAsks.add(task);
+      send({ type: 'role.show', task });
+    },
+
     showRoutine(id) {
       if (closed || !ready() || detailAsks.has(id) || state.routineDetails[id] !== undefined) return;
       detailAsks.add(id);
@@ -1178,6 +1201,17 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         }
         if (!state.device?.confirm) return { status: 'rejected', reason: 'confirm_required' };
         return signedOperation({ purpose: 'note', task, choice }, (w, assertion) => ({ type: 'brain.answer', op: w, task, choice, assertion }));
+      });
+    },
+
+    answerRole(task, choice, base) {
+      return once(`role:${task}`, async () => {
+        if (!choice.yes) {
+          const op = write(o => ({ type: 'role.answer', op: o, task, choice, base }));
+          return op === null ? { status: 'failed' } : finalOf(op);
+        }
+        if (!state.device?.confirm) return { status: 'rejected', reason: 'confirm_required' };
+        return signedOperation({ purpose: 'role', task, roleChoice: choice, base }, (o, assertion) => ({ type: 'role.answer', op: o, task, choice, base, assertion }));
       });
     },
 

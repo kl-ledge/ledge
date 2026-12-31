@@ -41,7 +41,7 @@ export async function shoot(page: Page, name: string, at: Target, o: { crf?: num
     let el = document.getElementById('zz-caption');
     if (!el) {
       el = Object.assign(document.createElement('div'), { id: 'zz-caption' });
-      el.style.cssText = 'position:fixed;transform:translateX(-50%);z-index:2147483646;box-sizing:border-box;' +
+      el.style.cssText = 'position:fixed;width:max-content;transform:translateX(-50%);z-index:2147483646;box-sizing:border-box;' +
         `padding:8px 16px;border-radius:10px;background:rgba(20,18,16,.86);color:#fff;font:500 ${px}px/1.35 system-ui,sans-serif;` +
         'text-align:center;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.35)';
       document.body.append(el);

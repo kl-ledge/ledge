@@ -58,6 +58,8 @@ describe('routeNav', () => {
   });
   it('settings without a section (Ctrl+,, the gear): the tab comes back on the section it was left on', () => {
     expect(routeNav({ type: 'settings' }, { ...ctx(), lastSettings: 'workspace' }).nav).toEqual({ type: 'settings', section: 'workspace' });
+    const role = { kind: 'role', role: 'relecteur' } as const;
+    expect(routeNav({ type: 'settings' }, { ...ctx(), lastSettings: 'roles', lastRole: role }).nav).toEqual({ type: 'settings', section: 'roles', role });
     expect(routeNav({ type: 'settings' }, ctx()).nav).toEqual({ type: 'settings' });
     const asked: NavAction = { type: 'settings', section: 'sounds' };
     expect(routeNav(asked, { ...ctx(), lastSettings: 'workspace' }).nav).toBe(asked);
@@ -99,6 +101,7 @@ describe('tabNav', () => {
   });
   it('a Settings tab out of the place (another group focused) keeps the section it was left on', () => {
     const o = nav({ kind: 'overview', view: 'atelier', project: 'p1' });
+    expect(tabNav(o, SETTINGS_TAB, 'roles', 'new').place).toMatchObject({ kind: 'settings', section: 'roles', role: 'new' });
     expect(tabNav(o, SETTINGS_TAB, 'workspace').place).toEqual({ kind: 'settings', section: 'workspace', back: { kind: 'overview', view: 'atelier', project: 'all' } });
   });
   it('atelier and openrig get the nav', () => {

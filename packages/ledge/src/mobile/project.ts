@@ -1,4 +1,4 @@
-import { BACKGROUND_MAX, DOING_LABEL_MAX, DOING_TOOL_MAX, doingOf, LEDGE_GIVER, openDecision, pendingKey, PENDING_BODY_MAX, SNAPSHOT_BODY_MAX, taskClosed, THREAD_BUDGET, THREAD_ITEMS_MAX, THREAD_TEXT_MAX, TOOL_TEXT_MAX, TOPIC_MAX, ToolSchema } from '@ledge/protocol';
+import { BACKGROUND_MAX, DOING_LABEL_MAX, DOING_TOOL_MAX, doingOf, isArchived, LEDGE_GIVER, openDecision, pendingKey, PENDING_BODY_MAX, SNAPSHOT_BODY_MAX, taskClosed, THREAD_BUDGET, THREAD_ITEMS_MAX, THREAD_TEXT_MAX, TOOL_TEXT_MAX, TOPIC_MAX, ToolSchema } from '@ledge/protocol';
 import { EffortSchema, PhoneModelChoiceSchema, type ModelChoice, type PhoneModelChoice } from '@ledge/protocol';
 import { PHONE_COMMANDS_MAX, PhoneSlashCommandSchema, type PhoneSlashCommand, type SlashCommand } from '@ledge/protocol';
 import { CHECKLIST_TASKS_MAX, CHECKLIST_TEXT_MAX, doneCount } from '@ledge/protocol';
@@ -285,8 +285,17 @@ export function toPhoneTask(x: Task): PhoneTask {
     // A proposal about the notes: the phone answers it with its buttons. Its fields are the schema's own, already bounded.
     ...(x.brain ? { brain: { kind: x.brain.kind, note: x.brain.note, fact: x.brain.fact, ...(x.brain.create ? { create: true } : {}), ...(x.brain.source ? { source: x.brain.source } : {}),
       ...(x.brain.title ? { title: x.brain.title } : {}), ...(x.brain.when ? { when: x.brain.when } : {}) } } : {}),
+    // A role's proposal: what it is about and why; the phone reads its texts with `role.show`.
+    ...(x.role ? { role: { target: x.role.target, why: x.role.why } } : {}),
     // A routine's item: its fields are the schema's own, already bounded; the phone reads the prompt whole with `routine.show`.
     ...(x.routine ? { routine: { kind: x.routine.kind, id: x.routine.id, name: x.routine.name, ...(x.routine.reason !== undefined ? { reason: x.routine.reason } : {}), ...(x.routine.ids ? { ids: [...x.routine.ids] } : {}) } } : {}) };
+}
+
+/** What a phone's icon counts: the requests, and the decisions it can open. A role's proposal outlives its session, whose thread
+ *  the phone no longer has once it is archived or deleted: it is then answered on the PC (roles spec §5.6). */
+export function phoneBadge(sessions: readonly Session[], tasks: readonly Task[]): number {
+  const listed = new Set(sessions.filter(s => !isArchived(s)).map(s => s.id));
+  return sessions.filter(s => s.pending).length + tasks.filter(t => openDecision(t) && (!t.role || listed.has(t.giver))).length;
 }
 
 /** The digest an approval is bound to (routineKey.ts), for the phone's gateway. */

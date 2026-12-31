@@ -71,6 +71,8 @@ export function settingsIndex(t: Messages): SettingsIndex {
       ...card(o.when, [...Object.values(o.categories).map(label => ({ label })), { label: o.behind, hint: o.behindHint }])
     ],
     projects: [alone(s.projects.suggest.title, s.projects.suggest.hint), alone(s.projects.title, s.projects.note), alone(s.projects.rules, s.projects.rulesNote)],
+    // Each role is added by the page, which asks this machine for them (roles/model.ts, roleEntries).
+    roles: [alone(s.roles.everywhere, s.hints.roles)],
     notes: [{ label: '~/.ledge/context', hint: s.notes.intro, card: s.notes.title, whole: true }],
     openrig: [
       { label: rig.onStart, hint: words(rig.relaunch, rig.noKernel) }, { label: rig.perm, hint: rig.permHint }, { label: rig.beforeStop, hint: words(rig.snapshot, rig.askBusy) },
