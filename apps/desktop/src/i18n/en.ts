@@ -895,7 +895,7 @@ export const en: Messages = {
         hintLines: (who, n) => (n === 1 ? `${who} proposes to change one line` : `${who} proposes to change ${n} lines`), hintHead: who => `${who} proposes to change its settings`, hintNew: who => `${who} proposes a new role`,
         by: who => `Change proposed by ${who}`, newBy: who => `New role proposed by ${who}`,
         no: 'Refuse', edit: 'Edit', yes: 'Accept', yesMine: 'Accept my text', text: 'The proposed text', accepted: 'Role changed, previous version kept', refused: 'Change refused',
-        stale: 'The role changed in the meantime.', wider: 'wider', field: (name, value) => `${name}: ${value}`, reason: 'Reason', noName: 'none', noWhen: 'not said', noReason: 'none'
+        stale: 'The role changed in the meantime.', staleText: 'This text changed in the meantime.', wider: 'wider', field: (name, value) => `${name}: ${value}`, reason: 'Reason', noName: 'none', noWhen: 'not said', noReason: 'none'
       },
       needName: 'Give this role a name.', noId: 'This name needs at least one plain letter or a digit.', taken: id => `A role “${id}” already exists.`, needWhen: 'Say when to use it.', needReason: 'Say why this role imposes its tools.',
       tooLong: (n, max) => `This text is too long: ${thousands(n)} characters, ${thousands(max)} at most.`,

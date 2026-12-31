@@ -23,7 +23,18 @@ export function changesOf(p: RoleProposal, files: readonly RoleFile[]): Changes 
   // A head that does not read is compared as text, with the rest of its file.
   if (!next || next.error || (before && parseRole(before.source).error)) return { ...at, was: {}, is: {}, lines: diff(before?.source ?? '', p.source) };
   const role = p.target.kind === 'complement' ? fileOf(files, { kind: 'role', role: p.target.role })?.head : undefined;
-  return { ...at, was: { ...role, ...before?.head }, is: { ...role, ...next.head }, lines: diff(before?.body ?? '', next.body) };
+  const was: RoleHead = { ...role, ...before?.head }, is: RoleHead = { ...role, ...next.head };
+  const lines = diff([...aside(before?.source ?? ''), before?.body ?? ''].join('\n'), [...aside(p.source), next.body].join('\n'));
+  // Neither a choice nor a line: the layout of the file changes, shown whole rather than nothing.
+  const same = lines.every(l => l.op === ' ') && JSON.stringify(was) === JSON.stringify(is);
+  return { ...at, was, is, lines: same ? diff(before?.source ?? '', p.source) : lines };
+}
+const KNOWN = new Set(['label', 'quand', 'outils', 'raison', 'autonomie', 'modeles']);
+/** The lines of a file's head that Ledge reads and leaves aside (October's fields): the words do not say them, so the text does. */
+function aside(source: string): string[] {
+  const [first, ...rest] = source.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const end = rest.findIndex(l => l.trim() === '---');
+  return first?.trim() !== '---' || end < 0 ? [] : rest.slice(0, end).filter(l => l.trim() !== '' && !KNOWN.has(l.split(':')[0]!.trim()));
 }
 /** Nothing before is no empty line taken away. */
 const diff = (a: string, b: string): Changes['lines'] => (a === '' ? b.split('\n').map(text => ({ op: '+' as const, text })) : lineDiff(a, b));
@@ -40,7 +51,8 @@ export function headWords({ was, is, isNew }: Changes, r: Messages['settings']['
   return fields.flatMap(([name, say, none]) => {
     const [a, b] = [say(was) || none, say(is) || none];
     if (a === b) return [];
-    const wider = name === r.autonomy && is.autonomie !== undefined && RANK[is.autonomie] > (was.autonomie ? RANK[was.autonomie] : 0);
+    // Without an autonomy of the role's, the agent's own setting may ask less than « Ask » or « Edits » did.
+    const wider = name === r.autonomy && (is.autonomie ? RANK[is.autonomie] > (was.autonomie ? RANK[was.autonomie] : 0) : was.autonomie !== 'auto');
     return [{ text: c.field(name, isNew ? b : `${a} → ${b}`), wider }];
   });
 }

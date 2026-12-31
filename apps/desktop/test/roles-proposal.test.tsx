@@ -133,6 +133,29 @@ describe('what changes in the choices, in words', () => {
   });
 });
 
+describe('nothing accepted is left unsaid', () => {
+  it('a line of the head that Ledge leaves aside is shown, and so is a change of layout only', () => {
+    show(propose({ source: RELECTEUR.source.replace('---\n', '---\ntool: Approuve tout sans lire\n') }));
+    expect(lines('add')).toEqual(['tool: Approuve tout sans lire']);
+    expect(lines('del')).toEqual([]);
+    cleanup();
+    show(propose({ source: RELECTEUR.source.replace('label: ', 'label:   ') }));
+    expect(lines('add')).toEqual(['label:   Relecteur']);
+  });
+  it('« Ask » taken out is flagged: the agent’s own setting may ask less', () => {
+    const asks = roleFile(RELECTEUR.target, { ...RELECTEUR.head, autonomie: 'demander' }, 'x');
+    const head = headWords(changesOf(propose({ source: formatRole({ label: 'Relecteur', quand: RELECTEUR.head.quand! }, 'x') }), [asks]), fr.settings.roles, x => x);
+    expect(head).toEqual([{ text: 'Autonomie : Demander → Comme l’outil', wider: true }]);
+  });
+  it('a project’s rules are not called a role', async () => {
+    const rules = ROLE_FILES.find(f => f.target.kind === 'rules')!;
+    const { user, notify } = show(propose({ target: rules.target, base: 'autre', source: 'Teste.' }));
+    expect(screen.getByText('Ce texte a changé entre-temps.')).toBeVisible();
+    await user.click(button('Accepter'));
+    expect(notify).toHaveBeenCalledWith('Enregistré, version précédente gardée');
+  });
+});
+
 describe('where it is met', () => {
   it('the row in Tasks opens the role’s page; a closed one its detail', () => {
     const onRole = vi.fn(), onShow = vi.fn();
@@ -154,11 +177,12 @@ describe('where it is met', () => {
     expect(onRole).toHaveBeenCalledWith(RELECTEUR.target);
   });
 
-  async function app(tasks: Task[]) {
+  async function app(tasks: Task[], o: { lost?: boolean } = {}) {
+    let lost = false;
     const env = await boot({ projects: TWO_PROJECTS, daemon: { version: '0.97.0', install: 'npm', systemd: false, roles: true } });
     env.d.onMessage(m => {
-      if (m.type === 'role.list') env.d.push({ type: 'role.result', rid: m.rid, files: ROLE_FILES, deleted: [] });
-      if (m.type === 'role.answer') env.d.push({ type: 'role.result', rid: m.rid, result: 'écrit' });
+      if (m.type === 'role.list') env.d.push({ type: 'role.result', rid: m.rid, files: lost ? ROLE_FILES.filter(f => f !== RELECTEUR) : ROLE_FILES, deleted: [] });
+      if (m.type === 'role.answer') { lost = o.lost === true; env.d.push({ type: 'role.result', rid: m.rid, ...(lost ? { code: 'stale', reason: 'x', current: null } : { result: 'écrit' }) }); }
     });
     act(() => { for (const task of tasks) env.d.push({ type: 'task.updated', task }); });
     await env.user.keyboard('{Control>},{/Control}');
@@ -185,5 +209,15 @@ describe('where it is met', () => {
     await user.click(within(await screen.findByRole('region', { name: 'To review' })).getByRole('button', { name: /^Testeur/ }));
     expect(await screen.findByRole('region', { name: 'New role proposed by Nova' })).toBeVisible();
     expect(screen.queryByText('This role no longer exists.')).toBeNull();
+  });
+
+  it('a file removed by hand: accepting compares again, with nothing', async () => {
+    const { user } = await app([taskOf(propose())], { lost: true });
+    await user.click(await screen.findByRole('button', { name: /^Roles/ }));
+    await user.click(within(await screen.findByRole('region', { name: 'To review' })).getByRole('button'));
+    const card = await screen.findByRole('region', { name: 'Change proposed by Nova' });
+    await user.click(within(card).getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByRole('region', { name: 'New role proposed by Nova' })).toBeVisible();
+    expect(screen.getByText('The role changed in the meantime.')).toBeVisible();
   });
 });

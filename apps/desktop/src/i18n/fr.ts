@@ -958,7 +958,7 @@ export const fr = {
         hintLines: (who: string, n: number): string => (n === 1 ? `${who} propose de changer une ligne` : `${who} propose de changer ${n} lignes`), hintHead: (who: string) => `${who} propose de changer ses réglages`, hintNew: (who: string) => `${who} propose un nouveau rôle`,
         by: (who: string) => `Changement proposé par ${who}`, newBy: (who: string) => `Nouveau rôle proposé par ${who}`,
         no: 'Refuser', edit: 'Modifier', yes: 'Accepter', yesMine: 'Accepter mon texte', text: 'Le texte proposé', accepted: 'Rôle modifié, version précédente gardée', refused: 'Changement refusé',
-        stale: 'Le rôle a changé entre-temps.', wider: 'plus large', field: (name: string, value: string) => `${name} : ${value}`, reason: 'Raison', noName: 'aucun', noWhen: 'non dit', noReason: 'aucune'
+        stale: 'Le rôle a changé entre-temps.', staleText: 'Ce texte a changé entre-temps.', wider: 'plus large', field: (name: string, value: string) => `${name} : ${value}`, reason: 'Raison', noName: 'aucun', noWhen: 'non dit', noReason: 'aucune'
       },
       needName: 'Donnez un nom à ce rôle.', noId: 'Ce nom doit contenir au moins une lettre sans accent ou un chiffre.', taken: (id: string) => `Un rôle « ${id} » existe déjà.`, needWhen: 'Dites quand l’utiliser.', needReason: 'Dites pourquoi ce rôle impose ses outils.',
       tooLong: (n: number, max: number) => `Ce texte est trop long : ${thousands(n)} caractères, ${thousands(max)} au plus.`,

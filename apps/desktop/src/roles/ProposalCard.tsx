@@ -26,7 +26,7 @@ export function ProposalCard({ task, files, api, notify }: { task: RoleTask; fil
     setSending(true); setError(null);
     const a = await api.answerRole(task.id, { yes, ...(yes && text !== null && text !== task.role.source ? { source: text } : {}) }, ch.before?.fingerprint ?? null);
     setSending(false);
-    if (a && a.reason === undefined) { edits.delete(task.id); setAnswered(true); notify(!yes ? c.refused : ch.before ? c.accepted : r.savedNew); return; }
+    if (a && a.reason === undefined) { edits.delete(task.id); setAnswered(true); notify(!yes ? c.refused : !ch.before ? r.savedNew : task.role.target.kind === 'rules' ? r.saved : c.accepted); return; }
     if (a?.code !== 'stale') setError(a?.reason ?? r.failed);
   };
   const words = headWords(ch, r, x => t.launch.tools[x][0]);
@@ -41,7 +41,7 @@ export function ProposalCard({ task, files, api, notify }: { task: RoleTask; fil
             <Button size="sm" variant="primary" disabled={sending} onClick={() => { void send(true); }}>{c.yes}</Button>
           </span>}
         </div>
-        {ch.stale && <p className="role-prop-note" role="status">{c.stale}</p>}
+        {ch.stale && <p className="role-prop-note" role="status">{task.role.target.kind === 'rules' ? c.staleText : c.stale}</p>}
         {error && <p className="set-error role-prop-note" role="alert">{error}</p>}
         {words.length > 0 && <ul className="role-prop-head">{words.map(w => <li key={w.text}>{w.text}{w.wider && <> <span className="set-tag warn">{c.wider}</span></>}</li>)}</ul>}
         {text !== null ? (
