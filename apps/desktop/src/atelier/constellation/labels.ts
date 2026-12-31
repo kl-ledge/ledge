@@ -1,5 +1,5 @@
 import { badgeOf, type BoardAgent } from './model';
-import { MOON_RADIUS, moonsOf, radiusOf } from './moons';
+import { MOON_RADIUS, moonsOf, radiusOf, SCRIPT_MARK } from './moons';
 import type { Taken } from './links';
 import type { Spot } from './place';
 import type { Rect } from './speech';
@@ -76,7 +76,7 @@ function roomsOf(all: readonly Drawn[], k: number): Map<Drawn, number> {
 /** Every agent's label at this scale (`labelScale`) and detail, by its session's id. */
 export function labelsOf(agents: readonly Labelled[], k: number, detail: Detail): Map<string, Label> {
   const all = agents.map((l): Drawn => {
-    const { agent: { session, state, topic, helpers }, at, pet } = l;
+    const { agent: { session, state, topic, helpers, scripts }, at, pet } = l;
     const r = radiusOf(state);
     const { half: wide, top: head } = r === radiusOf('free') ? PET_SMALL : PET;
     const name = (session.label ? `${session.label} (${session.name})` : session.name).length * NAME_LETTER;
@@ -84,7 +84,8 @@ export function labelsOf(agents: readonly Labelled[], k: number, detail: Detail)
       ...l, r, top: at.y + r + UNDER, name: Math.min(WIDEST / 2 * k, WIDEST_FAR / 2, (name / 2 + 2) * k), topic: topic ? (lineWidth(topic) / 2 + PAD) * k : 0,
       circles: [
         pet ? { x0: at.x - wide, x1: at.x + wide, y0: at.y - head, y1: at.y + r } : { ...at, r: r + 2 },
-        ...moonsOf(helpers.length, r).map(moon => ({ x: at.x + moon.x, y: at.y + moon.y, r: MOON_RADIUS + 2 }))
+        ...moonsOf(helpers.length, r).map(moon => ({ x: at.x + moon.x, y: at.y + moon.y, r: MOON_RADIUS + 2 })),
+        ...(scripts.length > 0 ? [{ x: at.x + SCRIPT_MARK.x, y: at.y + SCRIPT_MARK.y, r: SCRIPT_MARK.r }] : [])
       ],
       tagged: badgeOf({ state, session }) !== null || state === 'error'
     };
