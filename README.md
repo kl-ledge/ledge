@@ -4,14 +4,14 @@
 
 The workshop of one person who runs coding agents (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP) across projects and machines. Ledge answers two questions: where all the work handed to agents stands, and how to steer it from wherever you are.
 
-- **Organise.** Ledge Desktop's atelier gives each project a table and seats its sessions around it, subagents at the ends. Messages between agents travel across the room.
+- **Organise.** Ledge Desktop's atelier is one board: a zone per project, its agents in it, a line between those who wrote to each other today. Press an agent and its chat opens beside it.
 - **Launch and steer.** Start a session from an instruction, pick the project, machine, model and effort; change the model later, archive a session and resume it on the same conversation, read its thread, diffs and terminal.
 - **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree and its Rigs and Tasks views, the phone, end-to-end encrypted, or any terminal with `ledge tui`. Answers are typed into the right pane and checked.
 - **Let agents talk.** Sessions find each other with `ledge who` and write with `ledge send` or Claude Code's `SendMessage`, delivered at the receiver's next free moment.
 
 You hold the organisation: Ledge proposes, you decide. Personal project. Windows host + WSL2, with remote Linux machines over SSH.
 
-<img src="docs/screens/desktop-atelier-dark.png" alt="Ledge Desktop's IDE on its Atelier tab: the Projects view, two project tables with eight agents, Otto writing to Nova" width="900">
+<img src="docs/screens/desktop-atelier-dark.png" alt="Ledge Desktop's IDE on its Atelier tab: the Projects view, two project zones with eight agents, Otto writing to Nova" width="900">
 
 <p>
   <img src="docs/screens/desktop-session-dark.png" alt="A session in its tab: its thread and the command waiting for your approval" width="440">
@@ -222,7 +222,7 @@ Sessions Ledge launched can write to each other. Code: `cli/send.ts`, `cli/who.t
 - **Durability.** The queue and the long bodies are journaled in `~/.ledge/mail.json`: a message waiting for a busy session survives a daemon restart (an update included). Long bodies stay readable for 7 days (200 at most).
 - **Failures.** A message to a session that exits, is closed or is removed before its free moment fails. Its sender, when Ledge can type into it, then gets one line at its own next free moment: `<ledge-notice to="…">Ledge n'a pas pu remettre ton message à … (« … ») : raison</ledge-notice>`. A notice that fails is not told again. The thread shows it as a refused delivery `notice`.
 - **Framing.** The text arrives as `<ledge-message from="…" tool="…" id="m…">`, opening with a note that it comes from another session, not the user, and how to answer (`SendMessage` for a Claude, `ledge send` for any other). `<` becomes `‹` and control bytes are removed, so a body can neither close the frame nor send keys through tmux. A body over 800 characters or 8 lines is typed as its summary (else its first line) and a pointer, `[message de N caractères, L lignes : lis-le en entier avec ledge read m…]`. `ledge read` prints it as written, newlines and `<` kept, to its receiver or its sender only.
-- **Display.** Sent and received messages are thread items (`sent`, `received`); Claude Code's cross-session notices (idle, delivery) show as `notice`. Ledge Desktop's atelier draws each message for 5 s, from the sender's seat to the receiver's.
+- **Display.** Sent and received messages are thread items (`sent`, `received`); Claude Code's cross-session notices (idle, delivery) show as `notice`. Ledge Desktop's atelier shows each message for 5 s in a bubble by its sender, and an envelope goes to the receiver along their line, which keeps the day's count.
 
 ## Tasks between sessions
 
@@ -258,7 +258,7 @@ Run from a session (`LEDGE_SESSION`), it is allowed only when it closes that ses
 
 ## Projects, archive and models
 
-- **Projects.** A project has a name, one of 8 colours, a description and repositories (machine + path). Folder rules file any other folder into a project. A session belongs to the deepest matching repository or rule. Stored in `~/.ledge/projects.json`, replaced whole by `projects.set`. Ledge Desktop draws one table per project in its atelier; dragging a session onto a table writes a rule. `repos.scan` walks home (depth 4, 5000 folders, 4 s) so Ledge can propose projects; the chat can propose one too.
+- **Projects.** A project has a name, one of 8 colours, a description and repositories (machine + path). Folder rules file any other folder into a project. A session belongs to the deepest matching repository or rule. Stored in `~/.ledge/projects.json`, replaced whole by `projects.set`. Ledge Desktop draws one zone per project in its atelier; dragging a session into a zone files that session alone there. `repos.scan` walks home (depth 4, 5000 folders, 4 s) so Ledge can propose projects; the chat can propose one too.
 - **Archive.** An exited session is archived 10 min after it ends, not removed. `session.archive`, `session.restore`, `session.resume` (same id and name, same conversation: `--resume`, `resume <id>`, or the OMP journal file) and `session.delete` act on it. 200 archives at most; past that, the oldest goes with its thread.
 - **Models.** `models.list` gives each agent's models on this machine (Claude's aliases, `codex debug models`, `cursor-agent models`, OMP's catalog), cached 10 min. `session.launch` takes `model` and `effort`. `session.model` changes a live session: it is applied at the next free moment by restarting the agent on the same conversation (OMP changes in place).
 

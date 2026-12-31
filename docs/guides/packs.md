@@ -35,16 +35,18 @@ Derrière du texte (`surfaces`), Ledge limite la clarté des images pour que tou
 | `surfaces.terminal` | Derrière un terminal | 1600 × 1000 |
 | `atelier.floor` | Le sol de l'Atelier | 3200 × 2134 |
 | `atelier.clouds` | Passe au-dessus du sol. Fond transparent, ombre dessinée dans l'image, et les quatre bords doivent se raccorder | 1600 × 1200 |
-| `atelier.zone` | La place d'un projet. Elle s'étire : les coins gardent leur forme | 1280 × 860 |
-| `atelier.table` | La table d'un projet. Elle s'étire : les deux bouts gardent leur forme | 1140 × 380 |
+| `atelier.zone` | La zone d'un projet, sous ses agents. Elle s'étire : les coins gardent leur forme | 1280 × 860 |
 | `atelier.plaque` | Le panneau avec le nom du projet. Il s'étire, sauf ses deux bouts | 1008 × 128 |
-| `atelier.note` | Le papier des fiches sur la table | 336 × 196 |
 | `atelier.message` | Ce qui vole d'un agent à l'autre avec un message, dessiné pointé vers la droite | 420 × 117 |
+| `atelier.table` | Sans effet depuis Ledge 0.94 : l'Atelier n'a plus de tables | aucune |
+| `atelier.note` | Sans effet depuis Ledge 0.94 : l'Atelier n'a plus de fiches | aucune |
 
 Deux réglages plus riches :
 
-- `mascots.<outil>` : `{ "rest": "a.png", "working": "b.png", "backdrop": "c.png", "moving": "d.png" }`. `rest` suffit ; `working` la remplace quand l'agent travaille ; `backdrop` va derrière sa conversation ; `moving` sert aux [animations](#les-animations). Une liste de 1 à 8 mascottes les partage entre les agents de l'outil. Taille conseillée : 352 × 176, fond transparent.
-- `atelier.props` : jusqu'à 8 images à la place des plantes (260 × 260). `atelier.ink` : la couleur du texte sur `note`. `atelier.walls` et `atelier.chairs` à `false` retirent les murs et les chaises.
+- `mascots.<outil>` : `{ "rest": "a.png", "working": "b.png", "backdrop": "c.png", "moving": "d.png" }`. `rest` suffit : dans l'Atelier, la mascotte prend la place du cercle et du logo de l'agent ; `working` la remplace quand l'agent travaille ; `backdrop` va derrière sa conversation ; `moving` sert aux [animations](#les-animations). Une liste de 1 à 8 mascottes les partage entre les agents de l'outil. Taille conseillée : 352 × 176, fond transparent.
+- `atelier.props` : jusqu'à 8 images posées autour des zones (260 × 260).
+
+`atelier.ink`, `atelier.walls` et `atelier.chairs` n'ont plus d'effet depuis Ledge 0.94, comme `atelier.table` et `atelier.note`. Ledge les accepte toujours : un pack qui les a reste valable, un nouveau pack peut s'en passer.
 
 ## Les animations
 
