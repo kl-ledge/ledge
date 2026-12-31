@@ -1,0 +1,16 @@
+{
+  "version": "0.97.0",
+  "items": [
+    {
+      "id": "sidebar-projects",
+      "title": "La liste des projets, plus claire",
+      "text": "Chaque session montre son état et son sujet sans rien cacher. Un clic replie un projet, et les demandes hors de vue restent signalées.",
+      "video": "sidebar-projects.mp4",
+      "poster": "sidebar-projects-poster.png",
+      "en": {
+        "title": "The projects list, clearer",
+        "text": "Each session shows its state and topic with nothing hidden. A click folds a project, and requests out of view stay flagged."
+      }
+    }
+  ]
+}

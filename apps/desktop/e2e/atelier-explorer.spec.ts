@@ -64,74 +64,69 @@ async function scene(page: Page, theme: 'dark' | 'light', sessions: Session[] = 
 }
 
 type Box = { x: number; y: number; w: number; h: number };
-/** Every row of the projects' tree: its kind, its label, its box and those of its parts, the explorer card's left edge. */
+/** Every row of the projects' tree: its kind, its label, its box and those of its parts. */
 async function rows(page: Page) {
   return page.evaluate(() => {
     const box = (el: Element | null): Box | null => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
     return [...document.querySelectorAll('.st-tree .st-row')].map(r => ({
       kind: r.classList.contains('st-project') ? 'project' : r.classList.contains('st-branch') ? 'branch' : 'session',
-      // A session's name is its strong's first text (its context gauge and tags follow); a branch's, its span.
-      label: (r.querySelector('.st-main strong')?.childNodes[0] ?? r.querySelector('.st-main > span'))?.textContent?.trim() ?? '',
-      row: box(r)!, padding: parseFloat(getComputedStyle(r).paddingLeft), strong: box(r.querySelector('.st-main strong')),
-      label2: r.querySelector('.st-main > span') as HTMLElement | null ? { scroll: (r.querySelector('.st-main > span') as HTMLElement).scrollWidth, client: (r.querySelector('.st-main > span') as HTMLElement).clientWidth } : null,
-      time: box(r.querySelector(':scope > .st-time')), tag: box(r.querySelector('.at-tag')), tagText: r.querySelector('.at-tag')?.textContent ?? null,
-      bubbles: [...r.querySelectorAll('.st-count, .st-tally > span')].map(box),
-      weight: r.querySelector('.st-main strong') ? getComputedStyle(r.querySelector('.st-main strong')!).fontWeight : null,
+      label: r.querySelector('.st-main strong, .st-bname')?.textContent ?? '', branch: r.querySelector('.st-on')?.textContent ?? null,
+      row: box(r)!, name: box(r.querySelector('.st-main strong, .st-bname'))!, topic: box(r.querySelector('.st-topic')),
+      time: box(r.querySelector('.st-time')), tag: box(r.querySelector('.at-tag')), tagText: r.querySelector('.at-tag')?.textContent ?? null, ring: !!r.querySelector('.st-ring'),
+      add: box(r.querySelector('.st-add')), counts: [...r.querySelectorAll('.st-tally > span')].map(box),
+      weight: getComputedStyle(r.querySelector('.st-main strong, .st-bname')!).fontWeight,
       bg: getComputedStyle(r).backgroundColor, sel: r.classList.contains('sel')
     }));
   });
 }
 
 for (const theme of ['dark', 'light'] as const) {
+  // docs/mockups/sidebar-projets/index.html, A.
   test(`the explorer under the skin, ${theme}: the mockup's tree, row by row`, async ({ page }) => {
-    await scene(page, theme);
+    await scene(page, theme, [...SESSIONS, mk('uma', { name: 'Uma', state: 'idle', branch: 'feat/ide-shell', topic: 'Relire la coque', startedAt: at(-7200) })]);
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'atelier');
-    // One heading: the list's own line, « Projets » with its tools; the view's title gives way.
-    await expect(page.locator('.sidebar > .ide-ex-h')).toBeHidden();
-    const head = await page.locator('.st-scroll > section:first-child > .st-label').boundingBox();
-    expect(head).toMatchObject({ x: 63, y: 41, width: 228, height: 26 });
+    expect(await page.locator('.st-head').boundingBox()).toMatchObject({ height: 38 });
+    expect(await page.locator('.st-new').boundingBox()).toMatchObject({ height: 32 });
 
     const r = await rows(page);
-    // The mockup's order and rhythm: project 30 px, branch 30 px, session 49 px (two lines), one row after the other.
-    expect(r.map(x => `${x.kind}:${x.label}`)).toEqual([
-      'project:ledge', 'branch:docs/ide-workspace-mockup', 'session:Ida', 'branch:fix/term-webgl', 'session:Nova', 'branch:feat/ide-shell', 'session:Pim',
-      'project:synapse', 'branch:test/notifications', 'session:Echo', 'branch:main', 'session:Tom'
-    ]);
-    expect(r.map(x => x.row.y)).toEqual([71, 102, 133, 183, 214, 264, 295, 345, 376, 407, 457, 488]);
-    for (const x of r) {
-      expect(x.row, x.label).toMatchObject({ x: 63, w: 228, h: x.kind === 'session' ? 49 : 30 });
-      // Flatter: a project at 4 px, a branch at 12, a session at 28 (its sub-agents' chevron in the gutter).
-      expect(x.padding, x.label).toBe(x.kind === 'project' ? 4 : x.kind === 'branch' ? 12 : 28);
-    }
-    // A branch's name takes its whole line: a short one is not cut (today it gets half of it), a long one stops at its count.
-    for (const x of r.filter(x => x.kind === 'branch' && x.label !== 'docs/ide-workspace-mockup')) expect(x.label2!.scroll, x.label).toBeLessThanOrEqual(x.label2!.client);
+    // One heading, for the branch Pim and Uma share; the others are on their session's row, `main` as any other.
+    expect(r.filter(x => x.kind === 'branch').map(x => x.label)).toEqual(['feat/ide-shell']);
     const sessions = Object.fromEntries(r.filter(x => x.kind === 'session').map(x => [x.label, x]));
-    // The time moves to the right of the second line, 8 px from the row's edge; the name keeps the first.
-    for (const name of ['Ida', 'Nova', 'Echo']) {
-      const s = sessions[name]!;
-      expect(s.tag, name).toBeNull();
-      expect(s.time!.y, name).toBeGreaterThanOrEqual(s.strong!.y + s.strong!.h);
+    expect(['Pim', 'Uma', 'Tom', 'Nova', 'Echo'].map(n => sessions[n]!.branch)).toEqual([null, null, 'main', 'fix/term-webgl', 'test/notifications']);
+    // The rhythm: project 32 px, 10 px after what is above; branch 24, session 46.
+    for (const [i, x] of r.entries()) {
+      expect(x.row, x.label).toMatchObject({ x: r[0]!.row.x, w: r[0]!.row.w, h: { project: 32, branch: 24, session: 46 }[x.kind as 'project'] });
+      if (i > 0) expect(x.row.y, x.label).toBe(r[i - 1]!.row.y + r[i - 1]!.row.h + (x.kind === 'project' ? 10 : 0));
+    }
+    // Every session's name in one column, shared branch or not.
+    expect(new Set(Object.values(sessions).map(s => s.name.x - s.row.x))).toEqual(new Set([34]));
+    // « + » without a hover, in one column; no counts while the project is open.
+    const projects = r.filter(x => x.kind === 'project');
+    expect(new Set(projects.map(x => x.add!.x)).size).toBe(1);
+    expect(projects.flatMap(x => x.counts).filter(b => b!.w > 0)).toEqual([]);
+    // The state, on the first line, 8 px from the row's edge; the topic under it, on the whole width.
+    for (const [name, s] of Object.entries(sessions)) {
       expect(s.row.x + s.row.w - (s.time!.x + s.time!.w), name).toBe(8);
+      expect(Math.abs(s.time!.y + s.time!.h / 2 - (s.name.y + s.name.h / 2)), name).toBeLessThanOrEqual(1);
+      if (s.topic) { expect(s.topic.y, name).toBeGreaterThanOrEqual(s.time!.y + s.time!.h - 1); expect(s.topic.x + s.topic.w, name).toBe(s.row.x + s.row.w - 8); }
     }
-    // What a waiting session waits for (#40 PR 3, design-ux: « Accord », « Question »), on its first line in place of its time:
-    // 18 px high, its right edge 6 px from the row's (its width follows the font; the edge does not).
     for (const [name, text] of [['Pim', 'Accord'], ['Tom', 'Question']] as const) {
-      const s = sessions[name]!;
-      expect(s.tagText, name).toBe(text);
-      expect(s.tag!.h, name).toBe(18);
-      expect(s.row.x + s.row.w - (s.tag!.x + s.tag!.w), name).toBe(6);
-      expect(s.tag!.y, name).toBeLessThan(s.strong!.y + s.strong!.h);
+      expect(sessions[name]!.tagText, name).toBe(text);
+      expect(sessions[name]!.tag!.h, name).toBe(18);
     }
+    expect([sessions.Nova!.ring, sessions.Echo!.ring, sessions.Ida!.ring]).toEqual([true, true, false]);
     // The session one is in (Pim, in front of the focused group): a raised row, its name semi-bold; the others are not.
     expect(sessions.Pim!.sel).toBe(true);
     expect(sessions.Pim!.weight).toBe('600');
     expect(sessions.Pim!.bg).not.toBe('rgba(0, 0, 0, 0)');
     for (const name of ['Ida', 'Nova', 'Echo', 'Tom']) { expect(sessions[name]!.sel, name).toBe(false); expect(sessions[name]!.weight, name).toBe('500'); }
-    // Count bubbles: 16 px square pills, right-aligned at the same column.
-    const bubbles = r.flatMap(x => x.bubbles);
-    expect(bubbles.length).toBe(9);  // two tallies per project, one count per branch
-    for (const b of bubbles) expect(b).toMatchObject({ w: 16, h: 16 });
-    expect(new Set(r.filter(x => x.kind === 'branch').map(x => x.bubbles[0]!.x))).toEqual(new Set([269]));
+    // Folded, the project counts: 16 px pills, and « + » has not moved.
+    await page.locator('.st-project .st-main').first().click();
+    await page.mouse.move(900, 900);
+    const folded = (await rows(page))[0]!;
+    expect(folded.counts.length).toBeGreaterThan(0);
+    for (const b of folded.counts) expect(b).toMatchObject({ w: 16, h: 16 });
+    expect(folded.add).toEqual(projects[0]!.add);
     // The activity bar's badge: 16 px, solid coral.
     expect(await page.locator('.ide-badge').first().boundingBox()).toMatchObject({ width: 16, height: 16 });
   });
@@ -165,106 +160,75 @@ for (const theme of ['dark', 'light'] as const) {
   }
 }
 
-// Issues #31 and #32 (state/pr/kl28-known-defects.md): a session row keeps its parts apart when room runs short. The name gives way
-// before the time or the waiting tag (#31, compact); the branch tag gives way before the name, and the sub-agents' count stays (#32, not
-// grouped by branch). Long names and a long branch, Léa with a folded sub-agent; no mouse over the tree (its tools would cover the time).
+// Issues #31 and #32: a session row keeps its parts apart when room runs short. The branch gives way first, down to three characters
+// and « … », then hides; then the name does; never the state nor the sub-agents' count. And the hover's actions never cover a tag.
 const LONG: Session[] = [
   mk('pim', { name: 'Pim', state: 'idle', branch: 'main', topic: 'Relire' }),
-  mk('kit', { name: 'Kit-avec-un-nom-tres-long', state: 'waiting_input', branch: 'main', topic: 'Une tâche', pending: { kind: 'question', text: 'Quel port ?', source: 'hook' } }),
-  mk('max', { name: 'Max-avec-un-nom-tres-long', state: 'working', branch: 'main', topic: 'Une autre tâche' }),
+  mk('kit', { name: 'Kit-avec-un-nom-tres-long', state: 'waiting_input', branch: 'feat/kit', topic: 'Une tâche au sujet bien trop long pour une ligne', pending: { kind: 'question', text: 'Quel port ?', source: 'hook' } }),
+  mk('max', { name: 'Max-avec-un-nom-tres-long', state: 'working', branch: 'feat/max', topic: 'Une autre tâche au sujet bien trop long pour une ligne' }),
   mk('lea', { name: 'Léa', state: 'idle', branch: 'feat/ide-shell-with-a-long-name', topic: 'Relire le fil', helpers: [{ id: 'h1', kind: 'Explore', task: 'Chercher', state: 'working' }] }),
-  mk('zed', { name: 'Zed', state: 'working', branch: 'main', topic: 'Corriger le build' })
+  mk('wanda', { name: 'Wanda', state: 'waiting_permission', branch: 'feat/ide-shell', worktree: true, topic: 'Un arbre à part', pending: { kind: 'permission', text: 'npm test', source: 'hook' } }),
+  mk('zed', { name: 'Zed', state: 'error', branch: 'x', topic: 'Corriger le build' })
 ];
-/** A session row's parts: the row, its name (the text alone), its branch tag, the sub-agents' count, its time or pill. */
+/** A session row's parts. The branch shows when it is on the name's line, not wrapped under it. */
 async function parts(page: Page, name: string) {
-  // By the name's own span: a row with sub-agents has its chevron's label first in its accessible name.
-  return page.locator('[role=treeitem]').filter({ has: page.locator('.st-aname', { hasText: new RegExp(`^${name}`) }) }).evaluate(r => {
-    const box = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right }; };
-    const name = r.querySelector<HTMLElement>('.st-aname');
-    const tag = r.querySelector<HTMLElement>('.st-btag');
-    const tagText = r.querySelector<HTMLElement>('.st-btag .st-btag-name');
-    return { row: box(r)!, name: box(name), nameCut: !!name && name.scrollWidth > name.clientWidth, tag: box(tag), tagCut: !!tagText && tagText.scrollWidth > tagText.clientWidth,
-      // The tag's name is shown when it sits on the tag's one line, not on the hidden second one.
-      // The tag's name is shown unless the tag is its icon alone (data-fit="icon", the name folded to nothing).
-      tagNameShown: !!tagText && tagText.getBoundingClientRect().width > 1,
-      iconOnly: tag?.dataset.fit === 'icon',
-      // The name's font: the topic's look (.st-main span) must not reach it.
-      nameFont: name ? getComputedStyle(name).fontSize + ' ' + getComputedStyle(name).fontWeight : '', lineFont: name ? getComputedStyle(name.parentElement!).fontSize + ' ' + getComputedStyle(name.parentElement!).fontWeight : '',
-      tagNameW: tagText?.getBoundingClientRect().width ?? 0,
-      ch: (() => { if (!tagText) return 0; const m = document.createElement('span'); m.textContent = '0'; tagText.append(m); const w = m.getBoundingClientRect().width; m.remove(); return w; })(),
-      kids: box(r.querySelector(':scope > .st-kids')), time: box(r.querySelector(':scope > .st-time')), timeText: r.querySelector(':scope > .st-time')?.textContent ?? '' };
+  return page.locator('.st-agent').filter({ has: page.locator('.st-aname', { hasText: new RegExp(`^${name}`) }) }).evaluate(r => {
+    const box = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return b.width === 0 ? null : { x: b.x, y: b.y, w: b.width, right: b.right, bottom: b.bottom }; };
+    const name = r.querySelector<HTMLElement>('.st-aname')!, on = r.querySelector<HTMLElement>('.st-on');
+    const shown = !!on && on.getBoundingClientRect().top < name.getBoundingClientRect().bottom - 2;
+    const ch = (() => { if (!on) return 0; const m = document.createElement('span'); m.textContent = '0'; on.append(m); const w = m.getBoundingClientRect().width; m.remove(); return w; })();
+    return { row: box(r)!, name: box(name)!, nameCut: name.scrollWidth > name.clientWidth, branch: shown ? { ...box(on)!, cut: on.scrollWidth > on.clientWidth } : null, ch,
+      end: box(r.querySelector('.st-end')), tag: box(r.querySelector('.at-tag')), acts: box(r.querySelector('.st-acts')), topic: box(r.querySelector('.st-topic')) };
   });
 }
-
-for (const theme of ['dark', 'light'] as const) {
-  test(`#31, compact, ${theme}: a long name ends with « … » before its time or its tag, which stay whole`, async ({ page }) => {
-    await scene(page, theme, LONG, { hideDone: true, dense: true, byBranch: true });
-    await page.mouse.move(900, 900);
-    for (const name of ['Kit', 'Max']) {
-      const p = await parts(page, name);
-      expect(p.nameCut, name).toBe(true);
-      expect(p.name!.right, name).toBeLessThanOrEqual(p.time!.x);
-      expect(p.time!.right, name).toBeLessThanOrEqual(p.row.right);
-    }
-    expect((await parts(page, 'Kit')).timeText).toBe('Question');
-    // A short name is not cut.
-    expect((await parts(page, 'Zed')).nameCut).toBe(false);
-  });
-
-  test(`#32, not grouped by branch, ${theme}: the name whole, then the branch tag shortened, then the sub-agents' count`, async ({ page }) => {
-    await scene(page, theme, LONG, { hideDone: true, dense: false, byBranch: false });
-    await page.mouse.move(900, 900);
-    const lea = await parts(page, 'Léa');
-    expect(lea.nameCut).toBe(false);
-    expect(lea.tag).not.toBeNull();
-    expect(lea.tag!.w).toBeGreaterThan(20);
-    expect(lea.tagCut).toBe(true);
-    expect(lea.tag!.x).toBeGreaterThanOrEqual(lea.name!.right);
-    expect(lea.tag!.right).toBeLessThanOrEqual(lea.kids!.x);
-    // A short branch is whole beside a short name.
-    const zed = await parts(page, 'Zed');
-    expect(zed.nameCut).toBe(false);
-    expect(zed.tagCut).toBe(false);
-    // A name longer than the line: the tag first, then the name gives way; both stay inside the row.
-    const kit = await parts(page, 'Kit');
-    expect(kit.nameCut).toBe(true);
-    expect(kit.tag!.right).toBeLessThanOrEqual(kit.time!.x);
-    // Too little room for three characters and « … »: the tag is its icon alone, in its smallest frame.
-    expect(kit.iconOnly).toBe(true);
-    expect(kit.tag!.w).toBeLessThanOrEqual(21);
-    expect(kit.tag!.w).toBeGreaterThanOrEqual(19);
-    expect(kit.tagNameShown).toBe(false);
-    // The name keeps the line's font.
-    expect(lea.nameFont).toBe(lea.lineFont);
-    // Léa's tag shows at least three characters before « … ».
-    expect(lea.tagNameShown).toBe(true);
-    expect(lea.tagNameW).toBeGreaterThanOrEqual(lea.ch * 4 - 1);
-  });
-}
-
-// #32 review (review-qa3, 2026-11-26): across explorer widths, compact and not, a branch tag is either its name with three characters
-// and « … » at least, or its icon alone in its smallest frame — never an empty frame beside a name cut for it.
-const SWEEP: Session[] = [...LONG, mk('wanda', { name: 'Wanda', state: 'working', branch: 'feat/ide-shell', worktree: true, topic: 'Un arbre à part' })];
-for (const dense of [true, false]) {
-  test(`#32, the branch tag across explorer widths, ${dense ? 'compact' : 'two lines'}`, async ({ page }) => {
-    for (const width of [180, 200, 220, 248, 320]) {
-      await page.context().clearCookies();
-      await scene(page, 'dark', SWEEP, { hideDone: true, dense, byBranch: false }, width);
-      await page.mouse.move(900, 900);
+for (const dense of [false, true]) {
+  test(`a session row across explorer widths, ${dense ? 'dense' : 'two lines'}: the branch gives way, then the name; no action over a tag`, async ({ page }) => {
+    for (const width of [180, 220, 248, 320]) {
+      await scene(page, 'dark', LONG, { hideDone: true, dense, byBranch: true }, width);
       for (const name of ['Kit', 'Max', 'Léa', 'Wanda', 'Zed', 'Pim']) {
+        const where = `${name} at ${width} px`;
+        await page.mouse.move(900, 900);
         const p = await parts(page, name);
-        const at = `${name} at ${width} px`;
-        if (!p.tag) continue;
-        // The icon alone in its whole frame: neither wider (an empty frame) nor narrower (the icon cut).
-        if (p.iconOnly) { expect(p.tag.w, at).toBeLessThanOrEqual(21); expect(p.tag.w, at).toBeGreaterThanOrEqual(19); }
-        else { expect(p.tagNameShown, at).toBe(true); expect(p.tagNameW, at).toBeGreaterThanOrEqual(p.ch * 4 - 1); }
-        // The session's name is cut only once its tag is its icon alone.
-        if (p.nameCut) expect(p.iconOnly, at).toBe(true);
-        // Nothing past the row's edge, and the tag before whatever follows it on the line.
-        expect(p.tag.right, at).toBeLessThanOrEqual(p.row.right);
-        if (p.kids) expect(p.tag.right, at).toBeLessThanOrEqual(p.kids.x);
-        if (dense && p.time) expect(p.tag.right, at).toBeLessThanOrEqual(p.time.x);
+        // Nothing meets the state, which stays whole inside the row.
+        expect(p.end!.right, where).toBeLessThanOrEqual(p.row.right);
+        for (const x of [p.name, p.branch, dense ? p.topic : null]) if (x) expect(x.right, where).toBeLessThanOrEqual(p.end!.x + 0.5);
+        if (p.branch) {
+          expect(p.branch.x, where).toBeGreaterThanOrEqual(p.name.right);
+          if (p.branch.cut) expect(p.branch.w, where).toBeGreaterThanOrEqual(p.ch * 4 - 1);
+        }
+        // The name is cut only once its branch is gone.
+        if (p.nameCut) expect(p.branch, where).toBeNull();
+        await page.locator('.st-agent').filter({ has: page.locator('.st-aname', { hasText: new RegExp(`^${name}`) }) }).hover();
+        const h = await parts(page, name);
+        expect(h.acts, where).not.toBeNull();
+        if (h.tag) expect(h.acts!.right <= h.tag.x || h.acts!.y >= h.tag.bottom - 0.5, `${where}: the actions beside or under the tag`).toBe(true);
       }
     }
+    // At the usual width a long branch is cut, not gone, and a short one whole.
+    await scene(page, 'dark', LONG, { hideDone: true, dense, byBranch: true }, 248);
+    expect((await parts(page, 'Léa')).branch?.cut).toBe(true);
+    expect((await parts(page, 'Zed')).branch?.cut).toBe(false);
+  });
+}
+
+// Narrow, a session's name keeps its place: the branch beside it, `main` as any other, shortens or goes first.
+for (const sideWidth of [200, 248]) {
+  test(`the branch gives way to the name (${sideWidth} px)`, async ({ page }, info) => {
+    await scene(page, 'dark', [...SESSIONS, mk('dev', { name: 'Relecteur-Ledge', state: 'waiting_input', branch: 'main', pending: { kind: 'question', text: 'Quel lot ?', source: 'hook' } })], undefined, sideWidth);
+    const tree = page.getByRole('tree').first();
+    await tree.screenshot({ path: info.outputPath(`narrow-${sideWidth}.png`) });
+    const lines = await tree.locator('.st-names').evaluateAll(els => els.map(el => {
+      const name = el.querySelector('.st-aname')!, on = el.querySelector('.st-on'), line = el.getBoundingClientRect(), n = name.getBoundingClientRect(), b = on?.getBoundingClientRect();
+      return { label: name.textContent, cut: name.scrollWidth > name.clientWidth + 1, room: line.width, need: name.scrollWidth, beside: !!b && b.top < line.bottom - 1, overlap: !!b && b.top < line.bottom - 1 && b.left < n.right };
+    }));
+    expect(lines.length).toBeGreaterThanOrEqual(6);
+    for (const l of lines) {
+      expect(l.overlap, `${l.label}: the branch over the name`).toBe(false);
+      // A name is cut only when the whole line is too short for it, and then no branch is beside it.
+      if (l.cut) { expect(l.need, l.label!).toBeGreaterThan(l.room - 1); expect(l.beside, l.label!).toBe(false); }
+    }
+    for (const name of ['Pim', 'Tom', 'Nova']) expect(lines.find(l => l.label === name)!.cut, name).toBe(false);
+    // `main` is short: it fits beside « Tom » in both.
+    expect(lines.find(l => l.label === 'Tom')!.beside).toBe(true);
   });
 }

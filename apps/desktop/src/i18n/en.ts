@@ -13,7 +13,6 @@ const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Desktop's copy in English, shaped by the French (see messages.ts, which loads it on demand). */
 export const en: Messages = {
   asks: {
-    pill: { decision: 'decision' },
     recommendedBy: (seat) => `Recommended by ${seat}`,
     details: 'Details', answerOther: 'Answer another way…',
     progress: (n, total) => `${n}/${total} answered · the answer goes with the last one`,
@@ -28,7 +27,6 @@ export const en: Messages = {
       outdated: (machine) => `Update Ledge on ${machine} to give this session a nickname.`
     },
     reorder: {
-      grip: 'Drag to move · Alt+↑ / Alt+↓',
       moved: (n, i, total, p) => `${n} is now ${i} of ${total} in ${p}.`,
       movedProject: (n, i, total) => `${n} is now ${i} of ${total} projects.`,
       fileInto: (n, p) => `Release to file ${n} in ${p}`,
@@ -38,7 +36,7 @@ export const en: Messages = {
     },
     rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name) => `The rig ${name} on the OpenRig page`, 
     label: 'Sidebar', newSession: 'New session', searchLabel: 'Search a session',
-    views: 'Views', atelier: 'Atelier', projects: 'Projects', newProject: 'New project', unassigned: 'No project',
+    views: 'Views', atelier: 'Atelier', projects: 'Projects', unassigned: 'No project',
     machines: 'Machines', agents: (n) => pluralEn(n, `${n} agent`, `${n} agents`), offline: 'offline', seatStopped: 'stopped', daemonUpdating: 'daemon updating', settings: 'Settings', shortcuts: 'Keyboard shortcuts',
     empty: {
       sessions: 'No session yet.', sessionsBody: 'A session runs an agent in a folder or a project.', newSession: 'Create a session',
@@ -52,9 +50,15 @@ export const en: Messages = {
     waitTag: { approval: 'Approval', question: 'Question', error: 'Error' },
     allow: 'Yes', deny: 'No', reply: 'Reply', see: 'View',
     ofHelper: (parent) => `↳ ${parent}`,
-    hideDone: 'Only projects with a live agent (H)', moreProjects: (n) => `+${n} ${pluralEn(n, 'project', 'projects')} with no live agent`,
-    dense: 'Compact mode (D)', byBranch: 'Group by branch (B)', branchTag: (b: string) => `Branch ${b}`,
-    machineTag: { tip: (m: string) => `Runs on ${m}`, off: (m: string) => `${m} is disconnected`, project: (m) => `Project of ${m}’s Ledge` }, foldAll: 'Fold all',
+    view: {
+      label: 'View options', hideDone: 'Hide what is finished',
+      hides: (n) => (n ? `Finished, and ${n} ${pluralEn(n, 'project', 'projects')} with no live agent` : 'Finished sessions'),
+      byBranch: 'Group by branch', dense: 'Dense view', foldAll: 'Fold all', unfoldAll: 'Unfold all', manage: 'Manage projects…'
+    },
+    requests: (n) => `${n} ${pluralEn(n, 'request', 'requests')}`,
+    requestsOut: (n, down) => `${n} ${pluralEn(n, 'request', 'requests')} further ${down ? 'down' : 'up'} the list`,
+    branchTag: (b: string) => `Branch ${b}`,
+    machineTag: { tip: (m: string) => `Runs on ${m}`, off: (m: string) => `${m} is disconnected`, project: (m) => `Project of ${m}’s Ledge` },
     remote: {
       hidden: (n) => `${n} hidden on this PC`, show: 'Show',
       offline: { title: (m) => `${m} disconnected`, body: 'Its projects come back when it reconnects.' },
@@ -66,10 +70,9 @@ export const en: Messages = {
     fold: (name) => `Fold ${name}`, unfold: (name) => `Unfold ${name}`,
     foldKids: (name) => `Hide ${name}’s subagents`,
     unfoldKids: (name) => `Show ${name}’s subagents`,
-    newHere: (name) => `New session in ${name}`,
+    newHere: (name) => `New session in ${name}`, newLoose: 'New session without a project',
     newOn: (branch) => `New session on ${branch}`,
-    filterProject: (name) => `Show only ${name} in the atelier`,
-    moreDone: (n) => `+${n} finished`,
+    moreDone: (n) => `${n} finished`,
     archiveOne: (name) => `Archive ${name}`,
     manageOne: (name) => `Manage ${name}’s session`,
     terminalOne: (name) => `Open ${name}’s terminal`,
@@ -84,7 +87,7 @@ export const en: Messages = {
     },
     ctx: {
       label: (name) => `Actions for ${name}`,
-      newHere: 'New session here', broadcast: 'Write to the whole project…', addFolder: 'Add a folder…', edit: 'Edit project…',
+      newHere: 'New session here', broadcast: 'Write to the whole project…', inAtelier: 'Show in the Atelier', addFolder: 'Add a folder…', edit: 'Edit project…',
       fold: 'Fold', unfold: 'Unfold', deleteProject: 'Delete project…', newSession: 'New session…', newProject: 'New project…',
       editOn: (m) => `Edit (on ${m})`, takeOver: 'Take over on this PC', hide: 'Hide on this PC',
       deleteAll: (n) => `Delete all (${n})…`,
@@ -323,6 +326,8 @@ export const en: Messages = {
   sections: { general: 'General', workspace: 'Workspace', appearance: 'Appearance', island: 'Island', notifications: 'Notifications', sounds: 'Sounds', dictation: 'Dictation', machines: 'Machines', openrig: 'OpenRig', mobile: 'Mobile access', projects: 'Projects', notes: 'Notes', shortcuts: 'Keyboard shortcuts', about: 'About' },
   settings: {
     nav: 'Settings sections', back: 'Back to the atelier',
+    search: { label: 'Search settings', none: 'No setting by that name.', found: (n, q) => `${n} ${pluralEn(n, 'setting', 'settings')} found for “${q}”.` },
+    families: { display: 'Display', alerts: 'Alerts', agents: 'Agents', devices: 'Devices', input: 'Input', ledge: 'Ledge' },
     saved: (what) => `Setting saved · ${what}`,
     hints: {
       general: 'Language, start-up, default agent, max context and updates.',
@@ -347,11 +352,12 @@ export const en: Messages = {
       several: (n: number) => `Mobile access: ${n} things to check`
     },
     workspace: {
+      opening: 'Opening', bars: 'Status bar and tabs',
       openSession: 'Open a session',
       active: 'In the active group', right: 'To the right', saved: (where: string) => `Open a session: ${where}`,
-      statusBar: 'Status bar', usage: 'Accounts’ usage limits',
+      usage: 'Accounts’ usage limits',
       usageSaved: (on: boolean) => (on ? 'Usage limits shown in the status bar' : 'Usage limits hidden from the status bar'),
-      tabs: 'Tabs', tabColour: 'Project colour on tabs',
+      tabColour: 'Project colour on tabs',
       tabColourHint: 'A line in the project’s colour on top of a session’s tab. A tab without a project has none.',
       tabColourSaved: (on: boolean) => (on ? 'Project colour shown on tabs' : 'Project colour removed from tabs'),
       alertBefore: 'Alert at', alertAfter: '% of a window (amber beyond)',
@@ -371,6 +377,7 @@ export const en: Messages = {
       dispositions: 'Layouts', apply: 'Apply', del: 'Delete'
     },
     general: {
+      blocks: { start: 'Start-up', sessions: 'Sessions', limits: 'Limits' },
       lang: 'Language', langHint: 'Applies at once, the notification area menu included.',
       langs: { fr: 'Français', en: 'English' },
       langFailed: 'English stays: French could not be loaded.',
@@ -412,6 +419,7 @@ export const en: Messages = {
       source: 'From the GitHub releases of kl-ledge/ledge.', check: 'Check'
     },
     appearance: {
+      blocks: { colors: 'Colors', reading: 'Readability' },
       profile: 'Profile', avatar: 'Profile photo', avatarHint: 'Beside « You » in a session’s thread. Choose an image or drop it on the disc. It stays on this PC.',
       avatarFile: 'Profile photo file', avatarChoose: 'Choose an image…', avatarRemove: 'Remove the photo',
       avatarSaved: 'Profile photo', avatarRemoved: 'Profile photo removed',
@@ -806,6 +814,7 @@ export const en: Messages = {
       }
     },
     island: {
+      place: 'Position',
       bannerTitle: 'The island has no settings of its own any more.',
       bannerBody: 'It lets you know when an agent needs you: allow or answer in one gesture, or open the session in Ledge Desktop.',
       outdated: 'The local daemon is too old for the island’s settings: update it.',
@@ -936,7 +945,7 @@ export const en: Messages = {
     title: 'Keyboard shortcuts',
     intro: 'Active while the window has focus. Navigation keys stay available for typing and the terminal when they have focus.',
     outro: 'Ctrl / ⌘ K opens the search from any view. Y and N only act on the pinned request of the open session, never while typing.',
-    rows: [['Ctrl / ⌘ K','Search and open a session'],['Ctrl ,','Open the settings'],['Alt 1…9','Jump to the main sessions'],['Alt ← / →','Previous / next session'],['J / K or ↓ / ↑','Walk through the sessions (atelier)'],['Enter','Open the selected session'],['← / →','Fold / unfold a project (sidebar)'],['Alt ↑ / ↓','Move the session or the project up / down (sidebar)'],['Alt Home','To the top of the project, or of the list (sidebar)'],['E','Archive the selected session'],['H','Only projects with a live agent, or all (sidebar)'],['Ctrl ⇧ E','Focus the sidebar'],['N','New session'],['+ / −','Zoom the atelier in / out'],['0','Fit the atelier to the screen'],['Ctrl + wheel / pinch','Zoom under the pointer or the fingers'],['Space + drag','Pan the view'],['R','Write a reply to the agent'],['Y / N','Allow / deny the pending request'],['1…9','Pick a suggested answer'],['J / K','Next / previous file (Changes tab)'],['Ctrl `','Switch between the thread and the agent’s screen, the keyboard follows'],['Shift + drag, then Ctrl C','Copy from a terminal'],['Esc','Close the menu or dialog, or step back (task detail, atelier filter)'],['?','Show these shortcuts']],
+    rows: [['Ctrl / ⌘ K','Search and open a session'],['Ctrl ,','Open the settings'],['Alt 1…9','Jump to the main sessions'],['Alt ← / →','Previous / next session'],['J / K or ↓ / ↑','Walk through the sessions (atelier)'],['Enter','Open the selected session'],['← / →','Fold / unfold a project (sidebar)'],['Alt ↑ / ↓','Move the session or the project up / down (sidebar)'],['Alt Home','To the top of the project, or of the list (sidebar)'],['E','Archive the selected session'],['H','Hide what is finished, or show it all (sidebar)'],['Ctrl ⇧ E','Focus the sidebar'],['Ctrl N or N','New session'],['+ / −','Zoom the atelier in / out'],['0','Fit the atelier to the screen'],['Ctrl + wheel / pinch','Zoom under the pointer or the fingers'],['Space + drag','Pan the view'],['R','Write a reply to the agent'],['Y / N','Allow / deny the pending request'],['1…9','Pick a suggested answer'],['J / K','Next / previous file (Changes tab)'],['Ctrl `','Switch between the thread and the agent’s screen, the keyboard follows'],['Shift + drag, then Ctrl C','Copy from a terminal'],['Esc','Close the menu or dialog, or step back (task detail, atelier filter)'],['?','Show these shortcuts']],
     ide: { title: 'Tabs and groups', rows: [['Ctrl W','Close the tab, or the empty group'],['Ctrl ⇧ T','Reopen the last closed tab'],['Ctrl Tab / Ctrl ⇧ Tab','Next / previous tab of the group'],['Ctrl PgDn / PgUp','Next / previous tab of the group'],['Ctrl 1…9','Go to group N, from a terminal too'],['Ctrl ⇧ `','Leave the terminal for its tab (← / → walk the tabs), or go back into it'],['Ctrl Alt ← / →','Move the tab to the group on the left / right'],['Ctrl Alt ↑ / ↓','Move the tab to the group above / below'],['Ctrl \\','Split right'],['Ctrl B','Show / hide the sidebar'],['Ctrl J','Show / hide the bottom panel (terminals)'],['Ctrl /','Open or close Tasks']] }
   },
   tray: { open: 'Open Ledge Desktop', newSession: 'New session', dnd: 'Do not disturb', dndOff: 'Resume alerts', quit: 'Quit Ledge Desktop' },
@@ -996,7 +1005,6 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
-      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
       messages: 'Messages',
@@ -1030,13 +1038,16 @@ export const en: Messages = {
   },
   /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
   tasks: {
-    filters: 'Filters', all: 'All', open: 'Open', closed: 'Closed', giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
+    filters: 'States shown', stage: { open: 'Waiting', taken: 'Running', closed: 'Finished' }, giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
     none: 'No task.', result: 'Result', reason: 'Reason', log: 'History', from: (giver: string, owner: string) => `from ${giver} to ${owner}`, close: 'Close',
     // The IDE's right panel (lot 12, docs/mockups/ledge-ide-tasks-history.html): the detail's way back, the filtered and the waiting lists.
-    back: 'Tasks', noneFiltered: 'No task matches these filters.', clearFilters: 'Clear filters',
+    back: 'Tasks', noneFiltered: 'No task matches these filters.', resetFilters: 'Back to the default view', allHidden: 'Every state is hidden.',
+    noneLive: 'Nothing waiting or running.', seeClosed: (n: number) => `See the finished ones (${n})`,
+    closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
+    you: 'you', yourAnswer: 'waits for your answer',
     connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
-    state: { open: 'to take', taken: 'taken', done: 'done', refused: 'refused', dropped: 'dropped' },
+    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
+    state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },
     noNews: (m: string, since: string) => `no news from ${m} since ${since}`,
     lost: 'result probably lost',
     seenAt: (when: string) => `state seen at ${when}`,
@@ -1160,6 +1171,8 @@ export const en: Messages = {
       title: 'Subagents',
       working: (n) => `${n} working`,
       waiting: (n) => `${n} waiting`,
+      count: (n) => pluralEn(n, `${n} subagent`, `${n} subagents`),
+      approvals: (n) => pluralEn(n, `${n} waits for your approval`, `${n} wait for your approval`),
       waitsApproval: 'Waiting for your approval',
       waitsQuestion: 'Asking you a question',
       openPage: 'Open full page'
@@ -1167,6 +1180,7 @@ export const en: Messages = {
     commandsDock: {
       label: 'Background commands',
       title: 'Commands',
+      count: (n) => pluralEn(n, `${n} command`, `${n} commands`),
       running: (n) => `${n} in the background`,
       since: (at) => `running since ${at}`
     },
@@ -1577,7 +1591,7 @@ export const en: Messages = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · given by ${giver} · ${state}`,
-      seeTasks: 'See the tasks', pinned: 'Current task'
+      state: { open: 'to take', taken: 'taken' }, seeTasks: 'See the tasks', pinned: 'Current task'
     },
     notice: {
       task: 'TASK', taskFrom: (name: string) => `Task from ${name}`, seeTask: 'See the task',
@@ -1663,14 +1677,16 @@ export const en: Messages = {
     modelHints: { 'claude:fable': 'The most capable', 'claude:opus': 'Very capable, slower', 'claude:sonnet': 'Balanced, everyday use', 'claude:haiku': 'Fast and economical' } as Record<string, string>,
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     modal: {
-      opensIn: { active: 'Opens in the active group.', right: 'Opens in a group on the right.' },
-      keys: 'Ctrl+Enter launches, Escape closes.',
-      project: 'Project', where: 'Where to work', onBranch: (b) => `On ${b}, in the project folder`, inFolder: 'In the project folder',
-      agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
-      open: 'Open', openActive: 'In the active group', openRight: 'On the right',
+      project: 'Project', agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
+      placeholder: 'What should the agent do? Optional: it can also wait for your first message.',
+      unheardEmpty: 'Nothing heard: click Launch again to start without a message.', unheard: 'Nothing heard: click Launch again to start.',
+      noFolder: 'Choose a folder', labelled: (k, v) => `${k}: ${v}`,
       limit: (pct, reset) => `5 h limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitMonth: (pct, reset) => `Monthly limit ${pct}${reset ? ` · resets ${reset}` : ''}`,
       limitWeek: (pct, reset) => `Weekly limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitUnread: 'Limit not read',
-      offline: 'offline', launch: 'Launch', launchKeys: 'Ctrl Enter', cancel: 'Cancel',
+      limitHead: '5 h limit', limitOver: { month: 'month', seven_day: 'week' }, unread: 'not read', limitTag: (pct) => `limit ${pct} %`,
+      limitNames: { five_hour: '5 h limit', month: 'monthly limit', seven_day: 'weekly limit' },
+      limitNear: (limit, agent, reached, reset) => `${agent}’s ${limit} ${reached ? 'is reached' : 'is nearly reached'}${reset ? ` · resets ${reset}` : ''}`,
+      offline: 'offline', launch: 'Launch', launchActive: 'Launch in the active group', launchRight: 'Launch on the right', whereToOpen: 'Where to open it', launchKeys: 'Ctrl Enter',
       name: 'Name', renameTip: 'Rename', editHint: (n) => `Enter keeps the name · Esc goes back to ${n}`,
       cleaned: (n) => `The session will be called ${n}: spaces and punctuation are removed.`,
       nameTaken: (n, p) => `${n} is already the name of a session in ${p}. Choose another name, or leave it empty.`,

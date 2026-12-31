@@ -16,6 +16,25 @@ export interface CommandsDockProps {
   now: number;
 }
 
+/** The commands, a row each: the tray's list, and the small chat's (WorkLine). */
+export function CommandList({ commands, now }: Pick<CommandsDockProps, 'commands' | 'now'>): JSX.Element {
+  const { t, lang } = useI18n();
+  const tc = t.session.commandsDock;
+  return (
+    <ul className="sa-list">
+      {commands.map(c => (
+        <li key={c.id}>
+          <div className="sa-row" data-dock-command={c.id} title={`${c.label} · ${tc.since(clock(c.since))}`}>
+            <span className="sa-row-mark" aria-hidden="true"><Icon d={SHELL_ICONS.terminal} size={13} /></span>
+            <span className="sa-row-act">{c.label}</span>
+            <span className="sa-row-time mono">{fmtDur(Math.max(0, now - Date.parse(c.since)), lang)}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The « Commandes » tray above the reply field (docs/mockups/ledge-shell-dock.md, approved 2026-12-31): the commands Claude Code
  * left running in the background, in the subagents tray's look. Ledge knows only their start and their end, so a row has no
@@ -23,7 +42,7 @@ export interface CommandsDockProps {
  * says the rest.
  */
 export const CommandsDock = memo(function CommandsDock({ commands, stacked, detached, now }: CommandsDockProps): JSX.Element | null {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const tc = t.session.commandsDock;
   const [folded, setFolded] = useState(false);
   if (commands.length === 0) return null;
@@ -39,17 +58,7 @@ export const CommandsDock = memo(function CommandsDock({ commands, stacked, deta
         <span className="sa-chev" aria-hidden="true"><Icon d={SHELL_ICONS.chevronDown} size={13} /></span>
       </button>
       {!folded && (
-        <ul className="sa-list">
-          {commands.map(c => (
-            <li key={c.id}>
-              <div className="sa-row" data-dock-command={c.id} title={`${c.label} · ${tc.since(clock(c.since))}`}>
-                <span className="sa-row-mark" aria-hidden="true"><Icon d={SHELL_ICONS.terminal} size={13} /></span>
-                <span className="sa-row-act">{c.label}</span>
-                <span className="sa-row-time mono">{fmtDur(Math.max(0, now - Date.parse(c.since)), lang)}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <CommandList commands={commands} now={now} />
       )}
     </div>
   );

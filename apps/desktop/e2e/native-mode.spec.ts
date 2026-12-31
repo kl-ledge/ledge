@@ -120,9 +120,11 @@ for (const theme of ['dark', 'light'] as const) {
     await page.keyboard.press('n');
     const form = page.locator('.launch-modal');
     await expect(form).toBeVisible();
+    await form.getByRole('button', { name: /^Agent :/ }).click();
     const tiles = form.locator('.launch-modal-agent');
     await expect(tiles).toHaveCount(2);
     await tiles.filter({ hasText: 'Codex' }).click();
+    await page.keyboard.press('Escape');
     const alert = form.getByRole('alert');
     await expect(alert).toContainText('Codex n’est pas installé sur ce PC.');
     await expect(form.getByRole('button', { name: /^Lancer/ })).toHaveAttribute('aria-disabled', 'true');
@@ -141,7 +143,9 @@ for (const theme of ['dark', 'light'] as const) {
     await page.keyboard.press('Escape');
     await page.locator('.ide-dock').getByRole('button', { name: 'Nouvelle session (N)' }).first().click();
     const form = page.locator('.launch-modal');
+    await form.getByRole('button', { name: /^Agent :/ }).click();
     await form.locator('.launch-modal-agent').filter({ hasText: 'Codex' }).click();
+    await page.keyboard.press('Escape');
     await expect(form.getByRole('alert')).toContainText('Ledge ne peut pas lancer le Codex installé avec npm.');
     await form.screenshot({ path: `e2e/.results/windows-native-lancer-npm-${theme}.png` });
   });

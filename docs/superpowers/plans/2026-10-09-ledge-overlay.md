@@ -1142,7 +1142,7 @@ import { Bubble } from '../src/surface/Bubble';
 import { fakeSession } from './mockDaemon';
 
 const perm = fakeSession('a', { state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', tool: 'Bash', source: 'hook' } });
-const q = fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', state: 'waiting_input', pending: { kind: 'question', text: 'Which strategy?', options: ['Backfill', 'Shadow'], source: 'hook' } });
+const q = fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', state: 'waiting_input', pending: { kind: 'question', text: 'Which strategy?', options: ['Backfill', 'Shadow'], source: 'hook' } });
 
 describe('<Bubble>', () => {
   it('speaks in the bot name and offers Deny/Approve for a permission', () => {
@@ -1261,7 +1261,7 @@ import { fakeSession } from './mockDaemon';
 
 const sessions = [
   fakeSession('a', { state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } }),
-  fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z' }),
+  fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z' }),
   fakeSession('c', { name: 'Bix', source: 'hook_only', tmuxSession: null, startedAt: '2026-10-09T18:02:00.000Z' }),
   fakeSession('d', { name: 'Lu', state: 'exited', exitCode: 0, startedAt: '2026-10-09T18:03:00.000Z' })
 ];
@@ -1280,12 +1280,12 @@ describe('<SessionList>', () => {
   it('numbers rows when opened from the keyboard', () => {
     render(<SessionList sessions={sessions} visible numbered selectedId="b" dnd={false} onToggleDnd={() => {}} onOpen={() => {}} onClose={() => {}} />);
     expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /speos-api/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: /sigma-api/ })).toHaveAttribute('aria-current', 'true');
   });
   it('clicks open a row, toggle dnd and collapse', () => {
     const onOpen = vi.fn(), onToggleDnd = vi.fn(), onClose = vi.fn();
     render(<SessionList sessions={sessions} visible numbered={false} selectedId={null} dnd onToggleDnd={onToggleDnd} onOpen={onOpen} onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: /speos-api/ })); expect(onOpen).toHaveBeenCalledWith('b');
+    fireEvent.click(screen.getByRole('button', { name: /sigma-api/ })); expect(onOpen).toHaveBeenCalledWith('b');
     fireEvent.click(screen.getByLabelText('Do not disturb')); expect(onToggleDnd).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Do not disturb' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' })); expect(onClose).toHaveBeenCalled();
@@ -1610,7 +1610,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   daemonStore.reset(); mock = await createMockDaemon();
-  mock.sessions.set('a', fakeSession('a')); mock.sessions.set('b', fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z' }));
+  mock.sessions.set('a', fakeSession('a')); mock.sessions.set('b', fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z' }));
   client = createDaemonClient({ url: mock.url, WebSocketImpl: WebSocket as never }); attachClient(client); client.connect();
   await sleep(100);
 });
@@ -1627,14 +1627,14 @@ describe('<Surface>', () => {
 
   it('an ask grows the bot, unfolds the bubble at its slot, approve sends the decision, then it folds back', async () => {
     render(<Surface screenH={1080} theme="dark" client={client} dnd={false} onToggleDnd={() => {}} />);
-    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } })); await sleep(50); });
+    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' } })); await sleep(50); });
     expect(surface()).toHaveStyle({ width: '28px' });
     await act(async () => { vi.advanceTimersByTime(260); });
     expect(surface()).toHaveStyle({ width: '336px', height: '128px' });
     expect(screen.getByText('Pim needs your approval')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(mock.received).toContainEqual({ type: 'session.decide', id: 'b', decision: 'accept' }));
-    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'working' })); await sleep(50); vi.advanceTimersByTime(900); });
+    await act(async () => { mock.upsert(fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', startedAt: '2026-10-09T18:01:00.000Z', state: 'working' })); await sleep(50); vi.advanceTimersByTime(900); });
     expect(surface()).toHaveStyle({ width: '28px' });
   });
 
@@ -1643,9 +1643,9 @@ describe('<Surface>', () => {
     fireEvent.mouseEnter(document.querySelectorAll('[data-hotzone]')[0]!);
     await act(async () => { vi.advanceTimersByTime(180); });
     expect(surface()).toHaveStyle({ width: '380px' });
-    fireEvent.click(screen.getByRole('button', { name: /speos-api/ }));
+    fireEvent.click(screen.getByRole('button', { name: /sigma-api/ }));
     expect(surface()).toHaveStyle({ width: '420px' });
-    expect(screen.getByText('Pim · speos-api')).toBeInTheDocument();
+    expect(screen.getByText('Pim · sigma-api')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to sessions' }));
     expect(surface()).toHaveStyle({ width: '380px' });
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
@@ -2102,8 +2102,8 @@ mod tests {
     use super::title_matches;
     #[test] fn matches_bot_title_or_terminal() {
         assert!(title_matches("Otto · harness-assistant - Windows Terminal", "Otto · harness-assistant"));
-        assert!(title_matches("PowerShell - Windows Terminal", "Pim · speos-api"));
-        assert!(!title_matches("Visual Studio Code", "Pim · speos-api"));
+        assert!(title_matches("PowerShell - Windows Terminal", "Pim · sigma-api"));
+        assert!(!title_matches("Visual Studio Code", "Pim · sigma-api"));
     }
 }
 ```

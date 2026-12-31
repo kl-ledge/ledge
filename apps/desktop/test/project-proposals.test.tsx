@@ -228,7 +228,7 @@ describe('a scan cut short', () => {
   it('a name found in a remote or a manifest, not in a folder: proposed with that reason (#22)', async () => {
     const { user, dialog } = await openNew([
       { path: '/home/me/src/es-front', branch: 'main', remote: 'gitlab.example.com/communication-platform/es-front' },
-      { path: '/home/me/src/es-back', branch: 'main', manifest: '@speos/communication-api' }
+      { path: '/home/me/src/es-back', branch: 'main', manifest: '@sigma/communication-api' }
     ]);
     await user.click(dialog.getByRole('textbox', { name: 'Name' }));
     await user.paste('Communication');
@@ -237,7 +237,7 @@ describe('a scan cut short', () => {
     expect(prop.getByRole('checkbox', { name: 'Keep es-front (Local)' }).closest('li')!.querySelector('.pe-why'))
       .toHaveTextContent('Ledge · Remote gitlab.example.com/communication-platform/es-front close to “communication”');
     expect(prop.getByRole('checkbox', { name: 'Keep es-back (Local)' }).closest('li')!.querySelector('.pe-why'))
-      .toHaveTextContent('Ledge · Manifest “@speos/communication-api” close to “communication”');
+      .toHaveTextContent('Ledge · Manifest “@sigma/communication-api” close to “communication”');
   });
 
   it('« nothing free » after a limited scan does not claim completeness', async () => {

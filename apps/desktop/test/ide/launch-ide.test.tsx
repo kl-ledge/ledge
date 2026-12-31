@@ -65,7 +65,7 @@ describe('the IDE’s New session', () => {
     const form = within(await screen.findByRole('dialog', { name: 'Nouvelle session' }));
     expect(document.querySelector('.modal')!.firstElementChild!.nextElementSibling).toHaveClass('launch-modal');
     expect(document.querySelector('.modal')).not.toHaveClass('composer-modal');
-    expect(form.getByRole('radio', { name: 'Dans le groupe actif' })).toBeChecked();
+    expect(form.getByRole('button', { name: /^Lancer Ctrl/ })).toBeVisible();
     await waitFor(() => expect(groups()[1]).toHaveClass('dv-active-group'));
   });
 
@@ -76,7 +76,7 @@ describe('the IDE’s New session', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     await user.keyboard('n');
     const form = within(await screen.findByRole('dialog', { name: 'Nouvelle session' }));
-    expect(form.getByRole('radio', { name: 'À droite' })).toBeChecked();
+    expect(form.getByRole('button', { name: /^Lancer à droite/ })).toBeVisible();
     const name = await fillAndLaunch(d, user);
     await waitFor(() => expect(groups()).toHaveLength(2));
     expect(tabsIn(groups()[1]!)).toEqual([name]);
@@ -203,7 +203,6 @@ describe('the IDE’s New session, its name in the title (docs/mockups/ledge-sid
     expect(form.getByText('Nova est déjà le nom d’une session de Ledge. Choisissez un autre nom, ou laissez vide.')).toBeVisible();
     await user.keyboard('{Control>}{Enter}{/Control}');
     expect(form.getByRole('button', { name: /^Lancer/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(form.getByText('Choisissez un autre nom pour la session')).toBeVisible();
     expect(launches(d)).toHaveLength(0);
     await user.keyboard('{Escape}');
     expect(dialog()).not.toBeNull();

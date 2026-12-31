@@ -11,7 +11,7 @@ const activeTab = () => screen.queryAllByRole('tab').filter(t => t.closest('.dv-
 const abar = () => within(screen.getByRole('toolbar', { name: 'Atelier' }));
 
 describe('the sidebar tree', () => {
-  it('lists projects, folds a single branch, and hides Bix behind +1 finished', async () => {
+  it('lists projects and their sessions, and hides Bix behind « 1 finished »', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
     expect(tree.getByRole('button', { name: /^Ledge/ })).toBeVisible();
@@ -21,10 +21,10 @@ describe('the sidebar tree', () => {
     expect(tree.getByRole('button', { name: /^Nova/ })).toBeVisible();
     expect(tree.getByRole('button', { name: /^Rio/ })).toBeVisible();
     expect(tree.queryByRole('button', { name: /^Bix/ })).toBeNull();
-    // Payment and No project have one branch, so the session sits on the project (level 2). Ledge has desktop and main, so Otto sits under a branch (level 3).
+    // No two sessions share a branch: each sits on its project.
     expect(tree.getByRole('treeitem', { name: /Nova/ })).toHaveAttribute('aria-level', '2');
-    expect(tree.getByRole('treeitem', { name: /Otto/ })).toHaveAttribute('aria-level', '3');
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    expect(tree.getByRole('treeitem', { name: /Otto/ })).toHaveAttribute('aria-level', '2');
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     expect(tree.getByRole('button', { name: /^Bix/ })).toBeVisible();
     expect(tree.queryByRole('button', { name: 'Archive' })).toBeNull();
   });
@@ -37,23 +37,42 @@ describe('the sidebar tree', () => {
     expect(JSON.parse(localStorage.getItem('desktop.overview')!).view).toBe('atelier');
   });
 
-  it('opens a session from its row and filters the atelier from the project row', async () => {
+  it('a click on a project folds it and leaves the open session in place; its menu shows it in the Atelier', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
     await user.click(side.getByRole('button', { name: /^Otto/ }));
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Otto'));
-    // The project row: the Atelier tab, filtered on that project (its bar names it).
-    await user.click(side.getByRole('button', { name: /^Payment/ }));
+    const ledge = side.getByRole('button', { name: /^Ledge/ });
+    await user.click(ledge);
+    expect(side.queryByRole('button', { name: /^Otto/ })).toBeNull();
+    expect(activeTab()).toHaveAccessibleName('Otto');
+    // Folded, it says what its sessions said, and it is the tree's tab stop in the open one's place.
+    expect(ledge.closest('.st-row')!.querySelector('.st-tally')).toBeVisible();
+    expect(ledge.closest('.st-row')).toHaveAttribute('data-waits', '1');
+    expect(ledge).toHaveAttribute('tabindex', '0');
+    // Its counts unfold it as its name does.
+    await user.click(ledge.closest('.st-row')!.querySelector('.st-tally')!);
+    expect(side.getByRole('button', { name: /^Otto/ })).toBeVisible();
+    expect(ledge.closest('.st-row')!.querySelector('.st-tally')).not.toBeVisible();
+    fireEvent.contextMenu(side.getByRole('button', { name: /^Payment/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Atelier'));
     expect(abar().getByText('Payment Service Platform Migration Europe')).toBeVisible();
   });
 
-  it('unfolds two branches of the same project', async () => {
-    const sessions = [...listSessions(), fakeSession('wren', { name: 'Wren', cwd: '/w/ledge', state: 'working', branch: 'release-0.6', worktree: true })];
-    const { side } = await boot({ projects: PROJECTS, sessions });
+  it('one heading for a branch two sessions share, at the first of them; a branch of one is on its row, main as any other', async () => {
+    const at = (n: number) => new Date(Date.UTC(2026, 9, 18, 10, n)).toISOString();
+    const on = (id: string, n: number, branch: string, worktree = false) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'working', branch, worktree, startedAt: at(n) });
+    const { side, user } = await boot({ projects: PROJECTS, sessions: [on('Ana', 1, 'main'), on('Bob', 2, 'feat/x', true), on('Cy', 3, 'solo', true), on('Dan', 4, 'feat/x', true)] });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-    expect(tree.getByRole('button', { name: 'desktop' })).toBeVisible();
-    expect(tree.getByRole('button', { name: 'release-0.6' })).toBeVisible();
-    expect(tree.getByText('wt')).toBeVisible();
+    const keys = () => tree.getAllByRole('treeitem').map(r => (r.querySelector('.st-names') ?? r.querySelector('.st-main'))!.textContent).slice(1);
+    expect(keys()).toEqual(['Anamain', 'feat/x', 'Bob', 'Dan', 'Cysolo']);
+    const heading = tree.getByRole('button', { name: 'feat/x' });
+    // « wt » is in the tooltip.
+    expect(heading).toHaveAttribute('title', 'Branch feat/x · Linked worktree');
+    expect(tree.getByRole('button', { name: /^Cy/ })).toHaveAttribute('title', 'Branch solo · Linked worktree');
+    expect(tree.getByRole('treeitem', { name: /^Bob/ })).toHaveAttribute('aria-level', '3');
+    await user.click(heading);
+    expect(keys()).toEqual(['Anamain', 'feat/x2', 'Cysolo']);
   });
 
   it('a right click on Otto opens the session menu', async () => {
@@ -87,77 +106,107 @@ describe('the sidebar tree', () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
   });
 
-  it('the Projects heading has hide, compact, fold-all and new-project', async () => {
+  it('the View menu: finished, branches, dense, fold and unfold all, manage; no new-project in the header', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
     const projects = within(side.getByRole('region', { name: 'Projects' }));
-    const hide = projects.getByRole('button', { name: 'Only projects with a live agent (H)' });
-    const compact = projects.getByRole('button', { name: 'Compact mode (D)' });
-    expect(hide).toHaveAttribute('aria-pressed', 'true');
-    expect(compact).toHaveAttribute('aria-pressed', 'false');
-    expect(projects.getByRole('button', { name: 'Fold all' })).toBeVisible();
-    expect(projects.getByRole('button', { name: 'New project' })).toBeVisible();
+    expect(projects.queryByRole('button', { name: 'New project' })).toBeNull();
+    const choose = async (role: 'menuitemcheckbox' | 'menuitem', name: string) => {
+      await user.click(projects.getByRole('button', { name: 'View options' }));
+      await user.click(within(screen.getByRole('menu', { name: 'View options' })).getByRole(role, { name }));
+      expect(screen.queryByRole('menu')).toBeNull();
+    };
+    await user.click(projects.getByRole('button', { name: 'View options' }));
+    expect(within(screen.getByRole('menu', { name: 'View options' })).getAllByRole('menuitemcheckbox').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-checked'), b.getAttribute('aria-keyshortcuts')])).toEqual([
+      ['Hide what is finished', 'true', 'H'], ['Group by branch', 'true', 'B'], ['Dense view', 'false', 'D']
+    ]);
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Hide what is finished' })).toHaveAccessibleDescription(/^Finished/);
+    // The arrows walk the switches and the items alike.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Fold all' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(projects.getByRole('button', { name: 'View options' })).toHaveFocus();
 
-    await user.click(hide);
+    await choose('menuitemcheckbox', 'Hide what is finished');
     expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
-    expect(hide).toHaveAttribute('aria-pressed', 'false');
-
-    await user.click(compact);
+    await choose('menuitemcheckbox', 'Dense view');
     expect(screen.getByRole('complementary', { name: /sidebar/i })).toHaveClass('st-dense');
-    expect(compact).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(projects.getByRole('button', { name: 'Fold all' }));
+    await choose('menuitem', 'Fold all');
     expect(side.queryByRole('button', { name: /^Otto/ })).toBeNull();
     expect(side.getByRole('button', { name: /^Ledge/ })).toBeVisible();
-
-    await user.click(projects.getByRole('button', { name: 'New project' }));
-    expect(screen.getByRole('dialog', { name: 'New project' })).toBeVisible();
+    await choose('menuitem', 'Unfold all');
+    expect(side.getByRole('button', { name: /^Otto/ })).toBeVisible();
+    await choose('menuitem', 'Manage projects…');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
   });
 
-  it('released, « Group by branch » lists the agents flat, each with its branch as a tag', async () => {
-    const sessions = [...listSessions(), fakeSession('wren', { name: 'Wren', cwd: '/w/ledge', state: 'working', branch: 'main', topic: 'Ranger la release' })];
-    const { side, user } = await boot({ projects: PROJECTS, sessions });
-    const projects = within(side.getByRole('region', { name: 'Projects' }));
-    const group = projects.getByRole('button', { name: 'Group by branch (B)' });
-    expect(group).toHaveAttribute('aria-pressed', 'true');
-    const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-    expect(tree.getByRole('button', { name: 'desktop' })).toBeVisible();
-    expect(tree.queryByTitle('Branch desktop')).toBeNull();
-
-    await user.click(group);
-    expect(group).toHaveAttribute('aria-pressed', 'false');
-    expect(tree.queryByRole('button', { name: 'desktop' })).toBeNull();
-    expect(tree.queryByRole('button', { name: 'main' })).toBeNull();
-    // Every agent sits on its project (level 2), its branch on its row: the other branches stand out, the default one stays quiet.
-    const otto = tree.getByRole('treeitem', { name: /Otto/ });
-    expect(otto).toHaveAttribute('aria-level', '2');
-    expect(within(otto).getByTitle('Branch desktop')).toHaveClass('st-btag');
-    expect(within(otto).getByTitle('Branch desktop')).not.toHaveClass('default');
-    expect(within(tree.getByRole('treeitem', { name: /Wren/ })).getByTitle('Branch main')).toHaveClass('default');
-    // No branch known (no repository): no tag.
-    expect(within(tree.getByRole('treeitem', { name: /Nova/ })).queryByTitle(/^Branch /)).toBeNull();
-    expect(JSON.parse(localStorage.getItem('desktop.sidebar')!).byBranch).toBe(false);
-  });
-
-  it('B in the tree switches between the agents list and the branches', async () => {
+  it('« New session » opens the launch window as Ctrl N does, a project\'s « + » on that project', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
+    const add = side.getByRole('button', { name: 'New session in Payment Service Platform Migration Europe' });
+    expect(add).toBeVisible();
+    await user.click(add);
+    const form = within(await screen.findByRole('dialog', { name: 'New session' }));
+    expect(form.getByRole('button', { name: /^Project: Payment/ })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(side.getByRole('button', { name: 'New session' }));
+    expect(within(await screen.findByRole('dialog', { name: 'New session' })).getByRole('button', { name: /^Project: Ledge/ })).toBeVisible();
+  });
+
+  it('not grouped, each session has its branch after its name', async () => {
+    localStorage.setItem('desktop.sidebar', JSON.stringify({ hideDone: true, dense: false, byBranch: false }));
+    const wren = fakeSession('wren', { name: 'Wren', cwd: '/w/ledge', state: 'working', branch: 'desktop' });
+    const { side } = await boot({ projects: PROJECTS, sessions: [...listSessions(), wren] });
+    const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
+    expect(tree.queryByRole('button', { name: 'desktop' })).toBeNull();
+    for (const name of [/^Otto/, /^Wren/]) {
+      const row = tree.getByRole('treeitem', { name });
+      expect(row).toHaveAttribute('aria-level', '2');
+      expect(row.querySelector('.st-names > .st-on')).toHaveTextContent(/^desktop$/);
+    }
+    expect(tree.getByRole('treeitem', { name: /^Otto/ }).querySelector('.st-names > .st-aname')).toHaveTextContent(/^Otto$/);
+    // No branch known (no repository): none.
+    expect(tree.getByRole('treeitem', { name: /Nova/ }).querySelector('.st-on')).toBeNull();
+  });
+
+  it('B in the tree groups the sessions that share a branch, or not', async () => {
+    const wren = fakeSession('wren', { name: 'Wren', cwd: '/w/ledge', state: 'working', branch: 'desktop' });
+    const { side, user } = await boot({ projects: PROJECTS, sessions: [...listSessions(), wren] });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
     tree.getByRole('button', { name: /^Otto/ }).focus();
     await user.keyboard('b');
-    expect(tree.getByRole('treeitem', { name: /Otto/ })).toHaveAttribute('aria-level', '2');
+    expect(tree.getByRole('treeitem', { name: /^Otto/ })).toHaveAttribute('aria-level', '2');
+    expect(JSON.parse(localStorage.getItem('desktop.sidebar')!).byBranch).toBe(false);
+    tree.getByRole('button', { name: /^Otto/ }).focus();
     await user.keyboard('b');
-    expect(tree.getByRole('treeitem', { name: /Otto/ })).toHaveAttribute('aria-level', '3');
+    expect(tree.getByRole('treeitem', { name: /^Otto/ })).toHaveAttribute('aria-level', '3');
   });
 
-  it('+N finished shows them with no link to hide them; H hides them again', async () => {
+  it('« N finished » shows them with no link to hide them; H hides them again', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
-    await user.click(side.getByRole('button', { name: '+1 finished' }));
+    await user.click(side.getByRole('button', { name: '1 finished' }));
     expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
-    expect(side.queryByRole('button', { name: '+1 finished' })).toBeNull();
+    expect(side.queryByRole('button', { name: '1 finished' })).toBeNull();
     expect(side.queryByRole('button', { name: /^Hide (the finished one|finished)$/ })).toBeNull();
     side.getByRole('button', { name: /^Otto/ }).focus();
     await user.keyboard('hh');
     expect(side.queryByRole('button', { name: /^Bix/ })).toBeNull();
-    expect(side.getByRole('button', { name: '+1 finished' })).toBeVisible();
+    expect(side.getByRole('button', { name: '1 finished' })).toBeVisible();
+  });
+
+  it('a finished session one opened keeps its row once another is open, until H', async () => {
+    const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
+    await user.click(side.getByRole('button', { name: '1 finished' }));
+    await user.click(side.getByRole('button', { name: /^Bix/ }));
+    // H twice: only the open one is left of the finished ones.
+    side.getByRole('button', { name: /^Bix/ }).focus();
+    await user.keyboard('hh');
+    expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
+    await user.click(side.getByRole('button', { name: /^Otto/ }));
+    expect(side.getByRole('treeitem', { name: /^Otto/ })).toHaveAttribute('aria-selected', 'true');
+    expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
+    side.getByRole('button', { name: /^Otto/ }).focus();
+    await user.keyboard('hh');
+    expect(side.queryByRole('button', { name: /^Bix/ })).toBeNull();
   });
 
   it('H hides finished ones; the open session stays in view', async () => {
@@ -176,24 +225,24 @@ describe('the sidebar tree', () => {
   });
 
   // Issue #28, the « Atelier » skin (spec 2026-11-26-ide-atelier-skin §5): a principal that waits says « À toi » in place of its time.
-  it('under the skin, a waiting principal says what it waits for (#40 PR 3, design-ux: « Approval », « Question ») in place of its time; the others keep their time or offline', async () => {
+  it('under the skin, a waiting principal says what it waits for (#40 PR 3, design-ux: « Approval », « Question ») in place of its time; one at work turns; an offline one says so', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-    const time = (name: RegExp) => tree.getByRole('treeitem', { name }).querySelector(':scope > .st-time')!;
+    const time = (name: RegExp) => tree.getByRole('treeitem', { name }).querySelector('.st-time')!;
     // Otto waits for an authorisation (coral), Kit for an answer (amber, by the question's class).
     expect(time(/^Otto/).querySelector('.at-tag')).toHaveTextContent('Approval');
     expect(time(/^Otto/)).toHaveClass('t-approval');
     expect(time(/^Kit/).querySelector('.at-tag')).toHaveTextContent('Question');
     expect(time(/^Kit/)).toHaveClass('t-question');
-    // A session at work keeps its time; an offline one says so, even though its state was a wait's.
+    // A session at work has its ring; an offline one says so, even though its state was a wait's.
     expect(time(/^Nova/).querySelector('.at-tag')).toBeNull();
-    expect(time(/^Nova/)).toHaveTextContent('3 min');
+    expect(within(time(/^Nova/) as HTMLElement).getByRole('img', { name: 'working' })).toBeInTheDocument();
     expect(time(/^Rio/).querySelector('.at-tag')).toBeNull();
     expect(time(/^Rio/)).toHaveTextContent('offline');
-    // A sub-agent row is unchanged: its time, never the pill.
+    // A sub-agent at work has its ring too, never the pill.
     await user.click(side.getByRole('button', { name: 'Show Otto’s subagents' }));
     const explore = (await side.findByRole('button', { name: /^Explore/ })).closest('[role=treeitem]')!;
-    expect(explore.querySelector(':scope > .st-time')).toHaveTextContent(/min/);
+    expect(explore.querySelector('.st-time .st-ring')).not.toBeNull();
     expect(explore.querySelector('.at-tag')).toBeNull();
   });
 
@@ -201,7 +250,7 @@ describe('the sidebar tree', () => {
     const otto = fakeSession('otto', { name: 'Otto', cwd: '/w/ledge', state: 'working', branch: 'desktop', helpers: [{ id: 'h1', kind: 'Explore', task: 'Lire', state: 'waiting_permission' }] });
     const { side } = await boot({ projects: PROJECTS, sessions: [otto] });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-    const helper = tree.getByRole('treeitem', { name: /^Explore/ }).querySelector(':scope > .st-time')!;
+    const helper = tree.getByRole('treeitem', { name: /^Explore/ }).querySelector('.st-time')!;
     expect(helper).toHaveClass('t-approval');
     expect(helper.querySelector('.at-tag')).toBeNull();
     expect(tree.getByRole('treeitem', { name: /^Otto/ }).querySelector('.at-tag')).toBeNull();
@@ -210,17 +259,8 @@ describe('the sidebar tree', () => {
   it('under the skin, a session in error says « Error », with the error class (the outlined pill, the owner\'s choice A)', async () => {
     const zed = fakeSession('zed', { name: 'Zed', cwd: '/w/ledge', state: 'error', branch: 'desktop', topic: 'Corriger le build' });
     const { side } = await boot({ projects: PROJECTS, sessions: [...listSessions(), zed] });
-    const time = within(side.getByRole('tree', { name: 'Projects, branches and sessions' })).getByRole('treeitem', { name: /^Zed/ }).querySelector(':scope > .st-time')!;
+    const time = within(side.getByRole('tree', { name: 'Projects, branches and sessions' })).getByRole('treeitem', { name: /^Zed/ }).querySelector('.st-time')!;
     expect(time).toHaveClass('t-error');
     expect(time.querySelector('.at-tag')).toHaveTextContent('Error');
-  });
-
-  // Issues #31 and #32: the name in its own span (it gives way with « … »), the branch tag's name in its own (it gives way first).
-  it('a session row carries its name and its branch tag\'s name in their own spans', async () => {
-    localStorage.setItem('desktop.sidebar', JSON.stringify({ hideDone: true, dense: false, byBranch: false }));
-    const { side } = await boot({ projects: PROJECTS, sessions: listSessions() });
-    const otto = within(side.getByRole('tree', { name: 'Projects, branches and sessions' })).getByRole('treeitem', { name: /Otto/ });
-    expect(otto.querySelector('.st-main strong > .st-aname')).toHaveTextContent(/^Otto$/);
-    expect(otto.querySelector('.st-main strong > .st-btag > .st-btag-name')).toHaveTextContent(/^desktop$/);
   });
 });

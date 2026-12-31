@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ReportRequestSchema } from './report.js';
+import { RoleProposalSchema } from './roleTypes.js';
 import { TaskRoutineSchema } from './routines.js';
 import { ExternalNameSchema } from './external.js';
 import { GiverMachineSchema, OwnerMachineSchema, PeerHeldSchema } from './peerRefs.js';
@@ -76,6 +77,8 @@ export const TaskSchema = z.object({
   log: z.array(TaskLogEntrySchema),
   /** A decision about the user's notes: its answer writes them (brain spec §3.6). */
   brain: BrainProposalSchema.optional(),
+  /** A decision about a role's text (roles spec §5.4): `role.answer` writes it. */
+  role: RoleProposalSchema.optional(),
   /** An agent's report (issue #9): « Créer l'issue » (report.create with this task), « Modifier avant », « Ignorer » (report.ignore). */
   report: ReportRequestSchema.optional(),
   /** A routine's « À toi » item (routines spec §3.2, §3.4): its buttons send `routine.cmd`, never `task.cmd`. */
@@ -122,6 +125,8 @@ export const TaskCmdSchema = z.object({
   key: z.string().min(1).max(128).optional(),
   /** A `give` to `ledge` only: a proposal about the user's notes, whose title and detail the daemon writes. */
   brain: BrainProposalSchema.optional(),
+  /** A `give` to `ledge` only: a proposal about a role, whose title and detail the daemon writes. */
+  role: RoleProposalSchema.optional(),
   /** An agent's report (issue #9): the daemon's own give, from `report.agent`; a client's `task.cmd` carrying it is refused. */
   report: ReportRequestSchema.optional(),
   /** A `done` by Ledge of such a proposal, from its buttons: what to write, instead of reading `text`. */

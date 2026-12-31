@@ -15,6 +15,9 @@ Ledge veille sur les sessions d'agents de l'utilisateur : Claude Code, Codex, Cu
   - `ledge task`, `ledge decide`, `ledge handover` et `ledge close` gèrent les tâches, les décisions, la passation de relais et la fermeture ;
   - `ledge brain` montre ce que Ledge sait de lui-même (`@ledge`, `@projects`, `@machines`) et l'index des notes de l'utilisateur ; `ledge brain <nom>` en lit une ;
   - une session propose un fait durable pour une note avec `ledge brain propose <nom> "<fait>" "<source>"` (`new:<nom>` : une nouvelle note), ou en signale une fausse avec `ledge brain flag <nom> "<quoi>"`. Elle arrive avec ses boutons dans la vue Tâches sur le PC, et dans le fil de la session sur le téléphone : « Ajouter » écrit le fait daté sous `## Ajouts`, « Modifier » écrit ton texte à la place, « Refuser » n'écrit rien (un signalement : « Marquer à revoir », « Ignorer » ; une nouvelle note : son titre et « quand la lire » se corrigent avant « Créer la note »). Sur le téléphone, « Ajouter » demande la vérification de l'appareil. `ledge decide` y répond aussi : « oui », « oui : <texte> » ou « non » ;
+  - `ledge role list` montre les rôles à lancer depuis un dossier, `ledge role show <rôle>` ce qu'une session de ce rôle y reçoit (`--source` : le fichier du rôle). Un rôle est un fichier de `~/.ledge/roles` (qui fait quoi, quand s'en servir, sur quels outils, avec quelle autonomie) ; un projet peut y ajouter un complément et ses propres règles (`~/.ledge/projets/<id>`) ;
+  - une session propose un meilleur texte pour un rôle avec `ledge role propose <rôle> --file <chemin> --why "<raison>"` (`--project <projet>` : ce que ce projet y ajoute ; `--instructions --project <projet>` : les règles du projet ; `--new` : un fichier qui n'existe pas encore). Rien n'est écrit avant ton accord, dans la vue Tâches ou avec `ledge decide` (qui montre le texte proposé) puis `ledge decide <id> "oui"` ; l'ancienne version reste dans l'historique (20 par fichier), et un fichier changé entre-temps n'est jamais écrasé ;
+  - `ledge start <rôle> [--tool <outil>] [--model <modèle>] [--name <nom>] [--cwd <dossier>] -- "<mission>"` lance une session avec ce rôle et rend la main tout de suite : le rôle, les règles du projet et la mission lui sont donnés, sans récrire de consignes. Sans `--tool`, l'outil est celui du rôle, sinon l'agent par défaut de Ledge Desktop, sinon celui de la session qui lance, sinon Claude Code. Un outil ou une autonomie impossibles sont refusés avec leur raison, jamais remplacés. `ledge who` montre le rôle avant le sujet ;
   - `ledge routine` programme une routine : Ledge tape une consigne dans une session permanente à heures fixes (voir « Les routines ») ;
   - `ledge issues` surveille les issues d'un dépôt GitHub et donne les nouvelles à un siège OpenRig (voir « La surveillance des issues ») ;
   - `ledge setup` et `ledge uninstall` installent et retirent les hooks et `~/.ledge`.
@@ -312,7 +315,7 @@ La fenêtre principale est un espace de travail à la manière de VS Code : des 
 
 Raccourcis principaux :
 - `Ctrl+K` ouvre la palette : `@` pour les sessions et les sièges, `>` pour les commandes ;
-- `N` ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
+- `Ctrl+N`, ou `N` hors d'un champ, ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
 - `Y` / `N` autorisent ou refusent la demande de la session active ;
 - `Ctrl+/` ouvre la vue Tâches, et la deuxième fois revient à la vue d'avant ; `/` ne fait rien ;
 - `Ctrl+B` et `Ctrl+J` affichent ou masquent la barre latérale et le panneau du bas ;
@@ -328,9 +331,13 @@ Raccourcis principaux :
 
 #### Projets (`projects`)
 
-Les sessions par projet, puis par branche. Un clic ouvre une session ; le clic droit propose « Ouvrir », « Ouvrir à droite », son terminal, « Envoyer un message… » et « Gérer la session ». Le menu d'un projet propose « Nouvelle session ici », « Écrire à tout le projet… », « Ajouter un dossier… » et « Modifier le projet… ». `Ctrl`+clic choisit plusieurs sessions, pour leur écrire d'un coup. On range une session en la glissant sur un projet. En bas, les **Archives**, repliables : les sessions archivées, avec leur projet et leur ancienneté. Une archive s'ouvre en lecture seule, avec « Reprendre ».
+En haut, « Nouvelle session » (`Ctrl+N`) et « Affichage », dont le menu masque ce qui est fini (`H`), groupe par branche (`B`), passe en vue dense (`D`), replie ou déplie tout et mène à « Gérer les projets… ».
 
-Une session disponible dont l'agent travaille encore en arrière-plan prend un petit anneau bleu sur son logo, et sa ligne dit pourquoi : le compteur de ses sous-agents passe en bleu tant que l'un travaille, et une commande lancée en arrière-plan (Claude Code) s'affiche sous la tâche, « … · en arrière-plan ». Le survol le redit (« Disponible, mais… »). Le projet compte ces sessions à part, avec un cercle creux bleu. Rien de tel pour Codex et Cursor, que Ledge ne sait pas lire.
+Les sessions par projet. Un clic sur un projet le replie ou le déplie ; replié, il montre ses compteurs. Son « + » ouvre une nouvelle session dedans. Une branche, `main` comprise, a sa ligne quand plusieurs sessions la partagent ; sinon son nom suit celui de la session. Une ligne de session porte son nom et son état (« Accord », « Question », « Erreur », un anneau qui tourne quand elle travaille, sinon son ancienneté), puis son sujet. « ↓ 2 demandes » signale celles qui sont hors de vue ; un clic y mène.
+
+Un clic ouvre une session ; le clic droit propose « Ouvrir », « Ouvrir à droite », son terminal, « Envoyer un message… » et « Gérer la session ». Le menu d'un projet propose « Nouvelle session ici », « Écrire à tout le projet… », « Voir dans l'Atelier », « Ajouter un dossier… », « Modifier le projet… » et « Nouveau projet… ». `Ctrl`+clic choisit plusieurs sessions, pour leur écrire d'un coup. On range une session en la glissant sur un projet. En bas, les **Archives**, repliables : les sessions archivées, avec leur projet et leur ancienneté. Une archive s'ouvre en lecture seule, avec « Reprendre ».
+
+Une session disponible dont l'agent travaille encore en arrière-plan prend un petit anneau bleu sur son logo, et sa ligne dit pourquoi : le compteur de ses sous-agents passe en bleu tant que l'un travaille, et une commande lancée en arrière-plan (Claude Code) s'affiche sous la tâche, « … · en arrière-plan ». Le survol le redit (« Disponible, mais… »). Replié, le projet compte ces sessions à part, avec un cercle creux bleu. Rien de tel pour Codex et Cursor, que Ledge ne sait pas lire.
 
 Y renvoyer l'utilisateur pour retrouver une session, ou une session archivée.
 
@@ -353,7 +360,7 @@ Y renvoyer l'utilisateur pour voir ce qui est programmé, lancer une routine tou
 #### Tâches (`tasks`)
 
 L'icône ☑ de la barre d'activité, après Routines, ou `Ctrl+/` (une deuxième fois, retour à la vue d'avant) ; sa pastille ambre compte les décisions qui attendent l'utilisateur. Toutes les tâches données entre sessions et par Ledge, les plus récentes d'abord, avec le nombre des ouvertes en tête.
-- Filtres : « Toutes / Ouvertes / Closes », et le donneur (« Tous », « Ledge », « Les sessions », « Décisions »).
+- Trois filtres, chacun allumé ou éteint, avec leur nombre : « En attente » (pas encore prises, ou qui attendent la réponse de l'utilisateur), « En cours » et « Terminées » (finies, refusées ou abandonnées). « Terminées » est éteint au départ : une ligne sous la liste dit combien sont masquées, et « Afficher » les montre. Le donneur se filtre aussi (« Tous », « Ledge », « Les sessions », « Décisions »). Les filtres tiennent jusqu'à la fermeture de Ledge.
 - Un clic ouvre une tâche à la place de la liste : son résultat, sa raison et son historique. « ‹ Tâches » ou Échap revient à la liste.
 - Une décision se tranche ici : « Répondre », puis « Envoyer la réponse », puis « Confirmer l'envoi ».
 - Un signalement d'agent (`ledge report`) y est une décision marquée « signalement » : son détail propose « Créer l'issue », « Modifier avant » ou « Ignorer ».
@@ -512,7 +519,7 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 
 Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom et ce qu'il fait :
 - **au travail :** grand cercle, un arc bleu tourne ;
-- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat montre chaque commande et sa durée. Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
+- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat compte ses sous-agents et ses commandes sur une ligne au-dessus du champ de réponse (un clic ouvre la liste, avec les durées). Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
 - **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
 - **disponible :** petit cercle grisé, « Disponible, 12 min » ;
 - **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
@@ -521,7 +528,7 @@ Ses sous-agents sont de petits cercles à côté de lui. En s'éloignant (sous 4
 
 **Les échanges.** Un trait relie deux agents qui se sont écrit aujourd'hui ou qui ont une tâche ouverte entre eux ; il pâlit dix minutes après le dernier message. Ses nombres sont ceux des tâches : « en cours » (prises, en jaune, et le trait est en tirets jaunes) et « en attente » (pas encore prises, avec une horloge ; seules, le trait est en pointillé). Une tâche terminée, refusée ou annulée sort du compte. Sans tâche, une enveloppe apparaît sur le trait quand on pointe un de ses agents. Pointer un agent ne garde que ses traits, avec leurs nombres. Un message qui part s'affiche cinq secondes dans une bulle, et une enveloppe suit le trait.
 
-**Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un troisième onglet, « Tâches », liste les tâches ouvertes qu'il tient, quel que soit celui qui les a confiées ; une tâche se déplie sur son détail. Les tâches des agents d'une autre machine ne sont pas connues ici : leur chat n'a pas cet onglet, et un échange avec l'un d'eux ne montre que les messages. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, sur une enveloppe ou sur la bulle d'un message ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun. L'échange a deux onglets : « Tâches », en premier s'il y en a d'ouvertes entre eux, et « Messages ».
+**Le chat à côté de l'agent.** Un clic sur un agent, ou Entrée, ouvre son chat à côté de lui : Fil ou Terminal, demandes et réponse, comme dans son onglet. Un seul chat à la fois : un autre agent le remplace. On le ferme par la croix, le fond, le même agent ou Échap (dans le Terminal, Échap va au terminal). La flèche en haut du chat l'ouvre dans un onglet ; `Ctrl`+clic sur l'agent, ou « Ouvrir à droite » de son menu (clic droit), aussi. Un clic sur un sous-agent ouvre son fil ; un clic sur un nombre, sur une enveloppe ou sur la bulle d'un message ouvre l'échange entre les deux agents, d'où l'on ouvre le chat de chacun. L'échange a deux onglets : « Tâches », en premier s'il y en a d'ouvertes entre eux (une tâche se déplie sur son détail), et « Messages ». Les tâches des agents d'une autre machine ne sont pas connues ici : un échange avec l'un d'eux ne montre que les messages. Une tâche confiée par Ledge, un programme ou une autre machine n'a pas de trait : elle se lit dans la vue Tâches.
 
 **La barre de l'onglet** compte les agents « au travail », ceux qui « vous attendent » et les « disponibles » ; un clic sur un compte ne garde que ceux-là en clair, un second les rend tous. Elle propose aussi « Projets » ou « Rigs » quand OpenRig est là, « Masquer les sous-agents » et « Figer les animations ». Pour mettre l'Atelier dans sa propre fenêtre : clic droit sur son onglet, « Ouvrir dans une nouvelle fenêtre » ; « Ramener dans la fenêtre principale », au même endroit, l'en fait revenir.
 
@@ -535,7 +542,9 @@ Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
 #### Réglages (`settings`)
 
-Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité.
+Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
+
+**Rechercher.** Le champ en haut de la liste cherche un mot dans tous les réglages, sans tenir compte des accents ni des majuscules. Chaque section dit combien de réglages elle a trouvés, celles qui n'en ont pas disparaissent, et seuls les blocs concernés s'affichent, le mot surligné. Échap vide le champ.
 
 ##### Général (`general`)
 
@@ -621,8 +630,12 @@ S'ouvre par `?`. Liste complète des raccourcis.
 
 #### Nouvelle session (`launch`)
 
-S'ouvre par `N`, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
-- **Champs :** projet, où travailler (une nouvelle branche dans un worktree, ou le dossier du projet), agent (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP, avec la limite d'usage de son compte quand Ledge la lit ; aucune pour Antigravity CLI), modèle, permissions, premier message, et où ouvrir la session (groupe actif, à droite).
+S'ouvre par `Ctrl+N` dans Ledge, sauf dans un terminal (depuis une fenêtre détachée, la fenêtre principale passe devant), `N` hors d'un champ, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
+- **Premier message :** facultatif ; sans lui, la session démarre et attend.
+- **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
+- **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».
+- **Agent :** le bouton de droite. Son menu montre Claude Code, Codex, Cursor Agent, Antigravity CLI et OMP, avec la limite d'usage de leur compte quand Ledge la lit, puis le modèle, l'effort et, pour OMP seulement, les permissions. Le bouton rappelle un modèle ou un effort choisi, et la limite quand elle dépasse le seuil d'alerte.
+- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Ce qui empêche le lancement est écrit à gauche du bouton.
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 
 Y renvoyer l'utilisateur pour lancer lui-même une session avec des réglages précis.
@@ -771,7 +784,7 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 |---|---|
 | répondre à un agent, voir ses modifications | Session et Modifications (desktop), Demande ou Fil (mobile) |
 | voir ce qui l'attend | les badges de la barre d'activité : Projets (sessions), Rigs (demandes d'OpenRig), Tâches (décisions) (desktop) ; les badges des onglets Sessions et Rigs (mobile) |
-| lancer une session lui-même | Nouvelle session (`N`, `Ctrl+Alt+N`) |
+| lancer une session lui-même | Nouvelle session (`Ctrl+N`, `N`, `Ctrl+Alt+N`) |
 | créer, modifier ou supprimer un projet, lui ajouter un dossier | Réglages › Projets (desktop ou mobile), ou le menu d'un projet dans la vue Projets ; les dossiers d'un serveur sur le desktop |
 | choisir les notifications d'un téléphone, les mettre en pause | Réglages (mobile) › Notifications sur cet appareil |
 | renommer, archiver, supprimer une session, passer le relais | Session › « Gérer la session », ou `ledge rename`, `ledge archive`, `ledge delete` |

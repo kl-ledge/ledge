@@ -130,6 +130,8 @@ export interface SpawnOptions {
   /** Names and ids already in use, so the new session gets free ones. */
   taken: { names: Iterable<string>; ids: Iterable<string> };
   now?: () => string; env?: NodeJS.ProcessEnv;
+  /** Runs with the session's id before its agent starts: what the agent's first hook must already find. */
+  prepare?: (id: string) => void;
 }
 
 /**
@@ -156,6 +158,7 @@ export async function spawnSession(opts: SpawnOptions): Promise<Session> {
   const key = sessionKey(id);
   if (key && opts.tool === 'codex' && !opts.command) await writeSessionKeyFile(id, key);
   const paneEnv = agentEnv(env, { LEDGE_SESSION: id, LEDGE_TOOL: opts.tool, ...(key ? { [SESSION_KEY_VAR]: key } : {}), LEDGE_NAME: name, ...(opts.tool === 'codex' ? { [CODEX_ENV_VAR]: id } : {}) });
+  opts.prepare?.(id);
   await opts.tmux.newSession({ name: tmuxSession, cwd: opts.cwd, env: paneEnv, unset: unsetFor(paneEnv), command });
   const at = now();
   return { id, name, tool: opts.tool, cwd: opts.cwd, project, title: `${name} · ${project}`, tmuxSession, state: 'starting', helpers: [], startedAt: at, lastActivityAt: at, source: 'launcher', ...(agentSessionId ? { agentSessionId } : {}), ...(transcriptPath ? { transcriptPath } : {}), ...(opts.tool === 'agy' && !opts.command ? { agyModeArgs: agyModeArgs(opts.args) } : {}) };

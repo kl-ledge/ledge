@@ -60,9 +60,10 @@ export function toggleRepo(f: LaunchForm, path: string): LaunchForm {
   return { ...f, repos: f.repos.includes(path) ? f.repos.filter(p => p !== path) : [...f.repos, path] };
 }
 
-/** The first missing field: instruction, machine (none online, or the chosen one went down), repository. */
-export function missingOf(f: LaunchForm, machines: readonly MachineState[]): Missing | null {
-  if (!f.prompt.trim()) return 'prompt';
+/** The first missing field: instruction, machine (none online, or the chosen one went down), repository. With
+ *  `promptOptional`, a session may start without an instruction: it waits for its first message. */
+export function missingOf(f: LaunchForm, machines: readonly MachineState[], o: { promptOptional?: boolean } = {}): Missing | null {
+  if (!o.promptOptional && !f.prompt.trim()) return 'prompt';
   if (f.machine === null || !machines.some(m => m.id === f.machine && isUp(m))) return 'machine';
   if (f.repos.length === 0) return 'repos';
   return null;
@@ -95,7 +96,8 @@ export function pastNames(sessions: readonly Session[], project: string | null, 
 export function launchMessage(f: LaunchForm, name: string): LaunchMessage {
   const [cwd = '', ...rest] = f.repos;
   const { tool } = f;
-  return { type: 'session.launch', tool, cwd, ...(MULTI_REPO_TOOLS.has(tool) && rest.length ? { dirs: rest } : {}), name, prompt: f.prompt.trim(),
+  const prompt = f.prompt.trim();
+  return { type: 'session.launch', tool, cwd, ...(MULTI_REPO_TOOLS.has(tool) && rest.length ? { dirs: rest } : {}), name, ...(prompt ? { prompt } : {}),
     ...(f.model ? { model: f.model } : {}), ...(f.effort ? { effort: f.effort } : {}), ...(tool === 'omp' && f.approval !== 'always-ask' ? { approval: f.approval } : {}),
     ...(f.machine ? { machineId: f.machine } : {}) };
 }

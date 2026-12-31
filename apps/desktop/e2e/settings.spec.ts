@@ -236,3 +236,47 @@ test('Appearance › Profile photo: a real picture is cropped to its centre squa
   await expect(page.locator('.session-thread .prompt-row').first()).toBeVisible();
   await expect(page.locator('.session-thread .prompt-row img')).toHaveCount(0);
 });
+
+test('the page is a centred column of 820 px at most; under 1040 px a control goes under its label, a lone switch stays beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await fakeDaemon(page, eight, { projects: twoProjects });
+  await page.goto('/'); await booted(page);
+  await openSettings(page);
+  const row = (label: string) => page.locator('.set-row', { has: page.locator('.set-label', { hasText: label }) }).first();
+  /** The control's top against its label's bottom: positive once it sits under. */
+  const under = (label: string) => row(label).evaluate(r => r.querySelector('.set-control')!.getBoundingClientRect().top - r.querySelector('.set-copy')!.getBoundingClientRect().bottom);
+  const column = await page.locator('.settings-content').evaluate(c => {
+    const box = c.querySelector('.set-box')!.getBoundingClientRect(); const pane = c.parentElement!.getBoundingClientRect();
+    return { width: box.width, left: box.left - pane.left, right: pane.right - box.right };
+  });
+  expect(column.width).toBeLessThanOrEqual(820);
+  expect(Math.abs(column.left - column.right)).toBeLessThanOrEqual(16);   // the scrollbar's own width
+  expect(await under('Language')).toBeLessThan(0);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect.poll(() => under('Language')).toBeGreaterThan(0);
+  expect(await under('Start with Windows')).toBeLessThan(0);
+  expect(await scrollerNoSideScroll(page)).toBe(true);
+});
+
+test('the scrollbars show only where the pointer or the keyboard is, and the wheel scrolls all the same', async ({ page }) => {
+  await fakeDaemon(page, eight, { projects: twoProjects });
+  await page.setViewportSize({ width: 1300, height: 600 });
+  await page.goto('/');
+  await booted(page);
+  await page.keyboard.press('Control+Comma');
+  const scroller = page.locator('.settings-scroll');
+  await expect(scroller).toBeVisible();
+  // The bar's thumb, « transparent » as the browser says it.
+  const thumb = () => scroller.evaluate(e => getComputedStyle(e).scrollbarColor);
+  const hidden = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
+  await page.mouse.move(2, 2);
+  await expect.poll(thumb).toBe(hidden);
+  await scroller.hover();
+  await expect.poll(thumb).not.toBe(hidden);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.move(2, 2);
+  await expect.poll(thumb).toBe(hidden);
+  await scroller.locator('[role=switch]:enabled').first().focus();
+  await expect.poll(thumb).not.toBe(hidden);
+});

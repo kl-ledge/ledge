@@ -39,12 +39,12 @@ const options = () => within(screen.getByRole('listbox', { name: /^(Résultats|S
 const NEW = /^Nouvelle session/;
 
 describe('the Projects view’s « + N » header (R9)', () => {
-  it('a « PROJETS » header, without « + N » (the user, 2026-11-09): N still opens the modal', async () => {
+  it('a « Projets » header, without « + N » (the user, 2026-11-09), « Affichage » alone in it: N still opens the modal', async () => {
     const { side, user } = await mount();
-    const head = document.querySelector('.ide-ex-h')!;
+    const head = document.querySelector('.st-head')!;
     expect(head).not.toBeNull();
     expect(within(head as HTMLElement).getByText('Projets')).toBeVisible();
-    expect(within(head as HTMLElement).queryByRole('button')).toBeNull();
+    expect(within(head as HTMLElement).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Affichage']);
     void side;
     await user.keyboard('n');
     const form = await screen.findByRole('dialog', { name: 'Nouvelle session' });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type JSX } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import type { DaemonClient, Fleet, MachineState } from '@ledge/fleet';
 import { DEFAULT_ISLAND_PREFS, type IslandPrefs, type MobileState, type Projects as ProjectsState, type Session } from '@ledge/protocol';
 import { FIXED_SHORTCUTS } from '@ledge/ui/globalShortcuts';
@@ -6,12 +6,16 @@ import { Button } from '@ledge/ui/ui/Button';
 import { Kbd } from '@ledge/ui/ui/Kbd';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n, type Lang } from '../i18n/lang';
-import { SECTIONS, type NavAction, type SectionId } from '../nav/state';
+import type { NavAction, SectionId } from '../nav/state';
 import { useScreenKeys } from '../nav/screenKeys';
 import type { Alerts } from '../notify/useAlerts';
 import type { ToastMark } from '../shell/Toast';
 import type { DaemonUpdates } from '../update/daemon';
 import { updateReady, useUpdate } from '../update/store';
+import { shownFamilies } from './families';
+import { countsOf, settingsIndex } from './search';
+import { SectionIndex, SettingsSearch } from './SearchContext';
+import { useAbsent } from './absent';
 import { General } from './General';
 import { WorkspaceSection } from './WorkspaceSection';
 import { Appearance } from './Appearance';
@@ -105,11 +109,12 @@ function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContex
   return <About ctx={ctx} />;
 }
 
-/** The mockup's Settings page: the sections on the left (« Back to the atelier » first, as Escape; a dot on Machines while a
+/** The mockup's Settings page: the sections on the left by family (settings/families.ts; « Back to the atelier » first, as Escape; a dot on Machines while a
  *  machine shows offline (not while it connects), on Mobile access while its link is down (and in the brand colour while a device
  *  asks for access), on About while an update of the app or of the local daemon waits), the section's title, hint and cards
- *  on the right, scrolled back to the top at each change of section. */
-export function SettingsPage({ section: asked, ctx, noBack = false }: { section: SectionId; ctx: SettingsContext; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
+ *  on the right, scrolled back to the top at each change of section. « Chercher un réglage » keeps, in the nav, the sections with a
+ *  match and their count, and in the page the matching rows; when the section asked has none, the first that has one shows instead. */
+export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { section: SectionId; ctx: SettingsContext; /** Changes each time something leads to a section, the open one included: the search is then cleared. */ visit?: number; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
   const { t } = useI18n();
   const s = t.settings;
   const update = useUpdate();
@@ -117,7 +122,18 @@ export function SettingsPage({ section: asked, ctx, noBack = false }: { section:
   const titleId = useId();
   // OpenRig's preferences do nothing on native Windows: with no other machine the page is not offered, and one left open shows General.
   const noOpenRig = prefsMachines(ctx.machines).length === 0;
-  const section: SectionId = asked === 'openrig' && noOpenRig ? 'general' : asked;
+  const offered: SectionId = asked === 'openrig' && noOpenRig ? 'general' : asked;
+  // Windows without WSL: no island and no phone yet (docs/mockups/ledge-windows-native.md §7).
+  const families = shownFamilies(id => !(isNative() && (id === 'island' || id === 'mobile')) && !(id === 'openrig' && noOpenRig));
+  const [query, setQuery] = useState('');
+  const searched = query.trim();
+  const index = useMemo(() => settingsIndex(t), [t]);
+  const counts = countsOf(searched, index, useAbsent(ctx, t, searched !== ''));
+  const listed = searched ? families.map(f => ({ ...f, sections: f.sections.filter(id => counts[id] > 0) })).filter(f => f.sections.length > 0) : families;
+  const section: SectionId = searched && counts[offered] === 0 ? listed[0]?.sections[0] ?? offered : offered;
+  // A link to a section shows it whole; a section picked among the results keeps the search.
+  const picked = useRef(false);
+  useLayoutEffect(() => { if (!picked.current) setQuery(''); picked.current = false; }, [asked, visit]);
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
   // Dictation wears « nouveau » until it was visited: the pill stays while the section is open (board 1) and goes once it is left.
   const dictationSeen = useDictationPrefs().prefs.seen;
@@ -144,31 +160,45 @@ export function SettingsPage({ section: asked, ctx, noBack = false }: { section:
     : (id === 'shortcuts' && shortcutOff) || (id === 'island' && reopenOff) ? s.shortcuts.navInactive
     : null;
 
+  const sectionTab = (id: SectionId): JSX.Element => {
+    const note = alert(id);
+    return (
+      <button key={id} type="button" className={id === section ? 'settings-tab active' : 'settings-tab'} aria-current={id === section ? 'page' : undefined}
+        onClick={() => { picked.current = searched !== ''; dispatch({ type: 'settings', section: id }); }}>
+        <Icon d={SECTION_ICONS[id]} size={15} /><span>{t.sections[id]}</span>{searched && <em className="settings-count">{counts[id]}</em>}{id === 'dictation' && !dictationSeen && <b className="settings-new">{s.dictation.newPill}</b>}{note && <b className="side-alert" role="img" aria-label={note} />}
+        {id === 'mobile' && mobileAsks(ctx.mobile, pairingOpen) && <b className="side-alert mob-ask" role="img" aria-label={s.mobileAsks} />}
+        {id === 'mobile' && recoveryPoints.length > 0 && <b className="side-alert" role="img" aria-label={recoveryPoints.length === 1 ? s.mobileRecovery[recoveryPoints[0]!] : s.mobileRecovery.several(recoveryPoints.length)} />}
+      </button>
+    );
+  };
+
   return (
     <div className="settings-page">
       <nav className="settings-nav" aria-label={s.nav}>
         {!noBack && <Button variant="ghost" size="sm" className="settings-back" onClick={back}><Icon d={ICONS.chevronLeft.d} size={14} />{s.back}<Kbd>{t.crumb.escape}</Kbd></Button>}
-        {/* Windows without WSL: no island and no phone yet (docs/mockups/ledge-windows-native.md §7). */}
-        {SECTIONS.filter(id => !(isNative() && (id === 'island' || id === 'mobile')) && !(id === 'openrig' && noOpenRig)).map(id => {
-          const note = alert(id);
-          return (
-            <button key={id} type="button" className={id === section ? 'settings-tab active' : 'settings-tab'} aria-current={id === section ? 'page' : undefined}
-              onClick={() => dispatch({ type: 'settings', section: id })}>
-              <Icon d={SECTION_ICONS[id]} size={15} /><span>{t.sections[id]}</span>{id === 'dictation' && !dictationSeen && <b className="settings-new">{s.dictation.newPill}</b>}{note && <b className="side-alert" role="img" aria-label={note} />}
-              {id === 'mobile' && mobileAsks(ctx.mobile, pairingOpen) && <b className="side-alert mob-ask" role="img" aria-label={s.mobileAsks} />}
-              {id === 'mobile' && recoveryPoints.length > 0 && <b className="side-alert" role="img" aria-label={recoveryPoints.length === 1 ? s.mobileRecovery[recoveryPoints[0]!] : s.mobileRecovery.several(recoveryPoints.length)} />}
-            </button>
-          );
-        })}
+        <label className="settings-search">
+          <Icon d={SHELL_ICONS.search} size={14} />
+          <input type="search" aria-label={s.search.label} placeholder={s.search.label} value={query} spellCheck={false} autoComplete="off" onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} />
+        </label>
+        {listed.length === 0 && <p className="settings-none" role="status">{s.search.none}</p>}
+        {listed.map(f => f.id === null ? f.sections.map(sectionTab) : (
+          <div key={f.id} className="settings-family" role="group" aria-labelledby={`${titleId}-${f.id}`}>
+            <span id={`${titleId}-${f.id}`} className="settings-family-title">{s.families[f.id]}</span>
+            {f.sections.map(sectionTab)}
+          </div>
+        ))}
       </nav>
       <div className="settings-scroll" ref={scroller}>
         <section className="settings-content" key={section} aria-labelledby={titleId}>
           {/* Inside a section a header is no banner (HTML-AAM); role="none" says so to the tools that miss the rule, so the top bar stays the only one. */}
           <header className={section === 'openrig' ? 'settings-head aside' : 'settings-head'} role="none">
-            <h1 id={titleId}>{t.sections[section]}</h1>{s.hints[section] && <p>{s.hints[section]}</p>}
+            <h1 id={titleId}>{t.sections[section]}</h1>{searched ? <p role="status">{s.search.found(counts[section], searched)}</p> : s.hints[section] && <p>{s.hints[section]}</p>}
             {section === 'openrig' && <OpenRigMachine machines={ctx.machines} />}
           </header>
-          <EscapeLayersContext.Provider value={layers}><SectionBody section={section} ctx={ctx} /></EscapeLayersContext.Provider>
+          <EscapeLayersContext.Provider value={layers}><SettingsSearch.Provider value={searched}><SectionIndex.Provider value={index[section]}>
+            <SectionBody section={section} ctx={ctx} />
+          </SectionIndex.Provider></SettingsSearch.Provider></EscapeLayersContext.Provider>
         </section>
       </div>
     </div>

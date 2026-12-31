@@ -49,7 +49,8 @@ export function withEffort(models: readonly ModelChoice[], pick: ModelPick, effo
 
 /** The New session form's « Model » block (#58, mockup ledge-model-picker v2): one field naming the model, which opens the
  *  searchable list, and the effort's stepper beside it where the agent has one. `logos` (the IDE's modal, mockup launchPage()
- *  .inp): the field and each row wear their model's provider logo, the agent's own where the id names none, as the session bar. */
+ *  .inp): the field and each row wear their model's provider logo, the agent's own where the id names none, as the session bar;
+ *  the effort stands under the model, with its own heading. */
 export function ModelPicker(p: { tool: Tool; state: ModelsState; pick: ModelPick; remembered: boolean; logos?: boolean; onPick(pick: ModelPick): void }): JSX.Element {
   const { t } = useI18n();
   const tl = t.launch;
@@ -77,6 +78,7 @@ export function ModelPicker(p: { tool: Tool; state: ModelsState; pick: ModelPick
           <span className="model-desc">{shown.description}</span>
           <Icon d={MODEL_ICONS.upDown} size={15} />
         </button>
+        {p.logos && (efforts.length > 0 || p.tool === 'cursor') && <h3 aria-hidden="true">{tl.effort}</h3>}
         {efforts.length > 0 ? <EffortStepper efforts={efforts} value={effective(models, p.pick).effort} onChange={e => p.onPick(withEffort(models, p.pick, e))} />
           : p.tool === 'cursor' && <span className="effort-none">{tl.cursorEffort}</span>}
       </div>

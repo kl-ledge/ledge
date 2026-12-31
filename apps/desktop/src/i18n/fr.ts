@@ -33,7 +33,6 @@ const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const fr = {
   /** What OpenRig's rigs ask the person, in the Rigs view's « Demandes » (docs/mockups/ledge-human-operator-ab-lot1.html, #40 D1). */
   asks: {
-    pill: { decision: 'décision' },
     recommendedBy: (seat: string) => `Recommandé par ${seat}`,
     details: 'Détails', answerOther: 'Répondre autrement…',
     progress: (n: number, total: number) => `${n}/${total} répondues · la réponse part à la dernière`,
@@ -51,7 +50,6 @@ export const fr = {
     },
     /** Issue #16 (docs/mockups/ledge-reorder.html): putting projects and sessions in order. `i` is already an ordinal (« 1re », « 2e »). */
     reorder: {
-      grip: 'Glisser pour déplacer · Alt+↑ / Alt+↓',
       moved: (n: string, i: string, total: number, p: string) => `${n} est maintenant ${i} sur ${total} dans ${p}.`,
       movedProject: (n: string, i: string, total: number) => `${n} est maintenant ${i} sur ${total} projets.`,
       fileInto: (n: string, p: string) => `Lâcher pour ranger ${n} dans ${p}`,
@@ -61,7 +59,7 @@ export const fr = {
     },
     rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name: string) => `Le rig ${name} sur la page OpenRig`, 
     label: 'Barre latérale', newSession: 'Nouvelle session', searchLabel: 'Rechercher une session',
-    views: 'Vues', atelier: 'Atelier', projects: 'Projets', newProject: 'Nouveau projet', unassigned: 'Sans projet',
+    views: 'Vues', atelier: 'Atelier', projects: 'Projets', unassigned: 'Sans projet',
     machines: 'Machines', agents: (n: number) => plural(n, `${n} agent`, `${n} agents`), offline: 'hors ligne', seatStopped: 'arrêté', daemonUpdating: 'mise à jour du daemon', settings: 'Réglages', shortcuts: 'Raccourcis clavier',
     empty: {
       sessions: 'Aucune session pour l’instant.', sessionsBody: 'Une session lance un agent dans un dossier ou un projet.', newSession: 'Créer une session',
@@ -76,9 +74,16 @@ export const fr = {
     waitTag: { approval: 'Accord', question: 'Question', error: 'Erreur' } as Record<'approval' | 'question' | 'error', string>,
     allow: 'Oui', deny: 'Non', reply: 'Répondre', see: 'Voir',
     ofHelper: (parent: string) => `↳ ${parent}`,
-    hideDone: 'Seulement les projets avec un agent actif (H)', moreProjects: (n: number) => `+${n} ${plural(n, 'projet', 'projets')} sans agent actif`,
-    dense: 'Mode compact (D)', byBranch: 'Grouper par branche (B)', branchTag: (b: string) => `Branche ${b}`,
-    machineTag: { tip: (m: string) => `Tourne sur ${m}`, off: (m: string) => `${m} est déconnectée`, project: (m: string) => `Projet du Ledge de ${m}` }, foldAll: 'Tout replier',
+    /** « Affichage » (docs/mockups/sidebar-projets/index.html, A). */
+    view: {
+      label: 'Affichage', hideDone: 'Masquer ce qui est fini',
+      hides: (n: number) => (n ? `Terminées, et ${n} ${plural(n, 'projet', 'projets')} sans agent actif` : 'Les sessions terminées'),
+      byBranch: 'Grouper par branche', dense: 'Vue dense', foldAll: 'Tout replier', unfoldAll: 'Tout déplier', manage: 'Gérer les projets…'
+    },
+    requests: (n: number) => `${n} ${plural(n, 'demande', 'demandes')}`,
+    requestsOut: (n: number, down: boolean) => `${n} ${plural(n, 'demande', 'demandes')} plus ${down ? 'bas' : 'haut'} dans la liste`,
+    branchTag: (b: string) => `Branche ${b}`,
+    machineTag: { tip: (m: string) => `Tourne sur ${m}`, off: (m: string) => `${m} est déconnectée`, project: (m: string) => `Projet du Ledge de ${m}` },
     /** Projects of other machines (#160 follow-up, option A, docs/mockups/ledge-remote-projects.html). */
     remote: {
       hidden: (n: number) => `${n} ${plural(n, 'masqué', 'masqués')} sur ce PC`, show: 'Afficher',
@@ -92,10 +97,9 @@ export const fr = {
     fold: (name: string) => `Replier ${name}`, unfold: (name: string) => `Déplier ${name}`,
     foldKids: (name: string) => `Masquer les sous-agents de ${name}`,
     unfoldKids: (name: string) => `Afficher les sous-agents de ${name}`,
-    newHere: (name: string) => `Nouvelle session dans ${name}`,
+    newHere: (name: string) => `Nouvelle session dans ${name}`, newLoose: 'Nouvelle session sans projet',
     newOn: (branch: string) => `Nouvelle session sur ${branch}`,
-    filterProject: (name: string) => `N’afficher que ${name} dans l’Atelier`,
-    moreDone: (n: number) => `+${n} ${plural(n, 'terminée', 'terminées')}`,
+    moreDone: (n: number) => `${n} ${plural(n, 'terminée', 'terminées')}`,
     archiveOne: (name: string) => `Archiver ${name}`,
     manageOne: (name: string) => `Gérer la session ${name}`,
     terminalOne: (name: string) => `Ouvrir le terminal de ${name}`,
@@ -112,7 +116,7 @@ export const fr = {
     // Les menus du clic droit dans la barre latérale : un projet, « Sans projet », l'en-tête Archives, une archive.
     ctx: {
       label: (name: string) => `Actions pour ${name}`,
-      newHere: 'Nouvelle session ici', broadcast: 'Écrire à tout le projet…', addFolder: 'Ajouter un dossier…', edit: 'Modifier le projet…',
+      newHere: 'Nouvelle session ici', broadcast: 'Écrire à tout le projet…', inAtelier: 'Voir dans l’Atelier', addFolder: 'Ajouter un dossier…', edit: 'Modifier le projet…',
       fold: 'Replier', unfold: 'Déplier', deleteProject: 'Supprimer le projet…', newSession: 'Nouvelle session…', newProject: 'Nouveau projet…',
       editOn: (m: string) => `Modifier (sur ${m})`, takeOver: 'Reprendre sur ce PC', hide: 'Masquer sur ce PC',
       deleteAll: (n: number) => `Tout supprimer (${n})…`,
@@ -362,6 +366,11 @@ export const fr = {
   sections: { general: 'Général', workspace: 'Espace de travail', appearance: 'Apparence', island: 'Île', notifications: 'Notifications', sounds: 'Sons', dictation: 'Dictée', machines: 'Machines', openrig: 'OpenRig', mobile: 'Accès mobile', projects: 'Projets', notes: 'Notes', shortcuts: 'Raccourcis clavier', about: 'À propos' } as Record<SectionId, string>,
   settings: {
     nav: 'Sections des réglages', back: 'Retour à l’Atelier',
+    search: {
+      label: 'Chercher un réglage', none: 'Aucun réglage de ce nom.',
+      found: (n: number, q: string) => `${n} ${plural(n, 'réglage trouvé', 'réglages trouvés')} pour « ${q} ».`
+    },
+    families: { display: 'Affichage', alerts: 'Alertes', agents: 'Agents', devices: 'Appareils', input: 'Saisie', ledge: 'Ledge' },
     saved: (what: string) => `Réglage enregistré · ${what}`,
     hints: {
       general: 'Langue, démarrage, agent par défaut, contexte max et mises à jour.',
@@ -387,11 +396,12 @@ export const fr = {
       several: (n: number) => `Accès mobile : ${n} points à vérifier`
     },
     workspace: {
+      opening: 'Ouverture', bars: 'Barre d’état et onglets',
       openSession: 'Ouvrir une session',
       active: 'Dans le groupe actif', right: 'À droite', saved: (where: string) => `Ouvrir une session : ${where}`,
-      statusBar: 'Barre d’état', usage: 'Limites d’usage des comptes',
+      usage: 'Limites d’usage des comptes',
       usageSaved: (on: boolean): string => (on ? 'Limites d’usage affichées dans la barre d’état' : 'Limites d’usage masquées de la barre d’état'),
-      tabs: 'Onglets', tabColour: 'Couleur du projet sur les onglets',
+      tabColour: 'Couleur du projet sur les onglets',
       tabColourHint: 'Une ligne à la couleur du projet en haut de l’onglet d’une session. Un onglet sans projet n’en a pas.',
       tabColourSaved: (on: boolean): string => (on ? 'Couleur du projet affichée sur les onglets' : 'Couleur du projet retirée des onglets'),
       alertBefore: 'Alerte à', alertAfter: '% d’une fenêtre (ambre au-delà)',
@@ -412,6 +422,7 @@ export const fr = {
       dispositions: 'Dispositions', apply: 'Appliquer', del: 'Supprimer'
     },
     general: {
+      blocks: { start: 'Démarrage', sessions: 'Sessions', limits: 'Limites' },
       lang: 'Langue', langHint: 'S’applique tout de suite, menu de la zone de notification compris.',
       langs: { fr: 'Français', en: 'English' } as Record<'fr' | 'en', string>,
       // The language that stays speaks: the other one is the language asked for, which did not load.
@@ -456,6 +467,7 @@ export const fr = {
       source: 'Sur les releases GitHub de kl-ledge/ledge.', check: 'Vérifier'
     },
     appearance: {
+      blocks: { colors: 'Couleurs', reading: 'Lisibilité' },
       profile: 'Profil', avatar: 'Photo de profil', avatarHint: 'À côté de « Vous » dans le fil d’une session. Choisissez une image ou déposez-la sur le rond. Elle reste sur ce PC.',
       avatarFile: 'Fichier de la photo de profil', avatarChoose: 'Choisir une image…', avatarRemove: 'Retirer la photo',
       avatarSaved: 'Photo de profil', avatarRemoved: 'Photo de profil retirée',
@@ -862,6 +874,7 @@ export const fr = {
       } as Record<'offline' | 'outdated' | 'invalid' | 'timeout', string>
     },
     island: {
+      place: 'Position',
       bannerTitle: 'L’île n’a plus de réglages à elle.',
       bannerBody: 'Elle vous prévient quand un agent a besoin de vous : autoriser ou répondre d’un geste, ou ouvrir la session dans Ledge Desktop.',
       outdated: 'Le daemon local est trop ancien pour les réglages de l’île : mettez-le à jour.',
@@ -998,7 +1011,7 @@ export const fr = {
     title: 'Raccourcis clavier',
     intro: 'Actifs lorsque la fenêtre a le focus. Les touches de navigation restent disponibles pour la saisie et le terminal lorsqu’ils ont le focus.',
     outro: 'Ctrl / ⌘ K ouvre la recherche depuis n’importe quelle vue. Y et N n’agissent que sur la demande épinglée de la session ouverte, jamais pendant la saisie.',
-    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Seulement les projets avec un agent actif, ou tous (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
+    rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Masquer ce qui est fini, ou tout afficher (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['Ctrl N ou N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
     /** Interface IDE only: the tab keys (VS Code's), after the others. */
     ide: { title: 'Onglets et groupes', rows: [['Ctrl W','Fermer l’onglet, ou le groupe vide'],['Ctrl ⇧ T','Rouvrir le dernier onglet fermé'],['Ctrl Tab / Ctrl ⇧ Tab','Onglet suivant / précédent du groupe'],['Ctrl Pg↓ / Pg↑','Onglet suivant / précédent du groupe'],['Ctrl 1…9','Aller au groupe N, depuis un terminal aussi'],['Ctrl ⇧ `','Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'],['Ctrl Alt ← / →','Déplacer l’onglet vers le groupe de gauche / de droite'],['Ctrl Alt ↑ / ↓','Déplacer l’onglet vers le groupe du haut / du bas'],['Ctrl \\','Diviser à droite'],['Ctrl B','Afficher / masquer la barre latérale'],['Ctrl J','Afficher / masquer le panneau du bas (terminaux)'],['Ctrl /','Ouvrir ou fermer Tâches']] as ReadonlyArray<readonly [string, string]> }
   },
@@ -1071,7 +1084,6 @@ export const fr = {
     popup: {
       chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
-      scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
       messages: 'Messages',
@@ -1108,13 +1120,17 @@ export const fr = {
   },
   /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
   tasks: {
-    filters: 'Filtres', all: 'Toutes', open: 'Ouvertes', closed: 'Closes', giver: 'Donneur', anyGiver: 'Tous', ledge: 'Ledge', sessions: 'Les sessions', decisions: 'Décisions',
+    filters: 'États affichés', stage: { open: 'En attente', taken: 'En cours', closed: 'Terminées' }, giver: 'Donneur', anyGiver: 'Tous', ledge: 'Ledge', sessions: 'Les sessions', decisions: 'Décisions',
     none: 'Aucune tâche.', result: 'Résultat', reason: 'Raison', log: 'Historique', from: (giver: string, owner: string) => `de ${giver} à ${owner}`, close: 'Fermer',
     // Le panneau de droite de l'IDE (lot 12, docs/mockups/ledge-ide-tasks-history.html) : le retour du détail, les listes filtrée et en attente.
-    back: 'Tâches', noneFiltered: 'Aucune tâche avec ces filtres.', clearFilters: 'Effacer les filtres',
+    back: 'Tâches', noneFiltered: 'Aucune tâche avec ces filtres.', resetFilters: 'Revenir à la vue par défaut', allHidden: 'Tous les états sont masqués.',
+    noneLive: 'Rien en attente ni en cours.', seeClosed: (n: number) => `Voir les terminées (${n})`,
+    closedHidden: (n: number) => plural(n, `${n} tâche terminée masquée`, `${n} tâches terminées masquées`), showClosed: 'Afficher',
+    /** A question to the user: who it goes to, and its state. */
+    you: 'toi', yourAnswer: 'attend ta réponse',
     connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view and a session's pinned task.
-    state: { open: 'à prendre', taken: 'prise', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
+    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
+    state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
     /** A task given to another machine (#81), on the giver's copy: no news while that machine's link is down, its result
      *  probably lost past the 90 days the owner keeps a closed task, and when its state was last told. */
     noNews: (m: string, since: string) => `sans nouvelles de ${m} depuis ${since}`,
@@ -1248,6 +1264,8 @@ export const fr = {
       title: 'Sous-agents',
       working: (n: number) => `${n} au travail`,
       waiting: (n: number) => plural(n, `${n} attend`, `${n} attendent`),
+      count: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`),
+      approvals: (n: number) => plural(n, `${n} attend votre accord`, `${n} attendent votre accord`),
       waitsApproval: 'Attend votre accord',
       waitsQuestion: 'Vous pose une question',
       openPage: 'Ouvrir en pleine page'
@@ -1256,6 +1274,7 @@ export const fr = {
     commandsDock: {
       label: 'Commandes en arrière-plan',
       title: 'Commandes',
+      count: (n: number) => plural(n, `${n} commande`, `${n} commandes`),
       running: (n: number) => `${n} en arrière-plan`,
       since: (at: string) => `lancée à ${at}`
     },
@@ -1703,7 +1722,7 @@ export const fr = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · donnée par ${giver} · ${state}`,
-      seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
+      state: { open: 'à prendre', taken: 'prise' }, seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
     },
     notice: {
       task: 'TÂCHE', taskFrom: (name: string) => `Tâche de ${name}`, seeTask: 'Voir la tâche',
@@ -1794,14 +1813,17 @@ export const fr = {
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     /** The IDE's New session modal (docs/mockups/ledge-ide-interactive.html, launchPage()). */
     modal: {
-      opensIn: { active: 'S’ouvre dans le groupe actif.', right: 'S’ouvre dans un groupe à droite.' } as Record<'active' | 'right', string>,
-      keys: 'Ctrl+Entrée lance, Échap ferme.',
-      project: 'Projet', where: 'Où travailler', onBranch: (b: string) => `Sur ${b}, dans le dossier du projet`, inFolder: 'Dans le dossier du projet',
-      agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
-      open: 'Ouvrir', openActive: 'Dans le groupe actif', openRight: 'À droite',
+      project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
+      placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
+      unheardEmpty: 'Rien entendu : cliquez encore sur Lancer pour démarrer sans message.', unheard: 'Rien entendu : cliquez encore sur Lancer pour démarrer.',
+      noFolder: 'Choisir un dossier', labelled: (k: string, v: string) => `${k} : ${v}`,
       limit: (pct: string, reset: string | null) => `Limite 5 h ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitMonth: (pct: string, reset: string | null) => `Limite du mois ${pct}${reset ? ` · réinit. ${reset}` : ''}`,
       limitWeek: (pct: string, reset: string | null) => `Limite de la semaine ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitUnread: 'Limite non lue',
-      offline: 'hors ligne', launch: 'Lancer', launchKeys: 'Ctrl Entrée', cancel: 'Annuler',
+      /** The agent menu's right column, headed « limite 5 h »: another window is named on its row. */
+      limitHead: 'limite 5 h', limitOver: { month: 'mois', seven_day: 'semaine' }, unread: 'non lue', limitTag: (pct: number) => `limite ${pct} %`,
+      limitNames: { five_hour: 'Limite 5 h', month: 'Limite du mois', seven_day: 'Limite de la semaine' },
+      limitNear: (limit: string, agent: string, reached: boolean, reset: string | null) => `${limit} de ${agent} ${reached ? 'atteinte' : 'presque atteinte'}${reset ? ` · réinit. ${reset}` : ''}`,
+      offline: 'hors ligne', launch: 'Lancer', launchActive: 'Lancer dans le groupe actif', launchRight: 'Lancer à droite', whereToOpen: 'Où l’ouvrir', launchKeys: 'Ctrl Entrée',
       // docs/mockups/ledge-sidebar-names.html, card 4: the name stands in the title and is edited there (it replaced #15's switch).
       name: 'Nom', renameTip: 'Renommer', editHint: (n: string) => `Entrée valide le nom · Échap revient à ${n}`,
       cleaned: (n: string) => `La session s’appellera ${n} : espaces et ponctuation sont retirés.`,

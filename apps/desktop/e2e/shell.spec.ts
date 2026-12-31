@@ -10,10 +10,11 @@ test.beforeEach(async ({ page }) => {
 // its « Commande » bar the IDE's title bar (sizes: ide-shell.spec), its search the palette.
 const atelierBar = (page: import('@playwright/test').Page) => page.locator('.ide-abar');
 
-test('projects from the daemon in the explorer; a click filters the Atelier tab, its × clears the filter', async ({ page }) => {
+test('projects from the daemon in the explorer; « Show in the Atelier » filters the Atelier tab, its × clears the filter', async ({ page }) => {
   await fakeDaemon(page, eight, { projects: twoProjects });
   await page.goto('/'); await ideReady(page);
-  await page.getByRole('tree').getByRole('button', { name: /^ledge/i }).click();
+  await page.getByRole('tree').getByRole('button', { name: /^ledge/i }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show in the Atelier' }).click();
   await expect(page.locator('.ide-dockview .dv-tab').filter({ hasText: 'Atelier' })).toHaveClass(/dv-active-tab/);
   const filter = atelierBar(page).locator('.ide-abar-filter');
   await expect(filter).toContainText('Ledge');
@@ -54,8 +55,8 @@ test('at 1000 px the Atelier bar stays on one line with a long project name, ins
   await page.goto('/'); await ideReady(page);
   const project = page.getByRole('tree').getByRole('button', { name: /^Payment Service Platform/ });
   const full = 'Payment Service Platform Migration Europe';
-  await expect(project).toHaveAttribute('title', `Show only ${full} in the atelier`);
-  await project.click();
+  await project.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show in the Atelier' }).click();
   const bar = atelierBar(page);
   const name = bar.locator('.ide-abar-filter span[title]');
   await expect(name).toHaveAttribute('title', full);

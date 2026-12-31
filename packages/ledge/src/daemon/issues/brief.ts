@@ -1,3 +1,4 @@
+import { visible } from '../../visible.js';
 import { createHash } from 'node:crypto';
 import { TASK_TITLE_MAX } from '@ledge/protocol';
 import type { Issue } from './reader.js';
@@ -8,12 +9,7 @@ import type { Related, RelatedPr } from './related.js';
  * outside the fenced body it is kept on one line, so it cannot pass for a line of Ledge's or of the owner's.
  */
 
-/** Characters that hide, reorder or break text (controls, bidirectional marks, zero widths, tags, lone surrogates). Newlines,
- *  tabs and one selector choosing how the visible character before it is drawn stay; a run of them could carry data. */
-const HIDDEN = /(?!\t|\n|\uFE0E|\uFE0F)[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]|(?<![^\s\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}])(?:\uFE0E|\uFE0F)/gu;
-/** Those characters shown as a visible mark, never passed raw. */
-export const visible = (s: string): string =>
-  s.replace(/\r\n/g, '\n').replace(HIDDEN, c => `[U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}]`);
+export { visible };
 export const oneLine = (s: string): string => visible(s).replace(/\s+/g, ' ').trim();
 
 /** The first `max` code units of a text, without half of a surrogate pair at the end. */

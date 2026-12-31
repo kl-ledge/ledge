@@ -106,7 +106,7 @@ import { openMockup } from './mockups/open';
 import { ATELIER_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
-import { TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
+import { DEFAULT_FILTERS, TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
 import { agentTerminalTab, beside, changesBeside, close as dropTab, closeGroup, cycleTab, detachGroup, emptyProposals, find as findTab, focusGroup, focusNth, focused, keyOf, MAIN, move as moveTab, moveActive, moveActiveVertical, moveTo as moveTabTo, moveToWindow, open as openTab, pageMoves, pages, parseRigRef, pin, rigTabRef, sessionOf, reconcile as reconcileTabs, setView, split as splitGroup, windowOf, type Tab } from './workspace/model';
 import { hasTerminal, projectLabel, providerOf, tabAlert, tabView } from './workspace/sessionTab';
 import { ChangesTabLabel, SessionTabLabel, tabProjectColour } from './ide/SessionTabLabel';
@@ -303,14 +303,17 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [openSession] = useOpenSession();
   const ideNow = useRef({ nav, openSession });
   ideNow.current = { nav, openSession };
-  // The Tasks view (#40 D3): the task whose detail replaces the list, and `seen`, which counts the « Voir dans Tâches » that brought
-  // one (the filters go back to All / Anyone).
-  const [tasksView, setTasksView] = useState<{ task: string | null; seen: number }>({ task: null, seen: 0 });
+  // The Tasks view (#40 D3): the task whose detail replaces the list, and the list's filters, for this run only.
+  const [shownTask, setShownTask] = useState<string | null>(null);
+  const [taskFilters, setTaskFilters] = useState(DEFAULT_FILTERS);
   // What every child dispatches: the action routed (routeNav) to the navigation, the tabs and the panels. Stable, as the
   // reducer's own dispatch.
   // The section the Settings tab was last left on (set below, as the place changes): where Ctrl+, and the tab bring it back.
   const lastSettings = useRef<SectionId>('general');
+  // How many times something led to Settings: a tab focused or drawn again is none (the search there is kept).
+  const settingsVisits = useRef(0);
   const dispatch = useCallback((a: NavAction) => {
+    if (a.type === 'settings') settingsVisits.current++;
     const r = routeNav(a, { isSeat: id => knownNow.current.find(s => s.id === id)?.rig != null, modalOpen: ideNow.current.nav.modal !== null, openSession: ideNow.current.openSession, lastSettings: lastSettings.current,
       // A new session tab starts on « Vue par défaut d'une session » (#300) when that is the Terminal and the session has a live
       // screen (startViewOf): the tab's view, OMP's rule and « no terminal → Fil » keep their priority, and changing the setting
@@ -323,7 +326,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     // A « Voir dans Tâches » that shows the Tasks view remembers the view it replaces, so Ctrl / goes back there (review-qa2, 2a).
     if (r.layout?.type === 'showView' && r.layout.view === 'tasks') { const l = layoutNow.current; if (!(l.sideOpen && l.sideView === 'tasks')) beforeTasks.current = l.sideOpen ? l.sideView : null; }
     if (r.layout) onLayout(r.layout);
-    if (r.tasks) { const task = r.tasks.task; setTasksView(x => ({ task, seen: x.seen + 1 })); }
+    if (r.tasks) setShownTask(r.tasks.task);
   }, [wsStore, onLayout]);
   // The bottom panel: its terminals and its tab, for this run only (R15).
   const [panelStore] = useState(() => createPanelStore());
@@ -746,22 +749,25 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     // A flip, as the tab menu's: on the terminal already (the focus is outside it), back to the thread.
     const toThread = tabView(front, s) === 'terminal';
     wsStore.update(w => setView(w, keyOf(front), toThread ? 'thread' : 'terminal'));
-    requestAnimationFrame(() => (toThread ? focusThread() : focusAgentView(termStore, s.id)));
+    // The thread of the window the key was typed in: a detached window's is not in this page.
+    requestAnimationFrame(() => (toThread ? focusThread(from) : focusAgentView(termStore, s.id)));
     return true;
   };
   // Ctrl + ² inside a terminal. From the agent's screen: back to the thread, where the keyboard was left. From a shell of the
   // panel: the keyboard goes back to the left view, which does not change.
   termThread.current = () => {
-    const fromAgent = document.activeElement?.closest('.agent-view') !== null;
     // The key is heard by the terminal itself, in a detached window too, whose page is not this one's.
-    const page = [document, ...[...detached.current].map(w => w.document)].find(p => p.activeElement?.closest('.board-popup .agent-view'));
+    const pages = [document, ...[...detached.current].map(w => w.document)];
+    const page = pages.find(p => p.activeElement?.closest('.board-popup .agent-view'));
     if (page && flipPopup(page)) return;
+    const inAgent = pages.find(p => p.activeElement?.closest('.agent-view'));
+    const fromAgent = inAgent !== undefined;
     if (front && (front.kind === 'session' || front.kind === 'seat')) {
       // The IDE: the view is the front tab's own; from the agent's screen it goes back to the thread, else the focus returns to the left view.
       const s = known.find(x => x.id === front.ref);
       if (fromAgent && s && tabView(front, s) === 'terminal') {
         wsStore.update(w => setView(w, keyOf(front), 'thread'));
-        requestAnimationFrame(() => focusThread());
+        requestAnimationFrame(() => focusThread(inAgent));
       } else if (s && tabView(front, s) === 'terminal') focusAgentView(termStore, s.id);
       else focusThread();
       return;
@@ -1146,7 +1152,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           </div>
         );
       }
-      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack /> : null;
+      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'pr') {
         const p = prOf(tab.ref);
         if (!p) return null;
@@ -1233,8 +1239,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         prsFailing={prsFailing(forge.prs)} prsStatus={<IdePrsStatus prs={forge.prs} onShow={() => { if (!(layout.sideOpen && layout.sideView === 'prs')) onLayout({ type: 'view', view: 'prs' }); }} />}
         routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
         explorer={layout.sideView === 'tasks'
-          ? <TasksView api={tasksApi} task={tasksView.task} seen={tasksView.seen} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
-              onShow={id => setTasksView(x => ({ ...x, task: id }))} report={reportHandlers} peer={peer} />
+          ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
+              onShow={setShownTask} report={reportHandlers} peer={peer} />
           : layout.sideView === 'routines'
           ? <IdeRoutines routines={routines} proposals={routineProposals} sessionOf={routineSession} machines={routineMachines} dirLabel={(r, path) => homeLabel(path, homeOf(r.machineId))} current={front?.kind === 'routine' ? front.ref : null} lit={routinesLit}
               running={routineActions.running} connecting={routinesConnecting} offline={localDown}
@@ -1365,7 +1371,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
             wanted={{ ...(nav.modal.project !== undefined && { project: nav.modal.project }), ...(filter && { filter }) }}
             usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }} where={openWhere(openSession, nav.modal.from === 'plus' ? 'plus' : 'other')}
             onNewProject={() => dispatch({ type: 'modal', modal: { kind: 'project' } })} onDictationSettings={() => dispatch({ type: 'settings', section: 'dictation' })} onAgentsSettings={() => dispatch({ type: 'settings', section: 'general' })}
-            launch={launcher.state} onLaunch={(msg, preview, where) => { launched.current = { ...preview, where }; launcher.launch(msg); }} onCancel={close} />
+            launch={launcher.state} onLaunch={(msg, preview, where) => { launched.current = { ...preview, where }; launcher.launch(msg); }} />
         </Modal>
       )}
       {nav.modal?.kind === 'rigLaunch' && (

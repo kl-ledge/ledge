@@ -7,6 +7,7 @@ import { Kbd } from '@ledge/ui/ui/Kbd';
 import { useI18n } from '../i18n/lang';
 import { useDnd } from '../notify/prefs';
 import { Card, Row, Segmented, SwitchRow } from './controls';
+import { NotSearched } from './SearchContext';
 import { screenHere, screenValue, useIslandScreens, type IslandScreen } from './screens';
 import { useIslandSave } from './useIslandSave';
 import { inactive, takenByLedge, tryShortcut, useShortcutsStatus, type TryOutcome } from './globalShortcuts';
@@ -118,12 +119,12 @@ export function Island({ ctx, tryKeys = tryShortcut }: { ctx: SettingsContext; /
 
   return (
     <>
-      <div className="set-banner" role="note"><Icon d={ICONS.gear.d} size={16} /><div><strong>{c.bannerTitle}</strong><span>{c.bannerBody}</span></div></div>
-      <Card>
+      <NotSearched><div className="set-banner" role="note"><Icon d={ICONS.gear.d} size={16} /><div><strong>{c.bannerTitle}</strong><span>{c.bannerBody}</span></div></div></NotSearched>
+      <Card title={c.place}>
         {!localUp ? <div role="status" className="set-well"><span>{t.offline}</span></div>
           : island === undefined && <div role="status" className="set-well"><span>{c.outdated}</span></div>}
         <SwitchRow label={c.show} hint={c.showHint} error={errorOf('visible')} checked={p.visible} onChange={on => set('visible', { visible: on }, on ? c.shown : c.hidden)} />
-        <div className="set-row stack"><IslandPreview prefs={p} screens={screens} at={here.id} name={screenName} /></div>
+        <NotSearched><div className="set-row stack"><IslandPreview prefs={p} screens={screens} at={here.id} name={screenName} /></div></NotSearched>
         <Row label={c.screen} hint={c.screenHint(sizeOf(here))} error={errorOf('screen')}>
           {describedBy => <Segmented label={c.screen} value={screenAt} disabled={off} describedBy={describedBy} options={screenOptions}
             onChange={v => { const s = screens.find(x => x.id === v); if (s) set('screen', { screen: v }, s.primary ? c.screenSaved.primary : c.screenSaved.nth(s.n)); }} />}
@@ -143,6 +144,8 @@ export function Island({ ctx, tryKeys = tryShortcut }: { ctx: SettingsContext; /
         <Row label={c.shortcut} hint={shortcutHint} error={recError ?? errorOf('shortcut')}>
           {describedBy => (
             <button type="button" className={recording ? 'key-recorder recording' : 'key-recorder'} disabled={off} aria-label={c.recorder(keys)} aria-describedby={describedBy}
+              // Another control took the focus: its keys are its own. A window that loses it (⊞ opens Start) keeps recording.
+              onBlur={e => { if (e.relatedTarget) setRecording(false); }}
               onClick={() => { setRecError(null); setRecording(r => !r); }}>
               {recording ? c.press : <span className="rec-keys"><Kbd>{keys}</Kbd>{reopenOff && <b className="set-tag warn">{t.settings.shortcuts.inactive}</b>}</span>}<span>{recording ? c.cancel : c.edit}</span>
             </button>

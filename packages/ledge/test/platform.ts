@@ -49,3 +49,6 @@ export const canSymlink: boolean = (() => {
 
 /** `it`, skipped where links cannot be made (a Windows PC without Developer Mode). */
 export const needsSymlinks: typeof it = canSymlink ? it : (((name: string, ...rest: unknown[]) => (it.skip as (...a: unknown[]) => void)(`${name} [skipped: no symlinks here]`, ...rest)) as unknown as typeof it);
+
+/** A program that is found on a PATH and never run: Windows looks for `<name>.exe`. */
+export const standIn = (dir: string, name: string): void => writeFileSync(join(dir, isWindows ? `${name}.exe` : name), '#!/bin/sh\n', { mode: 0o755 });
