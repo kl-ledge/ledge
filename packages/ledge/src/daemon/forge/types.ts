@@ -1,4 +1,4 @@
-import { patchPrint, prKey, type ForgeAction, type PipeStatus, type PrDetail, type PrFile, type PrRole, type PrState, type PullRequest, type RefusalCode } from '@ledge/protocol';
+import { patchPrint, prKey, type PhoneForgeAction, type PipeStatus, type PrDetail, type PrFile, type PrRole, type PrState, type PullRequest, type RefusalCode } from '@ledge/protocol';
 import { classify, errorText, type ForgeRepo, type ForgeRunResult } from './run.js';
 
 /** A request as a reader gives it: no sessions yet, and why it could not be merged apart from its pipeline (R5). */
@@ -97,7 +97,7 @@ export interface ForgeReader {
   /** One changed file's patch, whatever its size. Throws ForgeRefusal (`invalid`: not one of its files; `not_offered`: no text to show). */
   file(repo: ForgeRepo, number: number, path: string): Promise<string>;
   /** Runs the action (the caller has applied R5 and R6); `command`: what ran, the body left out. Throws ForgeRefusal or ForgeError. */
-  act(repo: ForgeRepo, pr: PrCore, action: ForgeAction): Promise<{ command: string }>;
+  act(repo: ForgeRepo, pr: PrCore, action: PhoneForgeAction): Promise<{ command: string }>;
   /** The repository's default branch, read once (R1). */
   defaultBranch(repo: ForgeRepo): Promise<string | null>;
   /**
