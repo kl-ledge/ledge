@@ -1,6 +1,7 @@
 // The phone's images: stored one at a time (the PC answers each before the next goes), and fetched through a single
 // queue (one request in flight), so a thread full of pictures never floods the sealed link. Object URLs are cached
-// per (id, preview) for the page's life; a failed fetch is not cached.
+// per (id, preview) for the page's life; a failed fetch is not cached. A fetch asked while the link is down, or cut by it, waits for
+// its return: a notification opens a question before the phone is back on its PC.
 import type { AttachmentRef, ImageMime, ImageUpload, PhoneClientMessage, PhoneServerMessage } from '@ledge/protocol';
 
 /** A put or a get gives up after this long without an answer, and the queue moves on. */
@@ -15,15 +16,17 @@ export interface Images {
   knownImage(id: string): AttachmentRef | undefined;
   /** Takes the PC's answers; true when `m` was one of them. */
   handle(m: PhoneServerMessage): boolean;
-  /** The link dropped: what is in flight gets no answer. */
+  /** The link dropped: what is in flight gets no answer. A store fails; a fetch waits for the link. */
   lost(): void;
+  /** The link is back: the fetches that waited for it go. */
+  back(): void;
   close(): void;
 }
 
 interface Job<T> { build(requestId: string): PhoneClientMessage; resolve(v: T): void; reject(e: Error): void; pick(m: PhoneServerMessage): T | undefined }
 
-/** One request at a time: the next goes out once the current one is answered, failed or timed out. */
-function createQueue<T>(send: (m: PhoneClientMessage) => boolean, prefix: string) {
+/** One request at a time: the next goes out once the current one is answered, failed or timed out. `waits`: a request the link cannot take stays. */
+function createQueue<T>(send: (m: PhoneClientMessage) => boolean, prefix: string, waits = false) {
   const waiting: Job<T>[] = [];
   let current: { job: Job<T>; requestId: string; timer: ReturnType<typeof setTimeout> } | null = null;
   let counter = 0;
@@ -41,9 +44,19 @@ function createQueue<T>(send: (m: PhoneClientMessage) => boolean, prefix: string
     if (!job) return;
     const requestId = `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
     current = { job, requestId, timer: setTimeout(() => finish(j => j.reject(new Error('timeout'))), IMAGE_TIMEOUT_MS) };
-    if (!send(job.build(requestId))) finish(j => j.reject(new Error('offline')));
+    if (send(job.build(requestId))) return;
+    if (waits) putBack(); else finish(j => j.reject(new Error('offline')));
+  }
+  /** What is in flight waits again, first. */
+  function putBack() {
+    if (!current) return;
+    clearTimeout(current.timer);
+    waiting.unshift(current.job);
+    current = null;
   }
   return {
+    putBack,
+    next,
     add(job: Job<T>) { waiting.push(job); next(); },
     handle(m: PhoneServerMessage): boolean {
       if (!current || !('requestId' in m) || m.requestId !== current.requestId) return false;
@@ -76,7 +89,7 @@ export function createImages(send: (m: PhoneClientMessage) => boolean): Images {
   const urls = new Map<string, Promise<string>>();
   const made = new Set<string>();
   const puts = createQueue<AttachmentRef>(send, 'put');
-  const gets = createQueue<{ mime: ImageMime; data: string }>(send, 'get');
+  const gets = createQueue<{ mime: ImageMime; data: string }>(send, 'get', true);
   return {
     putImage(image) {
       return new Promise<AttachmentRef>((resolve, reject) => puts.add({
@@ -102,7 +115,8 @@ export function createImages(send: (m: PhoneClientMessage) => boolean): Images {
     },
     knownImage: id => known.get(id),
     handle: m => (m.type === 'attachment.stored' || m.type === 'attachment.data' || m.type === 'attachment.error') && (puts.handle(m) || gets.handle(m)),
-    lost() { puts.fail('offline'); gets.fail('offline'); },
+    lost() { puts.fail('offline'); gets.putBack(); },
+    back() { gets.next(); },
     close() {
       puts.fail('offline'); gets.fail('offline');
       for (const u of made) if (u.startsWith('blob:')) try { URL.revokeObjectURL(u); } catch { /* already gone */ }
