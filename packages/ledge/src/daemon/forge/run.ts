@@ -10,17 +10,17 @@ import { repositoryId } from '../git.js';
 
 export type ForgeCli = 'gh' | 'glab';
 export type ForgeRunResult = { code: number | null; stdout: string; stderr: string };
-export type ForgeRun = (file: ForgeCli | 'git', args: string[], opts?: { cwd?: string; input?: string; timeoutMs?: number }) => Promise<ForgeRunResult>;
+export type ForgeRun = (file: ForgeCli | 'git', args: string[], opts?: { cwd?: string; input?: string; timeoutMs?: number; /** Above the usual bound, for one answer known to be long. */ maxOutput?: number }) => Promise<ForgeRunResult>;
 
 const MAX_OUTPUT = 4 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
 
 /** `maxOutput`: the bound on stdout and stderr together (4 MB; a test gives a small one). */
 export function execForge(env: () => Promise<NodeJS.ProcessEnv>, opts0: { maxOutput?: number } = {}): ForgeRun {
-  const max = opts0.maxOutput ?? MAX_OUTPUT;
   return async (file, args, opts = {}) => {
+    const max = opts.maxOutput ?? opts0.maxOutput ?? MAX_OUTPUT;
     // No prompt, no colour, no update notice: the CLIs print plain JSON to a pipe.
-    const e = { ...(await env()), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_PROMPT: '1', GLAB_CHECK_UPDATE: 'false', GLAB_SEND_TELEMETRY: 'false', NO_COLOR: '1', CLICOLOR: '0' };
+    const e = { ...(await env()), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_PROMPT: '1', GLAB_CHECK_UPDATE: 'false', GLAB_SEND_TELEMETRY: 'false', NO_COLOR: '1', CLICOLOR: '0', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
     return new Promise<ForgeRunResult>(res => {
       let settled = false;
       const done = (r: ForgeRunResult): void => { if (!settled) { settled = true; clearTimeout(timer); res(r); } };
