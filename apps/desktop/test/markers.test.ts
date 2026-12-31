@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { ThreadItem } from '@ledge/protocol';
 import { exchanges } from '../src/session/exchanges';
-import { marksOf, synapseOf, tagLabel } from '../src/session/markers';
+import { marksOf, obsOf, tagLabel } from '../src/session/markers';
 
 const at = new Date(0).toISOString();
 
 describe('the [synapse-obs] lines', () => {
   it('a text without one is left as it is', () => {
-    expect(synapseOf('Câble la liste')).toEqual({ text: 'Câble la liste', tags: null });
+    expect(obsOf('Câble la liste')).toEqual({ text: 'Câble la liste', tags: null });
   });
 
   it('its lines leave the text; the last one of each key wins', () => {
-    expect(synapseOf('[synapse-obs] story=ST7-123 objectif=analyse\nCâble la liste\n  [synapse-obs] objectif=implementation\n'))
+    expect(obsOf('[synapse-obs] story=ST7-123 objectif=analyse\nCâble la liste\n  [synapse-obs] objectif=implementation\n'))
       .toEqual({ text: 'Câble la liste', tags: { story: 'ST7-123', objectif: 'implementation' } });
   });
 
   it('a line with neither a story nor an objective leaves, and notes nothing', () => {
-    expect(synapseOf('[synapse-obs] skill=brainstorming\nBonjour')).toEqual({ text: 'Bonjour', tags: null });
+    expect(obsOf('[synapse-obs] skill=brainstorming\nBonjour')).toEqual({ text: 'Bonjour', tags: null });
   });
 
   it('a tag reads as its label, a ticket key as it is, the rest capitalised with its dashes as spaces', () => {

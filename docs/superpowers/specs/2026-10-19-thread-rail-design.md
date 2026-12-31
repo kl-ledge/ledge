@@ -50,14 +50,14 @@ Non-goals
    resumes after your answer.
 9. **Task output**: the daemon reads documents only (`document.read` refuses other types), so the task card shows the output
    file's path rather than a « Voir la sortie » button; « Notification brute » folds the raw XML.
-10. **Synapse values**: known values get their label (analyse → Analyse, correction → Correction, implementation →
+10. **Observability values**: known values get their label (analyse → Analyse, correction → Correction, implementation →
     Implémentation); others are capitalised with `-` read as a space, except ticket keys (`ST7-123`) kept as they are.
 11. **Prompt marker lines** (`[synapse-obs] …`) are taken out of the prompt and of the agent's text once read as tags; an agent
     message left empty is not shown.
 
 ## 4. Shape
 
-- `markers.ts` (new): `synapseOf(text)` → `{ text, tags: { story?, objectif? } | null }`; `taskOf(text)` → the parsed
+- `markers.ts` (new): `obsOf(text)` → `{ text, tags: { story?, objectif? } | null }`; `taskOf(text)` → the parsed
   notification or null; `tagLabel(value)`.
 - `Thread.tsx`: the rail and its rows; `ActionGroup.tsx`: the rows of a run (rail rows, `Spinner` kept for TodoBar).
 - `MessageCard.tsx`, `NoticeLine.tsx`, `PlanCard.tsx`: rendered inside rail rows.

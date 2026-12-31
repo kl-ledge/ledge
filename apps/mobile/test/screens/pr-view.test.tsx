@@ -203,8 +203,8 @@ describe('merging a request', () => {
 });
 
 describe('a failed pipeline', () => {
-  const tom = session('s-tom', { name: 'Tom', tool: 'omp', repo: 'synapse' });
-  const ada = session('s-ada', { name: 'Ada', tool: 'claude', repo: 'synapse' });
+  const tom = session('s-tom', { name: 'Tom', tool: 'omp', repo: 'skyline' });
+  const ada = session('s-ada', { name: 'Ada', tool: 'claude', repo: 'skyline' });
   const failing = (sessions = ['s-tom']) => mr({ sessions });
 
   it('reruns its failed jobs after the device\'s check, and says it is rerun', async () => {
@@ -248,7 +248,7 @@ describe('a failed pipeline', () => {
     t.give(detail(failing(['s-tom', 's-ada'])));
     fireEvent.click(screen.getByRole('button', { name: C.otherSession }));
     const items = screen.getAllByRole('menuitemradio');
-    expect(items.map(i => i.textContent)).toEqual([`Tom omp · synapse${C.mostActive}`.replace('omp', 'OMP'), 'Ada Claude Code · synapse']);
+    expect(items.map(i => i.textContent)).toEqual([`Tom omp · skyline${C.mostActive}`.replace('omp', 'OMP'), 'Ada Claude Code · skyline']);
     fireEvent.click(items[1]!);
     fireEvent.click(screen.getByRole('button', { name: C.askFix('Ada') }));
     expect(t.of('session.reply')[0]?.id).toBe('s-ada');

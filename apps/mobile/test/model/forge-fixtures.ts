@@ -14,8 +14,8 @@ export const pr = (extra: Partial<PullRequest> = {}): PullRequest => ({
 
 /** A GitLab merge request whose pipeline failed. */
 export const mr = (extra: Partial<PullRequest> = {}): PullRequest => pr({
-  id: 'gitlab.acme.dev/team/synapse#41', forge: 'gitlab', host: 'gitlab.acme.dev', repo: 'team/synapse', number: 41, ref: '!41',
-  url: 'https://gitlab.acme.dev/team/synapse/-/merge_requests/41', title: 'Worker : relance sur délai S3', branch: 'fix/s3-timeout',
+  id: 'gitlab.acme.dev/team/skyline#41', forge: 'gitlab', host: 'gitlab.acme.dev', repo: 'team/skyline', number: 41, ref: '!41',
+  url: 'https://gitlab.acme.dev/team/skyline/-/merge_requests/41', title: 'Worker : relance sur délai S3', branch: 'fix/s3-timeout',
   headSha: '7d2e04b17d2e04b17d2e04b17d2e04b17d2e04b1', pipeline: 'fail', approvals: { given: 0, required: 1 }, mergeable: false,
   openThreads: 1, sessions: ['s-tom'], ...extra
 });
@@ -23,7 +23,7 @@ export const mr = (extra: Partial<PullRequest> = {}): PullRequest => pr({
 export const forgeState = (extra: Partial<PhoneForgeState> = {}): PhoneForgeState => ({
   prs: [mr(), pr()],
   forges: [{ forge: 'github', host: 'github.com', status: 'ok', at: AT }, { forge: 'gitlab', host: 'gitlab.acme.dev', status: 'ok', at: AT }],
-  followed: [{ session: 's-front', forge: 'github', host: 'github.com', repo: 'acme/ledge' }, { session: 's-tom', forge: 'gitlab', host: 'gitlab.acme.dev', repo: 'team/synapse' }],
+  followed: [{ session: 's-front', forge: 'github', host: 'github.com', repo: 'acme/ledge' }, { session: 's-tom', forge: 'gitlab', host: 'gitlab.acme.dev', repo: 'team/skyline' }],
   ...extra
 });
 

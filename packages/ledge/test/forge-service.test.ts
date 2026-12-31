@@ -219,7 +219,7 @@ describe('only the hosts the CLI is signed in to (security review of the push)',
 describe('forges', () => {
   it('a missing glab shows as missing, and the GitHub requests still arrive', async () => {
     store.upsert(mk('a'));
-    store.upsert(mk('g', { repoId: 'gitlab.com/synapse/synapse', branch: 'fix/s3-timeout' }));
+    store.upsert(mk('g', { repoId: 'gitlab.com/skyline/skyline', branch: 'fix/s3-timeout' }));
     const glab = fakeReader();
     glab.fail = new ForgeError('missing', 'glab is not installed on this machine');
     const s = service(fakeReader([pr(226, 'feat/x')]), glab);
@@ -288,14 +288,14 @@ describe('followed sessions', () => {
   it('lists each followed session with its forge, host and repository; a default branch is not followed', async () => {
     store.upsert(mk('a'));
     store.upsert(mk('b', { branch: 'feat/y' }));
-    store.upsert(mk('g', { repoId: 'gitlab.com/synapse/synapse', branch: 'fix/s3' }));
+    store.upsert(mk('g', { repoId: 'gitlab.com/skyline/skyline', branch: 'fix/s3' }));
     store.upsert(mk('m', { branch: 'main' }));
     const s = service(fakeReader([pr(226, 'feat/x')]), fakeReader(), ['github.com']);
     await s.refresh();
     expect(s.state().followed).toEqual([
       { session: 'a', forge: 'github', host: 'github.com', repo: 'Lyssaen/ledge' },
       { session: 'b', forge: 'github', host: 'github.com', repo: 'Lyssaen/ledge' },
-      { session: 'g', forge: 'gitlab', host: 'gitlab.com', repo: 'synapse/synapse' }]);
+      { session: 'g', forge: 'gitlab', host: 'gitlab.com', repo: 'skyline/skyline' }]);
     expect(s.state().forges).toEqual(expect.arrayContaining([expect.objectContaining({ forge: 'gitlab', host: 'gitlab.com', status: 'unauthenticated' })]));
   });
 });

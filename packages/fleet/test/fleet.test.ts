@@ -469,8 +469,8 @@ describe('multi-machine connections', () => {
       expect(client.fleet!.followed()).toEqual([]);
       expect(changes).toBe(2);
       expect(got.filter(m => m.type === 'forge.state').map(m => m.type === 'forge.state' && m.machineId)).toEqual(['local', 'server']);
-      server.emit({ type: 'forge.state', prs: [], forges: [], followed: [{ session: 'same', forge: 'gitlab', host: 'gitlab.com', repo: 'synapse/synapse' }] });
-      expect(client.fleet!.followed()).toEqual([{ session: 'server:same', forge: 'gitlab', host: 'gitlab.com', repo: 'synapse/synapse', machineId: 'server' }]);
+      server.emit({ type: 'forge.state', prs: [], forges: [], followed: [{ session: 'same', forge: 'gitlab', host: 'gitlab.com', repo: 'skyline/skyline' }] });
+      expect(client.fleet!.followed()).toEqual([{ session: 'server:same', forge: 'gitlab', host: 'gitlab.com', repo: 'skyline/skyline', machineId: 'server' }]);
     });
     it('gives each machine\'s own requests (`mine`, issue #3) with the machine, raw; a machine that falls takes them out', () => {
       const { client, local, server } = forgeSetup();
