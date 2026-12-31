@@ -332,7 +332,7 @@ describe('the « Lancer un rig » modal', () => {
     await waitFor(() => expect(card(/^Composer avec/)).toBeEnabled());
     await userEvent.click(card(/^Composer avec/));
     const field = screen.getByRole('textbox', { name: 'Ce que tu veux' });
-    expect(field).toHaveAttribute('placeholder', 'Ex. : une équipe pour relire la MR !412 de synapse, un lead et deux relecteurs.');
+    expect(field).toHaveAttribute('placeholder', 'Ex. : une équipe pour relire la MR !412 de skyline, un lead et deux relecteurs.');
     await userEvent.type(field, 'une équipe de relecture');
     await userEvent.click(screen.getByRole('button', { name: /^Demander à l’operator/ }));
     await waitFor(() => expect(m.onOperator).toHaveBeenCalledWith('op1'));

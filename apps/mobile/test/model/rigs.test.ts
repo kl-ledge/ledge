@@ -4,7 +4,7 @@ import {
   attentionOf, changeOf, closedTone, coordinatorOf, coordinatorOn, daysAgo, isOperator, kernelSeatName, operatorName, panelStateOf, listedRigs, newestFirst, parseRigTime, permLevelOf, podsOf, rigDot, rigStatus, roleCounts,
   rowTone, runRig, seatLinks, seatName, seatState, specLevel, topSeat, workingSeats
 } from '../../src/model/rigs';
-import { kernel, ledgeDev, ledgeGraph, openrig, seat, synapse } from './openrig-fixtures';
+import { kernel, ledgeDev, ledgeGraph, openrig, seat, skyline } from './openrig-fixtures';
 
 const session = (extra: Partial<PhoneSession>): PhoneSession => ({
   id: 's1', name: 'dev-front', tool: 'claude', state: 'working', cwd: '~', startedAt: '2026-11-11T09:00:00.000Z', lastEventAt: '2026-11-11T09:00:00.000Z',
@@ -14,14 +14,14 @@ const session = (extra: Partial<PhoneSession>): PhoneSession => ({
 describe('rigs model', () => {
   it('says a rig is running, starting, partial or stopped, and nothing else (Q48)', () => {
     expect(rigStatus(ledgeDev())).toBe('running');
-    expect(rigStatus(synapse())).toBe('stopped');
+    expect(rigStatus(skyline())).toBe('stopped');
     expect(rigStatus(ledgeDev({ status: 'starting' }))).toBe('starting');
     expect(rigStatus(ledgeDev({ nodes: [seat('a.b'), seat('c.d', { stopped: true })] }))).toBe('partial');
   });
 
   it('lists the rigs without the kernel, the running ones first, in OpenRig order otherwise (Q38)', () => {
-    const s = openrig({ rigs: [synapse(), kernel(), ledgeDev()] });
-    expect(listedRigs(s).map(r => r.name)).toEqual(['ledge-dev', 'synapse-review']);
+    const s = openrig({ rigs: [skyline(), kernel(), ledgeDev()] });
+    expect(listedRigs(s).map(r => r.name)).toEqual(['ledge-dev', 'skyline-review']);
   });
 
   it('counts what waits on the person in a rig: permissions apart, questions with the rows parked on the person', () => {
@@ -35,7 +35,7 @@ describe('rigs model', () => {
     expect(a).toEqual({ perm: 1, ask: 2 });
     expect(rigDot(ledgeDev(), a)).toBe('perm');
     expect(rigDot(ledgeDev(), { perm: 0, ask: 0 })).toBe('work');
-    expect(rigDot(synapse(), { perm: 0, ask: 0 })).toBe('off');
+    expect(rigDot(skyline(), { perm: 0, ask: 0 })).toBe('off');
   });
 
   it('reads a seat from its session first, then from OpenRig', () => {

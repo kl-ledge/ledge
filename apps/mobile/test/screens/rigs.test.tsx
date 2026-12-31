@@ -34,7 +34,7 @@ describe('the Rigs list', () => {
     expect(t.of('rigs.state')).toHaveLength(1);
     const rigs = screen.getByRole('region', { name: C.title });
     const rows = within(rigs).getAllByRole('link');
-    expect(rows.map(r => r.getAttribute('href'))).toEqual(['#/rigs/ledge-dev', '#/rigs/synapse-review']);
+    expect(rows.map(r => r.getAttribute('href'))).toEqual(['#/rigs/ledge-dev', '#/rigs/skyline-review']);
     expect(screen.getByText(C.kernel)).toBeTruthy();
     expect(screen.getByText(C.rigsHead(1))).toBeTruthy();
   });
@@ -88,7 +88,7 @@ describe('a rig', () => {
   });
 
   it('says an action the PC did not confirm may have gone (Q76), then shows its late result', async () => {
-    const t = open('#/rigs/synapse-review');
+    const t = open('#/rigs/skyline-review');
     fireEvent.click(screen.getByRole('button', { name: C.actions.start }));
     await waitFor(() => expect(t.of('rigs.act')).toHaveLength(1));
     const op = t.of('rigs.act')[0]!.op;
@@ -96,16 +96,16 @@ describe('a rig', () => {
     await waitFor(() => expect(screen.getByText(C.uncertain.title)).toBeTruthy());
     expect(screen.getByText(C.uncertain.body)).toBeTruthy();
     act(() => t.set('ready'));
-    act(() => t.deliver({ type: 'rigs.done', op, ok: true, commands: ['rig up synapse-review --existing'] }));
+    act(() => t.deliver({ type: 'rigs.done', op, ok: true, commands: ['rig up skyline-review --existing'] }));
     expect(screen.queryByText(C.uncertain.title)).toBeNull();
   });
 
   it('starts a stopped rig from its last snapshot, or fresh', async () => {
-    const t = open('#/rigs/synapse-review');
+    const t = open('#/rigs/skyline-review');
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${C.fresh}`) }));
     fireEvent.click(screen.getByRole('button', { name: C.actions.start }));
     await waitFor(() => expect(t.of('rigs.act')).toHaveLength(1));
-    expect(t.of('rigs.act')[0]!.action).toEqual({ kind: 'rig.start', rig: 'synapse-review', fresh: ['lead.main', 'rev.one', 'rev.two'] });
+    expect(t.of('rigs.act')[0]!.action).toEqual({ kind: 'rig.start', rig: 'skyline-review', fresh: ['lead.main', 'rev.one', 'rev.two'] });
   });
 
   it('stays readable offline, and sends nothing', () => {

@@ -161,5 +161,5 @@ Cas rare, défensif : Claude Code écrirait un collage qui ne contient que des l
   | Sujet | `cleanTopic` (`packages/protocol/src/topic.ts`), appelé par `withTopic` (`packages/ledge/src/daemon/state.ts`) | le sujet se prend sur `topicSource` de la maquette |
 
 - **Seuils** : 8 lignes ou 800 caractères pour replier ; 5 lignes montrées une fois replié.
-- **Autres lecteurs du texte de la consigne.** `taskOf` et les marqueurs Synapse (`markers.ts`) lisent aussi ce texte. Une
+- **Autres lecteurs du texte de la consigne.** `taskOf` et les marqueurs Skyline (`markers.ts`) lisent aussi ce texte. Une
   balise `<pasted_content>` ne devrait pas les gêner, mais un test le confirmera.

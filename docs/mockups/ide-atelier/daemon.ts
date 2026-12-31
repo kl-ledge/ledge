@@ -14,8 +14,8 @@ const sessions: Session[] = [
     pending: { kind: 'permission', text: 'pnpm --filter desktop exec playwright test e2e/workspace.spec.ts', tool: 'Bash', source: 'hook' } }),
   session('nova', { name: 'Nova', tool: 'codex', state: 'working', branch: 'fix/term-webgl', context: { used: 168_000, window: 200_000, at: at(0) } }),
   session('ida', { name: 'Ida', state: 'idle', branch: 'docs/ide-workspace-mockup', topic: 'Maquette de l\'espace de travail' }),
-  session('tom', { name: 'Tom', tool: 'omp', project: 'synapse', cwd: '/w/synapse', state: 'waiting_input', branch: 'main', pending: { kind: 'question', text: 'Quel port pour le relais ?', source: 'hook' } }),
-  session('echo', { name: 'Echo', project: 'synapse', cwd: '/w/synapse', state: 'working', branch: 'test/notifications' })
+  session('tom', { name: 'Tom', tool: 'omp', project: 'skyline', cwd: '/w/skyline', state: 'waiting_input', branch: 'main', pending: { kind: 'question', text: 'Quel port pour le relais ?', source: 'hook' } }),
+  session('echo', { name: 'Echo', project: 'skyline', cwd: '/w/skyline', state: 'working', branch: 'test/notifications' })
 ] as Session[];
 
 const tool = (id: string, s: number, name: string, label: string, extra: Record<string, unknown> = {}): ThreadItem =>
@@ -44,7 +44,7 @@ const threads: Record<string, ThreadItem[]> = {
 const snapshot = () => ({ type: 'snapshot', sessions, launcher: ['ledge'], daemon: { version: '0.63.0', install: 'npm', systemd: true, routing: true } });
 const projects = { projects: [
   { id: 'ledge', name: 'ledge', color: 'blue', description: '', repos: [{ machine: 'local', path: '/w/ledge' }] },
-  { id: 'synapse', name: 'synapse', color: 'green', description: '', repos: [{ machine: 'local', path: '/w/synapse' }] }
+  { id: 'skyline', name: 'skyline', color: 'green', description: '', repos: [{ machine: 'local', path: '/w/skyline' }] }
 ], rules: [] };
 const usage = { harnesses: [
   { harness: 'claude', account: 'a1b2c3d4e5f6', status: 'ok', readAt: inMin(-1), windows: [{ kind: 'five_hour', pct: 84, resetsAt: inMin(65) }, { kind: 'seven_day', pct: 41, resetsAt: inMin(4000) }] },
@@ -76,7 +76,7 @@ class FakeSocket {
     if (m.type === 'repos.info') this.push({ type: 'repos.info', requestId: m.requestId, repos: m.paths.map((path: string) => ({ path, exists: true, branch: 'main' })) });
     if (m.type === 'chat.history') this.push({ type: 'chat.history', turns: [] });
     if (m.type === 'chat.ask') {
-      const text = '**Pim** attend ton accord pour lancer Playwright (projet ledge). **Tom** a une question sur synapse : « Quel port pour le relais ? ». Nova et Echo travaillent, Ida est au repos.';
+      const text = '**Pim** attend ton accord pour lancer Playwright (projet ledge). **Tom** a une question sur skyline : « Quel port pour le relais ? ». Nova et Echo travaillent, Ida est au repos.';
       this.push({ type: 'chat.step', qid: m.qid, step: { kind: 'sessions' } }); this.push({ type: 'chat.delta', qid: m.qid, text }); this.push({ type: 'chat.done', qid: m.qid, text, at: new Date().toISOString() });
     }
     if (m.type === 'session.decide') { const i = sessions.findIndex(s => s.id === m.id); if (i >= 0) { const { pending: _p, ...rest } = sessions[i] as Msg; sessions[i] = { ...rest, state: 'working' } as Session; this.push({ type: 'session.updated', session: sessions[i] }); } }

@@ -35,7 +35,7 @@ import { closeAside, useAsides, type HeldAside } from './asides';
 import { machineOf } from '../nav/agents';
 import { waitOf, type Wait } from './waiting';
 import { clock, displayIds, docRefs, fmtDur, helperOf, peerKey, planTitle, summarize, timeMark, verbOf, type Exchange, type Segment } from './exchanges';
-import { marksOf, tagLabel, taskOf, type Marked, type SynapseTags, type TaskNotice } from './markers';
+import { marksOf, tagLabel, taskOf, type Marked, type ObsTags, type TaskNotice } from './markers';
 import '../styles/thread-cowork.css';
 import { useDocumentsOpen } from '../native/documents';
 
@@ -151,7 +151,7 @@ function ShellRow({ item, at }: { item: ShellItem; at: string }): JSX.Element {
 }
 
 /** The Story / Objectif a prompt carried (`[synapse-obs]`), as the mockup's tags. */
-export function Tags({ tags }: { tags: SynapseTags }): JSX.Element {
+export function Tags({ tags }: { tags: ObsTags }): JSX.Element {
   const { t } = useI18n();
   const th = t.session.thread;
   return (

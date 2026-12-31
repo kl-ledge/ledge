@@ -2523,7 +2523,7 @@ export const en: Messages = {
       resume: 'Resume', resumeLast: (date: string) => `Resume from the last snapshot (${date})`, noSnapshot: 'No snapshot',
       noFresh: 'This machine’s Ledge is too old to start the seats fresh.', gone: 'This choice is no longer offered: pick a card.',
       command: 'Command', go: 'Launch', keys: 'Ctrl Enter', cancel: 'Cancel', opensTab: (name: string) => `Opens the Rig view of ${name}.`, more: 'More options',
-      want: 'What you want', wantPlaceholder: 'E.g.: a team to review MR !412 of synapse, a lead and two reviewers.',
+      want: 'What you want', wantPlaceholder: 'E.g.: a team to review MR !412 of skyline, a lead and two reviewers.',
       wantHint: 'The kernel’s operator proposes a team in its thread. Nothing starts before you approve.',
       ask: 'Ask the operator', asking: 'Sending…', composing: 'The operator is composing a team in its thread.',
       daemonStopped: (machine: string) => `The OpenRig daemon is stopped on ${machine}.`,
