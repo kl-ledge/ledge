@@ -1,8 +1,18 @@
+// The TTL is in seconds.
+// Trial only: never imported.
 // A tiny cache, only for a trial.
-export function makeCache(now = Date.now) {
+export function makeCache(ttlSeconds, now = Date.now) {
   const kept = new Map();
   return {
     set(key, value) { kept.set(key, { value, at: now() }); },
-    get(key) { return kept.get(key)?.value; }
+    get(key) {
+      const entry = kept.get(key);
+      if (!entry) return undefined;
+      // The clock gives milliseconds (Date.now), the TTL seconds: convert before comparing.
+      if (now() - entry.at > ttlSeconds * 1000) {
+        return undefined;
+      }
+      return entry.value;
+    }
   };
 }
