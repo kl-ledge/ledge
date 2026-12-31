@@ -240,11 +240,6 @@
 .board-popup-foot > .board-popup-go { flex: 1; min-width: 0; }
 /* The page inside: the popup's height whatever the window's (session.css stacks it in a narrow one). */
 .board-popup-body { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0 0 13px 13px; overflow: hidden; container-type: inline-size; }
-.board-popup-live { flex: none; max-height: 30%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 14px 0; list-style: none; }
-.board-popup-live > li { flex: none; display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 11px; background: color-mix(in srgb, var(--info) 13%, var(--at-pane)); font-size: 13px; line-height: 20px; }
-.board-popup-live svg { flex: none; color: var(--info); }
-.board-popup-live code { flex: 1; min-width: 0; font-family: var(--font-mono, 'Geist Mono', ui-monospace, monospace); font-size: 12.5px; overflow-wrap: anywhere; }
-.board-popup-live small { flex: none; font-size: 12px; color: var(--at-ink2); }
 .board-popup.is-pair .board-popup-body { border-radius: 0; }
 .board-popup .conversation-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .board-popup .conversation { flex: 1; min-height: 0; border: 0; background: var(--at-pane); }

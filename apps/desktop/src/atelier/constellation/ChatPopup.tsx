@@ -8,9 +8,8 @@ import { startViewOf } from '../../session/defaultView';
 import type { SessionView } from '../../session/prefs';
 import { SESSION_VIEWS } from '../../session/views';
 import { cls } from '../../shell/cls';
-import { SHELL_ICONS } from '../../shell/icons';
 import { TabPlaceContext, useTabPlace } from '../../workspace/tabPlace';
-import { badgeOf, minutesSince, scriptsOf, stateOf } from './model';
+import { badgeOf, stateOf } from './model';
 import { PopupTabs } from './PopupTabs';
 import type { RenderChat } from './types';
 import { usePopupPlace, type PopupPlaceProps } from './usePopupPlace';
@@ -24,8 +23,6 @@ export interface ChatPopupProps extends PopupPlaceProps {
   screen: boolean;
   /** The session that took its seat meanwhile. */
   heir: Session | null;
-  /** The board's clock. */
-  now: number;
   renderChat: RenderChat;
   /** The keys of the page inside, which the board asks before its own. */
   keys: ScreenKeys;
@@ -38,7 +35,7 @@ export interface ChatPopupProps extends PopupPlaceProps {
  * An agent's real chat beside it: its session's page, compact, under a small header. The view starts on « Vue par défaut d'une session »
  * and lasts until the popup closes; mount it again for another session.
  */
-export function ChatPopup({ session, helper, now, screen, heir, renderChat, keys, onHeir, onTab, onClose, ...place }: ChatPopupProps): JSX.Element {
+export function ChatPopup({ session, helper, screen, heir, renderChat, keys, onHeir, onTab, onClose, ...place }: ChatPopupProps): JSX.Element {
   const { t } = useI18n();
   const el = useRef<HTMLElement>(null);
   const [chosen, setView] = useState<SessionView>(() => (helper === undefined ? startViewOf(session, undefined, screen) : 'thread'));
@@ -56,7 +53,6 @@ export function ChatPopup({ session, helper, now, screen, heir, renderChat, keys
   const chat = useMemo(() => renderChat({ session, ...(helper !== undefined && { helper }), view, onView: setView }), [renderChat, session, helper, view]);
 
   const state = stateOf(session), tone = badgeOf({ state, session }) ?? state;
-  const scripts = helper === undefined ? scriptsOf(session) : [];
   const kid = helper === undefined ? undefined : session.helpers.find(h => h.id === helper);
   const name = session.label ?? session.name;
   const asked = view === 'terminal' && session.pending && !session.offline;
@@ -80,11 +76,6 @@ export function ChatPopup({ session, helper, now, screen, heir, renderChat, keys
         </div>
       )}
       <div className="board-popup-body">
-        {scripts.length > 0 && (
-          <ul className="board-popup-live" aria-label={t.board.popup.scripts}>
-            {scripts.map(c => <li key={c.id}><Icon d={SHELL_ICONS.terminal} size={16} /><code>{c.label}</code><small>{t.board.popup.scriptSince(minutesSince(c.since, now))}</small></li>)}
-          </ul>
-        )}
         <ScreenKeysContext value={keys}><TabPlaceContext value={inside}>{chat}</TabPlaceContext></ScreenKeysContext>
       </div>
     </section>

@@ -995,7 +995,6 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
-      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
       messages: 'Messages',

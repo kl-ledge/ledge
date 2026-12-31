@@ -1070,7 +1070,6 @@ export const fr = {
     popup: {
       chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
-      scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
       messages: 'Messages',

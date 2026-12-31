@@ -164,16 +164,13 @@ describe('one popup', () => {
     expect(popup()).toHaveAccessibleName("Ada's chat");
   });
 
-  it('says what still runs over the chat, a line per command, until it ends', () => {
-    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-    const background = [{ id: 'c1', label: 'pnpm test:e2e', since: ago(65) }, { id: 'c2', label: 'pnpm dev', since: ago(0) }];
-    const { rerender } = render(app([session('Ada', { background })]));
+  it('says what still runs once, over the reply field', () => {
+    const since = new Date(Date.now() - 65 * 60_000).toISOString();
+    render(app([session('Ada', { background: [{ id: 'c1', label: 'pnpm test:e2e', since }, { id: 'c2', label: 'pnpm dev', since }] })]));
     click(agent('Ada'));
-    expect(within(inside().getByRole('list', { name: 'Running scripts' })).getAllByRole('listitem').map(li => li.textContent)).toEqual(['pnpm test:e2efor 1 h 05', 'pnpm devfor less than 1 min']);
-    rerender(app([session('Ada', { state: 'working', background })]));
-    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
-    rerender(app([session('Ada')]));
-    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+    const dock = within(inside().getByRole('region', { name: 'Background commands' }));
+    expect(dock.getAllByRole('listitem')).toHaveLength(2);
+    expect(inside().getAllByText('pnpm dev')).toHaveLength(1);
   });
 
   it("a helper's thread, then its parent's with a click on the agent", () => {

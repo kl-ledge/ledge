@@ -512,7 +512,7 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 
 Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom et ce qu'il fait :
 - **au travail :** grand cercle, un arc bleu tourne ;
-- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat montre chaque commande et sa durée. Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
+- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat montre chaque commande et sa durée au-dessus du champ de réponse. Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
 - **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
 - **disponible :** petit cercle grisé, « Disponible, 12 min » ;
 - **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
