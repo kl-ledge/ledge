@@ -4,6 +4,23 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.95.0 - 2026-12-31
+
+### Nouveautés
+
+- **Suis tes issues GitHub dans Missions.** Chaque issue que Ledge confie à ton équipe a sa carte, avec une pastille « GitHub #43 ». Son panneau montre le lien, l'auteur et le texte de l'issue. Une issue gardée parce que l'équipe est arrêtée a aussi la sienne.
+- **Une question de l'équipe arrive sur la carte de son issue**, qui passe dans « À toi ».
+- **Les captures citées dans une question s'affichent**, sur Ledge Desktop et sur le téléphone. Un clic les agrandit. Avant, tu ne voyais que le chemin du fichier.
+
+### Corrections
+
+- **Notifications du téléphone et de l'iPad :** Ledge envoyait parfois un identifiant mal formé, que le service de notification pouvait refuser. Si un problème de la surveillance des issues n'a pu être envoyé à aucun appareil, Ledge réessaie pendant une dizaine de minutes.
+
+### Autres
+
+- Le site a un guide de la surveillance des issues GitHub, avec tous ses réglages.
+- Les cartes et les captures demandent aussi la mise à jour du démon.
+
 ## 0.94.0 - 2026-12-31
 
 ### Nouveautés
