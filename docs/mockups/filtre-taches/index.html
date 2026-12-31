@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledge · Filtre des tâches et petit chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bench:#12100c;--pane:#221f1b;--side:#1e1b17;--well:#191612;--raise:#38342f;--ink:#f3eee6;--ink2:#aaa39b;--line:#f3eee617;--line2:#f3eee62e;--coral:#f27a63;--on:#250e0a;--info:#60a5fa;--warn:#fbbf24;--ok:#34d399;--bad:#f87171;--mono:'Geist Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light;--bench:#e9e4dc;--pane:#fbf9f5;--side:#f5f1ea;--well:#fff;--raise:#e3dbcf;--ink:#241f1a;--ink2:#6b635a;--line:#241f1a1a;--line2:#241f1a33;--coral:#b93a24;--on:#fff;--info:#2563eb;--warn:#a15c07;--ok:#047857;--bad:#c02626}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bench);color:var(--ink);font:12.5px/18px Geist,'Segoe UI',system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* Commandes de la maquette, hors de Ledge */
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 14px;background:#fff;color:#1b1b1b;font-size:13px}
+.demo div{display:flex;align-items:center;gap:4px}.demo b{font-weight:600;margin-right:4px}
+.demo button{height:30px;padding:0 11px;border:1px solid #c9c9c9;border-radius:7px}
+.demo button:hover{background:#f0f0f0}.demo button[aria-pressed=true]{background:#1b1b1b;color:#fff;border-color:#1b1b1b}
+.demo p{margin:0;flex-basis:100%;color:#555}
+/* Fenêtre */
+.win{flex:1;min-height:0;display:grid;grid-template:38px 1fr 12px/50px 1fr}
+.tb{grid-column:1/3;display:flex;align-items:center;gap:9px;padding:0 14px;font-weight:600}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:4px;color:var(--ink2)}
+.act span{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+.act .on{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral)}
+.act em{position:absolute;right:-3px;top:-2px;min-width:16px;height:16px;border-radius:8px;background:var(--warn);color:var(--side);font:600 10.5px/16px Geist,sans-serif;text-align:center}
+.work{display:flex;gap:6px;min-height:0;padding-right:6px}
+.box{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.side{width:320px;flex:none;background:var(--side)}.main{flex:1;background:var(--pane);position:relative;overflow:auto;align-items:center}
+.mt{align-self:stretch;height:38px;flex:none;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--line);font-weight:500}
+/* Atelier */
+.duo{flex:none;position:relative;display:flex;justify-content:space-between;width:min(420px,90%);margin:22px 0 16px}
+.ag{z-index:1;width:92px;display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:12px;padding:4px}
+.ag i{width:52px;height:52px;border-radius:50%;border:2px solid var(--info);background:var(--side);display:grid;place-items:center;font:600 17px Geist,sans-serif}
+.ag b{font-weight:600;font-size:13.5px}.ag[aria-expanded=true] i{box-shadow:0 0 0 4px color-mix(in srgb,var(--info) 28%,transparent)}
+.wire{position:absolute;left:78px;right:78px;top:12px;height:36px;display:grid;place-items:center}
+.wire::before{content:'';position:absolute;left:0;right:0;top:17px;border-top:2px solid color-mix(in srgb,var(--warn) 70%,transparent)}
+.wire span{position:relative;display:flex;gap:8px;padding:4px 11px;border-radius:13px;background:var(--raise);font-size:12px}.wire:hover span{outline:1px solid var(--line2)}
+.pop{flex:none;display:flex;flex-direction:column;width:min(470px,94%);height:330px;margin-bottom:16px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:14px;background:var(--pane);box-shadow:0 16px 40px #0005;overflow:hidden}
+.ph{flex:none;height:46px;display:flex;align-items:center;gap:9px;padding:0 8px 0 14px;background:var(--side);border-bottom:1px solid var(--line)}.ph b{font-size:14px;font-weight:600}.ph .st{flex:1;font-size:12px;color:var(--info);white-space:nowrap}
+.seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--well);border:1px solid var(--line)}.seg button{height:26px;padding:0 9px;border-radius:7px;color:var(--ink2);white-space:nowrap}.seg [aria-selected=true]{background:var(--raise);color:var(--ink)}
+.x{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--ink2)}.x:hover{background:var(--raise)}
+.pb{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:20px}.pb p{margin:0}.pb h3{margin:0;font-size:12.5px;font-weight:600;color:var(--ink2)}.pb h3.r{color:var(--warn)}
+.me{align-self:flex-start;padding:7px 12px;border-radius:5px 14px 14px;background:color-mix(in srgb,var(--coral) 15%,var(--pane))}
+.tk{padding:9px 12px;border:1px solid var(--line2);border-radius:11px;background:var(--side)}.tk b{display:block;font-weight:500}
+.term{font:12px/19px var(--mono);white-space:pre-wrap;color:var(--ink2)}
+.pf{flex:none;padding:9px 12px;border-top:1px solid var(--line);color:var(--ink2)}.pf div{padding:7px 12px;border:1px solid var(--line2);border-radius:10px}
+.h{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px 6px;font-size:12px;font-weight:600}
+/* Filtres */
+.flt{display:flex;gap:4px;padding:4px 10px 8px}
+.chip{height:28px;padding:0 9px;border-radius:8px;border:1px solid var(--line2);color:var(--ink2);display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.chip:hover{color:var(--ink)}.chip[aria-pressed=true]{background:var(--raise);border-color:transparent;color:var(--ink);font-weight:500}
+.n{font-size:11.5px;color:var(--ink2);font-variant-numeric:tabular-nums;font-weight:400}
+.giv{display:flex;align-items:center;gap:8px;padding:0 10px 9px 14px;border-bottom:1px solid var(--line);color:var(--ink2);font-size:12px}
+select{height:26px;padding:0 6px;border:1px solid var(--line2);border-radius:7px;background:var(--well);color:var(--ink);font:inherit;font-size:12px}
+.list{flex:1;min-height:0;overflow:auto;padding:4px;scrollbar-width:thin}
+.row{display:grid;grid-template-columns:14px 1fr;gap:2px 7px;width:100%;padding:7px 8px;border-radius:7px}
+.row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.mk{grid-row:1/3;text-align:center;font-size:11.5px}.mk.w{color:var(--ink2)}.mk.r{color:var(--info)}.mk.ok{color:var(--ok)}.mk.bad{color:var(--bad)}.mk.ask{color:var(--warn);font-weight:600}
+.row b{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+small{font-size:11.5px;line-height:16px;color:var(--ink2)}code{font-family:var(--mono);font-size:11px}
+.foot{flex:none;display:flex;justify-content:space-between;gap:8px;padding:9px 14px;border-top:1px solid var(--line);color:var(--ink2);font-size:12px}
+.lk{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px 20px;text-align:center;color:var(--ink2)}
+.btn{height:28px;padding:0 11px;border:1px solid var(--line2);border-radius:8px;color:var(--ink)}.btn:hover{background:var(--raise)}
+.sec{position:sticky;top:-4px;z-index:1;display:flex;align-items:center;gap:7px;width:100%;padding:9px 8px 5px;background:var(--side);font-weight:500;font-size:12px}
+.sec svg{transition:rotate .12s}.sec[aria-expanded=true] svg{rotate:90deg}
+.det{padding:4px 14px;display:flex;flex-direction:column;gap:8px}.det h3{margin:0;font-size:13.5px;line-height:19px;font-weight:600}.det .bk{align-self:flex-start;height:28px;color:var(--ink2)}.det .bk:hover{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:620px){.main{display:none}.side{width:auto;flex:1}}
+</style>
+</head>
+<body>
+<div class="demo" role="group" aria-label="Commandes de la maquette">
+<div><b>Proposition</b><button data-k="v" data-v="A">A · Filtres (conseillée)</button><button data-k="v" data-v="B">B · Sections</button></div>
+<div><b>Cas</b><button data-k="c" data-v="n">Travail en cours</button><button data-k="c" data-v="z">Tout est terminé</button></div>
+<div><b>Petit chat</b><button data-k="p" data-v="new">Après</button><button data-k="p" data-v="old">Avant</button></div>
+<div><b>Thème</b><button data-k="t" data-v="dark">Sombre</button><button data-k="t" data-v="light">Clair</button></div>
+<p id="note"></p>
+</div>
+<div class="win">
+<div class="tb">Ledge</div>
+<div class="act" aria-hidden="true">
+<span><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h6l2 2h8v11H4z"/></svg></span>
+<span><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M11 7.500 7 15.500M13 7.500l4 8"/></svg></span>
+<span class="on"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m4 6 1.500 1.500L8 5M4 13l1.500 1.500L8 12M12 6.500h8M12 13.500h8M12 19.500h8M5 19.500h1"/></svg><em id="bdg">1</em></span>
+</div>
+<div class="work"><aside class="box side" aria-label="Tâches" id="side"></aside><main class="box main" id="main"></main></div>
+</div>
+<script>
+{
+const G={ledge:'Ledge',sessions:'Les sessions',decisions:'Décisions'};
+// id, titre, de, à, état (w en attente, r en cours, ok/bad terminée), mot de la ligne, donneur
+const LIVE=[
+['t-48','Choisir le nom du dossier des captures','Nova','toi','w','attend ta réponse','decisions'],
+['t-49','Comparer les deux thèmes sur l’écran d’accueil','Ledge','Lu','w','en attente','ledge'],
+['t-47','Relire le plan du lot 2 avant de commencer','Pim','Ida','w','en attente','sessions'],
+['t-46','Menus et fenêtres : garder un fond lisible','Pim','Lu','r','en cours','sessions'],
+['t-44','Relire la PR #231 et dire si elle peut partir','Ledge','Otto','r','en cours','ledge'],
+['t-41','Page de réglages par widget, tâches 1 à 3','Pim','Max','r','en cours','sessions']];
+const T=['Écrire le test du refus d’un IBAN vide','Relire le retrait du flou','Migrer la file des toasts vers le nouveau store','Fondu de la barre et du dock','Relire le plan contre le code','Page Apparence : un réglage par partie','Passer les captures du lot 10 en clair','Corriger le nom d’agent en double'];
+const W=['Ledge','Pim','Nova','Otto'],O=['Lu','Ida','Max','Bix'];
+const DONE=Array.from({length:24},(_,i)=>{const s=i%8==2?'refusée':i%11==6?'abandonnée':'finie',w=W[i%4];return['t-'+(40-i),T[i%8],w,O[(i+1)%4],s=='finie'?'ok':'bad',s,w=='Ledge'?'ledge':'sessions']});
+const st={v:'A',c:'n',t:'dark',on:{w:true,r:true,d:false},sec:{w:true,r:true,d:false},p:'new',at:'chat',tab:'f',g:'all',id:null};
+const kind=x=>x[4]=='w'||x[4]=='r'?x[4]:'d',$=i=>document.getElementById(i);
+const N={w:'En attente',r:'En cours',d:'Terminées'};
+const row=x=>{const [c,m]=x[6]=='decisions'&&x[4]=='w'?['ask','?']:{w:['w','○'],r:['r','●'],ok:['ok','✓'],bad:['bad','!']}[x[4]];
+return `<button class="row" data-id="${x[0]}"><span class="mk ${c}" aria-hidden="true">${m}</span><b>${x[1]}</b><small><code>${x[0]}</code> · de ${x[2]} à ${x[3]} · ${x[5]}</small></button>`};
+const giv=()=>`<label class="giv">Donneur <select id="g"><option value="all">Tous</option>${Object.entries(G).map(([k,v])=>`<option value="${k}"${st.g==k?' selected':''}>${v}</option>`).join('')}</select></label>`;
+const plural=n=>n>1?`${n} tâches terminées masquées`:`${n} tâche terminée masquée`;
+const card=(t,w)=>`<div class="tk"><b>${t}</b><small>${w}</small></div>`;
+const RUN='<h3 class="r">En cours, 1</h3>'+card('Menus et fenêtres : garder un fond lisible','Pim à Lu · prise il y a 12 min');
+function atelier(){
+ const seg=(l,sel)=>`<span class="seg" role="tablist">${l.map(([k,n])=>`<button role="tab" data-tab="${k}" aria-selected="${k==sel}">${n}</button>`).join('')}</span>`;
+ const x='<button class="x" data-shut aria-label="Fermer"><svg width="15" height="15" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+ let h=`<div class="mt">Atelier</div><div class="duo"><button class="ag" data-at="pim" aria-expanded="${st.at=='pim'}"><i>P</i><b>Pim</b></button><button class="wire" data-at="pair" aria-label="Pim et Lu : 1 tâche en cours"><span>1 en cours</span></button><button class="ag" data-at="chat" aria-expanded="${st.at=='chat'}"><i>L</i><b>Lu</b></button></div>`;
+ if(st.at=='pair'){const v=st.tab=='m'?'m':'t';
+  h+=`<section class="pop" aria-label="Échange entre Pim et Lu"><div class="ph"><b>Pim</b><span class="g">⇄</span><b>Lu</b><span style="flex:1"></span>${seg([['t','Tâches 1'],['m','Messages']],v)}${x}</div><div class="pb">${v=='t'?RUN:'<h3>Pim à Lu</h3><p class="me">Garde un fond lisible sous les menus, même quand la fenêtre est transparente.</p><h3>Lu à Pim</h3><p class="me">Compris, je commence par les menus.</p>'}</div></section>`;
+ }else if(st.at){const lu=st.at=='chat',old=st.p=='old',v=st.tab=='x'?'x':st.tab=='t'&&old?'t':'f',n=lu?2:0;
+  h+=`<section class="pop" aria-label="Chat"><div class="ph"><b>${lu?'Lu':'Pim'}</b><span class="st">au travail</span>${seg([['f','Fil'],['x','Terminal'],...(old?[['t',n?'Tâches '+n:'Tâches']]:[])],v)}${x}</div><div class="pb">${v=='t'?(lu?RUN+'<h3>En attente, 1</h3>'+card('Comparer les deux thèmes sur l’écran d’accueil','Ledge à Lu · donnée il y a 3 min'):'<p>Aucune tâche en cours ni en attente.</p>'):v=='x'?'<div class="term">$ pnpm test\n 24 fichiers passés\n$ ▌</div>':`<p class="me">${lu?'Garde un fond lisible sous les menus.':'Répartis le lot 2 entre Lu et Ida.'}</p><p>${lu?'Le fond des menus est posé. Je vérifie maintenant les fenêtres en thème clair.':'Lu prend les menus, Ida relit le plan.'}</p>`}</div>${v=='t'?'':`<div class="pf"><div>Répondre à ${lu?'Lu':'Pim'}…</div></div>`}</section>`}
+ $('main').innerHTML=h;
+}
+function draw(){
+ document.documentElement.dataset.theme=st.t;atelier();
+ document.querySelectorAll('.demo button').forEach(b=>b.setAttribute('aria-pressed',st[b.dataset.k]==b.dataset.v));
+ $('note').textContent=st.v=='A'?'Clique sur les trois filtres : chacun montre ou cache son état. Par défaut, « Terminées » est éteint. À droite, clique sur Lu (petit chat) puis sur la ligne entre Pim et Lu (échange). Tâches d’exemple.':'Pas de filtre d’état : trois sections, « Terminées » est repliée par défaut. Tâches d’exemple.';
+ const all=[...(st.c=='n'?LIVE:[]),...DONE],mine=all.filter(x=>st.g=='all'||x[6]==st.g);
+ const by={w:[],r:[],d:[]};mine.forEach(x=>by[kind(x)].push(x));
+ const live=all.length-DONE.length;$('bdg').hidden=st.c!='n';
+ let h=`<div class="h"><span>Tâches</span><small>${live} ouverte${live>1?'s':''}</small></div>`;
+ const cur=all.find(x=>x[0]==st.id);
+ if(cur){$('side').innerHTML=h+`<div class="det"><button class="bk" data-back>‹ Tâches</button><h3>${cur[1]}</h3><small><code>${cur[0]}</code> · de ${cur[2]} à ${cur[3]} · ${cur[5]}</small><small>Le détail reste celui d’aujourd’hui. Au retour, les filtres n’ont pas bougé.</small></div>`;return}
+ const none=`<div class="empty">Rien en attente ni en cours.<button class="btn" data-show>Voir les terminées (${by.d.length})</button></div>`;
+ if(st.v=='A'){
+  h+=`<div class="flt" role="group" aria-label="États affichés">${Object.keys(N).map(k=>`<button class="chip" data-f="${k}" aria-pressed="${st.on[k]}">${N[k]} <span class="n">${by[k].length}</span></button>`).join('')}</div>`+giv();
+  const l=mine.filter(x=>st.on[kind(x)]),any=st.on.w||st.on.r||st.on.d;
+  h+=`<div class="list">${l.length?l.map(row).join(''):!any?'<div class="empty">Tous les états sont masqués.<button class="btn" data-reset>Revenir à la vue par défaut</button></div>':!st.on.d&&st.on.w&&st.on.r&&by.d.length?none:'<div class="empty">Aucune tâche avec ces filtres.<button class="btn" data-reset>Revenir à la vue par défaut</button></div>'}</div>`;
+  if(!st.on.d&&by.d.length&&l.length)h+=`<div class="foot"><span>${plural(by.d.length)}</span><button class="lk" data-show>Afficher</button></div>`;
+ }else{
+  h+=giv()+`<div class="list">${Object.keys(N).map(k=>`<button class="sec" data-s="${k}" aria-expanded="${st.sec[k]}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>${N[k]} <span class="n">${by[k].length}</span></button>${st.sec[k]?by[k].map(row).join(''):''}`).join('')}</div>`;
+ }
+ $('side').innerHTML=h;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.k){st[d.k]=d.v;st.id=null;if(d.k=='p'){st.at='chat';st.tab=d.v=='old'?'t':'f'}}else if(d.at){st.at=d.at;st.tab=d.at=='pair'?'t':'f'}else if(d.tab)st.tab=d.tab;else if('shut'in d)st.at=null;else if(d.f)st.on[d.f]=!st.on[d.f];else if(d.s)st.sec[d.s]=!st.sec[d.s];else if(d.id)st.id=d.id;else if('back'in d)st.id=null;else if('show'in d)st.on.d=true;else if('reset'in d){st.on={w:true,r:true,d:false};st.g='all'}
+ draw();const f=d.f?`[data-f=${d.f}]`:d.s?`[data-s=${d.s}]`:d.id?'[data-back]':d.at?`[data-at=${d.at}]`:d.tab?`[data-tab=${d.tab}]`:null;if(f)document.querySelector(f)?.focus({preventScroll:true})});
+document.addEventListener('change',e=>{if(e.target.id=='g'){st.g=e.target.value;draw();$('g').focus()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&st.id){st.id=null;draw()}});
+draw();
+}
+</script>
+</body>
+</html>
