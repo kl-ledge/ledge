@@ -13,7 +13,7 @@ import { parseLedgeCommand } from '../src/cli/send.js';
 import { formatWho } from '../src/cli/who.js';
 import { sessionRow } from '../src/cli/sessions.js';
 import { runHook } from '../src/cli/hook.js';
-import { linuxOnlySuite, posixPath } from './platform.js';
+import { posixPath, standIn } from './platform.js';
 import type { Tmux } from '../src/tmux.js';
 
 let home: string; let work: string;
@@ -85,11 +85,11 @@ describe('who and the sandboxed agents', () => {
   });
 });
 
-linuxOnlySuite('shebang')('ledge start', () => {
+describe('ledge start', () => {
   let srv: Awaited<ReturnType<typeof startServer>>; let store: Store; let c: Client; let launched: string[][];
   beforeEach(async () => {
     launched = [];
-    const bin = mkdtempSync(join(home, 'bin-')); for (const t of ['claude', 'codex'] as const) writeFileSync(join(bin, AGENT_BIN[t]), '#!/bin/sh\n', { mode: 0o755 });
+    const bin = mkdtempSync(join(home, 'bin-')); for (const t of ['claude', 'codex'] as const) standIn(bin, AGENT_BIN[t]);
     const tmux = { async newSession(o: { command: string[] }) { launched.push(o.command); }, async hasSession() { return true; }, async listSessions() { return []; }, async setOption() {}, async capture() { return ''; } } as unknown as Tmux;
     store = new Store(); srv = await startServer({ store, tmux, port: 0, home, agentEnv: async () => ({ ...process.env, PATH: bin }) }); c = await connect({ port: srv.port });
   });
@@ -106,7 +106,7 @@ linuxOnlySuite('shebang')('ledge start', () => {
     const at = new Date().toISOString();
     store.upsert({ id: 'pim', name: 'Pim', tool: 'codex', cwd: work, project: 'berth', title: 'Pim', tmuxSession: null, state: 'idle', helpers: [], startedAt: at, lastActivityAt: at, source: 'launcher' });
     const r = await start(['relecteur', '--cwd', '../autre', '--model', 'gpt-6', '--', 'va'], { LEDGE_SESSION: 'pim' });
-    expect(r.line).toMatch(/ · Relecteur · codex \(comme toi\) · .*\/autre · rôle seul, aucune règle de projet sur cette machine$/); expect(launched[0]).toContain('gpt-6');
+    expect(posixPath(r.line)).toMatch(/ · Relecteur · codex \(comme toi\) · .*\/autre · rôle seul, aucune règle de projet sur cette machine$/); expect(launched[0]).toContain('gpt-6');
   });
   it('gives the reason of a refusal, and its usage to an incomplete command', async () => {
     expect(await start(['absent', '--', 'va'])).toMatchObject({ code: 1, line: expect.stringMatching(/^refusé : .*absent/) });

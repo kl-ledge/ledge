@@ -8,7 +8,7 @@ import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { fingerprint, pathOf, readRoleFile } from '../src/roles/files.js';
 import { deletedRoles, deleteRole, roleHistory, saveRole, secretLike } from '../src/roles/write.js';
-import { linuxOnly } from './platform.js';
+import { linuxOnly, needsSymlinks } from './platform.js';
 
 let home: string;
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'ledge-roles-write-')); process.env.LEDGE_HOME = home; });
@@ -71,7 +71,7 @@ describe('saving a role', () => {
     const h = roleHistory(role);
     expect(h).toHaveLength(20); expect(h[0]!.source).toBe(text('21')); expect(h.at(-1)!.source).toBe(text('2'));
   });
-  linuxOnly('symlinks')('neither replaces nor deletes a file it could not read', () => {
+  needsSymlinks('neither replaces nor deletes a file it could not read', () => {
     mkdirSync(join(home, 'projets', 'berth'), { recursive: true }); writeFileSync(join(home, 'ailleurs.md'), 'Ailleurs.'); symlinkSync(join(home, 'ailleurs.md'), pathOf(rules));
     expect(save(rules, 'Neuf.', now(rules))).toMatchObject({ code: 'invalid', reason: expect.stringContaining('lien') });
     expect(deleteRole({ target: rules, base: now(rules), by: 'toi', at: at(1) })).toMatchObject({ code: 'invalid' });
