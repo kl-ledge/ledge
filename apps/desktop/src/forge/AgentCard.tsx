@@ -8,7 +8,7 @@ import type { PrAgent } from './PrPage';
 
 /** Who has the request (docs/mockups/mr-pr/index.html, « Agent »): the agent it was handed to and how that goes, else the session on its
  *  branch, with « Ouvrir » while that session is there. */
-export function AgentCard({ agent, mandate, kind, host, onOpen }: { agent: PrAgent | null; mandate: Mandate | null; /** « MR » or « PR ». */ kind: string; /** « GitLab » or « GitHub ». */ host: string; onOpen(): void }): JSX.Element {
+export function AgentCard({ agent, mandate, kind, host, onOpen, onCancelMerge }: { agent: PrAgent | null; mandate: Mandate | null; /** « MR » or « PR ». */ kind: string; /** « GitLab » or « GitHub ». */ host: string; onOpen(): void; /** Gives up the merge that waits, when nothing else on the page does; null while it is being given up. */ onCancelMerge?: (() => void) | null }): JSX.Element {
   const { t } = useI18n();
   const f = t.forge, m = mandate;
   // Once it is over, another session on the branch is what counts.
@@ -27,6 +27,7 @@ export function AgentCard({ agent, mandate, kind, host, onOpen }: { agent: PrAge
         {agent && (!handed || agent.id === m.session) && <button type="button" className="prs-btn" onClick={onOpen}>{f.gesture.open}</button>}
       </div>}
       {lost && <small className="bad fin">{lost}</small>}
+      {onCancelMerge !== undefined && m?.mergeAfter?.state === 'waiting' && <button type="button" className="prs-btn q fin" disabled={!onCancelMerge} onClick={() => onCancelMerge?.()}>{f.cancelMerge}</button>}
       {end && <small className="bad fin">{end}</small>}
       {m?.kept && <small className="fin" title={m.kept.path}>{f.copyKept}</small>}
     </div></section>

@@ -58,6 +58,7 @@ test('a review from its first comment to its publication, kept over a reload', a
   await review.getByRole('button', { name: 'Commenter la ligne 7', exact: true }).first().focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
   await page.keyboard.type('Et sans await ?');
   await page.keyboard.press('Control+Enter');
   const panel = review.getByRole('region', { name: 'Ta review' });

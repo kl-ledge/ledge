@@ -243,6 +243,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     if (sorting) note = section === 'review' ? f.unseenReview(firstName(pr.author ?? detail?.author ?? '?')) : `${f.keptOf(going.length, offers.length)}. ${f.unseen}`;
     if (working) note = f.workNote;
     if (fact.kind === 'planned') note = f.plannedNote;
+    if (!sorting && mandate?.state === 'stopped' && mandate.mergeAfter?.state === 'waiting') note = f.mergeHeld(mandate.name ?? f.deleg.fresh);
     const canApprove = !sorting && !working && section === 'review' && !ended && !approved && !!review && offered.includes('approve');
     if (canApprove && detail?.sinceMe) note = `${note} ${f.filesSince(detail.sinceMe.files.length)}`;
     if (canApprove && moved) note = f.fileMoved;
@@ -317,7 +318,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
           {!detail ? unread === null && !gone && <p className="prp-empty" role="status">{f.loading}</p>
             : tab === 'changes' ? body(detail)
             : <div className="prp-gr"><div className="prp-main">{body(detail)}</div>
-              <PrRail pr={pr} detail={detail} conditions={conditions} agent={agent} mandate={mandate} others={others} now={at} onPipeline={() => setTab('pipeline')} onOpenAgent={onOpenAgent} onOpenPr={onOpenPr} {...(canAsk && !down ? { onAsk: () => setAsking(true) } : {})} /></div>}
+              <PrRail pr={pr} detail={detail} conditions={conditions} agent={agent} mandate={mandate} {...(onCancelMerge && fact.kind !== 'planned' ? { onCancelMerge: cancelling ? null : cancelMerge } : {})} others={others} now={at} onPipeline={() => setTab('pipeline')} onOpenAgent={onOpenAgent} onOpenPr={onOpenPr} {...(canAsk && !down ? { onAsk: () => setAsking(true) } : {})} /></div>}
         </div>
       </div>
   );

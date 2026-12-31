@@ -2778,7 +2778,7 @@ export const en: Messages = {
     // Once handed to an agent.
     mandate: { cloning: 'cloning the repository', working: 'at work', done: 'has finished', stopped: 'stopped before finishing', failed: '' },
     workNote: 'You can do something else, Ledge will tell you.', agentCheck: 'Checked by the agent', handled: '✓ Addressed', notHandled: '✕ Not addressed', brief: 'In short', startWith: 'Start with',
-    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', cancelMerge: 'Cancel the merge', mergeCancelled: 'Merge cancelled',
+    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', mergeHeld: (name) => `${name} stopped: the merge is waiting.`, cancelMerge: 'Cancel the merge', mergeCancelled: 'Merge cancelled',
     mergeNotCancelled: (why) => `Merge not cancelled${why ? `: ${why}` : ''}`, mergeGivenUp: (why) => `Merge cancelled${why ? `: ${why}` : ''}.`, mergeUnsure: (host) => `Merge requested, but ${host} did not confirm it: check on ${host}. Ledge will not ask again.`,
     copyKept: 'Its working copy is kept: it may hold work that was not pushed.',
     givenUp: { commented: 'a colleague wrote', moved: 'another commit arrived', closed: 'it was closed', expired: '7 days went by', pipeline: 'the pipeline failed', conflict: 'a conflict appeared', texts: 'texts are still to read' },
@@ -2789,6 +2789,7 @@ export const en: Messages = {
       prompt: 'Instruction', mergeAfter: 'Merge afterwards, once everything is met',
       reviewNote: (author) => `It does not touch the code. ${author ?? 'The author'} only sees what you publish.`, fixNote: (branch) => `It pushes its fixes to ${branch === null ? 'a new branch' : `the branch ${branch}`}. Its texts wait for your agreement.`,
       refused: (kind, why) => `${kind} not handed over: ${why}`,
+      inCopy: (name, kind) => `${name} still works in the copy: hand it the ${kind}, or end its session.`,
       reviewText: (ref) => `Review ${ref}: errors, forgotten cases, missing tests.`, checkText: (ref) => `Check that my comment on ${ref} has been dealt with, then review what changed since.`,
       threadsText: (n) => (n === 1 ? 'Deal with the open remark. Add a test.' : `Deal with the ${n} open remarks. Add a test for each.`),
       threadText: (who, where) => `Deal with ${who}’s remark${where ? ` (${where})` : ''}. Add a test.`,

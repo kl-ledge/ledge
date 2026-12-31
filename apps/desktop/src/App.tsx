@@ -1418,7 +1418,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const { pr: p, ...what } = handing, a = presentOn(p, prMandateOf(p), sessions);
         const project = a && projects?.projects.find(x => x.id === projectIdOf(a));
         return <IdeDelegate key={p.id} {...what} fleet={fleet} pr={p} client={fleetClient} daemon={machines.find(m => m.id === 'local')?.daemon ?? null} usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }}
-          project={project ?? null} present={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null} onClose={() => setHanding(null)} onDone={() => wsStore.update(w => openAs(w, { kind: 'pr', ref: p.id }))}
+          project={project ?? null} present={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null} agentOf={id => { const s = sessions.find(x => x.id === id); return s ? { id: s.id, name: s.name, provider: providerOf(s.tool) } : null; }} onClose={() => setHanding(null)} onDone={() => wsStore.update(w => openAs(w, { kind: 'pr', ref: p.id }))}
           onFailed={why => { setHanding(null); notify(t.forge.notRead(why)); }} />;
       })()}
       {nav.modal?.kind === 'launch' && (

@@ -38,7 +38,7 @@ async function boot(page: Page, theme: 'dark' | 'light' = 'dark', width = 1440, 
   await page.setViewportSize({ width, height: 1000 });
   await page.addInitScript(([t, l]) => { try { localStorage.setItem('desktop.lang', l!); localStorage.setItem('desktop.theme', t!); } catch { /* ignore */ } }, [theme, lang]);
   await seedAtelier(page);
-  const forge = { prs: [MINE], mine: [THEIRS, PLANNED], details: DETAILS, texts: {} as Record<string, PrText[]>, mandates: [] as Mandate[], actFails: {} as Record<string, { message: string; code?: string }> };
+  const forge = { prs: [MINE], mine: [THEIRS, PLANNED], details: DETAILS, texts: {} as Record<string, PrText[]>, mandates: [] as Mandate[], actFails: {} as Record<string, { message: string; code?: string; session?: string }> };
   const daemon = await fakeDaemon(page, sessions, { projects: twoProjects, daemon: { version: '0.98.0', install: 'npm', systemd: true, forge: true, forgeDesk: true, forgeReview: true, forgeMandates: true }, forge });
   await page.goto('/');
   const activity = page.getByRole('navigation', { name: lang === 'fr' ? 'Barre d’activité' : 'Activity bar' });
@@ -79,6 +79,13 @@ test('refused, the window stays with the reason; a planned merge is given up', a
   const box = page.getByRole('dialog', { name: 'Confier à un agent' });
   await box.getByRole('button', { name: 'Confier', exact: true }).click();
   await expect(box.getByRole('alert')).toHaveText('MR non confiée : accès refusé');
+  // An agent still in the copy is the one offered.
+  app.forge.actFails.delegate = { code: 'busy', message: 'an agent still works in the copy', session: 'lou' };
+  await box.getByRole('radio', { name: /^Nouvel agent/ }).check();
+  await box.getByRole('button', { name: 'Confier', exact: true }).click();
+  await expect(box.getByRole('alert')).toHaveText('Lou travaille encore dans la copie : confie-lui la MR, ou termine sa session.');
+  await expect(box.getByRole('radio', { name: /^Lou/ })).toBeChecked();
+  await page.screenshot({ path: 'e2e/.results/prs-agents/window-busy-dark-1440.png', animations: 'disabled' });
   await page.keyboard.press('Escape');
   app.put([mandate(PLANNED, { mergeAfter: { state: 'waiting', until: ago(-9000) } })]);
   await expect(app.row(PLANNED.title)).toContainText('Fusion prévue, pipeline en cours');
@@ -114,6 +121,17 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     app.put([mandate(MINE, { state: 'working' })]);
     await expect(now.locator('.prp-spin')).toBeVisible();
     await shot('working');
+    const later: Mandate['mergeAfter'] = { state: 'waiting', until: ago(-9000), reason: 'agent' }, giveUp = mine.locator('.prp-rail').getByRole('button', { name: en ? 'Cancel the merge' : 'Annuler la fusion' });
+    app.put([mandate(MINE, { state: 'working', mergeAfter: later })]);
+    await expect(giveUp).toBeVisible();
+    await shot('working-merge');
+    app.put([mandate(MINE, { state: 'stopped', mergeAfter: later })]);
+    await expect(now).toContainText(en ? 'the merge is waiting' : 'la fusion attend');
+    await expect(giveUp).toBeVisible();
+    // In line with the agent above it, whatever its own padding.
+    const left = await giveUp.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; });
+    expect(Math.abs(left - (await mine.locator('.prp-rail section', { hasText: 'Lou' }).locator('.prp-rw').boundingBox({ timeout: 3000 }))!.x)).toBeLessThanOrEqual(1);
+    await shot('stopped-merge');
     app.put([mandate(MINE, { state: 'cloning', session: undefined, name: undefined })]);
     await shot('cloning');
     app.put([mandate(MINE, { state: 'failed', session: undefined, name: undefined, error: en ? 'access denied' : 'accès refusé' })]);

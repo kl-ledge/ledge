@@ -4,7 +4,7 @@ import type { PrDetail } from '@ledge/protocol';
 import { launchOf } from './delegation';
 import { DelegateModal, type DelegateModalProps } from './DelegateModal';
 
-export interface DelegateProps extends Pick<DelegateModalProps, 'client' | 'daemon' | 'usage' | 'project' | 'kind' | 'present' | 'onClose'> {
+export interface DelegateProps extends Pick<DelegateModalProps, 'client' | 'daemon' | 'usage' | 'project' | 'kind' | 'present' | 'agentOf' | 'onClose'> {
   fleet: Pick<Fleet, 'prDetail' | 'delegate'>; pr: FleetPullRequest;
   /** The thread whose button was pressed; without it, every open one. */ threadId?: string;
   /** Already read by its page; without it, it is read first. */ detail?: PrDetail;

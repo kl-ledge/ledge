@@ -148,6 +148,21 @@ describe('sending', () => {
     await user.type(prompt(), '  Fais court.  ');
     expect(await sent()).toMatchObject({ prompt: 'Fais court.' });
   });
+  it('an agent still in the copy: it is the one offered, and the next press hands over to it', async () => {
+    const lou = { id: 'local:lou', name: 'Lou', provider: 'anthropic' as const };
+    const onDelegate = vi.fn<(d: Delegation) => Promise<void>>(async d => { if (!d.session) throw { code: 'busy', message: 'an agent still works in the copy', session: 'local:lou' }; });
+    const { user, onClose } = open({ failedJob: 'lint', onDelegate, agentOf: id => (id === lou.id ? lou : null) });
+    await user.click(screen.getByRole('button', { name: 'Confier' }));
+    expect(screen.getByRole('alert').textContent).toBe('Lou travaille encore dans la copie : confie-lui la MR, ou termine sa session.');
+    expect(radio(/^Lou/)!.checked).toBe(true); expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confier' }));
+    expect(onDelegate.mock.calls.at(-1)![0]).toMatchObject({ session: 'local:lou' }); expect(onClose).toHaveBeenCalled();
+  });
+  it('busy for another reason, it is said in the user’s language', async () => {
+    const { user } = open({ failedJob: 'lint', onDelegate: async () => { throw { code: 'busy', message: 'this request is already handed to an agent' }; } });
+    await user.click(screen.getByRole('button', { name: 'Confier' }));
+    expect(screen.getByRole('alert').textContent).toBe('MR non confiée : une autre action est en cours sur cette MR ou PR');
+  });
   it('closes once handed over; refused, it stays with the reason and the text', async () => {
     const { user, sent, onClose, onDelegate } = open();
     onDelegate.mockRejectedValueOnce({ message: 'déjà confiée à Nova' });

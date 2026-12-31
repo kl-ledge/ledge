@@ -575,6 +575,10 @@ describe('multi-machine connections', () => {
       expect(sent).toMatchObject({ ...ask, type: 'forge.delegate', session: 'same' });
       local.emit({ type: 'forge.delegate.reply', requestId: sent.requestId, ok: true, session: 'same' });
       expect(await given).toEqual({ session: 'local:same' });
+      // Refused because an agent is still in the copy: which one, as this window knows it.
+      const refused = client.fleet!.delegate(ask), again = local.sent.at(-1) as Extract<ClientMessage, { type: 'forge.delegate' }>;
+      local.emit({ type: 'forge.delegate.reply', requestId: again.requestId, ok: false, code: 'busy', message: 'an agent still works in the copy', session: 'same' });
+      await expect(refused).rejects.toEqual({ code: 'busy', message: 'an agent still works in the copy', session: 'local:same' });
       local.emit({ type: 'forge.desk', hidden: {}, seen: {}, mandates: [{ key: 'k', kind: 'fix', state: 'working', startedAt: AT, session: 'same', threads: [], followUp: false }] });
       expect(client.fleet!.desk()!.mandates![0]!.session).toBe('local:same');
       const cancelled = client.fleet!.cancelMergeAfter('https://GitLab.example/a/');

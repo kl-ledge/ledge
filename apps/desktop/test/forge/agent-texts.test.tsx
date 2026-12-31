@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FleetPullRequest } from '@ledge/fleet';
 import type { ForgeAction, PrDetail, PrText, PrTextAt, PrThread } from '@ledge/protocol';
+import { lineIn } from '../../../../packages/ledge/src/daemon/forge/mandates.js';
 import { LangProvider } from '../../src/i18n/lang';
 import { PrPage } from '../../src/forge/PrPage';
 import { PrsView } from '../../src/forge/PrsView';
@@ -123,6 +124,13 @@ describe('the answers an agent offers on one’s own request', () => {
 });
 
 describe('the comments an agent offers on a review', () => {
+  it.each([['an indented line', 12, 'new'], ['an added one', 11, 'new'], ['one taken away', 11, 'old'], ['an unchanged one', 10, 'new']] as const)('as the daemon writes it, %s is found on the page and can be kept', async (_n, at, side) => {
+    const patch = '@@ -10,3 +10,4 @@\n   const a = 1;\n-  const b = 1;\n+  const b = 2;\n+    return ttl;\n   const c = 3;', code = lineIn(patch, side, at)!.code;
+    const { onText } = await show(theirs(), [line('l', { at: { kind: 'line', path: 'src/login.ts', line: at, side, code } })], { files: [{ path: 'src/login.ts', added: 2, removed: 1, patch }] });
+    const keep = screen.getByRole<HTMLButtonElement>('button', { name: 'Garder' });
+    expect(keep.disabled).toBe(false); expect(screen.queryByText('Cette ligne a changé depuis cette remarque.')).toBeNull();
+    await click(keep); expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l', state: 'kept', at: expect.objectContaining({ line: at, side, code }) }));
+  });
   it('on their line and in « Ta review », published with the user’s own', async () => {
     const { prAct } = await show(theirs(), [line('l1', { why: 'Un pays absent donne 0.' }), line('l2', { by: 'owner', state: 'kept' })], { threads: [] });
     expect(banner()).toHaveTextContent('1 texte à relire'); expect(banner()).toHaveTextContent('Lea ne voit rien tant que tu n’as pas publié.');

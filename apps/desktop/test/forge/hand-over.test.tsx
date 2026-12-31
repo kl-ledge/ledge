@@ -28,10 +28,10 @@ const settle = () => act(async () => { await new Promise(r => setTimeout(r)); })
 
 async function page(p: FleetPullRequest, props: Partial<PrPageProps> = {}, d: Partial<PrDetail> = {}) {
   const onDelegate = vi.fn(), onCancelMerge = vi.fn(async () => {}), onOpenAgent = vi.fn(), notify = vi.fn();
-  render(<LangProvider lang="fr"><PrPage pr={p} fleet={{ prDetail: () => Promise.resolve(detailOf(p, d)), prAct: vi.fn() } as never} agent={null} now={() => NOW} texts={[]} onText={async () => 'x'} onAskAgent={() => true}
+  const { unmount } = render(<LangProvider lang="fr"><PrPage pr={p} fleet={{ prDetail: () => Promise.resolve(detailOf(p, d)), prAct: vi.fn() } as never} agent={null} now={() => NOW} texts={[]} onText={async () => 'x'} onAskAgent={() => true}
     onOpenAgent={onOpenAgent} onOpenUrl={() => {}} notify={notify} onDelegate={onDelegate} onCancelMerge={onCancelMerge} {...props} /></LangProvider>);
   await settle();
-  return { onDelegate, onCancelMerge, onOpenAgent, notify };
+  return { onDelegate, onCancelMerge, onOpenAgent, notify, unmount };
 }
 const banner = () => within(document.querySelector<HTMLElement>('.prp-now')!);
 const agentCard = () => screen.getByRole('heading', { name: 'Agent' }).closest('section')!;
@@ -124,6 +124,20 @@ describe('« Fusionner ensuite »', () => {
   it('stopped before the end, a planned merge waits for it no more: what is to correct shows again', async () => {
     await page(pr({ pipeline: 'fail', failed: { job: 'unit' }, openThreads: 0 }), { mandate: { ...waiting({ reason: 'agent' }), state: 'stopped' } });
     expect(document.querySelector('.prp-now')).not.toHaveTextContent('Fusion prévue'); expect(banner().getByRole('button', { name: 'Confier à un agent' })).toBeTruthy();
+  });
+  it('stopped before the end, it says that the merge waits', async () => {
+    await page(pr(), { mandate: { ...waiting({ reason: 'agent' }), state: 'stopped' } });
+    expect(document.querySelector('.prp-now')).toHaveTextContent('Lou s’est arrêté : la fusion attend.'); expect(banner().getByText('1 fil ouvert')).toBeTruthy();
+  });
+  it.each([['the agent works', 'working', []], ['it stopped', 'stopped', []], ['texts wait', 'done', ['r']]] as const)('can be given up from the agent’s card while %s', async (_n, state, texts) => {
+    const { onCancelMerge, notify } = await page(pr(), { mandate: { ...waiting({ reason: 'agent' }), state }, texts: texts.map((id): PrText => ({ id, at: { kind: 'reply', threadId: 't1' }, body: 'Oui', headSha: 'a'.repeat(40), by: 'lou', state: 'proposed' })) });
+    expect(banner().queryByRole('button', { name: 'Annuler la fusion' })).toBeNull();
+    fireEvent.click(within(agentCard()).getByRole('button', { name: 'Annuler la fusion' })); await settle();
+    expect(onCancelMerge).toHaveBeenCalled(); expect(notify).toHaveBeenCalledWith('Fusion annulée');
+  });
+  it('is given up from one place at a time, and from none when there is none', async () => {
+    const { unmount } = await page(pr({ openThreads: 0 }), { mandate: waiting() }); expect(screen.getAllByRole('button', { name: 'Annuler la fusion' })).toHaveLength(1);
+    unmount(); await page(pr(), { mandate: mandate() }); expect(screen.queryByRole('button', { name: 'Annuler la fusion' })).toBeNull();
   });
   it('given up by Ledge, it says why', async () => {
     await page(pr(), { mandate: mandate({ state: 'done', mergeAfter: { state: 'cancelled', until: ago(-1), reason: 'commented' } }) });

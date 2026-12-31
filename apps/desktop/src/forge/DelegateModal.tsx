@@ -22,15 +22,18 @@ export interface DelegateModalProps {
   kind: 'fix' | 'review'; /** The threads it is to answer: every open one, or `only` the one whose button was pressed. */ threads: readonly PrThread[]; only?: boolean;
   /** The job that fails, unless the code cannot be the cause. */ failedJob?: string; conflict?: boolean; /** Reviewed by the owner before, and changed since. */ again?: boolean;
   /** The session already on its branch. */ present: (PrAgent & { id: string }) | null; /** Its repository is on this PC. */ here: boolean;
+  /** Who a session is, while it lives: a refusal may name the agent still in the copy. */ agentOf?(id: string): (PrAgent & { id: string }) | null;
   /** Rejects with the reason it was refused. */ onDelegate(d: Delegation): Promise<void>; onClose(): void;
 }
 
 /** « Confier à un agent » (docs/mockups/mr-pr/index.html): who, for one's own request where the corrections go, the instruction, ready
  *  and editable, and the merge afterwards. Refused, it stays open with the reason. */
-export function DelegateModal({ client, daemon, usage, project, pr, kind, threads, only = false, failedJob, conflict = false, again = false, present, here, onDelegate, onClose }: DelegateModalProps): JSX.Element {
+export function DelegateModal({ client, daemon, usage, project, pr, kind, threads, only = false, failedJob, conflict = false, again = false, present: first, agentOf, here, onDelegate, onClose }: DelegateModalProps): JSX.Element {
   const { t } = useI18n();
   const d = t.forge.deleg, id = useId(), review = kind === 'review';
-  const [fresh, setFresh] = useState(present === null);
+  // The agent found in the copy takes the place of the one first offered.
+  const [inCopy, setInCopy] = useState<(PrAgent & { id: string }) | null>(null), present = inCopy ?? first;
+  const [fresh, setFresh] = useState(first === null);
   const agent = useAgentPick({ client, daemon, project, usage, onChoose: () => setFresh(true) });
   const [followUp, setFollowUp] = useState(false);
   const [mergeAfter, setMergeAfter] = useState(false);
@@ -50,7 +53,11 @@ export function DelegateModal({ client, daemon, usage, project, pr, kind, thread
     setState({ sending: true });
     if (fresh) agent.remember();
     onDelegate({ ...(fresh || !present ? { launch: agent.choice } : { session: present.id }), kind, threads: threads.map(x => x.id), followUp: !review && followUp, mergeAfter: !review && mergeAfter, prompt: prompt.trim() })
-      .then(onClose, (e: { message?: string } | undefined) => setState({ sending: false, refused: d.refused(t.forge.prKind[pr.forge ?? 'gitlab'], e?.message ?? '') }));
+      .then(onClose, (e: { code?: string; message?: string; session?: string } | undefined) => {
+        const mr = t.forge.prKind[pr.forge ?? 'gitlab'], there = e?.session !== undefined ? agentOf?.(e.session) : null;
+        if (there) { setInCopy(there); setFresh(false); }
+        setState({ sending: false, refused: there ? d.inCopy(there.name, mr) : d.refused(mr, e?.code === 'busy' ? t.forge.busy : e?.message ?? '') });
+      });
   };
   const said = stop ?? state.refused;
   const box = useRef<HTMLDivElement>(null);
@@ -65,7 +72,7 @@ export function DelegateModal({ client, daemon, usage, project, pr, kind, thread
       <form className="prd" onSubmit={e => { e.preventDefault(); send(); }} onKeyDown={launchKeys(send)}>
         <p className="prd-pr">{pr.ref} · {pr.title}</p>
         <div className="prd-who" role="radiogroup" aria-label={t.forge.agent}>
-          {present && <label className="prd-opt"><input type="radio" name={`${id}-who`} checked={!fresh} onChange={() => setFresh(false)} /><ProviderLogo provider={present.provider} size={22} /><span><b>{present.name}</b><small>{d.present}</small></span></label>}
+          {present && <label className="prd-opt"><input type="radio" name={`${id}-who`} checked={!fresh} onChange={() => setFresh(false)} /><ProviderLogo provider={present.provider} size={22} /><span><b>{present.name}</b><small>{inCopy ? d.copyOf(pr.repo.split('/').pop()!) : d.present}</small></span></label>}
           <div className="prd-opt new">
             <label><input type="radio" name={`${id}-who`} checked={fresh} onChange={() => setFresh(true)} /><ProviderLogo provider={providerOf(agent.tool)} size={22} /><span><b>{d.fresh}</b><small>{d.copyOf(pr.repo.split('/').pop()!)}</small></span></label>
             <span className="launch-modal prd-picks">{agent.buttons}</span>

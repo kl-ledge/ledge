@@ -307,7 +307,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   /** The local daemon's `forge.desk`: the requests hidden and the files seen. */
   let desk: ForgeDeskMessage | null = null;
   const forgeListeners = new Set<() => void>();
-  type ForgeFailure = { code: RefusalCode | 'offline' | 'outdated'; message: string };
+  /** `session`: the agent in the way of a hand-over, as this client names it. */
+  type ForgeFailure = { code: RefusalCode | 'offline' | 'outdated'; message: string; session?: string };
   /** `forge.detail` / `forge.act` requestId -> the machine asked; `settle` when `prDetail` / `prAct` waits on it. */
   const forgeAsks = new Map<string, { machine: string; kind: (typeof FORGE_ASK)[keyof typeof FORGE_ASK]; settle?: (ok: boolean, value: unknown) => void }>();
   let forgeSeq = 0;
@@ -616,7 +617,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       forgeAsks.delete(m.requestId);
       if (!a.settle) emit(m);
       else if (m.ok) a.settle(true, m.type === 'forge.text.reply' ? m.id : m.type === 'forge.reviewers.reply' ? m.people ?? [] : m.type === 'forge.delegate.reply' ? { ...(m.session !== undefined ? { session: qualify('local', m.session) } : {}) } : undefined);
-      else a.settle(false, { code: ('code' in m && m.code) || 'unavailable', message: m.message ?? '' } satisfies ForgeFailure);
+      else a.settle(false, { code: ('code' in m && m.code) || 'unavailable', message: m.message ?? '', ...(m.type === 'forge.delegate.reply' && m.session !== undefined ? { session: qualify('local', m.session) } : {}) } satisfies ForgeFailure);
       return;
     }
     // The routines: the list per machine, each change from any front, and the answer to a command, from the machine asked.
