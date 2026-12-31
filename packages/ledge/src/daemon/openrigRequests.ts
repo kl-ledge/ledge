@@ -6,6 +6,7 @@ import type { RigHttp } from './openrigHuman.js';
 import { titleOf } from './openrigMissions.js';
 import { CANCELED, liftedWords, REASSIGNED } from './openrigWords.js';
 import { failure, type RigRun } from './openrig.js';
+import type { Written } from './openrigWritten.js';
 
 /**
  * #162: what the person does from the Missions board, through `rig` and OpenRig's API, always as the person `ledge@external`
@@ -31,6 +32,11 @@ const cutTo = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(
 export interface RequestsDeps {
   state: () => Promise<OpenRigState>;
   /** `rig` as the person: no seat in its environment, so `--source ledge@external` is the source OpenRig records. */ run: RigRun;
+  /** `rig` signed as the person (`OPENRIG_SESSION_NAME=ledge@external`): OpenRig signs a message typed into a seat's terminal with the
+   *  caller's own identity, and `--source` does not exist there. Without it a card's « Écrire » reaches the seat from « <unknown sender> »,
+   *  whom it cannot answer. Absent (tests), `run`. */ say?: RigRun;
+  /** Keeps what the person wrote to a seat from a card, for that card's « Historique » (`openrigWritten.ts`). */ wrote?: (w: Written) => void | Promise<void>;
+  now?: () => number;
   http: RigHttp;
   /** The board's last read: the open row a card's gesture acts on (its chain may have moved on from the root the front names). */ lastRow?: (cardId: string) => string | undefined;
   /** The board's last read: a delegated card's open rows, the request first, the row with the work last (« Annuler » drops them all). */ openRows?: (cardId: string) => string[];
@@ -51,6 +57,13 @@ export interface RequestsService {
 }
 
 const SLUG_MAX = 40;
+
+/** What a seat is sent when the person writes to it from a Missions card: their words, then how to answer them on that card. OpenRig's
+ *  own reply line, under the message, answers the person in « À toi » only; an update tied to the card's row (`--reply-to`) is also the
+ *  card's news. Only the seat reads this line: the card's « Historique » keeps the words alone. */
+export const sayText = (text: string, row: string): string =>
+  `${text.trimEnd()}\n\n(Ledge: the person wrote this from the Missions card of ${row}. To answer them there, use this rather than the reply line below: ` +
+  `rig queue create --destination ${PERSON} --human-intent update --reply-to ${row} --summary "<your answer, one line>" --body "<details, or the same line>")`;
 
 /** The mission Ledge opens for a request that names none (#217): `ledge-<words of the first line>-<8 characters of the request id>`,
  *  within OpenRig's id format. It depends on nothing else, so sending the same request again finds the same mission. */
@@ -162,8 +175,8 @@ export function createRequests(deps: RequestsDeps): RequestsService {
   };
 
   /** A `rig` command's outcome: ok, or why not (logged with OpenRig's words, which the wire does not carry). */
-  const ran = async (args: string[], what: string): Promise<{ ok: boolean; error?: string }> => {
-    const r = await deps.run(args, RIG_MS);
+  const ran = async (args: string[], what: string, run: RigRun = deps.run): Promise<{ ok: boolean; error?: string }> => {
+    const r = await run(args, RIG_MS);
     if (r.code === 0) return { ok: true };
     const said = failure(r);
     log(`openrig ${what}: refused (${said})`);
@@ -281,7 +294,13 @@ export function createRequests(deps: RequestsDeps): RequestsService {
     const holder = m.to ?? await holderOf(at.url, row);
     if (holder === 'unreachable') return { ok: false, error: 'unreachable' };
     if (!holder) return { ok: false, error: 'not_found' };
-    if (m.mode === 'say_now') { const r = await ran(['send', '--', holder, m.text], `say_now ${row}`); return r.ok ? { ok: true, qitemId: row } : r; }
+    if (m.mode === 'say_now') {
+      const r = await ran(['send', '--', holder, sayText(m.text, row)], `say_now ${row}`, deps.say ?? deps.run);
+      if (!r.ok) return r;
+      // Kept once it was sent: a card that says it was written must have been. Keeping it may fail; the message went all the same.
+      try { await deps.wrote?.({ at: new Date((deps.now ?? Date.now)()).toISOString(), card: m.qitemId, row, to: holder, text: m.text }); } catch { /* kept nowhere */ }
+      return { ok: true, qitemId: row };
+    }
     // Relaunch: a new row of due work for the holder, linked to the card's. `rig queue create --reply-to` takes only an update to a
     // person (reply_to_requires_update), so the link is a tag and a line of the body.
     // The relaunch stays in the mission of the card, as the board knows it, else as its row says: an archived card's is forgotten when

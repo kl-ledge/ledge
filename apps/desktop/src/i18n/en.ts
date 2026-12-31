@@ -2357,7 +2357,8 @@ export const en: Messages = {
           asks: (who: string, question: string) => `${who} asks you: “${question}”`, answered: (text: string) => `You answer: “${text}”.`,
           allowed: 'You allow this command once.', refused: 'You deny the command.',
           attached: (title: string) => `You attach “${title}” to this mission.`, attachedNew: 'You create a mission from this task.',
-          said: (who: string, text: string) => `${who}: ${text}`
+          said: (who: string, text: string) => `${who}: ${text}`,
+          youWrote: (to: string, text: string) => `You write to ${to}: “${text}”`
         },
         allTasks: (n: number) => `Show all tasks (${n})`, hideTasks: 'Hide the tasks',
         taskGroups: { mine: 'Yours', running: 'In progress', waiting: 'Waiting', done: 'Finished', canceled: 'Canceled' } as Record<'mine' | 'running' | 'waiting' | 'done' | 'canceled', string>,
