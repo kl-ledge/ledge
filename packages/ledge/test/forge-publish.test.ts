@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prKey, type PrText, type PrTextAt, type PrVerdict } from '@ledge/protocol';
@@ -164,12 +164,12 @@ describe('the texts on the desk', () => {
     clock += 2; d.sync(closed, new Set(['github.com']));
     expect(d.state().texts![prKey(GH)]!.map(x => x.id)).toEqual([b]);
   });
-  it.skipIf(process.platform === 'win32')('one that could not be written is refused, and not shown as kept', async () => {
-    const d = openDesk();
-    chmodSync(dir, 0o500);
+  it('one that could not be written is refused, and not shown as kept', async () => {
+    const d = createForgeDesk(join(dir, 'home', 'forge-desk.json'), () => clock);
+    // A plain file where its folder should be: no system can write below it, whoever runs the test.
+    writeFileSync(join(dir, 'home'), '');
     await expect(d.setText(GL, { at: general, body: 'One', state: 'kept', headSha: HEAD })).rejects.toThrow();
     expect(d.state().texts).toBeUndefined();
-    chmodSync(dir, 0o700);
   });
 });
 
