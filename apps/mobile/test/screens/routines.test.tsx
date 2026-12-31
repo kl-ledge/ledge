@@ -258,7 +258,7 @@ describe('the routines’ requests at the top of Routines (cards 17 and 25; #40 
 
   it('several one-shots proposed together (card 31, A): each read whole before « Activer les 3 », which stays off until every detail came', async () => {
     vi.mocked(getAssertion).mockClear().mockResolvedValue(ASSERTION);
-    const group = [oneShot('r000001', 'prepa-121', '2026-12-03T16:00'), oneShot('r000002', 'prepa-comite-archi', '2026-12-07T15:00'), oneShot('r000003', 'prepa-demo-compart', '2026-12-08T09:30')];
+    const group = [oneShot('r000001', 'prepa-121', '2026-12-03T16:00'), oneShot('r000002', 'prepa-comite-archi', '2026-12-07T15:00'), oneShot('r000003', 'prepa-demo-novadoc', '2026-12-08T09:30')];
     const t = pc(group, [routineTask('t1', { kind: 'approve', id: 'r000001', name: 'prepa-121', ids: ['r000001', 'r000002', 'r000003'] }, { at: new Date(2026, 10, 23, 2, 58).toISOString() })]);
     render(<Routines store={t.store} />);
     // The review's check: the phone reads every routine of the group, not the list alone.
@@ -274,11 +274,11 @@ describe('the routines’ requests at the top of Routines (cards 17 and 25; #40 
     read(group[2]!, 'Prépare le comité.');
     expect(activate()).toBeEnabled();
     expect(card).toHaveTextContent('Iris veut programmer 3 routines uniques dans ~/assistant');
-    expect(within(card).getAllByRole('listitem').map(li => li.querySelector('span')!.textContent)).toEqual(['prepa-121 · jeu. 3 déc. 16:00', 'prepa-comite-archi · lun. 7 déc. 15:00', 'prepa-demo-compart · mar. 8 déc. 09:30']);
+    expect(within(card).getAllByRole('listitem').map(li => li.querySelector('span')!.textContent)).toEqual(['prepa-121 · jeu. 3 déc. 16:00', 'prepa-comite-archi · lun. 7 déc. 15:00', 'prepa-demo-novadoc · mar. 8 déc. 09:30']);
     // An identical prompt is shown once.
     expect(within(card).getAllByText('Prépare le comité.')).toHaveLength(1);
     expect(within(card).getByText('Prépare le 121.')).toBeInTheDocument();
-    const others = [{ routine: 'r000002', routineKey: 'd-prepa-comite-archi' }, { routine: 'r000003', routineKey: 'd-prepa-demo-compart' }];
+    const others = [{ routine: 'r000002', routineKey: 'd-prepa-comite-archi' }, { routine: 'r000003', routineKey: 'd-prepa-demo-novadoc' }];
     fireEvent.click(activate());
     const prepared = () => t.of('confirm.prepare').filter(m => m.purpose === 'routine');
     await waitFor(() => expect(prepared()).toHaveLength(1));

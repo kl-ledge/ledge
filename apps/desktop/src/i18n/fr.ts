@@ -367,6 +367,11 @@ export const fr = {
   sections: { general: 'Général', workspace: 'Espace de travail', appearance: 'Apparence', island: 'Île', notifications: 'Notifications', sounds: 'Sons', dictation: 'Dictée', machines: 'Machines', openrig: 'OpenRig', mobile: 'Accès mobile', projects: 'Projets', notes: 'Notes', shortcuts: 'Raccourcis clavier', about: 'À propos' } as Record<SectionId, string>,
   settings: {
     nav: 'Sections des réglages', back: 'Retour à l’Atelier',
+    search: {
+      label: 'Chercher un réglage', none: 'Aucun réglage de ce nom.',
+      found: (n: number, q: string) => `${n} ${plural(n, 'réglage trouvé', 'réglages trouvés')} pour « ${q} ».`
+    },
+    families: { display: 'Affichage', alerts: 'Alertes', agents: 'Agents', devices: 'Appareils', input: 'Saisie', ledge: 'Ledge' },
     saved: (what: string) => `Réglage enregistré · ${what}`,
     hints: {
       general: 'Langue, démarrage, agent par défaut, contexte max et mises à jour.',
@@ -392,11 +397,12 @@ export const fr = {
       several: (n: number) => `Accès mobile : ${n} points à vérifier`
     },
     workspace: {
+      opening: 'Ouverture', bars: 'Barre d’état et onglets',
       openSession: 'Ouvrir une session',
       active: 'Dans le groupe actif', right: 'À droite', saved: (where: string) => `Ouvrir une session : ${where}`,
-      statusBar: 'Barre d’état', usage: 'Limites d’usage des comptes',
+      usage: 'Limites d’usage des comptes',
       usageSaved: (on: boolean): string => (on ? 'Limites d’usage affichées dans la barre d’état' : 'Limites d’usage masquées de la barre d’état'),
-      tabs: 'Onglets', tabColour: 'Couleur du projet sur les onglets',
+      tabColour: 'Couleur du projet sur les onglets',
       tabColourHint: 'Une ligne à la couleur du projet en haut de l’onglet d’une session. Un onglet sans projet n’en a pas.',
       tabColourSaved: (on: boolean): string => (on ? 'Couleur du projet affichée sur les onglets' : 'Couleur du projet retirée des onglets'),
       alertBefore: 'Alerte à', alertAfter: '% d’une fenêtre (ambre au-delà)',
@@ -417,6 +423,7 @@ export const fr = {
       dispositions: 'Dispositions', apply: 'Appliquer', del: 'Supprimer'
     },
     general: {
+      blocks: { start: 'Démarrage', sessions: 'Sessions', limits: 'Limites' },
       lang: 'Langue', langHint: 'S’applique tout de suite, menu de la zone de notification compris.',
       langs: { fr: 'Français', en: 'English' } as Record<'fr' | 'en', string>,
       // The language that stays speaks: the other one is the language asked for, which did not load.
@@ -461,6 +468,7 @@ export const fr = {
       source: 'Sur les releases GitHub de kl-ledge/ledge.', check: 'Vérifier'
     },
     appearance: {
+      blocks: { colors: 'Couleurs', reading: 'Lisibilité' },
       profile: 'Profil', avatar: 'Photo de profil', avatarHint: 'À côté de « Vous » dans le fil d’une session. Choisissez une image ou déposez-la sur le rond. Elle reste sur ce PC.',
       avatarFile: 'Fichier de la photo de profil', avatarChoose: 'Choisir une image…', avatarRemove: 'Retirer la photo',
       avatarSaved: 'Photo de profil', avatarRemoved: 'Photo de profil retirée',
@@ -867,6 +875,7 @@ export const fr = {
       } as Record<'offline' | 'outdated' | 'invalid' | 'timeout', string>
     },
     island: {
+      place: 'Position',
       bannerTitle: 'L’île n’a plus de réglages à elle.',
       bannerBody: 'Elle vous prévient quand un agent a besoin de vous : autoriser ou répondre d’un geste, ou ouvrir la session dans Ledge Desktop.',
       outdated: 'Le daemon local est trop ancien pour les réglages de l’île : mettez-le à jour.',
@@ -1805,14 +1814,17 @@ export const fr = {
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     /** The IDE's New session modal (docs/mockups/ledge-ide-interactive.html, launchPage()). */
     modal: {
-      opensIn: { active: 'S’ouvre dans le groupe actif.', right: 'S’ouvre dans un groupe à droite.' } as Record<'active' | 'right', string>,
-      keys: 'Ctrl+Entrée lance, Échap ferme.',
-      project: 'Projet', where: 'Où travailler', onBranch: (b: string) => `Sur ${b}, dans le dossier du projet`, inFolder: 'Dans le dossier du projet',
-      agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
-      open: 'Ouvrir', openActive: 'Dans le groupe actif', openRight: 'À droite',
+      project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
+      placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
+      unheardEmpty: 'Rien entendu : cliquez encore sur Lancer pour démarrer sans message.', unheard: 'Rien entendu : cliquez encore sur Lancer pour démarrer.',
+      noFolder: 'Choisir un dossier', labelled: (k: string, v: string) => `${k} : ${v}`,
       limit: (pct: string, reset: string | null) => `Limite 5 h ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitMonth: (pct: string, reset: string | null) => `Limite du mois ${pct}${reset ? ` · réinit. ${reset}` : ''}`,
       limitWeek: (pct: string, reset: string | null) => `Limite de la semaine ${pct}${reset ? ` · réinit. ${reset}` : ''}`, limitUnread: 'Limite non lue',
-      offline: 'hors ligne', launch: 'Lancer', launchKeys: 'Ctrl Entrée', cancel: 'Annuler',
+      /** The agent menu's right column, headed « limite 5 h »: another window is named on its row. */
+      limitHead: 'limite 5 h', limitOver: { month: 'mois', seven_day: 'semaine' }, unread: 'non lue', limitTag: (pct: number) => `limite ${pct} %`,
+      limitNames: { five_hour: 'Limite 5 h', month: 'Limite du mois', seven_day: 'Limite de la semaine' },
+      limitNear: (limit: string, agent: string, reached: boolean, reset: string | null) => `${limit} de ${agent} ${reached ? 'atteinte' : 'presque atteinte'}${reset ? ` · réinit. ${reset}` : ''}`,
+      offline: 'hors ligne', launch: 'Lancer', launchActive: 'Lancer dans le groupe actif', launchRight: 'Lancer à droite', whereToOpen: 'Où l’ouvrir', launchKeys: 'Ctrl Entrée',
       // docs/mockups/ledge-sidebar-names.html, card 4: the name stands in the title and is edited there (it replaced #15's switch).
       name: 'Nom', renameTip: 'Renommer', editHint: (n: string) => `Entrée valide le nom · Échap revient à ${n}`,
       cleaned: (n: string) => `La session s’appellera ${n} : espaces et ponctuation sont retirés.`,

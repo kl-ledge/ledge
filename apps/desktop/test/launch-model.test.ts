@@ -36,6 +36,13 @@ describe('launch model', () => {
     expect(missingOf({ ...f, tool: 'codex', prompt: ' x ' }, machines)).toBeNull();
     expect(missingOf({ ...f, tool: 'codex', prompt: '  ' }, machines)).toBe('prompt');
   });
+  it('the Desktop form may leave the instruction out: the machine and the repository still count, and no prompt is sent', () => {
+    const f = { ...launchDefaults(projects, machines, {}, 'claude'), prompt: ' ' };
+    expect(missingOf(f, machines, { promptOptional: true })).toBeNull();
+    expect(missingOf(f, machines.map(down), { promptOptional: true })).toBe('machine');
+    expect(missingOf({ ...f, repos: [] }, machines, { promptOptional: true })).toBe('repos');
+    expect('prompt' in launchMessage(f, 'Lu')).toBe(false);
+  });
   it('one repository for Codex and Cursor, several for Claude', () => {
     let f = withTool({ ...launchDefaults(projects, machines, { project: 'ledge' }, 'claude') }, 'claude');
     f = toggleRepo(f, '/w/ledge/docs');

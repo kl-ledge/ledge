@@ -701,7 +701,7 @@ In `apps/overlay/test/list.test.tsx`, give the fixture sessions `topic`/`branch`
 ```ts
 const sessions = [
   fakeSession('a', { state: 'waiting_permission', pending: { kind: 'permission', text: 'npm test', source: 'hook' }, topic: 'Mascotte et tray', branch: 'main', repo: 'harness-assistant', repoPath: '/w/harness-assistant' }),
-  fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', cwd: '/w/speos-api', startedAt: '2026-10-09T18:01:00.000Z', branch: 'worktree-codex', worktree: true, repo: 'speos-api', repoPath: '/w/speos-api' }),
+  fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', cwd: '/w/sigma-api', startedAt: '2026-10-09T18:01:00.000Z', branch: 'worktree-codex', worktree: true, repo: 'sigma-api', repoPath: '/w/sigma-api' }),
   …
 ];
 ```
@@ -712,7 +712,7 @@ and in the first test:
     expect(within(rows[1]!).getByText('No topic yet')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('codex')).toHaveAttribute('title', 'worktree worktree-codex');
     expect(within(rows[1]!).getByText(/^Pim$/)).toBeInTheDocument();
-    expect(rows[1]).toHaveAttribute('title', 'Codex · /w/speos-api');
+    expect(rows[1]).toHaveAttribute('title', 'Codex · /w/sigma-api');
     // One header per repository, with its count.
     expect(screen.getByText('harness-assistant')).toBeInTheDocument(); expect(screen.getByText('1 bot')).toBeInTheDocument();
 ```

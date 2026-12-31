@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/lang';
 import { useDocument } from '../session/useDocument';
 import { isTauri, openTerminal } from '../tauri/bridge';
 import { Card } from './controls';
+import { Marked, NotSearched } from './SearchContext';
 import type { SettingsContext } from './SettingsPage';
 
 /** How long the notes' `brain.result` is waited for. */
@@ -77,7 +78,7 @@ export function Notes({ ctx }: { ctx: SettingsContext }): JSX.Element {
       <Card title={c.title} hint={c.intro}>
         <div className="set-row">
           <div className="set-copy">
-            <span className="set-label mono">{list.status === 'ready' ? list.dir : '~/.ledge/context'}</span>
+            <span className="set-label mono"><Marked>{list.status === 'ready' ? list.dir : '~/.ledge/context'}</Marked></span>
             {list.status === 'ready' && <span className="set-hint">{c.count(list.notes.length)}</span>}
           </div>
           {folder && <div className="set-control"><Button variant="outline" size="sm" title={c.openFolderHint} onClick={() => { void openTerminal(c.title, folder); }}>{c.openFolder}</Button></div>}
@@ -118,7 +119,7 @@ export function Notes({ ctx }: { ctx: SettingsContext }): JSX.Element {
           );
         })}
       </Card>
-      <p className="set-footnote">{c.footer}</p>
+      <NotSearched><p className="set-footnote">{c.footer}</p></NotSearched>
     </>
   );
 }

@@ -12,8 +12,6 @@ test.setTimeout(90_000);
 type Launch = Extract<ClientMessage, { type: 'session.launch' }>;
 const launchesOf = (received: ClientMessage[]) => received.filter((m): m is Launch => m.type === 'session.launch');
 const box = async (l: Locator) => (await l.boundingBox())!;
-/** A clip around a box, with room under it for a list it opens. */
-const d0 = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x, y: b.y, width: b.width, height: b.height + 160 });
 const tabs = (page: Page) => page.locator('.ide-dockview .dv-tab');
 const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
 /** Claude's account over the 80 % threshold (amber), Codex under it; Cursor and OMP not read. */
@@ -22,115 +20,124 @@ const harnesses: HarnessUsage[] = [
   { harness: 'codex', account: null, status: 'ok', readAt: at(-2), windows: [{ kind: 'five_hour', pct: 18, resetsAt: at(170) }] }
 ];
 
-async function boot(page: Page, o: { lang?: 'fr' | 'en'; theme?: 'dark' | 'light'; projects?: Projects; models?: NonNullable<Parameters<typeof fakeDaemon>[2]>['models'] } = {}) {
+async function boot(page: Page, o: { launches?: 'manual'; lang?: 'fr' | 'en'; theme?: 'dark' | 'light'; projects?: Projects; models?: NonNullable<Parameters<typeof fakeDaemon>[2]>['models'] } = {}) {
   await page.addInitScript(([l, t]) => {
     try { if (l) localStorage.setItem('desktop.lang', l); if (t) localStorage.setItem('desktop.theme', t); } catch { /* ignore */ }
   }, [o.lang ?? '', o.theme ?? '']);
-  const daemon = await fakeDaemon(page, eight, { projects: o.projects ?? twoProjects, usage: { harnesses, alerts: [], prefs: { alert: 0.8 } }, ...(o.models ? { models: o.models } : {}) });
+  const daemon = await fakeDaemon(page, eight, { projects: o.projects ?? twoProjects, usage: { harnesses, alerts: [], prefs: { alert: 0.8 } }, ...(o.models ? { models: o.models } : {}), ...(o.launches ? { launches: o.launches } : {}) });
   await page.goto('/');
   await expect(page.locator('.ide')).toBeVisible();
   return daemon;
 }
 
-for (const theme of ['dark', 'light'] as const) test(`a group's + opens the modal: the mockup's grid, the tiles in a row, the 5 h limits, the buttons under the fields; ${theme}`, async ({ page }, info) => {
-  await boot(page, { lang: 'fr', theme, models: { claude: [{ id: 'claude-opus-5-5', label: 'Opus 5.5', description: 'contexte 1 M', efforts: ['low', 'medium', 'high', 'max'], defaultEffort: 'high', isDefault: true }] } });
+for (const theme of ['dark', 'light'] as const) test(`a group's + opens the compact window: the message, two buttons, « Lancer »; each menu whole; ${theme}`, async ({ page }, info) => {
+  const daemon = await boot(page, { launches: 'manual', lang: 'fr', theme, models: { claude: [{ id: 'claude-opus-5-5', label: 'Opus 5.5', description: 'contexte 1 M', efforts: ['low', 'medium', 'high', 'max'], defaultEffort: 'high', isDefault: true }] } });
   await page.locator('.ide-dock').getByRole('button', { name: 'Nouvelle session (N)' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Nouvelle session' });
   const form = dialog.locator('.launch-modal');
+  const shot = async (name: string, under = 0) => {
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const b = await box(dialog);
+    await page.screenshot({ path: info.outputPath(`${name}-${theme}.png`), clip: { x: b.x - 20, y: b.y - 20, width: b.width + 40, height: b.height + 40 + under }, animations: 'disabled' });
+  };
   await expect(form).toBeVisible();
-  await expect(form.locator('.launch-modal-sub')).toHaveText('S’ouvre dans le groupe actif. Ctrl+Entrée lance, Échap ferme.');
-  // 780 px wide, as the mockup's .modal.
-  expect(Math.round((await box(dialog)).width)).toBe(780);
-  // The grid: labels in a 150 px column, the fields 16 px after it.
-  const labels = form.locator('.launch-modal-fld > .launch-modal-lbl');
-  const fieldsX = (await box(form.locator('.launch-modal-inp'))).x;
-  const labelX = (await box(labels.first())).x;
-  expect(Math.round(fieldsX - labelX)).toBe(166);
-  for (const l of await labels.all()) expect(Math.round((await box(l)).x)).toBe(Math.round(labelX));
-  // Five agent tiles in rows of three (the owner's choice, 2026-11-27: five in one row wrap every name), as wide as each other; Claude's limit amber (84 % over 80 %), Cursor's not read.
-  const tiles = form.locator('.launch-modal-agent');
-  await expect(tiles).toHaveCount(5);
-  const tb = await Promise.all((await tiles.all()).map(box));
-  expect(new Set(tb.map(b => Math.round(b.y))).size).toBe(2);
-  expect(new Set(tb.map(b => Math.round(b.width))).size).toBe(1);
-  await expect(tiles.nth(0)).toContainText(/Limite 5 h 84 % · réinit\. /);
-  await expect(tiles.nth(0).locator('b.amber')).toHaveText('84 %');
-  await expect(tiles.nth(1).locator('b')).not.toHaveClass(/amber/);
-  await expect(tiles.nth(2)).toContainText('Limite non lue');
-  await expect(tiles.nth(3)).toContainText('Antigravity CLI');
-  await expect(tiles.nth(3)).toContainText('Limite non lue');
-  // The fields bordered as the mockup's .inp and .agent (app.css's button reset must not win), the Project and Model fields 30 px high.
-  const border = (l: Locator) => l.evaluate(e => getComputedStyle(e).borderTopWidth);
-  expect(await border(form.locator('.launch-modal-inp'))).toBe('1px');
-  expect(await border(tiles.nth(2))).toBe('1px');
-  expect(await border(form.locator('.model-trigger'))).toBe('1px');
-  expect(Math.round((await box(form.locator('.launch-modal-inp'))).height)).toBe(30);
-  expect(Math.round((await box(form.locator('.model-trigger'))).height)).toBe(30);
-  // The model wears its provider's logo (the mockup's logo(L.prov)); the effort beside it is exactly as tall, its top aligned.
-  await expect(form.locator('.model-trigger .logo')).toHaveAttribute('title', 'Anthropic');
-  const trig = await box(form.locator('.model-trigger')), effort = await box(form.locator('.effort-stepper'));
-  expect(Math.abs(effort.height - trig.height)).toBeLessThanOrEqual(1);
-  expect(Math.abs(effort.y - trig.y)).toBeLessThanOrEqual(1);
-  const look = (l: Locator) => l.evaluate(e => { const c = getComputedStyle(e); return [c.borderTopLeftRadius, c.borderTopColor, c.backgroundColor]; });
-  expect(await look(form.locator('.effort-stepper'))).toEqual(await look(form.locator('.model-trigger')));
-  // The buttons: at the left of the fields' column, Lancer first.
-  const go = form.locator('.launch-modal-go');
-  expect(Math.round((await box(go)).x)).toBe(Math.round(fieldsX));
-  await expect(go.getByRole('button').first()).toHaveText(/^Lancer/);
-  // Nothing wider than the form.
+  expect(Math.round((await box(dialog)).width)).toBe(680);
+  const message = form.getByRole('textbox', { name: 'Premier message' });
+  await expect(message).toBeFocused();
+  const project = form.getByRole('button', { name: /^Projet :/ }), agent = form.getByRole('button', { name: /^Agent :/ });
+  // One row under the message: the project at the left, the agent at the right, 30 px high.
+  const pb = await box(project), ab = await box(agent), mb = await box(message);
+  expect(pb.y).toBeGreaterThanOrEqual(mb.y + mb.height);
+  expect([Math.round(pb.y), Math.round(pb.height), Math.round(ab.height)]).toEqual([Math.round(ab.y), 30, 30]);
+  expect(ab.x).toBeGreaterThan(pb.x + pb.width);
+  // Claude's limit is past the threshold (84 % over 80 %): on the button, and when it resets in the footer.
+  await expect(agent).toContainText('limite 84 %');
+  await expect(form).toContainText(/Limite 5 h de Claude Code presque atteinte · réinit\. /);
   expect(await form.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  // The capture waits for what it shows: the dialog laid out and its fonts loaded.
-  await expect(dialog).toBeVisible();
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await dialog.screenshot({ path: info.outputPath(`ide-launch-${theme}.png`), animations: 'disabled' });
-  // Antigravity CLI chosen (docs/mockups/ledge-agy.html, card 2): its name on one line at the others' size, Gemini's mark, the
-  // hint that it starts in agy's own mode (Auto); on a daemon that does not announce it, the launch is blocked with the reason.
-  await tiles.nth(3).click();
-  await expect(tiles.nth(3)).toHaveAttribute('aria-pressed', 'true');
-  await expect(tiles.nth(3).locator('.logo')).toHaveAttribute('title', 'Google');
-  const nameOf = (i: number) => tiles.nth(i).locator('.an');
-  expect(Math.round((await box(nameOf(3))).height)).toBe(Math.round((await box(nameOf(0))).height));
-  expect(await nameOf(3).evaluate(e => getComputedStyle(e).fontSize)).toBe(await nameOf(0).evaluate(e => getComputedStyle(e).fontSize));
-  await expect(form).toContainText('Démarre dans le mode d’agy (Auto)');
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await dialog.screenshot({ path: info.outputPath(`ide-launch-agy-${theme}.png`), animations: 'disabled' });
-  await tiles.nth(0).click();
-  // The model list: each row wears its provider's logo.
-  await form.locator('.model-trigger').click();
+  await shot('launch-closed');
+
+  // Every row of a menu is under the pointer: neither the window nor its edge cuts it.
+  const whole = (sel: string) => page.evaluate(q => [...document.querySelectorAll(q)].every(i => { const r = i.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && i.contains(hit); }), sel);
+  await project.click();
+  const rows = page.locator('.launch-modal-rows');
+  await expect(rows.getByRole('menuitem')).toHaveCount(3);
+  expect(await whole('.launch-modal-rows [role=menuitem]')).toBe(true);
+  await shot('launch-project', 220);
+  await page.keyboard.press('Escape');
+  await expect(rows).toBeHidden();
+
+  await agent.click();
+  const menu = page.getByRole('dialog', { name: 'Agent' });
+  const agents = menu.locator('.launch-modal-agent');
+  await expect(agents).toHaveCount(5);
+  expect(await whole('.launch-modal-agent')).toBe(true);
+  await expect(agents.nth(0).locator('b.amber')).toHaveText('84 %');
+  await expect(agents.nth(1).locator('b')).not.toHaveClass(/amber/);
+  await expect(agents.nth(2)).toContainText('non lue');
+  await expect(menu.locator('.model-trigger .logo')).toHaveAttribute('title', 'Anthropic');
+  await shot('launch-agent', 380);
+  await menu.locator('.model-trigger').click();
   await expect(page.locator('.model-menu .model-option .logo')).toHaveCount(1);
-  await page.screenshot({ path: info.outputPath(`ide-launch-models-${theme}.png`), clip: { ...d0(await box(dialog)) }, animations: 'disabled' });
+  await shot('launch-models', 380);
+  // Escape closes one thing at a time: the list, the menu, and the window is still there.
   await page.keyboard.press('Escape');
   await expect(page.locator('.model-menu')).toBeHidden();
-  // The Project menu opens whole, not cut by the modal.
-  await form.locator('.launch-modal-inp').click();
-  const rows = page.locator('.launch-modal-rows');
-  await expect(rows).toBeVisible();
-  await expect(rows.getByRole('menuitem')).toHaveCount(2);
-  const last = await box(rows.getByRole('menuitem').last());
-  const d = await box(dialog);
-  expect(last.y + last.height).toBeLessThanOrEqual(d.y + d.height);
-  expect(await page.evaluate(() => {
-    const m = document.querySelector('.launch-modal-rows')!.getBoundingClientRect();
-    const items = [...document.querySelectorAll('.launch-modal-rows [role=menuitem]')];
-    return items.every(i => { const r = i.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && i.contains(hit); }) && m.height > 0;
-  })).toBe(true);
-  await dialog.screenshot({ path: info.outputPath(`ide-launch-menu-${theme}.png`), animations: 'disabled' });
+  await expect(menu).toBeVisible();
+  // Antigravity CLI: Gemini's mark, and the hint that it starts in agy's own mode.
+  await agents.nth(3).click();
+  await expect(agents.nth(3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(agents.nth(3).locator('.logo')).toHaveAttribute('title', 'Google');
+  await expect(menu).toContainText('Démarre dans le mode d’agy (Auto)');
+  await shot('launch-agy', 380);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(form).toBeVisible();
+  await agent.click();
+  await agents.nth(4).click();
+  await shot('launch-omp', 380);
+  await agents.nth(0).click();
+  await page.keyboard.press('Escape');
+
+  await form.getByRole('button', { name: 'Où l’ouvrir' }).click();
+  await shot('launch-where');
+  await page.getByRole('menuitem', { name: 'Lancer à droite' }).click();
+  await expect(form.getByRole('button', { name: /^Lancer à droite/ })).toBeVisible();
+  await message.fill(Array.from({ length: 30 }, (_, i) => `ligne ${i}`).join('\n'));
+  expect((await box(message)).height).toBeLessThanOrEqual(300);
+  await shot('launch-long');
+  // A refused launch is said in the footer, and the window stays with its message.
+  await message.fill('Relis la PR');
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(() => launchesOf(daemon.received).length).toBe(1);
+  daemon.refuse('codex: command not found');
+  await expect(form.getByRole('alert')).toHaveText('Démarrage refusé : codex: command not found');
+  await expect(message).toHaveValue('Relis la PR');
+  await shot('launch-error');
 });
 
-test('a long Project menu stays inside the modal, which does not scroll', async ({ page }) => {
-  const many: Projects = { rules: [], projects: Array.from({ length: 14 }, (_, i) => ({ id: `p${i}`, name: `Project ${i + 1}`, color: 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/p${i}` }] })) };
+test('in a window 600 px high every menu stays inside, and scrolls to its last row', async ({ page }, info) => {
+  const many: Projects = { rules: [], projects: Array.from({ length: 14 }, (_, i) => ({ id: `p${i}`, name: `Project ${i + 1}`, color: 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/p${i}` }] })) } as unknown as Projects;
   await boot(page, { projects: many });
-  await page.locator('.ide-dock').getByRole('button', { name: 'New session (N)' }).first().click();
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.keyboard.press('n');
   const dialog = page.getByRole('dialog', { name: 'New session' });
-  await dialog.locator('.launch-modal-inp').click();
-  const rows = page.locator('.launch-modal-rows');
-  await expect(rows.getByRole('menuitem')).toHaveCount(14);
-  const m = await box(rows), d = await box(dialog);
-  expect(m.y + m.height).toBeLessThanOrEqual(d.y + d.height);
-  expect(await dialog.evaluate(e => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
-  // The last row is reached by the menu's own scroll and taken.
-  await rows.getByRole('menuitem', { name: /^Project 14/ }).click();
-  await expect(dialog.locator('.launch-modal-inp')).toContainText('Project 14');
+  const inside = async (l: Locator) => { const b = await box(l); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(600); expect(b.x + b.width).toBeLessThanOrEqual(1000); };
+  // With the message empty, then as tall as it gets: the buttons move down.
+  for (const lines of [1, 40]) {
+    await dialog.getByRole('textbox', { name: 'First message' }).fill(Array.from({ length: lines }, () => 'x').join('\n'));
+    await inside(dialog);
+    await dialog.getByRole('button', { name: /^Project:/ }).click();
+    const rows = page.locator('.launch-modal-rows');
+    await expect(rows.getByRole('menuitem')).toHaveCount(15);
+    await inside(rows);
+    await page.screenshot({ path: info.outputPath(`launch-600-project-${lines}.png`) });
+    await rows.getByRole('menuitem', { name: /^Project 14/ }).click();
+    await expect(dialog.getByRole('button', { name: /^Project: Project 14/ })).toBeVisible();
+    await dialog.getByRole('button', { name: /^Agent:/ }).click();
+    await inside(page.getByRole('dialog', { name: 'Agent' }));
+    await page.screenshot({ path: info.outputPath(`launch-600-agent-${lines}.png`) });
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('a message, Ctrl+Enter: one launch, the modal closes, the new session\'s tab is the active one', async ({ page }) => {

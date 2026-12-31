@@ -64,16 +64,16 @@ async function open(prefs: IslandPrefs | null | 'unknown' = null) {
 }
 
 describe('Settings › Island', () => {
-  it('sits between Appearance and Notifications; the banner, then the mockup’s rows in order, the defaults while none was set', async () => {
+  it('sits between Workspace and Notifications; the banner, then the mockup’s rows in order, the defaults while none was set', async () => {
     await open();
-    expect(nav().getAllByRole('button').map(b => b.textContent).slice(0, 5)).toEqual(['General', 'Workspace', 'Appearance', 'Island', 'Notifications']);
+    expect(nav().getAllByRole('button').map(b => b.textContent).slice(0, 5)).toEqual(['General', 'Appearance', 'Workspace', 'Island', 'Notifications']);
     expect(screen.getByRole('region', { name: 'Island' })).toHaveTextContent('The island at the top of the screen: where it sits and what it signals.');
     expect(screen.getByRole('note')).toHaveTextContent('The island has no settings of its own any more.');
     expect([...document.querySelectorAll('.set-card .set-label')].map(l => l.textContent)).toEqual([
       'Show the island', 'Screen', 'Island position', 'Island size',
       'Allow and answer from the island', 'Notice when an agent is done', 'Shortcut to reopen a request'
     ]);
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['What the island does']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Position', 'What the island does']);
     for (const name of ['Show the island', 'Allow and answer from the island', 'Notice when an agent is done']) expect(sw(name)).toHaveAttribute('aria-checked', 'true');
     expect(group('Screen').getByRole('radio', { name: 'Main' })).toBeChecked();
     expect(group('Island position').getByRole('radio', { name: 'Centre' })).toBeChecked();
@@ -93,6 +93,15 @@ describe('Settings › Island', () => {
     expect(screen.queryByRole('switch', { name: 'Subagents in the island' })).toBeNull();
     expect(document.querySelector('.set-well')).toBeNull();
     expect(saved()).toEqual([]);
+  });
+
+  it('the recording stops when another field takes the focus: what is typed there is written', async () => {
+    const { user } = await open({ ...DEFAULT_ISLAND_PREFS });
+    await user.click(recorder());
+    expect(recorder()).toHaveClass('recording');
+    await user.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'reopen');
+    expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('reopen');
+    expect(recorder()).not.toHaveClass('recording');
   });
 
   it('under Do not disturb the preview draws no island and says that nothing opens', async () => {

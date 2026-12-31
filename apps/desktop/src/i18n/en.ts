@@ -327,6 +327,8 @@ export const en: Messages = {
   sections: { general: 'General', workspace: 'Workspace', appearance: 'Appearance', island: 'Island', notifications: 'Notifications', sounds: 'Sounds', dictation: 'Dictation', machines: 'Machines', openrig: 'OpenRig', mobile: 'Mobile access', projects: 'Projects', notes: 'Notes', shortcuts: 'Keyboard shortcuts', about: 'About' },
   settings: {
     nav: 'Settings sections', back: 'Back to the atelier',
+    search: { label: 'Search settings', none: 'No setting by that name.', found: (n, q) => `${n} ${pluralEn(n, 'setting', 'settings')} found for “${q}”.` },
+    families: { display: 'Display', alerts: 'Alerts', agents: 'Agents', devices: 'Devices', input: 'Input', ledge: 'Ledge' },
     saved: (what) => `Setting saved · ${what}`,
     hints: {
       general: 'Language, start-up, default agent, max context and updates.',
@@ -351,11 +353,12 @@ export const en: Messages = {
       several: (n: number) => `Mobile access: ${n} things to check`
     },
     workspace: {
+      opening: 'Opening', bars: 'Status bar and tabs',
       openSession: 'Open a session',
       active: 'In the active group', right: 'To the right', saved: (where: string) => `Open a session: ${where}`,
-      statusBar: 'Status bar', usage: 'Accounts’ usage limits',
+      usage: 'Accounts’ usage limits',
       usageSaved: (on: boolean) => (on ? 'Usage limits shown in the status bar' : 'Usage limits hidden from the status bar'),
-      tabs: 'Tabs', tabColour: 'Project colour on tabs',
+      tabColour: 'Project colour on tabs',
       tabColourHint: 'A line in the project’s colour on top of a session’s tab. A tab without a project has none.',
       tabColourSaved: (on: boolean) => (on ? 'Project colour shown on tabs' : 'Project colour removed from tabs'),
       alertBefore: 'Alert at', alertAfter: '% of a window (amber beyond)',
@@ -375,6 +378,7 @@ export const en: Messages = {
       dispositions: 'Layouts', apply: 'Apply', del: 'Delete'
     },
     general: {
+      blocks: { start: 'Start-up', sessions: 'Sessions', limits: 'Limits' },
       lang: 'Language', langHint: 'Applies at once, the notification area menu included.',
       langs: { fr: 'Français', en: 'English' },
       langFailed: 'English stays: French could not be loaded.',
@@ -416,6 +420,7 @@ export const en: Messages = {
       source: 'From the GitHub releases of kl-ledge/ledge.', check: 'Check'
     },
     appearance: {
+      blocks: { colors: 'Colors', reading: 'Readability' },
       profile: 'Profile', avatar: 'Profile photo', avatarHint: 'Beside « You » in a session’s thread. Choose an image or drop it on the disc. It stays on this PC.',
       avatarFile: 'Profile photo file', avatarChoose: 'Choose an image…', avatarRemove: 'Remove the photo',
       avatarSaved: 'Profile photo', avatarRemoved: 'Profile photo removed',
@@ -810,6 +815,7 @@ export const en: Messages = {
       }
     },
     island: {
+      place: 'Position',
       bannerTitle: 'The island has no settings of its own any more.',
       bannerBody: 'It lets you know when an agent needs you: allow or answer in one gesture, or open the session in Ledge Desktop.',
       outdated: 'The local daemon is too old for the island’s settings: update it.',
@@ -1672,14 +1678,16 @@ export const en: Messages = {
     modelHints: { 'claude:fable': 'The most capable', 'claude:opus': 'Very capable, slower', 'claude:sonnet': 'Balanced, everyday use', 'claude:haiku': 'Fast and economical' } as Record<string, string>,
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     modal: {
-      opensIn: { active: 'Opens in the active group.', right: 'Opens in a group on the right.' },
-      keys: 'Ctrl+Enter launches, Escape closes.',
-      project: 'Project', where: 'Where to work', onBranch: (b) => `On ${b}, in the project folder`, inFolder: 'In the project folder',
-      agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
-      open: 'Open', openActive: 'In the active group', openRight: 'On the right',
+      project: 'Project', agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
+      placeholder: 'What should the agent do? Optional: it can also wait for your first message.',
+      unheardEmpty: 'Nothing heard: click Launch again to start without a message.', unheard: 'Nothing heard: click Launch again to start.',
+      noFolder: 'Choose a folder', labelled: (k, v) => `${k}: ${v}`,
       limit: (pct, reset) => `5 h limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitMonth: (pct, reset) => `Monthly limit ${pct}${reset ? ` · resets ${reset}` : ''}`,
       limitWeek: (pct, reset) => `Weekly limit ${pct}${reset ? ` · resets ${reset}` : ''}`, limitUnread: 'Limit not read',
-      offline: 'offline', launch: 'Launch', launchKeys: 'Ctrl Enter', cancel: 'Cancel',
+      limitHead: '5 h limit', limitOver: { month: 'month', seven_day: 'week' }, unread: 'not read', limitTag: (pct) => `limit ${pct} %`,
+      limitNames: { five_hour: '5 h limit', month: 'monthly limit', seven_day: 'weekly limit' },
+      limitNear: (limit, agent, reached, reset) => `${agent}’s ${limit} ${reached ? 'is reached' : 'is nearly reached'}${reset ? ` · resets ${reset}` : ''}`,
+      offline: 'offline', launch: 'Launch', launchActive: 'Launch in the active group', launchRight: 'Launch on the right', whereToOpen: 'Where to open it', launchKeys: 'Ctrl Enter',
       name: 'Name', renameTip: 'Rename', editHint: (n) => `Enter keeps the name · Esc goes back to ${n}`,
       cleaned: (n) => `The session will be called ${n}: spaces and punctuation are removed.`,
       nameTaken: (n, p) => `${n} is already the name of a session in ${p}. Choose another name, or leave it empty.`,

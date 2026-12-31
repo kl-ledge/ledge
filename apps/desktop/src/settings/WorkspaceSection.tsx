@@ -74,7 +74,7 @@ export function WorkspaceSection({ ctx }: { ctx: SettingsContext }): JSX.Element
   const step = (d: number) => { const n = Math.max(WEBGL_MIN, Math.min(WEBGL_MAX, webgl + d)); if (n === webgl) return; setWebgl(n); ctx.saved(w.webglSaved(n)); };
   return (
     <>
-    <Card>
+    <Card title={w.opening}>
       <Row label={w.openSession}>
         {describedBy => (
           <div className="set-radios" role="radiogroup" aria-label={w.openSession} aria-describedby={describedBy}>
@@ -116,29 +116,6 @@ export function WorkspaceSection({ ctx }: { ctx: SettingsContext }): JSX.Element
           </ul>
         </Row>
       )}
-    </Card>
-    <Card title={w.statusBar}>
-      <Row label={w.usage}>
-        <input type="checkbox" aria-label={w.usage} checked={showUsage} onChange={e => { setShowUsage(e.target.checked); ctx.saved(w.usageSaved(e.target.checked)); }} />
-      </Row>
-      <Row label={w.alertBefore} hint={known ? undefined : t.settings.general.usageAlertUnknown}>
-        {describedBy => (
-          <span className="set-step-line">
-            <span className="set-step" role="group" aria-label={w.alertBefore} aria-describedby={describedBy}>
-              <button type="button" aria-label={w.alertLess} aria-disabled={!known || alert <= ALERT_MIN} onClick={() => stepAlert(-5)}>−</button>
-              <output aria-live="polite">{alert}</output>
-              <button type="button" aria-label={w.alertMore} aria-disabled={!known || alert >= ALERT_MAX} onClick={() => stepAlert(5)}>+</button>
-            </span>
-            {w.alertAfter}
-          </span>
-        )}
-      </Row>
-    </Card>
-    {/* Issue #124 (docs/mockups/ledge-ide-tab-project-colour.html): the project's colour on the session tabs, on by default. */}
-    <Card title={w.tabs}>
-      <SwitchRow label={w.tabColour} hint={w.tabColourHint} checked={tabColour} onChange={on => { setTabColour(on); ctx.saved(w.tabColourSaved(on)); }} />
-    </Card>
-    <Card>
       <Row label={w.openIn}>
         {describedBy => (
           <div className="set-radios" role="radiogroup" aria-label={w.openIn} aria-describedby={describedBy}>
@@ -154,6 +131,25 @@ export function WorkspaceSection({ ctx }: { ctx: SettingsContext }): JSX.Element
           </div>
         )}
       </Row>
+    </Card>
+    <Card title={w.bars}>
+      <Row label={w.usage}>
+        <input type="checkbox" aria-label={w.usage} checked={showUsage} onChange={e => { setShowUsage(e.target.checked); ctx.saved(w.usageSaved(e.target.checked)); }} />
+      </Row>
+      <Row label={w.alertBefore} hint={known ? undefined : t.settings.general.usageAlertUnknown}>
+        {describedBy => (
+          <span className="set-step-line">
+            <span className="set-step" role="group" aria-label={w.alertBefore} aria-describedby={describedBy}>
+              <button type="button" aria-label={w.alertLess} aria-disabled={!known || alert <= ALERT_MIN} onClick={() => stepAlert(-5)}>−</button>
+              <output aria-live="polite">{alert}</output>
+              <button type="button" aria-label={w.alertMore} aria-disabled={!known || alert >= ALERT_MAX} onClick={() => stepAlert(5)}>+</button>
+            </span>
+            {w.alertAfter}
+          </span>
+        )}
+      </Row>
+      {/* Issue #124 (docs/mockups/ledge-ide-tab-project-colour.html): the project's colour on the session tabs, on by default. */}
+      <SwitchRow label={w.tabColour} hint={w.tabColourHint} checked={tabColour} onChange={on => { setTabColour(on); ctx.saved(w.tabColourSaved(on)); }} />
     </Card>
     <Card title={w.terminals}>
       <Row label={w.webglBefore}>

@@ -129,6 +129,21 @@ describe('Settings › General: the language', () => {
   });
 });
 
+describe('Settings › General: its blocks', () => {
+  it('« Démarrage », « Sessions », « Limites » and « Mises à jour » hold together every setting the page had before them', async () => {
+    const { d } = await bootFrench();
+    d.push({ type: 'usage.state', harnesses: [{ harness: 'claude', account: null, status: 'ok', readAt: new Date().toISOString(), windows: [] }], alerts: [], prefs: { alert: 0.8 } });
+    const rows = (name: string) => [...screen.getByRole('region', { name }).querySelectorAll('.set-label')].map(l => l.textContent);
+    expect(rows('Démarrage')).toEqual(['Langue', 'Lancer au démarrage de Windows', 'Au démarrage, reprendre les sessions ouvertes']);
+    expect(rows('Sessions')).toEqual(['Agent par défaut', 'Vue par défaut d’une session', 'Échanges passés']);
+    await waitFor(() => expect(rows('Limites')).toEqual(['Contexte max', 'Alerte de limite d’usage', 'Comptes lus']));
+    const updates = rows('Mises à jour');
+    expect(updates).toHaveLength(3);
+    expect(updates.slice(1)).toEqual(['Rechercher les mises à jour', 'Jamais vérifié']);
+    expect(document.querySelectorAll('.settings-content .set-label')).toHaveLength(12);
+  });
+});
+
 describe('Settings › General: what assistive technologies hear', () => {
   it('each language names itself in its own language (lang="fr" / lang="en")', async () => {
     await bootFrench();
