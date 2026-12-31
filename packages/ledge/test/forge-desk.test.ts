@@ -40,7 +40,7 @@ describe('the forge desk', () => {
     expect(open().state().hidden).toEqual({});
   });
 
-  it('one part it cannot read does not take the rest with it, and the file as it was is kept beside', () => {
+  it('one part it cannot read does not take the rest with it, and the file as it was is kept beside, once', async () => {
     const text = { id: 't1', at: { kind: 'general' }, body: 'Mine', state: 'kept', by: 'owner', headSha: 'a'.repeat(40) };
     const bad = JSON.stringify({ version: 1, requests: {
       [prKey(url(1))]: { hidden: AT, texts: [text, { ...text, id: 't2', state: 'to come' }], mandate: { key: 'k', mergeAfter: { state: 'merged' } } },
@@ -49,6 +49,11 @@ describe('the forge desk', () => {
     const d = open();
     expect(d.state()).toEqual({ type: 'forge.desk', hidden: { [prKey(url(1))]: AT }, seen: { [prKey(url(2))]: { 'a.ts': 'x' } }, texts: { [prKey(url(1))]: [text] } });
     expect(readFileSync(`${file}.broken-${clock}`, 'utf8')).toBe(bad);
+    // Written whole again: the next start has nothing to put beside.
+    await expect.poll(() => readFileSync(file, 'utf8')).not.toBe(bad);
+    clock += 1000;
+    expect(open().state()).toEqual(d.state());
+    expect(readdirSync(dir).filter(f => f.includes('broken'))).toHaveLength(1);
   });
   it('sets a broken file aside and starts empty', async () => {
     for (const bad of ['{ not json', '{"version":1,"requests":[]}', '{"version":9}']) {

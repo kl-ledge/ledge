@@ -126,5 +126,6 @@ describe('mergeEndPayload', () => {
     expect(of({ reason: 'forge' }).body).toBe('!12 : GitLab n’a pas confirmé la fusion : vérifie la MR.');
     expect(of({ reason: 'forge', forge: 'github', ref: '#12' }).body).toBe('#12 : GitHub n’a pas confirmé la fusion : vérifie la PR.');
     expect(of({ outcome: 'merged' }).body).toBe('!12 est fusionnée');
+    expect(of({ outcome: 'merged', title: 'Garder le panier' }).body).toBe('!12 est fusionnée\nshop · Garder le panier');
   });
 });
