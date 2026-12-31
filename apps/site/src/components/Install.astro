@@ -10,7 +10,7 @@ interface Props {
   lang: Locale;
 }
 const { t, lang } = Astro.props;
-const others = ['phone', 'server', 'relay', 'terminal', 'openrig', 'dictation', 'update', 'help'] as const;
+const others = ['phone', 'server', 'relay', 'terminal', 'openrig', 'issues', 'dictation', 'update', 'help'] as const;
 const guide = (id: (typeof others)[number]) => `${local(pathOf('install', lang))}#${setups.find(setup => setup.id === id)!.anchor[lang]}`;
 ---
 

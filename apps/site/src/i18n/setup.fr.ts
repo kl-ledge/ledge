@@ -1,7 +1,7 @@
 import type { SetupCopy, SetupGroup, SetupId } from '../data/setups.ts';
 
-// The French copy of the setup page, the text of the approved mockup (`mockup/Installer.html`) plus the GitHub issues
-// step the owner asked for afterwards. Each guide
+// The French copy of the setup page, the text of the approved mockup (`mockup/Installer.html`) plus the guide to
+// GitHub issues the owner asked for afterwards. Each guide
 // was written from `README.md`, `docs/guides/` and `apps/relay/README.md`: when one of them changes, so does its guide here.
 export const setupFr: {
   lead: string;
@@ -119,10 +119,42 @@ export const setupFr: {
         { title: 'Démarrez-le depuis Ledge', blocks: ['Ouvrez OpenRig dans la barre latérale, puis « Démarrer ». « Infrastructure » dit si tout va bien.'] },
         { title: 'Branchez Ledge', blocks: ['Dans Missions, « Connecter Ledge à OpenRig », puis « Redémarrer OpenRig ». Ses questions et ses autorisations arrivent alors dans « À toi », sur l’île et sur le téléphone.'] },
         { title: 'Choisissez qui répartit le travail', blocks: ['Facultatif : « Remplacer le kernel » met un seul coordinateur, Ledge, à la place de ceux d’OpenRig. « Revenir au kernel » défait tout.'] },
-        { title: 'Faites une demande', blocks: ['« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.'] },
-        { title: 'Confiez-lui vos issues GitHub', blocks: ['Facultatif. Il faut `gh` connecté à votre compte sur cette machine. Indiquez votre dépôt et le siège qui reçoit :', { command: 'issues', where: 'WSL ou serveur' }, 'Ledge donne les issues ouvertes ensuite par vous, les membres ou les collaborateurs du dépôt. Une demande de fonctionnalité attend votre accord. `ledge issues pause`, suivi du dépôt, suspend la surveillance.'] }
+        { title: 'Faites une demande', blocks: ['« + Nouvelle demande » : décrivez ce que vous voulez en citant le projet.'] }
       ],
-      check: ['Votre demande devient une carte dans Missions, puis passe dans « En cours ».']
+      check: ['Votre demande devient une carte dans Missions, puis passe dans « En cours ».'],
+      note: 'L’équipe peut aussi recevoir les nouvelles issues d’un dépôt : voyez [Vos issues GitHub](#issues).'
+    },
+    issues: {
+      title: 'Vos issues GitHub',
+      card: 'Une issue s’ouvre, votre équipe s’en charge.',
+      gives: 'Ledge surveille un dépôt et confie chaque nouvelle issue, une seule fois, à votre équipe OpenRig. Vous réglez qui peut en envoyer, quand elles partent et ce que l’équipe doit en faire.',
+      needs: ['Une équipe qui tourne avec OpenRig : voyez [Une équipe, avec OpenRig](#openrig).', 'Un dépôt sur github.com, et `gh` connecté à votre compte.', 'WSL, Linux ou macOS. Faites-le sur une seule machine, celle de l’équipe : sur deux, chaque issue partirait deux fois.'],
+      steps: [
+        { title: 'Surveillez un dépôt', blocks: ['Indiquez votre dépôt et l’agent qui reçoit, sous la forme `membre@équipe` :', { command: 'issues', where: 'WSL ou serveur' }, 'Les issues déjà ouvertes ne partent pas : seules comptent celles qui s’ouvrent ensuite. Pour en confier une ancienne : `ledge issues give`, le dépôt, puis son numéro.'] },
+        { title: 'Ce qui arrive à une nouvelle issue', blocks: ['Ledge regarde le dépôt toutes les 2 minutes et attend 15 minutes avant d’agir. Ensuite :', { terms: [
+          { term: 'Un bug, une tâche', text: 'L’issue part à l’équipe, avec vos consignes et le travail qui existe déjà : PR, branches, worktrees.' },
+          { term: 'Une demande de fonctionnalité', text: 'Ledge vous demande d’abord, sur le PC, l’île et le téléphone : « Faire » ou « Plus tard ».' },
+          { term: 'Un inconnu', text: 'L’issue est laissée de côté et vous êtes prévenu. À vous de la donner ou non.' }
+        ] }, 'Ledge lui-même n’écrit rien sur GitHub : ni commentaire, ni étiquette, ni fermeture.'] },
+        { title: 'Changez un réglage', blocks: ['Les réglages sont gardés dans `~/.ledge/issues.json`. Ne modifiez pas ce fichier à la main : Ledge le réécrit. Passez par `edit`, avec seulement ce qui change :', { command: 'issuesEdit', where: 'WSL ou serveur' }, 'Ici, une issue attend 30 minutes, et une seule part à la fois. C’est pris en compte au passage suivant, sans redémarrer Ledge.', { settings: {
+          to: { usual: 'aucun, à donner', what: 'L’agent qui reçoit les issues.', change: 'les prochaines issues vont au nouvel agent. Celles déjà données restent chez l’ancien.' },
+          authors: { what: 'Qui peut envoyer une issue à vos agents. `collaborators` : vous, les membres et les collaborateurs du dépôt.', change: 'avec `all`, n’importe qui sur GitHub peut donner du travail à vos agents. À éviter sur un dépôt public.' },
+          features: { what: 'Les étiquettes GitHub qui font d’une issue une demande de fonctionnalité, reconnues par leur début.', change: 'une issue avec une de ces étiquettes attend votre accord. Avec `""`, plus aucune ne l’attend : toutes partent directement.' },
+          grace: { usual: '15 minutes', what: 'Le temps d’attente après l’ouverture d’une issue, pour laisser son auteur la corriger, la fermer ou ouvrir sa PR.', change: 'plus court, l’équipe commence plus tôt. Avec `0`, l’issue part au passage suivant.' },
+          perPass: { usual: '3 issues', what: 'Le nombre d’issues données à chaque passage, au plus.', change: 'plus bas, l’équipe n’est pas submergée. Les autres attendent les passages suivants, aucune n’est perdue.' },
+          stale: { usual: '2 heures', what: 'Le délai après lequel Ledge vous prévient qu’une issue donnée n’a été prise par personne.', change: 'plus court, vous le savez plus tôt. L’issue, elle, reste chez l’équipe.' },
+          wake: { what: 'Que faire si l’équipe est arrêtée quand une issue est prête. `coordinator` : le coordinateur Ledge la relance. S’il ne tourne pas, vous êtes prévenu.', change: 'avec `no`, Ledge garde l’issue et vous prévient. À choisir si vous arrêtez parfois l’équipe exprès.' },
+          checkout: { usual: 'le dossier du projet', what: 'Votre copie locale du dépôt, où Ledge cherche les branches et worktrees qui parlent déjà de l’issue.', change: 'à indiquer si le dépôt n’est dans aucun projet de Ledge. Sans dossier, ce travail local n’est pas signalé à l’équipe.' },
+          paused: { usual: 'active', what: 'Met la surveillance en pause.', change: 'plus rien ne part. `ledge issues resume`, suivi du dépôt, reprend aussi ce qui s’est ouvert entre-temps.' }
+        }, usual: 'Par défaut :', change: 'Si vous le changez :' }, 'Un changement ne vaut que pour la suite. Une issue déjà laissée de côté ou proposée le reste : donnez-la avec `ledge issues give`.'] },
+        { title: 'Écrivez vos consignes', blocks: ['Trois fichiers texte disent à l’équipe comment travailler. Créez seulement ceux que vous voulez changer. Cette commande donne leur emplacement et vos réglages actuels :', { command: 'issuesShow', where: 'WSL ou serveur' }, { terms: [
+          { term: '`bug.md`', text: 'Pour un bug ou une tâche.' },
+          { term: '`feature.md`', text: 'Pour une fonctionnalité que vous avez acceptée.' },
+          { term: '`review.md`', text: 'Quand une PR existe déjà pour l’issue.' }
+        ] }, { summary: 'Voir un exemple de `bug.md`', blocks: [{ command: 'issuesBug', where: 'bug.md' }, 'Ledge remplace `{number}` par le numéro, `{url}` par le lien et `{prs}` par les PR à relire.'] }, 'Sans fichier, l’équipe vérifie, vous fait un rapport et ne change rien avant votre accord. Si vous retirez cette dernière ligne de vos consignes, elle peut agir sans vous attendre. Les règles de sécurité de Ledge restent, quoi que vous écriviez.'] }
+      ],
+      check: ['Cette commande montre ce que l’équipe recevrait pour l’issue 42, sans rien envoyer :', { command: 'issuesPreview', where: 'WSL ou serveur' }],
+      note: '`ledge issues list` montre vos surveillances, ce qui attend et les problèmes. `ledge issues pause`, suivi du dépôt, suspend tout ; `ledge issues rm` retire la surveillance.'
     },
     dictation: {
       title: 'La dictée',

@@ -80,7 +80,17 @@ export const en: Catalogue = {
     specs: { term: 'Specs', text: 'Your teams\' recipes. Launch one, copy it, or bring a team back to its recipe.' },
     infrastructure: { term: 'Infrastructure', text: 'The state of OpenRig on one screen: start it, repair it, back it up, update it.' },
     note: 'OpenRig is installed separately. Ledge drives it, it does not replace it.',
-    link: 'Connect OpenRig'
+    link: 'Connect OpenRig',
+    issues: {
+      title: 'Your GitHub issues come in by themselves.',
+      text: 'Ledge watches a repository and hands each new issue to your team. You choose who can send them, how long to wait and the instructions.',
+      steps: [
+        { term: 'An issue opens', text: 'Ledge sees it, and leaves its author time to correct it.' },
+        { term: 'A feature? You decide', text: 'Now or later, from the PC, the island or the phone.' },
+        { term: 'The team takes it on', text: 'With your instructions, and the work that already exists.' }
+      ],
+      link: 'Set up the watch'
+    }
   },
   talk: {
     title: 'Your agents talk to each other.',
@@ -213,6 +223,7 @@ export const en: Catalogue = {
       relay: 'Host your own relay',
       terminal: 'Linux, without Windows',
       openrig: 'A team with OpenRig',
+      issues: 'Hand over your GitHub issues',
       dictation: 'Turn on dictation',
       update: 'Update, uninstall',
       help: 'It does not work'

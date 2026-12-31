@@ -11,7 +11,7 @@ interface Props {
 }
 const { t, lang } = Astro.props;
 const facts = ['missions', 'topology', 'specs', 'infrastructure'] as const;
-const guide = `${local(pathOf('install', lang))}#${setups.find(setup => setup.id === 'openrig')!.anchor[lang]}`;
+const guide = (id: 'openrig' | 'issues') => `${local(pathOf('install', lang))}#${setups.find(setup => setup.id === id)!.anchor[lang]}`;
 const media = mediaFor(Astro.currentLocale);
 ---
 
@@ -38,6 +38,14 @@ const media = mediaFor(Astro.currentLocale);
         </div>
       ))}
     </dl>
-    <p class="rig__note">{t.openrig.note} <a class="rig__link" href={guide}>{t.openrig.link}</a></p>
+    <div class="rig__issues">
+      <h3 class="heading">{t.openrig.issues.title}</h3>
+      <p class="rig__issues-text">{t.openrig.issues.text}</p>
+      <ol class="rig__path">
+        {t.openrig.issues.steps.map(step => <li><b>{step.term}</b><span>{step.text}</span></li>)}
+      </ol>
+      <a class="rig__link" href={guide('issues')}>{t.openrig.issues.link}</a>
+    </div>
+    <p class="rig__note">{t.openrig.note} <a class="rig__link" href={guide('openrig')}>{t.openrig.link}</a></p>
   </div>
 </section>

@@ -79,7 +79,17 @@ export const fr = {
     specs: { term: 'Spécifications', text: 'Les recettes de vos équipes. Lancez-en une, copiez-la, ou ramenez une équipe à sa recette.' },
     infrastructure: { term: 'Infrastructure', text: 'L’état d’OpenRig en un écran : le démarrer, le réparer, le sauvegarder, le mettre à jour.' },
     note: 'OpenRig s\'installe à part. Ledge le pilote, il ne le remplace pas.',
-    link: 'Brancher OpenRig'
+    link: 'Brancher OpenRig',
+    issues: {
+      title: 'Vos issues GitHub arrivent toutes seules.',
+      text: 'Ledge surveille un dépôt et confie chaque nouvelle issue à votre équipe. Vous choisissez qui peut en envoyer, le délai et les consignes.',
+      steps: [
+        { term: 'Une issue s’ouvre', text: 'Ledge la voit, et laisse à son auteur le temps de la corriger.' },
+        { term: 'Une fonctionnalité ? Vous décidez', text: '« Faire » ou « Plus tard », sur le PC, l’île ou le téléphone.' },
+        { term: 'L’équipe s’en charge', text: 'Avec vos consignes, et le travail qui existe déjà.' }
+      ],
+      link: 'Régler la surveillance'
+    }
   },
   talk: {
     title: 'Vos agents se parlent.',
@@ -212,6 +222,7 @@ export const fr = {
       relay: 'Héberger son relais',
       terminal: 'Linux, sans Windows',
       openrig: 'Une équipe avec OpenRig',
+      issues: 'Confier ses issues GitHub',
       dictation: 'Activer la dictée',
       update: 'Mettre à jour, désinstaller',
       help: 'Ça ne marche pas'
