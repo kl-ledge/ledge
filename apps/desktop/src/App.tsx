@@ -901,8 +901,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [handing, setHanding] = useState<{ pr: FleetPullRequest; kind: 'fix' | 'review'; threadId?: string; detail?: PrDetail } | null>(null);
   const asked = sessionMenu.asking ?? (actions.pending ? { cancel: actions.cancel, ...(actions.pending.page && { page: actions.pending.page }) } : null);
   const listenTo = useKeys(dispatch, { state: nav, order, screen: screenKeys, undo, confirming: actions.pending ? { cancel: actions.cancel } : pairing ? { cancel: pairing.dismiss }
-    // « Confier à un agent », from its button on, while the request is still being read: once drawn, the window takes Escape itself.
-    : handing ? { cancel: () => { if (!document.querySelector('.prd-box')) setHanding(null); } } : null, toTerminal, atelier: front?.kind === 'atelier', asking: asked, ide: ideKeys });
+    // « Confier à un agent » from its button on, while the request is read: once drawn, it is a window as any other.
+    : handing && !handing.detail ? { cancel: () => setHanding(null) } : null, toTerminal, atelier: front?.kind === 'atelier', asking: asked, ide: ideKeys });
   const close = () => dispatch({ type: 'modal', modal: null });
   // Bumped by each broadcast that reached someone: the sidebar's selection, kept until then, is emptied.
   const [broadcastSent, setBroadcastSent] = useState(0);
@@ -1421,7 +1421,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const project = a && projects?.projects.find(x => x.id === projectIdOf(a));
         return <IdeDelegate key={p.id} {...what} fleet={fleet} pr={p} client={fleetClient} daemon={machines.find(m => m.id === 'local')?.daemon ?? null} usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }}
           project={project ?? null} present={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null} agentOf={id => { const s = sessions.find(x => x.id === id); return s ? { id: s.id, name: s.name, provider: providerOf(s.tool) } : null; }} onClose={() => setHanding(null)} onDone={() => wsStore.update(w => openAs(w, { kind: 'pr', ref: p.id }))}
-          onFailed={why => { setHanding(null); notify(t.forge.notRead(why)); }} />;
+          onRead={detail => setHanding(x => x && { ...x, detail })} onFailed={why => { setHanding(null); notify(t.forge.notRead(why)); }} />;
       })()}
       {nav.modal?.kind === 'launch' && (
         // No `wide`: the modal's own width (ide.css, `.modal:has(> .launch-modal)`), not the old form's 640 px.

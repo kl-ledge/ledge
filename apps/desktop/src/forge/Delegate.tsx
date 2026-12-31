@@ -9,17 +9,18 @@ export interface DelegateProps extends Pick<DelegateModalProps, 'client' | 'daem
   /** The thread whose button was pressed; without it, every open one. */ threadId?: string;
   /** Already read by its page; without it, it is read first. */ detail?: PrDetail;
   /** Handed over: its page shows what follows. */ onDone(): void;
+  /** It was read: the window is there. */ onRead?(detail: PrDetail): void;
   /** It could not be read, and why. */ onFailed(why: string): void;
 }
 
 /** Hands a request to an agent: reads what is to correct on it, then asks with « Confier à un agent ». */
-export function Delegate({ fleet, pr, kind, threadId, detail: given, present, onClose, onDone, onFailed, ...rest }: DelegateProps): JSX.Element | null {
+export function Delegate({ fleet, pr, kind, threadId, detail: given, present, onClose, onDone, onRead, onFailed, ...rest }: DelegateProps): JSX.Element | null {
   const [detail, setDetail] = useState(given ?? null);
-  const failed = useRef(onFailed); failed.current = onFailed;
+  const failed = useRef(onFailed), read = useRef(onRead); failed.current = onFailed; read.current = onRead;
   useEffect(() => {
     if (given) return;
     let live = true;
-    fleet.prDetail(pr.id, pr.machineId).then(d => { if (live) setDetail(d); }, (e: { message?: string }) => { if (live) failed.current(e?.message ?? ''); });
+    fleet.prDetail(pr.id, pr.machineId).then(d => { if (live) { setDetail(d); read.current?.(d); } }, (e: { message?: string }) => { if (live) failed.current(e?.message ?? ''); });
     return () => { live = false; };
   }, [fleet, pr.id, pr.machineId, given]);
   if (!detail) return null;

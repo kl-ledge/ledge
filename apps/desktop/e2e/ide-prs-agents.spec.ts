@@ -86,6 +86,12 @@ test('a slow daemon: « Modifier » opens at once, and no key reaches the shortc
   await page.keyboard.type('non?');
   await expect(page.getByRole('dialog')).toHaveCount(1);
   expect(commands(from)).toEqual([]);
+  // Ctrl+K keeps its part over any window.
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await box.getByRole('textbox', { name: 'Consigne' }).focus();
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   // Given up before it was read: it does not open afterwards.
