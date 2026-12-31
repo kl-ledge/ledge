@@ -16,3 +16,6 @@ export function makeCache(ttlSeconds, now = Date.now) {
     }
   };
 }
+
+// The number of entries kept, for the trial.
+export const sizeOf = cache => cache.size;
