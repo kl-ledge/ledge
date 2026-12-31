@@ -109,6 +109,7 @@ import type { MobileService } from '../mobile/service.js';
 import { createPhoneGateway, type PhoneGateway } from '../mobile/gateway.js';
 import { phoneLaunch } from '../mobile/launch.js';
 import { createNotifier } from '../mobile/push/notifier.js';
+import { phoneBadge } from '../mobile/project.js';
 import { decisionPayload, issueAlertPayload, rigAskPayload } from '../mobile/push/triggers.js';
 import { setAsideChatData, setAsideOperatorJournal } from './retired.js';
 import { createAskWatch, createNoticeFeed, noticesOf } from './notices.js';
@@ -3142,20 +3143,20 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   if (mobile) {
     const notifier = createNotifier({ mobile, presence: id => gateway?.visible(id) ?? false, log });
     notifyDecision = task => {
-      const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
+      const badge = phoneBadge(store.all(), tasks.all());
       void notifier.notify(decisionPayload(task, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     };
     boardHeard = () => { const st = mobile.state(); return st.enabled && st.devices.some(d => mobile.pushOf(d.id)); };
     notifyBoard = e => {
-      const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
+      const badge = phoneBadge(store.all(), tasks.all());
       void notifier.notify(boardPushPayload(e, badge), undefined).catch(err => log(`push failed (${err instanceof Error ? err.name : 'error'})`));
     };
     opts.issues?.onAlert((text, scope, key) => {
-      const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
+      const badge = phoneBadge(store.all(), tasks.all());
       void notifier.insist(issueAlertPayload(text, scope, key, badge)).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     });
     notifyAsks = asks => {
-      const badge = store.all().filter(s => s.pending).length + tasks.all().filter(openDecision).length;
+      const badge = phoneBadge(store.all(), tasks.all());
       for (const a of asks) void notifier.notify(rigAskPayload(a, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     };
     /** Who answered each session's request, from its `Decided` (heard before the change it makes). */

@@ -24,7 +24,7 @@ import { EmptyPane, Prs, Rigs } from './screens/NotSent';
 import { Rail, ShellProvider, TabBar, TopBar, lookOf, type ShellLink } from './shell/Shell';
 import { remember, rigsBadge, sessionsBadge, tabOf, type Tab } from './shell/tabs';
 import { requestsOf } from './model/requests';
-import { openDecisions } from './model/tasks';
+import { answerable } from './model/tasks';
 import { openOrder, nextAfter, type OpenTarget } from './model/cards';
 import { RequestDetail } from './screens/RequestDetail';
 import { AskDetail } from './screens/cards/AskDetail';
@@ -299,7 +299,7 @@ export function App({ link, store, storage, fetchImpl = defaultFetch, updates = 
     // Each badge on the tab that holds what it counts (#40 D7, docs/mockups/ledge-remove-chat-p2.html, card 6).
     const badges = {
       // The decisions count where they are answered: in their thread, on a PC that takes `task.answer` (D2).
-      sessions: sessionsBadge(requestsOf([...mobile.sessions.values()]), mobile.daemon?.taskAnswer ? openDecisions(mobile.tasks.values()).length : 0),
+      sessions: sessionsBadge(requestsOf([...mobile.sessions.values()]), mobile.daemon?.taskAnswer ? answerable(mobile.tasks.values(), mobile.sessions).length : 0),
       rigs: rigsBadge(mobile.asks ?? []),
       // The open requests whose pipeline failed, in red (M0, M5 §1).
       prs: failed ? { text: failed > 99 ? '99+' : String(failed), tone: 'red' as const } : null

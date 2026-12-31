@@ -22,6 +22,7 @@ import { ForgeActionSchema } from './forge.js';
 import { PHONE_FORGE_MESSAGE_MAX, PhoneForgeActErrorSchema, PhoneForgeErrorSchema, PhoneForgeRejectedSchema, PhoneForgeStateSchema, PhonePrDetailSchema } from './phoneForge.js';
 import { BrainChoiceSchema, TASK_TEXT_MAX } from './tasks.js';
 import { BrainProposalSchema } from './tasks.js';
+import { RoleTargetSchema, ROLE_SOURCE_MAX, ROLE_WHY_MAX } from './roleTypes.js';
 import { PHONE_ROUTINE_CWD_MAX, PhoneRoutineActionSchema, RoutineIdSchema, RoutineKeySchema, RoutineSchema, RoutineTargetSchema, ROUTINES_ACTIVE_MAX, ROUTINES_MAX, TaskRoutineSchema } from './routines.js';
 
 /** A queue row's state on the phone (docs/mockups/ledge-openrig-messages.html, decision 2): the PC's own, its summary shortened. */
@@ -211,7 +212,7 @@ export type Assertion = z.infer<typeof AssertionSchema>;
 /** `rigs`: an OpenRig action that stops something or drops the prompts (`rigs.act`), or a change of seats that removes one (`rigs.seats`),
  *  bound to that very action or change (`daemon.rigs`). */
 /** `routine`: activating a routine a session asked for (« Activer », routines spec §3.4), bound to that routine. */
-export const ConfirmPurposeSchema = z.enum(['register', 'decide', 'launch', 'close', 'act', 'pc', 'terminal', 'rig', 'note', 'project', 'folder', 'rigs', 'forge', 'routine', 'decision']);
+export const ConfirmPurposeSchema = z.enum(['register', 'decide', 'launch', 'close', 'act', 'pc', 'terminal', 'rig', 'note', 'project', 'folder', 'rigs', 'forge', 'routine', 'decision', 'role']);
 export type ConfirmPurpose = z.infer<typeof ConfirmPurposeSchema>;
 
 /** How a close ended the agent: its exit command, or its terminal killed as a last resort. */
@@ -226,10 +227,23 @@ export const PhoneTaskSchema = z.object({
   at: z.string(), updatedAt: z.string(), seen: z.literal(true).optional(),
   /** A proposal about the user's notes (brain spec §3.6): the phone answers it with its buttons (`brain.answer`). */
   brain: BrainProposalSchema.optional(),
+  /** A change of a role a session proposes (roles spec 2026-12-31 §5.4), its texts read with `role.show` and answered by `role.answer`.
+   *  Sent only to a phone that asked for them (`role.watch`): this schema is strict. */
+  role: z.object({ target: RoleTargetSchema, why: z.string().max(ROLE_WHY_MAX) }).optional(),
   /** A routine's item (routines spec): an activation request the phone answers with `routine.cmd` (`approve` / `refuse`), or a failure (`run`). */
   routine: TaskRoutineSchema.optional()
 }).strict();
 export type PhoneTask = z.infer<typeof PhoneTaskSchema>;
+
+/** A role's proposal whole. `before`: the file as it is now, null when there is none; `base`: its fingerprint, which a « yes » names back;
+ *  `moved`: it changed since the proposal was made; `changes`: what the proposed head changes, in words. Not strict: a newer PC adds. */
+export const PhoneRoleProposalSchema = z.object({
+  label: z.string(), project: z.string().optional(), create: z.literal(true).optional(), moved: z.literal(true).optional(),
+  before: z.string().nullable(), source: z.string(), base: z.string().max(100).nullable(), changes: z.array(z.string())
+});
+export type PhoneRoleProposal = z.infer<typeof PhoneRoleProposalSchema>;
+const RoleChoiceSchema = z.object({ yes: z.boolean(), /** The owner's own text, in place of the proposed one. */ source: z.string().max(ROLE_SOURCE_MAX).optional() }).strict();
+export type RoleChoice = z.infer<typeof RoleChoiceSchema>;
 
 /** A routine named with the key the phone showed it under. */
 export const PhoneRoutineRefSchema = z.object({ routine: RoutineIdSchema, routineKey: RoutineKeySchema }).strict();
@@ -373,6 +387,8 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
     /** A `pc` challenge: what it is for, and for an update the version it covers. */ action: PcActionSchema.optional(), version: z.string().regex(SEMVER).optional(),
     /** A `rig` challenge: the OpenRig row and the exact answer it covers. */ qitem: z.string().min(1).max(200).optional(), answer: HumanAnswerSchema.optional(),
     /** A `note` challenge: the proposal (a task) and the exact choice it covers. */ task: z.string().min(1).max(40).optional(), choice: BrainChoiceSchema.optional(),
+    /** A `role` challenge: the proposal (`task`), the exact answer, and the version of the file the phone showed. */
+    roleChoice: RoleChoiceSchema.optional(), base: z.string().max(100).nullable().optional(),
     /** A `decision` challenge (#40): the decision (`task`) and the exact answer it covers, as `task.answer` will send it. */
     taskAnswer: z.string().trim().min(1).max(TASK_TEXT_MAX).optional(),
     /** A `project` challenge: the project deleted and where its agents go (null: no project). */ project: ProjectIdSchema.optional(), moveTo: ProjectIdSchema.nullable().optional(),
@@ -487,6 +503,9 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
   /** The user's answer to a proposal about the notes (brain spec, lot 4): a `yes` carries an assertion of purpose `note` bound to the
    *  task and that exact choice; a `no` needs none. */
   z.object({ type: z.literal('brain.answer'), op: OperationIdSchema, task: z.string().min(1).max(40), choice: BrainChoiceSchema, assertion: AssertionSchema.optional() }),
+  /** The user's answer to a role's proposal: a `yes` carries an assertion of purpose `role` bound to the task, `base` and the text
+   *  written; a `no` needs none. Sent only to a daemon with `daemon.roleAnswer`. */
+  z.object({ type: z.literal('role.answer'), op: OperationIdSchema, task: z.string().min(1).max(40), choice: RoleChoiceSchema, base: z.string().max(100).nullable(), assertion: AssertionSchema.optional() }).strict(),
   /** The user's answer to a decision a session put to them (`ledge task give ledge`, #40): destructive, so always `confirmed`, and backed
    *  by an assertion of purpose `decision` bound to that decision and that exact answer. Sent only to a daemon with `daemon.taskAnswer`. */
   z.object({ type: z.literal('task.answer'), op: OperationIdSchema, task: z.string().min(1).max(40), answer: z.string().trim().min(1).max(TASK_TEXT_MAX), confirmed: z.literal(true), assertion: AssertionSchema.optional() }).strict(),
@@ -494,6 +513,8 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('task.seen'), op: OperationIdSchema, task: z.string().min(1).max(40) }),
   /** The routines (routines spec §3.7): answered by `routines`, then each change comes as `routine.changed`. */
   z.object({ type: z.literal('routine.list') }).strict(),
+  /** This phone knows roles: its tasks carry their proposals from now on. */ z.object({ type: z.literal('role.watch') }).strict(),
+  /** A role's proposal whole: answered by `role.proposal`. */ z.object({ type: z.literal('role.show'), task: z.string().min(1).max(40) }).strict(),
   /** One routine whole, its prompt included: answered by `routine.detail`. The phone shows it before « Activer ». */
   z.object({ type: z.literal('routine.show'), routine: RoutineIdSchema }).strict(),
   /** « Lancer maintenant », « Pause » / « Reprendre », and « Activer » / « Refuser » from « À toi »; answered by `operation.result`.
@@ -601,6 +622,7 @@ export const PhoneServerMessageSchema = z.discriminatedUnion('type', [
     sessionOrder: z.literal(true).optional(),
     /** The daemon takes `task.answer` (#40): a decision answered from the phone, outside the chat. */
     taskAnswer: z.literal(true).optional(),
+    /** The daemon takes `role.watch`, `role.show` and `role.answer`. */ roleAnswer: z.literal(true).optional(),
     /** The daemon takes `device.prefs` and `context.set` (the phone's Réglages); the device then carries its `prefs`. */
     settings: z.literal(true).optional(),
     /** The daemon sends `usage.state` (its harnesses' limits). */ usage: z.literal(true).optional(),
@@ -674,6 +696,8 @@ export const PhoneServerMessageSchema = z.discriminatedUnion('type', [
   // Not strict, as every routine schema: a newer PC's field never makes the list unreadable to an older phone.
   z.object({ type: z.literal('routines'), routines: z.array(PhoneRoutineSchema).max(ROUTINES_MAX) }),
   z.object({ type: z.literal('routine.changed'), routine: PhoneRoutineSchema.optional(), removed: RoutineIdSchema.optional() }),
+  /** The answer to `role.show`: the proposal, or `gone` once it is closed. */
+  z.object({ type: z.literal('role.proposal'), task: z.string(), proposal: PhoneRoleProposalSchema.optional(), gone: z.literal(true).optional() }),
   /** The answer to `routine.show`: the routine whole, or `gone` when there is no such routine now. */
   z.object({ type: z.literal('routine.detail'), id: RoutineIdSchema, routine: PhoneRoutineDetailSchema.optional(), gone: z.literal(true).optional() }),
   AttachmentStoredSchema,
