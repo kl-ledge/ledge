@@ -128,7 +128,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
   const withCi = <P extends { pipeline: PipeStatus }>(pr: P, repo: ForgeRepo): P =>
     (pr.pipeline === 'none' && ci.get(repo.repo)?.has !== false ? { ...pr, pipeline: 'wait' as const, notStarted: true as const } : pr);
   /** Per signed-in host (`cli:host`), the account's own requests as last read, and when. */
-  const mine = new Map<string, { at: number; prs: MinePr[] }>();
+  const mine = new Map<string, { at: number; prs: MinePr[]; whole: boolean }>();
   /** Set by an action: the next refresh reads the account's own requests again, whatever their age. */
   let mineForced = false;
   /** Per forge host, when it was last read without error. */
@@ -255,7 +255,9 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
         if (b && now() < b.until) return;
         if (had && !force && now() - had.at < MINE_MS) return;
         try {
-          mine.set(k, { at: now(), prs: await readers[cli].mine(host, isoAt(now() - MINE_KEEP_MS)) });
+          let whole = true;
+          const prs = await readers[cli].mine(host, isoAt(now() - MINE_KEEP_MS), () => { whole = false; });
+          mine.set(k, { at: now(), prs, whole });
           backoff.delete(bk);
           mineFailed.delete(k);
         } catch (e) {
@@ -380,9 +382,9 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     refresh,
     readHosts() {
       const out = new Set<string>();
-      for (const k of mine.keys()) {
+      for (const [k, m] of mine) {
         const host = k.slice(k.indexOf(':') + 1), st = statuses.get(k);
-        if (!backoff.has(k) && !backoff.has(`mine:${k}`) && (!st || st.status === 'ok')) out.add(host.toLowerCase());
+        if (m.whole && !backoff.has(k) && !backoff.has(`mine:${k}`) && (!st || st.status === 'ok')) out.add(host.toLowerCase());
       }
       return out;
     },

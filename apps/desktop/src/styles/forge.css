@@ -150,6 +150,8 @@
 .prp .prp-tl button[aria-selected="true"] { color: var(--foreground); border-bottom-color: var(--primary); }
 .prp .prp-tl button:focus-visible { outline-offset: -2px; }
 .prp-count { padding: 0 7px; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); font-size: 11.5px; line-height: 17px; font-weight: 600; }
+/* Nothing counted (a renamed or a binary file): no gap either. */
+.prp-pm:empty { display: none; }
 .prp-pm { font: 12px 'Geist Mono', monospace; white-space: nowrap; }
 .prp-scroll { flex: 1; min-height: 0; overflow: auto; container: prp-scroll / size; }
 .prp-gr { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 26px; align-items: start; padding: 20px 26px 40px; }

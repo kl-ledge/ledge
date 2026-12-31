@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PrDetailSchema, PullRequestSchema } from '@ledge/protocol';
+import { PrDetailSchema, PullRequestSchema, prFact } from '@ledge/protocol';
 import { diffLine, fromMineNode, gitlabReader, glStatus, mineQuery, missingOptional } from '../src/daemon/forge/gitlab.js';
 import { forgeOf, type ForgeRun } from '../src/daemon/forge/run.js';
 import { ForgeRefusal } from '../src/daemon/forge/types.js';
@@ -415,6 +415,7 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
   });
 
   it('tells a job that found no runner from one whose script failed', () => {
+    expect(own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'optional', allowFailure: true, failureMessage: 'There are no active runners' }, { name: 'unit', failureMessage: null }] as never) }).failed).toEqual({ job: 'unit' });
     const why = (failureMessage: string) => own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'install', failureMessage }]) }).failed;
     expect(why('No matching runner available')).toEqual({ job: 'install', infra: true });
     expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install', infra: true });
@@ -425,6 +426,12 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
     expect(own()).toMatchObject({ approvals: { given: 0, required: 0 }, mergeable: true, blockers: [] });
     // A GitLab without approval rules says « not approved » as long as nobody did.
     expect(own({ approved: false })).toMatchObject({ mergeable: true, blockers: [] });
+    // A GitLab that tells no number: « approved » only means that someone did.
+    expect(own({ approved: false, approvalsRequired: null, approvalsLeft: null })).toMatchObject({ mergeable: true, blockers: [] });
+    expect(own({ approved: false, approvalsRequired: null, approvalsLeft: null, detailedMergeStatus: 'NOT_APPROVED' })).toMatchObject({ mergeable: false, blockers: ['approvals'] });
+    // The number reached, a rule still waiting for its own people: an approval is missing, nobody asked for changes.
+    const rule = own({ approvalsRequired: 2, approvalsLeft: 1, approved: false, approvedBy: { nodes: [{ username: 'marc' }, { username: 'lea' }] }, detailedMergeStatus: 'NOT_APPROVED' });
+    expect(prFact({ ...rule, sessions: [], roles: ['author'] })).toMatchObject({ kind: 'approvals', given: 2, required: 3 });
     expect(own({ approvalsRequired: 2, approvalsLeft: 1, approved: false, approvedBy: { nodes: [{ username: 'marc' }] } })).toMatchObject({ mergeable: false, blockers: ['approvals'] });
   });
 

@@ -61,7 +61,9 @@ interface GqlPr {
  * date, all six in one GraphQL query per host. `@me` is the CLI's signed-in account. Archived repositories are left out.
  */
 const MINE_SEARCHES: ReadonlyArray<{ role: PrRole; q: string }> = [
-  { role: 'author', q: 'author:@me' }, { role: 'assignee', q: 'assignee:@me' }, { role: 'reviewer', q: 'review-requested:@me' }
+  { role: 'author', q: 'author:@me' }, { role: 'assignee', q: 'assignee:@me' }, { role: 'reviewer', q: 'review-requested:@me' },
+  // GitHub no longer counts a review as requested once it is given.
+  { role: 'reviewer', q: 'reviewed-by:@me -author:@me' }
 ];
 /** The most requests each search gives (GitHub's page maximum); past it, the oldest are left out and the log says so. */
 export const MINE_PER_SEARCH = 100;
@@ -283,7 +285,7 @@ export function githubReader(run: ForgeRun): ForgeReader {
   return {
     async defaultBranch(repo) { return (await info(repo)).defaultBranch; },
 
-    async mine(host, since) {
+    async mine(host, since, cut) {
       const j = await ask<{ data?: (Record<string, GqlSearch | null | undefined> & { viewer?: never }) | null; errors?: Array<{ message?: string }> }>(host, state => JSON.stringify(mineQuery(since, state)));
       const me = (j.data as { viewer?: { login?: string } } | null | undefined)?.viewer?.login;
       const found: Array<{ pr: ReadPr; repo: ForgeRepo; role: PrRole }> = [];
@@ -291,6 +293,7 @@ export function githubReader(run: ForgeRun): ForgeReader {
         for (const k of [`o${i}`, `c${i}`]) {
           const conn = j.data?.[k];
           if (!conn) throw new ForgeError('error', `incomplete answer for ${host}`);
+          if (conn.pageInfo?.hasNextPage) cut?.();
           if (conn.pageInfo?.hasNextPage) log(`forge: ${host}: more than ${MINE_PER_SEARCH} requests for ${s.q} (${k.startsWith('o') ? 'open' : 'closed'}), the oldest left out`);
           for (const n of conn.nodes) {
             const path = n.repository?.nameWithOwner;

@@ -31,7 +31,7 @@ interface GlDiff { new_path: string; old_path: string; diff: string; new_file?: 
 const rawFile = (d: GlDiff): RawFile => ({ path: d.new_path, from: d.renamed_file ? d.old_path : undefined, change: d.new_file ? 'added' : d.deleted_file ? 'removed' : d.renamed_file ? 'renamed' : undefined,
   ...counts(d.diff), patch: d.diff.startsWith('@@') ? d.diff : undefined, cut: !d.diff && !!(d.collapsed || d.too_large) });
 interface GlVersion { head_commit_sha: string; base_commit_sha: string; created_at: string }
-interface GlJob { id: number; name: string; stage: string; status: string; duration?: number | null; failure_reason?: string | null; finished_at?: string | null }
+interface GlJob { id: number; name: string; stage: string; status: string; allow_failure?: boolean; duration?: number | null; failure_reason?: string | null; finished_at?: string | null }
 
 /**
  * The account's own merge requests (issue #3), on every project of the host: `currentUser`'s authored, assigned and review-requested
@@ -50,9 +50,9 @@ const MINE_FIELDS: readonly string[] = [
 ];
 /** Who was asked to review it, with each one's answer. */
 const reviewersField = (without: ReadonlySet<string>): string => `reviewers { nodes { username${without.has('mergeRequestInteraction') || without.has('reviewState') ? '' : ' mergeRequestInteraction { reviewState }'} } }`;
-/** The pipeline: its stages in their order, when it ended, and the first job that failed. */
+/** The pipeline: its stages in their order, when it ended, and the first jobs that failed, not run again since. */
 const pipelineField = (without: ReadonlySet<string>): string => `headPipeline { ${['status', 'finishedAt', 'stages { nodes { status } }',
-  `jobs(statuses: [FAILED], first: 1) { nodes { name${without.has('failureMessage') ? '' : ' failureMessage'} } }`].filter(f => !without.has(fieldName(f))).join(' ')} }`;
+  `jobs(statuses: [FAILED], retried: false, first: 5) { nodes { name allowFailure${without.has('failureMessage') ? '' : ' failureMessage'} } }`].filter(f => !without.has(fieldName(f))).join(' ')} }`;
 /** The last comment left by someone, GitLab's own notes aside. */
 const NOTES_FIELD = 'notes(filter: ONLY_COMMENTS, last: 1) { nodes { author { username } createdAt body } }';
 /**
@@ -84,7 +84,7 @@ export function missingOptional(errors: ReadonlyArray<{ message?: string }>): st
 /** What both GraphQL lists tell of a request's reviewers and pipeline. */
 interface GlTold {
   reviewers?: { nodes: Array<GlUser & { mergeRequestInteraction?: { reviewState?: string | null } | null }> } | null;
-  headPipeline?: { status?: string | null; finishedAt?: string | null; stages?: { nodes: Array<{ status?: string | null }> } | null; jobs?: { nodes: Array<{ name?: string | null; failureMessage?: string | null }> } | null } | null;
+  headPipeline?: { status?: string | null; finishedAt?: string | null; stages?: { nodes: Array<{ status?: string | null }> } | null; jobs?: { nodes: Array<{ name?: string | null; allowFailure?: boolean | null; failureMessage?: string | null }> } | null } | null;
 }
 type Told = Pick<PrCore, 'stages' | 'failed' | 'pipelineEndedAt' | 'changesBy'>;
 /**
@@ -96,7 +96,7 @@ export const infraOf = (why: string | null | undefined): boolean => !!why && (IN
 const failedJob = (name: string, why: string | null | undefined): PrCore['failed'] => ({ job: name, ...(infraOf(why) ? { infra: true as const } : {}) });
 function toldOf(n: GlTold): Told {
   const p = n.headPipeline, status = glStatus(p?.status?.toLowerCase());
-  const job = status === 'fail' ? p?.jobs?.nodes[0] : undefined;
+  const job = status === 'fail' ? p?.jobs?.nodes.find(j => !j.allowFailure) : undefined;
   const asked = n.reviewers?.nodes.filter(r => r.mergeRequestInteraction?.reviewState?.toUpperCase() === 'REQUESTED_CHANGES').map(r => r.username ?? '?');
   return present<Told>({ stages: p?.stages?.nodes.length ? p.stages.nodes.map(s => glStatus(s.status?.toLowerCase())) : undefined,
     pipelineEndedAt: p?.finishedAt ? iso(p.finishedAt) : undefined, failed: job?.name ? failedJob(job.name, job.failureMessage) : undefined, changesBy: asked });
@@ -111,9 +111,12 @@ function mergeSaid(open: boolean, conflicts: boolean | null | undefined, status:
   const conflict = conflicts || st === 'conflict' ? true : conflicts === false && !UNSETTLED.has(st) ? false : undefined;
   return present({ conflict, blocked: st && !conflict && !UNSETTLED.has(st) && !MODELLED.has(st) ? st : undefined });
 }
-/** Whether an approval the project demands is missing. One that demands none has none missing, though GitLab says it is not « approved ». */
-const approvalMissing = (required: number | null | undefined, approved: boolean | null | undefined, left: number | null | undefined): boolean =>
-  (typeof required === 'number' ? required > 0 && (approved === false || (left ?? 0) > 0) : approved === false);
+/**
+ * Whether an approval the project demands is missing. One that demands none has none missing, though GitLab says it is not « approved ».
+ * A GitLab that tells no number (Community) means by « approved » only that someone did: its merge status alone says one is demanded.
+ */
+const approvalMissing = (required: number | null | undefined, approved: boolean | null | undefined, left: number | null | undefined, status: string | null | undefined): boolean =>
+  (typeof required === 'number' ? required > 0 && (approved === false || (left ?? 0) > 0) : (left ?? 0) > 0 || status?.toLowerCase() === 'not_approved');
 interface GlMineNode extends GlTold {
   iid: string; title: string; state: string; draft?: boolean; webUrl: string; sourceBranch: string; targetBranch: string; diffHeadSha?: string | null; updatedAt: string;
   detailedMergeStatus?: string | null; approved?: boolean | null; approvalsLeft?: number | null; approvalsRequired?: number | null;
@@ -137,14 +140,16 @@ export function fromMineNode(host: string, n: GlMineNode, me?: string): { pr: Re
     author: n.author?.username, me, createdAt: n.createdAt ? iso(n.createdAt) : undefined,
     comments: n.userNotesCount ?? undefined,
     lastComment: lastCommentOf((n.notes?.nodes ?? []).map(c => ({ author: c.author?.username, at: c.createdAt, body: c.body })))
-  }, { approvedBy: (n.approvedBy?.nodes ?? []).map(u => u.username ?? '?'), required, missing: open && approvalMissing(required, n.approved, n.approvalsLeft),
+  }, { approvedBy: (n.approvedBy?.nodes ?? []).map(u => u.username ?? '?'), required, missing: open && approvalMissing(required, n.approved, n.approvalsLeft, n.detailedMergeStatus), left: n.approvalsLeft,
     asked: (n.reviewers?.nodes ?? []).map(u => u.username ?? '?'), status: n.detailedMergeStatus, conflicts: n.conflicts, told: toldOf(n) }) };
 }
 /** Adds to a request who reviewed it and what stops its merge, the same rule for both ways it is read. */
-function withReview(pr: Omit<ReadPr, 'approvals' | 'mergeable' | 'blockers'>, r: { approvedBy: string[]; required?: number; missing: boolean; asked: string[]; status?: string | null; conflicts?: boolean | null; told: Told }): ReadPr {
+function withReview(pr: Omit<ReadPr, 'approvals' | 'mergeable' | 'blockers'>, r: { approvedBy: string[]; required?: number; missing: boolean; left?: number | null; asked: string[]; status?: string | null; conflicts?: boolean | null; told: Told }): ReadPr {
   const open = pr.state !== 'merged' && pr.state !== 'closed';
   const said = mergeSaid(open, r.conflicts, r.status);
-  const approvals = present({ given: r.approvedBy.length, required: r.required });
+  const given = r.approvedBy.length;
+  // A rule may still wait for one of its own people when the number is reached: what is demanded is then more than that number.
+  const approvals = present({ given, required: r.missing && r.required !== undefined ? Math.max(r.required, given + Math.max(1, r.left ?? 0)) : r.required });
   const changesRequested = (r.status ?? '').toLowerCase() === 'requested_changes' || (r.told.changesBy?.length ?? 0) > 0;
   const blockers = blockersOf({ state: pr.state, approvals, changesRequested, approvalsMissing: r.missing, ...said });
   return present<ReadPr>({ ...pr, ...r.told, ...said, approvals, mergeable: blockers.length === 0, blockers, approvedBy: r.approvedBy, reviewers: r.asked.filter(n => !r.approvedBy.includes(n)) });
@@ -256,7 +261,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       author: mr.author?.username, me, createdAt: mr.created_at ? iso(mr.created_at) : undefined,
       comments: mr.user_notes_count,
       lastComment: lastCommentOf(discussions.flatMap(notesOf).map(n => ({ author: n.author?.username, at: n.created_at, body: n.body })))
-    }, { approvedBy: (approvals.approved_by ?? []).map(a => a.user?.username ?? '?'), required, missing: approvalMissing(required, approvals.approved, approvals.approvals_left),
+    }, { approvedBy: (approvals.approved_by ?? []).map(a => a.user?.username ?? '?'), required, missing: approvalMissing(required, approvals.approved, approvals.approvals_left, mr.detailed_merge_status), left: approvals.approvals_left,
       asked: (mr.reviewers ?? []).map(u => u.username ?? '?'), status: mr.detailed_merge_status, conflicts: mr.has_conflicts, told }) };
   }
 
@@ -289,7 +294,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
   const mergePath = (repo: ForgeRepo, iid: number): string => `${project(repo)}/merge_requests/${Math.trunc(iid)}/merge`;
 
   return {
-    async mine(host, since) {
+    async mine(host, since, cut) {
       const found: Array<{ pr: ReadPr; repo: ForgeRepo; role: PrRole }> = [];
       type MineList = { pageInfo?: { hasNextPage: boolean }; nodes: GlMineNode[] } | null;
       type MineAnswer = { data?: { currentUser?: { username?: string; o?: MineList; c?: MineList } | null } | null; errors?: Array<{ message?: string }> };
@@ -302,6 +307,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         for (const k of ['o', 'c'] as const) {
           const conn = user[k];
           if (!conn) throw new ForgeError('error', `incomplete answer for ${host}`);
+          if (conn.pageInfo?.hasNextPage) cut?.();
           if (conn.pageInfo?.hasNextPage) log(`forge: ${host}: more than ${MINE_PER_LIST} merge requests in ${l.field} (${k === 'o' ? 'open' : 'recent'}), the oldest left out`);
           for (const n of conn.nodes) {
             // The recent list's open ones are the open list's (and an open one past its first page must not come back through it).
@@ -401,7 +407,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       const approvedBy = new Set((approvals.approved_by ?? []).map(a => a.user?.username));
       const rv: PrReviewer[] = (reviewers.length ? reviewers.map(r => ({ name: r.user?.username ?? '?', st: r.state })) : (mr.reviewers ?? []).map(u => ({ name: u.username ?? '?', st: undefined })))
         .map(r => ({ name: r.name, state: approvedBy.has(r.name) || r.st === 'approved' ? 'approved' : r.st === 'requested_changes' ? 'changes' : 'pending' }));
-      const bad = glStatus(mr.head_pipeline?.status) === 'fail' ? sorted.find(j => j.status === 'failed') : undefined;
+      const bad = glStatus(mr.head_pipeline?.status) === 'fail' ? sorted.find(j => j.status === 'failed' && !j.allow_failure) : undefined;
       const ended = mr.head_pipeline?.finished_at;
       const pr = prWith(present<Told>({ stages: jobs.length ? stages.map(s => stageOf(jobs.filter(j => j.columnName === s).map(j => j.status))) : undefined, pipelineEndedAt: ended ? iso(ended) : undefined,
         failed: bad ? failedJob(bad.name, bad.failure_reason) : undefined, changesBy: rv.filter(r => r.state === 'changes').map(r => r.name) }));

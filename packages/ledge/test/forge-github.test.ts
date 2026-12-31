@@ -336,13 +336,14 @@ describe('GitHub: whether the repository has CI', () => {
 describe('GitHub: the account\'s own pull requests (issue #3)', () => {
   const search = (nodes: Node[], more = false) => ({ issueCount: nodes.length, pageInfo: { hasNextPage: more }, nodes });
   const at = (path: string, n: Node): Node => ({ ...n, repository: { nameWithOwner: path } });
-  it('asks six searches in one query: open whatever their age, closed since the day given, per role', () => {
+  it('asks eight searches in one query: open whatever their age, closed since the day given, per role', () => {
     const q = mineQuery('2026-11-10T08:30:00.000Z');
     expect(Object.values(q.variables)).toEqual([
       'is:pr archived:false is:open author:@me', 'is:pr archived:false is:closed closed:>=2026-11-10 author:@me',
       'is:pr archived:false is:open assignee:@me', 'is:pr archived:false is:closed closed:>=2026-11-10 assignee:@me',
-      'is:pr archived:false is:open review-requested:@me', 'is:pr archived:false is:closed closed:>=2026-11-10 review-requested:@me']);
-    expect(q.query.match(/search\(/g)).toHaveLength(6);
+      'is:pr archived:false is:open review-requested:@me', 'is:pr archived:false is:closed closed:>=2026-11-10 review-requested:@me',
+      'is:pr archived:false is:open reviewed-by:@me -author:@me', 'is:pr archived:false is:closed closed:>=2026-11-10 reviewed-by:@me -author:@me']);
+    expect(q.query.match(/search\(/g)).toHaveLength(8);
     expect(q.query).toContain('repository { nameWithOwner }');
   });
 
@@ -351,7 +352,8 @@ describe('GitHub: the account\'s own pull requests (issue #3)', () => {
       o0: search([at('me/tool', node(3, 'feat/a', 'me/tool')), at('org/app', node(9, 'fix/b', 'me/app'))]),
       c0: search([at('me/tool', node(2, 'old', 'me/tool', { state: 'MERGED' }))]),
       o1: search([at('org/app', node(9, 'fix/b', 'me/app'))]), c1: search([]),
-      o2: search([at('org/app', node(9, 'fix/b', 'me/app')), at('other/lib', node(41, 'x', 'other/lib', { isDraft: true }))]), c2: search([])
+      o2: search([at('org/app', node(9, 'fix/b', 'me/app')), at('other/lib', node(41, 'x', 'other/lib', { isDraft: true }))]), c2: search([]),
+      o3: search([at('org/app', node(9, 'fix/b', 'me/app'))]), c3: search([])
     } };
     const { run, calls } = fakeGh(c => (c.args.join(' ') === 'api --hostname ghe.corp graphql --input -' ? { stdout: JSON.stringify(answer) } : undefined));
     const mine = await githubReader(run).mine('ghe.corp', '2026-11-10T00:00:00.000Z');

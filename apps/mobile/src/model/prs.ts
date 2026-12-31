@@ -62,7 +62,7 @@ export function duration(s: number | undefined): { text: string; hours: boolean 
 /** A log the PC cut: it keeps the end and starts with « … » (contract §3). */
 export const logCut = (text: string): boolean => text.startsWith('…');
 
-const KNOWN = new Set(['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'pipeline_not_started']);
+const KNOWN = new Set(['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'pipeline_not_started', 'conflict', 'forge']);
 
 /**
  * A condition of a merge, met or not, as Desktop lists them under « Pour fusionner » (apps/desktop/src/forge/states.ts): the
@@ -71,7 +71,8 @@ const KNOWN = new Set(['draft', 'not_open', 'approvals', 'changes_requested', 'p
 export type MergeCondition =
   | { ok: true; key: 'pipeline' | 'noCi' | 'noChanges' }
   | { ok: true; key: 'approved'; given: number; required: number }
-  | { ok: false; key: 'draft' | 'not_open' | 'pipeline_fail' | 'pipeline_run' | 'pipeline_wait' | 'pipeline_skip' | 'pipeline_not_started' }
+  | { ok: false; key: 'draft' | 'not_open' | 'pipeline_fail' | 'pipeline_run' | 'pipeline_wait' | 'pipeline_skip' | 'pipeline_not_started' | 'conflict' }
+  | { ok: false; key: 'forge' }
   | { ok: false; key: 'raw'; code: string }
   | { ok: false; key: 'approvals'; given: number; required: number }
   | { ok: false; key: 'changes_requested'; who: string };
@@ -90,6 +91,8 @@ export function mergeConditions(d: Pick<PrDetail, 'pr' | 'mergeBlockers' | 'revi
   else if (b.has('pipeline') || (pr.pipeline !== 'ok' && pr.pipeline !== 'none')) {
     out.push({ ok: false, key: pr.pipeline === 'run' ? 'pipeline_run' : pr.pipeline === 'wait' ? 'pipeline_wait' : pr.pipeline === 'skip' ? 'pipeline_skip' : 'pipeline_fail' });
   } else out.push({ ok: true, key: pr.pipeline === 'none' ? 'noCi' : 'pipeline' });
+  if (b.has('conflict')) out.push({ ok: false, key: 'conflict' });
+  if (b.has('forge')) out.push({ ok: false, key: 'forge' });
   for (const code of b) if (!KNOWN.has(code)) out.push({ ok: false, key: 'raw', code });
   // Nothing demanded and nobody has approved: there is no such condition to list.
   if (!b.has('approvals') && (pr.approvals.given > 0 || (pr.approvals.required ?? 0) > 0)) out.push({ ok: true, key: 'approved', given: pr.approvals.given, required });

@@ -65,6 +65,17 @@ describe('the forge desk', () => {
     expect(Object.keys(open().state().hidden)).toHaveLength(2);
   });
 
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a file it may not read is left as it is, the change refused', async () => {
+    await open().set(url(1), { hidden: AT });
+    const was = readFileSync(file, 'utf8');
+    chmodSync(file, 0o000);
+    const d = open();
+    await expect(d.set(url(2), { hidden: AT })).rejects.toThrow(/EACCES/);
+    expect(d.state().hidden).toEqual({});
+    chmodSync(file, 0o600);
+    expect(readFileSync(file, 'utf8')).toBe(was);
+  });
+
   it('refuses a request past the bound, and keeps the others', async () => {
     writeFileSync(file, JSON.stringify({ version: 1, requests: Object.fromEntries(Array.from({ length: DESK_REQUESTS_MAX }, (_, i) => [prKey(url(i + 1)), { hidden: AT }])) }));
     const d = open();
@@ -110,13 +121,17 @@ describe('the forge desk', () => {
 describe('the hosts read in full', () => {
   it('leaves out a host whose own requests could not be read, and one not read yet', async () => {
     const store = new Store();
-    let fail = false;
+    let fail = false, long = false;
     const reader = (own: MinePr[]): ForgeReader => ({ async list() { return []; }, async detail() { throw new Error('unused'); }, async file() { return ''; }, async act() { return { command: '' }; }, async defaultBranch() { return 'main'; }, async hasCi() { return true; },
-      async mine() { if (fail) throw new Error('502'); return own; } });
+      async mine(_h, _s, cut) { if (fail) throw new Error('502'); if (long) cut?.(); return own; } });
     const s = createForgeService({ store, now: () => clock, run: async () => ({ code: 1, stdout: '', stderr: '' }), signedIn: async cli => new Set(cli === 'gh' ? ['github.com'] : []), installed: async () => true, readers: { gh: reader([]), glab: reader([]) } });
     expect([...s.readHosts()]).toEqual([]);
     await s.refresh();
     expect([...s.readHosts()]).toEqual(['github.com']);
+    // A list cut at its first page cannot tell that a request is gone.
+    long = true; clock += 10 * 60_000;
+    await s.refresh();
+    expect([...s.readHosts()]).toEqual([]);
     fail = true;
     clock += 10 * 60_000;
     await s.refresh();

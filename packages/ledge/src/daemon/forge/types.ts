@@ -109,7 +109,7 @@ export interface ForgeReader {
    * The account's own requests on one signed-in host (issue #3), whatever their repository: those it authored, is assigned or is
    * asked to review. Open ones whatever their age; merged and closed ones only since `since` (ISO date). One query per host.
    */
-  mine(host: string, since: string): Promise<MinePr[]>;
+  mine(host: string, since: string, /** Called when a list was longer than what was read. */ cut?: () => void): Promise<MinePr[]>;
 }
 
 /** A refusal before anything ran on the forge. */

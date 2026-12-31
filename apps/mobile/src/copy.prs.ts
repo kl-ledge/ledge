@@ -69,7 +69,8 @@ export const prsFr = {
     draft: (host: string) => `C'est un brouillon : marque-la prête sur ${host}.`, not_open: 'Elle est fermée.',
     approvals: (g: number, r: number) => `Il manque une approbation (${g}/${r}).`, changes_requested: (who: string) => `${who} demande des changements.`,
     pipeline_fail: 'Le pipeline a échoué.', pipeline_run: 'Le pipeline tourne encore.', pipeline_wait: 'Le pipeline est en attente.', pipeline_skip: 'Le pipeline a été sauté.',
-    pipeline_not_started: 'Aucun pipeline n\'a encore démarré sur le dernier commit.'
+    pipeline_not_started: 'Aucun pipeline n\'a encore démarré sur le dernier commit.',
+    conflict: 'Elle est en conflit avec sa branche cible.', forge: (host: string) => `${host} refuse la fusion.`
   },
   /** The footer: « 1/1 approbation · le pipeline a échoué », or, ready, « Pipeline réussi · approuvée (1/1) ». */
   footApprovals: (appr: string) => `${appr} approbation`,

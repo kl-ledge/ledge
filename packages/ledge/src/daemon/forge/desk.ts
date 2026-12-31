@@ -40,7 +40,9 @@ const hostOf = (key: string): string => { try { return new URL(key).host; } catc
 export function createForgeDesk(path: string, now: () => number = Date.now): ForgeDesk {
   let requests = new Map<string, Entry>();
   let text: string | null = null;
-  try { text = readFileSync(path, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') log(`forge desk: not read: ${(e as Error).message}`); }
+  /** The file is there and could not be read: writing would lose what it holds. */
+  let unread: string | null = null;
+  try { text = readFileSync(path, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { unread = (e as Error).message; log(`forge desk: not read: ${unread}`); } }
   if (text !== null) {
     try { requests = new Map(Object.entries(FileSchema.parse(JSON.parse(text)).requests)); }
     catch {
@@ -53,6 +55,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
   let writing: Promise<unknown> = Promise.resolve();
   /** Writes the file whole, one write after the other, with what the desk holds when its turn comes. */
   const write = (): Promise<void> => {
+    if (unread !== null) return Promise.reject(new Error(unread));
     const next = writing.then(async () => {
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       const tmp = `${path}.tmp`;

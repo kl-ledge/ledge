@@ -98,7 +98,7 @@ describe('merging', () => {
   it('lists the refused conditions first, as Desktop does, and keeps an unknown code as is', () => {
     const d = detail(mr(), {
       reviewers: [{ name: 'review-qa', state: 'changes' }, { name: 'tom', state: 'approved' }, { name: 'ana', state: 'changes' }],
-      mergeBlockers: ['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'merge_queue']
+      mergeBlockers: ['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'conflict', 'forge', 'merge_queue']
     });
     expect(mergeConditions(d)).toEqual([
       { ok: false, key: 'draft' },
@@ -106,6 +106,8 @@ describe('merging', () => {
       { ok: false, key: 'approvals', given: 0, required: 1 },
       { ok: false, key: 'changes_requested', who: 'review-qa, ana' },
       { ok: false, key: 'pipeline_fail' },
+      { ok: false, key: 'conflict' },
+      { ok: false, key: 'forge' },
       { ok: false, key: 'raw', code: 'merge_queue' }
     ]);
   });
