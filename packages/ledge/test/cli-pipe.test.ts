@@ -2,8 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readGuide } from '../src/brain/guide.js';
+import { linuxOnlySuite } from './platform.js';
 
 // What a command prints into a pipe: `ledge brain @ledge`, over the 64 KB a Linux pipe holds, stands for every command (one exit
 // for all). bash makes the pipe: Node gives a child it spawns a socket, which holds more and hides the cut.
@@ -22,7 +23,7 @@ const LATE = '{ sleep 1; cat; }';
 const leaving = (to: 'stdout' | 'stderr', size: number, code: number) => ['--input-type=module', '-e',
   `import { leave } from ${JSON.stringify(new URL('../src/cli/leave.ts', import.meta.url).href)}; setInterval(() => {}, 1000); process.${to}.write('x'.repeat(${size})); void leave(${code});`];
 
-describe.skipIf(process.platform === 'win32')('what a command prints into a pipe', () => {
+linuxOnlySuite('linux-flow')('what a command prints into a pipe', () => {
   it('arrives whole, over 64 KB, even when the reader starts late', async () => {
     const guide = (await readGuide())!;
     expect(guide.length).toBeGreaterThan(65_536);

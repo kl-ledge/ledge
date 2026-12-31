@@ -70,7 +70,8 @@ describe('the sidebar and the Atelier draw only what a push changes (#126)', () 
     expect(seated.size).toBeGreaterThan(1);
     const [one] = sessions;
     seated.clear();
-    d.upsert({ ...one!, topic: 'Autre chose', lastActivityAt: new Date().toISOString() });
+    // Something the board shows: its topic is not on it.
+    d.upsert({ ...one!, label: 'Un surnom', lastActivityAt: new Date().toISOString() });
     await pause(300);
     expect([...seated.keys()]).toEqual([one!.name]);
   });
