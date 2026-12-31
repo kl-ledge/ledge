@@ -95,6 +95,15 @@ describe('Settings › Island', () => {
     expect(saved()).toEqual([]);
   });
 
+  it('the recording stops when another field takes the focus: what is typed there is written', async () => {
+    const { user } = await open({ ...DEFAULT_ISLAND_PREFS });
+    await user.click(recorder());
+    expect(recorder()).toHaveClass('recording');
+    await user.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'reopen');
+    expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('reopen');
+    expect(recorder()).not.toHaveClass('recording');
+  });
+
   it('under Do not disturb the preview draws no island and says that nothing opens', async () => {
     setDnd(true);
     try {

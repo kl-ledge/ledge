@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { DEFAULT_ISLAND_PREFS } from '@ledge/protocol';
 import { boot, closeDaemons, TWO_PROJECTS } from './helpers';
 import { fr } from '../src/i18n/fr';
@@ -127,6 +127,18 @@ describe('the search in the page', () => {
 });
 
 describe('the index', () => {
+  it('a section counted has something to show: every setting, searched by its name', async () => {
+    await open();
+    const names = new Set(Object.values(settingsIndex(en)).flatMap(all => all.map(e => e.label)));
+    const empty: string[] = [];
+    for (const name of names) {
+      fireEvent.change(field(), { target: { value: name } });
+      const shown = [...page().querySelectorAll('.set-row, .set-card')].some(x => !x.closest('[hidden]'));
+      if (listed().length > 0 && !shown) empty.push(`${title().textContent}: ${name}`);
+    }
+    expect(empty).toEqual([]);
+  }, 30_000);
+
   it('holds every setting each section shows', async () => {
     const { d, user } = await open();
     act(() => { d.push({ type: 'island', prefs: DEFAULT_ISLAND_PREFS }); });

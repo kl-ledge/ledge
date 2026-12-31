@@ -144,6 +144,8 @@ export function Island({ ctx, tryKeys = tryShortcut }: { ctx: SettingsContext; /
         <Row label={c.shortcut} hint={shortcutHint} error={recError ?? errorOf('shortcut')}>
           {describedBy => (
             <button type="button" className={recording ? 'key-recorder recording' : 'key-recorder'} disabled={off} aria-label={c.recorder(keys)} aria-describedby={describedBy}
+              // Another control took the focus: its keys are its own. A window that loses it (⊞ opens Start) keeps recording.
+              onBlur={e => { if (e.relatedTarget) setRecording(false); }}
               onClick={() => { setRecError(null); setRecording(r => !r); }}>
               {recording ? c.press : <span className="rec-keys"><Kbd>{keys}</Kbd>{reopenOff && <b className="set-tag warn">{t.settings.shortcuts.inactive}</b>}</span>}<span>{recording ? c.cancel : c.edit}</span>
             </button>

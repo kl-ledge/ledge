@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 're
 import type { DaemonClient, MachineState } from '@ledge/fleet';
 import { setOpenRigSpecSearch, useOpenRigSpecs } from '@ledge/fleet/openrigSpecs';
 import { setPersonClassB, useOpenRigBoard } from '@ledge/fleet/openrigBoard';
-import { useI18n } from '../i18n/lang';
+import { useI18n, type Messages } from '../i18n/lang';
 import { useUpdateRead } from '../ide/openrig/infra/input';
 import { useUpdateActs } from '../ide/openrig/infra/updates';
 import { prefsMachines, useDaemonPrefs } from '../ide/openrig/prefs';
@@ -117,6 +117,21 @@ function PersonCard({ client, machine }: { client: DaemonClient; machine: string
       </Row>
     </Card>
   );
+}
+
+/** The rows the machine shown does not have, for the search (settings/absent.ts): the conditions of the page below. Its update and its
+ *  person are read only once `asked`: they cost a request each. */
+export function useOpenRigAbsent(client: DaemonClient, machines: readonly MachineState[], asked: boolean, t: Messages): readonly string[] {
+  const p = t.ide.openrigPage;
+  const { machine } = usePrefsMachine(machines);
+  const shown = machines.find(m => m.id === machine);
+  const { update } = useUpdateRead({ client, machine, shown: asked ? shown : undefined, refresh: nothing, reload: nothing });
+  const person = useOpenRigBoard(client, asked && shown?.daemon?.openrigPersonClass === true ? machine : null).read?.gate.person;
+  return [
+    ...(update ? [] : [p.infra.updates.setting.row]),
+    ...(shown?.daemon?.openrigSpecs === true ? [] : [p.repoSpecs]),
+    ...(person ? [] : [p.person.who, p.person.delivery])
+  ];
 }
 
 /** Settings › OpenRig (docs/mockups/ledge-openrig-screens-complete.html `#set-page`): Ledge's preferences for OpenRig's daemon, per

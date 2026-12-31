@@ -395,7 +395,7 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 .launch-modal-tbtn svg { color: var(--muted-foreground); }
 .launch-modal-tbtn:hover, .launch-modal-tbtn:focus-visible { border-color: var(--input); background: var(--accent); outline: none; }
 .launch-modal-tbtn.bad { color: var(--danger-text, var(--destructive)); }
-.launch-modal-tfield { height: 26px; width: 180px; padding: 0 6px; border: 1px solid var(--ring); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent); }
+.launch-modal-tfield { height: 26px; margin-left: 8px; width: 180px; padding: 0 6px; border: 1px solid var(--ring); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent); }
 /* Its own ring stands for the focus: not app.css's outline around it. */
 .launch-modal-tfield:focus-visible { outline: none; }
 .launch-modal-tfield::placeholder { color: var(--muted-foreground); font-weight: 400; }

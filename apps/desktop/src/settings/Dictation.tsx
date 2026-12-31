@@ -370,7 +370,8 @@ function Usage({ ctx, keys }: { ctx: SettingsContext; keys: readonly string[] })
       <Row label={c.hold} hint={recording ? isl.recordingHint : c.holdHint} error={recError}>
         <span className="set-inline">
           {recording ? <span className="dict-recording">{isl.press}</span> : keysOf(keys)}
-          <Button size="sm" variant="ghost" onClick={() => { setRecError(null); setRecording(r => !r); }}>{recording ? isl.cancel : isl.edit}</Button>
+          {/* As the island's recorder: another control that takes the focus gets its keys. */}
+          <Button size="sm" variant="ghost" onBlur={e => { if (e.relatedTarget) setRecording(false); }} onClick={() => { setRecError(null); setRecording(r => !r); }}>{recording ? isl.cancel : isl.edit}</Button>
         </span>
       </Row>
       <Row label={c.click} hint={c.clickHint[prefs.clickMode]}>

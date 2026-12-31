@@ -7,13 +7,16 @@ import { accountRows } from '../usage/accounts';
 import { useVoice } from '../voice/store';
 import { useDictationPrefs } from '../voice/prefs';
 import { useDispositions } from '../workspace/dispositions';
+import { useOpenRigAbsent } from './OpenRig';
 import type { Absent } from './search';
 import type { SettingsContext } from './SettingsPage';
 
-/** The rows this PC, its daemon or this moment does not offer: the search neither counts them nor opens their section. */
-export function useAbsent(ctx: SettingsContext, t: Messages): Absent {
-  const s = t.settings, d = s.dictation, m = s.mobile, rig = t.ide.openrigPage;
+/** The rows this PC, its daemon or this moment does not offer: the search neither counts them nor opens their section. `asked`: a search is
+ *  under way, so what must be asked of a machine is. */
+export function useAbsent(ctx: SettingsContext, t: Messages, asked: boolean): Absent {
+  const s = t.settings, d = s.dictation, m = s.mobile;
   const local = ctx.machines.find(x => x.id === 'local')?.daemon;
+  const openrig = useOpenRigAbsent(ctx.client, ctx.machines, asked, t);
   const usage = useUsage(ctx.client);
   const packs = usePacks();
   const dispositions = useDispositions();
@@ -25,7 +28,7 @@ export function useAbsent(ctx: SettingsContext, t: Messages): Absent {
     general: [...(isNative() && local?.agents ? [] : [AGENT_NAMES.claude, AGENT_NAMES.codex]), ...(accounts.length > 0 ? [] : [s.general.accounts])],
     appearance: packs.offered ? [] : [s.appearance.pack],
     workspace: dispositions.length > 0 ? [] : [s.workspace.dispositions],
-    openrig: ctx.machines.some(x => x.daemon?.openrigPersonClass === true) ? [] : [rig.person.who, rig.person.delivery],
+    openrig,
     machines: local?.peer === true ? [] : [s.machines.self.field],
     mobile: ctx.mobile === undefined || ctx.mobile.link.state === 'unavailable' ? 'all' : ctx.mobile.terminalInput === undefined ? [m.terminalInput] : [],
     dictation: !prefs.enabled ? [...model, ...usageRows, ...readyRows] : voice?.models[prefs.model] ? [d.before] : [...model, ...readyRows, d.before]

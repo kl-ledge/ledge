@@ -310,7 +310,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // reducer's own dispatch.
   // The section the Settings tab was last left on (set below, as the place changes): where Ctrl+, and the tab bring it back.
   const lastSettings = useRef<SectionId>('general');
+  // How many times something led to Settings: a tab focused or drawn again is none (the search there is kept).
+  const settingsVisits = useRef(0);
   const dispatch = useCallback((a: NavAction) => {
+    if (a.type === 'settings') settingsVisits.current++;
     const r = routeNav(a, { isSeat: id => knownNow.current.find(s => s.id === id)?.rig != null, modalOpen: ideNow.current.nav.modal !== null, openSession: ideNow.current.openSession, lastSettings: lastSettings.current,
       // A new session tab starts on « Vue par défaut d'une session » (#300) when that is the Terminal and the session has a live
       // screen (startViewOf): the tab's view, OMP's rule and « no terminal → Fil » keep their priority, and changing the setting
@@ -1146,7 +1149,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           </div>
         );
       }
-      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={tnav.place} /> : null;
+      if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'pr') {
         const p = prOf(tab.ref);
         if (!p) return null;

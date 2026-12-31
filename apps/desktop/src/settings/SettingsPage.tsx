@@ -114,7 +114,7 @@ function SectionBody({ section, ctx }: { section: SectionId; ctx: SettingsContex
  *  asks for access), on About while an update of the app or of the local daemon waits), the section's title, hint and cards
  *  on the right, scrolled back to the top at each change of section. « Chercher un réglage » keeps, in the nav, the sections with a
  *  match and their count, and in the page the matching rows; when the section asked has none, the first that has one shows instead. */
-export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { section: SectionId; ctx: SettingsContext; /** Changes each time something leads to a section, the open one included: the search is then cleared. */ visit?: object; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
+export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { section: SectionId; ctx: SettingsContext; /** Changes each time something leads to a section, the open one included: the search is then cleared. */ visit?: number; /** The IDE's Settings tab: no « Retour », the tab is closed or left instead. */ noBack?: boolean }): JSX.Element {
   const { t } = useI18n();
   const s = t.settings;
   const update = useUpdate();
@@ -128,7 +128,7 @@ export function SettingsPage({ section: asked, ctx, noBack = false, visit }: { s
   const [query, setQuery] = useState('');
   const searched = query.trim();
   const index = useMemo(() => settingsIndex(t), [t]);
-  const counts = countsOf(searched, index, useAbsent(ctx, t));
+  const counts = countsOf(searched, index, useAbsent(ctx, t, searched !== ''));
   const listed = searched ? families.map(f => ({ ...f, sections: f.sections.filter(id => counts[id] > 0) })).filter(f => f.sections.length > 0) : families;
   const section: SectionId = searched && counts[offered] === 0 ? listed[0]?.sections[0] ?? offered : offered;
   // A link to a section shows it whole; a section picked among the results keeps the search.
