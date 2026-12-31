@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { renameRetry } from '../fs-retry.js';
 import { join } from 'node:path';
-import { parseRigPrompt, rigCommand, rigCommandResult, rigKey, type RigBlock, type RigCommand, type RigInfo } from '@ledge/protocol';
+import { DESCRIPTION_MAX, parseRigPrompt, rigCommand, rigCommandResult, rigKey, type RigBlock, type RigCommand, type RigInfo } from '@ledge/protocol';
 import type { AttachmentRef, DecidedBy, NoticeItem, PeerHeld, ReceivedItem, SentItem, SessionEvent, ShellItem, Task, TaskTransmission, ThreadItem, Tool, ToolItem } from '@ledge/protocol';
 
 type PermissionItem = Extract<ThreadItem, { kind: 'permission' }>;
@@ -33,6 +33,18 @@ function inputText(input: Record<string, unknown> | undefined): string | undefin
   if (Array.isArray(cmd)) return cmd.map(String).join(' ');
   const text = JSON.stringify(input, null, 2);
   return text === '{}' ? undefined : text;
+}
+
+/** The tools whose input is a shell command. */
+const COMMAND_TOOLS: ReadonlySet<string> = new Set(['Bash', 'shell', 'Shell']);
+
+/** What the harness says a command is for (Claude Code's Bash `description`): its first line, cut to DESCRIPTION_MAX. None for
+ *  another tool, whose description (an agent's task) is its label already, nor for a harness that gives none. */
+function descriptionOf(tool: string, input: Record<string, unknown> | undefined): { description?: string } {
+  const raw = COMMAND_TOOLS.has(tool) && typeof input?.description === 'string' ? input.description : '';
+  const line = (raw.split(/\r?\n/).map(l => l.trim()).find(l => l.length > 0) ?? '').replace(/\s+/g, ' ');
+  if (!line) return {};
+  return { description: line.length <= DESCRIPTION_MAX ? line : `${line.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` };
 }
 
 /** Claude Code hands a backgrounded helper's report back as a prompt: `<agent-message from="<id>">`, a `[...]` frame
@@ -263,7 +275,7 @@ export class History {
         const input = inputText(ev.toolInput);
         const rig = input !== undefined && typeof ev.toolInput?.command !== 'undefined' ? rigCommand(input) : undefined;
         if (rig && input) return this.put(id, this.outgoing(id, ev, common, rig, input)); // the seat's own rig send / handoff: its card, not a Bash row
-        return this.put(id, { kind: 'tool', id: ev.toolUseId ?? `tool-${ev.at}-${this.items(id).length}`, ...common, tool: ev.tool, label: ev.text ?? ev.tool, ...(input ? { input } : {}), status: 'running', files: filesOf(ev.tool, ev.toolInput) });
+        return this.put(id, { kind: 'tool', id: ev.toolUseId ?? `tool-${ev.at}-${this.items(id).length}`, ...common, tool: ev.tool, label: ev.text ?? ev.tool, ...(input ? { input } : {}), ...descriptionOf(ev.tool, ev.toolInput), status: 'running', files: filesOf(ev.tool, ev.toolInput) });
       }
       case 'PostToolUse':
       case 'PostToolUseFailure': {
@@ -284,7 +296,8 @@ export class History {
         const late = row && row.files.length === 0 && ev.toolInput ? filesOf(ev.tool, ev.toolInput) : [];
         // OMP's todo: the list it reports once done replaces the call's own arguments (which only say what changed).
         const plan = row && ev.tool === 'todo' && ev.toolInput ? inputText(ev.toolInput) : undefined;
-        const base: ToolItem = row ? { ...row, ...(late.length ? { files: late } : {}), ...(plan ? { input: plan } : {}) } : { kind: 'tool', id: ev.toolUseId ?? `tool-${ev.at}-${this.items(id).length}`, ...common, tool: ev.tool, label: ev.text ?? ev.tool, status: 'running', files: filesOf(ev.tool, ev.toolInput) };
+        const said = descriptionOf(ev.tool, ev.toolInput);
+        const base: ToolItem = row ? { ...row, ...(late.length ? { files: late } : {}), ...(plan ? { input: plan } : {}), ...(row.description ? {} : said) } : { kind: 'tool', id: ev.toolUseId ?? `tool-${ev.at}-${this.items(id).length}`, ...common, tool: ev.tool, label: ev.text ?? ev.tool, ...said, status: 'running', files: filesOf(ev.tool, ev.toolInput) };
         const error = failed ? ev.error ?? (ev.interrupt ? 'interrupted' : 'failed') : undefined;
         const images = (ev.attachments ?? []).flatMap(a => this.refOf(a) ?? []);
         this.answeredInTerminal(id, i => i.toolId === base.id);

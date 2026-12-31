@@ -426,7 +426,7 @@ function withBackgroundList(s: Session, background: BackgroundCommand[]): Sessio
  * turn otherwise): that command leaves, and a helper it names (a background agent's task id is its agent id) is finished, its
  * SubagentStop may never come. The session's end drops them all.
  */
-function withBackground(next: Session, ev: SessionEvent): Session {
+function withBackground(before: Session, next: Session, ev: SessionEvent): Session {
   if (next.state === 'exited') return withBackgroundList(next, []);
   const background = next.background ?? [];
   // The agent stopped a background task itself (TaskStop, KillShell before it): Claude Code sends no notification for it (seen
@@ -439,9 +439,12 @@ function withBackground(next: Session, ev: SessionEvent): Session {
     return withBackgroundList(s1, background.filter(c => c.taskId !== id));
   }
   if (ev.helperId) return next;
-  if (ev.name === 'PostToolUse' && ev.tool === 'Bash' && ev.toolUseId && ev.toolInput?.run_in_background === true && !background.some(c => c.id === ev.toolUseId)) {
+  // Claude Code also moves a foreground call to the background itself (past its timeout, or to deliver a message): no
+  // run_in_background then, but its result names the task. Either way it is dated from its launch, its call's start.
+  if (ev.name === 'PostToolUse' && ev.tool === 'Bash' && ev.toolUseId && (ev.toolInput?.run_in_background === true || !!ev.backgroundTaskId) && !background.some(c => c.id === ev.toolUseId)) {
     const text = (k: string) => (typeof ev.toolInput?.[k] === 'string' ? doingLabel(ev.toolInput[k] as string) : '');
-    const cmd: BackgroundCommand = { id: ev.toolUseId, label: text('description') || text('command') || 'Bash', since: ev.at, ...(ev.backgroundTaskId ? { taskId: ev.backgroundTaskId } : {}) };
+    const since = before.running?.find(c => c.id === ev.toolUseId)?.since ?? ev.at;
+    const cmd: BackgroundCommand = { id: ev.toolUseId, label: text('description') || text('command') || 'Bash', since, ...(ev.backgroundTaskId ? { taskId: ev.backgroundTaskId } : {}) };
     return withBackgroundList(next, [...background, cmd].slice(-BACKGROUND_MAX));
   }
   if (ev.name === 'UserPromptSubmit' && ev.text?.includes('<task-notification>')) {
@@ -466,7 +469,7 @@ function datedHelper(next: Session, ev: SessionEvent): Session {
 }
 
 export function reduce(s: Session, ev: SessionEvent): Session {
-  const next = datedHelper(withBackground(withCalls(s, reduceEvent(s, ev), ev), ev), ev);
+  const next = datedHelper(withBackground(s, withCalls(s, reduceEvent(s, ev), ev), ev), ev);
   if (next === s) return s;
   let changed = false;
   const helpers = next.helpers.map(h => {

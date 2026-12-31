@@ -88,6 +88,7 @@ export const fr = {
         { term: 'Une fonctionnalité ? Vous décidez', text: '« Faire » ou « Plus tard », sur le PC, l’île ou le téléphone.' },
         { term: 'L’équipe s’en charge', text: 'Avec vos consignes, et le travail qui existe déjà.' }
       ],
+      alt: 'Missions : quatre issues GitHub, une par colonne, de « À toi » à « Livré »',
       link: 'Régler la surveillance'
     }
   },
