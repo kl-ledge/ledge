@@ -103,6 +103,11 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 1000], [
     await app.go('!14');
     await expect(app.page('!14').locator('.prp-log .e').first()).toBeVisible();
     await shot('pipeline');
+    // The bar's icon comes back to the view already open, beside the requests' own tabs.
+    await page.getByRole('navigation', { name: 'Barre d’activité' }).getByRole('button', { name: 'MR et PR', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'MR et PR' })).toHaveCount(1);
+    await expect(page.getByRole('tab', { name: 'MR et PR' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /^!1[24]/ })).toHaveCount(2);
     await app.go('!16');
     const ready = app.page('!16');
     await expect(ready.locator('.prp-now b')).toHaveText('Prête à fusionner, mais personne ne l’a relue');

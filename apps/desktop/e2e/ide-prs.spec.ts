@@ -10,7 +10,7 @@ test.setTimeout(90_000);
 
 const AT = new Date(Date.now() - 65 * 60_000).toISOString();
 const sessions: Session[] = [
-  session('tom', { name: 'Tom', project: 'synapse', cwd: '/w/synapse', branch: 'fix/s3-timeout', state: 'idle' }),
+  session('tom', { name: 'Tom', project: 'atelier-web', cwd: '/w/atelier-web', branch: 'fix/s3-timeout', state: 'idle' }),
   session('front', { name: 'dev-front', project: 'ledge', cwd: '/w/ledge', branch: 'feat/seat-term', state: 'idle' })
 ];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'forge' | 'number' | 'ref' | 'title' | 'repo' | 'branch'>): PullRequest => ({
@@ -18,7 +18,7 @@ const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'forge' | 'number
   pipeline: 'ok', approvals: { given: 1, required: 1 }, mergeable: true, openThreads: 0, updatedAt: AT, sessions: [], ...p
 });
 const PRS: PullRequest[] = [
-  pr({ id: 'gitlab.sigma.lan/synapse#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'synapse', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: new Date(Date.now() - 64 * 60_000).toISOString() }),
+  pr({ id: 'gitlab.sigma.lan/atelier-web#41', forge: 'gitlab', number: 41, ref: '!41', title: 'Worker : relance sur délai S3', repo: 'atelier-web', branch: 'fix/s3-timeout', pipeline: 'fail', openThreads: 1, sessions: ['tom'], updatedAt: new Date(Date.now() - 64 * 60_000).toISOString() }),
   pr({ id: 'github.com/ledge#222', forge: 'github', number: 222, ref: '#222', title: 'Terminal de siège : capture et copie', repo: 'ledge', branch: 'feat/seat-term', state: 'review', approvals: { given: 0, required: 1 }, mergeable: false, openThreads: 1, sessions: ['front'] }),
   pr({ id: 'github.com/ledge#219', forge: 'github', number: 219, ref: '#219', title: 'Fil : rendu des sous-agents', repo: 'ledge', branch: 'feat/subagents', state: 'merged', updatedAt: new Date(Date.now() - 9 * 86_400_000).toISOString() })
 ];
