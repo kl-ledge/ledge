@@ -143,7 +143,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter desktop exec playwright install --with-deps chromium
-      - run: pnpm --filter desktop exec playwright test --shard=${{ matrix.shard }}/3 --retries=2 --trace=retain-on-failure --reporter=list,html,json
+      # What is timed runs by itself, before the others: a second test drawing beside it on a runner without a GPU doubles its frames.
+      - if: matrix.shard == 1
+        run: pnpm --filter desktop exec playwright test --grep @alone --workers=1 --retries=2 --reporter=list
+      - run: pnpm --filter desktop exec playwright test --grep-invert @alone --shard=${{ matrix.shard }}/3 --retries=2 --trace=retain-on-failure --reporter=list,html,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-results.json
       - uses: actions/upload-artifact@v4

@@ -4,9 +4,9 @@ import { session } from './daemon';
 import { floor, openBoard, stage, wheelTo } from './atelier-board';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
-// CI records a trace of every test, which films the page: on a runner that draws without a GPU, that alone takes a pan past its limit
-// (measured there: 1000 ms without it, 1050 to 1300 ms with it, and up to 2900 ms beside another test). `trace` is a worker's option:
-// it needs this file of its own.
+// The runners of CI draw without a GPU: whatever draws beside the board is counted with it. So CI runs what is tagged @alone by itself
+// (e2e.yml), and this file has no trace, which films the page. `trace` is a worker's option: it needs a file of its own.
+// Measured there, for sixty frames: 1000 ms so, 1050 to 1300 ms with the trace, 1900 to 2600 ms beside another test.
 test.use({ trace: 'off' });
 test.setTimeout(60_000);
 
@@ -16,7 +16,7 @@ const CROWD: Session[] = NAMES.map((name, i) => session(name.toLowerCase(), { na
   state: (['working', 'idle', 'working', 'waiting_permission'] as const)[i % 4]!, ...(i % 3 === 0 ? { cwd: '/w/website', project: 'website' } : i % 3 === 1 ? { cwd: '/w/ledge', project: 'ledge' } : { cwd: '/tmp/x', project: 'x' }) }));
 const CHATTER = CROWD.flatMap((s, i) => [3, 6].flatMap(k => (i + k < CROWD.length ? [{ a: s.id, b: CROWD[i + k]!.id, n: i % 9 + 1, at: new Date().toISOString() }] : []))).slice(0, 40);
 
-test('30 agents: 60 frames in at most 1200 ms while panning', async ({ page }) => {
+test('30 agents: 60 frames in at most 1200 ms while panning', { tag: '@alone' }, async ({ page }) => {
   await openBoard(page, { sessions: CROWD, links: CHATTER });
   await wheelTo(page, 100);
   const at = await floor(page);
