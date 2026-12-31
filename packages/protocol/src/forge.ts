@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { ModelIdSchema, EffortSchema } from './models.js';
+import { RoleIdSchema } from './roleTypes.js';
+import { ToolSchema } from './session.js';
 import { RefusalCodeSchema } from './refusal.js';
 
 /**
@@ -225,7 +228,11 @@ export const PrDetailSchema = z.object({
   mergeBlockers: z.array(z.string()),
   /** The verdicts the forge offers this account here, for the publication of a review; absent: none is known (an older daemon, a
    *  request no longer open). Without `changes`, a review that asks for changes can only be sent as comments. */
-  verdicts: z.preprocess(v => (Array.isArray(v) ? v.filter(x => known(PR_VERDICTS, x)) : undefined), z.array(z.enum(PR_VERDICTS)).optional())
+  verdicts: z.preprocess(v => (Array.isArray(v) ? v.filter(x => known(PR_VERDICTS, x)) : undefined), z.array(z.enum(PR_VERDICTS)).optional()),
+  /** Its source branch is in another repository: an agent may review it, not correct it. Absent: not known. */
+  fork: z.boolean().optional(),
+  /** Its repository is already on this machine: an agent needs no clone. Absent: not known. */
+  here: z.boolean().optional()
 });
 export type PrDetail = z.infer<typeof PrDetailSchema>;
 
@@ -350,13 +357,39 @@ export type PrTextAt = z.infer<typeof PrTextAtSchema>;
 export const PrTextSchema = z.object({
   id: z.string().min(1).max(100), at: PrTextAtSchema, body: z.string().max(FORGE_BODY_MAX), why: z.string().max(FORGE_BODY_MAX).optional(),
   headSha: z.string().min(1).max(64), /** `owner`, or the id of the session that wrote it. */ by: z.string().min(1).max(200),
-  state: z.enum(['proposed', 'kept', 'dropped', 'sending', 'sent', 'failed', 'unsure']), error: z.string().optional(), forgeId: z.string().optional()
+  state: z.enum(['proposed', 'kept', 'dropped', 'sending', 'sent', 'failed', 'unsure']), error: z.string().optional(),
+  /** Its id on the forge once sent; for a `request`, the web address of the one opened. */ forgeId: z.string().optional(),
+  /** How much the agent makes of its remark. */ level: z.enum(['important', 'remark']).optional().catch(undefined),
+  /** Why a text once kept is to sort again: its thread was answered, or its line changed. */ note: z.enum(['answered', 'moved']).optional().catch(undefined)
 });
 export type PrText = z.infer<typeof PrTextSchema>;
+/** One request handed to an agent (spec 2026-12-31-mr-pr, §7); one at a time for a request, the last one kept once it is over. */
+export const MandateSchema = z.object({
+  /** The request's `prKey`. */ key: z.string().min(1).max(2048),
+  kind: z.enum(['fix', 'review']),
+  /** `cloning`: the repository is being fetched, there is no session yet; `stopped`: the session ended before the agent said it was done. */
+  state: z.enum(['cloning', 'working', 'done', 'failed', 'stopped']),
+  startedAt: z.string().datetime(),
+  /** The agent's session, once there is one; its tool and its name stay after it. */
+  session: z.string().optional(), tool: ToolSchema.optional(), name: z.string().optional(),
+  /** The threads handed over; empty: the whole request. `followUp`: corrected in a request of its own. */
+  threads: z.array(z.string()), followUp: z.boolean(),
+  /** What the agent said when it was done, and the file to begin with. */
+  summary: z.string().optional(), startWith: z.string().optional(),
+  /** What the agent found of earlier remarks: said on the page, never sent. */
+  checks: z.array(z.object({ threadId: z.string(), ok: z.boolean(), body: z.string() })).optional(),
+  error: z.string().optional(),
+  /** « Fusionner ensuite »: `head`, the commit the agent announced, the only one merged; `until`: given up then; `reason`: why it waits
+   *  or was cancelled, a `mergeBlockers` code or `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
+  mergeAfter: z.object({ state: z.enum(['waiting', 'merged', 'cancelled']), until: z.string().datetime(), head: z.string().optional(), reason: z.string().optional() }).optional()
+});
+export type Mandate = z.infer<typeof MandateSchema>;
 /** The whole desk, by `prKey`, after each snapshot and on every change. */
 export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), hidden: z.record(z.string()), seen: z.record(z.record(z.string())),
   /** The texts of each request's review; absent from an older daemon. One a front cannot read is left out. */
-  texts: z.record(z.preprocess(v => (Array.isArray(v) ? v.filter(t => PrTextSchema.safeParse(t).success) : v), z.array(PrTextSchema))).optional() });
+  texts: z.record(z.preprocess(v => (Array.isArray(v) ? v.filter(t => PrTextSchema.safeParse(t).success) : v), z.array(PrTextSchema))).optional(),
+  /** The requests handed to an agent; absent from an older daemon. One a front cannot read is left out. */
+  mandates: z.preprocess(v => (Array.isArray(v) ? v.filter(m => MandateSchema.safeParse(m).success) : v), z.array(MandateSchema).optional()) });
 export type ForgeDeskMessage = z.infer<typeof ForgeDeskMessageSchema>;
 /** `null` takes the mark back. */
 const ForgeDeskChangeSchema = z.object({
@@ -378,3 +411,22 @@ export const ForgeTextSetSchema = z.object({
 export type ForgeTextSet = z.infer<typeof ForgeTextSetSchema>;
 export const ForgeTextReplySchema = z.object({ type: z.literal('forge.text.reply'), requestId: z.string(), ok: z.boolean(), id: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeTextReply = z.infer<typeof ForgeTextReplySchema>;
+
+/** Client → its local daemon: hands a request to an agent, one that runs (`session`) or a new one (`launch`), in a copy of its own. Only the
+ *  owner's own request, not from a fork, is given to `fix`. `mergeAfter`: Ledge merges it once all is met. */
+export const ForgeDelegateSchema = z.object({
+  type: z.literal('forge.delegate'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500),
+  session: z.string().min(1).max(200).optional(),
+  launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional() }).optional(),
+  kind: z.enum(['fix', 'review']), threads: z.array(z.string().min(1).max(200)).max(PR_TEXTS_MAX), followUp: z.boolean(), mergeAfter: z.boolean(),
+  prompt: z.string().max(FORGE_BODY_MAX)
+});
+export type ForgeDelegate = z.infer<typeof ForgeDelegateSchema>;
+/** Given once the mandate is kept; the clone and the launch go on, told by `forge.desk`. `busy`: the request is already handed over. */
+export const ForgeDelegateReplySchema = z.object({ type: z.literal('forge.delegate.reply'), requestId: z.string(), ok: z.boolean(), session: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeDelegateReply = z.infer<typeof ForgeDelegateReplySchema>;
+/** Client → its local daemon: gives up the merge a mandate waits for (`mergeAfter: null`). */
+export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), mergeAfter: z.null() });
+export type ForgeMandateSet = z.infer<typeof ForgeMandateSetSchema>;
+export const ForgeMandateReplySchema = z.object({ type: z.literal('forge.mandate.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeMandateReply = z.infer<typeof ForgeMandateReplySchema>;

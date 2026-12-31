@@ -564,6 +564,26 @@ describe('multi-machine connections', () => {
       server.emit({ type: 'forge.reviewers.reply', requestId: last(server).requestId, ok: true, people: [{ login: 'pim', name: 'Pim', knows: true }] });
       expect(await people).toEqual([{ login: 'pim', name: 'Pim', knows: true }]);
     });
+    it('hands a request over on the local daemon only, its session qualified both ways', async () => {
+      const { client, local, server, snapshot } = setup();
+      const ask = { prId: 'gitlab.example/acme/shop#41', session: 'local:same', kind: 'fix' as const, threads: ['d1'], followUp: false, mergeAfter: true, prompt: 'Fix it' };
+      const daemon = { version: '0.98.0', install: 'npm' as const, systemd: true, forge: true, forgeDesk: true, forgeReview: true };
+      local.emit({ ...snapshot, daemon });
+      await expect(client.fleet!.delegate(ask)).rejects.toMatchObject({ code: 'outdated' });
+      local.emit({ ...snapshot, daemon: { ...daemon, forgeMandates: true } });
+      const given = client.fleet!.delegate(ask), sent = local.sent.at(-1) as Extract<ClientMessage, { type: 'forge.delegate' }>;
+      expect(sent).toMatchObject({ ...ask, type: 'forge.delegate', session: 'same' });
+      local.emit({ type: 'forge.delegate.reply', requestId: sent.requestId, ok: true, session: 'same' });
+      expect(await given).toEqual({ session: 'local:same' });
+      local.emit({ type: 'forge.desk', hidden: {}, seen: {}, mandates: [{ key: 'k', kind: 'fix', state: 'working', startedAt: AT, session: 'same', threads: [], followUp: false }] });
+      expect(client.fleet!.desk()!.mandates![0]!.session).toBe('local:same');
+      const cancelled = client.fleet!.cancelMergeAfter('https://GitLab.example/a/');
+      const set = local.sent.at(-1) as Extract<ClientMessage, { type: 'forge.mandate.set' }>;
+      expect(set).toMatchObject({ type: 'forge.mandate.set', key: 'https://gitlab.example/a', mergeAfter: null });
+      local.emit({ type: 'forge.mandate.reply', requestId: set.requestId, ok: false, code: 'not_offered', message: 'merged' });
+      await expect(cancelled).rejects.toEqual({ code: 'not_offered', message: 'merged' });
+      expect(server.sent.filter(m => m.type === 'forge.delegate' || m.type === 'forge.mandate.set')).toEqual([]);
+    });
     it('a daemon without forge: true does not count: its request is « version trop ancienne »', async () => {
       const { client, server } = setup();
       await expect(client.fleet!.prDetail('github.com/x/y#1', 'server')).rejects.toMatchObject({ code: 'outdated' });

@@ -49,3 +49,18 @@ describe('publishing and asking reviewers', () => {
     expect(parseClientMessage({ type: 'forge.reviewers', requestId: 'r', prId: 'p', query: 'pi' }).type).toBe('forge.reviewers');
   });
 });
+
+describe('a request handed to an agent (§7)', () => {
+  const mandate = { key: KEY, kind: 'fix', state: 'working', startedAt: '2026-12-31T10:00:00.000Z', session: 's1', tool: 'claude', name: 'Lou', threads: ['d1'], followUp: false };
+  it('comes with the desk; one a front cannot read is left out, a remark\'s unknown level alone is forgotten', () => {
+    const m = parseServerMessage({ type: 'forge.desk', hidden: {}, seen: {}, mandates: [mandate, { ...mandate, state: 'paused' }], texts: { [KEY]: [{ ...text(), level: 'urgent', note: 'moved' }] } });
+    expect(m.type === 'forge.desk' && m.mandates).toEqual([mandate]);
+    expect(m.type === 'forge.desk' && m.texts![KEY]).toEqual([{ ...text(), note: 'moved' }]);
+  });
+  it('is asked with an agent, and is not something the phone can do', () => {
+    const ask = { type: 'forge.delegate', requestId: 'r', prId: 'p', kind: 'review', threads: [], followUp: false, mergeAfter: false, prompt: 'Read it' };
+    expect(parseClientMessage({ ...ask, launch: { tool: 'claude' } }).type).toBe('forge.delegate');
+    expect(() => parseClientMessage({ ...ask, launch: { tool: 'other' } })).toThrow();
+    expect(PhoneClientMessageSchema.safeParse({ ...ask, op: '018f0c1e-7b7a-7c1e-8a55-1234567890ab' }).success).toBe(false);
+  });
+});
