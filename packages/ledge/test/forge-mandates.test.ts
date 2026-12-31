@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ForgeActionSchema, ForgeDelegateSchema, prKey, type ForgeDelegate, type MergeEnd, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
+import { ForgeActionSchema, ForgeDelegateSchema, PrProposalSchema, prKey, type ForgeDelegate, type MergeEnd, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
 import type { Closed, CopyRequest } from '../src/daemon/forge/copies.js';
 import { createForgeDesk, DESK_KEEP_MS } from '../src/daemon/forge/desk.js';
 import { createMandates, lineIn, LOOK_AGAIN_MS, MERGE_WAIT_MS, type StartRequest } from '../src/daemon/forge/mandates.js';
@@ -271,6 +271,19 @@ describe('the agent\'s texts', () => {
     for (const l of lines) expect(parseLedgeCommand(l.slice(2).split(' ').slice(0, 4).join(' '))).toMatchObject({ cmd: 'pr' });
     expect((await h.m.command('new', '41', { op: 'show' })).show).toBeDefined();
     expect(PR_USAGE).not.toMatch(/ #41/);
+  });
+  // A light model fills in the example it is given: a follow-up only told of in the rules was left out by a real one.
+  it('the example of texts holds the follow-up when one is asked for, and can be read', async () => {
+    const example = (prompt: string) => JSON.parse(/ --file <fichier\.json> .*?(\{ "head".*\] \})/.exec(prompt)![1]!) as { texts: Array<{ at: { kind: string; target?: string } }> };
+    const kinds = async (o: Partial<ForgeDelegate>) => { dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-')); const e = example((await handed(o)).w.starts[0]!.prompt); expect(PrProposalSchema.safeParse({ ...e, head: HEAD }).error).toBeUndefined(); return e.texts; };
+    expect((await kinds({ followUp: true }))[0]!.at).toMatchObject({ kind: 'request', target: 'main' });
+    expect((await kinds({})).map(t => t.at.kind)).toEqual(['reply', 'line', 'general']);
+  });
+  it('its texts are in the language of those they are for: they go out in the owner\'s name', async () => {
+    for (const o of [{}, { followUp: true }, { kind: 'review' as const }]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-'));
+      expect((await handed(o)).w.starts[0]!.prompt).toContain('chaque réponse dans la langue du fil');
+    }
   });
   it('no command a session has publishes, approves, comments or merges', async () => {
     for (const { shape } of ForgeActionSchema.options) {
