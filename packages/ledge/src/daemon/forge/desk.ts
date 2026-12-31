@@ -1,15 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ForgeDeskEntrySchema, prKey, type ForgeDeskChange, type ForgeDeskMessage, type PullRequest } from '@ledge/protocol';
+import { ForgeDeskEntrySchema, PR_TEXTS_MAX, prKey, PrTextSchema, type ForgeDeskChange, type ForgeDeskMessage, type ForgeTextSet, type PrText, type PullRequest } from '@ledge/protocol';
 import { z } from 'zod';
 import { renameRetry } from '../../fs-retry.js';
 import { log } from '../../log.js';
+import { ForgeRefusal } from './types.js';
 
 /**
  * What the owner did with the pull and merge requests, on this machine (docs/superpowers/specs/2026-12-31-mr-pr-design.md, §8): the ones
- * hidden and the files marked « Vu », by the request's web address so that every window, and every machine that reads it, share them.
- * Nothing here goes to a forge.
+ * hidden, the files marked « Vu » and the texts of the review being written, by the request's web address so that every window, and every
+ * machine that reads it, share them. Nothing here goes to a forge: `publish.ts` sends the texts and marks them here.
  */
 
 /** How long an entry outlives its request, once closed or no longer listed by a forge that does answer. */
@@ -22,7 +24,9 @@ export const DESK_SEEN_MAX = 5000;
  * `listed`: this daemon has read the request itself. One only another machine reads is never taken for gone, as nothing here could tell.
  * `goneAt`: since when it is closed, or no longer listed.
  */
-const EntrySchema = ForgeDeskEntrySchema.extend({ listed: z.literal(true).optional(), goneAt: z.string().optional() });
+const TextSchema = PrTextSchema.extend({ /** When it last went to the forge, to find it there when no answer came. */ sentAt: z.number().optional() });
+export type DeskText = z.infer<typeof TextSchema>;
+const EntrySchema = ForgeDeskEntrySchema.extend({ texts: z.array(TextSchema).optional(), listed: z.literal(true).optional(), goneAt: z.string().optional() });
 type Entry = z.infer<typeof EntrySchema>;
 const FileSchema = z.object({ version: z.literal(1), requests: z.record(EntrySchema) });
 
@@ -31,6 +35,15 @@ export interface ForgeDesk {
   onChange(cb: () => void): () => void;
   /** Applies a change and writes the file; throws when it could not be kept, the change then undone. */
   set(url: string, change: ForgeDeskChange): Promise<void>;
+  /** Writes one text of the review of a request, and gives its id. Throws ForgeRefusal for one on its way (`busy`) or sent
+   *  (`not_offered`), or the disk's error, nothing then changed. An unsure one can only be dropped. */
+  setText(url: string, text: ForgeTextSet['text']): Promise<string>;
+  /** The texts of a request, as kept. */
+  texts(url: string): DeskText[];
+  /** Marks texts as they go. When the disk refuses it, the change is undone and it throws; `happened`: it stays in memory, as it is true. */
+  mark(url: string, ids: readonly string[], change: Pick<PrText, 'state'> & Partial<Pick<DeskText, 'error' | 'forgeId' | 'sentAt'>>, happened?: boolean): Promise<void>;
+  /** The owner cannot change these texts until the function given back is called. */
+  hold(url: string, ids: readonly string[]): () => void;
   /** Drops the entries whose request is gone. `hosts`: the forges whose lists were all read; the others' entries are left alone. */
   sync(prs: readonly PullRequest[], hosts: ReadonlySet<string>): void;
 }
@@ -51,6 +64,9 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       catch (e) { log(`forge desk: ${path} cannot be read, and was not set aside: ${(e as Error).message}`); }
     }
   }
+  // On its way when the daemon stopped: nobody knows whether it arrived.
+  for (const e of requests.values()) for (const t of e.texts ?? []) if (t.state === 'sending') t.state = 'unsure';
+  const held = new Set<string>();
   const listeners = new Set<() => void>();
   let writing: Promise<unknown> = Promise.resolve();
   /** Writes the file whole, one write after the other, with what the desk holds when its turn comes. */
@@ -69,14 +85,27 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
   const changed = () => { for (const cb of listeners) cb(); };
   /** One entry replaced, or dropped once it says nothing any more. */
   const put = (key: string, e: Entry | undefined): void => {
-    if (e && (e.hidden !== undefined || Object.keys(e.seen ?? {}).length)) requests.set(key, e); else requests.delete(key);
+    if (e && (e.hidden !== undefined || Object.keys(e.seen ?? {}).length || e.texts?.length)) requests.set(key, e); else requests.delete(key);
   };
+
+  /** Replaces one text by what it is now, whatever else changed in its request meanwhile; undefined: takes it out. */
+  const putText = (key: string, id: string, t: DeskText | undefined): void => {
+    const cur = requests.get(key), texts = cur?.texts ?? [];
+    const next = texts.some(x => x.id === id) ? texts.flatMap(x => (x.id !== id ? [x] : t ? [t] : [])) : t ? [...texts, t] : texts;
+    const { texts: _t, ...rest } = cur ?? {};
+    put(key, { ...rest, ...(next.length ? { texts: next } : {}) });
+  };
+  /** Not worth keeping once its request is over: gone to the forge, put aside, or never written. */
+  const done = (t: DeskText): boolean => t.state === 'sent' || t.state === 'dropped' || !t.body.trim();
 
   return {
     state() {
-      const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {};
-      for (const [k, e] of requests) { if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen; }
-      return { type: 'forge.desk', hidden, seen };
+      const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {}, texts: Record<string, PrText[]> = {};
+      for (const [k, e] of requests) {
+        if (e.texts?.length) texts[k] = e.texts.map(({ sentAt: _s, ...t }) => t);
+         if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen;
+      }
+      return { type: 'forge.desk', hidden, seen, ...(Object.keys(texts).length ? { texts } : {}) };
     },
     onChange(cb) { listeners.add(cb); return () => { listeners.delete(cb); }; },
     async set(url, change) {
@@ -106,6 +135,35 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       }
       changed();
     },
+    texts(url) { return (requests.get(prKey(url))?.texts ?? []).map(t => ({ ...t })); },
+    async setText(url, { id, ...text }) {
+      const key = prKey(url), texts = requests.get(key)?.texts ?? [], had = id === undefined ? undefined : texts.find(t => t.id === id);
+      if (id !== undefined && !had) throw new ForgeRefusal('unavailable', 'this text is no longer kept');
+      if (had?.state === 'sent') throw new ForgeRefusal('not_offered', 'this text was sent');
+      if (had && (held.has(had.id) || had.state === 'sending' || (had.state === 'unsure' && text.state !== 'dropped'))) throw new ForgeRefusal('busy', 'this text is on its way');
+      if (!had && (texts.length >= PR_TEXTS_MAX || (!requests.has(key) && requests.size >= DESK_REQUESTS_MAX))) throw new ForgeRefusal('not_offered', 'too many texts are kept');
+      const next: DeskText = { id: had?.id ?? randomUUID(), by: had?.by ?? 'owner', ...(had?.why !== undefined ? { why: had.why } : {}), ...text };
+      putText(key, next.id, next);
+      try { await write(); }
+      catch (e) { if (requests.get(key)?.texts?.find(t => t.id === next.id) === next) putText(key, next.id, had); throw e; }
+      changed();
+      return next.id;
+    },
+    async mark(url, ids, change, happened) {
+      const key = prKey(url), before = (requests.get(key)?.texts ?? []).filter(t => ids.includes(t.id));
+      for (const { error: _e, ...t } of before) putText(key, t.id, { ...t, ...change });
+      try { await write(); }
+      catch (e) {
+        if (!happened) for (const t of before) putText(key, t.id, t);
+        else changed();
+        throw e;
+      }
+      changed();
+    },
+    hold(url, ids) {
+      for (const id of ids) held.add(id);
+      return () => { for (const id of ids) held.delete(id); };
+    },
     sync(prs, hosts) {
       const by = new Map(prs.map(p => [prKey(p.url), p] as const));
       let moved = false, dropped = false;
@@ -114,7 +172,13 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
         const closed = p && (p.state === 'merged' || p.state === 'closed');
         // Not listed: gone only when this daemon listed it once, and its forge answered in full.
         const goneAt = closed ? p.updatedAt : p ? undefined : e.goneAt ?? (e.listed && hosts.has(hostOf(key)) ? new Date(now()).toISOString() : undefined);
-        if (goneAt !== undefined && now() - Date.parse(goneAt) >= DESK_KEEP_MS && (p || hosts.has(hostOf(key)))) { requests.delete(key); moved = dropped = true; continue; }
+        if (goneAt !== undefined && now() - Date.parse(goneAt) >= DESK_KEEP_MS && (p || hosts.has(hostOf(key)))) {
+          // What the owner wrote and never sent is not lost with the request.
+          const left = (e.texts ?? []).filter(t => !done(t));
+          if (left.length && left.length === e.texts!.length && e.hidden === undefined && !e.seen) continue;
+          if (left.length) requests.set(key, { texts: left, goneAt, ...(e.listed ? { listed: true as const } : {}) }); else requests.delete(key);
+          moved = dropped = true; continue;
+        }
         if (goneAt === e.goneAt && (!p || e.listed)) continue;
         const { goneAt: _g, ...rest } = e;
         requests.set(key, { ...rest, ...(p ? { listed: true as const } : {}), ...(goneAt !== undefined ? { goneAt } : {}) });

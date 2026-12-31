@@ -1,3 +1,4 @@
+import { gitlabVerdicts } from './gitlab-review.js';
 import { prIdOf, type PipeStatus, type PrRole, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
@@ -22,7 +23,7 @@ const listQuery = (without: ReadonlySet<string>): string => `query($p: ID!, $b: 
 /** The pages are followed to the end (review of 190032f7); past this many, the list is reported incomplete rather than cut silently. */
 const MAX_PAGES = 20;
 interface GlListNode extends GlTold { iid: string; state: string; sourceBranch: string; updatedAt: string; sourceProject?: { fullPath: string } | null }
-interface GlApprovals { approved?: boolean; approvals_required?: number; approvals_left?: number; approved_by?: Array<{ user?: GlUser }> }
+interface GlApprovals { approved?: boolean; approvals_required?: number; approvals_left?: number; approved_by?: Array<{ user?: GlUser }>; user_can_approve?: boolean; user_has_approved?: boolean }
 interface GlNote { id: number; type?: string | null; body: string; author?: GlUser; created_at: string; system?: boolean; resolvable?: boolean; resolved?: boolean;
   position?: { new_path?: string; old_path?: string; new_line?: number | null; old_line?: number | null; head_sha?: string } | null }
 interface GlDiscussion { id: string; individual_note?: boolean; notes: GlNote[] }
@@ -417,6 +418,8 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       const ended = mr.head_pipeline?.finished_at;
       const pr = prWith(present<Told>({ stages: jobs.length ? stages.map(s => stageOf(jobs.filter(j => j.columnName === s).map(j => j.status))) : undefined, pipelineEndedAt: ended ? iso(ended) : undefined,
         failed: bad ? failedJob(bad.name, bad.failure_reason) : undefined, changesBy: rv.filter(r => r.state === 'changes').map(r => r.name) }));
+      const verdicts = await gitlabVerdicts(mr.state === 'opened', approvals, (mr.reviewers ?? []).some(u => u.username === opts.me),
+        async () => (await getJson<unknown[]>(repo, `${base}/draft_notes`)).length > 0);
       return {
         pr, description: mr.description ?? '', author: mr.author?.username ?? '?', reviewers: rv, labels: mr.labels ?? [],
         issues: closes.map(i => `#${i.iid}`), jobs, ...(log ? { log } : {}), threads, files,
@@ -424,7 +427,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         ...(after ? { afterMerge: glStatus(after) } : {}), ...(sinceMe ? { sinceMe } : {}),
         // The head comes from the forge: shown only when it is a commit id, so the line stays one shell command.
         mergeCommand: shellJoin('glab', ['api', '--hostname', repo.host, '--method', 'PUT', mergePath(repo, iid), '-H', 'Content-Type: application/json', '--input', '-']) + (SHA.test(mr.sha) ? `  # {"sha":"${mr.sha}"}` : ''),
-        mergeBlockers: mergeBlockersOf(pr)
+        mergeBlockers: mergeBlockersOf(pr), verdicts
       };
     },
 

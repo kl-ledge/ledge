@@ -204,6 +204,7 @@ describe('GitLab detail', () => {
     expect(d.log?.text).toMatch(/ERROR: Job failed: exit code 2$/);
     expect(d.log?.text).not.toMatch(/^section_(?:start|end):|\u001b|^\d\d[OE]\b|^\d{4}-\d\d-/m);
     expect(d.mergeBlockers).toEqual(['approvals', 'changes_requested']);
+    expect(d.verdicts).toEqual(['comment']);
   });
 
   it('draws the mockup gl-41: build ok, test fail, deploy:staging skip, three columns', async () => {
