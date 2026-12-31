@@ -226,12 +226,14 @@
 .board-popup[data-tail][data-side="left"]::after { left: auto; right: -8px; border-width: 1px 1px 0 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .board-popup-head { flex: none; display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--at-line); border-radius: 13px 13px 0 0; background: var(--at-side); user-select: none; }
 .board-popup-head > :is(.logo, svg) { flex: none; display: grid; }
-.board-popup-head > b { min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-popup-state { --s: var(--at-ink2); flex: 1; min-width: 0; font-size: 12px; color: color-mix(in oklab, var(--s) 72%, var(--at-ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What it does is read whole: the name is cut first. */
+.board-popup-head > b { flex: 0 99999 auto; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-popup-state { --s: var(--at-ink2); flex: 1 1 auto; min-width: 0; font-size: 12px; color: color-mix(in oklab, var(--s) 72%, var(--at-ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-popup-state:is(.is-work, .is-starting) { --s: var(--info); }
 .board-popup-state.is-approval { --s: var(--approval-text); }
 .board-popup-state.is-question { --s: var(--warning); }
 .board-popup-state.is-error { --s: var(--danger-text); }
+.board-popup-head .view-switch button { padding: 0 8px; }
 .board-popup-gap { flex: 1; }
 .board-popup-act { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--at-ink2); cursor: pointer; }
 .board-popup-act:hover { background: var(--at-raise); color: var(--at-ink); }

@@ -552,6 +552,25 @@ describe('the open tasks', () => {
     expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
   });
 
+  // The fleet knows the local daemon's tasks alone: nothing is told of another machine's, not even that there are none.
+  const far = session('Nas', { machineId: 'srv', machineName: 'NAS' });
+  far.id = 'srv:nas';
+
+  it('an agent of another machine has no tab for its tasks', () => {
+    render(app([...TEAM, far], { tasks: TASKS }));
+    click(agent('Nas'));
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
+  });
+
+  it.each([['srv:nas', B], [B, 'srv:nas']])('an exchange with one is its messages alone, without tabs (%s, %s)', (a, b) => {
+    const { container } = render(app([...TEAM, far], { links: [{ a, b, n: 3, at: soon() }], tasks: TASKS }));
+    click(screen.getByRole('button', { name: /^Read the exchange between .*Nas/ }));
+    expect(container.ownerDocument.querySelector('.board-popup.is-pair')).not.toBeNull();
+    expect(inside().queryByRole('tab')).toBeNull();
+    expect(popup()).not.toHaveTextContent('No task running or waiting.');
+    expect(popup()!.querySelector('.board-popup-body')!.childElementCount).toBeGreaterThan(0);
+  });
+
   it("a relieved session's go to the one drawn in its place", () => {
     const heir = session('Zed', { relieves: { id: B, name: 'Ben', at: soon() }, state: 'working' });
     render(app([...TEAM.map(s => (s.name === 'Ben' ? { ...s, state: 'exited' as const } : s)), heir], { tasks: [TASKS[0]!] }));
@@ -571,7 +590,7 @@ describe('beside its agent', () => {
       const place = () => /(-?\d+)px (-?\d+)px/.exec(popup()!.style.translate)!.slice(1).map(Number) as [number, number];
       const middle = () => { const node = agent('Cleo').parentElement!, [x, , s] = world(); return (parseFloat(node.parentElement!.style.left) + parseFloat(node.style.left)) * s + x; };
       const [x] = place(), at = middle();
-      expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
+      expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
       // Its circle, then the space for the tail.
       expect(popup()!.dataset.side).toBe('right');
       expect(x - at).toBeGreaterThanOrEqual(54);
@@ -614,7 +633,7 @@ describe('the stage changes size', () => {
     resize(900);
     expect(middle()).toBeCloseTo(675, 0);
     expect(popup()!.dataset.side).toBe('left');
-    expect(left() + 440).toBeLessThan(675 - 40);
+    expect(left() + 480).toBeLessThan(675 - 40);
   });
 
   it.each([['moved by hand', true], ['whole in its window', false]])('no side free, on a board %s: the board slides', (_, moved) => {
@@ -623,8 +642,8 @@ describe('the stage changes size', () => {
     if (moved) bring(400); else click(screen.getByRole('button', { name: /^Fit/ }));
     resize(700);
     const x = left(), at = middle();
-    expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
-    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 440).toBeGreaterThan(50);
+    expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
+    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 480).toBeGreaterThan(50);
   });
 });
 

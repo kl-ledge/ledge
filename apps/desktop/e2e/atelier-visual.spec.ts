@@ -136,6 +136,11 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await near('chat-zoom', popup(page), 4);
     await popup(page).getByRole('tab', { name: lang === 'fr' ? /^Tâches/ : /^Tasks/ }).click();
     await near('chat-tasks-zoom', popup(page), 4);
+    const named = TEAM(lang).find(s => s.id === 'otto')!;
+    daemon.upsert({ ...named, label: lang === 'fr' ? 'Publication de la version' : 'Publishing the release' });
+    await expect(popup(page).locator('.board-popup-head > b')).not.toHaveText('Otto');
+    await near('chat-name-zoom', popup(page).locator('.board-popup-head'), 4);
+    daemon.upsert(named);
     await page.keyboard.press('Escape');
     await expect(popup(page)).toHaveCount(0);
 
