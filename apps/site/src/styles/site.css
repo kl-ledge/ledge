@@ -151,6 +151,14 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .rig__fact { border-top: 1px solid var(--violet-line-strong); padding-top: 16px; }
 .rig__fact dt { font-weight: 600; font-size: var(--text-term); }
 .rig__fact dd { margin: 6px 0 0; color: var(--violet-ink-soft); font-size: var(--text-detail); }
+/* The path of an issue, from GitHub to the team. */
+.rig__issues { border-top: 1px solid var(--violet-line-strong); padding-top: 28px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.rig__issues h3 { margin: 0; }
+.rig__issues-text { margin: 0; color: var(--violet-ink); max-width: 720px; }
+.rig__path { margin: 12px 0 0; padding: 0; list-style: none; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+.rig__path li { position: relative; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--violet-line-strong); border-radius: var(--radius-step); padding: 18px 20px; }
+.rig__path li + li::before { content: '→'; position: absolute; left: -36px; width: 36px; text-align: center; top: 50%; transform: translateY(-50%); color: var(--violet-ink-soft); }
+.rig__path span { color: var(--violet-ink-soft); font-size: var(--text-detail); }
 .rig__note { margin: 0; font-size: var(--text-small); color: var(--violet-hint); }
 .rig__link { color: var(--violet-ink); display: inline-block; padding: 12px 0; }
 
@@ -301,6 +309,17 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .do summary { padding: 11px 0; cursor: pointer; font-weight: 600; } /* no `display`: the browser's triangle says it unfolds */
 .do details[open] { padding-bottom: 16px; }
 .do details > * + * { margin-top: 10px; }
+/* Options and terms: what it is on the left, what it does on the right. */
+.options { margin: 6px 0; }
+.option { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 6px 28px; padding: 16px 0; border-top: 1px solid var(--line); }
+.option:last-child { border-bottom: 1px solid var(--line); }
+.option dt { font-weight: 600; }
+.option dd { margin: 0; color: var(--ink-soft); }
+.option__takes { margin-left: 8px; font: 13px var(--font-mono); color: var(--ink-muted); }
+.option__usual { display: block; margin-top: 6px; font-weight: 400; font-size: var(--text-small); color: var(--ink-muted); overflow-wrap: anywhere; }
+.option__usual b { color: var(--ink-soft); font-weight: 600; }
+.option .option__change { margin-top: 6px; }
+.option__change b { color: var(--ink); font-weight: 600; }
 .cb { background: var(--black); border: 1px solid var(--line-strong); border-radius: var(--radius-field); min-width: 0; }
 .cb__bar { display: flex; align-items: center; min-height: 36px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--terminal-line); }
 .cb__where { font-size: 13px; color: var(--ink-dim); }
@@ -371,6 +390,9 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
   .phones__screen--front { order: -1; margin-bottom: -10%; }
   .rig-wrap { margin-bottom: 0; }
   .rig-phone { display: none; }
+  .option { grid-template-columns: minmax(0, 1fr); }
+  .rig__path { grid-template-columns: minmax(0, 1fr); }
+  .rig__path li + li::before { content: '↓'; left: 0; right: 0; width: auto; top: -18px; }
   .all__group { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .all__name { border-top: 0; padding: 0 0 12px; }
   .setup-head__copy { padding-top: 40px; }

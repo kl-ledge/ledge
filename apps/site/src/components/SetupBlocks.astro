@@ -1,7 +1,7 @@
 ---
 import { site } from '../config.ts';
 import { mediaFor } from '../data/media.ts';
-import { setups, shots, type Block } from '../data/setups.ts';
+import { issueSettings, setups, shots, type Block, type IssueSettingId } from '../data/setups.ts';
 import { prose, type Locale } from '../i18n/index.ts';
 import Command from './Command.astro';
 
@@ -30,5 +30,32 @@ const addresses: Record<string, string> = {
       <figcaption>{block.alt}</figcaption>
     </figure>
   );
-  return <details><summary>{block.summary}</summary><Astro.self blocks={block.blocks} lang={lang} /></details>;
+  if ('terms' in block) return (
+    <dl class="options">
+      {block.terms.map(({ term, text }) => (
+        <div class="option"><dt set:html={prose(term, addresses)} /><dd set:html={prose(text, addresses)} /></div>
+      ))}
+    </dl>
+  );
+  if ('settings' in block) return (
+    <dl class="options">
+      {(Object.keys(issueSettings) as IssueSettingId[]).map(id => {
+        const { flag, takes, ...known } = issueSettings[id];
+        const { what, change, usual } = block.settings[id];
+        return (
+          <div class="option">
+            <dt>
+              <code class="code code--amber">{flag}</code>{takes && <code class="option__takes">{takes}</code>}
+              <span class="option__usual">{block.usual} <b>{usual ?? ('usual' in known ? known.usual : '')}</b></span>
+            </dt>
+            <dd>
+              <p set:html={prose(what, addresses)} />
+              <p class="option__change"><b>{block.change}</b> <Fragment set:html={prose(change, addresses)} /></p>
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+  return <details><summary set:html={prose(block.summary, addresses)} /><Astro.self blocks={block.blocks} lang={lang} /></details>;
 })}
