@@ -16,6 +16,7 @@ Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
 - **Atelier :** la zone d'un projet s'agrandit et se resserre avec son nombre d'agents. Avant, elle restait trop grande après un départ.
 - **Atelier :** sous un agent, tu lis ce qu'il fait maintenant, et plus sa première demande. Le coin de Ledge et les boutons « Détacher » et « Ramener » n'y sont plus : le menu de l'onglet détache et ramène l'Atelier.
+- **Missions :** une question que tu écris depuis une carte « En cours » arrive signée à l'agent, et reste sur la carte avec sa réponse. Avant, l'agent ne savait pas qui lui écrivait ni comment répondre.
 - **Téléphone :** l'image d'une question ouverte trop tôt finit par s'afficher. Ouverte avant que l'app soit reconnectée à ton PC, elle affichait « Image indisponible » et ne réessayait jamais.
 - **Ligne de commande :** la sortie d'une commande `ledge` envoyée à un autre programme n'est plus coupée à 64 Ko, par exemple avec `ledge status --json`.
 
