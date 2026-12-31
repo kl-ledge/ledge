@@ -1,33 +1,52 @@
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useRef, type JSX } from 'react';
 import { useI18n } from '../i18n/lang';
 import { useWriting, type LineText, type Review } from './review';
+
+/** The comment being typed, and where in it: a push can move it to another line of the page, and the keyboard follows. */
+let typing: { id: string; from: number; to: number } | null = null;
 
 /** The user's comment on a line (docs/mockups/mr-pr/index.html, « Ton commentaire »): written there and kept as it is typed, then in the
  *  review with « Garder », where « Modifier » takes it back. */
 export function LineComment({ text, review, gone, focus }: { text: LineText; review: Review; /** Its line is no longer there. */ gone: boolean; /** Just asked for: the field takes the keyboard. */ focus: boolean }): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
-  const { body, write, flush, error } = useWriting(text, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: text.at, body: b, state, headSha: review.headSha }), () => 'proposed');
+  const { body, write, flush, error } = useWriting(`${review.pr}:${text.id}`, text, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: text.at, body: b, state, headSha: review.headSha }), () => 'proposed');
   const field = useRef<HTMLTextAreaElement>(null);
   const editing = text.state === 'proposed';
-  useEffect(() => { if (focus) field.current?.focus(); }, [focus, editing]);
-  const set = (state: 'proposed' | 'kept' | 'dropped') => { flush(state).catch(() => {}); };
+  /** « Modifier » was pressed here: the field takes the keyboard. */
+  const edited = useRef(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus || edited.current) field.current?.focus(); edited.current = false; }, [focus, editing]);
+  useLayoutEffect(() => {
+    if (typing?.id !== text.id || !field.current) return;
+    const { from, to } = typing;
+    field.current.focus({ preventScroll: true });
+    field.current.setSelectionRange(from, to);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const place = (e: { currentTarget: HTMLTextAreaElement }) => { typing = { id: text.id, from: e.currentTarget.selectionStart, to: e.currentTarget.selectionEnd }; };
+  const set = (state: 'proposed' | 'kept' | 'dropped') => {
+    edited.current = state === 'proposed';
+    // Done with it, the keyboard goes back to the line's « + ».
+    const code = box.current?.closest('.prp-code'), inside = !!box.current?.contains(document.activeElement);
+    flush(state).then(() => { if (state !== 'proposed' && inside) { typing = null; code?.querySelector<HTMLElement>(`[data-plus="${text.at.line}"]`)?.focus(); } }, () => {});
+  };
   const foot = <>
+    {!gone && editing && text.headSha !== review.headSha && <small className="bad">{f.checkLine}</small>}
     {gone && <small className="bad">{f.lineGone}</small>}
     {(text.state === 'failed' || text.state === 'unsure') && <small className="bad">{text.state === 'unsure' ? f.unsure : f.notSent(text.error ?? '')}</small>}
     {error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error))}</small>}
   </>;
   if (!editing) return (
-    <div className="prp-mine">
+    <div className="prp-mine" ref={box}>
       <div className="prs-r"><b>{f.inReview}</b>{/* Perhaps already on the forge: it can be put aside, not changed. */}
         <button type="button" className="prs-btn q" disabled={review.locked || text.state === 'sending'} onClick={() => set(text.state === 'unsure' ? 'dropped' : 'proposed')}>{text.state === 'unsure' ? f.drop : f.edit}</button></div>
       <div className="txt">{text.body}</div>{foot}
     </div>
   );
   return (
-    <div className="prp-mine">
+    <div className="prp-mine" ref={box}>
       <div className="prs-r"><b>{f.yourComment}</b></div>
-      <textarea ref={field} rows={4} className="prp-area" aria-label={f.commentText} value={body} onChange={e => write(e.target.value)}
+      <textarea ref={field} rows={4} className="prp-area" aria-label={f.commentText} value={body} onChange={e => { place(e); write(e.target.value); }}
+        onFocus={place} onSelect={place} onBlur={() => { typing = null; }}
         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing && body.trim()) { e.preventDefault(); set('kept'); } }} />
       {foot}
       <div className="prs-r"><button type="button" className="prs-btn" disabled={!body.trim() || gone} onClick={() => set('kept')}>{f.keep}</button><button type="button" className="prs-btn q" onClick={() => set('dropped')}>{f.drop}</button></div>

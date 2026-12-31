@@ -111,6 +111,9 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     await review.getByRole('button', { name: en ? 'Side by side' : 'Côte à côte' }).click();
     await shot('writing-split');
     await review.getByRole('button', { name: en ? 'Unified' : 'Unifié' }).click();
+    await put([{ ...text('z', 3, '+const old = 1;', 'Ce cas est-il encore utile ?'), at: { kind: 'line', path: 'src/login/legacy.ts', line: 3, side: 'new', code: '+const old = 1;' } }, text('y', 10, '+};', 'Une accolade de trop ?', { state: 'proposed', headSha: '0ld' })]);
+    await expect(review.getByRole('region', { name: 'src/login/legacy.ts' })).toBeVisible();
+    await shot('lost');
     app.forge.actFails.publish = { message: '502 Bad Gateway' };
     await put([text('a', 7, '+const MAX = 5;', 'Cinq essais, c’est peu.', { state: 'failed', error: '502 Bad Gateway' }), text('b', 9, '+  if ((await store.add(KEY + ip)) > MAX) return;', 'Une erreur plus précise ?'), text('c', 13, ' export const count = (ip: string) => store.get(KEY + ip);', 'Utile ?', { state: 'unsure' })]);
     await panel.getByRole('button', { name: en ? 'Retry' : 'Réessayer' }).click();

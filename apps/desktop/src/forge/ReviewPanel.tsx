@@ -27,7 +27,7 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
   const { t } = useI18n();
   const f = t.forge, name = useId(), host = f.host[detail.pr.forge];
   const { lines, general, gone, kept, stopped } = reviewState(detail, review.texts);
-  const note = useWriting(general, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: { kind: 'general' }, body: b, state, headSha: review.headSha }), b => (b.trim() ? 'kept' : 'dropped'),
+  const note = useWriting(`${review.pr}:general`, general, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: { kind: 'general' }, body: b, state, headSha: review.headSha }), b => (b.trim() ? 'kept' : 'dropped'),
     id => review.texts.some(x => x.id === id && x.state === 'sent'));
   const offered = detail.verdicts ?? [], chosen = offered.includes(verdict) ? verdict : offered[0];
   const said = note.body.trim() !== '', sending = publishing.s === 'sending';
@@ -53,8 +53,9 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
           </button>;
         }) : offered.length > 0 && <small>{f.howToComment}</small>}
         {!offered.length ? <small className="fin">{f.reviewShut}</small> : <>
-          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure'} onChange={e => note.write(e.target.value)} />
+          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure' || general?.state === 'sending'} onChange={e => note.write(e.target.value)} />
           {general?.state === 'unsure' && <small className="bad">{f.unsure}</small>}
+          {general?.state === 'failed' && <small className="bad">{f.notSent(general.error ?? '')}</small>}
           {note.error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(note.error))}</small>}
           {offered.length > 1 && <div className="prp-vd" role="radiogroup" aria-label={f.yourReview}>{offered.map(v => <label key={v}><input type="radio" name={name} checked={v === chosen} disabled={sending} onChange={() => onVerdict(v)} />{f.verdict[v]}</label>)}</div>}
           {!offered.includes('changes') && offered.includes('approve') && <small className="fin">{f.noChanges(host)}</small>}

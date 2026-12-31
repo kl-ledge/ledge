@@ -7,7 +7,7 @@ import type { ForgeAction, PrDetail, PrPerson, PrText } from '@ledge/protocol';
 import { LangProvider } from '../../src/i18n/lang';
 import { PrPage } from '../../src/forge/PrPage';
 import { PrsView, type PrsViewProps } from '../../src/forge/PrsView';
-import { commentable, lineGone, type LineText, type TextChange } from '../../src/forge/review';
+import { anchorOf, commentable, lineGone, type LineText, type TextChange } from '../../src/forge/review';
 
 const NOW = Date.parse('2026-12-31T12:00:00.000Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -139,6 +139,86 @@ describe('commenting a line', () => {
   });
 });
 
+describe('what is written is not lost', () => {
+  const field = () => screen.getByRole('textbox', { name: 'Texte du commentaire' });
+  it('not kept, it is still there after another tab, and is tried again', async () => {
+    const { onText, texts } = await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]);
+    onText.mockRejectedValue({ message: 'disque plein' });
+    fireEvent.change(field(), { target: { value: 'Un deux trois' } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Fil/ })); await settle();
+    onText.mockReset();
+    onText.mockImplementation(() => Promise.reject({ message: 'disque plein' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ })); await settle();
+    expect(field()).toHaveValue('Un deux trois');
+    expect(screen.getByText('Texte non gardé : disque plein')).toBeInTheDocument();
+    expect(texts()[0]!.body).toBe('Un');
+    expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', body: 'Un deux trois' }));
+  });
+
+  it('the local daemon stops: the review stays, and what was typed goes once it is back', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = pr(), save = vi.fn((_x: TextChange): Promise<string> => Promise.reject({ message: 'coupé' })), desk = [line('t1', { state: 'proposed', body: 'Un' })];
+      const page = (on: boolean) => <LangProvider lang="fr"><PrPage pr={p} fleet={{ prDetail: () => Promise.resolve(detail(p)), prAct: vi.fn() } as never} agent={null} now={() => NOW} onAskAgent={() => true} onOpenAgent={() => {}} onOpenUrl={() => {}} notify={() => {}} {...(on ? { texts: desk, onText: save } : {})} /></LangProvider>;
+      const r = render(page(true));
+      await act(async () => {});
+      fireEvent.change(field(), { target: { value: 'Un deux' } });
+      r.rerender(page(false));
+      expect(field()).toHaveValue('Un deux');
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      save.mockImplementation(async () => 't1');
+      r.rerender(page(true));
+      await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', body: 'Un deux' }));
+      expect(screen.queryByText(/^Texte non gardé/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a comment whose file has left the request is still read, and put aside', async () => {
+    const { texts } = await show(pr(), {}, [line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } })]);
+    const card = screen.getByRole('region', { name: 'src/old.ts' });
+    expect(card).toHaveTextContent('n’est plus dans les fichiers modifiés');
+    fireEvent.click(within(card).getByRole('button', { name: 'Modifier' })); await settle();
+    fireEvent.click(within(card).getByRole('button', { name: 'Jeter' })); await settle();
+    expect(texts()[0]!.state).toBe('dropped');
+    expect(screen.queryByRole('region', { name: 'src/old.ts' })).toBeNull();
+  });
+
+  it('a push while a comment is typed: the keyboard stays in it, at the same place', async () => {
+    const p = pr(), { again } = await show(p, {}, [line('t1', { state: 'proposed', body: 'Bonjour' })]);
+    act(() => { field().focus(); (field() as HTMLTextAreaElement).setSelectionRange(3, 3); });
+    fireEvent.select(field());
+    await again({ ...p, headSha: 'b'.repeat(40) }, { files: [{ path: 'src/login.ts', added: 3, removed: 1, print: 'x', patch: PATCH.replace(' const a = 1;', '+// new\n const a = 1;') }] });
+    expect(field()).toHaveFocus();
+    expect((field() as HTMLTextAreaElement).selectionStart).toBe(3);
+  });
+
+  it('« Garder » and « Jeter » give the keyboard back to the « + » of the line, « Modifier » to the field', async () => {
+    await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]);
+    act(() => screen.getByRole('button', { name: 'Garder' }).focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(plus(12)).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' })); await settle();
+    expect(field()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' })); await settle();
+    expect(plus(12)).toHaveFocus();
+  });
+});
+
+describe('where a comment goes after a push', () => {
+  const file = (patch: string) => [{ path: 'a.ts', added: 1, removed: 0, patch }];
+  const on = (n: number, code: string) => line('t', { at: { kind: 'line', path: 'a.ts', line: n, side: 'new', code } }) as LineText;
+  const WAS = '@@ -1,2 +1,5 @@\n a();\n+if (x) {\n+  b();\n+}\n c();';
+  const NOW_ = '@@ -1,2 +1,8 @@\n a();\n+if (y) {\n+  z();\n+}\n+if (x) {\n+  b();\n+}\n c();';
+  it('a line that repeats is followed by its neighbours, never taken by its number', () => {
+    expect(anchorOf(on(4, '+}'), file(NOW_), file(WAS))?.line).toBe(7);
+    expect(anchorOf(on(4, '+}'), file(NOW_))).toBeNull();
+    expect(anchorOf(on(4, '+}'), file(WAS))).toBeNull();
+    expect(anchorOf(on(4, '+}'), file(WAS), file(WAS))?.line).toBe(4);
+    expect(anchorOf(on(3, '+  b();'), file(NOW_))?.line).toBe(6);
+  });
+});
+
 describe('publishing', () => {
   it('sends the kept comments and the general message just typed, with the verdict, on the head read', async () => {
     const { prAct, notify, texts } = await show(pr(), {}, [line('t1'), line('t2'), line('t3', { state: 'proposed' })], (_a, set) => { set(all => all.map(x => (x.state === 'kept' ? { ...x, state: 'sent' as const } : x))); return Promise.resolve({}); });
@@ -150,6 +230,20 @@ describe('publishing', () => {
     expect(notify).toHaveBeenCalledWith('Review publiée');
     expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveValue('');
     expect(texts().filter(x => x.state !== 'sent').map(x => x.id)).toEqual(['t3']);
+  });
+
+  it('« Publier » clicked twice right after typing goes once; not before the request has been read', async () => {
+    let done!: () => void;
+    const p = pr(), { prAct, again } = await show(p, {}, [line('t1')], () => new Promise<void>(r => { done = r; }));
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Voilà' } });
+    fireEvent.click(go()); fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledTimes(1);
+    await act(async () => done());
+    await again({ ...p, headSha: 'b'.repeat(40) });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' }));
+    expect(go()).toBeDisabled();
+    await settle();
+    expect(go()).toBeEnabled();
   });
 
   it('has nothing to publish without a word, but approves', async () => {

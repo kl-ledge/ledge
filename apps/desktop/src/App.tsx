@@ -1198,7 +1198,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const a = prAgentOf(p);
         return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge === p.id} onMergeTaken={takePrMerge} gone={!listed}
           {...(forge.desk ? { seen: forge.desk.seen[prKey(p.url)] ?? NO_SEEN, onSeen: (path: string, print: string | null) => fleet!.setDesk(p.url, { seen: { path, print } }) } : {})}
-          {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x) } : {})} reviewers={listed ? reviewersOf(p) : null}
+          {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x).catch((e: { code?: string }) => { throw e?.code === 'offline' ? { message: t.forge.machineOffline(machineLabel('local')) } : e; }) } : {})} reviewers={listed ? reviewersOf(p) : null}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}

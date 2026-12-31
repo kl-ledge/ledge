@@ -60,9 +60,19 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
     setFresh(null);
     if (empty) setTimeout(() => setFresh(empty.id)); else onWrite(to).then(setFresh, () => {});
   });
-  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, texts: mine.filter(y => y.at.path === x.path), ...(onAdd ? { onAdd } : {}) };
+  const isOf = (y: LineText, x: PrFile) => y.at.path === x.path || y.at.path === x.from;
+  // A comment on a file the request no longer changes keeps a place of its own, to be read again or put aside.
+  const lost = new Map<string, LineText[]>();
+  for (const y of mine) if (!detail.files.some(x => isOf(y, x))) lost.set(y.at.path, [...(lost.get(y.at.path) ?? []), y]);
+  useEffect(() => {
+    if (!at) return;
+    if (lost.has(at.file)) sections.current.get(at.file)?.scrollIntoView?.({ block: 'start' });
+    // A file put out of sight by the choices above comes back when it is asked for.
+    else if (!shown.some(x => x.path === at.file || x.from === at.file)) { setNoAux(false); setSince(false); }
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, texts: mine.filter(y => isOf(y, x)), ...(onAdd ? { onAdd } : {}) };
   const choose = (on: boolean) => { setSplit(on); try { localStorage.setItem(SPLIT, on ? '1' : '0'); } catch { /* kept for this page only */ } };
-  if (!detail.files.length) return <p className="prp-empty">{f.noChange}</p>;
+  if (!detail.files.length && !lost.size) return <p className="prp-empty">{f.noChange}</p>;
   const pair = (on: boolean, set: (v: boolean) => void, labels: readonly [string, string]) => (
     <div className="prp-seg" role="group" aria-label={labels.join(', ')}>{labels.map((l, i) => <button key={l} type="button" aria-pressed={on === !!i} onClick={() => set(!!i)}>{l}</button>)}</div>
   );
@@ -76,7 +86,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
     <div className={`prp-dv${panel ? ' rv' : ''}`}>
       <nav className="prp-cd prp-tree" aria-label={f.changedFiles}><h2 className="prp-h">{f.changedFiles} <span>{shown.length}</span></h2>
         <div>{shown.map((x, i) => {
-          const dir = folderOf(x.path), open = threadsOf(x).filter(y => y.resolvable && !y.resolved).length, count = open + mine.filter(y => y.at.path === x.path).length;
+          const dir = folderOf(x.path), open = threadsOf(x).filter(y => y.resolvable && !y.resolved).length, count = open + mine.filter(y => isOf(y, x)).length;
           return [
             (i === 0 || dir !== folderOf(shown[i - 1]!.path)) && <div key={`d:${x.path}`} className="prp-fd" title={dir}>{dir.length > 30 ? `…${dir.slice(-28)}` : dir || f.root}</div>,
             <button key={x.path} type="button" className={`prp-fl${isSeen(x.path) ? ' seen' : ''}`} title={x.path} onClick={() => sections.current.get(x.path)?.scrollIntoView?.({ block: 'start' })}>
@@ -84,8 +94,13 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
           ];
         })}</div>
       </nav>
-      <div className="prp-files">{shown.map(x => (
-        <FileView key={`${since}:${x.path}:${x.print ?? ''}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
+      <div className="prp-files">{review && [...lost].map(([path, texts]) => (
+        <section key={`lost:${path}`} className="prp-file" aria-label={path} ref={el => { if (el) sections.current.set(path, el); else sections.current.delete(path); }}>
+          <header><span className="mono" title={path}>{path}</span><small>{f.fileLeft}</small></header>
+          <div className="prp-lost">{texts.map(x => <div key={x.id} className="prp-inl"><LineComment text={x} review={review} gone focus={false} /></div>)}</div>
+        </section>
+      ))}{shown.map(x => (
+        <FileView key={`${since}:${x.path}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
           seen={isSeen(x.path)} onSeen={seen && onSeen && prints.has(x.path) ? on => onSeen(x.path, on ? prints.get(x.path)! : null) : undefined} readFile={readFile} onReload={onReload} reason={reason}
           mount={el => { if (el) sections.current.set(x.path, el); else sections.current.delete(x.path); }} />
       ))}</div>
@@ -140,6 +155,9 @@ function FileView({ file, split, threads, target, seen, onSeen, whole, writing, 
     (line ?? box.current)?.scrollIntoView?.({ block: line ? 'center' : 'start' });
   }, [target, asked]);
   const [loaded, setLoaded] = useState<{ patch: string } | { error: string; stale: boolean } | 'busy' | null>(null);
+  // A push changes the file under what is being typed: only the patch read before goes.
+  const [print, setPrint] = useState(file.print);
+  if (print !== file.print) { setPrint(file.print); setLoaded(null); }
   const patch = file.patch ?? (loaded && loaded !== 'busy' && 'patch' in loaded ? loaded.patch : undefined);
   const load = () => {
     setLoaded('busy');
@@ -205,7 +223,7 @@ function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullP
   };
   const plus = (i: number | undefined): ReactNode => {
     const row = i === undefined ? undefined : rows[i], place = row && row.kind !== 'hunk' && row.kind !== 'del' && row.new !== undefined ? places?.get(row.new) : undefined;
-    return place && <button type="button" className="prp-plus" tabIndex={i === (stop ?? first) ? 0 : -1} aria-label={t.forge.commentLine(place.line)} onFocus={() => setStop(i)} onKeyDown={step} onClick={() => writing!.onAdd!(place)}>+</button>;
+    return place && <button type="button" className="prp-plus" data-plus={place.line} tabIndex={i === (stop ?? first) ? 0 : -1} aria-label={t.forge.commentLine(place.line)} onFocus={() => setStop(i)} onKeyDown={step} onClick={() => writing!.onAdd!(place)}>+</button>;
   };
   const anchor = (i: number | undefined) => (i !== undefined && i === wanted ? { 'data-hit': '' } : {});
   return (

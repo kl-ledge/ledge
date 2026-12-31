@@ -2716,7 +2716,7 @@ export const en: Messages = {
     openCommit: (host) => `Open this commit on ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
     commentLine: (n) => `Comment on line ${n}`, yourComment: 'Your comment', commentText: 'Comment text', keep: 'Keep', drop: 'Discard', edit: 'Edit', inReview: 'In your review', toWrite: 'To write',
-    lineGone: 'This line has changed since your comment.', notSent: (reason) => `Not sent${reason ? `: ${reason}` : ''}`, unsure: 'Sending was cut off: Ledge will check before sending again.', textNotKept: (reason) => `Text not kept${reason ? `: ${reason}` : ''}`,
+    lineGone: 'This line has changed since your comment.', checkLine: 'The branch has moved: check that this is still the right line.', fileLeft: 'no longer in the changed files', notSent: (reason) => `Not sent${reason ? `: ${reason}` : ''}`, unsure: 'Sending was cut off: Ledge will check before sending again.', textNotKept: (reason) => `Text not kept${reason ? `: ${reason}` : ''}`,
     yourReview: 'Your review', keptOf: (n, of) => `${n} of ${of} kept`, howToComment: 'Hover a line and click + to comment.', youApproved: '✓ You approved this request.',
     generalMessage: 'General message', generalMessagePh: 'General message, if you like', verdict: { comment: 'Comment', changes: 'Request changes', approve: 'Approve' },
     noChanges: (host) => `${host} does not let you request changes here: only your comments will be sent.`, wordless: 'GitHub needs a message for this.',

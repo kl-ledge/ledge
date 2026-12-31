@@ -139,24 +139,31 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   }, [askMerge, onMergeTaken, detail, ready]);
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
-  const review: Review | undefined = texts && onText && detail ? { texts, save: onText, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', reason: e => reason(e as Failure) } : undefined;
+  // The desk goes with the connection to the local daemon: while it is cut, what was written stays on screen.
+  const held = useRef<{ texts: readonly PrText[]; save: SaveText }>(undefined);
+  if (texts && onText) held.current = { texts, save: onText };
+  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', reason: e => reason(e as Failure) } : undefined;
   const moved = behind || (read !== null && detail !== null && read !== detail.pr.headSha), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
   // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
   // found again are to look at once more, never sent as they are.
-  const anchored = useRef(new Set<string>());
+  const anchored = useRef(new Set<string>()), heads = useRef(new Map<string, PrDetail['files']>());
+  if (detail) heads.current.set(detail.pr.headSha, detail.files);
   useEffect(() => {
     if (!review || !detail || moved || read !== detail.pr.headSha) return;
     for (const x of lineTexts(review.texts)) {
       const key = `${x.id}:${read}`;
       if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure') continue;
       anchored.current.add(key);
-      const at = anchorOf(x, detail.files), state = at && x.state !== 'proposed' ? 'kept' : 'proposed';
+      const at = anchorOf(x, detail.files, heads.current.get(x.headSha)), state = at && x.state !== 'proposed' ? 'kept' : 'proposed';
       if (at || x.state !== 'proposed') review.save({ id: x.id, at: at ?? x.at, body: x.body, state, headSha: at ? read : x.headSha }).catch(() => anchored.current.delete(key));
     }
   });
   /** Sends the texts named with the verdict, on the head that was read. */
+  const sending = useRef(false);
   const publish = (as: PrVerdict, ids: string[]) => {
-    if (publishing.s === 'sending' || !read) return;
+    // Two clicks in a row see the same page: only this tells the second one.
+    if (sending.current || !read) return;
+    sending.current = true;
     setPublishing({ s: 'sending' });
     fleet.prAct(pr.id, pr.machineId, { kind: 'publish', verdict: as, texts: ids, headSha: read }).then(() => {
       setPublishing({ s: 'idle' }); setVerdict('comment');
@@ -168,11 +175,11 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
       setPublishing(e?.code === 'verdict_failed' ? { s: 'verdict', reason: r } : { s: 'failed', reason: r });
       if (tab !== 'changes') notify(f.approveFailed(r));
       reload();
-    });
+    }).finally(() => { sending.current = false; });
   };
   const seeMoved = () => { setBehind(false); setRead(null); setPublishing({ s: 'idle' }); setTarget(undefined); setTab('changes'); reload(); };
   const approve = () => {
-    const now = reviewState(detail!, texts!);
+    const now = reviewState(detail!, review!.texts);
     // What is already written is looked at first: approving from here never sends it unseen, nor leaves it behind in silence.
     if (now.lines.length || now.general) { setVerdict('approve'); setTab('changes'); } else publish('approve', []);
   };
@@ -200,7 +207,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
         {fact.kind === 'failed' && section !== 'review' && <button type="button" className="prs-btn l" disabled={down || pending.has('rerun')} title={why} onClick={rerun}>{f.rerun}</button>}
         {toAgent && <button type="button" className="prs-btn l pri" disabled={down} title={why} onClick={toAgent.run}>{toAgent.label}</button>}
         {canApprove && (moved ? <button type="button" className="prs-btn l pri" onClick={seeMoved}>{f.seeMoved}</button>
-          : <button type="button" className="prs-btn l pri" disabled={down || publishing.s === 'sending'} title={why} onClick={approve}>{publishing.s === 'sending' ? f.publishing : f.verdict.approve}</button>)}
+          : <button type="button" className="prs-btn l pri" disabled={down || read === null || publishing.s === 'sending'} title={why} onClick={approve}>{publishing.s === 'sending' ? f.publishing : f.verdict.approve}</button>)}
         {canAsk && fact.kind === 'approvals' && fact.noReviewer && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setAsking(true)}>{f.gesture.reviewer}</button>}
         {canAsk && ready && <button type="button" className="prs-btn l" disabled={down} title={why} onClick={() => setAsking(true)}>{f.askReview}</button>}
         {ready && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setMerge(true)}>{f.gesture.merge}</button>}
@@ -218,7 +225,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   // Always there on a request to review; on another, once something is written.
   const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0)
     ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
-      approved={approved} down={down} why={why} onGo={setTarget} /> : undefined;
+      approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
   const onWrite = review && offered.length > 0 && !ended && !moved ? (at: LineText['at']) =>
     review.save({ at, body: '', state: 'proposed', headSha: review.headSha }).catch((e: unknown) => { notify(f.textNotKept(reason(e as Failure))); throw e; }) : undefined;
   const body = (d: PrDetail) => (tab === 'changes' ? <PrChanges detail={d} ctx={ctx} at={target} review={review} onWrite={onWrite} panel={panel} seen={seen} onReload={reload} reason={e => reason(e as Failure)}

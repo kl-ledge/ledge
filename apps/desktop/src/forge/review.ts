@@ -32,28 +32,42 @@ export function commentable(file: PrFile, patch: string): ReadonlyMap<number, Li
   return new Map(diffRows(patch).filter((r): r is DiffRow & { new: number } => (r.kind === 'add' || r.kind === 'same') && r.new !== undefined).map(r => [r.new, place(r)]));
 }
 
-/** Where a comment written on an older head goes now: the same line, or the only one that still says the same; null when that cannot be
- *  told, and the user looks at it again. */
-export function anchorOf(text: LineText, files: readonly PrFile[]): LineText['at'] | null {
+/** Where a comment written on an older head goes now: the only line that still says the same, or, among lines that repeat, the only one
+ *  between the same neighbours. `before`: the files of the head it was written on, when this page has read them. Null when that cannot be
+ *  told, and the user looks at it again: a comment never goes to a line that only looks like its own. */
+export function anchorOf(text: LineText, files: readonly PrFile[], before?: readonly PrFile[]): LineText['at'] | null {
   const file = files.find(f => f.path === text.at.path || f.from === text.at.path);
   if (file?.patch === undefined || !text.at.code) return null;
-  const same = [...commentable(file, file.patch).values()].filter(x => x.code!.slice(1) === text.at.code!.slice(1));
-  return same.find(x => x.line === text.at.line) ?? (same.length === 1 ? same[0]! : null);
+  const now = commentable(file, file.patch), same = [...now.values()].filter(x => x.code!.slice(1) === text.at.code!.slice(1));
+  const old = before?.find(f => f.path === text.at.path);
+  if (old?.patch !== undefined) {
+    if (old.patch === file.patch) return same.find(x => x.line === text.at.line) ?? null;
+    const was = commentable(old, old.patch), says = (of: ReadonlyMap<number, LineText['at']>, n: number) => of.get(n)?.code?.slice(1);
+    const near = same.filter(x => [-1, 1].every(d => { const a = says(was, text.at.line + d); return a !== undefined && a === says(now, x.line + d); }));
+    if (near.length === 1) return near[0]!;
+  }
+  // A brace or an empty line alone in the patch proves nothing: its own may have left it.
+  return same.length === 1 && /\w/.test(text.at.code) ? same[0]! : null;
 }
 
 /** How long after the last key a text is kept by the daemon. */
 const WAIT_MS = 400;
+/** How long before a text that could not be kept is tried again. */
+const RETRY_MS = 5000;
+/** What is typed and the daemon has not kept yet, by field: closing the tab, or the daemon stopping meanwhile, does not lose it. */
+const UNSAVED = new Map<string, string>();
 /** A text being written, kept by the daemon as it is typed: one save at a time and in order, so a new text is made only once. What another
  *  window writes shows here, unless something is being typed. `state`: what a body typed is saved as;
- *  `over`: the text of that id has gone, and the field is for the next one. */
-export function useWriting(text: PrText | undefined, save: (body: string, state: TextChange['state'], id?: string) => Promise<string>, state: (body: string) => TextChange['state'], over?: (id: string) => boolean) {
-  const [body, setBody] = useState(text?.body ?? '');
+ *  `field`: which field it is, over a reload of the page's parts; `over`: the text of that id has gone, and the field is for the next one. */
+export function useWriting(field: string, text: PrText | undefined, save: (body: string, state: TextChange['state'], id?: string) => Promise<string>, state: (body: string) => TextChange['state'], over?: (id: string) => boolean) {
+  const [left] = useState(() => (!text || text.state === 'proposed' || (text.at.kind === 'general' && text.state !== 'unsure' && text.state !== 'sending') ? UNSAVED.get(field) : undefined));
+  const [body, setBody] = useState(left ?? text?.body ?? '');
   const [error, setError] = useState<unknown>(null);
-  const live = useRef({ body, dirty: false, id: text?.id, save, state });
+  const live = useRef({ body, dirty: left !== undefined, id: text?.id, save, state, on: true });
   live.current.save = save; live.current.state = state;
   const queue = useRef<Promise<unknown>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    if (live.current.dirty) return;
+    if (live.current.dirty) { live.current.id ??= text?.id; return; }
     live.current.id = text?.id; live.current.body = text?.body ?? '';
     setBody(live.current.body);
   }, [text?.id, text?.body]);
@@ -69,28 +83,39 @@ export function useWriting(text: PrText | undefined, save: (body: string, state:
     const run = queue.current.then(async () => {
       const l = live.current, now = l.body;
       if (!l.dirty && as === undefined) return l.id;
-      if (l.id === undefined && !now.trim()) { l.dirty = false; return undefined; }
+      if (l.id === undefined && !now.trim()) { l.dirty = false; UNSAVED.delete(field); return undefined; }
       const to = as ?? l.state(now), id = await l.save(now, to, l.id);
       l.id = to === 'dropped' ? undefined : id;
-      if (l.body === now) l.dirty = false;
+      if (l.body === now) { l.dirty = false; UNSAVED.delete(field); }
       setError(null);
       return l.id;
     });
-    queue.current = run.catch((e: unknown) => setError(e));
+    queue.current = run.catch((e: unknown) => {
+      setError(e);
+      if (!live.current.dirty || !live.current.on) return;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => { flush().catch(() => {}); }, RETRY_MS);
+    });
     return run;
-  }, []);
+  }, [field]);
   const write = (next: string) => {
-    live.current.body = next; live.current.dirty = true;
+    live.current.body = next; live.current.dirty = true; UNSAVED.set(field, next);
     setBody(next);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => { flush().catch(() => {}); }, WAIT_MS);
   };
-  useEffect(() => () => { if (live.current.dirty) flush().catch(() => {}); }, [flush]);
+  useEffect(() => {
+    live.current.on = true;
+    if (live.current.dirty) flush().catch(() => {});
+    return () => { live.current.on = false; clearTimeout(timer.current); if (live.current.dirty) flush().catch(() => {}); };
+  }, [flush]);
   return { body, write, flush, error };
 }
 
 /** The review as the page holds it: its texts, how to keep one, and the head they are written on. */
 export interface Review {
+  /** The request's id. */
+  pr: string;
   texts: readonly PrText[]; save: SaveText; headSha: string;
   /** A publication is on its way: its texts cannot be changed. */
   locked: boolean;
