@@ -30,7 +30,7 @@ describe('the merge confirmation while the request moves', () => {
     let current = pr('aaaaaaaa');
     const { prAct, again } = page(() => current);
     await act(async () => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Merge…' }));
     expect(confirm()).toHaveTextContent('--match-head-commit aaaaaaaa');
     current = pr('bbbbbbbb');
     again();
@@ -43,20 +43,19 @@ describe('the merge confirmation while the request moves', () => {
   it('P1: with no push, the head sent is the one shown', async () => {
     const { prAct } = page(() => pr('aaaaaaaa'));
     await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Merge…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Merge' }).at(-1)!);
     await act(async () => {});
     expect(prAct).toHaveBeenCalledWith('github.com/o/r#226', 'local', { kind: 'merge', headSha: 'aaaaaaaa' });
   });
 
-  it('P2: a condition failing while open turns its Merge off; the review\'s Merge stays as it was (remark)', async () => {
+  it('P2: a condition failing while open turns its Merge off', async () => {
     let current = pr('aaaaaaaa');
     let blockers: string[] = [];
     const { again } = page(() => current, () => blockers);
     await act(async () => {});
-    const head = screen.getByRole('button', { name: 'Merge' });
-    fireEvent.click(head);
-    expect(head).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Merge…' }));
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeEnabled();
     current = { ...pr('aaaaaaaa', 'fail'), updatedAt: '2026-11-09T10:05:00.000Z' }; blockers = ['pipeline'];
     again();
     await act(async () => {});

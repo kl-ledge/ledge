@@ -98,7 +98,7 @@ describe('merging', () => {
   it('lists the refused conditions first, as Desktop does, and keeps an unknown code as is', () => {
     const d = detail(mr(), {
       reviewers: [{ name: 'review-qa', state: 'changes' }, { name: 'tom', state: 'approved' }, { name: 'ana', state: 'changes' }],
-      mergeBlockers: ['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'merge_queue']
+      mergeBlockers: ['draft', 'not_open', 'approvals', 'changes_requested', 'pipeline', 'conflict', 'forge', 'merge_queue']
     });
     expect(mergeConditions(d)).toEqual([
       { ok: false, key: 'draft' },
@@ -106,6 +106,8 @@ describe('merging', () => {
       { ok: false, key: 'approvals', given: 0, required: 1 },
       { ok: false, key: 'changes_requested', who: 'review-qa, ana' },
       { ok: false, key: 'pipeline_fail' },
+      { ok: false, key: 'conflict' },
+      { ok: false, key: 'forge' },
       { ok: false, key: 'raw', code: 'merge_queue' }
     ]);
   });
@@ -122,6 +124,13 @@ describe('merging', () => {
       { ok: true, key: 'pipeline' }, { ok: true, key: 'approved', given: 1, required: 1 }, { ok: true, key: 'noChanges' }
     ]);
     expect(mergeConditions(detail(pr({ approvals: { given: 0 } }), { mergeBlockers: ['approvals'] }))[0]).toEqual({ ok: false, key: 'approvals', given: 0, required: 1 });
+  });
+
+  it('lists no approval where none is demanded nor given, and offers the merge', () => {
+    const d = detail(pr({ approvals: { given: 0 } }));
+    expect(mergeConditions(d).map(c => c.key)).toEqual(['pipeline', 'noChanges']);
+    expect(canMerge(d)).toBe(true);
+    expect(canMerge(detail(pr(), { mergeBlockers: ['conflict'] }))).toBe(false);
   });
 
   it('offers a merge only when every condition is met on an open request', () => {

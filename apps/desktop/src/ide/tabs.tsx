@@ -24,6 +24,7 @@ export function tabTitle(t: Tab, ctx: { session(id: string): Session | undefined
       const sid = sessionOf(t);
       return sid === null ? t.ref : ctx.t.ide.terminalTitle(ctx.session(sid)?.name ?? sid);
     }
+    case 'prs': return ctx.t.forge.view;
     case 'pr': return ctx.pr?.(t.ref) ?? t.ref;
     case 'routine': return t.ref === 'new' ? ctx.t.routines.newTitle : ctx.routine?.(t.ref) ?? t.ref;
     // « ▣ ledge-export-historique.html » (card 4): the mockup's file name.

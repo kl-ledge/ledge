@@ -86,13 +86,13 @@ describe('the IDE chrome', () => {
     expect(screen.getByRole('button', { name: 'Rigs OpenRig' }).querySelector('.ide-badge')).toBeNull();
   });
 
-  it('MR et PR (lot 8b): a sidebar view, badged with the open requests whose pipeline failed, none at zero', () => {
-    const onLayout = vi.fn();
-    const { unmount } = activity(L, none, { prsFailing: 2, onLayout });
+  it('MR et PR: a tab, badged with the open requests whose pipeline failed, none at zero', () => {
+    const onTab = vi.fn();
+    const { unmount } = activity(L, none, { prsFailing: 2, onTab });
     const b = screen.getByRole('button', { name: 'MR et PR' });
     expect(b.querySelector('.ide-badge')).toHaveTextContent('2');
     fireEvent.click(b);
-    expect(onLayout).toHaveBeenCalledWith({ type: 'view', view: 'prs' });
+    expect(onTab).toHaveBeenCalledWith({ kind: 'prs', ref: 'main' });
     unmount();
     activity(L, none, { prsFailing: 0 });
     expect(screen.getByRole('button', { name: 'MR et PR' }).querySelector('.ide-badge')).toBeNull();

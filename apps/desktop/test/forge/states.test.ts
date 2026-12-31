@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FleetForgeStatus, FleetPullRequest } from '@ledge/fleet';
-import { canMerge, forgeLines, loginCommand, mergeConditions, noForgeReadable, reachOf } from '../../src/forge/states';
+import type { PrReviewer } from '@ledge/protocol';
+import { canMerge, firstTab, forgeLines, loginCommand, mergeConditions, noForgeReadable, opinionsOf, reachOf, sameTicket, ticketOf } from '../../src/forge/states';
 import { foldForge } from '../../src/forge/useForge';
 
 // docs/mockups/ledge-ide-prs-states.html (validated by jde, 2026-11-09).
@@ -54,27 +55,53 @@ describe('forgeLines (states 1, 3, 4)', () => {
   });
 });
 
-describe('mergeConditions (states 6, 7)', () => {
-  it('every reason at once, refused first, then the met ones', () => {
-    const c = mergeConditions(pr({ pipeline: 'fail', approvals: { given: 0, required: 1 } }), {
-      mergeBlockers: ['draft', 'approvals', 'changes_requested', 'pipeline'], reviewers: [{ name: 'reviewer', state: 'changes' }, { name: 'lead', state: 'pending' }]
-    });
-    expect(c).toEqual([
-      { ok: false, key: 'draft' }, { ok: false, key: 'approvals', given: 0, required: 1 },
-      { ok: false, key: 'changes_requested', who: 'reviewer' }, { ok: false, key: 'pipeline_fail' }
-    ]);
+describe('mergeConditions', () => {
+  const of = (o: Partial<FleetPullRequest>, mergeBlockers: string[] = [], reviewers: PrReviewer[] = []) => mergeConditions(pr({ conflict: false, ...o }), { mergeBlockers, reviewers });
+  it('every reason at once, always in the same order', () => {
+    const c = of({ pipeline: 'fail', state: 'draft', conflict: true, blocked: 'need_rebase', approvals: { given: 0, required: 2 } }, ['forge', 'conflict', 'draft', 'approvals', 'changes_requested', 'pipeline'],
+      [{ name: 'reviewer', state: 'changes' }, { name: 'lead', state: 'pending' }]);
+    expect(c).toEqual([{ ok: false, key: 'approvals', missing: 2 }, { ok: false, key: 'changes_requested', who: ['reviewer'] }, { ok: false, key: 'pipeline', state: 'fail' },
+      { ok: false, key: 'conflict' }, { ok: false, key: 'draft' }, { ok: false, key: 'blocked', reason: 'need_rebase' }]);
     expect(canMerge(c)).toBe(false);
   });
-  it('all met: pipeline passed, approved, no changes requested; a repository without CI says so', () => {
-    const c = mergeConditions(pr({}), { mergeBlockers: [], reviewers: [] });
-    expect(c).toEqual([{ ok: true, key: 'pipeline' }, { ok: true, key: 'approved', given: 1, required: 1 }, { ok: true, key: 'noChanges' }]);
+  it('all met; a repository without CI, and one that demands no approval, say so', () => {
+    const c = of({});
+    expect(c).toEqual([{ ok: true, key: 'approvals' }, { ok: true, key: 'pipeline' }, { ok: true, key: 'noConflict' }, { ok: true, key: 'notDraft' }]);
     expect(canMerge(c)).toBe(true);
-    expect(mergeConditions(pr({ pipeline: 'none' }), { mergeBlockers: [], reviewers: [] })[0]).toEqual({ ok: true, key: 'noCi' });
+    for (const approvals of [{ given: 0 }, { given: 0, required: 0 }]) expect(of({ approvals, pipeline: 'none' }).slice(0, 2)).toEqual([{ ok: true, key: 'noApprovalNeeded' }, { ok: true, key: 'noCi' }]);
   });
-  it('the pipeline\'s own state names the reason; GitHub without a required count asks for one', () => {
-    for (const [p, key] of [['run', 'pipeline_run'], ['wait', 'pipeline_wait'], ['skip', 'pipeline_skip']] as const)
-      expect(mergeConditions(pr({ pipeline: p }), { mergeBlockers: ['pipeline'], reviewers: [] })[0]).toEqual({ ok: false, key });
-    expect(mergeConditions(pr({ approvals: { given: 0 } }), { mergeBlockers: ['approvals'], reviewers: [] })[0]).toEqual({ ok: false, key: 'approvals', given: 0, required: 1 });
+  it('an older daemon does not tell the conflicts: nothing is claimed', () => {
+    expect(of({ conflict: undefined }).map(c => c.key)).toEqual(['approvals', 'pipeline', 'notDraft']);
+  });
+  it('the pipeline\'s own state names the reason; without a required count, one approval is missing', () => {
+    for (const state of ['run', 'wait', 'skip'] as const) expect(of({ pipeline: state }, ['pipeline'])[1]).toEqual({ ok: false, key: 'pipeline', state });
+    expect(of({ pipeline: 'wait' }, ['pipeline_not_started'])[1]).toEqual({ ok: false, key: 'pipeline_not_started' });
+    expect(of({ approvals: { given: 0 } }, ['approvals'])[0]).toEqual({ ok: false, key: 'approvals', missing: 1 });
+  });
+  it('a code this front does not know is shown as is', () => {
+    expect(of({}, ['locked_by_admin']).at(-1)).toEqual({ ok: false, key: 'raw', code: 'locked_by_admin' });
+  });
+});
+
+describe('what a page reads in a request', () => {
+  it('its ticket, in the title then in the branch; the others of the same ticket, once each', () => {
+    expect(ticketOf({ title: 'SHOP-142 Garder le panier', branch: 'feat/x' })).toBe('SHOP-142');
+    expect(ticketOf({ title: 'Garder le panier', branch: 'feat/SHOP-142-panier' })).toBe('SHOP-142');
+    expect(ticketOf({ title: 'Garder', branch: 'feat/shop-142' })).toBeUndefined();
+    const a = pr({ id: 'a', url: 'u/a', title: 'SHOP-1 a' });
+    const all = [a, pr({ id: 'b', url: 'u/b', title: 'SHOP-1 b', updatedAt: '2026-11-01T00:00:00.000Z' }), pr({ id: 'c', url: 'u/c', branch: 'x/SHOP-1' }), pr({ id: 'd', url: 'u/d', title: 'SHOP-12 d' })];
+    expect(sameTicket(a, all).map(p => p.id)).toEqual(['c', 'b']);
+    expect(sameTicket(pr({}), all)).toEqual([]);
+  });
+  it('the last opinion each one wrote', () => {
+    const say = (author: string, at: string, body: string) => ({ id: at, author, at, body });
+    expect(opinionsOf([say('bot', '2026-11-09T10:02:00.000Z', 'Review verdict: **APPROVE**'), say('bot', '2026-11-09T10:01:00.000Z', 'Review verdict: REQUEST_CHANGES'), say('lea', '2026-11-09T10:01:00.000Z', 'I approve')]))
+      .toEqual([{ author: 'bot', opinion: 'for' }]);
+  });
+  it('the tab it opens on', () => {
+    expect(firstTab(pr({ roles: ['reviewer'], pipeline: 'fail' }))).toBe('changes');
+    expect(firstTab(pr({ roles: ['author'], pipeline: 'fail' }))).toBe('pipeline');
+    expect(firstTab(pr({ roles: ['author'] }))).toBe('thread');
   });
 });
 
@@ -92,10 +119,6 @@ describe('foldForge: a machine that falls keeps its last read', () => {
 });
 
 describe('the lot 8b contract (dev-back, 31194680)', () => {
-  it('no pipeline started yet, and a code this front does not know, shown as is', () => {
-    const c = mergeConditions(pr({ pipeline: 'wait' }), { mergeBlockers: ['pipeline_not_started', 'locked_by_admin'], reviewers: [] });
-    expect(c.slice(0, 2)).toEqual([{ ok: false, key: 'pipeline_not_started' }, { ok: false, key: 'raw', code: 'locked_by_admin' }]);
-  });
   it('a forge in error: since when, its next try and its last read', () => {
     const lines = forgeLines([fs({ status: 'error', since: '2026-11-09T10:42:00.000Z', retryAt: '2026-11-09T10:50:00.000Z', readAt: '2026-11-09T10:40:00.000Z' })], [{ id: 'local', status: 'open', daemon: { forge: true } }], () => null);
     expect(lines).toEqual([{ kind: 'error', machine: 'local', forge: 'github', host: 'github.com', since: '2026-11-09T10:42:00.000Z', retryAt: '2026-11-09T10:50:00.000Z', readAt: '2026-11-09T10:40:00.000Z' }]);

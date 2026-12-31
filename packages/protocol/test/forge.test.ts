@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ForgeActSchema, ForgeDetailSchema, PrDetailSchema, PullRequestSchema, PrJobSchema, parseClientMessage, parseServerMessage, prIdOf, FORGE_BODY_MAX } from '../src/index.js';
+import { ForgeActSchema, ForgeDetailSchema, PrDetailSchema, PullRequestSchema, PrJobSchema, parseClientMessage, parseServerMessage, patchPrint, prIdOf, FORGE_BODY_MAX } from '../src/index.js';
 
 const AT = '2026-11-08T10:00:00.000Z';
 
@@ -42,6 +42,14 @@ describe('pull and merge requests', () => {
     if (d.success) expect(new Set(d.data.jobs.map(j => j.column)).size).toBe(3);
     const m = parseServerMessage({ type: 'forge.state', prs: [gh226, gl41], forges: [{ forge: 'github', host: 'github.com', status: 'ok', at: AT }] });
     expect(m.type === 'forge.state' && m.prs.map(p => p.ref)).toEqual(['#226', '!41']);
+  });
+
+  it('takes what the table tells of a request, and one without it; an unknown stage reads none', () => {
+    const told = { author: 'lea', me: 'ana', createdAt: AT, conflict: false, approvedBy: ['marc'], changesBy: [], reviewers: ['sam'], lastComment: { author: 'marc', at: AT, text: 'Good' },
+      stages: ['ok', 'fail'], pipelineEndedAt: AT, failed: { job: 'unit', infra: 'runner' }, blocked: 'need_rebase' };
+    expect(PullRequestSchema.parse({ ...gl41, ...told })).toEqual({ ...gl41, ...told });
+    expect(PullRequestSchema.parse(gl41)).toEqual(gl41);
+    expect(PullRequestSchema.parse({ ...gl41, stages: ['ok', 'paused', 'fail'] }).stages).toEqual(['ok', 'none', 'fail']);
   });
 
   // Lot 8b contract (N2): the forge of each followed session, and when a forge in error failed first, is read again, was last read.
@@ -113,5 +121,14 @@ describe('the account\'s own requests (issue #3)', () => {
   });
   it('a role a front does not know is dropped, not the request', () => {
     expect(PullRequestSchema.parse({ ...gh226, roles: ['author', 'watcher'] }).roles).toEqual(['author']);
+  });
+});
+
+describe('patchPrint (« Vu »)', () => {
+  it('stays when a rebase only moves the change in its file, and falls when the change does', () => {
+    const p = patchPrint('@@ -1,2 +1,3 @@ function a() {\n x\n+y');
+    expect(patchPrint('@@ -41,2 +52,3 @@ function a() {\n x\n+y')).toBe(p);
+    expect(patchPrint('@@ -1,2 +1,3 @@ function a() {\n x\n+z')).not.toBe(p);
+    expect(p.length).toBeLessThan(20);
   });
 });

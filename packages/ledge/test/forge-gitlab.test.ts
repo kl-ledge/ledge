@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PrDetailSchema, PullRequestSchema } from '@ledge/protocol';
+import { PrDetailSchema, PullRequestSchema, prFact } from '@ledge/protocol';
 import { diffLine, fromMineNode, gitlabReader, glStatus, mineQuery, missingOptional } from '../src/daemon/forge/gitlab.js';
 import { forgeOf, type ForgeRun } from '../src/daemon/forge/run.js';
 import { ForgeRefusal } from '../src/daemon/forge/types.js';
@@ -140,12 +140,51 @@ describe('GitLab list', () => {
 });
 
 describe('GitLab detail', () => {
+  it('renamed, deleted, binary and folded files; a folded one is read from the whole diff', async () => {
+    const f = (new_path: string, extra: Record<string, unknown> = {}) => ({ new_path, old_path: new_path, diff: '@@ -1 +1,2 @@\n+a\n', ...extra });
+    const list = [f('a.ts'), f('b.ts', { old_path: 'old.ts', renamed_file: true, diff: '' }), f('gone.ts', { deleted_file: true, diff: '@@ -1 +0,0 @@\n-x\n' }), f('logo.png', { new_file: true, diff: 'Binary files /dev/null and b/logo.png differ\n' }), f('lock.yaml', { diff: '', collapsed: true })];
+    const { run } = fakeGlab(p => (/\/diffs\?/.test(p) ? JSON.stringify(list) : p.endsWith('/raw_diffs') ? 'diff --git a/lock.yaml b/lock.yaml\n--- a/lock.yaml\n+++ b/lock.yaml\n@@ -1 +1 @@\n-1\n+2\n' : undefined));
+    const reader = gitlabReader(run), d = await reader.detail(repo, 4340, {});
+    expect(d.files.map(x => [x.path, x.change, x.from, x.patch !== undefined, x.more])).toEqual([['a.ts', undefined, undefined, true, undefined], ['b.ts', 'renamed', 'old.ts', false, undefined], ['gone.ts', 'removed', undefined, true, undefined],
+      ['logo.png', 'added', undefined, false, undefined], ['lock.yaml', undefined, undefined, false, true]]);
+    expect(await reader.file(repo, 4340, 'lock.yaml')).toBe('@@ -1 +1 @@\n-1\n+2');
+    await expect(reader.file(repo, 4340, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
+    await expect(reader.file(repo, 4340, 'nope')).rejects.toMatchObject({ code: 'invalid' });
+  });
+  it('a comment whose line cannot be told for sure keeps its file only: left on an older push, or on a deleted line whose text is not there', async () => {
+    const at = (id: string, head_sha: string, line: object = { new_line: 1 }) => ({ id, notes: [{ id: 1, body: 'x', resolvable: true, author: { username: 'lea' }, created_at: '2026-01-02T00:00:00Z', position: { new_path: 'a.ts', ...line, head_sha } }] });
+    const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha;
+    const { run } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify([at('now', head), at('old', 'c'.repeat(40)), at('deleted', head, { old_line: 4 })]) : undefined));
+    expect((await gitlabReader(run).detail(repo, 4340, {})).threads.map(x => [x.id, x.file, x.line])).toEqual([['now', 'a.ts', 1], ['old', 'a.ts', undefined], ['deleted', 'a.ts', undefined]]);
+  });
+  it('what changed since the account\'s last comment, only on the same start of the target branch', async () => {
+    const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha, old = 'c'.repeat(40);
+    const said = [{ id: 'd1', notes: [{ id: 1, body: 'À revoir', author: { username: 'ana' }, created_at: '2026-01-02T00:00:00Z' }, { id: 2, body: 'assigned to @ana', system: true, author: { username: 'ana' }, created_at: '2026-01-09T00:00:00Z' }] }];
+    const v = (sha: string, day: number, base = 'x') => ({ head_commit_sha: sha, base_commit_sha: base, created_at: `2026-01-0${day}T00:00:00Z` });
+    const read = async (versions: unknown[], me: string | undefined = 'ana', compare: Record<string, unknown> = {}) => {
+      const { run, calls } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify(said) : /\/versions\?/.test(p) ? JSON.stringify(versions) : p.includes('/repository/compare?') ? JSON.stringify({ diffs: [{ new_path: 'a.ts', old_path: 'a.ts', diff: '@@ -1 +1,2 @@\n+a\n' }], ...compare }) : undefined));
+      const d = await gitlabReader(run).detail(repo, 4340, me ? { me } : {});
+      return { since: d.sinceMe, asked: calls.flatMap(c => c.args.filter(a => a.includes('/compare?'))) };
+    };
+    const seen = await read([v(head, 3), v(old, 1)]);
+    expect(seen.since).toMatchObject({ from: old, files: [{ path: 'a.ts', added: 1 }] });
+    expect(seen.asked).toEqual([`${P}/repository/compare?from=${old}&to=${head}&straight=true`]);
+    // Rebased, already read, never read, not asked, an answer cut short.
+    expect((await read([v(head, 3, 'y'), v(old, 1)])).since).toBeUndefined();
+    expect((await read([v(head, 1)])).since).toBeUndefined();
+    expect((await read([v(head, 3), v(old, 1)], 'nobody')).since).toBeUndefined();
+    expect(await read([v(head, 3), v(old, 1)], '')).toEqual({ since: undefined, asked: [] });
+    expect((await read([v(head, 3), v(old, 1)], 'ana', { compare_timeout: true })).since).toBeUndefined();
+  });
+
   it('gives the threads with their diff line, reviewers, files, commits, jobs and the log', async () => {
     const { run } = fakeGlab();
     const d = await gitlabReader(run).detail(repo, 4340, { log: '17828897871' });
     const parsed = PrDetailSchema.safeParse({ ...d, pr: { ...d.pr, sessions: [] } });
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
     expect(d.threads).toHaveLength(6);
+    // What the table counts is what the page lists.
+    expect(d.pr.openThreads).toBe(d.threads.filter(t => t.resolvable && !t.resolved).length);
     const diff = d.threads.filter(t => t.file);
     expect(diff.map(t => [t.file, t.line, t.resolved])).toEqual([
       ['internal/commands/milestone/list/list.go', 188, false], ['internal/commands/milestone/list/list.go', 207, false], ['internal/commands/milestone/list/list_test.go', 331, false]]);
@@ -157,6 +196,8 @@ describe('GitLab detail', () => {
     expect(d.files.map(f => f.path)).toEqual(['docs/source/milestone/list.md', 'internal/commands/milestone/list/list.go', 'internal/commands/milestone/list/list_test.go']);
     expect(d.files.every(f => f.added + f.removed > 0)).toBe(true);
     expect(d.commits[0]!.author).not.toMatch(/@/);
+    expect(d.commits[0]!.url).toBe(`https://gitlab.com/gitlab-org/cli/-/commit/${d.commits[0]!.sha}`);
+    expect(d).not.toHaveProperty('afterMerge');
     // 17 jobs in 5 stages, columns in the order the jobs were created.
     expect(new Set(d.jobs.map(j => j.columnName))).toEqual(new Set(['application-security-testing', 'checks', 'documentation', 'test']));
     expect(d.jobs.find(j => j.name === 'tests:coverage')).toMatchObject({ status: 'fail', column: 3, durationS: 54 });
@@ -170,6 +211,17 @@ describe('GitLab detail', () => {
     const { run } = fakeGlab(p => (p.includes('/pipelines/3041001851/jobs') ? JSON.stringify(jobs) : undefined));
     const d = await gitlabReader(run).detail(repo, 4340, {});
     expect(d.jobs.map(j => [j.name, j.column, j.status])).toEqual([['build', 0, 'ok'], ['test', 1, 'fail'], ['deploy:staging', 2, 'skip']]);
+  });
+});
+
+describe('a merged request', () => {
+  it('tells the target branch\'s pipeline on the merge\'s commit; one it cannot read is left out', async () => {
+    const sha = 'c'.repeat(40);
+    const mr = JSON.stringify({ ...JSON.parse(fx('gl-mr-4340.json')), state: 'merged', merge_commit_sha: sha });
+    const at = (answer: string | undefined) => fakeGlab(p => (p === `${P}/merge_requests/4340` ? mr : p === `${P}/repository/commits/${sha}` ? answer : undefined)).run;
+    expect((await gitlabReader(at('{"last_pipeline":{"status":"success"}}')).detail(repo, 4340, {})).afterMerge).toBe('ok');
+    expect(await gitlabReader(at('{"last_pipeline":null}')).detail(repo, 4340, {})).not.toHaveProperty('afterMerge');
+    expect(await gitlabReader(at('not json')).detail(repo, 4340, {})).not.toHaveProperty('afterMerge');
   });
 });
 
@@ -347,5 +399,97 @@ describe('GitLab: the account\'s own merge requests (issue #3)', () => {
     await expect(gitlabReader(none.run).mine('gitlab.com', '2026-11-10T00:00:00.000Z')).rejects.toMatchObject({ status: 'unauthenticated' });
     const errs = fakeGlab(path => (path === 'graphql' ? JSON.stringify({ data: null, errors: [{ message: 'Field x does not exist' }] }) : undefined));
     await expect(gitlabReader(errs.run).mine('gitlab.com', '2026-11-10T00:00:00.000Z')).rejects.toThrow('Field x does not exist');
+  });
+});
+
+describe('GitLab: what a request carries for the table (MR and PR rework)', () => {
+  const base = { iid: '4340', state: 'opened', sourceBranch: 'b', updatedAt: '2026-11-08T12:00:00Z', sourceProject: { fullPath: 'gitlab-org/cli' } };
+  const pipe = (status: string, stages: string[], failed: Array<{ name: string; failureMessage: string | null }> = [], finishedAt: string | null = null) => ({ status, finishedAt, stages: { nodes: stages.map(s => ({ status: s })) }, jobs: { nodes: failed } });
+  const full = (extra: Record<string, unknown> = {}) => ({ iid: '7', title: 'MR 7', state: 'opened', draft: false, webUrl: 'https://gitlab.com/g/p/-/merge_requests/7', sourceBranch: 'b7', targetBranch: 'main', diffHeadSha: 'b'.repeat(40),
+    updatedAt: '2026-11-12T10:35:06Z', detailedMergeStatus: 'MERGEABLE', approved: true, approvalsLeft: 0, approvalsRequired: 0, approvedBy: { nodes: [] }, reviewers: { nodes: [] }, headPipeline: pipe('SUCCESS', ['success', 'skipped']),
+    resolvableDiscussionsCount: 0, resolvedDiscussionsCount: 0, project: { fullPath: 'g/p' }, sourceProject: { fullPath: 'g/p' }, author: { username: 'lea' }, createdAt: '2026-11-01T08:00:00Z', conflicts: false, notes: { nodes: [] }, ...extra });
+  const own = (extra: Record<string, unknown> = {}) => fromMineNode('gitlab.com', full(extra), 'ana')!.pr;
+
+  it('gives each field from the account\'s own requests', () => {
+    const p = own({ approvalsRequired: 2, approvalsLeft: 1, approved: false, approvedBy: { nodes: [{ username: 'marc' }] },
+      reviewers: { nodes: [{ username: 'marc', mergeRequestInteraction: { reviewState: 'APPROVED' } }, { username: 'nina', mergeRequestInteraction: { reviewState: 'REQUESTED_CHANGES' } }, { username: 'sam', mergeRequestInteraction: { reviewState: 'UNREVIEWED' } }] },
+      detailedMergeStatus: 'REQUESTED_CHANGES', headPipeline: pipe('FAILED', ['success', 'failed', 'skipped'], [{ name: 'unit', failureMessage: 'There is an unknown failure, please try again' }], '2026-11-12T10:30:00Z'),
+      notes: { nodes: [{ author: { username: 'nina' }, createdAt: '2026-11-12T10:00:00Z', body: '<!-- bot -->\n**Look** at `x`:\n\n> quoted\n[here](https://example.com)' }] } });
+    expect(own({ userNotesCount: 4 }).comments).toBe(4);
+    expect(p).toMatchObject({ author: 'lea', me: 'ana', createdAt: '2026-11-01T08:00:00.000Z', approvedBy: ['marc'], changesBy: ['nina'], reviewers: ['nina', 'sam'], conflict: false, blockers: ['approvals', 'changes_requested'],
+      stages: ['ok', 'fail', 'skip'], pipelineEndedAt: '2026-11-12T10:30:00.000Z', failed: { job: 'unit' }, lastComment: { author: 'nina', at: '2026-11-12T10:00:00.000Z', text: 'Look at x: quoted here' } });
+    expect(p.failed).not.toHaveProperty('infra');
+    expect(PullRequestSchema.safeParse({ ...p, sessions: [] }).success).toBe(true);
+  });
+
+  it('tells a job that found no runner from one whose script failed', () => {
+    expect(own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'optional', allowFailure: true, failureMessage: 'There are no active runners' }, { name: 'unit', failureMessage: null }] as never) }).failed).toEqual({ job: 'unit' });
+    const why = (failureMessage: string) => own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'install', failureMessage }]) }).failed;
+    expect(why('No matching runner available')).toEqual({ job: 'install', infra: 'runner' });
+    expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install', infra: 'system' });
+    expect(why('There has been an API failure, please try again')).toEqual({ job: 'install', infra: 'system' });
+    expect(why('There is an unknown failure, please try again')).toEqual({ job: 'install' });
+    // Too slow or stuck: GitLab does not tell which.
+    expect(why('There has been a timeout failure or the job got stuck. Check your timeout limits or try again')).toEqual({ job: 'install' });
+    expect(why('The script exceeded the maximum execution time set for the job')).toEqual({ job: 'install' });
+  });
+
+  it('needs no approval where the project asks for none, and two where it asks for two', () => {
+    expect(own()).toMatchObject({ approvals: { given: 0, required: 0 }, mergeable: true, blockers: [] });
+    // A GitLab without approval rules says « not approved » as long as nobody did.
+    expect(own({ approved: false })).toMatchObject({ mergeable: true, blockers: [] });
+    // A GitLab that tells no number: « approved » only means that someone did.
+    expect(own({ approved: false, approvalsRequired: null, approvalsLeft: null })).toMatchObject({ mergeable: true, blockers: [] });
+    expect(own({ approved: false, approvalsRequired: null, approvalsLeft: null, detailedMergeStatus: 'NOT_APPROVED' })).toMatchObject({ mergeable: false, blockers: ['approvals'] });
+    // The number reached, a rule still waiting for its own people: an approval is missing, nobody asked for changes.
+    const rule = own({ approvalsRequired: 2, approvalsLeft: 1, approved: false, approvedBy: { nodes: [{ username: 'marc' }, { username: 'lea' }] }, detailedMergeStatus: 'NOT_APPROVED' });
+    expect(prFact({ ...rule, sessions: [], roles: ['author'] })).toMatchObject({ kind: 'approvals', given: 2, required: 3 });
+    expect(own({ approvalsRequired: 2, approvalsLeft: 1, approved: false, approvedBy: { nodes: [{ username: 'marc' }] } })).toMatchObject({ mergeable: false, blockers: ['approvals'] });
+  });
+
+  it('a conflict blocks, one GitLab still checks is left out, and a reason Ledge does not model is carried as is', () => {
+    expect(own({ conflicts: true, detailedMergeStatus: 'CONFLICT' })).toMatchObject({ conflict: true, blockers: ['conflict'], mergeable: false });
+    for (const detailedMergeStatus of ['CHECKING', 'UNCHECKED', 'PREPARING']) expect(own({ detailedMergeStatus })).not.toHaveProperty('conflict');
+    expect(own({ detailedMergeStatus: 'NEED_REBASE' })).toMatchObject({ blocked: 'need_rebase', blockers: ['forge'] });
+    for (const detailedMergeStatus of ['MERGEABLE', 'CI_STILL_RUNNING', 'CI_MUST_PASS', 'CHECKING']) expect(own({ detailedMergeStatus })).not.toHaveProperty('blocked');
+  });
+
+  it('a followed request takes the same fields from the list query and the answers read today, with no command more', async () => {
+    const list = { ...base, reviewers: { nodes: [{ username: 'nina', mergeRequestInteraction: { reviewState: 'REQUESTED_CHANGES' } }] }, headPipeline: pipe('FAILED', ['success', 'failed'], [{ name: 'unit', failureMessage: null }], '2026-11-08T11:00:00Z') };
+    const { run, calls } = fakeGlab(p => (p === 'graphql' ? JSON.stringify({ data: { currentUser: { username: 'ana' }, project: { mergeRequests: { nodes: [list] } } } }) : undefined));
+    const [p] = await gitlabReader(run).list(repo, [{ branch: 'b', head: 'gitlab-org/cli' }]);
+    const real = JSON.parse(fx('gl-mr-4340.json')) as { author: { username: string } };
+    expect(p).toMatchObject({ me: 'ana', author: real.author.username, changesBy: ['nina'], stages: ['ok', 'fail'], failed: { job: 'unit' }, pipelineEndedAt: '2026-11-08T11:00:00.000Z' });
+    expect(p!.lastComment!.text.length).toBeLessThanOrEqual(200);
+    expect(calls).toHaveLength(4);
+  });
+
+  it('60 requests of the account are three commands', async () => {
+    const nodes = Array.from({ length: 60 }, (_, i) => full({ iid: String(i + 1) }));
+    const { run, calls } = fakeGlab(() => JSON.stringify({ data: { currentUser: { username: 'ana', o: { nodes }, c: { nodes: [] } } } }));
+    expect(await gitlabReader(run).mine('gitlab.com', '2026-11-10T00:00:00.000Z')).toHaveLength(60);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('a GitLab without one of the new fields, or whose limit refuses them all, is asked again without', async () => {
+    const answer = JSON.stringify({ data: { currentUser: { username: 'ana', o: { nodes: [full()] }, c: { nodes: [] } } } });
+    const refusing = (test: RegExp, message: string) => fakeGlab((_p, c) => (test.test(c.input!) ? { code: 1, stdout: JSON.stringify({ errors: [{ message }] }), stderr: `glab: ${message}` } : answer));
+    for (const [test, message] of [[/mergeRequestInteraction/, "Field 'mergeRequestInteraction' doesn't exist on type 'MergeRequestReviewer'"], [/ONLY_COMMENTS/, "Field 'notes' doesn't accept argument 'filter'"],
+      [/failureMessage/, "Field 'failureMessage' doesn't exist on type 'CiJob'"], [/stages/, 'Query has complexity of 260, which exceeds max complexity of 250']] as Array<[RegExp, string]>) {
+      const f = refusing(test, message);
+      const reader = gitlabReader(f.run);
+      expect((await reader.mine('gitlab.example', '2026-11-10T00:00:00.000Z')).map(m => m.pr.number), message).toEqual([7]);
+      const first = f.calls.length;
+      await reader.mine('gitlab.example', '2026-11-10T00:00:00.000Z');
+      expect(f.calls.length - first, message).toBe(3);
+    }
+  });
+
+  it('the detail tells the same from the jobs and the reviewers', async () => {
+    const jobs = [{ id: 1, name: 'install', stage: 'build', status: 'failed', failure_reason: 'stuck_pending_no_matching_runners', finished_at: '2026-11-08T10:01:00Z' }, { id: 2, name: 'unit', stage: 'test', status: 'skipped' }];
+    const mr = { ...JSON.parse(fx('gl-mr-4340.json')), head_pipeline: { id: 3041001851, project_id: 45049979, status: 'failed', finished_at: '2026-11-08T10:01:00Z' } };
+    const { run } = fakeGlab(p => (p.includes('/pipelines/3041001851/jobs') ? JSON.stringify(jobs) : p === `${P}/merge_requests/4340` ? JSON.stringify(mr) : undefined));
+    const d = await gitlabReader(run).detail(repo, 4340, {});
+    expect(d.pr).toMatchObject({ stages: ['fail', 'skip'], failed: { job: 'install', infra: 'runner' }, pipelineEndedAt: '2026-11-08T10:01:00.000Z', changesBy: ['GitLabDuo'] });
   });
 });

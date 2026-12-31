@@ -8,10 +8,10 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 // 338 × 1147) as in a wide one. LEDGE_VISUAL=1 also saves captures of each, dark and light (KL14_TAG names the set).
 test.setTimeout(120_000);
 
-const AT = '2026-11-25T10:05:00.000Z';
+const AT = new Date(Date.now() - 65 * 60_000).toISOString();
 const LONG_REPO = 'sigma_customerportal/documentproduction/document-worker-email-sender-notification-service';
 const LONG_WORD = 'TCK-4291_pin_email-lib_3.7.0-dev.8bd5d0c9_on_the_email_sender_worker_and_its_notification_service';
-const sessions: Session[] = [session('tom', { name: 'Tom', project: 'synapse', cwd: '/w/synapse', branch: 'fix/s3-timeout', state: 'idle' })];
+const sessions: Session[] = [session('tom', { name: 'Tom', project: 'shop', cwd: '/w/shop', branch: 'fix/s3-timeout', state: 'idle' })];
 const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'id' | 'number' | 'ref' | 'title'>): PullRequest => ({
   forge: 'gitlab', host: 'gitlab.sigma.lan', url: `https://example.invalid/${p.number}`, state: 'open', target: 'main', headSha: 'a41c9e2',
   repo: LONG_REPO, branch: 'chore/TCK-4291-pin-paper-lib-3.7.0-dev.8bd5d0c9-in-the-sender-worker', pipeline: 'run',
@@ -28,7 +28,7 @@ const DETAIL: Omit<PrDetail, 'pr'> = {
   jobs: [{ id: 'j1', name: `build:${LONG_WORD}`, column: 0, columnName: 'build', status: 'run' }],
   threads: [{ id: 't1', resolvable: true, resolved: false, file: `${LONG_REPO}/src/main/java/be/sigma/email/sender/NotificationService.java`, line: 31, code: `+    ${LONG_LINE}`,
     comments: [{ id: 'c1', author: 'Joffrey', at: AT, body: `Why ${LONG_WORD}?` }] }],
-  files: [{ path: `${LONG_REPO}/pom.xml`, added: 1, removed: 1, patch: `@@ pom.xml  −28,3 +28,3 @@\n-    <paper-lib.version>3.6.2</paper-lib.version>\n+    ${LONG_LINE}` }],
+  files: [{ path: `${LONG_REPO}/pom.xml`, added: 1, removed: 1, patch: `@@ -28,1 +28,1 @@\n-    <paper-lib.version>3.6.2</paper-lib.version>\n+    ${LONG_LINE}` }],
   commits: [{ sha: '8bd5d0c9a', title: `chore: ${LONG_WORD}`, author: 'lda', at: AT }],
   mergeCommand: 'glab mr merge 47 --squash', mergeBlockers: ['pipeline']
 };
@@ -60,22 +60,21 @@ for (const [label, viewport] of [['narrow', { width: 338, height: 1147 }], ['med
       await boot(page, theme);
       await page.getByRole('navigation', { name: 'Barre d’activité' }).getByRole('button', { name: 'MR et PR', exact: true }).click();
       const view = page.getByRole('region', { name: 'MR et PR' });
-      await expect(view.locator('.fg-row')).toHaveCount(2);
+      await expect(view.locator('.prs-tr')).toHaveCount(2);
       await shot(page, `list-${label}-${theme}`);
-      expect.soft(await sideways(page, '.fg-side'), 'the list').toBeLessThanOrEqual(0);
+      expect.soft(await sideways(page, '.prs'), 'the list').toBeLessThanOrEqual(0);
 
-      // The request's page, each of its views: the description, the discussion, the changes.
-      await view.locator('.fg-row').first().click();
+      // The request's page, each of its tabs.
+      await view.locator('.prs-tr').first().click();
       const tab = page.getByRole('tabpanel', { name: /^!47/ });
-      await expect(tab.locator('.fg-desc')).toContainText('Pins');
+      await expect(tab.locator('.prp-main')).toContainText('Pins');
       await shot(page, `page-${label}-${theme}`);
-      expect.soft(await sideways(page, '.fg-page'), 'the overview').toBeLessThanOrEqual(0);
-      for (const name of ['Discussion', 'Modifications', 'Commits']) {
+      expect.soft(await sideways(page, '.prp-scroll'), 'the thread').toBeLessThanOrEqual(0);
+      for (const name of ['1 fichier', 'Pipeline', 'Commits']) {
         const sub = tab.getByRole('tab', { name: new RegExp(`^${name}`) });
-        if (await sub.count() === 0) continue;
         await sub.click();
-        await shot(page, `page-${name.toLowerCase()}-${label}-${theme}`);
-        expect.soft(await sideways(page, '.fg-page'), name).toBeLessThanOrEqual(0);
+        await shot(page, `page-${name.toLowerCase().replace(' ', '-')}-${label}-${theme}`);
+        expect.soft(await sideways(page, '.prp-scroll'), name).toBeLessThanOrEqual(0);
       }
     });
   }

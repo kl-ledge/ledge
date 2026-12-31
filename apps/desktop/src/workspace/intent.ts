@@ -59,9 +59,9 @@ export function typing(e: { key: string; ctrlKey: boolean; metaKey: boolean; alt
   return el.closest('[contenteditable=""], [contenteditable="true"]') !== null;
 }
 
-/** Tabs whose buttons act (a PR, a rig, the OpenRig page, a routine, Réglages): any of them pressed keeps a preview (§5.4),
+/** Tabs whose buttons act (the requests' table, a PR, a rig, the OpenRig page, a routine, Réglages): any of them pressed keeps a preview (§5.4),
  *  except what only looks: a sub-view, a section, something unfolded, a line chosen in a list, a link. */
-export const ACTING_KINDS: ReadonlySet<Tab['kind']> = new Set(['pr', 'rig', 'openrig', 'routine', 'settings']);
+export const ACTING_KINDS: ReadonlySet<Tab['kind']> = new Set(['prs', 'pr', 'rig', 'openrig', 'routine', 'settings']);
 const LOOKS = 'nav, [role="tab"], [role="option"], [aria-expanded], [data-look], a';
 export function acts(target: EventTarget | null): boolean {
   const el = target instanceof Element ? target : null;

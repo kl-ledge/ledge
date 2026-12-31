@@ -6,6 +6,8 @@ import { close, closeOthers, deserialize, empty, find, keyOf, remember, rigTabRe
 export const WORKSPACE_KEY = 'ledge.ide.workspace';
 export const ATELIER_TAB: Tab = { kind: 'atelier', ref: 'main' };
 export const SETTINGS_TAB: Tab = { kind: 'settings', ref: 'main' };
+/** « MR et PR »: the table of the requests. */
+export const PRS_TAB: Tab = { kind: 'prs', ref: 'main' };
 /** « Rig · name »: one rig's tab; its ref carries the machine (`machine:rig`). */
 export const rigTab = (machine: string, rig: string): Tab => ({ kind: 'rig', ref: rigTabRef(machine, rig) });
 export const openrigTab = (machine = 'local'): Tab => ({ kind: 'openrig', ref: machine });

@@ -61,6 +61,7 @@ export function condText(c: MergeCondition, host: string): string {
   }
   switch (c.key) {
     case 'draft': return C.blocker.draft(host);
+    case 'forge': return C.blocker.forge(host);
     case 'approvals': return C.blocker.approvals(c.given, c.required);
     case 'changes_requested': return C.blocker.changes_requested(c.who);
     case 'raw': return c.code;

@@ -5,7 +5,7 @@ import type { RoutineSchedule } from '@ledge/protocol';
 export type RoutineResultMessage = Extract<ServerMessage, { type: 'routine.result' }>;
 /** The answer to a `routine.preview`. */
 export type RoutinePreviewedMessage = Extract<ServerMessage, { type: 'routine.previewed' }>;
-import { CONTEXT_NEAR, MachinesSchema, type Machine, type IslandPrefs, type MobileClientMessage, type MobileState, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type PrDetail } from '@ledge/protocol';
+import { CONTEXT_NEAR, MachinesSchema, type Machine, type IslandPrefs, type MobileClientMessage, type MobileState, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeDeskChange, type ForgeDeskMessage, type PrDetail } from '@ledge/protocol';
 import type { DaemonClient, DaemonStatus } from './client';
 import { parseServerMessage, type ClientMessage, type DaemonInfo, type Projects, type Recent, type Session, type ServerMessage, type SessionLink, type Task } from '@ledge/protocol';
 import { useSyncExternalStore } from 'react';
@@ -106,6 +106,10 @@ export interface Fleet {
   mine(): FleetPullRequest[];
   /** Each machine's forges (`gh` / `glab` missing, not signed in, in error), with the machine. */
   forges(): FleetForgeStatus[];
+  /** The hosts where a machine cannot read the account's own requests now: those in `mine` are its last read. */
+  mineFailed(): FleetForgeStatus[];
+  /** A machine has not finished its first read of the requests. */
+  readingForges(): boolean;
   /** Each machine's followed sessions (qualified) and the forge of their repository: for the chip « PR ? » (`sessionForge`). */
   followed(): FleetFollowedSession[];
   /** Called when a machine's requests or forges change, or a machine falls. */
@@ -113,8 +117,15 @@ export interface Fleet {
   /** A request's detail, from the machine that read it (`log`: a job's log too). Rejects with `{ code, message }`: `offline`
    *  (« hors ligne ») when the machine is down or falls, `outdated` when its daemon does not serve requests, else the daemon's code. */
   prDetail(prId: string, machineId: string, opts?: { log?: string }): Promise<PrDetail>;
+  /** One file's patch, when the detail left it out for its size (`PrFile.more`); `stale` when the head has moved. Rejects as `prDetail`. */
+  prFile(prId: string, machineId: string, path: string, headSha: string): Promise<string>;
   /** An action on a request, on the machine that read it; resolves with the command run. Rejects as `prDetail`. */
   prAct(prId: string, machineId: string, action: ForgeAction): Promise<{ command: string }>;
+  /** The requests hidden and the files seen (`forge.desk`), as the local daemon keeps them whichever machine reads the request; null
+   *  while it is down or when it is too old to keep them. */
+  desk(): ForgeDeskMessage | null;
+  /** Changes one request's marks on the local daemon (`url`: the request's address). Rejects as `prDetail`. */
+  setDesk(url: string, change: ForgeDeskChange): Promise<void>;
   /** Every machine's routines (spec 2026-11-23), each with the machine that holds it; a fallen machine's are its last list. */
   routines(): FleetRoutine[];
   /** Called when a machine's routines change. */

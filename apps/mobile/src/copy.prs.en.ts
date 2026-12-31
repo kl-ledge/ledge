@@ -57,7 +57,8 @@ export const prsEn: PrsCopy = {
     draft: (host: string) => `It’s a draft: mark it ready on ${host}.`, not_open: 'It’s closed.',
     approvals: (g: number, r: number) => `An approval is missing (${g}/${r}).`, changes_requested: (who: string) => `${who} requested changes.`,
     pipeline_fail: 'The pipeline failed.', pipeline_run: 'The pipeline is still running.', pipeline_wait: 'The pipeline is pending.', pipeline_skip: 'The pipeline was skipped.',
-    pipeline_not_started: 'No pipeline has started on the latest commit yet.'
+    pipeline_not_started: 'No pipeline has started on the latest commit yet.',
+    conflict: 'It conflicts with its target branch.', forge: (host: string) => `${host} refuses the merge.`
   },
   footApprovals: (appr: string) => `${appr} approval`,
   merge: 'Merge',

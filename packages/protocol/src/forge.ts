@@ -32,6 +32,9 @@ export type PrRole = z.infer<typeof PrRoleSchema>;
 /** Tolerance for a front older than its daemon: a role it does not know is dropped, not the request. */
 const dropUnknownRoles = (raw: unknown): unknown => (Array.isArray(raw) ? raw.filter(r => known(PR_ROLES, r)) : raw);
 
+/** The same tolerance for the stages: a status this front does not know reads `none`, so the others keep their place. */
+const noneForUnknown = (raw: unknown): unknown => (Array.isArray(raw) ? raw.map(s => (known(PIPE_STATUSES, s) ? s : 'none')) : raw);
+
 /** The longest comment or reply a front may send (64 KiB). */
 export const FORGE_BODY_MAX = 65536;
 
@@ -69,7 +72,29 @@ export const PullRequestSchema = z.object({
    * The account's roles on the request (issue #3), in the order author, assignee, reviewer; absent when it has none, and from a daemon
    * older than this field.
    */
-  roles: z.preprocess(dropUnknownRoles, z.array(PrRoleSchema)).optional()
+  roles: z.preprocess(dropUnknownRoles, z.array(PrRoleSchema)).optional(),
+  // What the table and the page tell of a request (docs/superpowers/specs/2026-12-31-mr-pr-design.md). Each is absent when the forge does
+  // not say, and from a daemon older than these fields.
+  author: z.string().optional(),
+  /** The machine's signed-in account on that host. */
+  me: z.string().optional(),
+  createdAt: z.string().datetime().optional(),
+  /** Whether it conflicts with its target; absent while the forge has not worked it out. */
+  conflict: z.boolean().optional(),
+  /** Who approved it, who asks for changes, and who was asked to review it without having approved it yet. */
+  approvedBy: z.array(z.string()).optional(), changesBy: z.array(z.string()).optional(), reviewers: z.array(z.string()).optional(),
+  /** The latest comment by a person or a bot, as plain text cut at 200 characters. */
+  lastComment: z.object({ author: z.string(), at: z.string().datetime(), text: z.string() }).optional(),
+  /** How many comments people and bots left, as the forge counts them. */
+  comments: z.number().int().nonnegative().optional(),
+  /** The pipeline by stage (GitLab) or by workflow (GitHub), in the order of the detail's graph; an unknown status reads `none`. */
+  stages: z.preprocess(noneForUnknown, z.array(PipeStatusSchema)).optional(),
+  pipelineEndedAt: z.string().datetime().optional(),
+  /** The job that made the pipeline fail; `infra`: the forge says it is not the code's doing, as no runner
+   *  took the job (`runner`) or its own system failed (`system`). */
+  failed: z.object({ job: z.string(), infra: z.enum(['runner', 'system']).optional().catch(undefined) }).optional(),
+  /** The forge refuses a merge for a reason Ledge does not model: its own code for it (`need_rebase`, `behind`). */
+  blocked: z.string().optional()
 });
 export type PullRequest = z.infer<typeof PullRequestSchema>;
 
@@ -116,6 +141,10 @@ export const ForgeStateMessageSchema = z.object({
    * both; a followed one carries its `roles` in `prs`. Absent from a daemon older than this field.
    */
   mine: z.preprocess(dropUnknownPrs, z.array(PullRequestSchema)).optional(),
+  /** The daemon has not finished its first read: an empty list says nothing yet. */
+  reading: z.literal(true).optional(),
+  /** The hosts where the account's own requests cannot be read now (status `error`): those in `mine` are their last read. */
+  mineFailed: z.preprocess(dropUnknownForges, z.array(ForgeStatusSchema)).optional(),
   machineId: z.string().optional()
 });
 export type ForgeStateMessage = z.infer<typeof ForgeStateMessageSchema>;
@@ -144,12 +173,22 @@ export const PrThreadSchema = z.object({
   comments: z.array(PrCommentSchema).min(1)
 });
 export type PrThread = z.infer<typeof PrThreadSchema>;
-/** A changed file; its `patch` left out past 200 KiB for the whole request. */
-export const PrFileSchema = z.object({ path: z.string(), added: z.number().int().min(0), removed: z.number().int().min(0), patch: z.string().optional() });
+/** A changed file; its `patch` left out past 200 KiB for the whole request, or when the forge gives none (a binary file). */
+export const PrFileSchema = z.object({
+  path: z.string(), added: z.number().int().min(0), removed: z.number().int().min(0), patch: z.string().optional(),
+  /** What happened to the file when it is not only modified; `from`: its path before a rename. */
+  change: z.enum(['added', 'removed', 'renamed']).optional().catch(undefined), from: z.string().optional(),
+  /** Its patch was left out for its size: `forge.file` gives it. Absent from an older daemon, which gives none. */
+  more: z.literal(true).optional(),
+  /** What « Vu » is kept with: it changes when the file's change does (`patchPrint`, or the forge's own id of its content). */
+  print: z.string().optional()
+});
 export type PrFile = z.infer<typeof PrFileSchema>;
 export const PrReviewerSchema = z.object({ name: z.string(), state: z.enum(['approved', 'changes', 'pending']) });
 export type PrReviewer = z.infer<typeof PrReviewerSchema>;
-export const PrCommitSchema = z.object({ sha: z.string(), title: z.string(), author: z.string(), at: z.string().datetime() });
+export const PrCommitSchema = z.object({ sha: z.string(), title: z.string(), author: z.string(), at: z.string().datetime(),
+  /** Its page on the forge; absent from an older daemon. */
+  url: z.string().optional() });
 export type PrCommit = z.infer<typeof PrCommitSchema>;
 
 export const PrDetailSchema = z.object({
@@ -165,10 +204,16 @@ export const PrDetailSchema = z.object({
   threads: z.array(PrThreadSchema),
   files: z.array(PrFileSchema),
   commits: z.array(PrCommitSchema),
+  /** What changed since the account last reviewed it, `from` that head; absent when the forge cannot tell it for sure, and on the
+   *  account's own requests. */
+  sinceMe: z.object({ from: z.string(), files: z.array(PrFileSchema) }).optional(),
+  /** Merged: the target branch's pipeline on the commit of the merge; absent when the forge does not tell it. */
+  afterMerge: PipeStatusSchema.optional().catch(undefined),
   /** The exact command a merge runs, for the front's confirmation (R5). */
   mergeCommand: z.string(),
   /**
-   * Why a merge is refused now, as codes; empty: it can be merged (R5). `not_open`, `draft`, `approvals`, `changes_requested`;
+   * Why a merge is refused now, as codes; empty: it can be merged (R5). `not_open`, `draft`, `approvals`, `changes_requested`, `conflict`;
+   * `forge`: the forge refuses it for a reason of its own (`pr.blocked`);
    * `pipeline`: the pipeline is not green (`pr.pipeline` says how); `pipeline_not_started`: no pipeline yet on the head, in a
    * repository with CI or whose CI is unknown (`pr.pipeline` reads `wait`). A repository without any CI gives `none` and no code.
    * A front shows a code it does not know as is.
@@ -193,6 +238,12 @@ export const ForgeDetailSchema = z.object({ type: z.literal('forge.detail'), req
 export type ForgeDetail = z.infer<typeof ForgeDetailSchema>;
 export const ForgeActSchema = z.object({ type: z.literal('forge.act'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500), machineId: z.string().optional(), action: ForgeActionSchema });
 export type ForgeAct = z.infer<typeof ForgeActSchema>;
+
+/** Client → daemon: one file's patch (`PrFile.more`), at the head the person sees; `stale` when it has moved. Routed as `forge.detail`. */
+export const ForgeFileSchema = z.object({ type: z.literal('forge.file'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500), path: z.string().min(1).max(4096), headSha: z.string().min(1).max(64), machineId: z.string().optional() });
+export type ForgeFile = z.infer<typeof ForgeFileSchema>;
+export const ForgeFileReplySchema = z.object({ type: z.literal('forge.file.reply'), requestId: z.string(), ok: z.boolean(), patch: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeFileReply = z.infer<typeof ForgeFileReplySchema>;
 
 /** Daemon → its requester. */
 export const ForgeDetailReplySchema = z.object({ type: z.literal('forge.detail.reply'), requestId: z.string(), ok: z.boolean(), detail: PrDetailSchema.optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
@@ -229,3 +280,36 @@ export function prRoleCounts(prs: readonly PullRequest[]): Record<PrRoleFilter, 
   return { all: open.length, author: n('author'), assignee: n('assignee'), reviewer: n('reviewer') };
 }
 
+
+/** A request's own key across machines, windows and remotes: its web address, whose case and final `/` do not count. */
+export const prKey = (url: string): string => url.trim().replace(/\/+$/, '').toLowerCase();
+
+/** A patch's print, for « Vu »: the same while the change is, wherever a rebase moves it in the file (the hunks' line numbers do not
+ *  count). A short hash, not a proof: only the owner's own marks rest on it. */
+export function patchPrint(patch: string): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const c of patch.replace(/^@@+ [^@\n]*@@+/gm, '@@')) {
+    const n = c.codePointAt(0)!;
+    a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+// What the owner did with the requests, kept by their own machine's daemon whichever machine reads them (spec 2026-12-31-mr-pr, §8).
+/** One request: the `updatedAt` it was hidden at, and the files marked « Vu » with the print of the patch then seen. */
+export const ForgeDeskEntrySchema = z.object({ hidden: z.string().optional(), seen: z.record(z.string()).optional() });
+/** The whole desk, by `prKey`, after each snapshot and on every change. */
+export const ForgeDeskMessageSchema = z.object({ type: z.literal('forge.desk'), hidden: z.record(z.string()), seen: z.record(z.record(z.string())) });
+export type ForgeDeskMessage = z.infer<typeof ForgeDeskMessageSchema>;
+/** `null` takes the mark back. */
+const ForgeDeskChangeSchema = z.object({
+  hidden: z.string().datetime({ offset: true }).nullable().optional(),
+  seen: z.object({ path: z.string().min(1).max(4096), print: z.string().min(1).max(100).nullable() }).optional()
+});
+export type ForgeDeskChange = z.infer<typeof ForgeDeskChangeSchema>;
+/** Client → its local daemon; `key`: the request's `prKey`. */
+export const ForgeDeskSetSchema = z.object({ type: z.literal('forge.desk.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), ...ForgeDeskChangeSchema.shape });
+export type ForgeDeskSet = z.infer<typeof ForgeDeskSetSchema>;
+export const ForgeDeskReplySchema = z.object({ type: z.literal('forge.desk.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional() });

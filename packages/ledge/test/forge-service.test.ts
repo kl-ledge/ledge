@@ -48,6 +48,7 @@ function fakeReader(prs: ReadPr[] = []): Fake {
       const p = r.prs.find(x => x.number === n)!;
       return { pr: p, description: '', author: 'a', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: 'gh pr merge', mergeBlockers: [] };
     },
+    async file(_repo, _n, path) { return `@@ ${path}`; },
     async act(_repo, p: PrCore, action) { r.acts.push({ number: p.number, action }); return { command: `gh ${action.kind}` }; },
     async defaultBranch() { return 'main'; },
     async hasCi() { r.ciReads++; if (r.ci instanceof Error) throw r.ci; return r.ci ?? true; }
@@ -336,6 +337,21 @@ describe('actions (R5, R6)', () => {
     expect(gh.acts).toEqual([]);
   });
 
+  it('refuses a merge that conflicts, or that the forge refuses, and merges one nobody has approved where nothing demands it', async () => {
+    store.upsert(mk('s'));
+    const gh = fakeReader([pr(9, 'feat/x', { conflict: true, blockers: ['conflict'], mergeable: false })]);
+    const s = service(gh);
+    await s.refresh();
+    const merge = () => s.act('github.com/Lyssaen/ledge#9', { kind: 'merge', headSha: 'a'.repeat(40) });
+    await expect(merge()).rejects.toMatchObject({ code: 'not_offered', message: expect.stringContaining('conflicts') });
+    gh.prs = [pr(9, 'feat/x', { blocked: 'behind', blockers: ['forge'], mergeable: false })];
+    await expect(merge()).rejects.toMatchObject({ code: 'not_offered' });
+    expect(gh.acts).toEqual([]);
+    gh.prs = [pr(9, 'feat/x', { approvals: { given: 0 } })];
+    await merge();
+    expect(gh.acts).toHaveLength(1);
+  });
+
   it('merges a request without CI (pipeline none, a repository without any CI), refuses one that runs or waits (R5)', async () => {
     store.upsert(mk('a'));
     const gh = fakeReader([pr(226, 'feat/x', { pipeline: 'none' })]);
@@ -431,6 +447,16 @@ describe('actions (R5, R6)', () => {
     const s = service(fakeReader());
     await expect(s.detail('github.com/x/y#1', {})).rejects.toMatchObject({ code: 'unavailable' });
     await expect(s.act('github.com/x/y#1', { kind: 'rerun' })).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('gives one file\'s patch at the head seen, stale once it moved', async () => {
+    store.upsert(mk('s1'));
+    const gh = fakeReader([pr(1, 'feat/x')]), svc = service(gh);
+    await svc.refresh();
+    expect(await svc.file('github.com/Lyssaen/ledge#1', 'a.ts', 'a'.repeat(40))).toBe('@@ a.ts');
+    gh.prs = [pr(1, 'feat/x', { headSha: 'b'.repeat(40) })];
+    await expect(svc.file('github.com/Lyssaen/ledge#1', 'a.ts', 'a'.repeat(40))).rejects.toMatchObject({ code: 'stale' });
+    await expect(svc.file('github.com/x/y#9', 'a.ts', 'a'.repeat(40))).rejects.toMatchObject({ code: 'unavailable' });
   });
 
   it('keeps a detail 30 s, with the sessions', async () => {
@@ -590,6 +616,22 @@ describe('the account\'s own requests (issue #3)', () => {
     await s.refresh();
     expect(gh.mineReads).toHaveLength(2);
     expect(s.state().forges).toEqual([]);
+    // Said apart, with the time of its last read: the other host's requests are current.
+    expect(s.state().mineFailed).toEqual([{ forge: 'github', host: 'github.com', status: 'error', message: 'HTTP 502', at: at(MINE_MS), since: at(MINE_MS), retryAt: at(2 * MINE_MS), readAt: at(0) }]);
+    gh.mineFail = undefined;
+    clock += 10 * MINE_MS;
+    await s.refresh();
+    expect(s.state()).not.toHaveProperty('mineFailed');
+  });
+
+  it('says its first read is not over until every list was asked for', async () => {
+    const s = service(fakeReader());
+    expect(s.state().reading).toBe(true);
+    let told = 0;
+    s.onChange(() => told++);
+    await s.refresh();
+    expect(s.state()).not.toHaveProperty('reading');
+    expect(told).toBe(1);
   });
 
   it('never reads a host the CLI is not signed in to, nor a CLI not installed', async () => {

@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import {
   PHONE_FORGE_BYTES, PHONE_FORGE_FOLLOWED_MAX, PHONE_FORGE_LOG_MAX, PHONE_FORGE_PRS_MAX, PHONE_FORGE_TEXT_MAX,
-  type ForgeAction, type ForgeStateMessage, type PhoneForgeState, type PrDetail
+  type ForgeAction, type ForgeStateMessage, type PhoneForgeState, type PrDetail, type PullRequest
 } from '@ledge/protocol';
 import { clip } from './project.js';
 
@@ -13,13 +13,16 @@ export const forgeSubject = (prId: string, action: ForgeAction): string => {
   return `${prId}|${createHash('sha256').update(JSON.stringify(keys.map(k => [k, (action as Record<string, unknown>)[k]]))).digest('base64url')}`;
 };
 
+/** A request as the phone's list shows it: what only Desktop's table tells (last comment, stages, names) would double the frame for nothing. */
+const listed = ({ author: _a, me: _m, createdAt: _c, conflict: _x, approvedBy: _ab, changesBy: _cb, reviewers: _r, lastComment: _l, comments: _n, stages: _s, pipelineEndedAt: _e, failed: _f, blocked: _b, ...pr }: PullRequest): PullRequest => pr;
+
 /** The list without the CLIs' messages (they may hold a path or a host's own words), within the phone's bounds. */
 export function phoneForgeState(m: ForgeStateMessage): PhoneForgeState {
   return {
-    prs: m.prs.slice(0, PHONE_FORGE_PRS_MAX),
+    prs: m.prs.slice(0, PHONE_FORGE_PRS_MAX).map(listed),
     forges: m.forges.slice(0, 20).map(({ message: _m, ...f }) => f),
     followed: (m.followed ?? []).slice(0, PHONE_FORGE_FOLLOWED_MAX),
-    ...(m.mine ? { mine: m.mine.slice(0, PHONE_FORGE_PRS_MAX) } : {})
+    ...(m.mine ? { mine: m.mine.slice(0, PHONE_FORGE_PRS_MAX).map(listed) } : {})
   };
 }
 
@@ -30,7 +33,7 @@ const bytes = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), 'utf8
  * lines); then, while it is still too heavy, the patches go, then the discussions and the commits from the oldest, then the files and
  * jobs past the first ones, then the log. `cut` says something was left out or shortened; the result is checked whole at the end.
  */
-export function phoneForgeDetail(d: PrDetail): { detail: PrDetail; cut: boolean } | null {
+export function phoneForgeDetail({ sinceMe: _s, ...d }: PrDetail): { detail: PrDetail; cut: boolean } | null {
   let cut = false;
   const text = (t: string): string => {
     if (t.length <= PHONE_FORGE_TEXT_MAX) return t;

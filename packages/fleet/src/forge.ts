@@ -1,5 +1,5 @@
 /** The pull and merge requests as Desktop shows them (IDE lot 8, docs/mockups/ledge-ide-interactive.html). */
-import { PR_ROLE_ORDER, type FollowedSession, type ForgeStatus, type PullRequest } from '@ledge/protocol';
+import { PR_ROLE_ORDER, prKey, type FollowedSession, type ForgeStatus, type PullRequest } from '@ledge/protocol';
 
 // Issue #3: the filter of « MR et PR », shared with the phone, lives in @ledge/protocol.
 export { CLOSED_KEEP_DAYS, CLOSED_KEEP_MS, closedPrs, filterPrs, PR_ROLE_FILTERS, prRoleCounts, type PrRoleFilter } from '@ledge/protocol';
@@ -25,7 +25,7 @@ export const mergedPrs = <T extends PullRequest>(prs: readonly T[]): T[] => prs.
  */
 /** One request whatever its id: the forge's address (#11), as two machines whose remotes name its repository otherwise (case, old
  *  name) give it under two ids; the id when there is no address. */
-const requestKey = (p: Pick<PullRequest, 'id' | 'url'>): string => (p.url ?? '').trim().replace(/\/+$/, '').toLowerCase() || p.id;
+const requestKey = (p: Pick<PullRequest, 'id' | 'url'>): string => prKey(p.url ?? '') || p.id;
 export function listedPrs<T extends FleetPullRequest & { stale?: boolean }>(prs: readonly T[], mine: readonly T[]): T[] {
   const rank = (p: T) => (p.stale ? 0 : 2) + (p.sessions.length > 0 ? 1 : 0);
   const byId = new Map<string, T[]>();

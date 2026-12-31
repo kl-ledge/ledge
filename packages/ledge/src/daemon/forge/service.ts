@@ -37,10 +37,14 @@ export interface ForgeService {
   state(): ForgeStateMessage;
   onChange(cb: () => void): () => void;
   refresh(): Promise<void>;
+  /** The hosts whose requests were all read, none of their lists in error: a request they no longer list is gone. */
+  readHosts(): ReadonlySet<string>;
   start(): void;
   stop(): void;
   /** Kept 30 s. Throws ForgeRefusal (`unavailable`: not a followed request) or ForgeError. */
   detail(prId: string, opts: { log?: string }): Promise<PrDetail>;
+  /** One file's patch at the head the person sees; ForgeRefusal `stale` when it has moved. */
+  file(prId: string, path: string, headSha: string): Promise<string>;
   /** Re-reads the request, applies R5 and R6, acts, then reads the list again. Throws ForgeRefusal or ForgeError. */
   act(prId: string, action: ForgeAction): Promise<{ command: string }>;
 }
@@ -124,7 +128,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
   const withCi = <P extends { pipeline: PipeStatus }>(pr: P, repo: ForgeRepo): P =>
     (pr.pipeline === 'none' && ci.get(repo.repo)?.has !== false ? { ...pr, pipeline: 'wait' as const, notStarted: true as const } : pr);
   /** Per signed-in host (`cli:host`), the account's own requests as last read, and when. */
-  const mine = new Map<string, { at: number; prs: MinePr[] }>();
+  const mine = new Map<string, { at: number; prs: MinePr[]; whole: boolean }>();
   /** Set by an action: the next refresh reads the account's own requests again, whatever their age. */
   let mineForced = false;
   /** Per forge host, when it was last read without error. */
@@ -234,6 +238,10 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
    * The account's own requests on every host a CLI is signed in to, each host every MINE_MS (at once when an action forced it). A host
    * in error keeps its last list and waits as a followed repository does; a host no longer signed in is forgotten.
    */
+  /** The hosts whose own requests could not be read last time, by `cli:host`. */
+  const mineFailed = new Map<string, ForgeStatus>();
+  /** Set once every list was asked for: before, an empty state means nothing. */
+  let readOnce = false;
   async function readMine(): Promise<void> {
     const force = mineForced;
     mineForced = false;
@@ -247,16 +255,21 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
         if (b && now() < b.until) return;
         if (had && !force && now() - had.at < MINE_MS) return;
         try {
-          mine.set(k, { at: now(), prs: await readers[cli].mine(host, isoAt(now() - MINE_KEEP_MS)) });
+          let whole = true;
+          const prs = await readers[cli].mine(host, isoAt(now() - MINE_KEEP_MS), () => { whole = false; });
+          mine.set(k, { at: now(), prs, whole });
           backoff.delete(bk);
+          mineFailed.delete(k);
         } catch (e) {
           const failures = (b?.failures ?? 0) + 1;
           backoff.set(bk, { failures, until: now() + Math.min(BACKOFF_MAX_MS, SLOW_MS * 2 ** failures) });
-          log(`forge: own requests on ${host} not read: ${e instanceof Error ? e.message : String(e)}`);
+          const message = e instanceof Error ? e.message : String(e), at = isoAt(now());
+          mineFailed.set(k, { forge: kindOf(cli), host, status: 'error', message, at, since: mineFailed.get(k)?.since ?? at, retryAt: isoAt(backoff.get(bk)!.until), ...(had ? { readAt: isoAt(had.at) } : {}) });
+          log(`forge: own requests on ${host} not read: ${message}`);
         }
       }));
     }));
-    for (const k of [...mine.keys()]) if (!live.has(k)) mine.delete(k);
+    for (const m of [mine, mineFailed]) for (const k of [...m.keys()]) if (!live.has(k)) m.delete(k);
   }
 
   function rebuild(fl: Map<string, Followed>): void {
@@ -311,7 +324,8 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     const used = new Set([...fl.values()].map(f => hostKey(f.repo)));
     const followedSessions = [...fl.values()].flatMap(f => [...f.targets.values()].flatMap(t => t.sessions.map(s => ({ session: s.id, forge: kindOf(f.repo.cli), host: f.repo.host, repo: f.repo.path }))))
       .sort((a, b) => a.session.localeCompare(b.session));
-    return { type: 'forge.state', prs, forges: [...statuses].filter(([k]) => used.has(k)).map(([, s]) => s), followed: followedSessions, mine: own };
+    return { type: 'forge.state', prs, forges: [...statuses].filter(([k]) => used.has(k)).map(([, s]) => s), followed: followedSessions, mine: own,
+      ...(readOnce ? {} : { reading: true as const }), ...(mineFailed.size ? { mineFailed: [...mineFailed.values()] } : {}) };
   }
 
   async function refreshOnce(): Promise<void> {
@@ -319,6 +333,7 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     const fl = followed();
     followedKey = keyOf(fl);
     await Promise.all([...[...fl.values()].map(readRepo), readMine()]);
+    readOnce = true;
     rebuild(followed());
   }
   /** One refresh at a time; a call during one runs another right after. */
@@ -365,6 +380,14 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
     state,
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     refresh,
+    readHosts() {
+      const out = new Set<string>();
+      for (const [k, m] of mine) {
+        const host = k.slice(k.indexOf(':') + 1), st = statuses.get(k);
+        if (m.whole && !backoff.has(k) && !backoff.has(`mine:${k}`) && (!st || st.status === 'ok')) out.add(host.toLowerCase());
+      }
+      return out;
+    },
     start() {
       if (started) return;
       started = true;
@@ -389,13 +412,22 @@ export function createForgeService(deps: { store: Store; run?: ForgeRun; env?: (
       const key = `${prId}|${opts.log ?? ''}`;
       const hit = details.get(key);
       if (hit && now() - hit.at < DETAIL_TTL_MS) return hit.detail;
-      const d = await readers[e.repo.cli].detail(e.repo, e.pr.number, opts);
+      const d = await readers[e.repo.cli].detail(e.repo, e.pr.number, { ...opts, ...(e.pr.me !== undefined ? { me: e.pr.me } : {}) });
       await knowCi(e.repo);
       const pr = withCi(d.pr, e.repo);
       const mergeBlockers = pr.notStarted ? [...d.mergeBlockers.filter(b => b !== 'pipeline' && b !== 'pipeline_not_started'), 'pipeline_not_started' as const] : d.mergeBlockers;
-      const detail: PrDetail = { ...d, mergeBlockers, pr: strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) };
+      const detail: PrDetail = { ...d, mergeBlockers, pr: { ...(e.pr.me !== undefined ? { me: e.pr.me } : {}), ...strip(pr, e.followed ? sessionsOfEntry(e) : [], e.roles) } };
       details.set(key, { at: now(), detail });
       return detail;
+    },
+
+    async file(prId, path, headSha) {
+      const e = entries.get(prId);
+      if (!e) throw new ForgeRefusal('unavailable', 'this request is not followed on this machine');
+      const patch = await readers[e.repo.cli].file(e.repo, e.pr.number, path);
+      // The head is read after the patch: still the one seen, the patch is that one's.
+      if ((await fresh(prId)).pr.headSha !== headSha) throw new ForgeRefusal('stale', 'the request has new commits since you saw it');
+      return patch;
     },
 
     async act(prId, action) {
