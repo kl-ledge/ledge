@@ -60,7 +60,8 @@ export function githubReview(run: ForgeRun): ForgeReviewer<GithubView> {
       ...threads.flatMap(t => t.comments.nodes.flatMap((c, i): OwnText[] => (!c.viewerDidAuthor ? [] : [i === 0 && t.comments.nodes.length < 100
         ? { id: c.id, kind: 'line', path: t.path, line: t.originalLine ?? t.line ?? undefined, body: c.body, at: iso(c.createdAt) }
         : { id: c.id, kind: 'reply', threadId: t.id, body: c.body, at: iso(c.createdAt) }]))),
-      ...[...mine.filter(r => r.state !== 'PENDING' && r.body.trim()), ...(pr.comments?.nodes ?? []).filter(c => c.viewerDidAuthor)].map((c): OwnText => ({ id: c.id, kind: 'general', body: c.body, at: iso(c.createdAt) }))
+      ...mine.filter(r => r.state !== 'PENDING' && r.body.trim()).map((c): OwnText => ({ id: c.id, kind: 'general', body: c.body, at: iso(c.createdAt), shared: true })),
+      ...(pr.comments?.nodes ?? []).filter(c => c.viewerDidAuthor).map((c): OwnText => ({ id: c.id, kind: 'general', body: c.body, at: iso(c.createdAt) }))
     ];
     const verdict = mine.filter(r => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED' || r.state === 'DISMISSED').at(-1);
     const stands = verdict?.commit?.oid === pr.headRefOid ? verdict.state : undefined;
@@ -75,6 +76,11 @@ export function githubReview(run: ForgeRun): ForgeReviewer<GithubView> {
 
   return {
     view,
+    async head(repo, n) {
+      const sha = (await read<{ repository?: { pullRequest?: { headRefOid?: string } | null } | null }>(repo, viewQuery('headRefOid'), { ...place(repo, n), a: null })).repository?.pullRequest?.headRefOid;
+      if (!sha) throw new ForgeRefusal('unavailable', 'the request is no longer there');
+      return sha;
+    },
     steps(repo, _n, v, texts, verdict) {
       const replies = texts.filter(t => t.at.kind === 'reply'), lines = texts.filter(t => t.at.kind === 'line'), general = texts.filter(t => t.at.kind === 'general');
       const steps: ReviewStep[] = replies.map(t => ({

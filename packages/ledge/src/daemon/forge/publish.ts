@@ -27,15 +27,15 @@ export function createPublisher(deps: {
   /** The unsure texts the request shows become sent; gives the others. */
   async function settle(view: ReviewView, texts: readonly PrText[]): Promise<PrText[]> {
     const all = desk.texts(view.url);
-    // A general text shares its review with others; a line or a reply is one comment, that of one text only.
-    const claimed = new Set(all.flatMap(t => (t.state === 'sent' && t.at.kind !== 'general' && t.forgeId ? [t.forgeId] : [])));
+    // What is on the forge is one text's only, but for a review that holds several general ones.
+    const claimed = new Set(all.flatMap(t => (t.state === 'sent' && t.forgeId ? [t.forgeId] : [])));
     const left: PrText[] = [];
     for (const t of texts) {
       const since = all.find(x => x.id === t.id)?.sentAt ?? now();
-      const own = view.own.filter(o => !claimed.has(o.id) && isOwn(o, t, since));
+      const own = view.own.filter(o => (o.shared || !claimed.has(o.id)) && isOwn(o, t, since));
       const found = own.find(o => onLine(o, t)) ?? own[0];
       if (!found) { left.push(t); continue; }
-      if (t.at.kind !== 'general') claimed.add(found.id);
+      claimed.add(found.id);
       await keep(view.url, [t.id], { state: 'sent', forgeId: found.id });
     }
     return left;
@@ -46,7 +46,7 @@ export function createPublisher(deps: {
   }
 
   async function send(repo: ForgeRepo, number: number, reviewer: ForgeReviewer, action: Publish): Promise<void> {
-    let view = await reviewer.view(repo, number);
+    const view = await reviewer.view(repo, number);
     if (view.headSha !== action.headSha) throw new ForgeRefusal('stale', 'the request has new commits since you saw it');
     if (!view.open) throw new ForgeRefusal('not_offered', 'the request is not open');
     if (view.blocked) throw new ForgeRefusal('not_offered', view.blocked);
@@ -67,8 +67,17 @@ export function createPublisher(deps: {
       if (lost.some(t => t.at.kind === 'line' && t.headSha !== action.headSha)) throw new ForgeRefusal('stale', 'a line comment was written on another commit');
       todo = todo.filter(t => t.state !== 'unsure' || lost.includes(t));
       let went = 0;
+      /** The last commit, when it was read since the last call. */
+      let head: string | undefined = view.headSha;
       for (const step of reviewer.steps(repo, number, view, todo, action.verdict)) {
         const texts = todo.filter(t => step.texts.includes(t.id));
+        // A push may come while a review goes: nothing more is said of a commit that is no longer the last.
+        const at: string | Error = head ?? await reviewer.head(repo, number).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+        head = undefined;
+        if (at !== action.headSha) {
+          const why = at instanceof Error ? at : new ForgeRefusal('stale', 'the request has new commits since you saw it');
+          throw texts.length || !went ? why : new ForgeRefusal('verdict_failed', why.message);
+        }
         // On the disk first: a daemon that stops from here on finds the text unsure, never kept.
         if (texts.length) await desk.mark(url, step.texts, { state: 'sending', sentAt: now() });
         try {
@@ -81,7 +90,7 @@ export function createPublisher(deps: {
             const again = await reviewer.view(repo, number).catch(() => null);
             const missing = again && texts.length ? await settle(again, texts) : texts;
             // A call takes all its texts and its verdict, or nothing.
-            if (again && !missing.length && (texts.length || again.given === action.verdict)) { view = again; went += texts.length; continue; }
+            if (again && !missing.length && (texts.length || again.given === action.verdict)) { head = again.headSha; went += texts.length; continue; }
           } else if (texts.length) await keep(url, step.texts, { state: 'failed', error: message });
           if (texts.length) throw e instanceof ForgeUnsure ? new ForgeError('error', message) : e;
           if (e instanceof ForgeRefusal && e.code === 'stale' && !went) throw e;

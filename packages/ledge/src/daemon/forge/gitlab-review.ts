@@ -18,16 +18,10 @@ export interface GitlabView extends ReviewView { refs: Mr['diff_refs'] }
 
 /**
  * GitLab runs a line that starts with a command (`/merge`, `/approve`), and takes it out of the text. What the owner publishes is only
- * text: a backslash keeps such a line as it reads. Inside a block of code GitLab runs nothing, and shows a backslash.
+ * text: a backslash keeps such a line as it reads. Even in what looks like a block of code, where it shows: whether GitLab reads one there
+ * depends on the whole Markdown (a comment, an unclosed fence), and a mistake would merge.
  */
-export function asText(body: string): string {
-  let fence = '';
-  return body.split('\n').map(l => {
-    const f = /^\s*(`{3,}|~{3,})/.exec(l)?.[1];
-    if (f) { if (!fence) fence = f; else if (f[0] === fence[0] && f.length >= fence.length) fence = ''; return l; }
-    return fence ? l : l.replace(/^(\s*)\/(?=[a-z_]+(?:\s|$))/i, '$1\\/');
-  }).join('\n');
-}
+export const asText = (body: string): string => body.replace(/^(\s*)\/(?=[a-z_]+(?:\s|$))/gim, '$1\\/');
 
 /** What GitLab offers the account. `drafts`: whether it left some on this request, asked only when it matters. */
 export async function gitlabVerdicts(open: boolean, right: GitlabApprovalRight, reviewer: boolean, drafts: () => Promise<boolean>): Promise<PrVerdict[] | undefined> {
@@ -88,6 +82,7 @@ export function gitlabReview(run: ForgeRun): ForgeReviewer<GitlabView> {
         ...(right.user_has_approved ? { given: 'approve' as const } : asked ? { given: 'changes' as const } : {})
       };
     },
+    async head(repo, n) { return (await get<Mr>(repo, mrPath(repo, n))).sha; },
     steps(repo, n, v, texts, verdict) {
       const base = mrPath(repo, n);
       const steps: ReviewStep[] = texts.map(t => ({
