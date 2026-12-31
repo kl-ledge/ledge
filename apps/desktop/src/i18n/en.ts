@@ -2715,7 +2715,15 @@ export const en: Messages = {
     stuck: (host) => `The job waited, then ${host} stopped it: no runner matches this project. The next jobs did not start. A runner must be enabled in the project's settings.`,
     openCommit: (host) => `Open this commit on ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
-    commentLine: (n) => `Comment on line ${n}`, yourComment: 'Your comment', commentText: 'Comment text', keep: 'Keep', drop: 'Discard', edit: 'Edit', inReview: 'In your review', toWrite: 'To write',
+    commentLine: (n) => `Comment on line ${n}`, yourComment: 'Your comment', commentText: 'Comment text', keep: 'Keep', drop: 'Discard', edit: 'Edit', inReview: 'In your review',
+    // The texts an agent offers (« Fil », « Ta review »).
+    agentOffers: 'The agent suggests', level: { important: 'Important', remark: 'Remark' }, kept: '✓ Kept', sortTexts: 'Read', titleLabel: 'Title',
+    replyOffer: (name) => (name ? `Reply to ${name}, in your name` : 'Reply, in your name'), generalOffer: 'General message, in your name', descriptionOffer: 'Description, in your name',
+    followUpTitle: 'Proposed follow-up MR', followUpNote: 'Branch pushed. The MR does not exist yet.', threadGone: 'This thread is no longer in the MR.',
+    sortAgain: { answered: 'Someone replied since: read this text again before keeping it.', moved: 'This line has changed since this remark.' },
+    unseen: 'Nobody sees them before they are sent.', unseenReview: (name) => `${name} sees nothing until you publish.`, agentCannot: 'The agent can neither publish nor approve.',
+    sendTexts: (n) => (n ? `Send ${n} ${pluralEn(n, 'text', 'texts')}` : 'Send'), sending: 'Sending…', sentToast: 'Sent',
+    toWrite: 'To write',
     lineGone: 'This line has changed since your comment.', notSent: (reason) => `Not sent${reason ? `: ${reason}` : ''}`, unsure: 'Sending was cut off: Ledge will check before sending again.', textNotKept: (reason) => `Text not kept${reason ? `: ${reason}` : ''}`,
     yourReview: 'Your review', keptOf: (n, of) => `${n} of ${of} kept`, howToComment: 'Hover a line and click + to comment.', youApproved: '✓ You approved this request.',
     generalMessage: 'General message', generalMessagePh: 'General message, if you like', verdict: { comment: 'Comment', changes: 'Request changes', approve: 'Approve' },

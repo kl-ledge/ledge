@@ -4,7 +4,8 @@ import { useI18n } from '../i18n/lang';
 import { Counts, DiffLine, Painted, SIGN } from './bits';
 import { diffRows, isAux, rowOfLine, splitRows, type DiffRow } from './diffModel';
 import { LineComment } from './LineComment';
-import { commentable, lineGone, lineTexts, type LineText, type Review } from './review';
+import type { PrAgent } from './PrPage';
+import { commentable, isOwn, lineGone, lineTexts, type LineText, type Review } from './review';
 import { Thread, type TalkContext } from './PrThreadTab';
 
 /** Past this many changed lines, a file is folded until it is asked for. */
@@ -24,11 +25,13 @@ export interface PrChangesProps {
   reason(e: unknown): string;
   /** The user's review, when their daemon keeps one; `onWrite`: lines can be commented now, and the new text's place is given. */
   review?: Review; onWrite?(at: LineText['at']): Promise<string>;
+  /** Who a session is, for the comments it offers. */
+  writer?(by: string): PrAgent | null;
   /** « Ta review », on the right. */
   panel?: ReactNode;
 }
 /** What a file's lines need to be commented; `fresh`: the comment just asked for, which takes the keyboard. */
-interface Writing { review: Review; texts: readonly LineText[]; gone: ReadonlySet<string>; fresh: string | null; onAdd?(at: LineText['at']): void }
+interface Writing { review: Review; texts: readonly LineText[]; gone: ReadonlySet<string>; fresh: string | null; writer?(by: string): PrAgent | null; onAdd?(at: LineText['at']): void }
 
 const SPLIT = 'desktop.prs.split';
 const storedSplit = (): boolean => { try { return localStorage.getItem(SPLIT) === '1'; } catch { return false; } };
@@ -36,7 +39,7 @@ const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/'
 
 /** « Fichiers » (docs/mockups/mr-pr/index.html, « Modifications »): the changed files on the left, then each one's lines with their
  *  threads, in one column or side by side. */
-export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, onWrite, panel }: PrChangesProps): JSX.Element {
+export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, onWrite, writer, panel }: PrChangesProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const [split, setSplit] = useState(storedSplit);
@@ -56,11 +59,11 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
   const mine = review ? lineTexts(review.texts) : [], gone = new Set(mine.filter(x => lineGone(x, detail.files)).map(x => x.id));
   const onAdd = onWrite && ((to: LineText['at']) => {
     // An empty comment already waits on that line: it is that one.
-    const empty = mine.find(x => x.state === 'proposed' && !x.body && x.at.path === to.path && x.at.line === to.line);
+    const empty = mine.find(x => isOwn(x) && x.state === 'proposed' && !x.body && x.at.path === to.path && x.at.line === to.line);
     setFresh(null);
     if (empty) setTimeout(() => setFresh(empty.id)); else onWrite(to).then(setFresh, () => {});
   });
-  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, texts: mine.filter(y => y.at.path === x.path), ...(onAdd ? { onAdd } : {}) };
+  const writingOf = (x: PrFile): Writing | undefined => review && { review, gone, fresh, writer, texts: mine.filter(y => y.at.path === x.path), ...(onAdd ? { onAdd } : {}) };
   const choose = (on: boolean) => { setSplit(on); try { localStorage.setItem(SPLIT, on ? '1' : '0'); } catch { /* kept for this page only */ } };
   if (!detail.files.length) return <p className="prp-empty">{f.noChange}</p>;
   const pair = (on: boolean, set: (v: boolean) => void, labels: readonly [string, string]) => (
@@ -192,7 +195,7 @@ function Lines({ patch, split, threads, whole, ctx, target, file, writing, fullP
   const first = places ? rows.findIndex(r => r.new !== undefined && r.kind !== 'hunk' && r.kind !== 'del' && places.has(r.new)) : -1;
   const [stop, setStop] = useState<number>();
   if (!near) return <div ref={mount} className="prp-code" style={{ height: height ?? patch.split('\n').length * 20 + 8 }} />;
-  const mine = (x: LineText) => <div key={x.id} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === x.id} /></div>;
+  const mine = (x: LineText) => <div key={x.id} className="prp-inl"><LineComment text={x} review={writing!.review} gone={writing!.gone.has(x.id)} focus={writing!.fresh === x.id} writer={isOwn(x) ? null : writing!.writer?.(x.by)} /></div>;
   const talk = (...ids: (number | undefined)[]) => {
     const all = [...new Set(ids)].filter(i => i !== undefined);
     return [...all.flatMap(i => at.get(i) ?? []).map(x => <div key={x.id} className="prp-inl"><Thread thread={x} ctx={ctx} inDiff /></div>), ...all.flatMap(i => notes.on.get(i) ?? []).map(mine)];

@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PrDetail, PrFile, PrText, PrTextAt } from '@ledge/protocol';
+import type { PrDetail, PrFile, PrText, PrTextAt, PrThread } from '@ledge/protocol';
 import { diffRows, rowOfLine, type DiffRow } from './diffModel';
 
-/** A line's comment of the user's review. */
+/** A line's comment of the user's review, their own or one an agent offers. */
 export type LineText = PrText & { at: Extract<PrTextAt, { kind: 'line' }> };
 /** What the local daemon is asked to keep: a new text without `id`, whose id it gives back. */
 export type TextChange = Pick<PrText, 'at' | 'body' | 'headSha'> & { id?: string; state: 'proposed' | 'kept' | 'dropped' };
 export type SaveText = (text: TextChange) => Promise<string>;
 
 const GONE: ReadonlySet<PrText['state']> = new Set(['dropped', 'sent']);
-/** The user's own texts not sent yet. A session's are told apart by `by`. */
-const own = (texts: readonly PrText[]) => texts.filter(x => x.by === 'owner' && !GONE.has(x.state));
-export const lineTexts = (texts: readonly PrText[]): LineText[] => own(texts).filter((x): x is LineText => x.at.kind === 'line');
-export const generalText = (texts: readonly PrText[]): PrText | undefined => own(texts).find(x => x.at.kind === 'general');
+/** Written by the user; every other one is a session's. */
+export const isOwn = (x: PrText): boolean => x.by === 'owner';
+const waiting = (texts: readonly PrText[]) => texts.filter(x => !GONE.has(x.state));
+export const lineTexts = (texts: readonly PrText[]): LineText[] => waiting(texts).filter((x): x is LineText => x.at.kind === 'line');
+/** The user's general message. */
+export const generalText = (texts: readonly PrText[]): PrText | undefined => waiting(texts).find(x => isOwn(x) && x.at.kind === 'general');
+/** What the agents offer and that is not sent yet: the user sorts it. */
+export const agentTexts = (texts: readonly PrText[]): PrText[] => waiting(texts).filter(x => !isOwn(x));
 
 /** Whether the line a comment is about is no longer there, or says something else: published, it would sit on another line. A file whose
  *  lines are not loaded cannot tell, and says no. */
@@ -23,6 +27,11 @@ export function lineGone(text: LineText, files: readonly PrFile[]): boolean {
 }
 /** What a publication sends: kept, or stopped on their way the last time. */
 export const toSend = (x: PrText): boolean => x.state === 'kept' || x.state === 'failed' || x.state === 'unsure' || x.state === 'sending';
+
+/** Whether a text can go on the request as it is now: its line is still there and was read on this head, its thread still exists. */
+export const canGo = (x: PrText, detail: PrDetail): boolean => toSend(x) && (x.at.kind === 'line' ? x.headSha === detail.pr.headSha && !lineGone(x as LineText, detail.files)
+  : x.at.kind !== 'reply' || threadOf(x, detail) !== undefined);
+export const threadOf = (x: PrText, detail: PrDetail): PrThread | undefined => { const at = x.at; return at.kind === 'reply' ? detail.threads.find(y => y.id === at.threadId) : undefined; };
 
 /** The lines that can be commented, by their number after the change: the added and the unchanged ones of the request's whole change (the
  *  forge refuses a line out of it, which « Depuis ton passage » may show). */

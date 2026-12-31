@@ -308,6 +308,17 @@ button.prp-cm:hover .sha { color: var(--foreground); border-color: var(--muted-f
 .prp-moved .prs-btn.l, .prp .prs-btn.go { justify-content: center; width: 100%; }
 .prp .prs-btn.go { margin-top: 9px; }
 .prp-moved { display: grid; gap: 8px; margin-top: 9px; }
+/* What an agent offers: under a thread, on its own, on a line. */
+.prp-ag { display: flex; flex-direction: column; gap: 10px; padding: 13px 14px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--info) 7%, var(--sidebar)); }
+.prp-th > .prp-ag:first-child { border-top: 0; }
+.prp-in > .prp-ag { margin: 6px 0; border: 1px solid color-mix(in srgb, var(--info) 55%, transparent); border-radius: 10px; }
+.prp-ag b { overflow-wrap: anywhere; }
+.prp-ag .prs-r > svg, .prp-mine .prs-r > svg { flex: none; }
+.prp-ag .l { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted-foreground); }
+.prp .prp-ag .l > * { flex: none; width: 100%; font-size: 13.5px; }
+.prp-ag .prs-btn.end { margin-left: auto; }
+.prp .prp-ag .l > :read-only { background: transparent; }
+.prp-mine.ag { border-color: color-mix(in srgb, var(--info) 55%, transparent); }
 /* « Demander une review », over the whole window. */
 .modal.prp-ask { display: flex; flex-direction: column; gap: 13px; width: min(530px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; overflow: auto; font-size: 13.5px; line-height: 20px; }
 .prp-ask h2 { margin: 0; font-size: 17px; font-weight: 600; }

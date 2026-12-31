@@ -2922,7 +2922,15 @@ export const fr = {
     stuck: (host: string) => `Le job a attendu, puis ${host} l’a arrêté : aucun runner ne correspond à ce projet. Les jobs suivants n’ont pas démarré. Il faut activer un runner dans les réglages du projet.`,
     openCommit: (host: string) => `Ouvrir ce commit sur ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
-    commentLine: (n: number) => `Commenter la ligne ${n}`, yourComment: 'Ton commentaire', commentText: 'Texte du commentaire', keep: 'Garder', drop: 'Jeter', edit: 'Modifier', inReview: 'Dans ta review', toWrite: 'À écrire',
+    commentLine: (n: number) => `Commenter la ligne ${n}`, yourComment: 'Ton commentaire', commentText: 'Texte du commentaire', keep: 'Garder', drop: 'Jeter', edit: 'Modifier', inReview: 'Dans ta review',
+    // The texts an agent offers (« Fil », « Ta review »).
+    agentOffers: 'L’agent propose', level: { important: 'Important', remark: 'Remarque' } as Record<'important' | 'remark', string>, kept: '✓ Gardé', sortTexts: 'Relire', titleLabel: 'Titre',
+    replyOffer: (name: string | null) => (name ? `Réponse à ${name}, sous ton nom` : 'Réponse, sous ton nom'), generalOffer: 'Message général, sous ton nom', descriptionOffer: 'Description, sous ton nom',
+    followUpTitle: 'MR de suite proposée', followUpNote: 'Branche poussée. La MR n’existe pas encore.', threadGone: 'Ce fil n’est plus dans la MR.',
+    sortAgain: { answered: 'Quelqu’un a répondu depuis : relis ce texte avant de le garder.', moved: 'Cette ligne a changé depuis cette remarque.' } as Record<'answered' | 'moved', string>,
+    unseen: 'Personne ne les voit avant l’envoi.', unseenReview: (name: string) => `${name} ne voit rien tant que tu n’as pas publié.`, agentCannot: 'L’agent ne peut ni publier ni approuver.',
+    sendTexts: (n: number) => (n ? `Envoyer ${plural(n, `${n} texte`, `${n} textes`)}` : 'Envoyer'), sending: 'Envoi…', sentToast: 'Envoyé',
+    toWrite: 'À écrire',
     lineGone: 'Cette ligne a changé depuis ton commentaire.', notSent: (reason: string) => `Non envoyé${reason ? ` : ${reason}` : ''}`, unsure: 'Envoi interrompu : Ledge vérifiera avant de renvoyer.', textNotKept: (reason: string) => `Texte non gardé${reason ? ` : ${reason}` : ''}`,
     yourReview: 'Ta review', keptOf: (n: number, of: number) => `${n} sur ${plural(of, `${of} gardé`, `${of} gardés`)}`, howToComment: 'Survole une ligne et clique sur + pour commenter.', youApproved: '✓ Tu as approuvé cette MR.',
     generalMessage: 'Message général', generalMessagePh: 'Message général, si tu veux', verdict: { comment: 'Commenter', changes: 'Demander des changements', approve: 'Approuver' } as Record<'comment' | 'changes' | 'approve', string>,

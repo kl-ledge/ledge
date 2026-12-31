@@ -10,6 +10,8 @@ export interface PrRowProps {
   pr: ShownPr; section: PrSection; now: number;
   /** The agent whose session is on its branch. */
   agent: string | null;
+  /** How many of its agent's texts wait to be sorted. */
+  texts?: number;
   current: boolean;
   /** The gestures this request allows now. */
   can: ReadonlySet<PrGesture>;
@@ -23,11 +25,11 @@ export interface PrRowProps {
 
 /** One request of the table (docs/mockups/mr-pr/index.html): what it is, who approved it (or who wrote it), its last comment, its
  *  pipeline and its state. A click anywhere opens it, except on its shortcut. */
-export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
+export function PrRow({ pr, section, now, agent, texts = 0, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const ago = (iso: string) => agoText(t, iso, now);
-  const fact = prFact(pr), tone = factTone(fact), action = factAction(fact, section, can);
+  const fact = prFact(pr, { texts }), tone = factTone(fact), action = factAction(fact, section, can);
   const { by: approved, given, met, text: approvals } = approvalsOf(pr, t);
   const name = (login: string) => (login === pr.me ? f.you : personName(login));
 
@@ -67,7 +69,7 @@ export function PrRow({ pr, section, now, agent, current, can, busy, onOpen, onG
       </div>
       <div role="cell" className="go">
         <span className={tone}>{factText(fact, t, pr.target)}</span>
-        {action ? <button type="button" className="prs-btn" disabled={busy} onClick={own(() => onGesture(action))}>{f.gesture[action]}</button>
+        {action ? <button type="button" className="prs-btn" disabled={busy} onClick={own(() => onGesture(action))}>{fact.kind === 'texts' ? f.sortTexts : f.gesture[action]}</button>
           : onHide && <button type="button" className="prs-mute" onClick={own(onHide)}>{f.hide}</button>}
       </div>
     </div>

@@ -131,7 +131,7 @@ import { findRoutine, TASKS_MACHINE, homeLabel, NEW_ROUTINE_REF, proposalsOf, ro
 import { whenLabel } from './routines/schedule';
 import type { FleetRoutine } from '@ledge/fleet';
 import { personName } from './forge/names';
-import type { TextChange } from './forge/review';
+import { agentTexts, type TextChange } from './forge/review';
 import { useForge } from './forge/useForge';
 import { forgeLines, NO_PRS_FILTER, noForgeReadable, reachOf, type PrsFilter } from './forge/states';
 import type { PaletteCommand, PaletteSession } from './ide/palette/model';
@@ -1072,6 +1072,12 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const takePrMerge = useCallback(() => setPrMerge(null), []);
   const machineLabel = (id: string) => machines.find(m => m.id === id)?.label ?? id;
   /** A request's agent: the session or seat on its branch (the most recently active). */
+  /** Who wrote a text for a request: its session, or what its mandate kept of it. Texts name it as its machine does. */
+  const prWriterOf = (p: FleetPullRequest, by: string) => {
+    const id = qualify('local', by), s = known.find(x => x.id === id), m = forge.desk?.mandates?.find(x => x.key === prKey(p.url) && x.session === id);
+    const tool = s?.tool ?? m?.tool;
+    return tool ? { name: s?.name ?? m?.name ?? t.forge.deleg.fresh, provider: providerOf(tool) } : null;
+  };
   const prAgentOf = (p: FleetPullRequest) => p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
   // #299: a free shell's tab follows its folder (P;Cwd, design-ux qitem-20261113103231): « WSL · Ubuntu 1 · ledge ».
   useSyncExternalStore(useCallback((fn: () => void) => termStore.subscribe(fn), [termStore]), () => termStore.freeIds().map(id => termStore.free(id)?.cwd ?? '').join('\n'));
@@ -1180,7 +1186,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} {...(tnav.place.role && { role: tnav.place.role })} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'prs') {
         const answers = (p: FleetPullRequest) => reachOf(machines.find(m => m.id === p.machineId)) === 'ok';
-        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} current={null}
+        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} textsOf={p => agentTexts(forge.desk?.texts?.[prKey(p.url)] ?? NO_TEXTS).length} current={null}
           lines={forgeLines(forge.unread, machines, forge.readAt)} noneReadable={noForgeReadable(forge.unread)} reading={forge.reading} machineLabel={machineLabel}
           onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
           onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
@@ -1198,7 +1204,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const a = prAgentOf(p);
         return <IdePr pr={p} fleet={fleet} notify={notify} onOpenUrl={openUrl} askMerge={prMerge === p.id} onMergeTaken={takePrMerge} gone={!listed}
           {...(forge.desk ? { seen: forge.desk.seen[prKey(p.url)] ?? NO_SEEN, onSeen: (path: string, print: string | null) => fleet!.setDesk(p.url, { seen: { path, print } }) } : {})}
-          {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x) } : {})} reviewers={listed ? reviewersOf(p) : null}
+          {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x), writer: (by: string) => prWriterOf(p, by) } : {})} reviewers={listed ? reviewersOf(p) : null}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}
