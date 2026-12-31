@@ -1,6 +1,7 @@
 # Ledge Desktop — commands running, seen from the chat
 
-**Status: proposal, for Guillaume's approval.** Nothing is built.
+**Status: approved by Guillaume on 2026-12-31 07:35Z, all (a)** (via pilot-lead): the foreground command stays at the thread's foot,
+with Claude Code's description (question 4); background commands get their own « Commandes » tray; a row's click does nothing.
 
 Guillaume, 2026-12-31 07:22Z: « quand un subagent travaille je le vois au dessus de la barre de chat. mais quand j'ai un shell qui
 tourne là je ne vois rien dans le chat du coup j'ai l'impression que mon agent fait rien alors qu'il attend le retour du shell ».
@@ -56,7 +57,7 @@ Captures: `ledge-shell-dock-{work,idle,both,folded}-{dark,light}.png`, their `-z
 - **Codex, Cursor Agent, Antigravity:** the thread's foot only; they report no background command.
 - **OMP:** the thread's foot; its background jobs are not listed by Ledge today, so no tray.
 
-## 5. Questions for Guillaume (« ok » = all (a))
+## 5. Questions for Guillaume — answered: all (a)
 
 1. **A foreground command:** (a) at the thread's foot, as today; (b) also a row in the tray while it runs.
 2. **Background commands:** (a) their own « Commandes » tray, stacked over the subagents' when both; (b) rows inside the subagents'
@@ -71,3 +72,21 @@ Captures: `ledge-shell-dock-{work,idle,both,folded}-{dark,light}.png`, their `-z
 - **`ledge tui`:** it reads `Session.background` through the fleet; a line above its field would be cheap. Not drawn.
 - **The phone:** needs `background` in its snapshot (one optional field). Not drawn.
 - **A command whose notification never comes** stays listed until the session ends, as the sidebar line does today (no staleness rule).
+
+## 7. What's up clip — story, approved by Guillaume on 2026-12-31 07:39Z as written (via pilot-lead)
+
+Item `shell-dock`, in the release folder that ships it. About 15 seconds. Starts on Otto's session, a command just launched in the
+background. Register « tu », as the other clips.
+
+| Step | What happens | Caption FR | Caption EN |
+|---|---|---|---|
+| 1 | Otto at work; the thread's foot shows the foreground command with its description and its timer | Ce qu'Otto exécute s'affiche au bas du fil | What Otto runs shows at the foot of the thread |
+| 2 | Otto's answer ends; the « Commandes » tray stays above the field, « 1 en arrière-plan », its row and time ticking | Une commande tourne en arrière-plan : elle reste au-dessus du champ | A command runs in the background: it stays above the field |
+| 3 | Pointer on the row: the tooltip, its whole description and its start time | Survole-la pour voir quand elle a été lancée | Hover it to see when it started |
+| 4 | The command ends: the « TASK » card arrives in the thread, the row and the tray go | Elle se termine : sa ligne s'en va | It ends: its row goes |
+
+Item:
+- FR: title « Les commandes en arrière-plan, sous tes yeux »; text « Au-dessus du champ, « Commandes » liste ce que ton agent laisse
+  tourner en arrière-plan, et depuis quand. Au bas du fil, la commande en cours porte sa description. »
+- EN: title « Background commands, in sight »; text « Above the field, « Commands » lists what your agent leaves running in the
+  background, and for how long. At the foot of the thread, the running command shows its description. »
