@@ -16,6 +16,7 @@ import { homedir } from 'node:os';
 import { AGY_PANE_VAR, CODEX_ENV_VAR, CODEX_HOOK_VAR } from '../spawn.js';
 import { presentedKey } from '../auth.js';
 import { sessionBrain } from '../brain/index.js';
+import { fitContext, roleProject, sessionRoles, ROLES_SHORT } from '../roles/context.js';
 import { brainWriteOnClient } from '../brain/cli.js';
 import { broadcastLine, parseLedgeCommand, readOnClient, sendOnClient } from './send.js';
 import { reportOnClient } from './report.js';
@@ -560,7 +561,12 @@ type Identity = Pick<Session, 'name' | 'tool' | 'project' | 'cwd'> & Partial<Pic
   routines?: Routine[];
   /** Its Playwright browser is shown live in Ledge, where the user can take the hand on the page (a sign-in). */
   browserHand?: boolean;
+  /** Its role, read now, and the roles it may launch (roles spec §5.3). */
+  roles?: ReturnType<typeof sessionRoles>;
 };
+
+/** What replaces the notes' index in an answer that has no room for it. */
+const BRAIN_SHORT = 'Ce que Ledge sait de ton environnement et de lui-même : `ledge brain`.';
 
 /** How many of its open tasks a session is told of when it starts. */
 const TASKS_TOLD = 10;
@@ -600,23 +606,25 @@ export const BROWSER_HAND_LINE = 'Ton navigateur Playwright se voit en direct da
  *  rewrites that name to the target's live address (Claude's own peer names are not Ledge's). */
 export function identityContext(s: Identity): string {
   const where = [`projet ${s.repo ?? s.project}`, ...(s.branch ? [`branche ${s.branch}`] : []), ...(s.worktree ? [`worktree ${basename(s.cwd) || s.cwd}`] : [])].join(', ');
-  return [
+  const lines = (...all: string[]) => all.join('\n');
+  return fitContext([{ text: lines(
     `Tu es ${s.name}, ${where} : une session lancée par Ledge (${s.tool}). Les autres sessions Ledge te connaissent sous le nom ${s.name}.`,
     'Pour voir les autres sessions (nom, outil, état, projet, branche, sujet), lance `ledge who`.',
     s.tool === 'claude' ? 'Pour écrire à une autre session Ledge, Claude ou Codex, utilise son nom Ledge (donné par `ledge who`) comme adresse SendMessage : Ledge le transmet. `ListAgents` montre les noms internes de Claude, pas les noms Ledge. Pour écrire à plusieurs sessions d\'un coup : @projet:<nom> (tout un projet) ou une liste Pim,Nova comme adresse.'
       // Antigravity CLI's terminal sandbox (always on in Auto mode) cuts the network and hides ~/.ledge: Ledge's hook,
       // which runs outside it, runs the ledge commands itself, as for Codex (checked live on agy 1.5.28).
-      : s.tool === 'agy' ? 'Pour écrire à une autre session Ledge, lance `ledge send <nom> "<message>"` (seul, sans && ni |, ni $). En mode Auto, Ledge exécute lui-même `ledge send`, `ledge read`, `ledge task`, `ledge handover`, `ledge report`, `ledge who` et `ledge brain propose|flag` hors du sandbox d\'agy : leur résultat t\'arrive comme « tool call denied by pre-tool hook: Exécuté par Ledge… », c\'est la réponse, pas une erreur, ne relance pas la commande. Pour écrire à tout un projet : `ledge send @projet:<nom> "…"` ; à plusieurs sessions : `ledge send Pim,Nova "…"`.'
-      : 'Pour écrire à une autre session Ledge, lance `ledge send <nom> "<message>"` (seul, sans && ni |). Ledge exécute lui-même `ledge send`, `ledge read`, `ledge task` et `ledge who` : leur résultat t\'arrive comme « Command blocked by PreToolUse hook: … », c\'est la réponse, pas une erreur. Pour écrire à tout un projet : `ledge send @projet:<nom> "…"` ; à plusieurs sessions : `ledge send Pim,Nova "…"`.',
+      : s.tool === 'agy' ? 'Pour écrire à une autre session Ledge, lance `ledge send <nom> "<message>"` (seul, sans && ni |, ni $). En mode Auto, Ledge exécute lui-même `ledge send`, `ledge read`, `ledge task`, `ledge handover`, `ledge report`, `ledge start`, `ledge role propose`, `ledge who` et `ledge brain propose|flag` hors du sandbox d\'agy : leur résultat t\'arrive comme « tool call denied by pre-tool hook: Exécuté par Ledge… », c\'est la réponse, pas une erreur, ne relance pas la commande. Pour écrire à tout un projet : `ledge send @projet:<nom> "…"` ; à plusieurs sessions : `ledge send Pim,Nova "…"`.'
+      : 'Pour écrire à une autre session Ledge, lance `ledge send <nom> "<message>"` (seul, sans && ni |). Ledge exécute lui-même `ledge send`, `ledge read`, `ledge task`, `ledge start`, `ledge role propose` et `ledge who` : leur résultat t\'arrive comme « Command blocked by PreToolUse hook: … », c\'est la réponse, pas une erreur. Pour écrire à tout un projet : `ledge send @projet:<nom> "…"` ; à plusieurs sessions : `ledge send Pim,Nova "…"`.',
     'Un long message d\'une autre session t\'arrive en aperçu avec son id : lance `ledge read <id>` pour le lire en entier. Une `<ledge-notice>` vient de Ledge : un de tes messages n\'a pas pu être remis.',
-    'Un message sert à prévenir ; pour confier un travail qui ne doit pas se perdre, lance plutôt `ledge task give <nom> "<titre>" "<détail>"` (`ledge task` pour le reste). Une `<ledge-task>` t\'en confie une, ou te dit comment une des tiennes a fini : quand on t\'en confie une, prends-la (`ledge task take <id>`) et termine-la toujours (`ledge task done <id> "<résultat>"`, ou `refuse`). Une décision qui revient à l\'utilisateur se pose avec `ledge task give ledge "<question>" "<options, ta recommandation>"` : sa réponse te réveille, inutile d\'attendre la fin pour la poser.',
-    ...(s.relieves ? [`Tu as pris la relève de ${s.relieves.name}, dont le contexte était plein : relis son bilan avec \`ledge handover show\`.`] : []),
+    'Un message sert à prévenir ; pour confier un travail qui ne doit pas se perdre, lance plutôt `ledge task give <nom> "<titre>" "<détail>"` (`ledge task` pour le reste). Une `<ledge-task>` t\'en confie une, ou te dit comment une des tiennes a fini : quand on t\'en confie une, prends-la (`ledge task take <id>`) et termine-la toujours (`ledge task done <id> "<résultat>"`, ou `refuse`). Une décision qui revient à l\'utilisateur se pose avec `ledge task give ledge "<question>" "<options, ta recommandation>"` : sa réponse te réveille, inutile d\'attendre la fin pour la poser.') },
+    { text: s.roles ? lines(...[s.roles.warning ?? '', s.roles.text ?? ''].filter(Boolean)) : '' },
+    { text: lines(...(s.relieves ? [`Tu as pris la relève de ${s.relieves.name}, dont le contexte était plein : relis son bilan avec \`ledge handover show\`.`] : []),
     ...(s.tasks ? [tasksContext(s.tasks) ?? ''].filter(Boolean) : []),
     ...(s.routines ? [routinesContext(s.routines) ?? ''].filter(Boolean) : []),
     // Without it, an agent asked to sign in closes its browser and opens a window of its own.
-    ...(s.browserHand ? [BROWSER_HAND_LINE] : []),
-    ...(s.brain ? [s.brain] : [])
-  ].join('\n');
+    ...(s.browserHand ? [BROWSER_HAND_LINE] : [])) },
+    { text: s.roles?.list ?? '', short: ROLES_SHORT },
+    { text: s.brain ?? '', short: BRAIN_SHORT }]);
 }
 
 /** The identity of a launched session: the daemon's record (it follows renames), else LEDGE_NAME and the folder, with
@@ -885,11 +893,17 @@ export async function runHook(eventName: string, stdin: string, opts: { port?: n
   const found = await identity(agent, mapped.cwd, known, deadline);
   // The brain is read here, on this machine (no daemon needed); a failure leaves it out, never the identity.
   const brain = found ? await sessionBrain(found.cwd).catch(() => undefined) : undefined;
+  // Its role too, from this machine's files: the daemon's record names it, else the text kept at its launch is it.
+  let roles: Identity['roles'];
+  if (found) try {
+    const project = await Promise.race([roleProject(known ?? { cwd: found.cwd }), new Promise<null>(r => setTimeout(() => r(null), 500))]);
+    roles = sessionRoles({ session: mapped.id, role: known?.role, project });
+  } catch (e) { log(`hook ${label}: roles not read: ${(e as Error).message}`); }
   // The hand works on this machine's Linux daemon, for a Claude whose Playwright opens the CDP port (« Activer le direct »).
   const browserHand = found?.tool === 'claude' && process.platform !== 'win32' && await liveConfigured(homedir());
   const byId = new Map(sessions.map(s => [s.id, s] as const));
   const mine = found ? routinesOf(routines, { cwd: found.cwd, names: targetNames({ name: found.name, relieves: known?.relieves }, id => byId.get(id)) }) : [];
-  const who = found ? { ...found, ...(held.length ? { tasks: held } : {}), ...(known?.relieves ? { relieves: known.relieves } : {}), ...(brain ? { brain } : {}), ...(mine.length ? { routines: mine } : {}), ...(browserHand ? { browserHand } : {}) } : undefined;
+  const who = found ? { ...found, ...(held.length ? { tasks: held } : {}), ...(known?.relieves ? { relieves: known.relieves } : {}), ...(brain ? { brain } : {}), ...(mine.length ? { routines: mine } : {}), ...(browserHand ? { browserHand } : {}), ...(roles ? { roles } : {}) } : undefined;
   if (!who) return undefined;
   // Antigravity CLI takes context as a system message added to the conversation.
   if (agent === 'agy') return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: identityContext(who) } }] });
