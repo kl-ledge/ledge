@@ -103,7 +103,7 @@ describe('the constellation', () => {
       const { rerender } = render(<LangProvider lang="fr">{board([ada, session('Ben')])}</LangProvider>);
       expect(node('Ada')).toHaveClass('is-work', 'is-script');
       expect(node('Ada')).toHaveTextContent('Script en cours, 6 min');
-      expect(agent('Ada')).toHaveAccessibleName("Ada, Script en cours, 6 min, Ada's work");
+      expect(agent('Ada')).toHaveAccessibleName('Ada, Script en cours, 6 min');
       expect(node('Ada').querySelector('.board-ring > i svg')).not.toBeNull();
       expect(zone('Shop')).toHaveTextContent('1 au travail');
       act(() => { vi.advanceTimersByTime(60_000); });
