@@ -66,10 +66,15 @@ function threadOf(l: Lang): ThreadItem[] {
     { kind: 'permission', id: 'q1', at: ago(4), turn: 1, tool: 'Bash', text: 'git push origin v0.93.0' }
   ];
 }
-const SCREEN = [
-  '\x1b[38;2;215;119;87mClaude Code\x1b[0m Opus 5.6 · ~/w/site', '', '\x1b[2m> Refais la page d’accueil autour de la vidéo.\x1b[0m', '', '\x1b[32m●\x1b[0m Read(src/pages/index.astro)', '\x1b[32m●\x1b[0m Edit(src/pages/index.astro)', '',
-  '● La structure est en place. Il me manque votre choix.', '', '\x1b[33mQuel visuel en tête de page ?\x1b[0m', '', '❯ 1. La vidéo de l’encoche', '  2. Une capture de l’atelier', '  3. Seulement le titre'
-].join('\r\n');
+const SCREEN = (l: Lang): string => {
+  const w = l === 'fr'
+    ? ['Refais la page d’accueil autour de la vidéo.', 'La structure est en place. Il me manque votre choix.', 'Quel visuel en tête de page ?', 'La vidéo de l’encoche', 'Une capture de l’atelier', 'Seulement le titre']
+    : ['Rebuild the home page around the video.', 'The structure is in place. I only need your choice.', 'Which picture at the top of the page?', 'The video of the notch', 'A capture of the atelier', 'The title alone'];
+  return [
+    '\x1b[38;2;215;119;87mClaude Code\x1b[0m Opus 5.6 · ~/w/site', '', `\x1b[2m> ${w[0]}\x1b[0m`, '', '\x1b[32m●\x1b[0m Read(src/pages/index.astro)', '\x1b[32m●\x1b[0m Edit(src/pages/index.astro)', '',
+    `● ${w[1]}`, '', `\x1b[33m${w[2]}\x1b[0m`, '', `❯ 1. ${w[3]}`, `  2. ${w[4]}`, `  3. ${w[5]}`
+  ].join('\r\n');
+};
 
 const MIME: Record<string, 'image/png' | 'image/webp' | 'image/jpeg'> = { png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
 function worn(dir: string) {
@@ -137,8 +142,8 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await popup(page).getByRole('tab', { name: 'Terminal' }).click();
     await expect(popup(page).locator('.xterm-screen')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => daemon.received.some(m => m.type === 'term.watch' && m.id === 'luna')).toBe(true);
-    daemon.push({ type: 'term.output', id: 'luna', data: Buffer.from(`\x1b[2J\x1b[H${SCREEN}`).toString('base64') });
-    await expect(popup(page).locator('.xterm-screen')).toContainText('Quel visuel');
+    daemon.push({ type: 'term.output', id: 'luna', data: Buffer.from(`\x1b[2J\x1b[H${SCREEN(lang)}`).toString('base64') });
+    await expect(popup(page).locator('.xterm-screen')).toContainText(lang === 'fr' ? 'Quel visuel' : 'Which picture');
     await settled(page);
     await shot('terminal');
     await popup(page).getByRole('button', { name: lang === 'fr' ? 'Fermer le chat' : 'Close the chat' }).click();
@@ -155,3 +160,17 @@ for (const pack of packFolder ? [false, true] : [false]) for (const [width, heig
     await shot('far');
   });
 }
+
+for (const [kind, width, theme, lang, pack] of [['bar', 1440, 'dark', 'fr'], ['bar', 1440, 'light', 'fr'], ['bar', 1920, 'dark', 'en'], ['bar', 1920, 'light', 'en'], ['narrow', 860, 'dark', 'fr'], ['pressed', 1440, 'dark', 'fr'], ['pressed', 1440, 'light', 'fr'], ['pack', 1440, 'dark', 'fr', true], ['pack', 1440, 'light', 'fr', true]] as const)
+  test(`the bar's counters: ${kind}, ${width}, ${theme}, ${lang}`, async ({ page }) => {
+    test.skip(!!pack && !packFolder, 'no pack given');
+    mkdirSync(out!, { recursive: true });
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, { lang, theme, pack: !!pack });
+    if (kind === 'pressed') await page.locator('.board-count.is-wait').click();
+    await page.mouse.move(3, 3);
+    await settled(page);
+    await page.screenshot({ path: join(out!, `task13-counters-${kind}-${width}-${theme}-${lang}.png`), scale: 'css', animations: 'disabled' });
+    const bar = (await page.locator('.ide-abar').boundingBox())!;
+    await page.screenshot({ path: join(out!, `task13-counters-${kind}-${width}-${theme}-${lang}-near.png`), animations: 'disabled', clip: { ...bar, width: Math.min(bar.width, 700) } });
+  });
