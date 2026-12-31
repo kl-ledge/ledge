@@ -111,7 +111,7 @@ describe('the hosts read in full', () => {
   it('leaves out a host whose own requests could not be read, and one not read yet', async () => {
     const store = new Store();
     let fail = false;
-    const reader = (own: MinePr[]): ForgeReader => ({ async list() { return []; }, async detail() { throw new Error('unused'); }, async act() { return { command: '' }; }, async defaultBranch() { return 'main'; }, async hasCi() { return true; },
+    const reader = (own: MinePr[]): ForgeReader => ({ async list() { return []; }, async detail() { throw new Error('unused'); }, async file() { return ''; }, async act() { return { command: '' }; }, async defaultBranch() { return 'main'; }, async hasCi() { return true; },
       async mine() { if (fail) throw new Error('502'); return own; } });
     const s = createForgeService({ store, now: () => clock, run: async () => ({ code: 1, stdout: '', stderr: '' }), signedIn: async cli => new Set(cli === 'gh' ? ['github.com'] : []), installed: async () => true, readers: { gh: reader([]), glab: reader([]) } });
     expect([...s.readHosts()]).toEqual([]);

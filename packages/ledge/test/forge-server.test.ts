@@ -29,6 +29,7 @@ function reader(prs: ReadPr[]): ForgeReader {
   return {
     async list(_r, targets) { return prs.filter(p => targets.some(t => t.branch === p.branch && t.head === p.head)); },
     async detail(_r, n) { const p = prs.find(x => x.number === n)!; return { pr: p, description: 'd', author: 'pim', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: 'gh pr merge', mergeBlockers: ['pipeline'] }; },
+    async file() { return '@@ -1 +1 @@\n+a'; },
     async act() { return { command: 'gh pr comment 226 -R Lyssaen/ledge --body-file -' }; },
     async defaultBranch() { return 'main'; },
     async hasCi() { return true; },
@@ -74,6 +75,8 @@ describe('server: pull and merge requests', () => {
     expect(refused).toMatchObject({ requestId: 'a1', ok: false, code: 'not_offered', message: 'the pipeline is not green' });
     c.send({ type: 'forge.act', requestId: 'a2', prId: 'github.com/Lyssaen/ledge#226', action: { kind: 'comment', body: 'Vu.' } });
     expect(await c.next('forge.act.reply')).toMatchObject({ requestId: 'a2', ok: true, command: 'gh pr comment 226 -R Lyssaen/ledge --body-file -' });
+    c.send({ type: 'forge.file', requestId: 'f1', prId: 'github.com/Lyssaen/ledge#226', path: 'a.ts', headSha: 'a'.repeat(40) });
+    expect(await c.next('forge.file.reply')).toEqual({ type: 'forge.file.reply', requestId: 'f1', ok: true, patch: '@@ -1 +1 @@\n+a' });
     c.send({ type: 'forge.detail', requestId: 'd2', prId: 'github.com/x/y#1' });
     expect(await c.next('forge.detail.reply')).toMatchObject({ requestId: 'd2', ok: false, code: 'unavailable' });
     c.send({ type: 'forge.act', requestId: 'a3', prId: 'github.com/x/y#1', action: { kind: 'rerun' } });

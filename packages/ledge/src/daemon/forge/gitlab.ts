@@ -1,7 +1,7 @@
-import { prIdOf, type PipeStatus, type PrRole, type PrFile, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
+import { prIdOf, type PipeStatus, type PrRole, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
-import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, stageOf, ForgeError, pickFor, ForgeRefusal, iso, JOB_ID, notFound, ok, okJson, PATCH_BUDGET, SHA, shellJoin, THREAD_ID, type ForgeReader, type MinePr, type PrCore, type ReadDetail, type ReadPr } from './types.js';
+import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, stageOf, ForgeError, pickFor, ForgeRefusal, iso, JOB_ID, notFound, ok, okJson, patchIn, patchOr, SHA, shellJoin, sinceOf, THREAD_ID, withinBudget, type ForgeReader, type MinePr, type PrCore, type RawFile, type ReadDetail, type ReadPr } from './types.js';
 
 /**
  * GitLab merge requests through `glab api` (REST v4, R3): `glab mr list` of glab 1.36 has no JSON output. `glab api` exits 0 on
@@ -26,7 +26,11 @@ interface GlApprovals { approved?: boolean; approvals_required?: number; approva
 interface GlNote { id: number; type?: string | null; body: string; author?: GlUser; created_at: string; system?: boolean; resolvable?: boolean; resolved?: boolean;
   position?: { new_path?: string; old_path?: string; new_line?: number | null; old_line?: number | null } | null }
 interface GlDiscussion { id: string; individual_note?: boolean; notes: GlNote[] }
-interface GlDiff { new_path: string; old_path: string; diff: string }
+interface GlDiff { new_path: string; old_path: string; diff: string; new_file?: boolean; renamed_file?: boolean; deleted_file?: boolean; collapsed?: boolean | null; too_large?: boolean | null }
+/** A binary file's « diff » is one sentence, never a hunk; a file GitLab folded or found too large has none, nor its lines counted. */
+const rawFile = (d: GlDiff): RawFile => ({ path: d.new_path, from: d.renamed_file ? d.old_path : undefined, change: d.new_file ? 'added' : d.deleted_file ? 'removed' : d.renamed_file ? 'renamed' : undefined,
+  ...counts(d.diff), patch: d.diff.startsWith('@@') ? d.diff : undefined, cut: !d.diff && !!(d.collapsed || d.too_large) });
+interface GlVersion { head_commit_sha: string; base_commit_sha: string; created_at: string }
 interface GlJob { id: number; name: string; stage: string; status: string; duration?: number | null; failure_reason?: string | null; finished_at?: string | null }
 
 /**
@@ -181,6 +185,10 @@ function counts(diff: string): { added: number; removed: number } {
 }
 
 const notesOf = (d: GlDiscussion): GlNote[] => d.notes.filter(n => !n.system);
+/** When the account last read the request: its last comment, or its approval, which GitLab notes itself. */
+function lastPass(all: readonly GlDiscussion[], me: string): string | undefined {
+  return all.flatMap(d => d.notes).filter(n => n.author?.username === me && (!n.system || /^approved this merge request/.test(n.body))).map(n => iso(n.created_at)).sort().at(-1);
+}
 /** A discussion still open: one of its notes can be resolved and is not. */
 const isOpen = (d: GlDiscussion): boolean => notesOf(d).some(n => n.resolvable && !n.resolved);
 
@@ -214,6 +222,19 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       projectPaths.set(id, p);
     }
     return p;
+  }
+
+  /** What the pushes since that date changed. Only when the request still starts from the same commit of its target branch: after a
+   *  rebase or a merge of it, the comparison would mix in work that is not the request's. */
+  async function since(repo: ForgeRepo, base: string, at: string | undefined, head: string): Promise<PrDetail['sinceMe']> {
+    if (!at || !SHA.test(head)) return undefined;
+    try {
+      const versions = (await pages<GlVersion>(repo, `${base}/versions`)).sort((a, b) => iso(b.created_at).localeCompare(iso(a.created_at)));
+      const now = versions.find(v => v.head_commit_sha === head), then = versions.find(v => iso(v.created_at) <= at);
+      if (!now || !then || then.head_commit_sha === head || then.base_commit_sha !== now.base_commit_sha || !SHA.test(then.head_commit_sha)) return undefined;
+      const c = await getJson<{ diffs?: GlDiff[]; compare_timeout?: boolean }>(repo, `${project(repo)}/repository/compare?from=${then.head_commit_sha}&to=${head}&straight=true`);
+      return c.compare_timeout ? undefined : sinceOf(then.head_commit_sha, (c.diffs ?? []).map(rawFile));
+    } catch { return undefined; }
   }
 
   type Read = { mr: GlMr; approvals: GlApprovals; discussions: GlDiscussion[]; pr(told: Told, me?: string): ReadPr };
@@ -345,13 +366,14 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       const pipeProject = mr.head_pipeline ? `projects/${Math.trunc(mr.head_pipeline.project_id ?? 0) || encodeURIComponent(repo.path)}` : null;
       // What the merge put on the target branch: its own commit, or the head itself for a fast-forward.
       const landed = mr.state === 'merged' ? mr.merge_commit_sha || mr.squash_commit_sha || mr.sha : '';
-      const [diffs, commits, closes, reviewers, rawJobs, after] = await Promise.all([
+      const [diffs, commits, closes, reviewers, rawJobs, after, sinceMe] = await Promise.all([
         pages<GlDiff>(repo, `${base}/diffs`, 30),
         pages<{ id: string; title: string; author_name?: string; committed_date?: string; created_at?: string }>(repo, `${base}/commits`),
         getJson<Array<{ iid: number }>>(repo, `${base}/closes_issues`),
         getJson<Array<{ user?: GlUser; state?: string }>>(repo, `${base}/reviewers`).catch(() => [] as Array<{ user?: GlUser; state?: string }>),
         mr.head_pipeline && pipeProject ? pages<GlJob>(repo, `${pipeProject}/pipelines/${Math.trunc(mr.head_pipeline.id)}/jobs?include_retried=false`) : Promise.resolve([] as GlJob[]),
-        SHA.test(landed) ? getJson<{ last_pipeline?: { status?: string } | null }>(repo, `${project(repo)}/repository/commits/${landed}`).then(c => c.last_pipeline?.status, () => undefined) : undefined
+        SHA.test(landed) ? getJson<{ last_pipeline?: { status?: string } | null }>(repo, `${project(repo)}/repository/commits/${landed}`).then(c => c.last_pipeline?.status, () => undefined) : undefined,
+        opts.me && opts.me !== mr.author?.username ? since(repo, base, lastPass(discussions, opts.me), mr.sha) : undefined
       ]);
       // The API gives jobs newest first: the stages' order is that of the jobs' creation (Task 0).
       const sorted = [...rawJobs].sort((a, b) => a.id - b.id);
@@ -375,12 +397,7 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         return [{ id: d.id, resolvable, resolved: resolvable && !isOpen(d), ...(file ? { file } : {}), ...(line ? { line } : {}), ...(code ? { code } : {}),
           comments: notes.map(n => ({ id: String(n.id), author: n.author?.username ?? '?', at: iso(n.created_at), body: n.body })) }];
       });
-      let budget = PATCH_BUDGET;
-      const files: PrFile[] = diffs.map(d => {
-        const fits = d.diff.length <= budget;
-        if (fits) budget -= d.diff.length;
-        return { path: d.new_path, ...counts(d.diff), ...(fits && d.diff ? { patch: d.diff } : {}) };
-      });
+      const files = withinBudget(diffs.map(rawFile));
       const approvedBy = new Set((approvals.approved_by ?? []).map(a => a.user?.username));
       const rv: PrReviewer[] = (reviewers.length ? reviewers.map(r => ({ name: r.user?.username ?? '?', st: r.state })) : (mr.reviewers ?? []).map(u => ({ name: u.username ?? '?', st: undefined })))
         .map(r => ({ name: r.name, state: approvedBy.has(r.name) || r.st === 'approved' ? 'approved' : r.st === 'requested_changes' ? 'changes' : 'pending' }));
@@ -392,11 +409,20 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         pr, description: mr.description ?? '', author: mr.author?.username ?? '?', reviewers: rv, labels: mr.labels ?? [],
         issues: closes.map(i => `#${i.iid}`), jobs, ...(log ? { log } : {}), threads, files,
         commits: commits.map(c => ({ sha: c.id, title: c.title, author: c.author_name ?? '?', at: iso(c.committed_date ?? c.created_at), ...(SHA.test(c.id) ? { url: `https://${repo.host}/${repo.path}/-/commit/${c.id}` } : {}) })),
-        ...(after ? { afterMerge: glStatus(after) } : {}),
+        ...(after ? { afterMerge: glStatus(after) } : {}), ...(sinceMe ? { sinceMe } : {}),
         // The head comes from the forge: shown only when it is a commit id, so the line stays one shell command.
         mergeCommand: shellJoin('glab', ['api', '--hostname', repo.host, '--method', 'PUT', mergePath(repo, iid), '-H', 'Content-Type: application/json', '--input', '-']) + (SHA.test(mr.sha) ? `  # {"sha":"${mr.sha}"}` : ''),
         mergeBlockers: mergeBlockersOf(pr)
       };
+    },
+
+    async file(repo, iid, path) {
+      const base = `${project(repo)}/merge_requests/${Math.trunc(iid)}`;
+      const d = (await pages<GlDiff>(repo, `${base}/diffs`, 30)).find(x => x.new_path === path);
+      if (!d) throw new ForgeRefusal('invalid', 'not a file of this merge request');
+      const f = rawFile(d);
+      // Folded by GitLab: taken from the whole diff.
+      return patchOr(f.patch ?? (f.cut ? patchIn(ok(await get(repo, `${base}/raw_diffs`), 'glab'), path) : undefined));
     },
 
     async act(repo, pr, action) {

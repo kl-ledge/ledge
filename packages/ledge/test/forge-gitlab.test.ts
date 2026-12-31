@@ -140,6 +140,37 @@ describe('GitLab list', () => {
 });
 
 describe('GitLab detail', () => {
+  it('renamed, deleted, binary and folded files; a folded one is read from the whole diff', async () => {
+    const f = (new_path: string, extra: Record<string, unknown> = {}) => ({ new_path, old_path: new_path, diff: '@@ -1 +1,2 @@\n+a\n', ...extra });
+    const list = [f('a.ts'), f('b.ts', { old_path: 'old.ts', renamed_file: true, diff: '' }), f('gone.ts', { deleted_file: true, diff: '@@ -1 +0,0 @@\n-x\n' }), f('logo.png', { new_file: true, diff: 'Binary files /dev/null and b/logo.png differ\n' }), f('lock.yaml', { diff: '', collapsed: true })];
+    const { run } = fakeGlab(p => (/\/diffs\?/.test(p) ? JSON.stringify(list) : p.endsWith('/raw_diffs') ? 'diff --git a/lock.yaml b/lock.yaml\n--- a/lock.yaml\n+++ b/lock.yaml\n@@ -1 +1 @@\n-1\n+2\n' : undefined));
+    const reader = gitlabReader(run), d = await reader.detail(repo, 4340, {});
+    expect(d.files.map(x => [x.path, x.change, x.from, x.patch !== undefined, x.more])).toEqual([['a.ts', undefined, undefined, true, undefined], ['b.ts', 'renamed', 'old.ts', false, undefined], ['gone.ts', 'removed', undefined, true, undefined],
+      ['logo.png', 'added', undefined, false, undefined], ['lock.yaml', undefined, undefined, false, true]]);
+    expect(await reader.file(repo, 4340, 'lock.yaml')).toBe('@@ -1 +1 @@\n-1\n+2');
+    await expect(reader.file(repo, 4340, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
+    await expect(reader.file(repo, 4340, 'nope')).rejects.toMatchObject({ code: 'invalid' });
+  });
+  it('what changed since the account\'s last comment, only on the same start of the target branch', async () => {
+    const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha, old = 'c'.repeat(40);
+    const said = [{ id: 'd1', notes: [{ id: 1, body: 'À revoir', author: { username: 'ana' }, created_at: '2026-01-02T00:00:00Z' }, { id: 2, body: 'assigned to @ana', system: true, author: { username: 'ana' }, created_at: '2026-01-09T00:00:00Z' }] }];
+    const v = (sha: string, day: number, base = 'x') => ({ head_commit_sha: sha, base_commit_sha: base, created_at: `2026-01-0${day}T00:00:00Z` });
+    const read = async (versions: unknown[], me: string | undefined = 'ana', compare: Record<string, unknown> = {}) => {
+      const { run, calls } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify(said) : /\/versions\?/.test(p) ? JSON.stringify(versions) : p.includes('/repository/compare?') ? JSON.stringify({ diffs: [{ new_path: 'a.ts', old_path: 'a.ts', diff: '@@ -1 +1,2 @@\n+a\n' }], ...compare }) : undefined));
+      const d = await gitlabReader(run).detail(repo, 4340, me ? { me } : {});
+      return { since: d.sinceMe, asked: calls.flatMap(c => c.args.filter(a => a.includes('/compare?'))) };
+    };
+    const seen = await read([v(head, 3), v(old, 1)]);
+    expect(seen.since).toMatchObject({ from: old, files: [{ path: 'a.ts', added: 1 }] });
+    expect(seen.asked).toEqual([`${P}/repository/compare?from=${old}&to=${head}&straight=true`]);
+    // Rebased, already read, never read, not asked, an answer cut short.
+    expect((await read([v(head, 3, 'y'), v(old, 1)])).since).toBeUndefined();
+    expect((await read([v(head, 1)])).since).toBeUndefined();
+    expect((await read([v(head, 3), v(old, 1)], 'nobody')).since).toBeUndefined();
+    expect(await read([v(head, 3), v(old, 1)], '')).toEqual({ since: undefined, asked: [] });
+    expect((await read([v(head, 3), v(old, 1)], 'ana', { compare_timeout: true })).since).toBeUndefined();
+  });
+
   it('gives the threads with their diff line, reviewers, files, commits, jobs and the log', async () => {
     const { run } = fakeGlab();
     const d = await gitlabReader(run).detail(repo, 4340, { log: '17828897871' });

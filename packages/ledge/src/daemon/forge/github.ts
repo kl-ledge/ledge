@@ -1,7 +1,7 @@
-import { prIdOf, type ForgeAction, type PrRole, type PipeStatus, type PrFile, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
+import { prIdOf, type ForgeAction, type PrRole, type PipeStatus, type PrDetail, type PrJob, type PrReviewer, type PrState, type PrThread } from '@ledge/protocol';
 import { logTail, SAFE_PATH, type ForgeRepo, type ForgeRun } from './run.js';
 import { log } from '../../log.js';
-import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, pickFor, stageOf, ForgeError, ForgeRefusal, iso, JOB_ID, lastLine, notFound, ok, okJson, PATCH_BUDGET, pipelineBlocks, seconds, SHA, shellJoin, THREAD_ID, type ForgeReader, type MinePr, type PrCore, type ReadDetail, type ReadPr } from './types.js';
+import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine, missingFields, pickFor, stageOf, ForgeError, ForgeRefusal, iso, JOB_ID, lastLine, notFound, ok, okJson, patchIn, patchOr, pipelineBlocks, seconds, SHA, shellJoin, sinceOf, THREAD_ID, withinBudget, type ForgeReader, type MinePr, type PrCore, type RawFile, type ReadDetail, type ReadPr } from './types.js';
 
 /**
  * GitHub pull requests through `gh` (R3): `pr list/view --json`, `run list/view`, and `gh api graphql` for the review threads
@@ -96,7 +96,10 @@ interface GhPrView extends GhPr {
 interface GhThread { id: string; isResolved: boolean; path?: string; line?: number | null; originalLine?: number | null; comments: { nodes: Array<{ id: string; author?: { login?: string } | null; body: string; createdAt: string; diffHunk?: string }> } }
 interface GhRun { databaseId: number; workflowName: string; status: string; conclusion: string; headSha?: string }
 interface GhJob { databaseId: number; name: string; status: string; conclusion: string; startedAt?: string; completedAt?: string }
-interface GhFile { filename: string; additions: number; deletions: number; patch?: string }
+interface GhFile { filename: string; previous_filename?: string; status?: string; sha?: string; additions: number; deletions: number; patch?: string }
+/** GitHub gives no patch for a binary file, nor for one too long; only the second has lines counted. */
+const rawFile = (f: GhFile): RawFile => ({ path: f.filename, from: f.previous_filename, change: f.status === 'added' || f.status === 'removed' || f.status === 'renamed' ? f.status : undefined,
+  added: f.additions, removed: f.deletions, patch: f.patch, sha: f.sha, cut: f.patch === undefined && f.additions + f.deletions > 0 });
 interface RepoInfo { defaultBranch: string | null; method: 'merge' | 'squash' | 'rebase' }
 
 const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
@@ -229,19 +232,24 @@ export function githubReader(run: ForgeRun): ForgeReader {
     return { jobs: out, runs: [...firsts.values()] };
   }
 
-  async function files(repo: ForgeRepo, n: number): Promise<PrFile[]> {
-    const out: PrFile[] = [];
-    let budget = PATCH_BUDGET;
+  async function files(repo: ForgeRepo, n: number): Promise<RawFile[]> {
+    const out: RawFile[] = [];
     for (let page = 1; page <= 30; page++) {
       const batch = okJson<GhFile[]>(await api(repo, [`repos/${repo.path}/pulls/${n}/files?per_page=100&page=${page}`]), 'gh');
-      for (const f of batch) {
-        const fits = f.patch !== undefined && f.patch.length <= budget;
-        if (fits) budget -= f.patch!.length;
-        out.push({ path: f.filename, added: f.additions, removed: f.deletions, ...(fits ? { patch: f.patch } : {}) });
-      }
+      out.push(...batch.map(rawFile));
       if (batch.length < 100) break;
     }
     return out;
+  }
+  /** What the pushes since the account's last review changed. Only when they follow that head one after the other: after a forced push
+   *  or a merge of the target branch, GitHub's comparison would mix in work that is not the request's. */
+  async function since(repo: ForgeRepo, from: string | undefined, head: string): Promise<PrDetail['sinceMe']> {
+    if (!from || from === head || !SHA.test(from) || !SHA.test(head)) return undefined;
+    try {
+      const c = okJson<{ status?: string; total_commits?: number; commits?: Array<{ parents?: unknown[] }>; files?: GhFile[] }>(await api(repo, [`repos/${repo.path}/compare/${from}...${head}`]), 'gh');
+      if (c.status !== 'ahead' || !c.files || c.files.length >= 300 || (c.commits?.length ?? 0) < (c.total_commits ?? Infinity) || c.commits!.some(x => (x.parents?.length ?? 1) > 1)) return undefined;
+      return sinceOf(from, c.files.map(rawFile));
+    } catch { return undefined; }
   }
 
   /** A request as the list's query reads it (LIST_NODE). `head`: its head repository's path, '' for a deleted fork. */
@@ -342,8 +350,8 @@ export function githubReader(run: ForgeRun): ForgeReader {
 
     async detail(repo, n, opts) {
       const v = okJson<GhPrView>(await run('gh', ['pr', 'view', String(n), '-R', repo.repo, '--json', VIEW_FIELDS]), 'gh');
-      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} mergeCommit { statusCheckRollup { state } } commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
-      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { mergeCommit?: { statusCheckRollup?: GqlRollup | null } | null; closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
+      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} viewerLatestReview { commit { oid } } mergeCommit { statusCheckRollup { state } } commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
+      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { viewerLatestReview?: { commit?: { oid?: string } | null } | null; mergeCommit?: { statusCheckRollup?: GqlRollup | null } | null; closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
       const g = await ask<{ data?: { viewer?: { login?: string }; repository?: { pullRequest?: Extra | null } | null }; errors?: Array<{ message?: string }> }>(
         repo.host, state => JSON.stringify({ query: q(state), variables: { o: ownerOf(repo), r: nameOf(repo), n: Math.trunc(n) } }));
       const gp = g.data?.repository?.pullRequest;
@@ -363,7 +371,8 @@ export function githubReader(run: ForgeRun): ForgeReader {
       const reviewers = new Map<string, PrReviewer['state']>();
       for (const r of latest) if (r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED') reviewers.set(r.author?.login ?? '?', r.state === 'APPROVED' ? 'approved' : 'changes');
       for (const r of v.reviewRequests ?? []) reviewers.set(reviewerName(r), 'pending');
-      const [{ jobs: js }, fs, inf] = await Promise.all([jobs(repo, v.headRefOid), files(repo, n), info(repo)]);
+      const mine = !!g.data?.viewer?.login && g.data.viewer.login === (gp as { author?: { login?: string } | null }).author?.login;
+      const [{ jobs: js }, fs, inf, sinceMe] = await Promise.all([jobs(repo, v.headRefOid), files(repo, n), info(repo), mine ? undefined : since(repo, gp.viewerLatestReview?.commit?.oid, v.headRefOid)]);
       let log: ReadDetail['log'];
       if (opts.log !== undefined) {
         if (!JOB_ID.test(opts.log)) throw new ForgeRefusal('invalid', 'not a job id');
@@ -373,12 +382,19 @@ export function githubReader(run: ForgeRun): ForgeReader {
         pr, description: v.body ?? '', author: v.author?.login ?? 'ghost',
         reviewers: [...reviewers].map(([name, state]) => ({ name, state })),
         labels: (v.labels ?? []).map(l => l.name), issues: (gp?.closingIssuesReferences?.nodes ?? []).map(i => `#${i.number}`),
-        jobs: js, ...(log ? { log } : {}), threads: [...reviewThreads, ...talk], files: fs,
+        jobs: js, ...(log ? { log } : {}), threads: [...reviewThreads, ...talk], files: withinBudget(fs), ...(sinceMe ? { sinceMe } : {}),
         commits: (v.commits ?? []).map(c => ({ sha: c.oid, title: c.messageHeadline, author: c.authors?.[0]?.login || c.authors?.[0]?.name || '?', at: iso(c.committedDate), ...(SHA.test(c.oid) ? { url: `https://${repo.host}/${repo.path}/commit/${c.oid}` } : {}) })),
         ...(pr.state === 'merged' && gp.mergeCommit?.statusCheckRollup ? { afterMerge: pipelineOf(gp.mergeCommit.statusCheckRollup) } : {}),
         mergeCommand: shellJoin('gh', mergeArgs(repo, n, inf.method, SHA.test(v.headRefOid) ? v.headRefOid : '<head>')),
         mergeBlockers: mergeBlockersOf(pr)
       };
+    },
+
+    async file(repo, n, path) {
+      const f = (await files(repo, Math.trunc(n))).find(x => x.path === path);
+      if (!f) throw new ForgeRefusal('invalid', 'not a file of this pull request');
+      // Too long for GitHub's list: taken from the whole diff.
+      return patchOr(f.patch ?? (f.cut ? patchIn(ok(await run('gh', ['pr', 'diff', String(Math.trunc(n)), '-R', repo.repo, '--color', 'never']), 'gh'), path) : undefined));
     },
 
     async act(repo, pr, action) {

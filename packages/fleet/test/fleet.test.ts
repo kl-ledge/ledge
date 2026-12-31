@@ -483,6 +483,11 @@ describe('multi-machine connections', () => {
       expect(d.log).toBe('42');
       local.emit({ type: 'forge.detail.reply', requestId: d.requestId, ok: true, detail: { pr: pr(226, ['same']), description: '', author: 'pim', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: 'gh pr merge', mergeBlockers: [] } });
       expect((await detail).pr.sessions).toEqual(['local:same']);
+      const file = client.fleet!.prFile('github.com/Lyssaen/ledge#226', 'server', 'a.ts', 'a'.repeat(40));
+      const f = server.sent.at(-1) as Extract<ClientMessage, { type: 'forge.file' }>;
+      expect(f).toEqual({ type: 'forge.file', requestId: f.requestId, prId: 'github.com/Lyssaen/ledge#226', path: 'a.ts', headSha: 'a'.repeat(40) });
+      server.emit({ type: 'forge.file.reply', requestId: f.requestId, ok: true, patch: '@@ -1 +1 @@' });
+      expect(await file).toBe('@@ -1 +1 @@');
     });
     it('one desk for every request: read from and written to the local daemon, whichever machine reads the request', async () => {
       const { client, local, server, snapshot } = setup();

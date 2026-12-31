@@ -48,6 +48,7 @@ function fakeReader(prs: ReadPr[] = []): Fake {
       const p = r.prs.find(x => x.number === n)!;
       return { pr: p, description: '', author: 'a', reviewers: [], labels: [], issues: [], jobs: [], threads: [], files: [], commits: [], mergeCommand: 'gh pr merge', mergeBlockers: [] };
     },
+    async file(_repo, _n, path) { return `@@ ${path}`; },
     async act(_repo, p: PrCore, action) { r.acts.push({ number: p.number, action }); return { command: `gh ${action.kind}` }; },
     async defaultBranch() { return 'main'; },
     async hasCi() { r.ciReads++; if (r.ci instanceof Error) throw r.ci; return r.ci ?? true; }
@@ -446,6 +447,16 @@ describe('actions (R5, R6)', () => {
     const s = service(fakeReader());
     await expect(s.detail('github.com/x/y#1', {})).rejects.toMatchObject({ code: 'unavailable' });
     await expect(s.act('github.com/x/y#1', { kind: 'rerun' })).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('gives one file\'s patch at the head seen, stale once it moved', async () => {
+    store.upsert(mk('s1'));
+    const gh = fakeReader([pr(1, 'feat/x')]), svc = service(gh);
+    await svc.refresh();
+    expect(await svc.file('github.com/Lyssaen/ledge#1', 'a.ts', 'a'.repeat(40))).toBe('@@ a.ts');
+    gh.prs = [pr(1, 'feat/x', { headSha: 'b'.repeat(40) })];
+    await expect(svc.file('github.com/Lyssaen/ledge#1', 'a.ts', 'a'.repeat(40))).rejects.toMatchObject({ code: 'stale' });
+    await expect(svc.file('github.com/x/y#9', 'a.ts', 'a'.repeat(40))).rejects.toMatchObject({ code: 'unavailable' });
   });
 
   it('keeps a detail 30 s, with the sessions', async () => {

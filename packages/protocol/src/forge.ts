@@ -172,8 +172,16 @@ export const PrThreadSchema = z.object({
   comments: z.array(PrCommentSchema).min(1)
 });
 export type PrThread = z.infer<typeof PrThreadSchema>;
-/** A changed file; its `patch` left out past 200 KiB for the whole request. */
-export const PrFileSchema = z.object({ path: z.string(), added: z.number().int().min(0), removed: z.number().int().min(0), patch: z.string().optional() });
+/** A changed file; its `patch` left out past 200 KiB for the whole request, or when the forge gives none (a binary file). */
+export const PrFileSchema = z.object({
+  path: z.string(), added: z.number().int().min(0), removed: z.number().int().min(0), patch: z.string().optional(),
+  /** What happened to the file when it is not only modified; `from`: its path before a rename. */
+  change: z.enum(['added', 'removed', 'renamed']).optional().catch(undefined), from: z.string().optional(),
+  /** Its patch was left out for its size: `forge.file` gives it. Absent from an older daemon, which gives none. */
+  more: z.literal(true).optional(),
+  /** What « Vu » is kept with: it changes when the file's change does (`patchPrint`, or the forge's own id of its content). */
+  print: z.string().optional()
+});
 export type PrFile = z.infer<typeof PrFileSchema>;
 export const PrReviewerSchema = z.object({ name: z.string(), state: z.enum(['approved', 'changes', 'pending']) });
 export type PrReviewer = z.infer<typeof PrReviewerSchema>;
@@ -195,6 +203,9 @@ export const PrDetailSchema = z.object({
   threads: z.array(PrThreadSchema),
   files: z.array(PrFileSchema),
   commits: z.array(PrCommitSchema),
+  /** What changed since the account last reviewed it, `from` that head; absent when the forge cannot tell it for sure, and on the
+   *  account's own requests. */
+  sinceMe: z.object({ from: z.string(), files: z.array(PrFileSchema) }).optional(),
   /** Merged: the target branch's pipeline on the commit of the merge; absent when the forge does not tell it. */
   afterMerge: PipeStatusSchema.optional().catch(undefined),
   /** The exact command a merge runs, for the front's confirmation (R5). */
@@ -226,6 +237,12 @@ export const ForgeDetailSchema = z.object({ type: z.literal('forge.detail'), req
 export type ForgeDetail = z.infer<typeof ForgeDetailSchema>;
 export const ForgeActSchema = z.object({ type: z.literal('forge.act'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500), machineId: z.string().optional(), action: ForgeActionSchema });
 export type ForgeAct = z.infer<typeof ForgeActSchema>;
+
+/** Client → daemon: one file's patch (`PrFile.more`), at the head the person sees; `stale` when it has moved. Routed as `forge.detail`. */
+export const ForgeFileSchema = z.object({ type: z.literal('forge.file'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500), path: z.string().min(1).max(4096), headSha: z.string().min(1).max(64), machineId: z.string().optional() });
+export type ForgeFile = z.infer<typeof ForgeFileSchema>;
+export const ForgeFileReplySchema = z.object({ type: z.literal('forge.file.reply'), requestId: z.string(), ok: z.boolean(), patch: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
+export type ForgeFileReply = z.infer<typeof ForgeFileReplySchema>;
 
 /** Daemon → its requester. */
 export const ForgeDetailReplySchema = z.object({ type: z.literal('forge.detail.reply'), requestId: z.string(), ok: z.boolean(), detail: PrDetailSchema.optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
@@ -265,6 +282,19 @@ export function prRoleCounts(prs: readonly PullRequest[]): Record<PrRoleFilter, 
 
 /** A request's own key across machines, windows and remotes: its web address, whose case and final `/` do not count. */
 export const prKey = (url: string): string => url.trim().replace(/\/+$/, '').toLowerCase();
+
+/** A patch's print, for « Vu »: the same while the change is, wherever a rebase moves it in the file (the hunks' line numbers do not
+ *  count). A short hash, not a proof: only the owner's own marks rest on it. */
+export function patchPrint(patch: string): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const c of patch.replace(/^@@+ [^@\n]*@@+/gm, '@@')) {
+    const n = c.codePointAt(0)!;
+    a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
 
 // What the owner did with the requests, kept by their own machine's daemon whichever machine reads them (spec 2026-12-31-mr-pr, §8).
 /** One request: the `updatedAt` it was hidden at, and the files marked « Vu » with the print of the patch then seen. */

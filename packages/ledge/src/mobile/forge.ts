@@ -33,7 +33,7 @@ const bytes = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), 'utf8
  * lines); then, while it is still too heavy, the patches go, then the discussions and the commits from the oldest, then the files and
  * jobs past the first ones, then the log. `cut` says something was left out or shortened; the result is checked whole at the end.
  */
-export function phoneForgeDetail(d: PrDetail): { detail: PrDetail; cut: boolean } | null {
+export function phoneForgeDetail({ sinceMe: _s, ...d }: PrDetail): { detail: PrDetail; cut: boolean } | null {
   let cut = false;
   const text = (t: string): string => {
     if (t.length <= PHONE_FORGE_TEXT_MAX) return t;

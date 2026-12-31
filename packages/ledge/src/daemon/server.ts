@@ -2410,6 +2410,11 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         try { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: true, detail: await forge.detail(msg.prId, msg.log ? { log: msg.log } : {}) }); }
         catch (e) { return reply({ type: 'forge.detail.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
       }
+      case 'forge.file': {
+        if (!forge) return reply({ type: 'forge.file.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
+        try { return reply({ type: 'forge.file.reply', requestId: msg.requestId, ok: true, patch: await forge.file(msg.prId, msg.path, msg.headSha) }); }
+        catch (e) { return reply({ type: 'forge.file.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
+      }
       case 'forge.desk.set': {
         try { await desk.set(msg.key, { hidden: msg.hidden, seen: msg.seen }); return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }); }
         catch (e) { return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: false, message: (e as Error).message }); }

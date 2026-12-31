@@ -32,6 +32,8 @@ type Refusal = { name: string; reason: string };
 type PendingBroadcast = { rid: string; waiting: Map<string, ReturnType<typeof setTimeout>>; parts: Map<string, string>; sent: { id: string; name: string }[]; refused: Refusal[]; reasons: string[]; silent: number; asked: number; empty?: string };
 type BroadcastMessage = Extract<ClientMessage, { type: 'session.broadcast' }>;
 /** The longest rid a `session.broadcast` takes (its schema). */
+/** What each forge message asks, for the answer its failure takes. */
+const FORGE_ASK = { 'forge.detail': 'detail', 'forge.file': 'file', 'forge.act': 'act', 'forge.desk.set': 'desk' } as const;
 const RID_MAX = 100;
 /** FNV-1a, 64 bits, as 16 hex characters: a long part rid made short, the same each time (so a resend is deduped). */
 function fnv1a64(text: string): string {
@@ -299,7 +301,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   const forgeListeners = new Set<() => void>();
   type ForgeFailure = { code: RefusalCode | 'offline' | 'outdated'; message: string };
   /** `forge.detail` / `forge.act` requestId -> the machine asked; `settle` when `prDetail` / `prAct` waits on it. */
-  const forgeAsks = new Map<string, { machine: string; kind: 'detail' | 'act' | 'desk'; settle?: (ok: boolean, value: unknown) => void }>();
+  const forgeAsks = new Map<string, { machine: string; kind: 'detail' | 'file' | 'act' | 'desk'; settle?: (ok: boolean, value: unknown) => void }>();
   let forgeSeq = 0;
   /** Each machine's routines (spec 2026-11-23), as its daemon last listed them: kept while it is down (the list « du dernier
    *  relevé »), taken out when the machine is removed. */
@@ -329,7 +331,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       forgeAsks.delete(requestId);
       if (a.settle) a.settle(false, { code, message } satisfies ForgeFailure);
       else if (a.kind === 'desk') emit({ type: 'forge.desk.reply', requestId, ok: false, message });
-      else emit(a.kind === 'detail' ? { type: 'forge.detail.reply', requestId, ok: false, message } : { type: 'forge.act.reply', requestId, ok: false, message });
+      else emit(a.kind === 'detail' || a.kind === 'file' ? { type: `forge.${a.kind}.reply`, requestId, ok: false, message } : { type: 'forge.act.reply', requestId, ok: false, message });
     }
   };
   const qualifyPrs = (machine: string, m: ForgeStateMessage): ForgeStateMessage => ({ ...m, machineId: machine, prs: m.prs.map(p => ({ ...p, sessions: p.sessions.map(id => qualify(machine, id)) })),
@@ -624,14 +626,14 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       }
       return;
     }
-    if (m.type === 'forge.detail.reply' || m.type === 'forge.act.reply') {
+    if (m.type === 'forge.detail.reply' || m.type === 'forge.file.reply' || m.type === 'forge.act.reply') {
       const a = forgeAsks.get(m.requestId);
       if (a?.machine !== machine) return;
       forgeAsks.delete(m.requestId);
       const reply = m.type === 'forge.detail.reply' && m.detail ? { ...m, detail: { ...m.detail, pr: { ...m.detail.pr, sessions: m.detail.pr.sessions.map(id => qualify(machine, id)) } } } : m;
       if (a.settle) {
         if (!reply.ok) a.settle(false, { code: reply.code ?? 'unavailable', message: reply.message ?? '' } satisfies ForgeFailure);
-        else a.settle(true, reply.type === 'forge.detail.reply' ? reply.detail : { command: reply.command ?? '' });
+        else a.settle(true, reply.type === 'forge.detail.reply' ? reply.detail : reply.type === 'forge.file.reply' ? reply.patch ?? '' : { command: reply.command ?? '' });
       } else emit(reply);
       return;
     }
@@ -685,7 +687,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       if (m.request === 'openrig.queue') { answerFailedRigs(machine, 'outdated', ['queue']); return; }
       if (m.request === 'openrig.row') { answerFailedRigs(machine, 'outdated', ['row']); return; }
       if (m.request?.startsWith('openrig.')) { answerFailedRigs(machine, 'outdated'); return; }
-      if (m.request === 'forge.detail' || m.request === 'forge.act' || m.request === 'forge.desk.set') { answerFailedForge(machine, 'outdated'); return; }
+      if (m.request === 'forge.detail' || m.request === 'forge.file' || m.request === 'forge.act' || m.request === 'forge.desk.set') { answerFailedForge(machine, 'outdated'); return; }
       if (m.request === 'routine.list') return;
       // Only a daemon that does not announce routines is too old for them; one that does refused this message's content (an
       // older one of those answers a schema failure this way, issue #22): a refusal of the form, not a version problem.
@@ -823,9 +825,9 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     });
   }
   /** `prDetail` / `prAct`: the request sent through `send`, its answer (or « hors ligne ») settling the promise. */
-  function forgeAsk<T>(msg: Extract<ClientMessage, { type: 'forge.detail' | 'forge.act' | 'forge.desk.set' }>): Promise<T> {
+  function forgeAsk<T>(msg: Extract<ClientMessage, { type: 'forge.detail' | 'forge.file' | 'forge.act' | 'forge.desk.set' }>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      forgeAsks.set(msg.requestId, { machine: msg.type === 'forge.desk.set' ? 'local' : msg.machineId ?? 'local', kind: msg.type === 'forge.detail' ? 'detail' : msg.type === 'forge.act' ? 'act' : 'desk', settle: (ok, v) => (ok ? resolve(v as T) : reject(v)) });
+      forgeAsks.set(msg.requestId, { machine: msg.type === 'forge.desk.set' ? 'local' : msg.machineId ?? 'local', kind: FORGE_ASK[msg.type], settle: (ok, v) => (ok ? resolve(v as T) : reject(v)) });
       api.send(msg);
     });
   }
@@ -845,9 +847,9 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
         target!.client.send(msg); return;
       }
       // A request's detail and actions go to the machine that read it (`machineId`, local by default); a daemon without `forge` is too old.
-      if (msg.type === 'forge.detail' || msg.type === 'forge.act') {
+      if (msg.type === 'forge.detail' || msg.type === 'forge.file' || msg.type === 'forge.act') {
         const machine = msg.machineId ?? 'local', target = peers.get(machine);
-        const kind = msg.type === 'forge.detail' ? 'detail' as const : 'act' as const;
+        const kind = FORGE_ASK[msg.type];
         forgeAsks.set(msg.requestId, { machine, kind, settle: forgeAsks.get(msg.requestId)?.settle });
         if (!available(target)) { answerFailedForge(machine, 'offline'); return; }
         if (!target!.snapshot?.daemon?.forge) { answerFailedForge(machine, 'outdated'); return; }
@@ -1104,6 +1106,9 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       routinePreview: (machineId, schedule) => routineAsk(machineId, rid => ({ type: 'routine.preview', rid, schedule })),
       prDetail(prId, machineId, opts = {}) {
         return forgeAsk<PrDetail>({ type: 'forge.detail', requestId: `forge-${Date.now()}-${++forgeSeq}`, prId, machineId, ...(opts.log ? { log: opts.log } : {}) });
+      },
+      prFile(prId, machineId, path, headSha) {
+        return forgeAsk<string>({ type: 'forge.file', requestId: `forge-${Date.now()}-${++forgeSeq}`, prId, machineId, path, headSha });
       },
       prAct(prId, machineId, action) {
         return forgeAsk<{ command: string }>({ type: 'forge.act', requestId: `forge-${Date.now()}-${++forgeSeq}`, prId, machineId, action });

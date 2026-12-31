@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ForgeActSchema, ForgeDetailSchema, PrDetailSchema, PullRequestSchema, PrJobSchema, parseClientMessage, parseServerMessage, prIdOf, FORGE_BODY_MAX } from '../src/index.js';
+import { ForgeActSchema, ForgeDetailSchema, PrDetailSchema, PullRequestSchema, PrJobSchema, parseClientMessage, parseServerMessage, patchPrint, prIdOf, FORGE_BODY_MAX } from '../src/index.js';
 
 const AT = '2026-11-08T10:00:00.000Z';
 
@@ -121,5 +121,14 @@ describe('the account\'s own requests (issue #3)', () => {
   });
   it('a role a front does not know is dropped, not the request', () => {
     expect(PullRequestSchema.parse({ ...gh226, roles: ['author', 'watcher'] }).roles).toEqual(['author']);
+  });
+});
+
+describe('patchPrint (« Vu »)', () => {
+  it('stays when a rebase only moves the change in its file, and falls when the change does', () => {
+    const p = patchPrint('@@ -1,2 +1,3 @@ function a() {\n x\n+y');
+    expect(patchPrint('@@ -41,2 +52,3 @@ function a() {\n x\n+y')).toBe(p);
+    expect(patchPrint('@@ -1,2 +1,3 @@ function a() {\n x\n+z')).not.toBe(p);
+    expect(p.length).toBeLessThan(20);
   });
 });

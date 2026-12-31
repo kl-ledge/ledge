@@ -117,6 +117,8 @@ export interface Fleet {
   /** A request's detail, from the machine that read it (`log`: a job's log too). Rejects with `{ code, message }`: `offline`
    *  (« hors ligne ») when the machine is down or falls, `outdated` when its daemon does not serve requests, else the daemon's code. */
   prDetail(prId: string, machineId: string, opts?: { log?: string }): Promise<PrDetail>;
+  /** One file's patch, when the detail left it out for its size (`PrFile.more`); `stale` when the head has moved. Rejects as `prDetail`. */
+  prFile(prId: string, machineId: string, path: string, headSha: string): Promise<string>;
   /** An action on a request, on the machine that read it; resolves with the command run. Rejects as `prDetail`. */
   prAct(prId: string, machineId: string, action: ForgeAction): Promise<{ command: string }>;
   /** The requests hidden and the files seen (`forge.desk`), as the local daemon keeps them whichever machine reads the request; null

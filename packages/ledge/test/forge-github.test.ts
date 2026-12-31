@@ -8,7 +8,7 @@ import { Store } from '../src/daemon/store.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { forgeOf, type ForgeRun } from '../src/daemon/forge/run.js';
-import { ForgeRefusal } from '../src/daemon/forge/types.js';
+import { ForgeRefusal, PATCH_BUDGET } from '../src/daemon/forge/types.js';
 
 const FX = join(import.meta.dirname, 'fixtures', 'forge');
 const fx = (f: string): string => readFileSync(join(FX, f), 'utf8');
@@ -196,6 +196,41 @@ describe('GitHub detail', () => {
     const { run } = fakeGh(c => (c.args[1] === 'view' && c.args[0] === 'pr' ? { stdout: merged } : c.input?.includes('closingIssuesReferences') ? { stdout: JSON.stringify(answer) } : undefined));
     const d = await githubReader(run).detail(repo, 13506, {});
     expect([d.pr.state, d.afterMerge]).toEqual(['merged', 'fail']);
+  });
+
+  it('a file\'s patch past the budget is left out and said; it is read on its own, from the whole diff when GitHub\'s list has none', async () => {
+    const file = (filename: string, extra: Record<string, unknown>) => ({ filename, sha: `sha-${filename}`, status: 'modified', additions: 1, deletions: 0, ...extra });
+    const big = `@@ -1 +1,2 @@\n+${'x'.repeat(PATCH_BUDGET)}`;
+    const list = [file('a.ts', { patch: '@@ -1 +1,2 @@\n+a' }), file('big.ts', { patch: big }), file('z.ts', { patch: '@@ -1 +1,2 @@\n+z' }), file('logo.png', { additions: 0, status: 'added' }), file('huge.json', { additions: 9000 }),
+      file('new.ts', { previous_filename: 'old.ts', status: 'renamed', additions: 0 }), file('gone.ts', { status: 'removed', additions: 0, deletions: 3, patch: '@@ -1,3 +0,0 @@\n-1\n-2\n-3' })];
+    const { run, calls } = fakeGh(c => (c.args[1]?.includes('/files') ? { stdout: JSON.stringify(list) } : c.args[1] === 'diff' ? { stdout: 'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n+a\ndiff --git a/huge.json b/huge.json\n--- a/huge.json\n+++ b/huge.json\n@@ -1 +1 @@\n+huge\n' } : undefined));
+    const reader = githubReader(run), d = await reader.detail(repo, 13506, {});
+    expect(d.files.map(f => [f.path, f.change, f.from, f.patch !== undefined, f.more, f.print !== undefined])).toEqual([['a.ts', undefined, undefined, true, undefined, true], ['big.ts', undefined, undefined, false, true, true], ['z.ts', undefined, undefined, true, undefined, true],
+      ['logo.png', 'added', undefined, false, undefined, true], ['huge.json', undefined, undefined, false, true, true], ['new.ts', 'renamed', 'old.ts', false, undefined, true], ['gone.ts', 'removed', undefined, true, undefined, true]]);
+    expect(await reader.file(repo, 13506, 'big.ts')).toBe(big);
+    expect(await reader.file(repo, 13506, 'huge.json')).toBe('@@ -1 +1 @@\n+huge');
+    expect(calls.at(-1)!.args).toEqual(['pr', 'diff', '13506', '-R', 'cli/cli', '--color', 'never']);
+    await expect(reader.file(repo, 13506, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
+    await expect(reader.file(repo, 13506, '--help')).rejects.toMatchObject({ code: 'invalid' });
+  });
+  it('what changed since the account\'s last review, only when the pushes follow it one after the other', async () => {
+    const from = 'b'.repeat(40);
+    const read = async (compare: unknown, reviewed: string | null = from, me = 'someone') => {
+      const g = JSON.parse(fx('gh-graphql-13506.json')) as { data: { viewer?: unknown; repository: { pullRequest: Record<string, unknown> } } };
+      g.data.viewer = { login: me };
+      Object.assign(g.data.repository.pullRequest, { author: { login: 'ana' }, viewerLatestReview: reviewed ? { commit: { oid: reviewed } } : null });
+      const { run, calls } = fakeGh(c => (c.input?.includes('closingIssuesReferences') ? { stdout: JSON.stringify(g) } : c.args[1]?.includes('/compare/') ? (compare ? { stdout: JSON.stringify(compare) } : { code: 1, stderr: 'HTTP 404' }) : undefined));
+      return { since: (await githubReader(run).detail(repo, 13506, {})).sinceMe, asked: calls.filter(c => c.args[1]?.includes('/compare/')).length };
+    };
+    const files = [{ filename: 'a.ts', status: 'modified', additions: 1, deletions: 0, patch: '@@ -1 +1,2 @@\n+a' }], ahead = { status: 'ahead', total_commits: 1, commits: [{ parents: [{}] }], files };
+    expect((await read(ahead)).since).toMatchObject({ from, files: [{ path: 'a.ts', patch: '@@ -1 +1,2 @@\n+a' }] });
+    expect((await read({ ...ahead, status: 'diverged' })).since).toBeUndefined();
+    expect((await read({ ...ahead, commits: [{ parents: [{}, {}] }] })).since).toBeUndefined();
+    expect((await read({ ...ahead, total_commits: 300 })).since).toBeUndefined();
+    expect((await read({ ...ahead, files: [{ ...files[0], patch: undefined }] })).since).toBeUndefined();
+    expect((await read(null)).since).toBeUndefined();
+    expect(await read(ahead, null)).toEqual({ since: undefined, asked: 0 });
+    expect(await read(ahead, from, 'ana')).toEqual({ since: undefined, asked: 0 });
   });
 
   it('refuses a log id that is not a job id', async () => {

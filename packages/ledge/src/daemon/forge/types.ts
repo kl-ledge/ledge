@@ -1,4 +1,4 @@
-import { prKey, type ForgeAction, type PipeStatus, type PrDetail, type PrRole, type PrState, type PullRequest, type RefusalCode } from '@ledge/protocol';
+import { patchPrint, prKey, type ForgeAction, type PipeStatus, type PrDetail, type PrFile, type PrRole, type PrState, type PullRequest, type RefusalCode } from '@ledge/protocol';
 import { classify, errorText, type ForgeRepo, type ForgeRunResult } from './run.js';
 
 /** A request as a reader gives it: no sessions yet, and why it could not be merged apart from its pipeline (R5). */
@@ -92,8 +92,10 @@ export interface ForgeReader {
    * past a page of the whole list); per target the request whose head repository is its own, open first, else the latest.
    */
   list(repo: ForgeRepo, targets: readonly BranchTarget[]): Promise<ReadPr[]>;
-  /** One request in full; `log`: also that job's log. */
-  detail(repo: ForgeRepo, number: number, opts: { log?: string }): Promise<ReadDetail>;
+  /** One request in full; `log`: also that job's log; `me`: the account's name there, to tell what changed since it reviewed. */
+  detail(repo: ForgeRepo, number: number, opts: { log?: string; me?: string }): Promise<ReadDetail>;
+  /** One changed file's patch, whatever its size. Throws ForgeRefusal (`invalid`: not one of its files; `not_offered`: no text to show). */
+  file(repo: ForgeRepo, number: number, path: string): Promise<string>;
   /** Runs the action (the caller has applied R5 and R6); `command`: what ran, the body left out. Throws ForgeRefusal or ForgeError. */
   act(repo: ForgeRepo, pr: PrCore, action: ForgeAction): Promise<{ command: string }>;
   /** The repository's default branch, read once (R1). */
@@ -139,6 +141,36 @@ export const JOB_ID = /^\d{1,20}$/;
 export const SHA = /^[0-9a-f]{7,64}$/;
 /** The total size of the patches of one request's files. */
 export const PATCH_BUDGET = 200 * 1024;
+/** A changed file as a forge gives it: `sha`, its content's id; `cut`, the forge itself left the patch out for its size. */
+export interface RawFile { path: string; from?: string; change?: PrFile['change']; added: number; removed: number; patch?: string; sha?: string; cut?: boolean }
+/** The files with the patches that fit PATCH_BUDGET, in their order; the others say that `forge.file` gives theirs. */
+export function withinBudget(files: readonly RawFile[]): PrFile[] {
+  let budget = PATCH_BUDGET;
+  return files.map(({ patch, sha, cut, from, change, ...f }) => {
+    const fits = !!patch && patch.length <= budget;
+    if (fits) budget -= patch.length;
+    const print = patch ? patchPrint(patch) : sha;
+    return { ...f, ...(change ? { change } : {}), ...(from && from !== f.path ? { from } : {}), ...(fits ? { patch } : patch || cut ? { more: true as const } : {}), ...(print ? { print } : {}) };
+  });
+}
+/** What changed since the account's last review, or undefined when it cannot be shown whole: one patch missing would hide a change. */
+export function sinceOf(from: string, files: readonly RawFile[]): PrDetail['sinceMe'] {
+  if (!files.length || files.some(f => f.cut)) return undefined;
+  const shown = withinBudget(files);
+  return shown.some(f => f.more) ? undefined : { from, files: shown };
+}
+/** A file's part of a whole diff (`git diff`), from its first hunk; undefined when the diff holds none for it. */
+export function patchIn(diff: string, path: string): string | undefined {
+  for (const part of diff.split(/^diff --git /m)) {
+    const at = part.search(/^@@ /m);
+    if (at < 0) continue;
+    const head = part.slice(0, at).split('\n');
+    if (head.includes(`+++ b/${path}`) || (head.includes('+++ /dev/null') && head.includes(`--- a/${path}`))) return part.slice(at).replace(/\n$/, '');
+  }
+  return undefined;
+}
+/** The patch asked for on its own, or why there is none. */
+export const patchOr = (patch: string | undefined): string => { if (patch) return patch; throw new ForgeRefusal('not_offered', 'the forge gives no text for this file'); };
 
 /** Seconds between two dates, when both are real. */
 export function seconds(from?: string | null, to?: string | null): number | undefined {
