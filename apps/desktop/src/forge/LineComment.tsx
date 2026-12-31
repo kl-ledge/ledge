@@ -1,18 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, type JSX } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useI18n } from '../i18n/lang';
-import { useWriting, type LineText, type Review } from './review';
+import { generalText, toGeneral, useWriting, type LineText, type Review } from './review';
 
 /** The comment being typed, and where in it: a push can move it to another line of the page, and the keyboard follows. */
 let typing: { id: string; from: number; to: number } | null = null;
 
 /** The user's comment on a line (docs/mockups/mr-pr/index.html, « Ton commentaire »): written there and kept as it is typed, then in the
  *  review with « Garder », where « Modifier » takes it back. */
-export function LineComment({ text, review, gone, focus }: { text: LineText; review: Review; /** Its line is no longer there. */ gone: boolean; /** Just asked for: the field takes the keyboard. */ focus: boolean }): JSX.Element {
+export function LineComment({ text, review, gone, focus, left = false }: { text: LineText; review: Review; /** Its line is no longer there. */ gone: boolean; /** Just asked for: the field takes the keyboard. */ focus: boolean; /** Its file is no longer in the request: it can only be put aside, or taken into the general message. */ left?: boolean }): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const { body, write, flush, error } = useWriting(`${review.pr}:${text.id}`, text, (b, state, id) => review.save({ ...(id !== undefined ? { id } : {}), at: text.at, body: b, state, headSha: review.headSha }), () => 'proposed');
   const field = useRef<HTMLTextAreaElement>(null);
   const editing = text.state === 'proposed';
+  const [moving, setMoving] = useState(false), [refused, setRefused] = useState<unknown>(null);
   /** « Modifier » was pressed here: the field takes the keyboard. */
   const edited = useRef(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus || edited.current) field.current?.focus(); edited.current = false; }, [focus, editing]);
@@ -35,6 +36,24 @@ export function LineComment({ text, review, gone, focus }: { text: LineText; rev
     {(text.state === 'failed' || text.state === 'unsure') && <small className="bad">{text.state === 'unsure' ? f.unsure : f.notSent(text.error ?? '')}</small>}
     {error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error))}</small>}
   </>;
+  if (left) {
+    const general = generalText(review.texts), stuck = general?.state === 'unsure' || general?.state === 'sending';
+    return (
+      <div className="prp-mine" ref={box}>
+        <div className="prs-r"><b>{f.yourComment}</b></div>
+        <div className="txt">{body}</div>
+        <small className="bad">{text.state === 'unsure' ? f.unsure : f.fileGone}</small>
+        {(error ?? refused) !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error ?? refused))}</small>}
+        <div className="prs-r">
+          {text.state !== 'unsure' && body.trim() && <button type="button" className="prs-btn" disabled={review.locked || stuck || moving} onClick={() => {
+            setMoving(true); setRefused(null);
+            toGeneral(review, text.id, body).catch(setRefused).finally(() => setMoving(false));
+          }}>{f.toGeneral}</button>}
+          <button type="button" className="prs-btn q" disabled={review.locked || moving} onClick={() => set('dropped')}>{f.drop}</button>
+        </div>
+      </div>
+    );
+  }
   if (!editing) return (
     <div className="prp-mine" ref={box}>
       <div className="prs-r"><b>{f.inReview}</b>{/* Perhaps already on the forge: it can be put aside, not changed. */}

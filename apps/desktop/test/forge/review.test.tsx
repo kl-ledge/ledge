@@ -178,10 +178,26 @@ describe('what is written is not lost', () => {
     const { texts } = await show(pr(), {}, [line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } })]);
     const card = screen.getByRole('region', { name: 'src/old.ts' });
     expect(card).toHaveTextContent('n’est plus dans les fichiers modifiés');
-    fireEvent.click(within(card).getByRole('button', { name: 'Modifier' })); await settle();
+    expect(card).toHaveTextContent('Ce fichier n’est plus dans la demande : ton commentaire ne peut pas partir.');
+    expect(within(card).queryByRole('button', { name: 'Modifier' })).toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: 'Jeter' })); await settle();
     expect(texts()[0]!.state).toBe('dropped');
     expect(screen.queryByRole('region', { name: 'src/old.ts' })).toBeNull();
+  });
+
+  it('… or taken into the general message, after what it already says', async () => {
+    const { texts, prAct, onText } = await show(pr(), {}, [line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } })]);
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Presque.' } });
+    fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' })); await settle();
+    onText.mockRejectedValueOnce({ message: 'disque plein' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
+    expect(texts()[0]!.state).toBe('kept');
+    expect(screen.getByText('Texte non gardé : disque plein')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
+    expect(texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]);
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveValue('Presque.\n\nTexte t1');
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['new1'] }));
   });
 
   it('a push while a comment is typed: the keyboard stays in it, at the same place', async () => {
@@ -250,7 +266,9 @@ describe('publishing', () => {
     await show();
     expect(go()).toHaveTextContent('Publier la review');
     expect(go()).toBeDisabled();
+    expect(go().nextElementSibling).toHaveTextContent('Garde un commentaire ou écris un message.');
     fireEvent.click(within(panel()).getByRole('radio', { name: 'Approuver' }));
+    expect(panel()).not.toHaveTextContent('Garde un commentaire');
     expect(go()).toHaveTextContent('Approuver');
     expect(go()).toBeEnabled();
   });

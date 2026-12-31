@@ -112,6 +112,16 @@ export function useWriting(field: string, text: PrText | undefined, save: (body:
   return { body, write, flush, error };
 }
 
+/** Whether the request no longer changes the comment's file. */
+export const fileGone = (text: LineText, files: readonly PrFile[]): boolean => !files.some(f => f.path === text.at.path || f.from === text.at.path);
+
+/** Puts a comment that has no line any more at the end of the general message, then aside: in that order, so that it is always somewhere. */
+export async function toGeneral(review: Review, id: string, body: string): Promise<void> {
+  const general = generalText(review.texts), before = (UNSAVED.get(`${review.pr}:general`) ?? general?.body ?? '').trimEnd(), text = review.texts.find(x => x.id === id);
+  await review.save({ ...(general ? { id: general.id } : {}), at: { kind: 'general' }, body: before ? `${before}\n\n${body}` : body, state: 'kept', headSha: review.headSha });
+  if (text) await review.save({ id, at: text.at, body, state: 'dropped', headSha: text.headSha });
+}
+
 /** The review as the page holds it: its texts, how to keep one, and the head they are written on. */
 export interface Review {
   /** The request's id. */

@@ -2,7 +2,7 @@ import { useId, type JSX } from 'react';
 import type { PrDetail, PrVerdict } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import type { DiffTarget } from './PrChanges';
-import { reviewState, toSend, useWriting, type Review } from './review';
+import { fileGone, reviewState, toSend, useWriting, type Review } from './review';
 
 /** How the last publication ended, or that one is on its way. */
 export type Publishing = { s: 'idle' | 'sending' } | { s: 'failed'; reason: string } | { s: 'verdict'; reason: string };
@@ -49,11 +49,11 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
           return <button key={x.id} type="button" className="prp-pd" onClick={() => onGo({ file: x.at.path, line: x.at.line, code: x.at.code })}>
             <span className="prs-r"><span className={bad ? 'bad' : on ? 'ok' : 'mut'} aria-hidden="true">{bad ? '✕' : on ? '✓' : '○'}</span><b>{f.yourComment}</b><small className="mono"><span>{x.at.path.split('/').pop()}</span><span>:{x.at.line}</span></small></span>
             <small className="two">{x.body.trim() || f.toWrite}</small>
-            {x.state === 'unsure' ? <small className="bad">{f.unsure}</small> : gone.has(x.id) ? <small className="bad">{f.lineGone}</small> : bad && <small className="bad">{f.notSent(x.error ?? '')}</small>}
+            {x.state === 'unsure' ? <small className="bad">{f.unsure}</small> : gone.has(x.id) ? <small className="bad">{fileGone(x, detail.files) ? f.fileGone : f.lineGone}</small> : bad && <small className="bad">{f.notSent(x.error ?? '')}</small>}
           </button>;
         }) : offered.length > 0 && <small>{f.howToComment}</small>}
         {!offered.length ? <small className="fin">{f.reviewShut}</small> : <>
-          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure' || general?.state === 'sending'} onChange={e => note.write(e.target.value)} />
+          <textarea rows={2} className="prp-area" aria-label={f.generalMessage} placeholder={f.generalMessagePh} value={note.body} disabled={sending || general?.state === 'unsure' || general?.state === 'sending'} onChange={e => note.write(e.target.value)} onBlur={() => { note.flush().catch(() => {}); }} />
           {general?.state === 'unsure' && <small className="bad">{f.unsure}</small>}
           {general?.state === 'failed' && <small className="bad">{f.notSent(general.error ?? '')}</small>}
           {note.error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(note.error))}</small>}
@@ -62,6 +62,7 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
           {moved ? <div className="prp-moved" role="alert"><span className="bad">{f.fileMoved}</span><button type="button" className="prs-btn l pri" onClick={onSeeMoved}>{f.seeMoved}</button></div>
             : <button type="button" className="prs-btn l pri go" disabled={down || sending || !ready} title={why} onClick={send}>{sending ? f.publishing : again ? f.retry : f.publish(chosen === 'approve', kept.length)}</button>}
           {wordless && !moved && !sending && publishing.s !== 'verdict' && <small className="fin">{f.wordless}</small>}
+          {!ready && !wordless && !moved && !sending && <small className="fin">{f.nothingToSend}</small>}
           {publishing.s === 'failed' && <small className="bad fin" role="alert">{f.reviewFailed(publishing.reason)}</small>}
           {publishing.s === 'verdict' && <small className="bad fin" role="alert">{f.verdictFailed(publishing.reason)}</small>}
         </>}

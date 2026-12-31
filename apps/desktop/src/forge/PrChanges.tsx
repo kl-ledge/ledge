@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/lang';
 import { Counts, DiffLine, Painted, SIGN } from './bits';
 import { diffRows, isAux, rowOfLine, splitRows, type DiffRow } from './diffModel';
 import { LineComment } from './LineComment';
-import { commentable, lineGone, lineTexts, type LineText, type Review } from './review';
+import { commentable, fileGone, lineGone, lineTexts, type LineText, type Review } from './review';
 import { Thread, type TalkContext } from './PrThreadTab';
 
 /** Past this many changed lines, a file is folded until it is asked for. */
@@ -63,7 +63,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
   const isOf = (y: LineText, x: PrFile) => y.at.path === x.path || y.at.path === x.from;
   // A comment on a file the request no longer changes keeps a place of its own, to be read again or put aside.
   const lost = new Map<string, LineText[]>();
-  for (const y of mine) if (!detail.files.some(x => isOf(y, x))) lost.set(y.at.path, [...(lost.get(y.at.path) ?? []), y]);
+  for (const y of mine) if (fileGone(y, detail.files)) lost.set(y.at.path, [...(lost.get(y.at.path) ?? []), y]);
   useEffect(() => {
     if (!at) return;
     if (lost.has(at.file)) sections.current.get(at.file)?.scrollIntoView?.({ block: 'start' });
@@ -97,7 +97,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
       <div className="prp-files">{review && [...lost].map(([path, texts]) => (
         <section key={`lost:${path}`} className="prp-file" aria-label={path} ref={el => { if (el) sections.current.set(path, el); else sections.current.delete(path); }}>
           <header><span className="mono" title={path}>{path}</span><small>{f.fileLeft}</small></header>
-          <div className="prp-lost">{texts.map(x => <div key={x.id} className="prp-inl"><LineComment text={x} review={review} gone focus={false} /></div>)}</div>
+          <div className="prp-lost">{texts.map(x => <div key={x.id} className="prp-inl"><LineComment text={x} review={review} gone left focus={false} /></div>)}</div>
         </section>
       ))}{shown.map(x => (
         <FileView key={`${since}:${x.path}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
