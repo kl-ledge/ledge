@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { Mandate, ForgeDeskMessage, ForgeTextReply, ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
+import { dirname, join } from 'node:path';
+import type { ClientMessage, Mandate, ForgeDeskMessage, ForgeTextReply, ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { createForgeService } from '../src/daemon/forge/service.js';
@@ -13,6 +13,9 @@ import type { Tmux } from '../src/tmux.js';
 import { sessionKey } from '../src/auth.js';
 import { runPr } from '../src/cli/pr.js';
 import { forgeOf } from '../src/daemon/forge/run.js';
+import { AGENT_BIN } from '../src/spawn.js';
+import { pathOf } from '../src/roles/files.js';
+import { standIn } from './platform.js';
 
 function fakeTmux(): Tmux {
   const panes = new Set<string>();
@@ -179,5 +182,26 @@ describe('server: pull and merge requests', () => {
     c.send({ type: 'forge.mandate.set', requestId: 'm1', key, seen: 'merge:1' });
     expect(await c.next('operator.state')).toEqual({ type: 'operator.state', notices: [] });
     expect(await c.next('forge.mandate.reply')).toMatchObject({ requestId: 'm1', ok: true });
+  });
+
+  it('starts the agent of a role as any launch does: the agent’s own model when chosen, and another tool when the planned one is missing', async () => {
+    const file = pathOf({ kind: 'role', role: 'relecteur' }), bin = mkdtempSync(join(tmpdir(), 'ledge-bin-')); standIn(bin, AGENT_BIN.codex);
+    mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, '---\nlabel: Relecteur\nquand: relire\noutils: [cursor, codex]\nraison: habitude\nmodeles: { codex: gpt-5.5 }\n---\nRelis la branche.\n');
+    const all = [pr(226, 'feat/cart'), pr(227, 'feat/list')], gh = reader(all);
+    const forge = createForgeService({ store, run: noGit, signedIn: async cli => new Set(cli === 'gh' ? ['github.com'] : []), installed: async () => true,
+      readers: { gh: { ...gh, async mine() { return all.map(x => ({ pr: x, repo: forgeOf('https://github.com/Lyssaen/ledge')!, roles: ['author' as const] })); } } } });
+    await forge.refresh();
+    const forgeCopies = { async open() { return { path: mkdtempSync(join(tmpdir(), 'ledge-copy-')), cloned: false }; }, async close() { return { removed: true as const }; } };
+    srv = await startServer({ store, tmux: fakeTmux(), port: 0, daemon: { version: '1.0.0', install: 'npm', systemd: false }, forge, forgeCopies, agentEnv: async () => ({ ...process.env, PATH: bin }) });
+    c = await connect({ port: srv.port });
+    const hand = async ({ id: prId, url }: ReadPr, launch: object): Promise<Session> => {
+      c!.send({ type: 'forge.delegate', requestId: prId, prId, kind: 'fix', threads: [], followUp: false, mergeAfter: false, prompt: '', launch } as ClientMessage);
+      expect(await c!.next('forge.delegate.reply')).toMatchObject({ requestId: prId, ok: true });
+      let m: Mandate | undefined;
+      while (!m?.session) { m = (await c!.next('forge.desk') as ForgeDeskMessage).mandates?.find(x => x.key === url.toLowerCase()); expect(m?.error).toBeUndefined(); }
+      return store.get(m.session)!;
+    };
+    expect(await hand(all[0]!, { tool: 'cursor', toolFromRole: true, model: 'auto', role: 'relecteur' })).toMatchObject({ tool: 'codex', model: 'gpt-5.5' });
+    expect((await hand(all[1]!, { tool: 'codex', ownModel: true, role: 'relecteur' })).model).toBeUndefined();
   });
 });

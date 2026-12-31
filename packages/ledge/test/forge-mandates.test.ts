@@ -141,8 +141,8 @@ describe('the agent\'s texts', () => {
     expect(r.texts!.map(t => t.reason === undefined)).toEqual([true, true, true, false, false, false, false, false, false, false, true, false]);
     expect(h.texts().map(t => [t.state, t.by, t.headSha])).toEqual(Array(4).fill(['proposed', 'new', HEAD]));
     // The line as it reads, and an unchanged one by both its numbers.
-    expect(h.texts()[1]!.at).toEqual({ kind: 'line', path: 'src/a.ts', line: 2, side: 'new', code: 'TWO' });
-    expect(h.texts()[2]!.at).toMatchObject({ line: 1, otherLine: 1, code: 'one' });
+    expect(h.texts()[1]!.at).toEqual({ kind: 'line', path: 'src/a.ts', line: 2, side: 'new', code: '+TWO' });
+    expect(h.texts()[2]!.at).toMatchObject({ line: 1, otherLine: 1, code: ' one' });
     expect(h.texts()[0]).toMatchObject({ why: 'read the code' });
     expect(JSON.stringify(h.desk.state())).not.toMatch(/answers|Mind the tests|copies/);
   });
@@ -170,6 +170,17 @@ describe('the agent\'s texts', () => {
     await h.desk.setText(URL_, { id, at, body: 'MY OWN WORDS', state: 'dropped', headSha: HEAD });
     expect((await h.propose({ ...reply, body: 'agent again' })).texts![0]!.id).toBeDefined();
   });
+  it('a text only set on another commit is still the agent’s to correct', async () => {
+    const h = await handed();
+    await h.propose(line(2));
+    const { id, at, body } = h.texts()[0]!;
+    await h.desk.setText(URL_, { id, at: { ...at, line: 3 } as PrText['at'], body, state: 'proposed', headSha: NEXT });
+    await h.desk.setText(URL_, { id, at, body, state: 'proposed', headSha: HEAD });
+    expect((await h.propose({ ...line(2), body: 'agent again' })).texts![0]!.id).toBe(id);
+    await h.desk.setText(URL_, { id, at, body: 'MINE', state: 'proposed', headSha: HEAD });
+    await h.desk.setText(URL_, { id, at, body: 'MINE', state: 'proposed', headSha: NEXT });
+    expect((await h.propose({ ...line(2), body: 'agent again' })).texts![0]!.reason).toContain('déjà gardé');
+  });
   it('a line is taken only with the commit the agent read, and refused once another is there', async () => {
     const h = await handed({ kind: 'review' });
     expect(h.w.starts[0]!.prompt).toContain('"head"');
@@ -178,7 +189,7 @@ describe('the agent\'s texts', () => {
     h.w.pr.headSha = NEXT; h.w.detail.files[0]!.patch = PATCH.replace('-1,3 +1,4', '-1,3 +1,5').replace(' one', ' one\n+INSERTED');
     expect((await at(HEAD.slice(0, 8))).texts![0]!.reason).toContain(NEXT.slice(0, 8));
     expect((await at(NEXT)).texts![0]!.id).toBeDefined();
-    expect(h.texts().find(t => t.at.kind === 'line')).toMatchObject({ headSha: NEXT, at: { code: 'INSERTED' } });
+    expect(h.texts().find(t => t.at.kind === 'line')).toMatchObject({ headSha: NEXT, at: { code: '+INSERTED' } });
   });
   it('two texts for one place in one file: the second is refused and says so', async () => {
     const h = await handed();
@@ -210,6 +221,19 @@ describe('the agent\'s texts', () => {
     h.w.pr.updatedAt = '2026-12-31T10:06:00.000Z';
     await h.m.tick();
     expect(h.texts().map(t => [t.state, t.note])).toEqual([['kept', undefined], ['kept', undefined], ['kept', undefined]]);
+  });
+  it('keeps a line with its sign, as the forges give it, and does not take a new sign for a new line', async () => {
+    const h = await handed();
+    h.w.detail.files[0]!.patch = '@@ -1,2 +1,3 @@\n one\n+  return ttl;\n+\n';
+    await h.propose(line(2), line(3));
+    expect(h.texts().map(t => t.at)).toMatchObject([{ code: '+  return ttl;' }, { code: '+' }]);
+    for (const t of h.texts()) await h.desk.setText(URL_, { id: t.id, at: t.at, body: t.body, state: 'kept', headSha: HEAD });
+    h.w.pr.headSha = NEXT; h.w.detail.files[0]!.patch = '@@ -1,3 +1,3 @@\n one\n   return ttl;\n\n';
+    await h.m.tick();
+    expect(h.texts().map(t => t.state)).toEqual(['kept', 'kept']);
+    h.w.pr.headSha = 'c'.repeat(40); h.w.detail.files[0]!.patch = '@@ -1,3 +1,3 @@\n one\n     return ttl;\n\n';
+    await h.m.tick();
+    expect(h.texts().map(t => t.state)).toEqual(['proposed', 'kept']);
   });
   it('keeps what it found of earlier remarks and where to begin, only about this request', async () => {
     const h = await handed({ kind: 'review' });
@@ -263,7 +287,9 @@ describe('the end of a mandate', () => {
     h.desk.sync([h.w.pr], all); h.w.add('new', 'exited');
     h.w.listed = false; h.desk.sync([], all); await h.m.tick();
     expect(h.w.removed).toEqual([]);
-    clock += 24 * 60 * 60_000 + 1; await h.m.tick();
+    h.w.add('new', 'working'); clock += 24 * 60 * 60_000 + 1; await h.m.tick();
+    expect(h.w.removed).toEqual([]);
+    h.w.add('new', 'exited'); await h.m.tick();
     expect(h.w.removed).toEqual(['/copies/1']);
   });
   it('a copy an agent still works in is not moved to another commit under it: that agent goes on there, another waits', async () => {
@@ -272,7 +298,10 @@ describe('the end of a mandate', () => {
     await h.m.command('new', '!41', { op: 'done', summary: 'ok' });
     await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
     await expect(h.m.delegate(ask({ launch: undefined, session: 'elsewhere' }))).rejects.toMatchObject({ code: 'busy' });
+    h.w.pr.headSha = NEXT;
     await h.m.delegate(ask({ launch: undefined, session: 'new' })); await settle();
+    // Its folder is where it left it: it is told which commit is the last.
+    expect((await h.m.command('new', '!41', { op: 'show' })).show!.brief).toContain(NEXT.slice(0, 8));
     expect([h.w.asked.length, h.mandate()]).toMatchObject([1, { state: 'working', session: 'new', folder: '/copies/1', copies: ['/copies/1'] }]);
   });
   it('no copy goes under a session that still works in it', async () => {
@@ -379,12 +408,19 @@ describe('merge afterwards', () => {
     await h.done();
     expect(h.w.merges).toEqual([HEAD]);
     await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy' });
-    // Even one written by another way keeps what it is.
-    const other = { ...h.mandate(), startedAt: '2026-12-31T11:00:00.000Z' }; delete other.mergeAfter; delete other.tried;
-    await h.desk.setMandate(KEY, other);
     answer(); await settle();
-    expect(h.mandate()).toEqual(other);
-    expect(createForgeDesk(join(dir, 'desk.json'), () => clock).mandate(KEY)).toEqual(other);
+    expect(h.after().state).toBe('merged');
+    // Even one written by another way, waiting for a merge of its own, keeps what it is, whatever the late answer.
+    for (const late of [undefined, new ForgeRefusal('stale', 'the head moved'), new ForgeError('error', 'timed out')]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-')); clock = T0;
+      const x = await ready();
+      x.w.onMerge = () => new Promise((yes, no) => { answer = () => (late ? no(late) : yes()); });
+      await x.done();
+      const other = { ...x.mandate(), startedAt: '2026-12-31T11:00:00.000Z', state: 'working' as const };
+      await x.desk.setMandate(KEY, other);
+      answer(); await settle();
+      expect([x.mandate(), x.w.ends]).toEqual([other, []]);
+    }
   });
   it('how it ended is told once, kept until it is seen, also over a restart, and never with the words of a comment', async () => {
     const h = await ready();
@@ -392,8 +428,8 @@ describe('merge afterwards', () => {
     h.w.detail.threads[0]!.comments.push(h.w.said('2', 'pim', '2026-12-31T10:05:00.000Z', 'Not so fast'));
     await later(h); await later(h);
     const [end] = h.m.ended();
-    expect(end).toEqual({ id: expect.stringMatching(/^merge:/), key: KEY, prId: ID, forge: 'gitlab', ref: '!41', outcome: 'cancelled', reason: 'commented', who: 'pim', at: new Date(clock - LOOK_AGAIN_MS).toISOString() });
-    expect(JSON.stringify(h.desk.state())).not.toContain('merge:');
+    expect(end).toEqual({ id: expect.stringMatching(/^merge:/), key: KEY, prId: ID, forge: 'gitlab', ref: '!41', title: h.w.pr.title, outcome: 'cancelled', reason: 'commented', who: 'pim', at: new Date(clock - LOOK_AGAIN_MS).toISOString() });
+    expect(JSON.stringify(h.desk.state())).not.toMatch(/merge:|"title"/);
     const b = h.w.boot(); await b.m.tick();
     expect([b.m.ended(), h.w.ends]).toEqual([[end], [end]]);
     await b.m.seen(URL_, 'merge:another'); expect(b.m.ended()).toEqual([end]);
@@ -429,7 +465,7 @@ describe('merge afterwards', () => {
 
 describe('a patch and a secret', () => {
   it('finds a line on its side', () => {
-    expect([lineIn(PATCH, 'old', 2), lineIn(PATCH, 'new', 3), lineIn(PATCH, 'new', 4), lineIn(PATCH, 'old', 3), lineIn(PATCH, 'new', 5)]).toEqual([{ code: 'two' }, { code: 'three' }, { code: 'four', other: 3 }, { code: 'four', other: 4 }, undefined]);
+    expect([lineIn(PATCH, 'old', 2), lineIn(PATCH, 'new', 3), lineIn(PATCH, 'new', 4), lineIn(PATCH, 'old', 3), lineIn(PATCH, 'new', 5)]).toEqual([{ code: '-two' }, { code: '+three' }, { code: ' four', other: 3 }, { code: ' four', other: 4 }, undefined]);
   });
   it('tells a secret from words about one', () => {
     for (const s of ['The token is checked twice', 'basic tests', 'password=${PASS}', 'Bearer token missing', 'https://example.com/a@b']) expect([s, holdsSecret(s)]).toEqual([s, false]);

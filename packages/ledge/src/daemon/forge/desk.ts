@@ -26,11 +26,12 @@ export const DESK_SEEN_MAX = 5000;
  */
 const TextSchema = PrTextSchema.extend({ /** When it last went to the forge, to find it there when no answer came. */ sentAt: z.number().optional(),
   /** How many comments its thread had when an agent wrote it, to tell a later answer. */ answers: z.number().optional(),
-  /** The owner corrected or kept this text of an agent: it is no longer written over. */ touched: z.literal(true).optional() });
+  /** The owner corrected or kept this text of an agent: it is no longer written over. Only set on another commit, it still is. */ touched: z.literal(true).optional() });
 export type DeskText = z.infer<typeof TextSchema>;
 /** A mandate and what only the daemon needs of it: `prompt`, the owner's words; `copies`, every folder made for the request, removed when it
  *  is over; `since`, the forge's time of the last comment when it was handed over; `tried`: the merge was asked for, and never is again. */
 const DeskMandateSchema = MandateSchema.extend({ prId: z.string(), prompt: z.string(), copies: z.array(z.string()), folder: z.string().optional(), since: z.string().optional(), tried: z.literal(true).optional(),
+  /** The request's title when it was handed over. */ title: z.string().optional(),
   /** How the merge asked for ahead ended, until the owner saw it. */ ended: MergeEndSchema.optional() });
 export type DeskMandate = z.infer<typeof DeskMandateSchema>;
 const EntrySchema = ForgeDeskEntrySchema.extend({ mandate: DeskMandateSchema.optional(), texts: z.array(TextSchema).optional(), listed: z.literal(true).optional(), goneAt: z.string().optional() });
@@ -75,6 +76,7 @@ export interface ForgeDesk {
 
 /** Where a text goes, as one word: an agent has one text there at a time. */
 export const placeOf = (at: PrText['at']): string => (at.kind === 'reply' ? `reply ${at.threadId}` : at.kind === 'line' ? `line ${at.side} ${at.line} ${at.path}` : at.kind);
+const titleOf = (at: PrText['at']): string | undefined => (at.kind === 'request' ? at.title : undefined);
 const hostOf = (key: string): string => { try { return new URL(key).host; } catch { return ''; } };
 
 export function createForgeDesk(path: string, now: () => number = Date.now): ForgeDesk {
@@ -82,6 +84,8 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
   let text: string | null = null;
   /** The file is there and could not be read: writing would lose what it holds. */
   let unread: string | null = null;
+  /** A part was left out, and the file as it was is beside: written again without that part. */
+  let mended = false;
   try { text = readFileSync(path, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { unread = (e as Error).message; log(`forge desk: not read: ${unread}`); } }
   if (text !== null) {
     try {
@@ -94,7 +98,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       if (!whole) {
         const beside = `${path}.broken-${now()}`;
         log(`forge desk: a part of ${path} cannot be read: the rest is kept, and the file as it was beside, as ${beside}`);
-        try { writeFileSync(beside, text, { mode: 0o600 }); } catch (e) { log(`forge desk: ${beside} not written: ${(e as Error).message}`); }
+        try { writeFileSync(beside, text, { mode: 0o600 }); mended = true; } catch (e) { log(`forge desk: ${beside} not written: ${(e as Error).message}`); }
       }
     }
     catch {
@@ -121,6 +125,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
     writing = next.catch(() => undefined);
     return next;
   };
+  if (mended) void write().catch((e: Error) => log(`forge desk: ${path} not written again: ${e.message}`));
   const changed = () => { for (const cb of listeners) cb(); };
   /** One entry replaced, or dropped once it says nothing any more. */
   const put = (key: string, e: Entry | undefined): void => {
@@ -142,7 +147,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {}, texts: Record<string, PrText[]> = {}, mandates: Mandate[] = [];
       for (const [k, e] of requests) {
         if (e.texts?.length) texts[k] = e.texts.map(({ sentAt: _s, answers: _a, touched: _t, ...t }) => t);
-        if (e.mandate) { const { prId: _i, prompt: _p, copies: _c, folder: _f, since: _w, tried: _t, ended: _e, ...m } = e.mandate; mandates.push(m); }
+        if (e.mandate) { const { prId: _i, prompt: _p, copies: _c, folder: _f, since: _w, tried: _t, title: _n, ended: _e, ...m } = e.mandate; mandates.push(m); }
         if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen;
       }
       return { type: 'forge.desk', hidden, seen, ...(Object.keys(texts).length ? { texts } : {}), ...(mandates.length ? { mandates } : {}) };
@@ -182,7 +187,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       if (had?.state === 'sent') throw new ForgeRefusal('not_offered', 'this text was sent');
       if (had && (held.has(had.id) || had.state === 'sending' || (had.state === 'unsure' && text.state !== 'dropped'))) throw new ForgeRefusal('busy', 'this text is on its way');
       if (!had && (texts.length >= PR_TEXTS_MAX || (!requests.has(key) && requests.size >= DESK_REQUESTS_MAX))) throw new ForgeRefusal('not_offered', 'too many texts are kept');
-      const next: DeskText = { id: had?.id ?? randomUUID(), by: had?.by ?? 'owner', ...(had?.why !== undefined ? { why: had.why } : {}), ...(had?.level ? { level: had.level } : {}), ...(had?.answers !== undefined ? { answers: had.answers } : {}), ...(had && had.by !== 'owner' ? { touched: true as const } : {}), ...text };
+      const next: DeskText = { id: had?.id ?? randomUUID(), by: had?.by ?? 'owner', ...(had?.why !== undefined ? { why: had.why } : {}), ...(had?.level ? { level: had.level } : {}), ...(had?.answers !== undefined ? { answers: had.answers } : {}), ...(had && had.by !== 'owner' && (had.touched || text.state === 'kept' || text.body !== had.body || titleOf(text.at) !== titleOf(had.at)) ? { touched: true as const } : {}), ...text };
       putText(key, next.id, next);
       try { await write(); }
       catch (e) { if (requests.get(key)?.texts?.find(t => t.id === next.id) === next) putText(key, next.id, had); throw e; }

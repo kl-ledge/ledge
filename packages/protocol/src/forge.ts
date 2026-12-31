@@ -342,7 +342,7 @@ export const ForgeDeskEntrySchema = z.object({ hidden: z.string().optional(), se
 export const PrTextAtSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reply'), threadId: z.string().min(1).max(200) }),
   /** `line` counts on its `side`. An unchanged line is on both: `side` new, and its old number in `otherLine`, which GitLab asks for.
-   *  `from`: the file's path before a rename; `code`: the line as it was read, to say later that it changed. */
+   *  `from`: the file's path before a rename; `code`: the line as it was read, to say later that it changed, with the sign the diff puts before it (`+`, `-` or a space). */
   z.object({ kind: z.literal('line'), path: z.string().min(1).max(4096), line: z.number().int().min(1), side: z.enum(['old', 'new']),
     otherLine: z.number().int().min(1).optional(), from: z.string().min(1).max(4096).optional(), code: z.string().max(2000).optional() }),
   z.object({ kind: z.literal('general') }),
@@ -421,7 +421,8 @@ export const ForgeDelegateSchema = z.object({
   type: z.literal('forge.delegate'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500),
   session: z.string().min(1).max(200).optional(),
   launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional(),
-    /** OMP only, as in `session.launch`. */ approval: OmpApprovalSchema.optional() }).optional(),
+    /** OMP only, as in `session.launch`. */ approval: OmpApprovalSchema.optional(),
+    /** With a role, as in `session.launch`. */ toolFromRole: z.boolean().optional(), ownModel: z.boolean().optional() }).optional(),
   kind: z.enum(['fix', 'review']), threads: z.array(z.string().min(1).max(200)).max(PR_TEXTS_MAX), followUp: z.boolean(), mergeAfter: z.boolean(),
   prompt: z.string().max(FORGE_BODY_MAX)
 });
@@ -442,6 +443,7 @@ export type ForgeMandateReply = z.infer<typeof ForgeMandateReplySchema>;
  *  words of a comment. The owner's own « Annuler » is not told. */
 export const MergeEndSchema = z.object({
   id: z.string().min(1).max(200), key: z.string(), prId: z.string(), forge: ForgeKindSchema, ref: z.string(), outcome: z.enum(['merged', 'cancelled']),
+  /** The request's title, on one line: two repositories may each have their `!12`. */ title: z.string().max(200).optional(),
   reason: z.string().optional(), who: z.string().max(100).optional(), at: z.string().datetime()
 });
 export type MergeEnd = z.infer<typeof MergeEndSchema>;

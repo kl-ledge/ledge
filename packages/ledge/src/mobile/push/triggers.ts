@@ -96,5 +96,5 @@ export function mergeEndPayload(e: MergeEnd, badge: number): PushPayload {
   const text = e.outcome === 'merged' ? `${e.ref} est fusionnée`
     : e.reason === 'forge' ? `${e.ref} : ${e.forge === 'gitlab' ? 'GitLab n’a pas confirmé la fusion : vérifie la MR.' : 'GitHub n’a pas confirmé la fusion : vérifie la PR.'}`
     : `Fusion annulée : ${e.ref}${why ? `. ${why}` : ''}`;
-  return { v: 1, kind: 'point', title: 'Ledge', body: cut(text, BODY_MAX), url: `/#/prs/${encodeURIComponent(e.prId)}`, badge: Math.max(0, Math.min(999, badge)), tag: safeTag(e.id) };
+  return { v: 1, kind: 'point', title: 'Ledge', body: cut(e.title ? `${text}\n${e.prId.slice(e.prId.lastIndexOf('/') + 1).split('#')[0]} · ${e.title}` : text, BODY_MAX), url: `/#/prs/${encodeURIComponent(e.prId)}`, badge: Math.max(0, Math.min(999, badge)), tag: safeTag(e.id) };
 }
