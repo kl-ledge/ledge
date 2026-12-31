@@ -2778,7 +2778,7 @@ export const en: Messages = {
     // Once handed to an agent.
     mandate: { cloning: 'cloning the repository', working: 'at work', done: 'has finished', stopped: 'stopped before finishing', failed: '' },
     workNote: 'You can do something else, Ledge will tell you.', agentCheck: 'Checked by the agent', handled: '✓ Addressed', notHandled: '✕ Not addressed', brief: 'In short', startWith: 'Start with',
-    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', mergeHeld: (name) => `${name} stopped: the merge is waiting.`, cancelMerge: 'Cancel the merge', mergeCancelled: 'Merge cancelled',
+    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', mergeHeld: (name) => `${name} stopped: the merge is waiting.`, cancelMerge: 'Cancel the merge', mergeThen: 'Merge planned afterwards', giveUp: 'Cancel', mergeCancelled: 'Merge cancelled',
     mergeNotCancelled: (why) => `Merge not cancelled${why ? `: ${why}` : ''}`, mergeGivenUp: (why) => `Merge cancelled${why ? `: ${why}` : ''}.`, mergeUnsure: (host) => `Merge requested, but ${host} did not confirm it: check on ${host}. Ledge will not ask again.`,
     copyKept: 'Its working copy is kept: it may hold work that was not pushed.',
     givenUp: { commented: 'a colleague wrote', moved: 'another commit arrived', closed: 'it was closed', expired: '7 days went by', pipeline: 'the pipeline failed', conflict: 'a conflict appeared', texts: 'texts are still to read' },

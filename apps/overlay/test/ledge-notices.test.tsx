@@ -352,10 +352,13 @@ describe('how a merge asked for ahead ended, said once on the island', () => {
     expect(said()).toEqual(['GitHub did not confirm the merge: check the PR.', '#12']);
   });
   it.each([
-    [{ reason: 'pipeline' }, 'The pipeline failed. · Keep the cart'], [{}, 'Keep the cart'], [{ reason: 'forge' }, '!12 · Keep the cart'], [{ outcome: 'merged' as const }, 'Keep the cart']
-  ])('names the request, since two repositories may each have their !12 (%o)', (extra, under) => {
-    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ title: 'Keep the cart', ...extra })] });
-    expect(said()[1]).toBe(under);
+    [{ reason: 'pipeline' }, 'The pipeline failed.'], [{}, null], [{ reason: 'forge' }, '!12'], [{ outcome: 'merged' as const }, null]
+  ])('names the request on a line of its own, since two repositories may each have their !12 (%o)', (extra, under) => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ prId: 'gitlab.example/acme/shop#12', title: 'Keep the cart', ...extra })] });
+    expect(said()[1]).toBe(under); expect(card().querySelector('.di-about')?.textContent).toBe('shop · Keep the cart');
+  });
+  it('no title from an older daemon: no such line', () => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ reason: 'pipeline' })] }); expect(card().querySelector('.di-about')).toBeNull();
   });
   it('merged; « View » says it is seen on its machine and opens the request', () => {
     const f = fleetClient(); mount(f); f.setMerges({ dev: [merge({ outcome: 'merged' })] });

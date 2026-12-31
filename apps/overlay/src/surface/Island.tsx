@@ -34,7 +34,7 @@ export interface Card {
   inDesktop?: true;
   /** Ledge's cards: the sentence (`bold`, its part in bold), the line under it, a rig's proposed answers (the suggested one
    *  first), a routine's state (how many « Activer » covers, whether each was read with its key, a refusal for a change). */
-  sentence?: string; bold?: string; meta?: string;
+  sentence?: string; bold?: string; meta?: string; /** What it is about, on a line of its own, cut when too long. */ about?: string;
   choices?: { id: string; label: string }[];
   routine?: { count: number; canApprove: boolean; stale?: string };
 }
@@ -182,6 +182,7 @@ export function Island(p: IslandProps) {
               {ledge ? <Bold text={card.sentence ?? card.who} bold={card.bold} /> : <><b>{card.who}</b> {c.say[card.kind as AgentKind]}{title ? ` · ${title}` : ''}</>}
             </span></span>
             {(meta || p.more > 0) && <span className="di-meta">{meta}{p.more > 0 ? <em>{meta ? ' · ' : ''}{c.more(p.more)}</em> : null}</span>}
+            {ledge && card.about && <span className="di-about" title={card.about}>{card.about}</span>}
           </div>
         </div>
         {preview && <p className="di-preview" data-mono={card.kind !== 'finished' || undefined}>{card.kind === 'finished' ? inline(preview) : preview}</p>}

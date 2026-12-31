@@ -327,8 +327,8 @@ button.prp-cm:hover .sha { color: var(--foreground); border-color: var(--muted-f
 .prp-brief p { margin: 0; overflow-wrap: anywhere; }
 .prp .lk { color: var(--info); text-decoration: underline; text-underline-offset: 2px; }
 .prp-cd .fin { display: block; margin-top: 6px; }
-/* A quiet button reads in line with the words above it. */
-.prp-cd .prs-btn.q.fin { margin-left: -10px; }
+/* The merge that waits, and its quiet « Annuler », whose words end where « Ouvrir » does. */
+.prp-then { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 /* « Demander une review », over the whole window. */
 .modal.prp-ask { display: flex; flex-direction: column; gap: 13px; width: min(530px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px; overflow: auto; font-size: 13.5px; line-height: 20px; }
 .prp-ask h2 { margin: 0; font-size: 17px; font-weight: 600; }

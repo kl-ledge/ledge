@@ -128,9 +128,9 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     app.put([mandate(MINE, { state: 'stopped', mergeAfter: later })]);
     await expect(now).toContainText(en ? 'the merge is waiting' : 'la fusion attend');
     await expect(giveUp).toBeVisible();
-    // In line with the agent above it, whatever its own padding.
-    const left = await giveUp.evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; });
-    expect(Math.abs(left - (await mine.locator('.prp-rail section', { hasText: 'Lou' }).locator('.prp-rw').boundingBox({ timeout: 3000 }))!.x)).toBeLessThanOrEqual(1);
+    // Its box ends where the one of « Ouvrir » above it does.
+    const end = async (name: string) => { const r = (await mine.locator('.prp-rail').getByRole('button', { name, exact: true }).boundingBox())!; return r.x + r.width; };
+    expect(Math.abs(await end(en ? 'Cancel the merge' : 'Annuler la fusion') - await end(en ? 'Open' : 'Ouvrir'))).toBeLessThanOrEqual(1);
     await shot('stopped-merge');
     app.put([mandate(MINE, { state: 'cloning', session: undefined, name: undefined })]);
     await shot('cloning');

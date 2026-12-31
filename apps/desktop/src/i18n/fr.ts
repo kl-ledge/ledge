@@ -2987,7 +2987,7 @@ export const fr = {
     // Once handed to an agent.
     mandate: { cloning: 'clone le dépôt', working: 'au travail', done: 'a fini', stopped: 's’est arrêté avant d’avoir fini', failed: '' } as Record<'cloning' | 'working' | 'done' | 'stopped' | 'failed', string>,
     workNote: 'Tu peux faire autre chose, Ledge te préviendra.', agentCheck: 'Vérification de l’agent', handled: '✓ Traité', notHandled: '✕ Pas traité', brief: 'En bref', startWith: 'Commence par',
-    plannedNote: 'Ledge fusionnera quand tout sera réuni. Annulé si un collègue écrit, si le pipeline échoue ou si un autre commit arrive.', mergeHeld: (name: string) => `${name} s’est arrêté : la fusion attend.`, cancelMerge: 'Annuler la fusion', mergeCancelled: 'Fusion annulée',
+    plannedNote: 'Ledge fusionnera quand tout sera réuni. Annulé si un collègue écrit, si le pipeline échoue ou si un autre commit arrive.', mergeHeld: (name: string) => `${name} s’est arrêté : la fusion attend.`, cancelMerge: 'Annuler la fusion', mergeThen: 'Fusion prévue ensuite', giveUp: 'Annuler', mergeCancelled: 'Fusion annulée',
     mergeNotCancelled: (why: string) => `Fusion non annulée${why ? ` : ${why}` : ''}`, mergeGivenUp: (why: string) => `Fusion annulée${why ? ` : ${why}` : ''}.`, mergeUnsure: (host: string) => `Fusion demandée, mais ${host} ne l’a pas confirmée : vérifie sur ${host}. Ledge ne la redemandera pas.`,
     copyKept: 'Sa copie de travail est gardée : elle peut contenir du travail non poussé.',
     givenUp: { commented: 'un collègue a écrit', moved: 'un autre commit est arrivé', closed: 'elle a été fermée', expired: '7 jours ont passé', pipeline: 'le pipeline a échoué', conflict: 'un conflit est apparu', texts: 'des textes restent à relire' } as Record<string, string>,

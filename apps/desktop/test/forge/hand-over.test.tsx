@@ -132,6 +132,7 @@ describe('« Fusionner ensuite »', () => {
   it.each([['the agent works', 'working', []], ['it stopped', 'stopped', []], ['texts wait', 'done', ['r']]] as const)('can be given up from the agent’s card while %s', async (_n, state, texts) => {
     const { onCancelMerge, notify } = await page(pr(), { mandate: { ...waiting({ reason: 'agent' }), state }, texts: texts.map((id): PrText => ({ id, at: { kind: 'reply', threadId: 't1' }, body: 'Oui', headSha: 'a'.repeat(40), by: 'lou', state: 'proposed' })) });
     expect(banner().queryByRole('button', { name: 'Annuler la fusion' })).toBeNull();
+    expect(agentCard()).toHaveTextContent('Fusion prévue ensuite'); expect(within(agentCard()).getByRole('button', { name: 'Annuler la fusion' }).textContent).toBe('Annuler');
     fireEvent.click(within(agentCard()).getByRole('button', { name: 'Annuler la fusion' })); await settle();
     expect(onCancelMerge).toHaveBeenCalled(); expect(notify).toHaveBeenCalledWith('Fusion annulée');
   });

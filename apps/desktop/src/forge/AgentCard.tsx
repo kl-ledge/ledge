@@ -27,7 +27,7 @@ export function AgentCard({ agent, mandate, kind, host, onOpen, onCancelMerge }:
         {agent && (!handed || agent.id === m.session) && <button type="button" className="prs-btn" onClick={onOpen}>{f.gesture.open}</button>}
       </div>}
       {lost && <small className="bad fin">{lost}</small>}
-      {onCancelMerge !== undefined && m?.mergeAfter?.state === 'waiting' && <button type="button" className="prs-btn q fin" disabled={!onCancelMerge} onClick={() => onCancelMerge?.()}>{f.cancelMerge}</button>}
+      {onCancelMerge !== undefined && m?.mergeAfter?.state === 'waiting' && <div className="prp-then"><small>{f.mergeThen}</small><button type="button" className="prs-btn q" aria-label={f.cancelMerge} disabled={!onCancelMerge} onClick={() => onCancelMerge?.()}>{f.giveUp}</button></div>}
       {end && <small className="bad fin">{end}</small>}
       {m?.kept && <small className="fin" title={m.kept.path}>{f.copyKept}</small>}
     </div></section>
