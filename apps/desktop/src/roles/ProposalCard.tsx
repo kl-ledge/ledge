@@ -26,7 +26,7 @@ export function ProposalCard({ task, files, api, notify }: { task: RoleTask; fil
     setSending(true); setError(null);
     const a = await api.answerRole(task.id, { yes, ...(yes && text !== null && text !== task.role.source ? { source: text } : {}) }, ch.before?.fingerprint ?? null);
     setSending(false);
-    if (a && a.reason === undefined) { edits.delete(task.id); setAnswered(true); notify(yes ? c.accepted : c.refused); return; }
+    if (a && a.reason === undefined) { edits.delete(task.id); setAnswered(true); notify(!yes ? c.refused : ch.before ? c.accepted : r.savedNew); return; }
     if (a?.code !== 'stale') setError(a?.reason ?? r.failed);
   };
   const words = headWords(ch, r, x => t.launch.tools[x][0]);

@@ -10,7 +10,7 @@ import type { SettingsContext } from '../settings/SettingsPage';
 import { Card } from '../settings/controls';
 import { Menu, MenuItem } from '../shell/Menu';
 import { Modal } from '../shell/Modal';
-import { dropDraft, saveDraft, setDraft, useDraft } from './draft';
+import { dropDraft, saveDraft, setBlocked, setDraft, useDraft } from './draft';
 import { draftOf, fileOf, lost, ownRole, problemOf, projectName, roleName, sameTarget, sameText, targetKey, weigh, writtenTo, type RoleDraft } from './model';
 import { ProposalCard } from './ProposalCard';
 import { roleTasks } from './proposal';
@@ -73,6 +73,8 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
   // The text changed elsewhere since this one was begun: the owner says which one stays.
   const late = mine !== null && mine.base !== (file?.fingerprint ?? null) && mine.target !== null;
   const problem = mine ? problemOf(mine, files, projects, r) : null;
+  const why = late ? (file ? r.changedElsewhere : r.goneElsewhere) : problem;
+  useEffect(() => { if (mine) setBlocked(why); }, [mine, why]);
   const weight = weigh(d, files);
   const answered = (a: RoleAnswered): boolean => {
     setSaving(false);
@@ -91,7 +93,9 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
   const back = async (v: RoleVersion) => {
     if (!target) return;
     setSaving(true); setError(null);
-    if (answered(await roles.save(target, v.source, file?.fingerprint ?? null))) ctx.notify(r.saved);
+    const a = await roles.save(target, v.source, file?.fingerprint ?? null);
+    if (a?.code === 'stale') { setSaving(false); setError(r.changedSince); return; }
+    if (answered(a)) ctx.notify(r.saved);
   };
   const remove = async () => {
     setAsking(false);
@@ -114,7 +118,8 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
     return <>{backButton}<p className="set-hint">{kept ? r.deletedRole(target.role) : r.goneRole}</p>{error && <p className="set-error" role="alert">{error}</p>}{kept && history}</>;
   }
 
-  const own = ownRole(d.head, target, files);
+  // As the file is saved: its name taken out to be typed again does not take the fields away.
+  const own = ownRole(file?.head ?? {}, target, files);
   const named = !d.raw && (target === null || target.kind === 'role' || own);
   const project = target && 'project' in target ? projectName(projects, target.project) : '';
   const title = !target ? '' : target.kind === 'rules' ? r.rulesOf(project) : target.kind === 'complement' ? r.alsoIn(roleName(files, target.role, target.project), project) : roleName(files, target.role);
@@ -141,7 +146,7 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
           <p className="role-name">{title}</p>
           <p className="role-when">{target?.kind === 'rules' ? r.rulesHint : target?.kind === 'complement' ? r.alsoHint : ''}</p>
         </>}
-        {!d.raw && target?.kind !== 'rules' && (named || Object.keys(d.head).length > 0) && <RoleProps client={ctx.client} head={d.head} onHead={setHead} />}
+        {!d.raw && target?.kind !== 'rules' && (named || Object.keys(d.head).length > 0) && <RoleProps client={ctx.client} disabled={saving} head={d.head} onHead={setHead} />}
         {file?.error && <p className="set-error role-error">{r.unread(file.error)}</p>}
         {!unreadable && <textarea className={d.raw ? 'role-text mono' : 'role-text'} aria-label={d.raw ? r.wholeFile : r.text} placeholder={r.textPlaceholder} value={d.body} disabled={saving} onChange={e => change({ body: e.target.value })} />}
       </div>

@@ -11,6 +11,14 @@ import { targetKey } from './model';
 import { roleTasks } from './proposal';
 import { useRoles } from './useRoles';
 
+/** « Nouveau rôle », beside the section's title: only where this machine's Ledge has roles. */
+export function NewRole({ ctx }: { ctx: SettingsContext }): JSX.Element | null {
+  const { t } = useI18n();
+  const local = ctx.machines.find(m => m.id === 'local');
+  if (!local?.ready || !local.daemon?.roles) return null;
+  return <Button variant="primary" size="sm" onClick={() => ctx.dispatch({ type: 'settings', section: 'roles', role: 'new' })}>{t.settings.roles.new}</Button>;
+}
+
 /** Settings › Rôles (docs/mockups/roles/refonte.html, tab 2; roles spec §5.6): the list, or the role `at`. A search shows the list. */
 export function Roles({ ctx, at }: { ctx: SettingsContext; at?: RoleSpot | undefined }): JSX.Element {
   const { t } = useI18n();
@@ -22,10 +30,7 @@ export function Roles({ ctx, at }: { ctx: SettingsContext; at?: RoleSpot | undef
   if (at !== undefined && !searched && status === 'ready') return <RolePage key={at === 'new' ? 'new' : targetKey(at)} ctx={ctx} roles={roles} at={at} />;
   return (
     <>
-      {!searched && <div className="role-head">
-        <p className="role-grow">{r.machine(local?.label ?? 'Local')}</p>
-        {status === 'ready' && <Button variant="primary" size="sm" onClick={() => ctx.dispatch({ type: 'settings', section: 'roles', role: 'new' })}>{r.new}</Button>}
-      </div>}
+      {!searched && <p className="role-machine">{r.machine(local?.label ?? 'Local')}</p>}
       {status === 'loading' && <p className="set-hint" role="status">{r.loading}</p>}
       {status === 'failed' && <p className="set-error" role="alert">{r.failed}</p>}
       {status === 'outdated' && <p className="set-hint" role="status">{r.outdated}</p>}

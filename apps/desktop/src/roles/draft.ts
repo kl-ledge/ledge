@@ -9,6 +9,11 @@ import { askRole, type RoleAnswered } from './useRoles';
 let draft: RoleDraft | null = null;
 const subs = new Set<() => void>();
 
+/** Why the draft cannot be saved, as its page says it: asked again when something leaves the page. */
+let blocked: string | null = null;
+export const setBlocked = (why: string | null): void => { blocked = why; };
+export const draftBlocked = (): string | null => (draft ? blocked : null);
+
 export const currentDraft = (): RoleDraft | null => draft;
 export function setDraft(d: RoleDraft | null): void { draft = d; for (const s of [...subs]) s(); }
 export const dropDraft = (): void => setDraft(null);

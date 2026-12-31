@@ -43,7 +43,7 @@ function Models({ client, head, onHead }: { client: DaemonClient; head: RoleHead
 }
 
 /** A role's tools, autonomy and model, on one line under its use. */
-export function RoleProps({ client, head, onHead }: { client: DaemonClient; head: RoleHead; onHead(h: RoleHead): void }): JSX.Element {
+export function RoleProps({ client, head, disabled, onHead }: { client: DaemonClient; head: RoleHead; disabled: boolean; onHead(h: RoleHead): void }): JSX.Element {
   const { t } = useI18n();
   const r = t.settings.roles;
   const only = head.outils ?? [];
@@ -55,7 +55,7 @@ export function RoleProps({ client, head, onHead }: { client: DaemonClient; head
   const models = Object.values(head.modeles ?? {});
   const check = <Icon d={ICONS.check.d} size={14} />;
   return (
-    <div className="role-props">
+    <fieldset className="role-props" disabled={disabled}>
       <Pill name={r.tool} value={only.length ? r.only(names) : r.anyTool} icon={only.map(x => <ToolLogo key={x} tool={x} />)}>
         {() => <>
           <button type="button" className="role-opt" aria-pressed={only.length === 0} onClick={() => onHead(without(head, 'outils', 'raison'))}>{r.allTools}</button>
@@ -74,6 +74,6 @@ export function RoleProps({ client, head, onHead }: { client: DaemonClient; head
       <Pill name={r.model} value={models.length === 0 ? r.byDefault : models.length === 1 ? models[0]! : r.models(models.length)}>
         {() => <Models client={client} head={head} onHead={onHead} />}
       </Pill>
-    </div>
+    </fieldset>
   );
 }

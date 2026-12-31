@@ -7,7 +7,7 @@ import { LangProvider } from '../src/i18n/lang';
 import type { NavAction, RoleSpot } from '../src/nav/state';
 import { currentDraft, dropDraft } from '../src/roles/draft';
 import { idFromName } from '../src/roles/model';
-import { Roles } from '../src/roles/Roles';
+import { NewRole, Roles } from '../src/roles/Roles';
 import type { SettingsContext } from '../src/settings/SettingsPage';
 import { boot, closeDaemons, PROJECTS, TWO_PROJECTS } from './helpers';
 import { BROKEN, COMPLEMENT, OLD, RELECTEUR, ROLE_FILES, roleFile, RULES, TEAMS, written } from './roles-fixture';
@@ -43,6 +43,8 @@ function daemon(files: RoleFile[] = ROLE_FILES, o: { history?: RoleVersion[]; de
     status: () => 'open', onStatus: () => () => {}
   };
   return { client, sent, push,
+    /** The file removed by hand: the daemon tells nobody. */
+    lose(t: RoleTarget) { now = now.filter(x => !same(x.target, t)); },
     /** The file written by someone else. */
     change(f: RoleFile) { now = [...now.filter(x => !same(x.target, f.target)), f]; push({ type: 'role.changed' }); },
     of: <T extends ClientMessage['type']>(type: T) => sent.filter((m): m is Asked<T> => m.type === type) };
@@ -54,11 +56,12 @@ function open(d: ReturnType<typeof daemon>, role?: RoleSpot, o: { lang?: 'fr' | 
     const [at, setAt] = useState<RoleSpot | undefined>(role);
     const ctx = { client: d.client, notify, projects: PROJECTS, dispatch: (a: NavAction) => { went.push(a); if (a.type === 'settings') setAt(a.role); },
       machines: [{ id: 'local', label: 'Bureau', status: 'open', ready: true, daemon: { version: '0.97.0', install: 'npm', ...(o.roles === false ? {} : { roles: true }) } }] } as unknown as SettingsContext;
-    return <LangProvider lang={o.lang ?? 'fr'}><Roles ctx={ctx} at={at} /></LangProvider>;
+    return <LangProvider lang={o.lang ?? 'fr'}>{at === undefined && <NewRole ctx={ctx} />}<Roles ctx={ctx} at={at} /></LangProvider>;
   }
   render(<Page />);
   return { user: userEvent.setup(), notify, went };
 }
+const NEWER = roleFile(RELECTEUR.target, RELECTEUR.head, 'Un autre texte.');
 const block = (name: string | RegExp) => screen.getByRole('region', { name });
 const saveButton = () => screen.queryByRole('button', { name: 'Enregistrer' });
 const text = () => screen.getByRole('textbox', { name: 'Consignes' });
@@ -233,6 +236,39 @@ describe('a role', () => {
     await waitFor(() => expect(text()).toHaveValue('Avant.'));
   });
 
+  it('going back refused as `stale` says to read the text again', async () => {
+    const d = daemon(ROLE_FILES, { history: [{ at: '2026-12-29T09:00:00.000Z', by: 'Nova', source: 'x' }] });
+    const { user, notify } = open(d, RELECTEUR.target);
+    await user.click(await screen.findByRole('button', { name: 'Versions précédentes' }));
+    const back = await screen.findByRole('button', { name: 'Revenir à cette version' });
+    d.client.send = (m: ClientMessage) => { if (m.type === 'role.save') queueMicrotask(() => d.push({ type: 'role.result', rid: m.rid, code: 'stale', reason: 'x', current: NEWER })); };
+    await user.click(back);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce texte a changé entre-temps');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('a project’s own role keeps its fields while its name is typed again, and says what is missing', async () => {
+    const seul = roleFile({ kind: 'complement', role: 'seul', project: COMPLEMENT.target.kind === 'complement' ? COMPLEMENT.target.project : '' }, { label: 'Seul', quand: 'jamais' }, 'x');
+    const { user } = open(daemon([...ROLE_FILES, seul]), seul.target);
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    await user.clear(name);
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent('Donnez un nom à ce rôle.');
+    expect(saveButton()).toBeDisabled();
+    await user.type(name, 'Seule');
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('nothing changes on the page while it is being saved', async () => {
+    const d = daemon();
+    const { user } = open(d, RELECTEUR.target);
+    await user.type(await screen.findByRole('textbox', { name: 'Consignes' }), ' Plus.');
+    d.client.send = () => {};
+    await user.click(saveButton()!);
+    expect(screen.getByRole('button', { name: /^Autonomie/ })).toBeDisabled();
+  });
+
   it('deleting asks first and names the projects whose text goes with it', async () => {
     const d = daemon();
     const { user, went } = open(d, RELECTEUR.target);
@@ -277,7 +313,6 @@ describe('a new role', () => {
 });
 
 describe('changed elsewhere', () => {
-  const NEWER = roleFile(RELECTEUR.target, RELECTEUR.head, 'Un autre texte.');
 
   it('without a change here, the page shows the new text', async () => {
     const d = daemon();
@@ -320,6 +355,18 @@ describe('changed elsewhere', () => {
     expect(await screen.findByText('Ce texte a changé ailleurs pendant que vous l’écriviez.')).toBeVisible();
     expect(text()).toHaveValue(`${RELECTEUR.body} À moi.`);
   });
+
+  it('a file removed by hand: the refused save says so, and « Garder ma version » writes it anew', async () => {
+    const d = daemon();
+    const { user } = open(d, RELECTEUR.target);
+    await user.type(await screen.findByRole('textbox', { name: 'Consignes' }), ' À moi.');
+    d.lose(RELECTEUR.target);
+    await user.click(saveButton()!);
+    expect(await screen.findByText('Ce texte a été supprimé ailleurs pendant que vous l’écriviez.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Garder ma version' }));
+    await user.click(saveButton()!);
+    await waitFor(() => expect(d.of('role.save').at(-1)).toMatchObject({ base: null }));
+  });
 });
 
 describe('leaving a changed page, in the app', () => {
@@ -356,6 +403,21 @@ describe('leaving a changed page, in the app', () => {
     act(() => d.push({ type: 'role.result', rid: saved.rid, files: [written(saved.target, saved.source)] }));
     expect(await screen.findByRole('region', { name: /^Everywhere/ })).toBeVisible();
     expect(ask()).toBeNull();
+  });
+
+  it('a text that cannot be saved offers no « Save », and says why; a save is sent once', async () => {
+    const { user, d } = await app();
+    await user.clear(screen.getByRole('textbox', { name: 'Name' }));
+    await user.keyboard('{Escape}');
+    expect(within(ask()!).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(ask()!).getByText('Give this role a name.')).toBeVisible();
+    await user.click(within(ask()!).getByRole('button', { name: 'Cancel' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'R');
+    await user.keyboard('{Escape}');
+    await user.dblClick(within(ask()!).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(d.received.some(m => m.type === 'role.save')).toBe(true));
+    await act(() => new Promise(r => setTimeout(r, 50)));
+    expect(d.received.filter(m => m.type === 'role.save')).toHaveLength(1);
   });
 
   it('by closing the tab; Ctrl+, keeps the page', async () => {

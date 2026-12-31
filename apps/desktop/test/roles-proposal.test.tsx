@@ -104,6 +104,12 @@ describe('the card', () => {
     expect(screen.getByText(/^Autonomie : Auto/)).toHaveTextContent('plus large');
   });
 
+  it('a new role accepted is not said to keep a version it never had', async () => {
+    const { user, notify } = show(propose({ target: { kind: 'role', role: 'testeur-2' }, base: null }));
+    await user.click(button('Accepter'));
+    expect(notify).toHaveBeenCalledWith(fr.settings.roles.savedNew);
+  });
+
   it('markup in the proposal is text', () => {
     show(propose({ why: '<img src=x>', source: formatRole(RELECTEUR.head, '<script>1</script>') }));
     expect(document.querySelector('.role-prop-card img, .role-prop-card script')).toBeNull();

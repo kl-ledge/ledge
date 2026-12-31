@@ -73,7 +73,7 @@ export function problemOf(d: RoleDraft, files: readonly RoleFile[], projects: re
     if (!target) return r.noId;
     if (fileOf(files, target)) return r.taken((target as { role: string }).role);
   }
-  if (target?.kind === 'role') {
+  if (target?.kind === 'role' || ownRole(fileOf(files, target)?.head ?? {}, target, files)) {
     if (!head.label?.trim()) return r.needName;
     if (!head.quand?.trim()) return r.needWhen;
   }

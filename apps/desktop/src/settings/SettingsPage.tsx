@@ -31,7 +31,7 @@ import { Projects } from './Projects';
 import { Notes } from './Notes';
 import type { TasksApi } from '../tasks/useTasksApi';
 import { roleTasks } from '../roles/proposal';
-import { Roles } from '../roles/Roles';
+import { NewRole, Roles } from '../roles/Roles';
 import { ROLE_ICON } from '../roles/RoleList';
 import { roleEntries } from '../roles/model';
 import { useRoles } from '../roles/useRoles';
@@ -204,9 +204,10 @@ export function SettingsPage({ section: asked, role, ctx, noBack = false, visit 
       <div className="settings-scroll" ref={scroller}>
         <section className="settings-content" key={section} aria-labelledby={titleId}>
           {/* Inside a section a header is no banner (HTML-AAM); role="none" says so to the tools that miss the rule, so the top bar stays the only one. */}
-          <header className={section === 'openrig' ? 'settings-head aside' : section === 'roles' && role && !searched ? 'settings-head role-open' : 'settings-head'} role="none">
+          <header className={section === 'openrig' ? 'settings-head aside' : section === 'roles' && role && !searched ? 'settings-head role-open' : section === 'roles' && !searched ? 'settings-head with-act' : 'settings-head'} role="none">
             <h1 id={titleId}>{t.sections[section]}</h1>{searched ? <p role="status">{s.search.found(counts[section], searched)}</p> : s.hints[section] && <p>{s.hints[section]}</p>}
             {section === 'openrig' && <OpenRigMachine machines={ctx.machines} />}
+            {section === 'roles' && !role && !searched && <NewRole ctx={ctx} />}
           </header>
           <EscapeLayersContext.Provider value={layers}><SettingsSearch.Provider value={searched}><SectionIndex.Provider value={index[section]}>
             <SectionBody section={section} role={role} ctx={ctx} />

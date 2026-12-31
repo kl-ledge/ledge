@@ -50,7 +50,8 @@ export function useRoles(client: DaemonClient, machines: readonly MachineState[]
     if (!reach) return;
     load();
     const off = client.onMessage(m => {
-      if (m.type === 'role.changed') load();
+      // A refusal on a file that is gone names none: the list says which.
+      if (m.type === 'role.changed' || (m.type === 'role.result' && m.code === 'stale' && m.current === null)) load();
       // A write's answer holds the file as it is now, and a refusal the one that stood in its way: shown at once, before the list comes.
       else if (m.type === 'role.result' && m.deleted === undefined && (m.files || m.current)) {
         const next = m.files ?? [m.current!];
