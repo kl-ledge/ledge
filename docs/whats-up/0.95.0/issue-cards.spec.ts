@@ -5,7 +5,7 @@ import { fakeDaemon, twoProjects } from './daemon';
 import { installCursor, Pointer } from './zz-rec';
 import { restPoint, shoot } from './zz-frame';
 
-// « What's up ? » 0.94.0, item `issue-cards` (docs/superpowers/specs/2026-12-30-issue-cards-design.md): an issue given to a team has its
+// « What's up ? » 0.95.0, item `issue-cards` (docs/superpowers/specs/2026-12-30-issue-cards-design.md): an issue given to a team has its
 // card, a question brings that card to « À toi », and the images the question cites show. Story approved by the owner on 2026-12-30.
 // Master copy: it runs from apps/desktop/e2e/ (docs/whats-up/README.md, « Recording »).
 test.use({ timezoneId: 'Europe/Paris', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
@@ -44,7 +44,7 @@ const QUIET: BoardCard[] = [
 ];
 const board = (issue: BoardCard) => ({ openrig: 'ok' as const, gate: { state: 'ready' as const, isDefault: true, appAnswers: true, lastEventAt: ago(0) }, missions: [], cards: [issue, ...QUIET] });
 const DETAILS = { q43: { id: 'q43', thread: [], proofs: [], history: [], tasks: [], request: { at: ago(9), text: 'En thème sombre, le bouton Exporter a la couleur du fond : on ne le voit pas.', followups: [], answers: [] } } };
-const DAEMON = { version: '0.94.0', install: 'npm' as const, systemd: true, openrig: true, openrigAsks: true, openrigBoard: true, openrigTasks: true, openrigRig: true, ping: true };
+const DAEMON = { version: '0.95.0', install: 'npm' as const, systemd: true, openrig: true, openrigAsks: true, openrigBoard: true, openrigTasks: true, openrigRig: true, ping: true };
 const STATE = { installed: true, version: '0.8.4', daemon: { state: 'running', pid: 1, port: 7433 }, kernel: { state: 'ready' }, at: new Date().toISOString(), rigs: [] };
 
 test('what\'s up: issue-cards', async ({ page, browser }) => {
