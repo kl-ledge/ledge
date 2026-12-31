@@ -129,7 +129,8 @@ export const newId = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date
 export const PERSON = 'ledge@external';
 /** One line of a card's « Historique »: a note, a question to the person, their answer (with the action when it settled a permission), a
  *  row given to a seat, a row moved to another seat since, or a task the person attached to the mission. `title` is missing when the detail does not name the row, `to` when it does not say who first took it. */
-export type CardEvent = { at: string; by: string; kind: 'note' | 'ask' | 'answer'; text: string; permission?: 'allowed' | 'refused' | undefined; action?: string | undefined }
+export type CardEvent = { at: string; by: string; kind: 'note' | 'ask' | 'answer'; text: string; permission?: 'allowed' | 'refused' | undefined; action?: string | undefined;
+    /** The seat a note of the person's went to, written from the card (« Écrire »). */ to?: string | undefined }
   | { at: string; by: string; kind: 'attached'; title: string; as: 'existing' | 'new' }
   | { at: string; by: string; kind: 'handoff'; title?: string | undefined; to?: string | undefined; state?: string }
   | { at: string; kind: 'moved'; title?: string | undefined; from: string; to: string; reason?: string | undefined }

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { DEFAULT_DEVICE_PREFS, parseServerMessage, type BoardCard, type ForgeStateMessage, type GateStatus, type MobileState, type OpenRigRequest, type OpenRigState, type PushSend, type ServerMessage, type Session } from '@ledge/protocol';
 import { knownRequest } from '../src/daemon/openrigProofs.js';
-import { createRequests, missionLine, requestBody } from '../src/daemon/openrigRequests.js';
+import { createRequests, missionLine, requestBody, sayText } from '../src/daemon/openrigRequests.js';
 import { startServer } from '../src/daemon/server.js';
 import { Store } from '../src/daemon/store.js';
 import type { BoardWatch } from '../src/daemon/boardNotices.js';
@@ -181,7 +181,7 @@ describe('#162 requests: the argv each one runs, always as the person', () => {
   it('nothing the person types can be read by `rig` as an option: `--` before the positionals, ids and seats checked first', async () => {
     const { svc, calls } = setup();
     await svc.note({ type: 'openrig.note', requestId: 'n', qitemId: 'w1', mode: 'say_now', text: '--text-file=/home/x/.ssh/id_rsa' });
-    expect(calls[0]).toEqual(['send', '--', BACK, '--text-file=/home/x/.ssh/id_rsa']);
+    expect(calls[0]).toEqual(['send', '--', BACK, sayText('--text-file=/home/x/.ssh/id_rsa', 'w1')]);
     for (const qitemId of ['--help', '-x', 'a b'])
       expect(await svc.unblock({ type: 'openrig.unblock', requestId: 'u', qitemId, gesture: 'wake' })).toEqual({ ok: false, error: 'invalid' });
     expect(await svc.note({ type: 'openrig.note', requestId: 'n', qitemId: '--help', mode: 'say_now', text: 'x' })).toEqual({ ok: false, error: 'invalid' });
@@ -213,7 +213,7 @@ describe('#162 requests: the argv each one runs, always as the person', () => {
     const relaunched = await svc.note({ type: 'openrig.note', requestId: 'n3', qitemId: 'w1', mode: 'relaunch', text: 'Reprends le correctif', relaunchId: 'relaunch-3' });
     expect(relaunched).toEqual({ ok: true, qitemId: 'qitem-ledge-req-relaunch-relaunch-3' });
     expect(calls).toEqual([
-      ['send', '--', BACK, 'Arrête, c\'est la mauvaise branche'],
+      ['send', '--', BACK, sayText('Arrête, c\'est la mauvaise branche', 'w1')],
       ['queue', 'create', '--source', PERSON, '--destination', BACK, '--id', 'qitem-ledge-req-relaunch-relaunch-3', '--summary', 'Relance : Reprends le correctif',
         '--body', 'Reprends le correctif\n\nRelance de w1, par la personne via Ledge.', '--tags', 'ledge-request,relaunch-of:w1', '--json']
     ]);

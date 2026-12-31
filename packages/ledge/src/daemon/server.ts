@@ -59,7 +59,7 @@ import { createSeatForwarder, forwardEnv, rowId, type SeatForwarder, type SeatTa
 import { formatLedgeNotice, subRid } from './crossSession.js';
 import { createRetryKeys, isRetryKey, requestPrint, type RetryKeysJournal } from './retryKeys.js';
 import { createHumanChannel, fetchHttp, fetchHttpIn, type HumanChannelService } from './openrigHuman.js';
-import { createGoals, type GoalsService } from './openrigGoals.js';
+import { createGoals, PERSON, type GoalsService } from './openrigGoals.js';
 import { createMissions, type MissionsService } from './openrigMissions.js';
 import { createGate, type GateService } from './openrigGate.js';
 import { knownRequest } from './openrigProofs.js';
@@ -71,6 +71,7 @@ import { createSeats, type SeatsService } from './openrigSeats.js';
 import { createMap, type MapService } from './openrigMap.js';
 import { createBoard, deniedOf, restingWithWork, type BoardRead, type BoardService } from './openrigBoard.js';
 import { createRequests, REQUEST_PREFIX, rowOfUnblock, type RequestsService } from './openrigRequests.js';
+import { createWritten } from './openrigWritten.js';
 import { createResultWatch, seeNews } from './boardResults.js';
 import { boardPushPayload, createBoardWatch, told, type BoardEvent, type BoardWatch } from './boardNotices.js';
 import { readSeen, writeSeen } from './boardSeen.js';
@@ -511,8 +512,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** The folders a seat's sessions work in, where a row's relative evidence is looked for: where each works now, then where it started. */
   const seatDirs = (seat: string): string[] => [...new Set(store.all().filter(x => x.rig?.seat === seat && !isArchived(x)).flatMap(x => [x.workdir, x.cwd].filter((d): d is string => !!d)))];
   const cardMockupsOf = (rows: readonly CardRow[]) => cardMockups(rows, seatDirs, { keys: mockupKeys, dates: mockupDates, home: mockupsHome });
-  const board: BoardService = opts.board ?? createBoard({ state: async () => map.saw(await openrig.state()), http: fetchHttp, asks: async () => askWatch.asks(), journal: () => gate.journal(), seen: id => boardSeen.get(id), background: resting, workedAt: seat => map.workedAt(seat), denied: deniedAt, proofState: (ref, seat) => knownRequest(opts.forge?.state(), store.all(), ref, seat), archiveAfter: () => archiveAfterMs, mockups: cardMockupsOf, ...(opts.issues ? { issues: () => opts.issues!.board() } : {}) });
-  const requests = opts.requests ?? createRequests({ state: () => openrig.state(), run: execRun(asLedge, platform), http: fetchHttp, lastRow: id => board.lastRow(id), openRows: id => board.openRows(id), cardOf: r => board.cardOf(r), missionOf: id => board.missionOf(id), missionOfRow: id => board.missionOfRow(id), teamOf: id => board.teamOf(id), ownRow: id => board.ownRow(id), refresh: () => board.read(), missed: () => board.missed() });
+  const written = createWritten({ path: join(openrigDir, 'card-written.json') });
+  const board: BoardService = opts.board ?? createBoard({ state: async () => map.saw(await openrig.state()), http: fetchHttp, written: written.of, asks: async () => askWatch.asks(), journal: () => gate.journal(), seen: id => boardSeen.get(id), background: resting, workedAt: seat => map.workedAt(seat), denied: deniedAt, proofState: (ref, seat) => knownRequest(opts.forge?.state(), store.all(), ref, seat), archiveAfter: () => archiveAfterMs, mockups: cardMockupsOf, ...(opts.issues ? { issues: () => opts.issues!.board() } : {}) });
+  // A card's « Écrire » is signed as the person, the only identity OpenRig takes for a message typed into a seat's terminal.
+  const requests = opts.requests ?? createRequests({ state: () => openrig.state(), run: execRun(asLedge, platform), say: execRun(async () => ({ ...await asLedge(), OPENRIG_SESSION_NAME: PERSON }), platform), wrote: written.add, http: fetchHttp, lastRow: id => board.lastRow(id), openRows: id => board.openRows(id), cardOf: r => board.cardOf(r), missionOf: id => board.missionOf(id), missionOfRow: id => board.missionOfRow(id), teamOf: id => board.teamOf(id), ownRow: id => board.ownRow(id), refresh: () => board.read(), missed: () => board.missed() });
   // `rig` as the person, never as a seat, and on this machine's OpenRig, whatever host `rig host select` chose for the command line:
   // the API's calls go there too. A stop may take longer than a read.
   const seats = opts.seats ?? createSeats({ state: () => openrig.state(), run: execRun(async () => ({ ...await asLedge(), OPENRIG_HOST_SELECTED: 'local' }), platform), http: fetchHttpIn(60_000), exclusive: async work => await openrig.exclusive?.(work) ?? null });

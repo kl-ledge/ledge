@@ -2530,7 +2530,8 @@ export const fr = {
           asks: (who: string, question: string) => `${who} te demande : « ${question} »`, answered: (text: string) => `Tu réponds : « ${text} ».`,
           allowed: 'Tu autorises cette commande une fois.', refused: 'Tu refuses la commande.',
           attached: (title: string) => `Tu rattaches « ${title} » à cette mission.`, attachedNew: 'Tu crées une mission à partir de cette tâche.',
-          said: (who: string, text: string) => `${who} : ${text}`
+          said: (who: string, text: string) => `${who} : ${text}`,
+          youWrote: (to: string, text: string) => `Tu écris à ${to} : « ${text} »`
         },
         allTasks: (n: number) => `Voir toutes les tâches (${n})`, hideTasks: 'Masquer les tâches',
         taskGroups: { mine: 'À toi', running: 'En cours', waiting: 'En attente', done: 'Terminées', canceled: 'Annulées' } as Record<'mine' | 'running' | 'waiting' | 'done' | 'canceled', string>,

@@ -620,6 +620,13 @@ describe('the mission panel (#217; docs/mockups/ledge-missions-answer.html)', ()
     await open(MISSION(), { tasks: [], history: [], thread: [{ at: at(10, 5), by: 'ledge@external', text: 'plus utile', kind: 'note' }] });
     expect(events()).toEqual(['10:05|Toi : plus utile']);
   });
+  it('what the person wrote to a seat from the card is in « Historique » as the mockup says it, with the seat (ledge-missions-answer)', async () => {
+    await open(MISSION(), { tasks: [], history: [], thread: [
+      { at: at(10, 6), by: 'ledge@external', text: 'Où ça en est ?', kind: 'note', to: 'pilot-lead@ledge-dev' },
+      { at: at(10, 9), by: 'pilot-lead@ledge-dev', text: 'Les tests passent, la PR suit', kind: 'note' }
+    ] });
+    expect(events()).toEqual(['10:09|pilot-lead : Les tests passent, la PR suit', '10:06|Tu écris à pilot-lead : « Où ça en est ? »']);
+  });
   it('a task a seat makes for itself is created, not handed on', async () => {
     await open(MISSION(), { tasks: [], history: [{ at: at(9, 20), from: 'dev-back@ledge-dev', to: 'dev-back@ledge-dev', state: 'in-progress', title: 'Relire la migration' }] });
     expect(events()).toEqual(['09:20|dev-back crée la tâche « Relire la migration ».']);

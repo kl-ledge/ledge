@@ -2,7 +2,8 @@
 // OpenRig's API are fakes: nothing here starts OpenRig or writes to a seat.
 import { describe, expect, it } from 'vitest';
 import type { OpenRigRequest, OpenRigState } from '@ledge/protocol';
-import { createRequests, missionIdOf, missionLine, requestBody, type RequestsDeps } from '../src/daemon/openrigRequests.js';
+import { createRequests, missionIdOf, missionLine, requestBody, sayText, type RequestsDeps } from '../src/daemon/openrigRequests.js';
+import type { Written } from '../src/daemon/openrigWritten.js';
 import { BASE, fakeRig, node, rig, row, RUNNING, LEAD, BACK, PERSON, type Row } from './openrig-fixtures.js';
 
 const COORD = 'coord-agent@ledge';
@@ -252,13 +253,13 @@ describe('#217 a gesture on one task of a mission', () => {
   it('notes the row it names', async () => {
     const g = gestures(rows, cards);
     expect(await g.svc.note({ ...note, mode: 'say_now', text: 'hé', row: 'lead' })).toEqual({ ok: true, qitemId: 'lead' });
-    expect(g.calls).toEqual([['send', '--', LEAD, 'hé']]);
+    expect(g.calls).toEqual([['send', '--', LEAD, sayText('hé', 'lead')]]);
   });
 
   it('says it to the seat named by `to`, only for « say now » and only a seat address', async () => {
     const g = gestures(rows, cards);
     expect(await g.svc.note({ ...note, mode: 'say_now', text: 'hé', to: LEAD })).toEqual({ ok: true, qitemId: 'ops' });
-    expect(g.calls).toEqual([['send', '--', LEAD, 'hé']]);
+    expect(g.calls).toEqual([['send', '--', LEAD, sayText('hé', 'ops')]]);
     expect(await g.svc.note({ ...note, mode: 'say_now', text: 'hé', to: '-x' })).toEqual({ ok: false, error: 'invalid' });
     for (const mode of ['comment', 'relaunch'] as const) expect(await g.svc.note({ ...note, mode, text: 'hé', to: LEAD })).toEqual({ ok: false, error: 'invalid' });
     expect(g.calls).toHaveLength(1);
@@ -302,5 +303,47 @@ describe('#217 a gesture on one task of a mission', () => {
     const mute = gestures(rows, { ...cards, http: f.http });
     expect(await mute.svc.note(m)).toEqual({ ok: false, error: 'unreachable' });
     expect(mute.calls).toEqual([]);
+  });
+});
+
+describe('a question written to a seat from a card (« Écrire », mission-card question)', () => {
+  const rows = [row('lead', PERSON, LEAD, 'blocked', '09:00'), row('ops', LEAD, BACK, 'in-progress', '10:00')];
+  const cards: Partial<RequestsDeps> = { lastRow: () => 'ops', openRows: () => ['lead', 'ops'], cardOf: () => 'req' };
+  const note = { type: 'openrig.note' as const, requestId: 'n', qitemId: 'req', mode: 'say_now' as const, text: 'Où ça en est ?' };
+  const signed = () => {
+    const said: string[][] = [], wrote: Written[] = [];
+    const g = gestures(rows, { ...cards, say: async args => { said.push(args); return { code: 0, stdout: '', stderr: '' }; }, wrote: w => { wrote.push(w); }, now: () => Date.parse('2026-12-31T09:30:00Z') });
+    return { ...g, said, wrote };
+  };
+
+  it('goes out signed as the person, never through the unsigned `rig`, with how to answer them on the card', async () => {
+    const g = signed();
+    expect(await g.svc.note(note)).toEqual({ ok: true, qitemId: 'ops' });
+    expect(g.calls).toEqual([]);
+    expect(g.said).toEqual([['send', '--', BACK, sayText('Où ça en est ?', 'ops')]]);
+    const text = g.said[0]![3]!;
+    expect(text.startsWith('Où ça en est ?\n\n')).toBe(true);
+    // The answer is an update to the person tied to the card's row: the card's News and « À toi » show it.
+    expect(text).toContain(`rig queue create --destination ${PERSON} --human-intent update --reply-to ops --summary`);
+  });
+
+  it('is kept for the card\'s History once sent, with its seat and its words alone; a send that failed is not kept', async () => {
+    const g = signed();
+    await g.svc.note({ ...note, to: LEAD });
+    expect(g.wrote).toEqual([{ at: '2026-12-31T09:30:00.000Z', card: 'req', row: 'ops', to: LEAD, text: 'Où ça en est ?' }]);
+    const kept: Written[] = [];
+    const failed = gestures(rows, { ...cards, say: async () => ({ code: 1, stdout: '', stderr: 'no such session' }), wrote: w => { kept.push(w); } });
+    expect(await failed.svc.note(note)).toMatchObject({ ok: false });
+    expect(kept).toEqual([]);
+    // Keeping it may fail: the seat got the message all the same.
+    const lost = gestures(rows, { ...cards, say: async () => ({ code: 0, stdout: '', stderr: '' }), wrote: () => { throw new Error('disk full'); } });
+    expect(await lost.svc.note(note)).toEqual({ ok: true, qitemId: 'ops' });
+  });
+
+  it('a comment or a relaunch is not a question written to a seat', async () => {
+    const g = signed();
+    await g.svc.note({ ...note, mode: 'comment' });
+    await g.svc.note({ ...note, mode: 'relaunch', relaunchId: 'r1' });
+    expect([g.said, g.wrote]).toEqual([[], []]);
   });
 });

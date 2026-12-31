@@ -6,6 +6,7 @@ import { createBoardWatch } from '../src/daemon/boardNotices.js';
 import type { GateEnvelope } from '../src/daemon/openrigGate.js';
 import { DETAIL_BYTES } from '../src/daemon/openrigTasks.js';
 import { createRequests, missionLine } from '../src/daemon/openrigRequests.js';
+import type { Written } from '../src/daemon/openrigWritten.js';
 import { CANCELED, LIFTED, REASSIGNED } from '../src/daemon/openrigWords.js';
 import { BACK, COORD, fakeRig, LEAD, MAX, node, NOW, PERSON, QA, rig, row, RUNNING, step, t, type Row } from './openrig-fixtures.js';
 
@@ -26,12 +27,12 @@ const env = (deliveryId: string, intent: GateEnvelope['intent'], qitemId?: strin
   ({ deliveryId, intent, outcome: 'notify', summary: 's', body: 'b', replyRef: null, receivedAt: t('19:00'), ...(qitemId ? { qitemId } : {}), ...extra });
 
 function boardOf(o: { rows: Row[]; steps?: Record<string, unknown[]>; asks?: HumanAsk[]; journal?: GateEnvelope[]; state?: OpenRigState;
-  now?: () => number; seen?: (id: string) => string | undefined; fail?: (path: string) => boolean; asksFail?: boolean; background?: (seat: string) => boolean; denied?: (seat: string) => BoardDenied | undefined; archiveAfter?: number | (() => number); proofState?: BoardDeps['proofState']; mockups?: BoardDeps['mockups'] }) {
+  now?: () => number; seen?: (id: string) => string | undefined; fail?: (path: string) => boolean; asksFail?: boolean; background?: (seat: string) => boolean; denied?: (seat: string) => BoardDenied | undefined; archiveAfter?: number | (() => number); proofState?: BoardDeps['proofState']; mockups?: BoardDeps['mockups']; written?: BoardDeps['written'] }) {
   const f = fakeRig({ rows: o.rows, steps: o.steps, fail: o.fail });
   const board = createBoard({
     state: async () => o.state ?? stateWith(), http: f.http, now: o.now ?? (() => NOW),
     asks: async () => { if (o.asksFail) throw new Error('down'); return o.asks ?? []; },
-    journal: async () => o.journal ?? [], seen: o.seen ?? (() => undefined), ...(o.background ? { background: o.background } : {}), ...(o.proofState ? { proofState: o.proofState } : {}), ...(o.denied ? { denied: o.denied } : {}), ...(o.mockups ? { mockups: o.mockups } : {}),
+    journal: async () => o.journal ?? [], seen: o.seen ?? (() => undefined), ...(o.background ? { background: o.background } : {}), ...(o.proofState ? { proofState: o.proofState } : {}), ...(o.denied ? { denied: o.denied } : {}), ...(o.mockups ? { mockups: o.mockups } : {}), ...(o.written ? { written: o.written } : {}),
     ...(o.archiveAfter ? { archiveAfter: typeof o.archiveAfter === 'function' ? o.archiveAfter : () => o.archiveAfter as number } : {})
   });
   return { ...f, board };
@@ -442,6 +443,27 @@ describe('#162 board: a card\'s detail', () => {
       { at: t('17:00'), from: PERSON, to: COORD, state: 'handed-off', title: 'titre r1' },
       { at: t('17:05'), from: COORD, to: LEAD, state: 'blocked', title: 'titre r2' }
     ]);
+  });
+
+  it('what the person wrote to a seat from the card is in its thread with its seat, and the seat\'s answer to the row is its news', async () => {
+    const r1 = row('r1', PERSON, COORD, 'handed-off', '17:00', { handedOffTo: LEAD, tsUpdated: t('17:05') });
+    const r2 = row('r2', COORD, LEAD, 'in-progress', '17:05', { handedOffFrom: 'r1', tsUpdated: t('17:06') });
+    const answer = row('n1', LEAD, PERSON, 'pending', '17:40', { humanIntent: 'update', replyTo: 'r2', summary: 'Les tests passent, la PR suit' });
+    const written: Written[] = [
+      { at: t('17:30'), card: 'r1', row: 'r2', to: LEAD, text: 'Où ça en est ?' },
+      { at: t('17:35'), card: 'elsewhere', row: 'r2', to: LEAD, text: 'Et la doc ?' },
+      { at: t('17:36'), card: 'elsewhere', row: 'r8', to: BACK, text: 'Pas pour cette carte' }
+    ];
+    const { board } = boardOf({ rows: [r1, r2, answer], written: async (card, rows) => written.filter(w => w.card === card || rows.has(w.row)) });
+    const d = await board.detail('r1');
+    expect(d.thread.filter(e => e.by === PERSON || e.at >= t('17:30'))).toEqual([
+      { at: t('17:30'), by: PERSON, text: 'Où ça en est ?', kind: 'note', to: LEAD },
+      { at: t('17:35'), by: PERSON, text: 'Et la doc ?', kind: 'note', to: LEAD },
+      { at: t('17:40'), by: LEAD, text: 'Les tests passent, la PR suit', kind: 'note' }
+    ]);
+    // A daemon that cannot read them still gives the rest of the card.
+    const down = boardOf({ rows: [r1, r2], written: async () => { throw new Error('disk'); } });
+    expect((await down.board.detail('r1')).thread.some(e => e.by === PERSON)).toBe(false);
   });
 
   it('an ask card\'s detail is its question; an unknown id says so', async () => {
