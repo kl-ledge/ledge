@@ -570,6 +570,36 @@ describe('N on a session page (the ide option, lot 2)', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('Ctrl+N opens the launch dialog from anywhere, a field included; the terminal keeps it for its shell', () => {
+    const dispatch = vi.fn();
+    render(<Session dispatch={dispatch} />);
+    const field = screen.getByLabelText('champ'); field.focus();
+    const ev = createEvent.keyDown(field, { key: 'n', ctrlKey: true });
+    fireEvent(field, ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'modal', modal: { kind: 'launch' } });
+    dispatch.mockClear();
+    fireEvent.keyDown(field, { key: 'N', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(field, { key: 'n', ctrlKey: true, altKey: true });
+    const term = screen.getByText('term'); term.focus();
+    fireEvent.keyDown(term, { key: 'n', ctrlKey: true });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+N under an open dialog does nothing, and WebView2 opens no window', () => {
+    const dispatch = vi.fn();
+    function Open() {
+      const base = initialNav({ helpers: [], paused: false } as never);
+      useKeys(dispatch as never, { state: { ...base, modal: { kind: 'launch' } } as never, order: [], screen: { current: null }, undo: () => false });
+      return null;
+    }
+    render(<Open />);
+    const ev = createEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    fireEvent(window, ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('Review Focus 3: under [data-terminal], N, Y and Ctrl+` neither dispatch nor reach toTerminal', () => {
     const dispatch = vi.fn(), toTerminal = vi.fn(() => true);
     render(<Session ide dispatch={dispatch} toTerminal={toTerminal} />);

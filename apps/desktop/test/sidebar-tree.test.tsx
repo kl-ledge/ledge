@@ -87,7 +87,7 @@ describe('the sidebar tree', () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
   });
 
-  it('the Projects heading has hide, compact, fold-all and new-project', async () => {
+  it('the Projects heading has hide, compact and fold-all, and no new-project (clicked by mistake for a session)', async () => {
     const { side, user } = await boot({ projects: PROJECTS, sessions: listSessions() });
     const projects = within(side.getByRole('region', { name: 'Projects' }));
     const hide = projects.getByRole('button', { name: 'Only projects with a live agent (H)' });
@@ -95,7 +95,7 @@ describe('the sidebar tree', () => {
     expect(hide).toHaveAttribute('aria-pressed', 'true');
     expect(compact).toHaveAttribute('aria-pressed', 'false');
     expect(projects.getByRole('button', { name: 'Fold all' })).toBeVisible();
-    expect(projects.getByRole('button', { name: 'New project' })).toBeVisible();
+    expect(projects.queryByRole('button', { name: 'New project' })).toBeNull();
 
     await user.click(hide);
     expect(side.getByRole('button', { name: /^Bix/ })).toBeVisible();
@@ -108,9 +108,6 @@ describe('the sidebar tree', () => {
     await user.click(projects.getByRole('button', { name: 'Fold all' }));
     expect(side.queryByRole('button', { name: /^Otto/ })).toBeNull();
     expect(side.getByRole('button', { name: /^Ledge/ })).toBeVisible();
-
-    await user.click(projects.getByRole('button', { name: 'New project' }));
-    expect(screen.getByRole('dialog', { name: 'New project' })).toBeVisible();
   });
 
   it('released, « Group by branch » lists the agents flat, each with its branch as a tag', async () => {

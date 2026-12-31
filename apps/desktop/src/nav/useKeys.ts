@@ -26,7 +26,7 @@ export interface IdeKeys {
   /** Ctrl Shift ²: the keyboard back into the front tab's terminal, without changing its view; false if it shows none. */ enterTerminal?(): boolean;
 }
 
-/** The window's keyboard shortcuts (the mockup's `onKey`): one `keydown` listener. Ctrl/⌘ K, Ctrl , and Escape always work (Ctrl/⌘ Z too, outside a field) (Escape after the dialog, offered to the screen before navigation),
+/** The window's keyboard shortcuts (the mockup's `onKey`): one `keydown` listener. Ctrl/⌘ K, Ctrl/⌘ N, Ctrl , and Escape always work (Ctrl/⌘ Z too, outside a field) (Escape after the dialog, offered to the screen before navigation),
  *  except in the terminal, which keeps every key for its shell; Ctrl + the key left of 1 takes the keyboard there, and with the IDE on the terminal itself forwards Ctrl+J to the bottom panel. The single keys stay out of the way of dialogs, fields and the chat. */
 export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState; order: readonly Session[]; screen: ScreenKeys; undo(): boolean; /** A confirmation is open (it is no `nav.modal`): it owns the keyboard, Escape cancels it and nothing else acts. */ confirming?: { cancel(): void } | null; /** Shows the terminal if hidden and focuses its tab; false off a session page. */ toTerminal?(from: Document): boolean; /** The Atelier is the tab in front: its keys are heard in its detached window too. */ atelier?: boolean; /** A menu, a rename or a confirmation is open, in any window: a detached Atelier keeps its keys back, and Escape there cancels it. */ asking?: { cancel(): void; /** Where it shows, when it is not the main window. */ page?: Document } | null; /** The IDE shell (flag on): Ctrl B / Ctrl J / Ctrl / show or hide its panels, even in a field (in the terminal, Ctrl+J is forwarded by the xterm). */ ide?: IdeKeys }): (view: Window) => void {
   const latest = useRef({ dispatch, ctx });
@@ -48,6 +48,8 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       if (tk === 'leave') { if (!state.modal && ide?.enterTerminal?.()) e.preventDefault(); return; }
       if (tk === 'thread') { if (!state.modal && toTerminal?.(document)) e.preventDefault(); return; }
       if (mod && !e.altKey && key === 'k') { e.preventDefault(); dispatch({ type: 'modal', modal: { kind: 'search' } }); return; }
+      // Ctrl N, in a field too. Under a dialog it does nothing, but never reaches WebView2, which would open a window.
+      if (mod && !e.altKey && !e.shiftKey && key === 'n') { e.preventDefault(); if (!state.modal) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
       // The IDE's panels, VS Code's keys: they act inside a field too (the terminal returned above).
       if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j' || e.key === '/')) { e.preventDefault(); if (e.key === '/') ide.tasks?.(); else ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
       // Ctrl \ splits the focused group, as VS Code, in a field too. The key, not its place: AltGr (\ on AZERTY) reports Ctrl + Alt

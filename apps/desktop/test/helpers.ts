@@ -204,7 +204,7 @@ export async function openFromBoard(name: string): Promise<void> {
   fireEvent.click(within(chat).getByRole('button', { name: /^(Open in a tab|Ouvrir dans un onglet)$/ }));
 }
 
-/** Opens the New project dialog from Settings › Projects (same dialog as the explorer's +). */
+/** Opens the New project dialog from Settings › Projects. */
 export async function openProjectEditor(user: UserEvent): Promise<void> {
   await user.keyboard('{Control>},{/Control}');
   await screen.findByRole('heading', { level: 1, name: 'General' });

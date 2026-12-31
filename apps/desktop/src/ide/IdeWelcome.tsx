@@ -45,7 +45,7 @@ export function IdeWelcome(p: {
           <section aria-label={w.start}>
             <h4>{w.start}</h4>
             {p.terminal !== null && row('terminal', p.seat ? w.capture(p.terminal) : w.terminal(p.terminal), undefined, true)}
-            {row('launch', w.newSession, 'N')}
+            {row('launch', w.newSession, 'Ctrl N')}
             {row('search', w.search, 'Ctrl K')}
             {p.waiting && row('next', w.nextAsk)}
             {row('openrig', w.openrig)}

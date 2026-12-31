@@ -153,7 +153,7 @@ export function Sidebar(p: {
             onRenamed={label => (label !== null ? p.menu.sendRename(label) : p.menu.closeRename())} onTerminal={p.onTerminal}
             onToggleHide={() => setPrefs(v => ({ ...v, hideDone: !v.hideDone }))} onToggleDense={() => setPrefs(v => ({ ...v, dense: !v.dense }))}
             onToggleBranches={() => setPrefs(v => ({ ...v, byBranch: !v.byBranch }))}
-            onNewProject={() => p.dispatch({ type: 'modal', modal: { kind: 'project' } })} ide {...(p.clock ? { clock: p.clock } : {})} />
+            ide {...(p.clock ? { clock: p.clock } : {})} />
           {p.filing.dragging && <p className="st-help">{t.side.dropHelp(p.filing.dragging.name)}</p>}
           {/* Under the tree (docs/mockups/ledge-remote-projects.html, cards 2 and 5): the projects hidden here, and each machine whose
               projects do not show. */}

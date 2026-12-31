@@ -312,7 +312,7 @@ La fenêtre principale est un espace de travail à la manière de VS Code : des 
 
 Raccourcis principaux :
 - `Ctrl+K` ouvre la palette : `@` pour les sessions et les sièges, `>` pour les commandes ;
-- `N` ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
+- `Ctrl+N`, ou `N` hors d'un champ, ouvre « Nouvelle session » (sur une autorisation en attente, `N` la refuse) ;
 - `Y` / `N` autorisent ou refusent la demande de la session active ;
 - `Ctrl+/` ouvre la vue Tâches, et la deuxième fois revient à la vue d'avant ; `/` ne fait rien ;
 - `Ctrl+B` et `Ctrl+J` affichent ou masquent la barre latérale et le panneau du bas ;
@@ -771,7 +771,7 @@ Ces écrans ne sont pas des adresses : l'application les montre d'elle-même, se
 |---|---|
 | répondre à un agent, voir ses modifications | Session et Modifications (desktop), Demande ou Fil (mobile) |
 | voir ce qui l'attend | les badges de la barre d'activité : Projets (sessions), Rigs (demandes d'OpenRig), Tâches (décisions) (desktop) ; les badges des onglets Sessions et Rigs (mobile) |
-| lancer une session lui-même | Nouvelle session (`N`, `Ctrl+Alt+N`) |
+| lancer une session lui-même | Nouvelle session (`Ctrl+N`, `N`, `Ctrl+Alt+N`) |
 | créer, modifier ou supprimer un projet, lui ajouter un dossier | Réglages › Projets (desktop ou mobile), ou le menu d'un projet dans la vue Projets ; les dossiers d'un serveur sur le desktop |
 | choisir les notifications d'un téléphone, les mettre en pause | Réglages (mobile) › Notifications sur cet appareil |
 | renommer, archiver, supprimer une session, passer le relais | Session › « Gérer la session », ou `ledge rename`, `ledge archive`, `ledge delete` |
