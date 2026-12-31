@@ -1,6 +1,6 @@
 # Rôles, réglages par familles et « Nouvelle session »
 
-Date : 2026-12-31. État : **à valider par l'utilisateur**. Écrans validés par l'utilisateur le 31 décembre
+Date : 2026-12-31. État : **approuvé par l'utilisateur le 31 décembre**. Écrans validés par l'utilisateur le 31 décembre
 dans `docs/mockups/roles/refonte.html` : réglages, rôles « B », « Nouvelle session ». `ledge-roles.html` ne sert plus que pour l'avant/après
 d'une proposition et le téléphone.
 Les points marqués *choix* sont des décisions de Ledge, que l'utilisateur peut corriger.
@@ -88,7 +88,7 @@ modeles: { codex: <modèle>, claude: <modèle> }
 - `label` et `quand` sont obligatoires. `outils` (`claude`, `codex`, `cursor`, `agy`, `omp`) est facultatif ; s'il est présent,
   `raison` est obligatoire.
 - `autonomie` : `demander`, `modifs` ou `auto`. Absente, l'outil garde son réglage. Elle devient l'option de permission de l'outil
-  (table du § 3.1 de la spec d'octobre, à revérifier sur les versions actuelles). `demander` passe toujours une option explicite, pour
+  (table du § 3.1 de la spec d'octobre, à revérifier sur les versions actuelles). `demander` passe toujours une option explicite (`--permission-mode manual` pour Claude Code), pour
   qu'un réglage personnel plus large ne s'applique pas à sa place. Un niveau que l'outil ne sait pas appliquer fait **refuser** le
   lancement, avec les niveaux possibles (*choix*). C'est le cas de `demander` sur Antigravity : Ledge n'y remet jamais une session en
   mode demande (`agyResumeModeArgs`, `spawn.ts`).
@@ -207,7 +207,7 @@ projet se proposent avec `ledge role propose --instructions --project <id> …`.
 
 ### 5.7 Nouvelle session
 
-- Le message d'abord, facultatif comme aujourd'hui. Dessous, trois boutons : rôle, projet (avec sa branche), agent.
+- Le message d'abord. Il devient facultatif, comme dans la maquette validée (aujourd'hui il est obligatoire) : sans lui, l'agent attend. Dessous, trois boutons : rôle, projet (avec sa branche), agent.
 - Le menu de l'agent contient les limites d'usage, le modèle, l'effort et, pour OMP, les permissions. Le modèle garde sa recherche
   actuelle. Une limite à 80 % ou plus se voit sur le bouton.
 - « Lancer dans le groupe actif » ou « à droite » est dans la flèche de « Lancer ». Le choix par projet reste retenu.
