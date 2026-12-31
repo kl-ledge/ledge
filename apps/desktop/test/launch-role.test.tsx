@@ -32,7 +32,7 @@ function open(o: { files?: Record<string, RoleFile[]>; machines?: MachineState[]
   const client = {
     send(m: ClientMessage) {
       sent.push(m);
-      if (m.type === 'role.list') queueMicrotask(() => act(() => emit({ type: 'role.result', rid: m.rid, files: files[m.machineId ?? 'local']!, deleted: [] })));
+      if (m.type === 'role.list') queueMicrotask(() => act(() => emit({ type: 'role.result', rid: m.rid, ...(files[m.machineId ?? 'local'] ? { files: files[m.machineId ?? 'local']!, deleted: [] } : { code: 'unknown', reason: 'x' }) })));
       if (m.type === 'models.list') queueMicrotask(() => act(() => emit({ type: 'models.listing', requestId: m.requestId, tool: m.tool, models: [{ id: `${m.tool}-a`, label: `${m.tool} A`, isDefault: true }, { id: `${m.tool}-b`, label: `${m.tool} B` }] })));
     },
     onMessage: (f: (m: ServerMessage) => void) => { fns.add(f); return () => { fns.delete(f); }; }
@@ -51,10 +51,21 @@ const message = () => screen.getByRole('textbox', { name: 'Premier message' });
 const agent = (name: string) => within(screen.getByRole('group', { name: 'Agent' })).getByRole('button', { name: new RegExp(`^${name}`) });
 
 describe('the roles of a machine and a project', () => {
-  it('those a launch takes: the general ones, completed, and the project’s own; not an old, a broken nor an orphan one', () => {
+  it('those a launch takes: the general ones, completed, and the project’s own; not an old nor an orphan one, a broken one with why', () => {
     const files = [BROKEN, TEAMS, RELECTEUR, OLD, RULES, roleFile(COMPLEMENT.target, { autonomie: 'demander' }, 'y'), own, roleFile({ kind: 'complement', role: 'perdu', project: 'ledge' }, {}, 'z', { orphan: true })];
-    expect(rolesFor(files, 'ledge').map(r => [r.id, r.head.autonomie, r.rules])).toEqual([['messager-teams', 'auto', true], ['pilote', undefined, true], ['relecteur', 'demander', true]]);
-    expect(rolesFor(files, 'berth').map(r => [r.id, r.head.autonomie, r.rules])).toEqual([['messager-teams', 'auto', false], ['relecteur', 'auto', false]]);
+    const ok = (p: string) => rolesFor(files, p).filter(r => !r.problem);
+    expect(ok('ledge').map(r => [r.id, r.head.autonomie, r.rules])).toEqual([['messager-teams', 'auto', true], ['pilote', undefined, true], ['relecteur', 'demander', true]]);
+    expect(ok('berth').map(r => [r.id, r.head.autonomie, r.rules])).toEqual([['messager-teams', 'auto', false], ['relecteur', 'auto', false]]);
+    expect(rolesFor(files, 'berth').filter(r => r.problem).map(r => [r.id, r.problem!.part])).toEqual([[(BROKEN.target as { role: string }).role, 'role']]);
+  });
+  it('a text of the project that cannot be read, or texts too long together, stop the roles they go with', () => {
+    const bad = { ...RULES, error: 'illisible' }, half = { ...roleFile(COMPLEMENT.target, {}, 'y'), error: 'x' };
+    expect(rolesFor([RELECTEUR, bad], 'ledge')).toMatchObject([{ id: 'relecteur', label: 'Relecteur', problem: { part: 'rules', why: 'illisible' } }]);
+    expect(rolesFor([RELECTEUR, bad], 'berth')[0]!.problem).toBeUndefined();
+    expect(rolesFor([RELECTEUR, half], 'ledge')[0]!.problem).toEqual({ part: 'complement', why: 'x' });
+    const long = roleFile(RELECTEUR.target, RELECTEUR.head, 'a'.repeat(3000)), more = roleFile(RULES.target, {}, 'b'.repeat(2001));
+    expect(rolesFor([long, more], 'ledge')[0]!.problem).toEqual({ part: 'total', why: '5001' });
+    expect(rolesFor([long, more], 'berth')[0]!.problem).toBeUndefined();
   });
 });
 
@@ -64,7 +75,7 @@ describe('the « Rôle » button', () => {
     await waitFor(() => expect(document.querySelector('.launch-modal-picks button')).toBe(roleButton()));
     expect(roleButton()).toHaveTextContent('Rôle');
     await user.click(roleButton());
-    await waitFor(() => expect(screen.getAllByRole('menuitem').map(x => x.textContent)).toEqual(['Sans rôle', 'Messager Teams envoyer un message Teams en mon nom', 'Pilote coordonner', 'Relecteur relire un travail avant de le livrer']));
+    await waitFor(() => expect(screen.getAllByRole('menuitem').map(x => x.textContent)).toEqual(['Sans rôle', 'Cassé Le rôle Cassé ne se lit pas : à réparer dans Réglages › Rôles.', 'Messager Teams envoyer un message Teams en mon nom', 'Pilote coordonner', 'Relecteur relire un travail avant de le livrer']));
     expect(screen.getByRole('menuitem', { name: /^Sans rôle/ })).toHaveAttribute('aria-current', 'true');
     await user.keyboard('{Escape}');
     expect(await launch()).not.toHaveProperty('role');
@@ -147,7 +158,8 @@ describe('the « Rôle » button', () => {
     await user.click(agentButton());
     await user.click(within(screen.getByRole('dialog', { name: 'Agent' })).getByRole('button', { name: /claude-z/ }));
     await user.click(await screen.findByRole('option', { name: /claude A/ }));
-    expect(await launch()).toMatchObject({ model: 'claude-a' });
+    expect(await launch()).toMatchObject({ ownModel: true });
+    expect(agentButton()).not.toHaveTextContent('claude-z');
   });
 
   it('a project or a machine that lacks the role lets it go, and says so', async () => {
@@ -170,6 +182,67 @@ describe('the « Rôle » button', () => {
     await waitFor(() => expect(sent.some(m => m.type === 'models.list')).toBe(true));
     expect(screen.queryByRole('button', { name: /^Rôle/ })).toBeNull();
     expect(sent.some(m => m.type === 'role.list')).toBe(false);
+  });
+
+  it('a text that stops being read keeps the role and stops the launch, with which one and where to repair it', async () => {
+    const { role, launch, files, emit, user } = open();
+    await role(/^Relecteur/);
+    files.local = [RELECTEUR, { ...RULES, error: 'en-tête illisible' }];
+    act(() => emit({ type: 'role.changed' }));
+    const why = 'Les règles de Ledge ne se lisent pas : à réparer dans Réglages › Rôles.';
+    expect(await screen.findByRole('alert')).toHaveTextContent(why);
+    expect(roleButton()).toHaveAccessibleName('Rôle : Relecteur');
+    expect(await launch()).toBeUndefined();
+    await user.click(roleButton());
+    const item = screen.getByRole('menuitem', { name: /^Relecteur/ });
+    expect(item).toBeDisabled(); expect(item).toHaveTextContent(why); expect(item).toHaveAttribute('title', 'en-tête illisible');
+    await user.click(screen.getByRole('menuitem', { name: 'Sans rôle' }));
+    expect(await launch()).not.toHaveProperty('role');
+  });
+
+  it('on another machine, the text is to repair there', async () => {
+    const { role, user } = open({ files: { nas: [{ ...RELECTEUR, error: 'x' }] } });
+    await role(/^Relecteur/);
+    await user.click(screen.getByRole('button', { name: /^Projet :/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Ledge.*Nas/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le rôle Relecteur ne se lit pas : à réparer sur Nas.');
+  });
+
+  it('roles that could not be read are said, and asked again as the menu opens', async () => {
+    const { user, sent, files } = open({ files: { local: undefined as unknown as RoleFile[] } });
+    await user.click(await screen.findByRole('button', { name: /^Rôle/ }));
+    expect(await screen.findByText('Ledge n’a pas pu lire les rôles.')).toBeVisible();
+    await user.keyboard('{Escape}');
+    files.local = [RELECTEUR];
+    const asked = sent.filter(m => m.type === 'role.list').length;
+    await user.click(roleButton());
+    expect(await screen.findByRole('menuitem', { name: /^Relecteur/ })).toBeVisible();
+    expect(sent.filter(m => m.type === 'role.list').length).toBe(asked + 1);
+  });
+
+  it('the agent the role gave is the daemon’s to choose, until the owner takes one or its model', async () => {
+    const two = roleFile({ kind: 'role', role: 'duo' }, { label: 'Duo', quand: 'x', outils: ['cursor', 'codex'] }, 'x');
+    const { role, user, launch } = open({ files: { local: [two] } });
+    await role(/^Duo/);
+    expect(agentButton()).toHaveTextContent('Cursor Agent');
+    expect(await launch()).toMatchObject({ role: 'duo', tool: 'cursor', toolFromRole: true });
+    await user.click(agentButton());
+    await user.click(agent('Codex'));
+    expect(await launch()).toMatchObject({ tool: 'codex' });
+    expect(await launch()).not.toHaveProperty('toolFromRole');
+  });
+
+  it('an agent that cannot hold the role’s autonomy is said before the launch', async () => {
+    const prudent = roleFile({ kind: 'role', role: 'prudent' }, { label: 'Prudent', quand: 'x', outils: ['cursor', 'codex'], autonomie: 'demander' }, 'x');
+    const { role, user, launch } = open({ files: { local: [prudent] } });
+    await role(/^Prudent/);
+    const why = 'Cursor Agent ne sait pas appliquer l’autonomie « Demander » de Prudent : choisissez un autre agent.';
+    expect(screen.getByRole('alert')).toHaveTextContent(why);
+    expect(await launch()).toBeUndefined();
+    await user.click(agentButton());
+    expect(agent('Cursor Agent')).toBeDisabled(); expect(agent('Cursor Agent')).toHaveAttribute('title', why);
+    await user.click(agent('Codex'));
+    expect(await launch()).toMatchObject({ tool: 'codex', role: 'prudent' });
   });
 
   it('a role written meanwhile is offered', async () => {

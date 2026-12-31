@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Autonomy, RoleHead, Tool } from '@ledge/protocol';
+import { TOOL_AUTONOMIES, type Autonomy, type RoleHead, type Tool } from '@ledge/protocol';
 import { autonomyArgs, chooseTool } from '../src/roles/launch.js';
 
 const teams: RoleHead = { label: 'Messager Teams', quand: 'q', outils: ['codex'], raison: 'besoin du connecteur Teams' };
@@ -38,6 +38,9 @@ describe('autonomy', () => {
   };
   it('becomes each tool’s own option, or a refusal that lists the levels it takes', () => {
     for (const [tool, levels] of Object.entries(table)) for (const [a, want] of Object.entries(levels)) expect(autonomyArgs(tool as Tool, a as Autonomy), `${tool} ${a}`).toEqual(want);
+  });
+  it('says to the fronts the levels each tool takes', () => {
+    for (const [tool, levels] of Object.entries(table)) expect(Object.keys(levels).filter(a => 'args' in (levels[a as Autonomy] as object)), tool).toEqual([...TOOL_AUTONOMIES[tool as Tool]]);
   });
   it('adds nothing when the role says nothing', () => {
     for (const tool of Object.keys(table)) expect(autonomyArgs(tool as Tool, undefined)).toEqual({ args: [] });

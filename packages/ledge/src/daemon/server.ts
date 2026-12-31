@@ -1950,9 +1950,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
    * A launch with a role (roles spec §5.2), for `ledge start` and the fronts: the role read for the folder's project, the tool chosen and
    * its autonomy turned into its options. Any of them that cannot be is a refusal with its reason, before anything starts.
    */
-  async function launchRole(o: Omit<LaunchReq, 'tool' | 'given'> & { role: string; asked?: Tool; by?: string }): Promise<{ session: Session; why: ToolWhy; texts: RolePart['kind'][] }> {
-    const { role, asked, by, ...req } = o;
-    const cwd = await resolveFolder(req.cwd, opts.home);
+  async function launchRole(o: Omit<LaunchReq, 'tool' | 'given'> & { role: string; asked?: Tool; /** The front's guess: another tool taken leaves what was meant for this one. */ planned?: Tool; ownModel?: boolean; by?: string }): Promise<{ session: Session; why: ToolWhy; texts: RolePart['kind'][] }> {
+    const { role, asked, planned, ownModel, by, ...wanted } = o;
+    const cwd = await resolveFolder(wanted.cwd, opts.home);
     const git = await gitInfo(cwd).catch(() => null);
     const project = projectOf({ cwd, ...git }, projects);
     const r = resolveRole(role, project);
@@ -1960,11 +1960,13 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const { PATH } = await agentEnv();
     const choice = chooseTool({ asked, head: r.head, installed: await installedAgents(PATH), preferred: readDefaultTool(), launcher: by ? store.get(by)?.tool : undefined });
     if ('reason' in choice) throw new Error(choice.reason);
+    const { model: _m, effort: _e, approval: _a, ...bare } = wanted;
+    const req: typeof wanted = planned && planned !== choice.tool ? bare : wanted;
     // The approval a person chose for OMP is theirs: it stands over the role's.
     const autonomy = req.approval ? undefined : r.head.autonomie;
     const level = autonomyArgs(choice.tool, autonomy);
     if ('reason' in level) throw new Error(level.reason);
-    const model = req.model ?? r.head.modeles?.[choice.tool];
+    const model = req.model ?? (ownModel ? undefined : r.head.modeles?.[choice.tool]);
     const session = await launch({ ...req, cwd, tool: choice.tool, ...(model ? { model } : {}), ...(level.approval ? { approval: level.approval } : {}),
       given: { role, roleLabel: r.head.label ?? role, ...(autonomy ? { autonomy } : {}), text: roleText(r.parts, r.head.label ?? role), project, git } });
     return { session, why: choice.why, texts: r.parts.map(p => p.kind) };
@@ -2449,8 +2451,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         // Any failure (bad folder, tmux) reaches the requester as an `error` without id, through the caller's catch.
         // A chat card's launch (`qid`) is from an older front: the chat left Ledge (#40).
         if (msg.qid !== undefined) return refuse(NO_CHAT);
-        const { role, tool, ...rest } = msg;
-        return reply({ type: 'session.launched', id: role ? (await launchRole({ ...rest, role, asked: tool })).session.id : (await launch(msg)).id });
+        const { role, tool, toolFromRole, ...rest } = msg;
+        return reply({ type: 'session.launched', id: role ? (await launchRole({ ...rest, role, ...(toolFromRole ? { planned: tool } : { asked: tool }) })).session.id : (await launch(msg)).id });
       }
       case 'role.launch': {
         const { type: _t, rid, tool, ...rest } = msg;

@@ -19,9 +19,9 @@ import { ProjectButton } from './ProjectButton';
 import { useRepoInfo } from './useRepoInfo';
 import { useModels } from './useModels';
 import { RoleButton } from './RoleButton';
-import { approvalOf, leavesOut, rolesFor, useRoleFiles, type OfferedRole } from './role';
+import { approvalOf, holds, leavesOut, rolesFor, useRoleFiles, type OfferedRole } from './role';
 import { loadPick } from './modelPrefs';
-import { defaultModel, ModelPicker } from './ModelPicker';
+import { ModelPicker } from './ModelPicker';
 import { launchKeys, ompBlocked, sentMessage } from './send';
 import type { LaunchState } from './useLaunch';
 import { ListenRow, MicButton } from '../voice/MicButton';
@@ -107,12 +107,14 @@ export function LaunchModal(p: {
   const approvable = chosen?.daemon?.ompApproval === true;
   // The role (roles spec §5.7): of the machine and the project chosen. The one taken stands while another machine's are read.
   const hasRoles = online && chosen.daemon?.roles === true;
-  const roleFiles = useRoleFiles(p.client, hasRoles ? form.machine : null);
+  const roleRead = useRoleFiles(p.client, hasRoles ? form.machine : null), roleFiles = roleRead.files;
   const roles = useMemo(() => (roleFiles ? rolesFor(roleFiles, form.project) : null), [roleFiles, form.project]);
   const [taken, setTaken] = useState<OfferedRole | null>(null);
   const [lostRole, setLostRole] = useState<string | null>(null);
-  const role = taken && roles ? roles.find(x => x.id === taken.id) ?? null : taken;
-  const pickRole = (r: OfferedRole | null) => { setLostRole(null); setTaken(r); setForm(f => ({ ...f, approvalPicked: false })); };
+  // One whose texts stop being read stays taken, as it was: the launch waits for the repair rather than leave without it.
+  const found = taken && roles ? roles.find(x => x.id === taken.id) ?? null : taken;
+  const role = taken && found?.problem ? { ...taken, problem: found.problem } : found;
+  const pickRole = (r: OfferedRole | null) => { setLostRole(null); setTaken(r); setForm(f => ({ ...f, approvalPicked: false, toolFromRole: false })); };
   useEffect(() => {
     if (!taken || !online || (hasRoles && (!roles || role))) return;
     const elsewhere = roleFiles?.some(f => 'role' in f.target && f.target.role === taken.id) ?? false;
@@ -122,9 +124,16 @@ export function LaunchModal(p: {
   // An agent the role leaves out gives way to the first of its own that this machine launches.
   const imposed = role?.head.outils?.filter(x => tools.includes(x));
   const instead = leavesOut(role?.head, form.tool) ? imposed?.find(x => !(isNative() && form.machine === 'local' && missingOnThisPc(localAgents, x))) ?? imposed?.[0] : undefined;
-  useEffect(() => { if (instead) setForm(f => withTool(f, instead, loadPick(f.project, instead))); }, [instead]);
+  useEffect(() => { if (instead) setForm(f => ({ ...withTool(f, instead, loadPick(f.project, instead)), toolFromRole: true })); }, [instead]);
   const onlyOn = role?.head.outils?.length ? m.onlyOn(role.label, role.head.outils.map(x => t.launch.tools[x][0]), role.head.raison ?? null) : null;
   const noAgent = role !== null && !instead && leavesOut(role.head, form.tool);
+  const cannotHold = (tool: Tool) => (role?.head.autonomie && !holds(role.head, tool) ? m.cannotHold(t.launch.tools[tool][0], t.settings.roles.autonomies[role.head.autonomie][0], role.label) : null);
+  const problemOf = (r: OfferedRole): string | null => {
+    if (!r.problem) return null;
+    const { part, why } = r.problem, where = form.machine === 'local' ? null : chosen?.label ?? null;
+    return part === 'total' ? m.roleTooLong(r.label, project?.name ?? '', Number(why), where) : m.unreadable[part](r.label, project?.name ?? '', where);
+  };
+  const roleStop = role ? problemOf(role) ?? (noAgent ? onlyOn : cannotHold(form.tool)) : null;
   // The role's model for the agent, until the owner picks one for that role, agent and project.
   const pickKey = `${role?.id}|${form.tool}|${form.project}`;
   const [pickedFor, setPickedFor] = useState<string | null>(null);
@@ -132,10 +141,8 @@ export function LaunchModal(p: {
   const byRole = roleModel !== undefined && pickedFor !== pickKey;
   const pick: ModelPick = byRole ? { model: roleModel, effort: null } : form;
   const pickModel = (to: ModelPick) => {
-    // « By default » is the agent's, not the role's: it goes by its name, else the role's stays.
-    const model = to.model ?? (roleModel !== undefined ? defaultModel(models.models)?.id ?? null : null);
-    setPickedFor(roleModel !== undefined && model === null ? null : pickKey);
-    setForm(f => withPick(f, { model, effort: to.effort }));
+    setPickedFor(pickKey);
+    setForm(f => ({ ...withPick(f, to), toolFromRole: false }));
   };
   const approval = role && !form.approvalPicked ? approvalOf(role.head) : form.approval;
   const memo = loadPick(form.project, form.tool);
@@ -177,9 +184,9 @@ export function LaunchModal(p: {
   const launching = p.launch.status === 'launching';
   const submit = () => {
     setTried(true);
-    if (refused || missing || launching || !project || unavailable || notHere || noAgent) return;
+    if (refused || missing || launching || !project || unavailable || notHere || roleStop) return;
     // No name (none typed, or nothing left once cleaned): the daemon picks the first free one, so two launches never race for it.
-    const { name: _auto, ...msg } = sentMessage({ ...form, ...(byRole ? NO_PICK : {}), role: hasRoles && role ? role.id : null }, project.id, auto, { outdated, approvable, remember: !byRole });
+    const { name: _auto, ...msg } = sentMessage({ ...form, ...(byRole ? NO_PICK : {}), role: hasRoles && role ? role.id : null, ownModel: roleModel !== undefined && !byRole }, project.id, auto, { outdated, approvable, remember: !byRole });
     // Ledge's own pick left as it is goes unsent too: the daemon chooses again at launch, so two launches never race for it.
     p.onLaunch(clean && clean !== auto ? { ...msg, name: clean } : msg, { name: clean || auto, project: project.name, projectId: project.id }, where);
   };
@@ -218,13 +225,13 @@ export function LaunchModal(p: {
     ...(pick.effort !== null ? [(t.launch.efforts as Record<string, string | undefined>)[pick.effort] ?? pick.effort] : [])
   ];
   // One line in the footer: what stops the launch or refused it, else the name being edited, else a limit nearly reached.
-  const bad: ReactNode = nameError ?? (noAgent ? onlyOn : notHere ? <>
+  const bad: ReactNode = nameError ?? (roleStop ?? (notHere ? <>
     {(npmOnly(localAgents.status?.[notHere]) ? t.native.launch.npm : t.native.launch.missing)(AGENT_NAMES[notHere])}{' '}
     <button type="button" className="launch-modal-install" onClick={() => p.onAgentsSettings?.()}>{t.native.launch.goInstall}</button>
   </> : unavailable !== null ? (form.tool === 'agy' ? (unavailable === 'outdated' ? t.launch.agyOutdated : t.launch.agyUnavailable(unavailable)) : unavailable === 'outdated' ? t.launch.ompOutdated : t.launch.ompUnavailable(unavailable))
     : tried && alert ? alert
     : p.launch.status === 'refused' ? t.launch.refused(p.launch.message)
-    : p.launch.status === 'timeout' ? t.launch.timeout : null);
+    : p.launch.status === 'timeout' ? t.launch.timeout : null));
   const reset = limit?.resetsAt ? resetShort(limit.resetsAt, p.usage.now, lang) : null;
   const hint = editing ? (clean && clean !== typed.trim() ? m.cleaned(clean) : m.editHint(auto))
     : unheard ? (form.prompt.trim() ? m.unheard : m.unheardEmpty)
@@ -265,7 +272,7 @@ export function LaunchModal(p: {
         {tail && <DictationTail field={field} value={form.prompt} start={tail.start} end={tail.end} />}
       </div>
       <div className="launch-modal-picks">
-        {hasRoles && <RoleButton roles={roles ?? []} role={role} onPick={pickRole} />}
+        {hasRoles && <RoleButton roles={roles} failed={roleRead.failed} onOpen={() => { if (roleRead.failed) roleRead.reload(); }} problem={problemOf} role={role} onPick={pickRole} />}
         {projects.length === 0 ? (
           <span className="launch-modal-empty">
             <span>{t.launch.noProjects}</span>
@@ -275,8 +282,8 @@ export function LaunchModal(p: {
           <ProjectButton rows={rows} row={row} branch={branch} projects={projects} onPick={r => setForm(f => takeRow(f, projects, r))} onNewProject={p.onNewProject} />
         )}
         <span className="grow" />
-        <AgentButton tools={tools} tool={form.tool} limitOf={limitOf} now={p.usage.now} chosen={chosenModel} blocked={x => (leavesOut(role?.head, x) ? onlyOn : null)}
-          onTool={tool => setForm(f => withTool(f, tool, loadPick(f.project, tool)))}>
+        <AgentButton tools={tools} tool={form.tool} limitOf={limitOf} now={p.usage.now} chosen={chosenModel} blocked={x => (leavesOut(role?.head, x) ? onlyOn : cannotHold(x))}
+          onTool={tool => setForm(f => ({ ...withTool(f, tool, loadPick(f.project, tool)), toolFromRole: false }))}>
           {onlyOn && <p className="launch-modal-why">{onlyOn}</p>}
           {online && !unavailable && <>
             <hr />
@@ -292,7 +299,7 @@ export function LaunchModal(p: {
               <div className="launch-modal-segc" role="radiogroup" aria-labelledby={lbl('perm')}>
                 {APPROVALS.map(a => (
                   <label key={a} className={cls(approval === a && 'on')} title={t.launch.approvals[a][1]}>
-                    <input type="radio" name={lbl('approval')} checked={approval === a} onChange={() => setForm(f => ({ ...f, approval: a, approvalPicked: true }))} />{t.launch.approvals[a][0]}
+                    <input type="radio" name={lbl('approval')} checked={approval === a} onChange={() => setForm(f => ({ ...f, approval: a, approvalPicked: true, toolFromRole: false }))} />{t.launch.approvals[a][0]}
                   </label>
                 ))}
               </div>
@@ -312,7 +319,7 @@ export function LaunchModal(p: {
         {listening && !nameError ? <ListenRow dictation={voice} /> : (
           <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : unheard || lostRole ? 'status' : undefined}>{bad ?? hint}</p>
         )}
-        <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null || noAgent} />
+        <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null || roleStop !== null} />
       </div>
     </form>
   );

@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
-import type { OmpApproval, RoleFile, RoleHead, Tool } from '@ledge/protocol';
+import { ROLE_TEXT_MAX, TOOL_AUTONOMIES, type OmpApproval, type RoleFile, type RoleHead, type Tool } from '@ledge/protocol';
 import { askRole } from '../roles/useRoles';
 
-/** A role « Nouvelle session » offers: its head as a launch takes it, and whether the project adds its rules. */
-export interface OfferedRole { id: string; label: string; head: RoleHead; rules: boolean }
+/** Why the daemon would refuse a role: which of its texts cannot be read and the reason, or their length once together. */
+export interface RoleProblem { part: 'role' | 'complement' | 'rules' | 'total'; why: string }
+/** A role « Nouvelle session » offers: its head as a launch takes it, and whether the project adds its rules. One with a `problem` is
+ *  shown and cannot be launched. */
+export interface OfferedRole { id: string; label: string; head: RoleHead; rules: boolean; problem?: RoleProblem }
 
 /** The roles the daemon would launch in `project` (its resolveRole): the general ones with what the project adds, and the project's own. */
 export function rolesFor(files: readonly RoleFile[], project: string | null): OfferedRole[] {
   const rules = files.find(f => f.target.kind === 'rules' && f.target.project === project);
-  if (rules?.error) return [];
   const mine = files.filter(f => f.target.kind === 'role' || (f.target.kind === 'complement' && f.target.project === project));
   const byId = new Map<string, RoleFile[]>();
   // The general role first: what the project adds goes over it.
@@ -19,26 +21,34 @@ export function rolesFor(files: readonly RoleFile[], project: string | null): Of
   }
   return [...byId].flatMap(([id, parts]) => {
     const head: RoleHead = Object.assign({}, ...parts.map(p => p.head));
-    return parts.some(p => p.error) || !head.label || !head.quand ? [] : [{ id, label: head.label, head, rules: !!rules?.body.trim() }];
+    const broken = parts.find(p => p.error) ?? (rules?.error ? rules : undefined);
+    const total = [...parts, ...(rules ? [rules] : [])].reduce((n, p) => n + p.body.trim().length, 0);
+    const problem: RoleProblem | undefined = broken ? { part: broken.target.kind, why: broken.error! } : total > ROLE_TEXT_MAX ? { part: 'total', why: String(total) } : undefined;
+    // An old role, or a complement with nothing to complete, is no role yet; an unreadable one may lack anything.
+    if (!parts.some(p => p.error) && (!head.label || !head.quand)) return [];
+    return [{ id, label: head.label ?? id, head, rules: !!rules?.body.trim(), ...(problem ? { problem } : {}) }];
   }).sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** The role files of `machine`, null while they are read; null as a machine asks nothing. Another machine's are read once: only this
+/** The role files of `machine`, null until they are read, `failed` when they could not be, and `reload` to ask again; null as a machine asks nothing. Another machine's are read once: only this
  *  one's daemon says when they change. */
-export function useRoleFiles(client: DaemonClient, machine: string | null): readonly RoleFile[] | null {
-  const [read, setRead] = useState<{ machine: string; files: readonly RoleFile[] } | null>(null);
+export function useRoleFiles(client: DaemonClient, machine: string | null): { files: readonly RoleFile[] | null; failed: boolean; reload(): void } {
+  const [read, setRead] = useState<{ machine: string; files: readonly RoleFile[] | null } | null>(null);
+  const [asks, setAsks] = useState(0);
+  const reload = useCallback(() => setAsks(n => n + 1), []);
   useEffect(() => {
     if (machine === null) return;
     let asked = 0;
     const load = () => {
       const mine = ++asked;
-      void askRole(client, rid => ({ type: 'role.list', rid, machineId: machine })).then(r => { if (mine === asked && r?.files) setRead({ machine, files: r.files }); });
+      void askRole(client, rid => ({ type: 'role.list', rid, machineId: machine })).then(r => { if (mine === asked) setRead(old => (r?.files ? { machine, files: r.files } : old?.machine === machine ? old : { machine, files: null })); });
     };
     load();
     const off = client.onMessage(m => { if (m.type === 'role.changed' && machine === 'local') load(); });
     return () => { asked = -1; off(); };
-  }, [client, machine]);
-  return read && read.machine === machine ? read.files : null;
+  }, [client, machine, asks]);
+  const mine = read?.machine === machine ? read : null;
+  return { files: mine?.files ?? null, failed: mine !== null && mine.files === null, reload };
 }
 
 /** OMP's approval mode for a role's autonomy, as its daemon passes it. */
@@ -46,3 +56,6 @@ export const approvalOf = (head: RoleHead | undefined): OmpApproval => (head?.au
 
 /** Whether the role leaves `tool` out. */
 export const leavesOut = (head: RoleHead | undefined, tool: Tool): boolean => !!head?.outils?.length && !head.outils.includes(tool);
+
+/** Whether `tool` can hold the role's autonomy: the daemon refuses the launch otherwise. */
+export const holds = (head: RoleHead | undefined, tool: Tool): boolean => !head?.autonomie || TOOL_AUTONOMIES[tool].includes(head.autonomie);

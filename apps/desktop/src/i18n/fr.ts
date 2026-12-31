@@ -1853,6 +1853,14 @@ export const fr = {
     modal: {
       role: 'Rôle', noRole: 'Sans rôle', mission: (role: string) => `Quelle mission pour ${role} ?`, alsoRules: (p: string) => `Reçoit aussi les règles de ${p}.`, roleAutonomy: 'Autonomie du rôle',
       onlyOn: (role: string, tools: readonly string[], why: string | null) => `${role} ne tourne que sur ${tools.join(', ').replace(/, ([^,]*)$/, ' ou $1')}${why ? ` (${why})` : ''}.`,
+      rolesFailed: 'Ledge n’a pas pu lire les rôles.',
+      cannotHold: (tool: string, level: string, role: string) => `${tool} ne sait pas appliquer l’autonomie « ${level} » de ${role} : choisissez un autre agent.`,
+      unreadable: {
+        role: (role: string, _p: string, machine: string | null) => `Le rôle ${role} ne se lit pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
+        complement: (role: string, p: string, machine: string | null) => `Les consignes de ${role} pour ${p} ne se lisent pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
+        rules: (_role: string, p: string, machine: string | null) => `Les règles de ${p} ne se lisent pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`
+      },
+      roleTooLong: (role: string, p: string, n: number, machine: string | null) => `${role} et les textes de ${p} font ${thousands(n)} caractères, 5 000 au plus : à raccourcir ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
       roleNotOn: (role: string, machine: string) => `${role} n’existe pas sur ${machine} : la session partira sans rôle.`, roleNotIn: (role: string, p: string) => `${role} n’existe pas dans ${p} : la session partira sans rôle.`,
       project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
       placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',

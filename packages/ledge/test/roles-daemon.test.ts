@@ -84,6 +84,21 @@ describe('launching with a role', () => {
     expect(store.get(id)).toMatchObject({ role: 'teams', roleLabel: 'Teams', autonomy: 'auto' });
     expect(has(launched[0]!.command, '-a', 'never', '-s', 'workspace-write')).toBe(true);
   });
+  it('takes the first of the role’s agents installed when the front’s was only planned, without what was meant for that one', async () => {
+    put({ kind: 'role', role: 'relecteur' }, REVIEWER.replace('---\nRelis', 'outils: [cursor, codex]\nraison: habitude\nmodeles: { codex: gpt-5.5 }\n---\nRelis'));
+    await start(['codex']);
+    c.send({ type: 'session.launch', tool: 'cursor', cwd: work, role: 'relecteur' });
+    expect((await c.next('error')).message).toContain('Cursor Agent n’est pas installé');
+    c.send({ type: 'session.launch', tool: 'cursor', toolFromRole: true, model: 'auto', effort: 'high', cwd: work, role: 'relecteur' });
+    const s = store.get((await c.next('session.launched')).id)!;
+    expect(s).toMatchObject({ tool: 'codex', model: 'gpt-5.5' }); expect(s.effort).toBeUndefined();
+  });
+  it('leaves the role’s model out when the person chose the agent’s own default', async () => {
+    put({ kind: 'role', role: 'relecteur' }, REVIEWER.replace('---\nRelis', 'modeles: { claude: opus }\n---\nRelis'));
+    await start();
+    c.send({ type: 'session.launch', tool: 'claude', ownModel: true, cwd: work, role: 'relecteur' });
+    expect(store.get((await c.next('session.launched')).id)!.model).toBeUndefined();
+  });
   it('refuses an unknown or unreadable role, a level the tool cannot hold, and creates nothing', async () => {
     put({ kind: 'role', role: 'casse' }, '---\nlabel: C\nquand: c\nautonomie: totale\n---\nx');
     put({ kind: 'role', role: 'prudent' }, REVIEWER.replace('---\nRelis', 'autonomie: demander\n---\nRelis'));

@@ -433,6 +433,10 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 .launch-modal-rows .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 17px; }
 .launch-modal-rows .tx > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .launch-modal-rows .tx .mut { font-size: 11.5px; }
+/* A role that cannot be launched: its reason is read whole. */
+.launch-modal .launch-modal-pop button.off:disabled { opacity: 1; }
+.launch-modal-rows .off .tx > span:first-child { opacity: .5; }
+.launch-modal-rows .off .tx .mut { white-space: normal; }
 .launch-modal-rows .lg { flex: none; display: inline-flex; }
 .launch-modal-why { margin: 6px 9px; font-size: 12px; line-height: 17px; color: var(--muted-foreground); }
 .launch-modal-rows small { flex: none; font-size: 11px; color: var(--muted-foreground); }

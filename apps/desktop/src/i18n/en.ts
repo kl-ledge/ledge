@@ -1718,6 +1718,14 @@ export const en: Messages = {
     modal: {
       role: 'Role', noRole: 'No role', mission: role => `What should ${role} do?`, alsoRules: p => `Also gets the rules of ${p}.`, roleAutonomy: 'The role’s autonomy',
       onlyOn: (role, tools, why) => `${role} only runs on ${tools.join(', ').replace(/, ([^,]*)$/, ' or $1')}${why ? ` (${why})` : ''}.`,
+      rolesFailed: 'Ledge could not read the roles.',
+      cannotHold: (tool, level, role) => `${tool} cannot apply the « ${level} » autonomy of ${role}: choose another agent.`,
+      unreadable: {
+        role: (role, _p, machine) => `The role ${role} cannot be read: repair it ${machine ? `on ${machine}` : 'in Settings › Roles'}.`,
+        complement: (role, p, machine) => `What ${p} adds to ${role} cannot be read: repair it ${machine ? `on ${machine}` : 'in Settings › Roles'}.`,
+        rules: (_role, p, machine) => `The rules of ${p} cannot be read: repair them ${machine ? `on ${machine}` : 'in Settings › Roles'}.`
+      },
+      roleTooLong: (role, p, n, machine) => `${role} and the texts of ${p} make ${n.toLocaleString('en-US')} characters, 5,000 at most: shorten them ${machine ? `on ${machine}` : 'in Settings › Roles'}.`,
       roleNotOn: (role, machine) => `${role} does not exist on ${machine}: the session will start without a role.`, roleNotIn: (role, p) => `${role} does not exist in ${p}: the session will start without a role.`,
       project: 'Project', agent: 'Agent', model: 'Model', permissions: 'Permissions', message: 'First message',
       placeholder: 'What should the agent do? Optional: it can also wait for your first message.',

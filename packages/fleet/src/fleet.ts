@@ -109,9 +109,9 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   const attachmentAsks = new Map<string, string>();
   /** The broadcasts in flight, by the rid the front gave, in the order sent (an `error`, which names no rid, settles a machine's oldest). */
   const broadcasts = new Map<string, PendingBroadcast>();
-  /** `models.list` requestId -> the machine asked and the agent, so only its `models.listing` answers it (and a drop or a refusal answers « offline » or « outdated »). */
   /** `role.list` rid -> the machine asked, so only its answer is taken. Every other `role.*` is this machine's. */
   const roleLists = new Map<string, string>();
+  /** `models.list` requestId -> the machine asked and the agent, so only its `models.listing` answers it (and a drop or a refusal answers « offline » or « outdated »). */
   const modelLists = new Map<string, { machine: string; tool: Tool }>();
   /** `session.commands` requestId -> the machine asked and the session's qualified id, so only its listing answers it (a drop or a refusal answers « offline » or « outdated »). */
   const commandLists = new Map<string, { machine: string; id: string }>();
