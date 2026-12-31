@@ -136,6 +136,10 @@ describe('« Fusionner ensuite »', () => {
     fireEvent.click(within(agentCard()).getByRole('button', { name: 'Annuler la fusion' })); await settle();
     expect(onCancelMerge).toHaveBeenCalled(); expect(notify).toHaveBeenCalledWith('Fusion annulée');
   });
+  it.each(['merged', 'closed'] as const)('once the request is %s, nothing waits any more', async state => {
+    await page(pr({ state }), { mandate: { ...waiting({ reason: 'agent' }), state: 'stopped' } });
+    expect(document.querySelector('.prp-now')).not.toHaveTextContent('la fusion attend'); expect(screen.queryByRole('button', { name: 'Annuler la fusion' })).toBeNull();
+  });
   it('is given up from one place at a time, and from none when there is none', async () => {
     const { unmount } = await page(pr({ openThreads: 0 }), { mandate: waiting() }); expect(screen.getAllByRole('button', { name: 'Annuler la fusion' })).toHaveLength(1);
     unmount(); await page(pr(), { mandate: mandate() }); expect(screen.queryByRole('button', { name: 'Annuler la fusion' })).toBeNull();
