@@ -15,7 +15,7 @@ const GAP = 14, EDGE = 14, TOP = 12;
 const FOOT = 64;
 /** Under a circle: its name. */
 const NAME = 46;
-const WIDTH: Record<PopupKind, number> = { thread: 440, terminal: 760, pair: 440 };
+const WIDTH: Record<PopupKind, number> = { thread: 480, terminal: 760, pair: 440 };
 const HEIGHT: Record<PopupKind, number> = { thread: 620, terminal: 620, pair: 520 };
 
 const between = (low: number, v: number, high: number) => Math.max(low, Math.min(high, v));

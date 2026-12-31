@@ -590,7 +590,7 @@ describe('beside its agent', () => {
       const place = () => /(-?\d+)px (-?\d+)px/.exec(popup()!.style.translate)!.slice(1).map(Number) as [number, number];
       const middle = () => { const node = agent('Cleo').parentElement!, [x, , s] = world(); return (parseFloat(node.parentElement!.style.left) + parseFloat(node.style.left)) * s + x; };
       const [x] = place(), at = middle();
-      expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
+      expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
       // Its circle, then the space for the tail.
       expect(popup()!.dataset.side).toBe('right');
       expect(x - at).toBeGreaterThanOrEqual(54);
@@ -633,7 +633,7 @@ describe('the stage changes size', () => {
     resize(900);
     expect(middle()).toBeCloseTo(675, 0);
     expect(popup()!.dataset.side).toBe('left');
-    expect(left() + 440).toBeLessThan(675 - 40);
+    expect(left() + 480).toBeLessThan(675 - 40);
   });
 
   it.each([['moved by hand', true], ['whole in its window', false]])('no side free, on a board %s: the board slides', (_, moved) => {
@@ -642,8 +642,8 @@ describe('the stage changes size', () => {
     if (moved) bring(400); else click(screen.getByRole('button', { name: /^Fit/ }));
     resize(700);
     const x = left(), at = middle();
-    expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
-    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 440).toBeGreaterThan(50);
+    expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
+    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 480).toBeGreaterThan(50);
   });
 });
 
