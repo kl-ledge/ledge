@@ -3,7 +3,7 @@ import type { FleetPullRequest } from '@ledge/fleet';
 import { prFact, sectionOf, type Mandate, type PrDetail } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import { AgentCard } from './AgentCard';
-import { agoText, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
+import { agoText, pipeEnd, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
 import { personName } from './names';
 import { factText } from './factText';
 import type { PrAgent } from './PrPage';
@@ -37,6 +37,7 @@ export function PrRail({ pr, detail, conditions, agent, mandate, others, now, on
       default: return f.lacking[c.key];
     }
   };
+  const ended = pipeEnd(pr);
   const card = (title: ReactNode, body: ReactNode) => <section className="prp-cd"><h2 className="prp-h">{title}</h2><div className="prp-in">{body}</div></section>;
   return (
     <aside className="prp-rail">
@@ -45,7 +46,7 @@ export function PrRail({ pr, detail, conditions, agent, mandate, others, now, on
         {opinions.length > 0 && <div className="prp-op"><small>{f.opinions}</small>{opinions.map(o => <div key={o.author} className="prp-rw"><Avatar login={o.author} me={pr.me} /><span>{name(o.author)}</span><small>{f.opinion[o.opinion]}</small></div>)}</div>}
       </>)}
       {card(<>{f.pipeline} <span className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</span>{detail.jobs.length > 0 && <button type="button" className="prs-btn q" onClick={onPipeline}>{f.pipeDetail}</button>}</>,
-        pr.pipeline === 'none' && !detail.jobs.length ? <small>{f.noPipeline}</small> : <>{!!pr.stages?.length && <StageBars stages={pr.stages} />}<small>{pr.pipelineEndedAt ? f.ended(agoText(t, pr.pipelineEndedAt, now)) : f.pipeState[pr.pipeline]}</small></>)}
+        pr.pipeline === 'none' && !detail.jobs.length ? <small>{f.noPipeline}</small> : <>{!!pr.stages?.length && <StageBars stages={pr.stages} />}{ended ? <small>{f.ended(agoText(t, ended, now))}</small> : !pr.stages?.length && <small>{f.pipeState[pr.pipeline]}</small>}</>)}
       {(!review || mandate) && <AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />}
       {related.length > 0 && card(<>{f.sameTicket} <span className="prp-tk">{ticketOf(pr)}</span></>, related.map(r => {
         const fact = prFact(r);

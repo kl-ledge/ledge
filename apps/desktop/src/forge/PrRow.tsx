@@ -1,7 +1,7 @@
 import type { JSX, MouseEvent } from 'react';
 import type { Mandate, PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { agoText, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
+import { agoText, approvalsOf, Avatar, PIPE_TONE, pipeEnd, StageBars } from './bits';
 import { firstName, personName } from './names';
 import { deskFact, factAction, factText, factTone, type PrGesture } from './factText';
 import type { ShownPr } from './useForge';
@@ -57,6 +57,7 @@ export function PrRow({ pr, section, now, agent, texts = 0, mandate, current, ca
 
   const open = (e: MouseEvent) => onOpen(e.ctrlKey || e.metaKey);
   const own = (fn: () => void) => (e: MouseEvent) => { e.stopPropagation(); fn(); };
+  const ended = pipeEnd(pr);
   return (
     <div className={`prs-tr${current ? ' on' : ''}${pr.stale ? ' stale' : ''}`} role="row" data-pr={pr.id} onClick={open}>
       <div role="cell" className="ttl">
@@ -67,7 +68,7 @@ export function PrRow({ pr, section, now, agent, texts = 0, mandate, current, ca
       <div role="cell" className="com">{talk()}</div>
       <div role="cell" className="pipe">
         {!!pr.stages?.length && <StageBars stages={pr.stages} />}
-        <small><b className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</b>{pr.pipelineEndedAt ? `, ${ago(pr.pipelineEndedAt)}` : ''}</small>
+        <small><b className={PIPE_TONE[pr.pipeline]}>{f.pipeState[pr.pipeline]}</b>{ended ? `, ${ago(ended)}` : ''}</small>
       </div>
       <div role="cell" className="go">
         <span className={tone}>{factText(fact, t, pr.target, pr.me)}</span>

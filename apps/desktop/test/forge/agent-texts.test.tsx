@@ -63,8 +63,9 @@ describe('the answers an agent offers on one’s own request', () => {
     fireEvent.change(at().getByRole('textbox'), { target: { value: 'Oui, corrigé.' } });
     await click(at().getByRole('button', { name: 'Garder' }));
     expect(onText).toHaveBeenLastCalledWith({ id: 'r1', at: { kind: 'reply', threadId: 't1' }, body: 'Oui, corrigé.', state: 'kept', headSha: HEAD });
-    expect(at().getByText('✓ Gardé')).toBeTruthy(); expect(at().getByRole<HTMLTextAreaElement>('textbox').readOnly).toBe(true);
-    await click(at().getByRole('button', { name: 'Modifier' })); expect(texts()[0]!.state).toBe('proposed');
+    expect(at().getByText('✓ Gardé')).toBeTruthy(); expect(at().getByText('Oui, corrigé.').closest('textarea')).toBeNull(); expect(at().getByText('Réponse à Lea, sous ton nom')).toBeTruthy();
+    expect(card('Remarque t1').querySelector('.prp-ag :is(textarea, input)')).toBeNull();
+    await click(at().getByRole('button', { name: 'Modifier' })); expect(texts()[0]!.state).toBe('proposed'); expect(at().getByRole<HTMLTextAreaElement>('textbox').value).toBe('Oui, corrigé.');
     await click(at().getByRole('button', { name: 'Jeter' })); expect(texts()[0]!.state).toBe('dropped');
     expect(at().getByRole('button', { name: 'Résoudre' })).toBeTruthy();
   });

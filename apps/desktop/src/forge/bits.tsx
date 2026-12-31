@@ -24,6 +24,9 @@ export const PIPE_TONE: Record<PipeStatus, string> = { ok: 'ok', fail: 'bad', ru
 /** « il y a 2 h », never less than a minute. */
 export const agoText = (t: Messages, iso: string, now: number): string => t.forge.ago(Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000)));
 
+/** When its pipeline ended; nothing while one runs or waits, whose forge may still give the end of the one before. */
+export const pipeEnd = (pr: Pick<FleetPullRequest, 'pipeline' | 'pipelineEndedAt'>): string | undefined => (pr.pipeline === 'run' || pr.pipeline === 'wait' ? undefined : pr.pipelineEndedAt);
+
 /** Its approvals: who gave one, how many, how many it needs (undefined when the forge does not tell), and all that in words. */
 export function approvalsOf(pr: FleetPullRequest, t: Messages): { by: readonly string[]; given: number; required?: number; met: boolean; text: string } {
   const f = t.forge, fact = prFact(pr), by = pr.approvedBy ?? [], given = Math.max(by.length, pr.approvals.given);

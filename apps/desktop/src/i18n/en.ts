@@ -2787,7 +2787,7 @@ export const en: Messages = {
       absent: 'This repository is not on this PC: Ledge first clones it into its own folder, without touching yours.',
       where: 'Where to fix', inPlace: 'Fix in this request', next: 'Fix in a follow-up request, created once you agree',
       prompt: 'Instruction', mergeAfter: 'Merge afterwards, once everything is met',
-      reviewNote: (author) => `It does not touch the code. ${author ?? 'The author'} only sees what you publish.`, fixNote: 'It pushes its fixes. Its texts wait for your agreement.',
+      reviewNote: (author) => `It does not touch the code. ${author ?? 'The author'} only sees what you publish.`, fixNote: (branch) => `It pushes its fixes to ${branch === null ? 'a new branch' : `the branch ${branch}`}. Its texts wait for your agreement.`,
       refused: (kind, why) => `${kind} not handed over: ${why}`,
       reviewText: (ref) => `Review ${ref}: errors, forgotten cases, missing tests.`, checkText: (ref) => `Check that my comment on ${ref} has been dealt with, then review what changed since.`,
       threadsText: (n) => (n === 1 ? 'Deal with the open remark. Add a test.' : `Deal with the ${n} open remarks. Add a test for each.`),

@@ -29,9 +29,15 @@ export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.E
   return (
     <div className="prp-ag">
       <div className="prs-r">{writer && <ProviderLogo provider={writer.provider} size={18} />}<b>{text.why || (text.at.kind === 'request' ? f.followUpNote : f.agentOffers)}</b></div>
-      {text.at.kind === 'request' && <label className="l">{f.titleLabel}<input value={title} maxLength={500} readOnly={!editing} onChange={e => { setTyped(e.target.value); write(body); }} /></label>}
-      <label className="l">{label}<textarea rows={3} className="prp-area" value={body} readOnly={!editing} onChange={e => write(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing && editing && body.trim() && !gone) { e.preventDefault(); set('kept'); } }} /></label>
+      {/* Kept, or with nothing left to answer, it reads as what is said, not as a field. */}
+      {editing && gone === undefined ? <>
+        {text.at.kind === 'request' && <label className="l">{f.titleLabel}<input value={title} maxLength={500} onChange={e => { setTyped(e.target.value); write(body); }} /></label>}
+        <label className="l">{label}<textarea rows={3} className="prp-area" value={body} onChange={e => write(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing && body.trim()) { e.preventDefault(); set('kept'); } }} /></label>
+      </> : <>
+        {text.at.kind === 'request' && <div className="l">{f.titleLabel}<p>{title}</p></div>}
+        <div className="l">{label}<p>{body}</p></div>
+      </>}
       {gone ? <small className="bad">{gone}</small> : text.note && editing && <small className="bad">{f.sortAgain[text.note]}</small>}
       {stopped && <small className="bad">{text.state === 'unsure' ? f.unsure : f.notSent(text.error ?? '')}</small>}
       {error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error))}</small>}

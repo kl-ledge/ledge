@@ -3,7 +3,7 @@ import type { Fleet, FleetPullRequest } from '@ledge/fleet';
 import { sectionOf, type ForgeAction, type Mandate, type PrDetail, type PrText, type PrThread, type PrVerdict } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import type { Provider } from '../workspace/sessionTab';
-import { agoText, Avatar, Counts } from './bits';
+import { agoText, pipeEnd, Avatar, Counts } from './bits';
 import { AskReviewer, type AskForReview, type FindReviewers } from './AskReviewer';
 import { deskFact, factText } from './factText';
 import { AgentCard } from './AgentCard';
@@ -229,7 +229,8 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const canFix = !!onDelegate && section === 'mine' && !ended && !working && detail !== null && !detail.fork;
   const canAsk = !!reviewers && section === 'mine' && !ended;
   const banner = () => {
-    const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pr.pipelineEndedAt && pr.pipeline !== 'run' ? agoText(t, pr.pipelineEndedAt, at) : null);
+    const pipeEnded = pipeEnd(pr);
+    const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pipeEnded ? agoText(t, pipeEnded, at) : null);
     let title = factText(fact, t, pr.target, pr.me), note = `${pipe}.`;
     if (fact.kind === 'merged') { title = f.mergedInto(pr.target); note = detail?.afterMerge && detail.afterMerge !== 'none' ? `${f.afterMerge(pr.target, f.pipeState[detail.afterMerge].toLowerCase())}.` : ''; }
     else if (fact.kind === 'closed') note = '';

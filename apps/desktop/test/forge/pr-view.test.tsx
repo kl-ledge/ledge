@@ -57,6 +57,13 @@ describe('the table of « MR et PR »', () => {
     expect(cells(rows('Mes MR et PR')[0]!).slice(1, 3)).toEqual(['MPas exigée', 'Aucun commentaire']);
   });
 
+  it('a pipeline that runs or waits again has no end to tell', () => {
+    for (const [pipeline, said] of [['run', 'En cours'], ['wait', 'En attente']] as const) {
+      const r = show({ prs: [pr(3, { title: 'Garder le panier', pipeline, pipelineEndedAt: ago(20) })] });
+      expect(cells(rows('Mes MR et PR')[0]!)[3]).toBe(said); r.unmount();
+    }
+  });
+
   it('« Toutes » shows the rest; the counts follow the repository and the search, not the choice', () => {
     show();
     const group = screen.getByRole('group', { name: 'Filtrer' });

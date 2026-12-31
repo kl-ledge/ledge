@@ -124,6 +124,20 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     await shot('texts');
     await mine.locator('.prp-ag').last().scrollIntoViewIfNeeded();
     await shot('texts-suite');
+    // What asks for a look: a text to sort again, one whose thread is gone, a merge given up or not confirmed, a copy kept.
+    app.put([mandate(MINE)], { [MINE.url]: [{ ...REPLIES[0]!, note: 'answered' }, { ...REPLIES[1]!, at: { kind: 'reply', threadId: 'gone' } }] });
+    await expect(mine.locator('.prp-ag .bad')).toHaveCount(2);
+    await mine.locator('.prp-ag').first().scrollIntoViewIfNeeded();
+    await shot('texts-again');
+    await mine.locator('.prp-ag').last().scrollIntoViewIfNeeded();
+    await expect(mine.locator('.prp-ag').last().getByRole('textbox')).toHaveCount(0);
+    await shot('texts-gone');
+    for (const [name, extra] of [['merge-cancelled', { mergeAfter: { state: 'cancelled', until: ago(0), reason: 'pipeline' } }], ['merge-unsure', { mergeAfter: { state: 'cancelled', until: ago(0), reason: 'forge' } }],
+      ['copy-kept', { kept: { path: '/w/copies/shop-218', why: 'unpushed' } }]] as const) {
+      app.put([mandate(MINE, extra)]);
+      await expect(mine.locator('.prp-in .fin')).toBeVisible();
+      await shot(name);
+    }
     await page.getByRole('tab', { name: en ? 'MRs and PRs' : 'MR et PR' }).click();
     await app.row(PLANNED.title).locator('.com').click();
     app.put([mandate(PLANNED, { mergeAfter: { state: 'waiting', until: ago(-9000) } })]);
@@ -136,5 +150,8 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     await expect(theirs.locator('.prp-mine.ag')).toBeVisible();
     await flat(theirs);
     await shot('review');
+    app.put([mandate(THEIRS, { kind: 'review' })], { [THEIRS.url]: [{ ...REMARK, note: 'moved' }] });
+    await expect(theirs.locator('.prp-mine .bad')).toBeVisible();
+    await shot('review-moved');
   });
 }

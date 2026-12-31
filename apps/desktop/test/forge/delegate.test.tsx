@@ -14,7 +14,7 @@ beforeEach(() => { localStorage.clear(); forgetModels(); });
 afterEach(cleanup);
 
 const thread = (id: string, author = 'lea.martin', extra: Partial<PrThread> = {}): PrThread => ({ id, resolvable: true, resolved: false, file: 'src/cart.ts', line: 14, comments: [{ author, at: '2026-12-31T10:00:00Z', body: 'Pourquoi ?' }], ...extra } as PrThread);
-const PR = { ref: '!218', title: 'Garder le panier', repo: 'boutique/api', target: 'main', author: 'ana', me: 'ana' };
+const PR = { ref: '!218', title: 'Garder le panier', repo: 'boutique/api', branch: 'feat/218', target: 'main', author: 'ana', me: 'ana' };
 const OTTO = { id: 'local:otto', name: 'Otto', provider: 'anthropic' as const };
 
 function open(o: Partial<DelegateModalProps> & { roles?: boolean; files?: RoleFile[]; lang?: 'fr' | 'en' } = {}) {
@@ -114,7 +114,12 @@ describe('a request to correct', () => {
     const { user, sent } = open({ failedJob: 'lint' });
     expect(merge()!.checked).toBe(false); await user.click(merge()!);
     expect(await sent()).toMatchObject({ mergeAfter: true });
-    expect(screen.getByText('Il pousse ses corrections. Ses textes attendent ton accord.')).toBeTruthy();
+    expect(screen.getByText('Il pousse ses corrections sur la branche feat/218. Ses textes attendent ton accord.')).toBeTruthy();
+  });
+  it('says where it pushes: a new branch for a follow-up request', async () => {
+    const { user } = open({ threads: [thread('t1')] });
+    await user.click(radio(/^Corriger dans une MR de suite/)!);
+    expect(screen.getByText('Il pousse ses corrections sur une nouvelle branche. Ses textes attendent ton accord.')).toBeTruthy();
   });
 });
 

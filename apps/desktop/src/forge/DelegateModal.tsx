@@ -18,7 +18,7 @@ export interface Delegation { session?: string; launch?: AgentChoice; kind: 'fix
 export interface DelegateModalProps {
   client: DaemonClient; /** This PC's. */ daemon: DaemonInfo | null; usage: { groups: readonly UsageGroup[]; threshold: number; now: number };
   /** The project its repository is filed in, for its roles and the model remembered there. */ project: Pick<Project, 'id' | 'name'> | null;
-  pr: Pick<PullRequest, 'ref' | 'title' | 'repo' | 'target' | 'author' | 'me'> & Partial<Pick<PullRequest, 'forge'>>;
+  pr: Pick<PullRequest, 'ref' | 'title' | 'repo' | 'branch' | 'target' | 'author' | 'me'> & Partial<Pick<PullRequest, 'forge'>>;
   kind: 'fix' | 'review'; /** The threads it is to answer: every open one, or `only` the one whose button was pressed. */ threads: readonly PrThread[]; only?: boolean;
   /** The job that fails, unless the code cannot be the cause. */ failedJob?: string; conflict?: boolean; /** Reviewed by the owner before, and changed since. */ again?: boolean;
   /** The session already on its branch. */ present: (PrAgent & { id: string }) | null; /** Its repository is on this PC. */ here: boolean;
@@ -77,7 +77,7 @@ export function DelegateModal({ client, daemon, usage, project, pr, kind, thread
         </div>}
         <label className="prd-l">{d.prompt}<textarea rows={3} value={prompt} onChange={e => setPrompt(e.target.value)} /></label>
         {!review && <label className="prd-c"><input type="checkbox" checked={mergeAfter} onChange={e => setMergeAfter(e.target.checked)} />{d.mergeAfter}</label>}
-        <p className="prd-note">{review ? d.reviewNote(pr.author ? firstName(pr.author) : null) : d.fixNote}</p>
+        <p className="prd-note">{review ? d.reviewNote(pr.author ? firstName(pr.author) : null) : d.fixNote(followUp ? null : pr.branch)}</p>
         {said && <p className="prd-note bad" role="alert">{said}</p>}
         <div className="prd-foot"><button type="button" className="prs-btn l" onClick={onClose}>{t.forge.cancel}</button><button type="submit" className="prs-btn l pri" disabled={off}>{t.forge.gesture.delegate}</button></div>
       </form>

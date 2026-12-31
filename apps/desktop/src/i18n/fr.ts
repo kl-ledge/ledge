@@ -2997,7 +2997,7 @@ export const fr = {
       absent: 'Ce dépôt n’est pas sur ce PC : Ledge le clone d’abord dans son dossier, sans toucher aux tiens.',
       where: 'Où corriger', inPlace: 'Corriger dans cette MR', next: 'Corriger dans une MR de suite, créée après ton accord',
       prompt: 'Consigne', mergeAfter: 'Fusionner ensuite, quand tout est réuni',
-      reviewNote: (author: string | null) => `Il ne touche pas au code. ${author ?? 'L’auteur'} ne voit que ce que tu publies.`, fixNote: 'Il pousse ses corrections. Ses textes attendent ton accord.',
+      reviewNote: (author: string | null) => `Il ne touche pas au code. ${author ?? 'L’auteur'} ne voit que ce que tu publies.`, /** `branch`: null, a new one, for a follow-up request. */ fixNote: (branch: string | null) => `Il pousse ses corrections sur ${branch === null ? 'une nouvelle branche' : `la branche ${branch}`}. Ses textes attendent ton accord.`,
       refused: (kind: string, why: string) => `${kind} non confiée : ${why}`,
       reviewText: (ref: string) => `Relis ${ref} : erreurs, cas oubliés, tests manquants.`, checkText: (ref: string) => `Vérifie que mon commentaire sur ${ref} est bien traité, puis relis ce qui a changé depuis.`,
       threadsText: (n: number) => (n === 1 ? 'Traite la remarque ouverte. Ajoute un test.' : `Traite les ${n} remarques ouvertes. Ajoute un test pour chacune.`),
