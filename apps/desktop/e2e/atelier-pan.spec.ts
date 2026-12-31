@@ -32,7 +32,7 @@ interface Work {
   repainted: number;
   /** Surface of the layers, in windows. */
   surface: number;
-  /** Elements of the board under a filter, blurred or blurring what is behind them. */
+  /** Elements of the board, and what the styles add before and after them, under a filter: blurred or blurring what is behind them. */
   filtered: number;
   /** Milliseconds of processor spent in the page's scripts, whatever else the machine does meanwhile. */
   script: number;
@@ -44,6 +44,24 @@ const MOST = { layouts: 5, orders: 2650, repainted: 570, surface: 4, filtered: 8
 const over = (w: Work) => (Object.keys(MOST) as (keyof typeof MOST)[]).filter(k => w[k] > MOST[k]);
 
 interface Layer { layerId: string; width: number; height: number; drawsContent: boolean; paintCount: number }
+
+interface TraceEvent { name: string; pid: number; tid: number; ts: number; dur?: number; tdur?: number }
+
+/** What runs the page's scripts. What waits behind a promise is in no FunctionCall, but in the frame, the event or the timer that made it. */
+const SCRIPT = new Set(['FireAnimationFrame', 'EventDispatch', 'TimerFire', 'FunctionCall', 'RunMicrotasks', 'EvaluateScript']);
+
+/** Milliseconds of processor in the scripts. One can run inside another: only the outer one counts, or its time would count twice. */
+function scriptOf(events: TraceEvent[]): number {
+  const until = new Map<string, number>();
+  let sum = 0;
+  for (const e of events.filter(e => SCRIPT.has(e.name) && e.dur !== undefined).sort((a, b) => a.ts - b.ts || b.dur! - a.dur!)) {
+    const thread = `${e.pid}:${e.tid}`;
+    if (e.ts < (until.get(thread) ?? 0)) continue;
+    until.set(thread, e.ts + e.dur!);
+    sum += (e.tdur ?? e.dur!) / 1000;
+  }
+  return sum;
+}
 
 /** Opens the board and takes it in hand. */
 async function hold(page: Page): Promise<{ x: number; y: number }> {
@@ -61,9 +79,9 @@ async function hold(page: Page): Promise<{ x: number; y: number }> {
 /** Pans for sixty frames, and counts. */
 async function pan(page: Page, cdp: CDPSession, at: { x: number; y: number }): Promise<Work> {
   let layers: Layer[] = [];
-  const events: { name: string; tdur?: number }[] = [];
+  const events: TraceEvent[] = [];
   const onLayers = (e: { layers?: Layer[] }) => { if (e.layers) layers = e.layers; };
-  const onEvents = (e: { value: object[] }) => { events.push(...(e.value as typeof events)); };
+  const onEvents = (e: { value: object[] }) => { events.push(...(e.value as TraceEvent[])); };
   cdp.on('LayerTree.layerTreeDidChange', onLayers);
   cdp.on('Tracing.dataCollected', onEvents);
   await cdp.send('LayerTree.enable');
@@ -99,9 +117,9 @@ async function pan(page: Page, cdp: CDPSession, at: { x: number; y: number }): P
   await cdp.send('LayerTree.disable');
   cdp.off('LayerTree.layerTreeDidChange', onLayers);
   cdp.off('Tracing.dataCollected', onEvents);
-  const filtered = await stage(page).evaluate(el => [...el.querySelectorAll('.board-world *')].filter(x => { const s = getComputedStyle(x); return s.filter !== 'none' || s.backdropFilter !== 'none'; }).length);
+  const filtered = await stage(page).evaluate(el => [...el.querySelectorAll('.board-world *')].flatMap(x => [undefined, '::before', '::after'].map(part => getComputedStyle(x, part))).filter(s => s.content !== 'none' && (s.filter !== 'none' || s.backdropFilter !== 'none')).length);
   const work: Work = { ...seen, ms: Math.round(seen.ms), layouts: events.filter(e => e.name === 'Layout').length, orders, repainted, surface: Math.round(surface * 100) / 100, filtered,
-    script: Math.round(events.reduce((sum, e) => sum + (e.name === 'FunctionCall' ? (e.tdur ?? 0) / 1000 : 0), 0)) };
+    script: Math.round(scriptOf(events)) };
   console.log(`pan of 30 agents, sixty frames: ${JSON.stringify(work)}`);
   return work;
 }
@@ -120,12 +138,14 @@ test('30 agents: a pan draws nothing again and stays light', { tag: '@alone' }, 
 });
 
 /** What would make a pan heavy, and what must see it. */
-const HEAVY: { name: string; css?: string; each?: 'layout' | 'script'; seen: keyof typeof MOST }[] = [
+const HEAVY: { name: string; css?: string; each?: 'layout' | 'script' | 'promise'; seen: keyof typeof MOST }[] = [
   { name: 'agents under a blur', css: '.board-agent { filter: blur(.4px) }', seen: 'filtered' },
   { name: 'names that blur what is behind them', css: '.board-label { backdrop-filter: blur(8px) }', seen: 'filtered' },
+  { name: 'glass laid over the agents by the styles', css: '.board-agent::before { content: ""; position: absolute; inset: 0; backdrop-filter: blur(8px) }', seen: 'filtered' },
   { name: 'wide shadows', css: '.board-agent { box-shadow: 0 0 60px 20px rgb(0 0 0 / .4) }', seen: 'surface' },
   { name: 'a layout at each frame', each: 'layout', seen: 'layouts' },
   { name: 'twenty milliseconds of script at each frame', each: 'script', seen: 'script' },
+  { name: 'twenty milliseconds behind a promise at each frame', each: 'promise', seen: 'script' },
 ];
 
 test('a pan made heavy on purpose is seen', { tag: '@alone' }, async ({ page }) => {
@@ -136,9 +156,11 @@ test('a pan made heavy on purpose is seen', { tag: '@alone' }, async ({ page }) 
     await page.evaluate(each => {
       const w = window as typeof window & { heavy?: number }, world = document.querySelector<HTMLElement>('.board-world')!;
       let n = 0;
+      const burn = () => { for (const end = performance.now() + 20; performance.now() < end;); };
       const frame = () => {
         if (each === 'layout') { world.style.paddingLeft = `${n++ % 2}px`; void world.offsetWidth; }
-        if (each === 'script') for (const end = performance.now() + 20; performance.now() < end;);
+        if (each === 'script') burn();
+        if (each === 'promise') void Promise.resolve().then(burn);
         w.heavy = requestAnimationFrame(frame);
       };
       if (each) frame();
