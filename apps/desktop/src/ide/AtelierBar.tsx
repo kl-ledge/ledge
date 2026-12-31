@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, Ref } from 'react';
 import type { ProjectColor } from '@ledge/protocol';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
@@ -12,6 +12,8 @@ export interface AtelierBarProps {
   filter: { name: string; color: ProjectColor | null } | null; onClearFilter(): void;
   /** « Projets | Rigs » (R1): null hides it (no rig, OpenRig not installed). */
   grouping: Grouping | null; onGrouping(g: Grouping): void;
+  /** Given the place the board puts its counters in, between the filter and the choices. */
+  countersRef?: Ref<HTMLSpanElement>;
   helpers: boolean; onHelpers(): void;
   paused: boolean; onPaused(): void;
   /** « Détacher »: the atelier tab, alone, in a new window (lot 9, v27). */
@@ -35,6 +37,7 @@ export function AtelierBar(p: AtelierBarProps): JSX.Element {
           <button type="button" aria-label={t.crumb.clearFilter} title={t.crumb.clearFilter} onClick={p.onClearFilter}><Icon d={ICONS.close.d} size={12} /></button>
         </span>
       </>}
+      <span ref={p.countersRef} className="ide-abar-sp" />
       {p.grouping && (
         <span className="ide-abar-seg" role="radiogroup" aria-label={t.top.grouping}>
           {(['projects', 'rigs'] as const).map(g => (
@@ -42,7 +45,6 @@ export function AtelierBar(p: AtelierBarProps): JSX.Element {
           ))}
         </span>
       )}
-      <span className="ide-abar-sp" />
       <button type="button" className="ide-abar-btn" onClick={p.onHelpers}>{p.helpers ? t.top.helpersHide : t.top.helpersShow}</button>
       <button type="button" className="ide-abar-icon" aria-pressed={p.paused} aria-label={p.paused ? t.top.play : t.top.pause} title={p.paused ? t.top.play : t.top.pause} onClick={p.onPaused}>
         <Icon d={p.paused ? SHELL_ICONS.play : SHELL_ICONS.pause} size={14} />

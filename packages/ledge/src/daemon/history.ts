@@ -22,7 +22,8 @@ export { crossSession } from './crossSession.js';
 /** Native tracking (spec 2026-10-13 §3–4): one thread per session, reduced from the events the store applies. */
 export const MAX_ITEMS = 400;
 export const SYNC_MS = 1000;
-type Listener = (id: string, item: ThreadItem) => void;
+/** `added`: the item is new to the thread, not one put again with a change. */
+type Listener = (id: string, item: ThreadItem, added: boolean) => void;
 
 /** What an action's row shows when unfolded: the command, or the input as JSON. */
 function inputText(input: Record<string, unknown> | undefined): string | undefined {
@@ -680,7 +681,7 @@ export class History {
     if (at >= 0) items[at] = item; else items.push(item);
     if (!this.marked.has(id)) this.saveMarks(id);
     this.threads.set(id, items.length > MAX_ITEMS ? items.slice(items.length - MAX_ITEMS) : items);
-    for (const l of this.listeners) { try { l(id, item); } catch (e) { log(`history listener failed: ${(e as Error).message}`); } }
+    for (const l of this.listeners) { try { l(id, item, at < 0); } catch (e) { log(`history listener failed: ${(e as Error).message}`); } }
     const line = JSON.stringify(item) + '\n';
     this.writes = this.writes.then(() => mkdir(this.dir, { recursive: true })).then(() => appendFile(join(this.dir, `${id}.jsonl`), line)).catch(e => log(`history not written for ${id}: ${(e as Error).message}`));
     return item;

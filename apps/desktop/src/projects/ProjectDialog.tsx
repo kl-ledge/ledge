@@ -13,7 +13,7 @@ const NO_STATE: Projects = { projects: [], rules: [] };
 /** What the editor shows, for the dialog's title: its form, Ledge's scan, or a proposal (`target`: the project it adds to, by name). */
 export type EditorPhase = { kind: 'form' } | { kind: 'scan' } | { kind: 'proposal'; target: string | null };
 
-/** The project editor's dialog (sidebar « + », a table's « Modifier le projet », « Ranger dans… › Nouveau projet… », the New session form).
+/** The project editor's dialog (sidebar « + », a zone's « Modifier le projet », « Ranger dans… › Nouveau projet… », the New session form).
  *  The draft is taken once, at opening: an unknown project closes the dialog, but one deleted elsewhere while it is edited stays,
  *  and the editor says so on « Enregistrer ». « Supprimer le projet » turns the editor into its deletion view, titled « Supprimer {nom} »;
  *  `startDeleting` (Settings › Projects' « Supprimer ») opens a project straight on that view, and its « Annuler » closes the dialog.

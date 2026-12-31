@@ -30,7 +30,8 @@ import { ArchivedBanner } from '../manage/ArchivedBanner';
 import type { SessionActions } from '../manage/useSessionActions';
 import { Reply } from './Reply';
 import { SessionBar } from './SessionBar';
-import { failAsking, forgetAsides } from './asides';
+import { failAsking, holdAsides } from './asides';
+import { SESSION_VIEWS } from './views';
 import { usePublishTabExtras } from '../ide/tabExtras';
 import { reliefFailedShown, reliefText } from './relief';
 import type { Link } from '../workspace/model';
@@ -58,7 +59,7 @@ export interface SessionPageProps {
   items: ThreadItem[] | undefined;
   nav: NavState; dispatch(a: NavAction): void;
   decisions: Decisions; waits: ReadonlyMap<string, Wait>;
-  /** An archived session's banner: Reprendre, Remettre à la table, Supprimer…. */
+  /** An archived session's banner: Reprendre, Restaurer, Supprimer…. */
   actions: SessionActions;
   memory: SessionMemory; notify(text: string): void;
   /** « N sous-agents »: show this agent's subagents in the sidebar tree. */
@@ -86,6 +87,9 @@ export interface SessionPageProps {
   client: DaemonClient;
   /** In an IDE tab (R4, lot 3 option A): no heading (the tab, its bar and its menu say what it held), no right panel (O is not taken). */
   ide?: boolean;
+  /** In the Atelier's popup: as in an IDE tab, with the thread, the decisions, the plan and the reply alone. No bar under the session,
+   *  and beside the thread only a plan, over it; what else would open there opens in the session's own tab. */
+  compact?: true;
   /** Read only with `ide`, for the bottom bar: the project line (projectLabel), the colour of the linked group showing this
    *  session's Changes (null: none), and « +N −N », which opens them beside. */
   project?: string; besideLink?: Link | null; /** « +N −N », or « Toutes les modifications » on `path`: the session's Changes tab beside. */ onChanges?(path?: string): void;
@@ -112,7 +116,6 @@ const noop = () => {};
 
 /** The failed handover strip's sign (#40 D10). */
 const RELIEF_ALERT = ['M12 3 2 20h20z', 'M12 10v4', 'M12 17h.01'];
-const VIEWS: ReadonlyArray<{ view: SessionView; icon: readonly string[] }> = [{ view: 'thread', icon: SHELL_ICONS.thread }, { view: 'terminal', icon: SHELL_ICONS.terminal }];
 
 /** A session's page, or one of its subagents' (session.tsx SessionPage): the heading and its Fil | Terminal switch, then the
  *  flat thread, the pinned request and the reply, beside the thread the side pane's documents and changes, and on top of it
@@ -121,7 +124,8 @@ const VIEWS: ReadonlyArray<{ view: SessionView; icon: readonly string[] }> = [{ 
 export function SessionPage(p: SessionPageProps): JSX.Element {
   const pack = usePack();
   const backdrop = useMemo(() => backdropOf(pack, p.session.tool, p.session.id) as CSSProperties | undefined, [pack, p.session.tool, p.session.id]);
-  const { session, helper, items, memory } = p;
+  const { session, helper, items, memory, compact = false } = p;
+  const ide = p.ide || compact;
   const { t, lang } = useI18n();
   const th = t.session.thread;
   const offline = session.offline === true;
@@ -197,6 +201,13 @@ export function SessionPage(p: SessionPageProps): JSX.Element {
   }, [onView]);
   p.api.current = { showInThread };
 
+  // A popup opened or turned on the agent's screen gives it the keyboard.
+  useEffect(() => {
+    if (!compact || view !== 'terminal') return;
+    const frame = requestAnimationFrame(() => focusAgentView(store, session.id));
+    return () => cancelAnimationFrame(frame);
+  }, [compact, view, store, session.id]);
+
   /* The work plan: the shown thread's latest list (a subagent's own), folded until the reader unfolds it. */
   const todos = useMemo(() => (items ? latestTodos(items, helper?.id) : null), [items, helper?.id]);
   const [todoOpen, setTodoOpen] = useState(false);
@@ -219,11 +230,16 @@ export function SessionPage(p: SessionPageProps): JSX.Element {
   }, [onView]);
   // Windows without WSL: no documents for this PC's sessions (mockup §7); nothing opens one, nothing links one.
   const documents = documentsOpenFor(session.machineId);
-  const openDoc = useCallback((path: string) => { if (documents) openTab({ kind: 'doc', path }); }, [openTab, documents]);
+  const { dispatch } = p;
+  const openDoc = useCallback((path: string) => {
+    if (!documents) return;
+    if (compact) dispatch({ type: 'open', id: session.id, doc: path }); else openTab({ kind: 'doc', path });
+  }, [openTab, documents, compact, dispatch, session.id]);
   // Arriving with a file to show (a request's source, docs/mockups/ledge-human-operator-ab-lot1.html): each arrival opens it once.
   const arrivedDoc = p.nav.place.kind === 'session' ? p.nav.place.doc : undefined;
-  useEffect(() => { if (arrivedDoc) openDoc(arrivedDoc); }, [p.nav.place, arrivedDoc, openDoc]);
-  const openDiff = useCallback((path: string) => openTab({ kind: 'diff', path }), [openTab]);
+  useEffect(() => { if (arrivedDoc && !compact) openDoc(arrivedDoc); }, [p.nav.place, arrivedDoc, compact, openDoc]);
+  const beside = useRef(p.onChanges); beside.current = p.onChanges;
+  const openDiff = useCallback((path: string) => { if (compact) beside.current?.(path); else openTab({ kind: 'diff', path }); }, [openTab, compact]);
   const openPlan = useCallback((key: string) => openTab({ kind: 'plan', key }), [openTab]);
     // « Répondre à Bix » on an OpenRig message (decision 1): Bix's composer, prefixed « À propos de : « … » », a blank line,
   // the cursor under it; what was already typed there stays after it. The user writes as themselves, never as this seat.
@@ -262,6 +278,7 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const convOpen = active?.kind === 'conv' ? active.peer : null;
   const helperOpen = paneShown && active?.kind === 'helper' ? active.id : null;
   const openHelper = (id: string) => {
+    if (compact) { p.dispatch({ type: 'open', id: session.id, helper: id }); return; }
     const target = tabId({ kind: 'helper', id });
     if (paneShown && activeTab === target) closeTab(target);
     else openTab({ kind: 'helper', id });
@@ -483,8 +500,8 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
     if (e.key === 'Escape' && paneShown) { closeTab(activeTab!); return true; }
     if (replyKeys.current?.(e)) return true;
     // In an IDE tab on Terminal, the reply is not there: Y / N still answer a permission the page's own agent waits on.
-    if (p.ide && view === 'terminal' && termDecides(e)) return true;
-    if (!p.ide && (e.key === 'o' || e.key === 'O')) { p.onPanel(); return true; }
+    if (ide && view === 'terminal' && termDecides(e)) return true;
+    if (!ide && (e.key === 'o' || e.key === 'O')) { p.onPanel(); return true; }
     if (e.key === 'F2' && helper === null && p.onRename) { p.onRename(session); return true; }
     const k = e.key.toLowerCase();
     if (k !== 'j' && k !== 'k') return false;
@@ -527,14 +544,14 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const termExternal = view === 'terminal' && agent.mode.kind !== 'browser' && agent.mode.kind !== 'offline' && agent.mode.kind !== 'native';
   // In an IDE tab there is no heading (lot 3, option A): the bar says where the screen runs, the relief under way, the
   // subagents and the browser; the tab's menu the external terminal, the relief's sessions and the Story / Objectif.
-  usePublishTabExtras(p.ide ? { external: termExternal, tags } : null);
+  usePublishTabExtras(ide && !compact ? { external: termExternal, tags } : null);
   // An aside Ledge could not read is in the agent's screen: its Terminal view.
   // Stable, so the memoised thread is not rendered again for it.
   const toTerminal = useRef(switchView); toTerminal.current = switchView;
   const onAsideTerminalStable = useCallback(() => toTerminal.current('terminal', true), []);
   const onAsideTerminal = seat === 'stopped' ? undefined : onAsideTerminalStable;
-  // Asides do not outlive the session's page (its tab): they are outside the thread (#41).
-  useEffect(() => () => forgetAsides(session.id), [session.id]);
+  // Asides do not outlive the session's last page (its tab, a popup): they are outside the thread (#41).
+  useEffect(() => holdAsides(session.id, compact), [session.id, compact]);
   // Offline, an aside still waiting will not be answered: the daemon keeps them in memory only.
   useEffect(() => { if (session.offline === true) failAsking(session.id); }, [session.offline, session.id]);
   // Active subagents dock above the reply field (docs/mockups/ledge-subagents-dock.html, D1–D7).
@@ -543,19 +560,19 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const dockDetached = shown !== undefined || hasQueue || offline || session.source === 'hook_only';
   // The session bar goes in the reply field's bottom row when there is a field (#41).
   // D4: when the subagents dock is shown above the field, drop the duplicate kids pill from the bar; keep it on Terminal.
-  const barInField = !!p.ide && view === 'thread' && !archived && seat === null && session.offline !== true && session.source !== 'hook_only' && !helper;
+  const barInField = ide && view === 'thread' && !archived && seat === null && session.offline !== true && session.source !== 'hook_only' && !helper;
   const sessionBar = (inField: boolean) => (
     <SessionBar client={p.client} session={session} project={p.project ?? ''} files={files} besideLink={p.besideLink ?? null} notify={p.notify} onChanges={() => p.onChanges?.()}
       mockups={p.ide && p.onMockups && (p.mockupsCount ?? 0) > 0 ? { count: p.mockupsCount!, link: p.mockupsLink ?? null, open: p.onMockups } : null} pr={p.pr ?? null} onPr={p.onPr ?? noop} prUnknown={p.prUnknown ?? null} prMachine={p.prMachine ?? ''} onPrUnknown={p.onPrUnknown ?? noop}
       terminal={termChip ? (agent.remote ? t.session.terminal.remote(agent.host) : t.session.terminal.local) : null}
-      kids={showDock ? 0 : kids.length} onShowKids={p.onShowKids} browser={pill === null ? null : { pill, captures: captures.length }} onBrowser={() => openCapture(null)} inField={inField} />
+      kids={showDock ? 0 : kids.length} onShowKids={p.onShowKids} browser={pill === null || compact ? null : { pill, captures: captures.length }} onBrowser={() => openCapture(null)} inField={inField} />
   );
   return (
     <DocumentsOpen.Provider value={documents}>
     <section className="conversation session-page" style={backdrop} data-backdrop={backdrop ? '' : undefined} data-session={session.id} data-helper={helper?.id}>
-      {!p.ide && <div className="pane-heading">
+      {!ide && <div className="pane-heading">
         <div className="view-switch" role="tablist" aria-label={t.session.views.label}>
-          {VIEWS.map(({ view: v, icon }) => { const gone = v === 'terminal' && seat === 'stopped'; return (
+          {SESSION_VIEWS.map(({ view: v, icon }) => { const gone = v === 'terminal' && seat === 'stopped'; return (
             <button key={v} type="button" role="tab" id={`session-tab-${v}`} aria-selected={view === v} tabIndex={view === v ? 0 : -1}
               {...(gone ? { 'aria-disabled': true, title: t.top.terminalGone } : {})} onClick={() => { if (!gone) switchView(v, true); }} onKeyDown={onTabKey}>
               <Icon d={icon} size={13} />{t.session.views[v]}
@@ -600,7 +617,7 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
       <div className={cls('session-split', paneShown && 'has-pane')} style={{ '--split': `${p.split * 100}%`, '--reply-h': `${replyH}px` } as CSSProperties}>
         <div className="session-main" ref={main}>
           {/* On the thread, the panel keeps its lot 6a name (« Fil de la session »); on the changes, the tab names it. */}
-          <div className="session-body" role="tabpanel" tabIndex={-1} {...(view === 'thread' ? { 'aria-label': th.label } : p.ide ? { 'aria-label': t.session.views.terminal } : { 'aria-labelledby': 'session-tab-terminal' })}>
+          <div className="session-body" role="tabpanel" tabIndex={-1} {...(view === 'thread' ? { 'aria-label': th.label } : ide ? { 'aria-label': t.session.views.terminal } : { 'aria-labelledby': 'session-tab-terminal' })}>
             <div className="messages session-thread" ref={scroller} data-thread-focus data-keep-scroll tabIndex={-1} onScroll={onScroll} hidden={view !== 'thread'}>
               {seat !== null ? <SeatNote stopped={seat === 'stopped'} onOpenRig={() => p.dispatch({ type: 'openrig', section: 'topology', machine: session.machineId ?? 'local' })} /> : <>
               {todos && <TodoBar todos={todos} open={todoOpen} onToggle={toggleTodos} live={!offline} />}
@@ -613,8 +630,8 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
               {items === undefined ? <p className="thread-note muted">{offline ? th.notLoaded : th.loading}</p>
                 : xs.length === 0 ? <p className="thread-note muted">{th.empty}</p>
                 : <Thread client={p.client} session={session} helper={helper} items={items} xs={shownXs} now={times} unread={unread.current ?? null} since={since} dispatch={p.dispatch}
-                    flash={flash?.id ?? null} onChange={openDiff} onCapture={documents ? onCapture : undefined} onDocument={openDoc} planOpen={planOpen} onPlan={openPlan} onResult={showInThread}
-                    convOpen={convOpen} onConversation={helper ? undefined : openConversation} waiting={waiting} onReplyTo={replyTo} onTerminal={onAsideTerminal} />}
+                    flash={flash?.id ?? null} onChange={openDiff} onCapture={documents && !compact ? onCapture : undefined} onDocument={openDoc} planOpen={planOpen} onPlan={openPlan} onResult={showInThread}
+                    convOpen={convOpen} onConversation={helper || compact ? undefined : openConversation} waiting={waiting} onReplyTo={replyTo} onTerminal={onAsideTerminal} />}
               </>}
             </div>
             {view === 'terminal' && (
@@ -632,12 +649,12 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
             </div>
           )}
           {view === 'thread' && !archived && seat === null && <Reply session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
-            notify={p.notify} dispatch={p.dispatch} focusOnArrival={place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!p.ide} ide={p.ide}
+            notify={p.notify} dispatch={p.dispatch} focusOnArrival={compact ? shown === undefined : place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!ide} ide={ide} compact={compact}
             bar={barInField ? sessionBar(true) : undefined}
             dock={showDock ? <SubagentsDock session={session} items={items} helpers={kids} hasPending={shown !== undefined} detached={dockDetached} activeHelperId={helperOpen} onOpenHelper={openHelper} now={times} offline={offline} /> : undefined} />}
           {/* In an IDE tab, where there is no reply field (the Terminal view, a subagent's page, offline, read only, an OMP seat): the
               model, the context, where it works, and its changes, under the session (#41: with a field, they are in its bottom row). */}
-          {p.ide && !barInField && sessionBar(false)}
+          {p.ide && !compact && !barInField && sessionBar(false)}
         </div>
         {paneShown && (
           <SidePane tabs={tabs} active={activeTab!} onActive={setActiveTab} onClose={closeTab} split={p.split} onSplit={onSplit} onTell={(text, back) => p.decisions.reply(session, text, back)}

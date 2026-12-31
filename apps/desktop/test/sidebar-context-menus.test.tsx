@@ -159,7 +159,7 @@ describe('the menu of the Archives', () => {
     fireEvent.contextMenu(archivesHeader(side));
     await user.click(screen.getByRole('menuitem', { name: 'Restore all' }));
     await waitFor(() => expect(sent(d).filter(m => m.type === 'session.restore')).toEqual([{ type: 'session.restore', id: 'a1' }, { type: 'session.restore', id: 'a2' }]));
-    expect(toasts.filter(x => x === '2 sessions put back at their table.')).toHaveLength(1);
+    expect(toasts.filter(x => x === '2 sessions restored.')).toHaveLength(1);
   });
 
   it('Unfold opens the section', async () => {
@@ -176,7 +176,7 @@ describe('the menu of an archive row', () => {
     await user.click(archivesHeader(side));
     fireEvent.contextMenu(archivesOf(side).getByRole('button', { name: /Reread Nia/ }));
     const menu = screen.getByRole('menu', { name: 'Actions for Nia' });
-    expect(menuLabels(menu)).toEqual(['Read', 'Put back at the table', 'Resume session', 'Delete…']);
+    expect(menuLabels(menu)).toEqual(['Read', 'Restore', 'Resume session', 'Delete…']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Read' }));
     expect(await screen.findByText('Archived session')).toBeVisible();
   });
@@ -196,7 +196,7 @@ describe('SidebarMenuHost on the Archives, some on a machine that cannot archive
     const list = [archived('a1', 'Nia'), archived('a2', 'Ned')];
     const request = vi.fn();
     const actions = { request, resume: vi.fn(), restore: vi.fn(), pending: null, confirm: vi.fn(), cancel: vi.fn(), allowed: (id: string) => id === 'a1' } as unknown as SessionActions;
-    const state = { menu: { target: { kind: 'archives' }, at: { x: 0, y: 0 }, opener: null }, session: null, renaming: null, renameOutdated: null, open: vi.fn(), openOn: vi.fn(), close: vi.fn(), terminal: vi.fn(), rename: vi.fn(), closeRename: vi.fn(() => false), sendRename: vi.fn(() => false) } as ContextMenuState;
+    const state = { menu: { target: { kind: 'archives' }, at: { x: 0, y: 0 }, opener: null }, session: null, renaming: null, renamingThere: null, asking: null, renameOutdated: null, open: vi.fn(), openOn: vi.fn(), close: vi.fn(), terminal: vi.fn(), rename: vi.fn(), closeRename: vi.fn(() => false), sendRename: vi.fn(() => false) } as ContextMenuState;
     const user = userEvent.setup();
     render(<LangProvider lang="en"><SidebarMenuHost state={state} projects={PROJECTS} groups={[]} archived={list} actions={actions} dispatch={vi.fn()} broadcast={false}
       closed={new Set()} onClosed={vi.fn()} archivesOpen={false} onArchivesOpen={vi.fn()} notify={vi.fn()} /></LangProvider>);

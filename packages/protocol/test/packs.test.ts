@@ -66,6 +66,60 @@ describe('packs', () => {
     expect(PackEntrySchema.parse({ ok: false, id: 'x', reason: 'from_the_future' })).toMatchObject({ reason: 'unreadable' });
   });
 
+  describe('animations', () => {
+    // The spec's example (2026-12-30-atelier-constellation-design.md, §8), word for word.
+    const SPEC = JSON.parse(`{
+"mascots": { "claude": { "rest": "a.webp", "working": "b.webp", "moving": "marche.webp" } },
+"atelier": { "animations": {
+  "arrive":  { "duration": 900, "moves": [ { "at": 0, "y": -260, "opacity": 0 }, { "at": 0.6, "y": 0, "opacity": 1 } ],
+               "effect": { "image": "feuilles.webp", "frames": 12, "size": 240, "at": 0.55 } },
+  "leave":   { "moves": "walk", "image": "moving" },
+  "relay":   { "moves": "flip" },
+  "connect": { "effect": { "image": "luciole.webp", "frames": 8, "size": 64, "loop": true }, "line": "#ffe08a" }
+} }
+}`);
+    const read = (animations: unknown) => PackManifestSchema.safeParse({ ledgePack: 1, name: 'x', atelier: { animations } });
+    const strip = { image: 'a.webp', frames: 12 };
+
+    it("accepts the spec's example", () => {
+      const example = { ledgePack: 1, name: 'x', ...SPEC };
+      expect(PackManifestSchema.parse(example)).toEqual(example);
+      expect(read({ arrive: { moves: 'walk' }, leave: { moves: 'fade' }, relay: { moves: 'hop', duration: 2000 }, connect: {} }).success).toBe(true);
+    });
+    it.each([
+      ['13 steps', { arrive: { moves: Array.from({ length: 13 }, (_, i) => ({ at: i / 13 })) } }],
+      ['no step', { arrive: { moves: [] } }],
+      ['steps out of order', { arrive: { moves: [{ at: 0.5 }, { at: 0.2 }] } }],
+      ['two steps at once', { arrive: { moves: [{ at: 0.5 }, { at: 0.5 }] } }],
+      ['a duration of 90000', { arrive: { moves: 'walk', duration: 90000 } }],
+      ['a movement nobody knows', { arrive: { moves: 'boom' } }],
+      ['no movement', { arrive: { duration: 800 } }],
+      ['flip on arrive', { arrive: { moves: 'flip' } }],
+      ['walk on relay', { relay: { moves: 'walk' } }],
+      ['25 frames', { arrive: { moves: 'walk', effect: { ...strip, frames: 25 } } }],
+      ['half a frame', { arrive: { moves: 'walk', effect: { ...strip, frames: 2.5 } } }],
+      ['an image with a folder', { connect: { effect: { ...strip, image: '../a.webp' } } }],
+      ['an image on the web', { connect: { effect: { ...strip, image: 'https://x.test/a.webp' } } }],
+      ['line: "red"', { connect: { line: 'red' } }],
+      ['a step too far', { leave: { moves: [{ at: 1, x: 401 }] } }],
+      ['another image than moving', { leave: { moves: 'walk', image: 'rest' } }]
+    ])('refuses %s', (_, animations) => { expect(read(animations).success).toBe(false); });
+    it('packFiles lists strips and moving images', () => {
+      expect(packFiles(PackManifestSchema.parse({ ledgePack: 1, name: 'x', ...SPEC }))).toEqual(['a.webp', 'b.webp', 'marche.webp', 'feuilles.webp', 'luciole.webp']);
+    });
+    it('a pack without animations is unchanged', () => {
+      expect(PackManifestSchema.parse(manifest)).toEqual(manifest);
+      expect(PackManifestSchema.parse(manifest).atelier).not.toHaveProperty('animations');
+    });
+    it('has a guide whose example is valid', () => {
+      const guide = readFileSync(new URL('../../../docs/guides/packs.md', import.meta.url), 'utf8');
+      const example = /```json\n([\s\S]*?)```/.exec(guide.slice(guide.indexOf('## Les animations')))![1]!;
+      const parsed = PackManifestSchema.parse(JSON.parse(example));
+      expect(parsed).toEqual(JSON.parse(example));
+      expect(Object.keys(parsed.atelier!.animations!)).toEqual(['arrive', 'leave', 'relay', 'connect']);
+    });
+  });
+
   describe('étape 1 « Fichier »', () => {
     it('carries a .zip in parts, its inspection, its installation, an export and a removal', () => {
       for (const m of [
@@ -104,7 +158,7 @@ describe('packs', () => {
       expect(withoutPacks({ type: 'snapshot', daemon: { version: '1', packsFile: true } })).toEqual({ type: 'snapshot', daemon: { version: '1' } });
     });
     it('bounds a .zip to the images a manifest can name, and pack.json', () => {
-      expect(PACK_IMAGES_MAX).toBe(5 + 4 + 7 + 5 * 8 * 3 + 8);
+      expect(PACK_IMAGES_MAX).toBe(5 + 4 + 7 + 5 * 8 * 4 + 8 + 4);
     });
   });
 

@@ -9,7 +9,6 @@
 
 .connection-dot { width: 5px; height: 5px; background: var(--success); border-radius: 50%; display: inline-block; }
 .connection-dot.off { background: none; border: 1px solid var(--muted-foreground); box-sizing: border-box; }
-.overview-scroll { overflow: auto; flex: 1; min-height: 0; padding: 6px 26px 24px; }
 .workspace-footer { height: 34px; flex-shrink: 0; border-top: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 10px; color: var(--muted-foreground); }
 
 /* observatory.css: dialogs. */
@@ -42,11 +41,9 @@
 body:has(.titlebar) .modal-backdrop { top: var(--titlebar-h); }
 @media (max-width: 850px) { .titlebar-caps button { width: 38px; } }
 
-@media (min-width: 1700px) { .overview-scroll { padding-left: 40px; padding-right: 40px; } }
 @media (max-width: 1250px) { .sidebar { width: 256px; } }
 @media (max-width: 850px) {
   .sidebar { width: 64px; }
-  .overview-scroll { padding: 6px 20px 20px; }
   
   
 }
@@ -56,7 +53,6 @@ body:has(.titlebar) .modal-backdrop { top: var(--titlebar-h); }
   
   
   
-  .overview-scroll { padding: 6px 12px 16px; }
   .modal-backdrop { padding: 12px; }
   .modal { width: 100%; }
 }
@@ -93,7 +89,6 @@ body:has(.titlebar) .modal-backdrop { top: var(--titlebar-h); }
 
 /* Not in the mockup: the places waiting for their lot. */
 .pending { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 32px 16px; text-align: center; }
-.overview-scroll > .pending { height: 100%; }
 .pending h2 { margin: 0; font-size: 16px; font-weight: 500; color: var(--foreground); }
 .pending p { margin: 0; font-size: 13px; color: var(--muted-foreground); }
 

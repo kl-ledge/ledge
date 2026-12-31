@@ -109,11 +109,11 @@ it('a daemon that cannot share keeps the menu of the gallery step: no « Share �
 }, 20_000);
 
 it('a pack the gallery cannot take: every reason, the plural sentence, the guide, nothing written', async () => {
-  const { d, user } = await withShare([MINE], [{ reason: 'missing_image', where: 'bunny.png' }, { reason: 'image_too_wide', where: 'meadow.png' }]);
+  const { d, user } = await withShare([MINE], [{ reason: 'missing_image', where: 'bunny.png' }, { reason: 'image_too_wide', where: 'meadow.png' }, { reason: 'image_too_wide', where: 'mascots.claude.moving' }]);
   await user.click(within(await menuOf(user, 'Bunnies')).getByRole('menuitem', { name: 'Share to the gallery…' }));
   const box = await screen.findByRole('dialog', { name: '“Bunnies” cannot be shared' }, { timeout: 10_000 });
   expect(within(box).getByText('Fix these first; a pack must be readable to enter the gallery:')).toBeVisible();
-  expect(within(box).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(box).getAllByRole('listitem').slice(1).map(li => /\S+ is too big: \d+/.exec(li.textContent)?.[0])).toEqual(['meadow.png is too big: 4096', 'mascots.claude.moving is too big: 1024']);
   expect(within(box).getByRole('button', { name: 'The packs guide' })).toBeVisible();
   expect(sent(d, 'packs.share').every(m => m.check === true)).toBe(true);
   expect(window.open).not.toHaveBeenCalled();

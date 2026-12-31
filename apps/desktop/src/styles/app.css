@@ -3,14 +3,13 @@
 @import "./shell.css";
 @import "./sidebar.css";
 @import "@ledge/ui/atelier/atelier.css";
-@import "./atelier-corner.css";
+@import "./constellation.css";
 @import "./list.css";
 @import "./session.css";
 @import "./launch.css";
 @import "./projects.css";
 @import "./settings.css";
 @import "./openrig.css";
-@import "@ledge/ui/atelier/rig-rooms.css";
 @import "./openrig-roles.css";
 
 /* All UI colors come from Ledge's unchanged tokens.css snapshot. */

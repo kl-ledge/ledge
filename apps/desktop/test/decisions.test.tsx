@@ -78,6 +78,14 @@ describe('useDecisions', () => {
     act(() => { expect(result.current.decide(otto, 'accept')).toBe(true); });
     expect(props.client.send).toHaveBeenCalledTimes(2);
   });
+  it('the same object while nothing it answers changes, whatever is pushed: what is drawn with it is not drawn again', () => {
+    const { result, rerender, props } = setup();
+    const before = result.current;
+    rerender({ ...props, sessions: [...props.sessions] });
+    expect(result.current).toBe(before);
+    act(() => { result.current.decide(otto, 'accept'); });
+    expect(result.current).not.toBe(before);
+  });
   it('never for an offline, read-only or question session, nor without a request', () => {
     const { result, props } = setup();
     for (const s of [{ ...otto, offline: true }, { ...otto, source: 'hook_only' as const }, { ...otto, state: 'waiting_input' as const, pending: { kind: 'question' as const, text: 'Port?', source: 'hook' as const } }, { ...otto, pending: undefined }])

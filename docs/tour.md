@@ -8,10 +8,10 @@ All captures below are the real app, in French (its default language, English is
 
 Ledge Desktop is the main window, a workspace in the manner of VS Code: an activity bar on the left (« Projets », « Rigs », « MR et PR », « Routines », « Tâches », then the atelier and the settings, which open as tabs), the sidebar it drives, groups of tabs side by side (a session, an OpenRig seat, a merge or pull request, a rig, the atelier) and a bottom panel of terminals. A tab dragged out of the window opens in a window of its own. What waits for you shows where you answer it: a session's request on its row and tab, OpenRig's asks in a « Demandes » block at the top of Rigs, a decision a session puts to you in « Tâches » (`Ctrl+/`). There is no chat with Ledge any more (#40).
 
-The atelier, a tab, gives each project a table: the agents sit around it, their topics lie on it as sheets, their subagents stand at the ends. When an agent writes to another, a bubble opens over the sender and a dotted line runs to the receiver's seat.
+The atelier, a tab, gives each project a zone: each agent is a circle with its provider's logo, its task and what it is doing, its subagents small circles beside it. A line joins two agents who wrote to each other today, with the day's count. When an agent writes to another, a bubble opens by the sender and an envelope goes along the line. Press an agent and its chat opens beside it.
 
 <p>
-  <img src="screens/desktop-atelier-dark.png" alt="The IDE on its Atelier tab: the Projects view on the left, Ledge and Website tables with eight agents, Otto writing to Nova" width="720">
+  <img src="screens/desktop-atelier-dark.png" alt="The IDE on its Atelier tab: the Projects view on the left, Ledge and Website zones with eight agents, Otto writing to Nova" width="720">
   <img src="screens/desktop-atelier-light.png" alt="The same atelier in light theme" width="720">
 </p>
 

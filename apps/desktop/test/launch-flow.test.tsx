@@ -18,7 +18,7 @@ const launchedName = (d: MockDaemon, i: number) => launches(d)[i]!.name ?? `Agen
 const launchButton = (form: ReturnType<typeof within>) => form.getByRole('button', { name: /Launch/ });
 
 describe('launching', () => {
-  it('one launch at a time; launched: the form closes, the session opens in its tab, the notice names agent and table', async () => {
+  it('one launch at a time; launched: the form closes, the session opens in its tab, the notice names agent and project', async () => {
     const { d, user, form } = await openLaunch({ list: false });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
     await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
@@ -35,13 +35,13 @@ describe('launching', () => {
     const name = launchedName(d, 0);
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
-    expect(screen.getByText(`${name} is starting at the Ledge table.`)).toBeVisible();
+    expect(screen.getByText(`${name} is starting in the Ledge project.`)).toBeVisible();
     // The IDE opens the launched session in its tab (where the modal said: the active group).
     await waitFor(() => expect(screen.queryAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-selected') === 'true')).toHaveAccessibleName(name));
     expect(launches(d)).toHaveLength(1);
   }, 30_000);
 
-  it('an agent that lands with no table (its folder left the project meanwhile) is said to start with no project, never at the form’s table', async () => {
+  it('an agent that lands with no project (its folder left it meanwhile) is said to start with none, never in the form’s', async () => {
     const { d, user, form } = await openLaunch({ list: false });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
     await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
@@ -54,7 +54,7 @@ describe('launching', () => {
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
     expect(await screen.findByText(`${name} is starting, with no project.`)).toBeVisible();
-    expect(screen.queryByText(/ is starting at the Ledge table\./)).toBeNull();
+    expect(screen.queryByText(/ is starting in the Ledge project\./)).toBeNull();
   });
 
   it('a refusal stays in the form with its message and values; a retry is possible', async () => {
@@ -76,7 +76,7 @@ describe('launching', () => {
     await user.keyboard('{Control>}{Enter}{/Control}');
     await waitFor(() => expect(dialog()).toBeNull());
     expect(launches(d)).toHaveLength(2);
-    expect(screen.getByText(/ is starting at the Ledge table\.$/)).toBeVisible();
+    expect(screen.getByText(/ is starting in the Ledge project\.$/)).toBeVisible();
   });
 
   it('another command refused by the machine during a launch does not end it: the machine dropping later is the launch\'s refusal', async () => {
@@ -141,7 +141,7 @@ describe('launching', () => {
     expect(again.queryByRole('alert')).toBeNull();
   });
 
-  it('a late answer for an earlier launch is not taken for the current one; the notice names the launched session and its own table', async () => {
+  it('a late answer for an earlier launch is not taken for the current one; the notice names the launched session and its own project', async () => {
     const { d, user, form } = await openLaunch();
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'A');
     await user.click(within(form.getByRole('group', { name: 'Agent' })).getByRole('button', { name: /^Codex/ }));
@@ -166,10 +166,10 @@ describe('launching', () => {
     expect(dialog()).not.toBeNull();
     expect(b.getByRole('button', { name: /Launching…/ })).toHaveAttribute('aria-disabled', 'true');
     expect(document.querySelector('.toast')).toBeNull();
-    // B answers: the form closes, the notice names B at the table its session sits at.
+    // B answers: the form closes, the notice names B and its session's own project.
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
-    expect(screen.getByText(`${launchedName(d, 1)} is starting at the Payment Service Platform Migration Europe table.`)).toBeVisible();
+    expect(screen.getByText(`${launchedName(d, 1)} is starting in the Payment Service Platform Migration Europe project.`)).toBeVisible();
   });
 
 });

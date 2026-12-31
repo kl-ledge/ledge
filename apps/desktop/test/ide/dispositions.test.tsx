@@ -186,7 +186,7 @@ describe('Settings › Espace de travail', () => {
     expect(JSON.parse(localStorage.getItem(BOOT_KEY)!)).toEqual({ kind: 'fixed', name: 'Revue' });
     await user.selectOptions(boot.getByRole('combobox', { name: 'Disposition ouverte au démarrage' }), 'Terminaux');
     expect(JSON.parse(localStorage.getItem(BOOT_KEY)!)).toEqual({ kind: 'fixed', name: 'Terminaux' });
-    await user.click(boot.getByRole('radio', { name: 'L’atelier seul' }));
+    await user.click(boot.getByRole('radio', { name: 'L’Atelier seul' }));
     expect(JSON.parse(localStorage.getItem(BOOT_KEY)!)).toEqual({ kind: 'atelier' });
   });
 

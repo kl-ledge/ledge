@@ -18,11 +18,19 @@ describe('noteClick and openAs', () => {
     expect(isPreview(openAs(empty(), S('a')), 'session:a')).toBe(false);
   });
 
-  it('a menu and a control marked data-keep ask for nothing: a kept tab', () => {
+  it('a menu and a control marked data-keep ask for no preview: a kept tab', () => {
     noteClick({ detail: 1, target: el('<div role="menu"><button role="menuitem">Ouvrir</button></div>', 'button') });
     expect(clickIntent()).toBeNull();
     noteClick({ detail: 1, target: el('<button data-keep>Nouvelle routine</button>', 'button') });
-    expect(clickIntent()).toBeNull();
+    expect(isPreview(openAs(empty(), S('otto')), 'session:otto')).toBe(false);
+  });
+
+  it('a control marked data-keep in a tab: what it opens is kept, and so is that tab', () => {
+    const w = open(empty(), { kind: 'atelier', ref: 'main' }, 'active', { preview: true });
+    noteClick({ detail: 1, target: el('<button data-keep>Ouvrir dans un onglet</button>', 'button') }, 'atelier:main');
+    const r = openAs(w, S('otto'));
+    expect(isPreview(r, 'atelier:main')).toBe(false);
+    expect(isPreview(r, 'session:otto')).toBe(false);
   });
 
   it('a click in a tab names it: what it opens is a preview, and that tab is kept', () => {

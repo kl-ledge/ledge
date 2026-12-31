@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import type { UserEvent } from '@testing-library/user-event';
 import type { ClientMessage, Projects, RepoInfo } from '@ledge/protocol';
 import type { DaemonClient } from '@ledge/fleet';
-import { boot, closeDaemons, openProjectEditor, PROJECTS, type MockDaemon } from './helpers';
+import { boot, closeDaemons, openProjectEditor, PROJECTS, type MockDaemon, boardAgent, boardZone } from './helpers';
 import { LangProvider } from '../src/i18n/lang';
 import { MESSAGES } from '../src/i18n/messages';
 import { ProjectDialog } from '../src/projects/ProjectDialog';
@@ -86,7 +86,7 @@ describe('the project editor: a new project from the sidebar', () => {
     expect(row.querySelector('code')).toHaveTextContent('/home/me/paper');
     expect(row.querySelector('.pe-machine')).toHaveTextContent('Local');
     expect(dialog.getByText('Repositories · 1')).toBeVisible();
-    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper Rendering1 repository on Local · the table appears with the first session');
+    expect(document.querySelector('.pe .composer-preview')!.textContent).toBe('Paper Rendering1 repository on Local · the project appears in the Atelier with the first session');
 
     await user.click(dialog.getByRole('button', { name: /^Create the project/ }));
     expect(dialog.getByRole('button', { name: /^Saving…/ })).toBeVisible();
@@ -244,7 +244,7 @@ describe('the project editor: editing a project', () => {
   }
   const rowOf = (dialog: ReturnType<typeof within>, name: string, machine: string) => dialog.getByRole('button', { name: `Remove ${name} (${machine})` }).closest('li')!;
 
-  it('« Edit project » from a table: its repositories with their branch, « not found », « offline »; a rename keeps the id', async () => {
+  it('« Edit project » from its zone: its repositories with their branch, « not found », « offline »; a rename keeps the id', async () => {
     const { d, side, user, dialog, sent } = await editLedge();
     const name = dialog.getByRole('textbox', { name: 'Name' });
     expect(name).toHaveValue('Ledge');
@@ -279,7 +279,7 @@ describe('the project editor: editing a project', () => {
     expect(setsOf(d)[0]!.projects.projects[1]).toEqual(EDITED.projects[1]);
     expect(notice()).toHaveTextContent('Ledge Desktop saved.');
     expect(side.getByRole('button', { name: /^Ledge Desktop/ })).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Ledge Desktop table' })).toBeVisible();
+    expect(boardZone('Ledge Desktop')).toBeVisible();
   });
 
   it('« Remove » takes a repository out of the draft; saving sends the list without it', async () => {
@@ -445,10 +445,10 @@ describe('the project editor: editing a project', () => {
 });
 
 describe('the project editor: « Move to › New project… »', () => {
-  it('the agent\'s folder and « Also file » are prefilled; once saved, the agent sits at the new table and the notice says so', async () => {
+  it('the agent\'s folder and « Also file » are prefilled; once saved, the agent is in the new project’s zone and the notice says so', async () => {
     const { d, user } = await boot();
-    const zone = within(screen.getByRole('region', { name: 'No project' }));
-    await user.click(zone.getByRole('button', { name: 'Move to…' }));
+    fireEvent.contextMenu(boardAgent('Kit'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to…' }));
     await user.click(screen.getByRole('menuitem', { name: /New project…/ }));
     const dialog = within(screen.getByRole('dialog', { name: 'New project' }));
     const row = dialog.getByRole('button', { name: 'Remove tmp (Local)' }).closest('li')!;
@@ -465,13 +465,14 @@ describe('the project editor: « Move to › New project… »', () => {
     const sent = setsOf(d)[0]!.projects;
     expect(sent.projects.at(-1)).toEqual({ id: 'scratch', name: 'Scratch', color: 'violet', description: '', repos: [{ machine: 'local', path: '/tmp' }] });
     expect(sent.rules).toEqual([{ machine: 'local', path: '/tmp', project: 'scratch' }]);
-    expect(notice()).toHaveTextContent('Project Scratch created. Kit joins its table.');
-    expect(within(screen.getByRole('region', { name: 'Scratch table' })).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+    expect(notice()).toHaveTextContent('Project Scratch created. Kit joins the project.');
+    expect(boardZone('Scratch')).toContainElement(boardAgent('Kit'));
   });
 
   it('an agent unchecked from « Also file » is not filed', async () => {
     const { d, user } = await boot();
-    await user.click(within(screen.getByRole('region', { name: 'No project' })).getByRole('button', { name: 'Move to…' }));
+    fireEvent.contextMenu(boardAgent('Kit'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Move to…' }));
     await user.click(screen.getByRole('menuitem', { name: /New project…/ }));
     const dialog = within(screen.getByRole('dialog', { name: 'New project' }));
     await user.click(dialog.getByRole('checkbox', { name: 'Kit' }));
@@ -670,10 +671,10 @@ describe('the window of another machine\'s project (#160 follow-up, card 2)', ()
 
 describe('the notice of a new project with its agents', () => {
   it('agrees with one agent or several (fr and en)', () => {
-    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit'])).toBe('Projet Scratch créé. Kit rejoint sa table.');
-    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit', 'Otto', 'Nova'])).toBe('Projet Scratch créé. Kit, Otto et Nova rejoignent sa table.');
-    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit'])).toBe('Project Scratch created. Kit joins its table.');
-    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit', 'Otto'])).toBe('Project Scratch created. Kit and Otto join its table.');
+    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit'])).toBe('Projet Scratch créé. Kit rejoint le projet.');
+    expect(MESSAGES.fr.projects.createdWith('Scratch', ['Kit', 'Otto', 'Nova'])).toBe('Projet Scratch créé. Kit, Otto et Nova rejoignent le projet.');
+    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit'])).toBe('Project Scratch created. Kit joins the project.');
+    expect(MESSAGES.en.projects.createdWith('Scratch', ['Kit', 'Otto'])).toBe('Project Scratch created. Kit and Otto join the project.');
   });
 });
 

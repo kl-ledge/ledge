@@ -10,6 +10,7 @@ import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSI
 import { ATTACHMENT_LOCAL_MAX, ATTACHMENT_MAX, DEFAULT_RELAY_URL, NOTE_NOT_TYPED, PROTOCOL_PORT, SshAliasSchema, offers, offersAutoMode, parseClientMessage, pendingKey, type AttachmentRef, type ImageUpload, type ClientMessage, type DaemonInfo, type MobileState, type Decision, type DecidedBy, type Pending, type ServerMessage, type Session, type SessionEvent, type Tool, type OmpApproval, type CloseHow, type ModelRefusal, type RefusalCode, type AdoptFailure, backendOf, type ModeRefusal, CLAUDE_SWITCH_MODES } from '@ledge/protocol';
 import type { Store } from './store.js';
 import { handBack, type History } from './history.js';
+import type { DayLinks } from './dayLinks.js';
 import { cycleTo, DECISION_MODE_MS, ModeOrigins } from './mode.js';
 import { AttachmentError, AttachmentStore } from './attachments.js';
 import { CaptureReducer } from './captureReducer.js';
@@ -22,7 +23,7 @@ import { Refusal, STALE, answersMessage, UNCHECKED, bottomLines, dialogMismatch,
 import { verifyGone } from '../adapters/verify.js';
 import { claudeGutter } from '../adapters/claude.js';
 import { DETECT_LINES } from './poller.js';
-import { answeredBy, codexAskOf, endsCodexAsk, isAsyncAsk, isCodexAsk, pendingTool, sameCodexAsk } from './state.js';
+import { answeredBy, codexAskOf, endsCodexAsk, isAsyncAsk, isCodexAsk, pendingTool, sameCodexAsk, isHarnessPrompt } from './state.js';
 import { claudeOpenCall, claudeOpenCommand, claudeToolAnswered, claudeVersion, labelTranscript, resumeLabel } from './transcript.js';
 import { SHELL_TOOLS, startShellWatch } from './shell.js';
 import { agyHookEdit } from './files.js';
@@ -132,7 +133,7 @@ export function forFront(msg: ServerMessage, knows: ReadonlySet<string>): Server
 }
 
 function withoutHarness(s: Session): Session {
-  const { pending: _p, lastReply: _r, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
+  const { pending: _p, lastReply: _r, asks: _k, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
   return { ...rest, helpers: [] };
 }
 
@@ -271,8 +272,10 @@ function logDroppedRequest(id: string, ev: SessionEvent, before: Session | undef
  */
 /** The reports an agent may have waiting on the user at once (issue #9). */
 const REPORTS_OPEN_MAX = 5;
+/** The day's links are told at most this often. */
+const LINKS_MS = 500;
 
-export async function startServer(opts: { store: Store; /** Tests: where `packs.export` writes, in place of the person's Downloads folder. */ downloads?: () => Promise<string>; /** Tests: the packs gallery's reader and where its files are, in place of GitHub. */ gallery?: { get: HttpsGetBytes; files: string }; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
+export async function startServer(opts: { store: Store; /** Tests: where `packs.export` writes, in place of the person's Downloads folder. */ downloads?: () => Promise<string>; /** Tests: the packs gallery's reader and where its files are, in place of GitHub. */ gallery?: { get: HttpsGetBytes; files: string }; /** What `daemon.stop` does (startDaemon: stop, then exit when run by the CLI). */ onStop?: () => void; /** The daemon's platform (tests): `daemon.stop` is for Windows only. */ platform?: NodeJS.Platform; /** Tests: the agents' finder and installer (native Windows). */ agents?: { status(): Promise<AgentStatus[]>; install(tool: InstallableTool): Promise<Installed>; installing(): InstallableTool | null }; tmux: Tmux; port?: number; host?: string; now?: () => string; verify?: { attempts?: number; intervalMs?: number }; confirmMs?: number; untilMs?: number; launcher?: string[]; home?: string; agentEnv?: () => Promise<NodeJS.ProcessEnv>; claudeBin?: string[]; daemon?: DaemonInfo; updater?: ReturnType<typeof createDaemonUpdater>; ssh?: typeof serveSsh; history?: History; /** The day's messages between sessions, told to the local fronts; none, no `links` message. */ dayLinks?: DayLinks; machinesFile?: string; projectsFile?: string; islandFile?: string; contextFile?: string; scan?: typeof scanRepos; models?: Models; commands?: Commands; asides?: Asides; openrig?: OpenRig; seatForward?: SeatForwarder; human?: HumanChannelService; gate?: GateService;
   /** « OpenRig › Infrastructure » (#164): what keeps OpenRig running here and the end of its log; tests give their own. */ infra?: InfraService;
   /** « OpenRig › Spécifications » (#164): every team spec by its file; tests give their own. */ specs?: OpenRigSpecs;
   /** OpenRig's update and backups (#164): the daemon's own, recovered at start; tests give one or none. */ openrigUpdates?: OpenRigUpdatesFor;
@@ -778,8 +781,27 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     if (!from || from === to) return;
     history.recordMode(id, to, done ? done.by : modeOrigins.originOf(id, from, to, ev.at), ev.at);
   }
+  // The day's links between sessions, told after every snapshot, then at most every LINKS_MS and only when they are others: a
+  // message counted, or a session that starts, ends or is relieved and so moves a seat's count.
+  const dayLinks = opts.dayLinks;
+  const linksMsg = (): ServerMessage | null => dayLinks?.message(store.all(), id => { const s = store.get(id); return s ? projectOf(s, projects) : null; }) ?? null;
+  let lastLinks = JSON.stringify(linksMsg());
+  let linksTimer: NodeJS.Timeout | undefined;
+  const tellLinks = () => {
+    if (!dayLinks || linksTimer) return;
+    linksTimer = setTimeout(() => {
+      linksTimer = undefined;
+      const msg = linksMsg(), text = JSON.stringify(msg);
+      if (msg && text !== lastLinks) { lastLinks = text; broadcast(msg); }
+    }, LINKS_MS);
+    linksTimer.unref?.();
+  };
+  const unsubscribeLinks = dayLinks ? [dayLinks.onChange(tellLinks), store.onChange(tellLinks)] : [];
   const unsubscribeHistory = history ? [
-    history.onItem((id, item) => {
+    history.onItem((id, item, added) => {
+      dayLinks?.note(id, item);
+      // The user's own words to the main agent answer its question; another agent's message is a `received` item.
+      if (added && item.kind === 'prompt' && !item.helperId && !isHarnessPrompt(item.text)) store.patch(id, { asks: undefined });
       broadcast({ type: 'session.thread.item', id, item });
       // A late result of an older parallel call (same `at` as its call) never takes the last message back; a failed send never flies.
       const cur = store.get(id)?.lastMessage;
@@ -1108,6 +1130,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     for (const [id, lines] of previews) if (store.get(id)) reply({ type: 'session.preview', id, lines });
     for (const [id, list] of asides?.all() ?? []) if (store.get(id)) for (const aside of list) reply({ type: 'session.aside', id, aside }); // the asides kept (#41)
     reply(contextMsg()); // the context threshold (context handover spec §3.2)
+    const links = linksMsg(); if (links) reply(links); // who wrote to whom today
     const u = usageMsg(); if (u) reply(u); // the harnesses' limits
     const on = notices.current(); if (on) reply({ type: 'operator.state', ...on }); // what the island should show (urgent asks, decisions)
     if (forge) reply(forge.state()); // the pull and merge requests of the sessions' branches
@@ -3088,6 +3111,6 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     hookEdits: (id: string) => (agyEdits.get(id) ?? []).map(({ path, body, tool }) => ({ path, body, tool })),
     hookCommands: (id: string) => heldCommands.list(id),
     modeBusy: (id: string) => modeSwitching.has(id),
-    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of unsubscribeHistory) u(); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
+    close: () => new Promise(res => { updates?.close(); clearInterval(sweepTimer); void packUploads.clear(); shells?.stop(); clearInterval(seatTimer); ompSeats.stop(); browserLive.stop(); unsubscribeUsage?.(); unsubscribeForge?.(); panes?.stop(); human.stop(); clearInterval(gateTimer); if (goalsTimer) clearTimeout(goalsTimer); if (missionsTimer) clearTimeout(missionsTimer); if (missionsPoll) clearInterval(missionsPoll); if (boardTimer) clearTimeout(boardTimer); if (boardPoll) clearInterval(boardPoll); void reducer.close(); unsubscribe(); for (const u of [...unsubscribeHistory, ...unsubscribeLinks]) u(); clearTimeout(linksTimer); unsubscribeMobile?.(); unsubscribeRecovery?.(); unsubscribePush?.(); gateway?.stop(); hub?.stop(); mailbox.close(); tasks.close(); routineList.close(); handovers.close(); void omp.closeAll(); for (const c of wss.clients) c.terminate(); for (const socket of sockets) socket.destroy(); wss.close(() => httpServer.close(() => res())); })
   };
 }

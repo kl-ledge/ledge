@@ -35,7 +35,7 @@ const pastRightEdge = (page: Page, entry: string) => page.locator(entry).evaluat
   return Math.max(...edges) - right;
 });
 
-/** The IDE is up on its Atelier tab, the agents seated (its chunk loads on the first visit: it can take more than 5 s). */
+/** The IDE is up on its Atelier tab, the agents on its board (its chunk loads on the first visit: it can take more than 5 s). */
 async function booted(page: Page) {
   await expect(page.locator('.ide')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.ide-atelier button[data-agent]').first()).toBeVisible();
@@ -79,7 +79,7 @@ test('Ctrl , then Appearance › Light: the page takes the light theme, « Setti
   // The light tokens reach the page itself, not only the attribute.
   await expect.poll(background).not.toBe(dark);
   await toAtelier(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true })).toBeVisible();
   await expect(nav(page)).toBeHidden();
   // Nothing else was saved on the way: opening the settings, changing section and leaving say nothing.
   expect((await said(page)).filter(t => t.startsWith('Setting saved'))).toEqual(['Setting saved · Light theme · Pebble']);
@@ -131,13 +131,13 @@ test('Machines › Add a machine: an SSH server shows once the daemon broadcasts
   expect((await said(page)).filter(t => t.startsWith('Setting saved'))).toEqual(['Setting saved · GPU box added', 'Setting saved · GPU box removed']);
 });
 
-test('Projects › a remembered folder re-pointed to Website: its filed agent leaves the Ledge table for the Website table once the daemon broadcasts', async ({ page }) => {
-  // Kit works in /tmp/scratch, a folder Ledge remembers: it sits at the Ledge table.
+test('Projects › a remembered folder re-pointed to Website: its filed agent leaves the Ledge zone for the Website zone once the daemon broadcasts', async ({ page }) => {
+  // Kit works in /tmp/scratch, a folder Ledge remembers: it stands in the Ledge zone.
   const kit = session('kit', { name: 'Kit', cwd: '/tmp/scratch', project: 'scratch' });
   const projects: Projects = { ...twoProjects, rules: [{ machine: 'local', path: '/tmp/scratch', project: 'ledge' }] };
   const daemon = await fakeDaemon(page, [...eight, kit], { projects });
   await page.goto('/'); await booted(page);
-  await expect(page.getByRole('region', { name: 'Ledge table' }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
   await openSettings(page);
   await tab(page, 'Projects').click();
   await expect(heading(page)).toHaveText('Projects');
@@ -157,10 +157,10 @@ test('Projects › a remembered folder re-pointed to Website: its filed agent le
   await expect(ledge).toContainText('5 agents');
   await expect(website).toContainText('4 agents');
   expect((await said(page)).filter(t => t.startsWith('Setting saved'))).toEqual(['Setting saved · /tmp/scratch → Website']);
-  // Back in the atelier, Kit sits at the Website table.
+  // Back in the atelier, Kit stands in the Website zone.
   await toAtelier(page);
-  await expect(page.getByRole('region', { name: 'Website table' }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Ledge table' }).getByRole('button', { name: /^Kit,/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Website', exact: true }).getByRole('button', { name: /^Kit,/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ledge', exact: true }).getByRole('button', { name: /^Kit,/ })).toHaveCount(0);
 });
 
 test('a 900 px window: the settings fit without a side scroll, their section bar folds into a row above the content as in the mockup CSS', async ({ page }) => {

@@ -29,7 +29,7 @@ export function useAgentScreen(sid: string, mode: AgentMode, want: boolean): voi
       // for: it leaves the screen to the view holding it (a shown one: a hidden view holds none) and shows the R2 note.
       // The holder now, not as rendered: a view mounted in the same commit may have just taken it.
       const held = store.viewerOf(sid);
-      const unasked = tabPlace !== null && !tabPlace.active && held !== null && held !== viewer;
+      const unasked = tabPlace !== null && (!tabPlace.active || tabPlace.asks === false) && held !== null && held !== viewer;
       // Outside the IDE the page is the store's default view: asked as before.
       if (!unasked && (asked.current !== sid || held === null || held === viewer)) { if (inTab) store.showAgent(sid, mode, viewer); else store.showAgent(sid, mode); }
       asked.current = sid;

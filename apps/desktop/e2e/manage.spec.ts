@@ -32,8 +32,9 @@ test('archive a finished agent from its seat, undo with Ctrl Z, then archive and
   daemon.upsert(rex);
   await expect(seat).toBeVisible();
 
-  // Its tab open, the right click on its row archives it; the tab stays, read-only, with the banner and no reply field.
+  // Its chat open on the board, then its tab: the right click on its row archives it; the tab stays, read-only, with the banner and no reply field.
   await seat.click();
+  await page.getByRole('dialog', { name: 'Rex\'s chat' }).getByRole('button', { name: 'Open in a tab' }).click();
   await expect(tabOf(page, 'Rex')).toHaveClass(/dv-active-tab/);
   const tab = pane(page, 'Rex');
   await expect(tab.locator('.session-reply')).toBeVisible();

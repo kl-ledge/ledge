@@ -9,7 +9,7 @@ import { SHELL_ICONS } from '../shell/icons';
 import type { SessionActions } from './useSessionActions';
 
 /** An archived session's page: its conversation reads, nothing can be said to the agent (it is stopped). Reprendre starts it again,
- *  « Remettre à la table » puts it back among the live ones, Supprimer… asks first. A machine that cannot archive keeps the three disabled. */
+ *  « Restaurer » puts it back among the live ones, Supprimer… asks first. A machine that cannot archive keeps the three disabled. */
 export function ArchivedBanner({ session: s, actions, now }: { session: Session; actions: SessionActions; now: number }): JSX.Element {
   const { t } = useI18n();
   const b = t.manage.archivedBanner;

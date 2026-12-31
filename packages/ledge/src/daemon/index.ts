@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { reapOwner } from './omp/owner.js';
 import { Store } from './store.js';
 import { History } from './history.js';
+import { DayLinks } from './dayLinks.js';
 import { AttachmentStore } from './attachments.js';
 import { startServer } from './server.js';
 import type { OpenRigUpdatesFor } from './openrigUpdates.js';
@@ -114,6 +115,9 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   // read whole: a session it lost is not a deleted one, and its thread must stay.
   if (loaded.clean) { for (const id of history.ids()) if (!store.get(id)) history.forget(id); }
   else log(`history cleanup skipped: ${loaded.reason}`);
+  // The day's messages between sessions: the histories only give its start, the first day.
+  const dayLinks = new DayLinks({ file: paths().links });
+  await dayLinks.load(() => history.ids().map(id => [id, history.items(id)]));
   // Mobile access is optional: a failure here (the PC's key unreadable and not writable) leaves the rest of the daemon up.
   let mobile: MobileService | undefined;
   let mobileUnavailable: string | undefined;
@@ -141,7 +145,7 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   // The watched repositories' new issues, given to an OpenRig seat (spec 2026-12-30): native Windows has no `rig`.
   const issues = (opts.platform ?? process.platform) === 'win32' ? undefined : createMachineIssues(forgeEnv);
   let onStop = () => {};
-  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, ...(issues ? { issues } : {}), followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
+  const server = await startServer({ onStop: () => onStop(), ...(opts.platform ? { platform: opts.platform } : {}), store, tmux, processes, port: opts.port, daemon, updater, history, dayLinks, mobile, mobileUnavailable, mail, tasks: taskJournal, retryKeys: keysJournal, routines: routineJournal, attachments, usage, forge, ...(issues ? { issues } : {}), followRigs: true, remote, ...(opts.openrigUpdates ? { openrigUpdates: opts.openrigUpdates } : {}) });
   usage.start();
   forge.start();
   issues?.start();
@@ -156,7 +160,7 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
     poller.stop(); usage.stop(); forge.stop();
     // It starts nothing more from now on; only the call it is in is waited for, once all the rest is written.
     const issuesStopped = issues?.stop();
-    await server.close(); await mobile?.stop(); await store.save(); await history.flush();
+    await server.close(); await mobile?.stop(); await store.save(); await history.flush(); dayLinks.stop(); await dayLinks.flush();
     // Every journal gets its last write, in this order (an effect before its key), even after one of them failed (logged).
     for (const j of [mail, outboxFile, seenFile, peersFile, taskJournal, keysJournal, routineJournal]) await j.flush().catch(() => {});
     await issuesStopped;

@@ -4,10 +4,11 @@ import { projectOf } from '@ledge/fleet';
 import type { Helper, Projects, Session } from '@ledge/protocol';
 import type { BotState } from '@ledge/ui/bots/poseFor';
 import { activeCount, mainOrder } from '../src/nav/agents';
-import { layoutTable, tableLength, roomWidth, roomTileWidth, noteX, tableBranch, sheetState, helperState, sceneOf, walkOrder, type AtelierScene } from '../src/atelier/layout';
-import { widestRow, fitCeiling, clampZoom, stepZoom, wheelZoom, zoomAround, frameZoom, centreOf, centreOn, floorPad } from '../src/atelier/zoom';
-import { plantsFor } from '../src/atelier/plantSpots';
+import { layoutTable, tableLength, roomWidth, roomTileWidth, noteX, tableBranch, walkOrder } from '@ledge/ui/atelier/layout';
+import { sheetState, helperState, sceneOf, type AtelierScene } from '../src/atelier/layout';
+import { widestRow, fitCeiling, clampZoom, stepZoom, wheelZoom, zoomAround, frameZoom, centreOf, centreOn, floorPad } from '@ledge/ui/atelier/zoom';
 
+// The tables' measures are the iPad's: Desktop's board uses the scene, the states and the zoom.
 describe('atelier geometry', () => {
 const main = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { id: `local:${id}`, name: id, machineId: 'local', cwd: '/w/ledge', ...extra });
 const helper = (id: string, state: Helper['state'] = 'working'): Helper => ({ id, kind: 'Explore', task: `Task ${id}`, state });
@@ -131,16 +132,6 @@ it('the floor reaches a view beyond the tables on every side, and always keeps a
   const small = floorPad({ width: 800, height: 600 }, { width: 1000, height: 750 }, { x: 100, y: 50, w: 100, h: 100 }, 0.5);
   expect([small.left, small.top]).toEqual([800 - 50 - 50, 600 - 50 - 25]);
   expect(floorPad({ width: 800, height: 600 }, { width: 1000, height: 750 }, { x: 100, y: 50, w: 600, h: 500 }, 2.5)).toEqual({ left: 430, right: 0, top: 355, bottom: 0 });
-});
-it('plants: one or two per table, from the project id, never on the label corner, away from the +N pill', () => {
-  expect(plantsFor('ledge', [])).toEqual([{ spot: 'br', species: 'monstera', flip: false }]);
-  expect(plantsFor('pay', [])).toEqual([{ spot: 'br', species: 'snake', flip: true }, { spot: 'ml', species: 'succulent', flip: false }]);
-  expect(plantsFor('pay', ['br'])).toEqual([{ spot: 'ml', species: 'snake', flip: true }, { spot: 'mr', species: 'succulent', flip: false }]);
-  for (const id of ['a', 'website', 'payment-service', 'x-1']) {
-    const p = plantsFor(id, []);
-    expect(p.length).toBeGreaterThanOrEqual(1); expect(p.length).toBeLessThanOrEqual(2);
-    expect(p.map(x => x.spot)).not.toContain('bl');
-  }
 });
 });
 

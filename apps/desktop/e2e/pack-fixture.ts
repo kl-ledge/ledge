@@ -25,11 +25,26 @@ export const OCEAN: PackManifest = {
   surfaces: { frame: 'deep.png', explorer: 'deep.png', thread: 'white.png', terminal: 'deep.png' },
   atelier: { floor: 'sea.png', clouds: 'foam.png', zone: 'deep.png', table: 'sand.png', plaque: 'deep.png', note: 'sand.png', message: 'coral.png', props: ['green.png'], ink: '#112233', walls: false, chairs: false }
 };
+/** The same pack with every animation described: a mascot that swims, strips of four images, and a line of its own colour. */
+export const OCEAN_MOVES: PackManifest = {
+  ...OCEAN, name: 'Ocean in motion',
+  mascots: { ...OCEAN.mascots, claude: FISH.map(([rest]) => ({ rest, moving: 'swim.png' })), codex: { rest: 'gold.png', working: 'green.png', backdrop: 'deep.png', moving: 'swim.png' } },
+  atelier: { ...OCEAN.atelier, animations: {
+    arrive: { duration: 600, moves: [{ at: 0, y: -200, opacity: 0 }, { at: 0.7, y: 0, opacity: 1 }], effect: { image: 'bubbles.png', frames: 4, size: 160 } },
+    leave: { duration: 600, moves: 'walk', image: 'moving' },
+    relay: { moves: 'flip' },
+    connect: { effect: { image: 'spark.png', frames: 4, size: 48, loop: true }, line: '#ffe08a' }
+  } }
+};
+/** The images only the animations need; a strip is as wide as its images are many. */
+const MOVES: [...Fish, width: number][] = [['swim.png', [90, 200, 150, 255], 64], ['bubbles.png', [200, 240, 255, 255], 128], ['spark.png', [255, 224, 138, 255], 128]];
 const COLOURS: Fish[] = [...FISH, ['icon.png', [79, 195, 217, 255]], ['deep.png', [16, 40, 58, 255]], ['white.png', [255, 255, 255, 255]], ['sea.png', [24, 84, 110, 255]], ['foam.png', [255, 255, 255, 30]], ['sand.png', [214, 196, 150, 255]]];
 export const OCEAN_ENTRY: PackEntry = { ok: true, id: 'ocean', manifest: OCEAN };
+export const OCEAN_MOVES_ENTRY: PackEntry = { ok: true, id: 'ocean', manifest: OCEAN_MOVES };
 export const oceanPacks = (list: PackEntry[] = [OCEAN_ENTRY]) => ({
   dir: '/home/me/.ledge/packs', list,
-  images: Object.fromEntries(COLOURS.filter(([f]) => packFiles(OCEAN).includes(f)).map(([f, c]) => [`ocean/${f}`, { mime: 'image/png' as const, data: png(64, 32, c) }]))
+  images: Object.fromEntries([...COLOURS.filter(([f]) => packFiles(OCEAN).includes(f)).map(([f, c]): [string, string] => [f, png(64, 32, c)]), ...MOVES.map(([f, c, w]): [string, string] => [f, png(w, 32, c)])]
+    .map(([f, data]) => [`ocean/${f}`, { mime: 'image/png' as const, data }]))
 });
 
 /** The page under the Windows app's own rule for images, which decides whether a pack's may show (the rest of its policy refuses Vite's dev server). */

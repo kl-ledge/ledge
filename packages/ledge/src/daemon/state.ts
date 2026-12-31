@@ -1,4 +1,4 @@
-import { BACKGROUND_MAX, cleanTopic, offersAutoMode, DOING_LABEL_MAX, helperAtWork, RUNNING_MAX, type BackgroundCommand, pendingKey, parseRigPrompt, sessionTitle, type RunningCall, type Session, type SessionEvent, type Pending, type McpAsk, type Helper, type SessionState, type TopicSource } from '@ledge/protocol';
+import { asksUser, BACKGROUND_MAX, cleanTopic, offersAutoMode, DOING_LABEL_MAX, helperAtWork, RUNNING_MAX, type BackgroundCommand, pendingKey, parseRigPrompt, sessionTitle, type RunningCall, type Session, type SessionEvent, type Pending, type McpAsk, type Helper, type SessionState, type TopicSource } from '@ledge/protocol';
 
 import { crossSession, crossSessionNotices, ledgeNotice, ledgeTask } from './crossSession.js';
 import { codexEditIs, mcpToolAsked, sameQuestion } from '../adapters/types.js';
@@ -280,6 +280,11 @@ function withoutReply(s: Session): Session {
   return rest;
 }
 
+function withoutUserQuestion(s: Session): Session {
+  const { asks: _gone, ...rest } = s;
+  return rest;
+}
+
 /** A hook's permission, with the auto-mode offer of the permission dialog on screen (Claude Code's 2.1.318 on). */
 function withAutoOffer(s: Session, shown: Pending): Session {
   const p = s.pending;
@@ -397,6 +402,16 @@ export function taskNotifications(text: string): Array<{ taskId?: string; toolUs
   return out;
 }
 
+/**
+ * Whether a prompt was written by a harness and not by the user: Claude Code's `<task-notification>` blocks with nothing of the
+ * user's after them, or the OpenRig watchdog's wake-up.
+ */
+export function isHarnessPrompt(text: string): boolean {
+  const said = text.trim();
+  if (said.startsWith('[OpenRig watchdog scheduler ')) return true;
+  return said.startsWith('<task-notification>') && !said.replace(/<task-notification>[\s\S]*?(?:<\/task-notification>|$)/g, '').trim();
+}
+
 function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
   if (background.length) return { ...s, background };
   if (!s.background) return s;
@@ -500,7 +515,7 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
 
   switch (ev.name) {
     case 'SessionEnd':
-      return { ...s, state: 'exited', pending: undefined, exitCode: ev.exitCode ?? null, exitedAt: s.exitedAt ?? at, lastActivityAt: at };
+      return { ...withoutUserQuestion(s), state: 'exited', pending: undefined, exitCode: ev.exitCode ?? null, exitedAt: s.exitedAt ?? at, lastActivityAt: at };
     case 'PaneUnreadable': {
       // The terminal can no longer be read: no dialog will prove a held request, so it waits now, as the hook alone did before #302.
       if (s.paneUnreadable) return s;
@@ -517,7 +532,7 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
       return rest;
     }
     case 'PaneGone':
-      return { ...s, state: 'exited', pending: undefined, exitCode: null, exitedAt: s.exitedAt ?? at, lastActivityAt: at };
+      return { ...withoutUserQuestion(s), state: 'exited', pending: undefined, exitCode: null, exitedAt: s.exitedAt ?? at, lastActivityAt: at };
     case 'PaneChanged':
       return s.lastActivityAt === at ? s : { ...s, lastActivityAt: at };
     case 'PaneTitle': {
@@ -557,10 +572,12 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
     case 'Stop': {
       // The turn's last message rides on the hook; a Stop without one keeps what the last Stop said.
       const lastReply = ev.text ? { text: ev.text, at, ...(ev.kind === 'plan' ? { plan: true } : {}) } : s.lastReply;
-      if (s.pending?.helperId) return underHelper(s, 'idle', at, { lastReply });
+      // Never taken back by a later Stop: an agent woken by another one has not had the user's answer.
+      const asks = !ev.helperId && ev.text && asksUser(ev.text) ? { asks: true as const } : {};
+      if (s.pending?.helperId) return underHelper(s, 'idle', at, { lastReply, ...asks });
       // Codex's questions wait past the turn (0.179 ends it right after asking): the user's answer is the next prompt.
-      if (isAsyncAsk(s.pending)) return { ...s, state: 'waiting_input', lastReply, lastHookAt: at, lastActivityAt: at };
-      return { ...s, state: 'idle', pending: undefined, lastReply, lastHookAt: at, lastActivityAt: at };
+      if (isAsyncAsk(s.pending)) return { ...s, state: 'waiting_input', lastReply, ...asks, lastHookAt: at, lastActivityAt: at };
+      return { ...s, state: 'idle', pending: undefined, lastReply, ...asks, lastHookAt: at, lastActivityAt: at };
     }
     case 'StopFailure': {
       // A failure reported after the turn already ended (Cursor Agent sends a stray one after an abort) changes nothing.
@@ -655,7 +672,7 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
         return { ...s, state, pending, lastHookAt: at, lastActivityAt: at };
       }
       // A launch, a /clear or a resume starts no turn (only UserPromptSubmit does): the state stays, so nothing "finishes".
-      if (ev.name === 'Notification' || ev.name === 'SessionStart') return { ...(ev.cleared ? withoutReply(s) : s), lastHookAt: at, lastActivityAt: at };
+      if (ev.name === 'Notification' || ev.name === 'SessionStart') return { ...(ev.cleared ? withoutUserQuestion(withoutReply(s)) : s), lastHookAt: at, lastActivityAt: at };
       // A new prompt answers the last reply: it is no longer "your turn" on that text.
       const prompted = ev.name === 'UserPromptSubmit' && s.lastReply && !notice ? withoutReply(s) : s;
       // A helper's routed request outlives the main agent's own activity (background helpers).

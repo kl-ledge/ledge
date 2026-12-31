@@ -24,11 +24,7 @@ import { useNow } from '../usage/useUsageView';
 import { useResumeOnStart } from '../workspace/prefs';
 import { setDefaultView, useDefaultView } from '../session/defaultView';
 import { setPastExchanges, usePastExchanges, type PastExchanges } from '../session/pastExchanges';
-import type { SessionView } from '../session/prefs';
-import { SHELL_ICONS } from '../shell/icons';
-
-/** The two views, with the icons of a tab's view switcher (session/SessionPage.tsx VIEWS). */
-const SESSION_VIEWS: ReadonlyArray<{ view: SessionView; icon: readonly string[] }> = [{ view: 'thread', icon: SHELL_ICONS.thread }, { view: 'terminal', icon: SHELL_ICONS.terminal }];
+import { SESSION_VIEWS } from '../session/views';
 
 /** « Contexte max »: 50 % to 95 %, by 5. */
 const ALERTS = Array.from({ length: Math.round((USAGE_ALERT_MAX - USAGE_ALERT_MIN) * 20) + 1 }, (_, i) => Math.round((USAGE_ALERT_MIN + i * 0.05) * 100));

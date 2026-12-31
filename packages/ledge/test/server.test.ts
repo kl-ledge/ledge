@@ -18,6 +18,7 @@ import { connect } from '../src/client.js';
 import type { Tmux } from '../src/tmux.js';
 import { createDaemonUpdater } from '../src/update/run-update.js';
 import { History } from '../src/daemon/history.js';
+import { DayLinks } from '../src/daemon/dayLinks.js';
 import { authHeaders, until } from './helpers.js';
 import { paths } from '../src/paths.js';
 import { writeMachines } from '../src/daemon/machines.js';
@@ -1862,6 +1863,28 @@ describe('server', () => {
       expect(r.got[4]).toEqual({ type: 'session.preview', id: 'a', lines: ['● latest'] });
       r.ws.terminate();
     });
+    it('sends links after the snapshot and again after a message', async () => {
+      await srv.close();
+      const dayLinks = new DayLinks({ file: join(tmpDir(), 'links.json') });
+      const history = new History({ dir: tmpDir(), peerOf: t => ({ 'a-bf': 'b' } as Record<string, string>)[t] });
+      srv = await startServer({ store, tmux, port: 0, history, dayLinks });
+      store.upsert(mk('a')); store.upsert(mk('b'));
+      const r = await recorder(); await r.until(7); await new Promise(res => setTimeout(res, 600));
+      expect(r.got.map(m => m.type)).toEqual(['snapshot', 'machines', 'projects', 'island', 'context.prefs', 'links', 'operator.state']);
+      expect(r.got[5]).toMatchObject({ links: [] });
+      const at = new Date().toISOString();
+      for (const id of ['toolu_1', 'toolu_2']) store.apply('a', { name: 'PreToolUse', at, source: 'hook', tool: 'SendMessage', toolUseId: id, toolInput: { to: 'a-bf', message: id } });
+      const links = () => r.got.filter(m => m.type === 'links');
+      await until(() => links().length === 2); await new Promise(res => setTimeout(res, 600));
+      expect(links()).toHaveLength(2);
+      expect(links()[1]).toMatchObject({ links: [{ a: 'a', b: 'b', n: 2, at }] });
+      // The relief of a session takes its count over: told without a new message.
+      store.upsert(mk('c', { relieves: { id: 'a', name: 'Otto', at } }));
+      store.upsert({ ...store.get('a')!, state: 'exited', exitedAt: at });
+      await until(() => links().length === 3);
+      expect(links()[2]).toMatchObject({ links: [{ a: 'b', b: 'c', n: 2, at }] });
+      r.ws.terminate(); dayLinks.stop();
+    });
     it('a snapshot.request gets the previews again after the snapshot', async () => {
       store.upsert(mk('a')); srv.preview('a', ['● hi']);
       const r = await recorder(); await r.until(3);
@@ -2753,6 +2776,76 @@ describe('session thread (spec 2026-10-13 §5)', () => {
     c.send({ type: 'session.thread', id: 'nope' });
     expect(await c.next('session.thread', 2000)).toEqual({ type: 'session.thread', id: 'nope', items: [] });
     c.close(); await server.close();
+  });
+});
+
+describe('a reply that ends with a question to the user', () => {
+  const QUESTION_TEXT = 'Tout est prêt.\n\n**Tu approuves ce document ?**';
+  let asked: Store; let history: History; let server: Awaited<ReturnType<typeof startServer>>;
+  beforeEach(async () => {
+    asked = new Store(); asked.upsert(mk('a'));
+    server = await startServer({ store: asked, tmux: fakeTmux({ 'ledge-a': [''] }), port: 0, history: (history = new History({ dir: join(process.env.LEDGE_HOME!, 'history') })) });
+    hook({ name: 'Stop', text: QUESTION_TEXT });
+  });
+  afterEach(async () => { await server.close(); });
+  const hook = (ev: Partial<SessionEvent> & Pick<SessionEvent, 'name'>) => asked.apply('a', { at: T0, source: 'hook', ...ev });
+  const asks = () => asked.get('a')?.asks;
+
+  it('is noted on the main agent\'s Stop, the state unchanged by it', () => {
+    expect(asked.get('a')).toMatchObject({ asks: true, state: 'idle' });
+  });
+  it('stays while another agent writes', () => {
+    hook({ name: 'UserPromptSubmit', text: '<cross-session-message from="uds:/tmp/x.sock" name="Nova">\nFini de mon côté.\n</cross-session-message>' });
+    hook({ name: 'Stop', text: 'Bien reçu.' });
+    expect(asks()).toBe(true);
+  });
+  it('stays on a harness notice and on a Stop without text', () => {
+    hook({ name: 'UserPromptSubmit', text: '[Cross-session idle notice] Nova finished.' });
+    hook({ name: 'Stop' });
+    expect(asks()).toBe(true);
+  });
+  const NOTE = '<task-notification>\n<task-id>b1x</task-id>\n<status>completed</status>\n</task-notification>';
+  it('stays when a background command ends', () => {
+    hook({ name: 'UserPromptSubmit', text: `${NOTE}\n${NOTE}` });
+    expect(asks()).toBe(true);
+  });
+  it('stays on the OpenRig watchdog\'s prompt', () => {
+    hook({ name: 'UserPromptSubmit', text: '[OpenRig watchdog scheduler tick] Check your queue.' });
+    expect(asks()).toBe(true);
+  });
+  it('goes when the user writes after such a block', () => {
+    hook({ name: 'UserPromptSubmit', text: `${NOTE}\nOui, vas-y` });
+    expect(asks()).toBeUndefined();
+  });
+  it('a late decision on an older prompt leaves it', () => {
+    const at = (s: number) => `2026-10-09T18:00:0${s}.000Z`;
+    hook({ name: 'PermissionRequest', at: at(1), tool: 'Bash', text: 'rm -rf dist' });
+    hook({ name: 'UserPromptSubmit', at: at(2), text: 'Keep dist' });
+    // Set by hand: a Stop would mark the request as answered in the terminal, and the decision would then touch no prompt.
+    asked.patch('a', { asks: true });
+    hook({ name: 'Decided', at: at(4), source: 'daemon', decision: 'deny', note: 'Keep dist', notePrompt: true });
+    expect(history.items('a').find(i => i.kind === 'prompt')).toHaveProperty('noteOf');
+    expect(asks()).toBe(true);
+  });
+  it('goes with the user\'s prompt', () => {
+    hook({ name: 'UserPromptSubmit', text: 'Oui, vas-y' });
+    expect(asks()).toBeUndefined();
+  });
+  it.each(['SessionEnd', 'PaneGone'] as const)('goes when the session exits (%s)', name => {
+    hook({ name });
+    expect(asked.get('a')).toMatchObject({ state: 'exited' });
+    expect(asks()).toBeUndefined();
+  });
+  it('goes when /clear starts the conversation again', () => {
+    hook({ name: 'SessionStart', cleared: true });
+    expect(asks()).toBeUndefined();
+  });
+  it('is not set by a subagent\'s stop', () => {
+    hook({ name: 'UserPromptSubmit', text: 'Continue' });
+    hook({ name: 'SubagentStart', helperId: 'h1', tool: 'subagent' });
+    hook({ name: 'SubagentStop', helperId: 'h1', tool: 'subagent', text: QUESTION_TEXT });
+    hook({ name: 'Stop', helperId: 'h1', text: QUESTION_TEXT });
+    expect(asks()).toBeUndefined();
   });
 });
 

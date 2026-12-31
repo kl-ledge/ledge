@@ -42,7 +42,7 @@ describe('archives in the sidebar', () => {
     const { d, side, user } = await boot({ sessions: [otto, archived('old', 'Nova')], daemon: CAN });
     const archives = archivesOf(side);
     await user.click(archives.getByRole('button', { name: /Archives/ }));
-    await user.click(archives.getByRole('button', { name: 'Put Nova back at the table' }));
+    await user.click(archives.getByRole('button', { name: 'Restore Nova' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.restore', id: 'old' }));
     await user.click(archives.getByRole('button', { name: 'Resume Nova' }));
     await waitFor(() => expect(sent(d)).toContainEqual({ type: 'session.resume', id: 'old' }));

@@ -9,7 +9,7 @@ import { loadWorkspace } from '../../src/session/lazy';
 import { loadSettings } from '../../src/settings/lazy';
 import { loadIde } from '../../src/ide/lazy';
 import { loadOpenSession, saveOpenSession } from '../../src/workspace/openPrefs';
-import { PROJECTS, seedAtelier } from '../helpers';
+import { PROJECTS, seedAtelier, boardAgent } from '../helpers';
 import type { Workspace } from '../../src/workspace/model';
 import type { Session } from '@ledge/protocol';
 
@@ -160,24 +160,26 @@ describe('Ctrl+click and « Ouvrir une session »', () => {
     expect(row(/^Nova/)).not.toHaveClass('picked');
   });
 
-  it('Ctrl+click on a seat of the atelier opens it on the right', async () => {
-    await mount();
-    const seat = await screen.findByRole('button', { name: /^Otto,/ });
-    fireEvent.click(seat, { ctrlKey: true });
+  it('Ctrl+click on an agent of the atelier, with a project or without, opens it on the right', async () => {
+    await mount({ extra: [fakeSession('zed', { name: 'Zed', cwd: '/tmp/ailleurs', state: 'working' })] });
+    fireEvent.click(boardAgent('Otto'), { ctrlKey: true });
     await waitFor(() => expect(refs(stored())).toEqual([['atelier:main'], ['session:otto']]));
+    fireEvent.click(await waitFor(() => boardAgent('Zed')), { ctrlKey: true });
+    await waitFor(() => expect(refs(stored()).flat()).toContain('session:zed'));
+    expect(document.querySelector('.board-popup')).toBeNull();
   });
 
-  it('Ctrl+click on a card of « Sans projet » in the atelier opens it on the right', async () => {
-    await mount({ extra: [fakeSession('zed', { name: 'Zed', cwd: '/tmp/ailleurs', state: 'working' })] });
-    const card = await screen.findByRole('button', { name: /^Zed,/ });
-    expect(card).toHaveClass('unassigned-open');
-    fireEvent.click(card, { ctrlKey: true });
-    await waitFor(() => expect(refs(stored())).toEqual([['atelier:main'], ['session:zed']]));
+  it('Ctrl+click on « Ouvrir dans un onglet » of an agent\'s chat opens it on the right', async () => {
+    await mount();
+    fireEvent.click(boardAgent('Otto'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir dans un onglet' }), { ctrlKey: true });
+    await waitFor(() => expect(refs(stored())).toEqual([['atelier:main'], ['session:otto']]));
   });
 
   it('Ctrl+click on the kernel\'s « Parler à l’opérateur » opens the operator on the right', async () => {
     await mount({ extra: [fakeSession('lu', { name: 'Lu', cwd: '/w/rigdev', state: 'idle', rig: { seat: 'operator-agent@kernel', name: 'kernel', role: 'operator.agent' } })] });
-    fireEvent.click(await screen.findByRole('button', { name: 'Parler à l’opérateur' }), { ctrlKey: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions du projet Kernel' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Parler à l’opérateur' }), { ctrlKey: true });
     await waitFor(() => expect(refs(stored())).toEqual([['atelier:main'], ['seat:lu']]));
   });
 

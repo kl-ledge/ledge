@@ -23,6 +23,8 @@ import { useAgentScreen } from './useAgentScreen';
 export { createSurface } from '../term/surface';
 /** An IDE « Modifications » tab: its diffs come with this chunk too (ChangesPlace). */
 export { ChangesTab } from './ChangesTab';
+/** What two agents wrote to each other, for the Atelier's popup. */
+export { PairConversation } from './PairConversation';
 /** An IDE terminal tab of an agent. */
 export { AgentTerminalTab } from './AgentTerminalTab';
 // A bottom-panel shell (IDE lot 5): its xterm comes with this chunk.
@@ -70,7 +72,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
   const [maxed, setMaxed] = useState(false);
   if (maxed && !prefs.terminal) setMaxed(false);
   // No right panel in an IDE tab (R4): the changes go by « +N −N », the shells by the bottom panel.
-  const panel = prefs.terminal && !p.ide;
+  const panel = prefs.terminal && !p.ide && !p.compact;
   const togglePanel = () => setPrefs(x => ({ ...x, terminal: !x.terminal }));
   const onView = useCallback((v: SessionView) => setPrefs(x => (x.view === v ? x : { ...x, view: v })), [setPrefs]);
 
@@ -93,7 +95,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
   // « Toutes les modifications » (the side pane's change): the panel, on Modifications, on that file.
   const onAllChanges = (path: string) => {
     // In the IDE there is no right panel: the session's Changes tab, beside, on that file.
-    if (p.ide) { p.onChanges?.(path); return; }
+    if (p.ide || p.compact) { p.onChanges?.(path); return; }
     setOwn({ file: path, listOpen: false });
     store?.select(p.session.id, changesTabId(p.session.id));
     if (!prefs.terminal) setPrefs(x => ({ ...x, terminal: true }));
@@ -111,7 +113,7 @@ export function Workspace({ client, prefs, setPrefs, onRevealCurrent, onShell, .
   const intro = useShellIntro(client, p.session);
   // OMP's « Ouvrir un shell »: a shell in the right panel, shown, and the keyboard in it; in the IDE, the bottom panel's.
   const onOpenShell = () => {
-    if (p.ide) { onShell?.(p.session, intro); return; }
+    if (p.ide || p.compact) { onShell?.(p.session, intro); return; }
     if (!store) return;
     const shellId = openShell(store, p.session, intro);
     if (!prefs.terminal) setPrefs(x => ({ ...x, terminal: true }));

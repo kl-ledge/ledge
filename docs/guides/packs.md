@@ -35,16 +35,63 @@ Derrière du texte (`surfaces`), Ledge limite la clarté des images pour que tou
 | `surfaces.terminal` | Derrière un terminal | 1600 × 1000 |
 | `atelier.floor` | Le sol de l'Atelier | 3200 × 2134 |
 | `atelier.clouds` | Passe au-dessus du sol. Fond transparent, ombre dessinée dans l'image, et les quatre bords doivent se raccorder | 1600 × 1200 |
-| `atelier.zone` | La place d'un projet. Elle s'étire : les coins gardent leur forme | 1280 × 860 |
-| `atelier.table` | La table d'un projet. Elle s'étire : les deux bouts gardent leur forme | 1140 × 380 |
+| `atelier.zone` | La zone d'un projet, sous ses agents. Elle s'étire : les coins gardent leur forme | 1280 × 860 |
 | `atelier.plaque` | Le panneau avec le nom du projet. Il s'étire, sauf ses deux bouts | 1008 × 128 |
-| `atelier.note` | Le papier des fiches sur la table | 336 × 196 |
 | `atelier.message` | Ce qui vole d'un agent à l'autre avec un message, dessiné pointé vers la droite | 420 × 117 |
+| `atelier.table` | Sans effet depuis Ledge 0.94 : l'Atelier n'a plus de tables | aucune |
+| `atelier.note` | Sans effet depuis Ledge 0.94 : l'Atelier n'a plus de fiches | aucune |
 
 Deux réglages plus riches :
 
-- `mascots.<outil>` : `{ "rest": "a.png", "working": "b.png", "backdrop": "c.png" }`. `rest` suffit ; `working` la remplace quand l'agent travaille ; `backdrop` va derrière sa conversation. Une liste de 1 à 8 mascottes les partage entre les agents de l'outil. Taille conseillée : 352 × 176, fond transparent.
-- `atelier.props` : jusqu'à 8 images à la place des plantes (260 × 260). `atelier.ink` : la couleur du texte sur `note`. `atelier.walls` et `atelier.chairs` à `false` retirent les murs et les chaises.
+- `mascots.<outil>` : `{ "rest": "a.png", "working": "b.png", "backdrop": "c.png", "moving": "d.png" }`. `rest` suffit : dans l'Atelier, la mascotte prend la place du cercle et du logo de l'agent ; `working` la remplace quand l'agent travaille ; `backdrop` va derrière sa conversation ; `moving` sert aux [animations](#les-animations). Une liste de 1 à 8 mascottes les partage entre les agents de l'outil. Taille conseillée : 352 × 176, fond transparent.
+- `atelier.props` : jusqu'à 8 images posées autour des zones (260 × 260).
+
+`atelier.ink`, `atelier.walls` et `atelier.chairs` n'ont plus d'effet depuis Ledge 0.94, comme `atelier.table` et `atelier.note`. Ledge les accepte toujours : un pack qui les a reste valable, un nouveau pack peut s'en passer.
+
+## Les animations
+
+Un pack peut dire comment ses mascottes arrivent dans l'Atelier, en partent, se relaient et se parlent. Il les décrit, Ledge les joue : il n'y a toujours pas de code. Le [`pack-modele`](pack-modele/) n'en a pas, il garde celles de Ledge. Un exemple complet :
+
+```json
+{
+  "ledgePack": 1,
+  "name": "Mon pack",
+  "palette": { "dark": { "base": "#14222e", "coral": "#4fc3d9" } },
+  "mascots": { "claude": { "rest": "assis.webp", "working": "travail.webp", "moving": "marche.webp" } },
+  "atelier": {
+    "animations": {
+      "arrive": {
+        "duration": 900,
+        "moves": [
+          { "at": 0, "y": -260, "opacity": 0 },
+          { "at": 0.6, "y": 0, "opacity": 1 },
+          { "at": 0.75, "y": -20 }
+        ],
+        "effect": { "image": "feuilles.webp", "frames": 12, "size": 240, "at": 0.55 }
+      },
+      "leave": { "moves": "walk", "image": "moving" },
+      "relay": { "moves": "flip" },
+      "connect": { "effect": { "image": "luciole.webp", "frames": 8, "size": 64, "loop": true }, "line": "#ffe08a" }
+    }
+  }
+}
+```
+
+| Moment | Quand | Mouvements tout faits |
+|---|---|---|
+| `arrive` | Un agent arrive | `walk`, `hop`, `fade` |
+| `leave` | Un agent s'en va | `walk`, `hop`, `fade` |
+| `relay` | Un agent prend la place d'un autre | `hop`, `flip`, `fade` |
+| `connect` | Deux agents se parlent pour la première fois de la journée | aucun : seulement `duration`, `effect` et `line` |
+
+- `duration` : de 150 à 2000 millisecondes. Sans elle, 800, et pour `connect` 720.
+- `moves` : un mouvement tout fait, ou de 1 à 12 étapes dans l'ordre. `at` dit quand, de 0 (le début) à 1 (la fin). `x` et `y` déplacent, de -400 à 400 : `x` positif va vers l'extérieur de la zone, `y` positif vers le bas. `scale` va de 0 à 3, `rotate` de -720 à 720 degrés, dans le sens des aiguilles d'une montre, `opacity` de 0 à 1. Ce qu'une étape ne dit pas reste comme à l'étape d'avant.
+- L'agent finit toujours son arrivée à sa vraie place, et en part à sa sortie : Ledge l'impose.
+- `image` : `"moving"` montre l'image `moving` de la mascotte pendant le mouvement. Elle se dessine vers la droite et fait 1024 pixels de côté au plus. Ledge la retourne au besoin, et `rotate` avec elle : une valeur positive baisse le nez de la mascotte, qu'elle aille à droite ou à gauche.
+- `effect` : une bande d'images carrées côte à côte, jouée sur l'agent. Pour `connect`, elle remplace l'étoile qui tire le trait. `frames` est leur nombre, de 2 à 24 : la largeur de l'image doit être exactement `frames` fois sa hauteur. `size` est la taille affichée, de 16 à 320 (sans elle, 120). `at` dit à quel moment du mouvement elle commence (sans effet pour `connect`). `loop` la répète jusqu'à la fin, en passages entiers.
+- `line` : la couleur du trait pendant qu'il se tire. Il prend ensuite celle de l'Atelier.
+- Un moment absent garde l'animation de Ledge. Les agents d'un outil sans mascotte la gardent aussi, sauf pour `connect`.
+- Comme le décor, elles ne se jouent que dans les thèmes dont le pack donne les couleurs. La pause de l'Atelier et le réglage « réduire les animations » les arrêtent.
 
 ## Quand ça ne marche pas
 
@@ -52,7 +99,7 @@ Deux réglages plus riches :
 |---|---|
 | Son dossier doit avoir un nom en minuscules, chiffres et tirets (`bad_folder`) | Renommer le dossier : minuscules, chiffres et tirets |
 | Il n'y a pas de pack.json (`no_manifest`) | Mettre `pack.json` directement dans le dossier du pack |
-| Son pack.json est mal écrit, ou un champ n'est pas valable (`bad_manifest`) | Corriger le champ indiqué. Sans champ indiqué, le JSON est mal écrit : souvent une virgule en trop ou un guillemet manquant |
+| Son pack.json est mal écrit, ou un champ n'est pas valable (`bad_manifest`) | Corriger le champ indiqué. Sans champ indiqué, le JSON est mal écrit : souvent une virgule en trop ou un guillemet manquant. Les listes se comptent à partir de 0 : `atelier.animations.arrive.moves.1.at` est le `at` de la deuxième étape |
 | Le texte serait illisible (`hard_to_read`) | Foncer le fond de `dark`, ou éclaircir celui de `light` |
 | Il demande une version plus récente (`newer`) | Mettre Ledge à jour |
 | Une image manque (`missing_image`) | Vérifier le nom de l'image, majuscules comprises |

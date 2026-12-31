@@ -92,26 +92,51 @@ function dressed(id: string, manifest: PackManifest, urls: ReadonlyMap<string, s
   return { id, name, palette, ...walk(pictures) };
 }
 
+/** The images to ask for: all a manifest names, but those of the tables and the sheets the Atelier no longer has. */
+const shownFiles = (m: PackManifest): string[] => packFiles({ ...m, atelier: m.atelier && { ...m.atelier, table: undefined, note: undefined } });
+/** The images the Atelier's animations show for a moment. */
+const animatedFiles = ({ mascots, atelier }: PackManifest): Set<string> => new Set([
+  ...Object.values(mascots ?? {}).flat().flatMap(m => m?.moving ?? []), ...Object.values(atelier?.animations ?? {}).flatMap(a => a?.effect?.image ?? [])
+]);
+/** The same images of the pack worn, decoded once and kept: an animation is too short to wait for its own. */
+let decoded: HTMLImageElement[] = [];
+/** The pack is worn without those that take longer than this, and again with them once they are all there. */
+const DECODE_MS = 1_500;
+/** The image ready to be drawn; null when its bytes are no picture after all, which the daemon does not look into. */
+async function decode(url: string): Promise<HTMLImageElement | null> {
+  const picture = new Image();
+  picture.src = url;
+  try { await picture.decode?.(); return picture; } catch { return null; }
+}
+
 /** Only the last call dresses Ledge: another pack may be chosen while this one's images come. */
 let turn = 0;
 /** What the pack on screen was made from, to leave it alone when the daemon comes back with the same. */
 let wornFrom = '';
 async function wear(entry: WearableEntry): Promise<void> {
-  const mine = ++turn, files = packFiles(entry.manifest), urls = new Map<string, string>();
+  const mine = ++turn, files = shownFiles(entry.manifest), urls = new Map<string, string>(), animated = animatedFiles(entry.manifest), pictures: HTMLImageElement[] = [], decoding: Promise<void>[] = [];
   let next = 0, silent = false;
   const worker = async () => {
     while (next < files.length && !silent && mine === turn) {
       const file = files[next++]!, url = await imageOf(entry.id, file);
-      if (url === undefined) silent = true; else if (url) urls.set(file, url);
+      if (url === undefined) { silent = true; continue; }
+      if (url && animated.has(file)) decoding.push(decode(url).then(picture => { if (picture) { pictures.push(picture); urls.set(file, url); } }));
+      else if (url) urls.set(file, url);
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   // The daemon left meanwhile: Ledge keeps its look, and reads the packs again when it comes back.
   if (silent || mine !== turn) return;
+  const all = Promise.all(decoding).then(() => true);
+  const ready = await Promise.race([all, new Promise<false>(done => { setTimeout(() => done(false), DECODE_MS); })]);
+  if (mine !== turn) return;
+  const dress = () => setPack(dressed(entry.id, entry.manifest, urls));
   wornFrom = JSON.stringify(entry);
-  setPack(dressed(entry.id, entry.manifest, urls));
+  decoded = pictures;
+  dress();
+  if (!ready) void all.then(() => { if (mine === turn) dress(); });
 }
-function undress(): void { turn++; wornFrom = ''; setPack(null); }
+function undress(): void { turn++; wornFrom = ''; decoded = []; setPack(null); }
 
 /** Dresses Ledge as chosen. A pack broken since keeps the look on screen, and the list says what is wrong; one that is gone gives
  *  Ledge's own back, its choice kept in case the folder returns. */
@@ -136,7 +161,10 @@ export async function refreshPacks(): Promise<void> {
   const old = made;
   images = new Map(); made = []; wornFrom = '';
   set({ round: state.round + 1 });
+  const before = turn;
   await follow();
+  // A broken pack stays as it is: the images it still waited for would come with URLs given back below.
+  if (turn === before) turn++;
   // The former URLs once nothing on screen names them any more; a broken pack keeps its own.
   const kept = JSON.stringify(wornPack() ?? {});
   setTimeout(() => { for (const url of old) if (!kept.includes(url)) URL.revokeObjectURL(url); }, PACKS_TIMEOUT_MS);

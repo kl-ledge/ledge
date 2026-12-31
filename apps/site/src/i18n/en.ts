@@ -13,7 +13,7 @@ export const en: Catalogue = {
       title: 'Install Ledge, step by step',
       description: 'Install Ledge on Windows, WSL or Linux, pair a phone, add a server, host your own relay, connect OpenRig: what to type, and how to tell that it works.'
     },
-    imageAlt: 'The Ledge Desktop workshop: the agents at their tables, by project'
+    imageAlt: 'The Ledge Desktop workshop: the agents in their zones, by project'
   },
   nav: {
     label: 'Main navigation',
@@ -46,7 +46,7 @@ export const en: Catalogue = {
     scrollHint: 'Swipe to see the whole screen.',
     launch: {
       tab: 'Launch',
-      text: 'A first message, typed or dictated, then the agent, its model, the project and the machine. The session joins its table.',
+      text: 'A first message, typed or dictated, then the agent, its model, the project and the machine. The session joins its project.',
       media: 'New session: the project, the agent, the model and the first message'
     },
     decide: {

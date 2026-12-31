@@ -86,7 +86,7 @@ function Grip({ title }: { title: string }): JSX.Element {
  *  the nickname selected at first (empty, « Surnom de Otto » greyed, when it has none). Enter or a click elsewhere keeps it, an emptied
  *  field removes it, Escape leaves it as it was. Nothing is refused, a nickname being only shown; the keys stay in the field (the
  *  tree's own E, Delete, H… would act on the row). */
-function RenameField({ session, outdated, onDone }: { session: Session; outdated: string | null; onDone(label: string | null): void }): JSX.Element {
+export function RenameField({ session, outdated, onDone }: { session: Session; outdated: string | null; onDone(label: string | null): void }): JSX.Element {
   const { t } = useI18n();
   const r = t.side.rename;
   const [value, setValue] = useState(session.label ?? '');
@@ -608,9 +608,8 @@ export function Tree(p: {
     // Issue #16: a project row moves among the projects (drag, the keys); a session from another project dropped on it is filed
     // there (« Ranger dans… », 1A); its own project's row takes no session.
     const gid = g.id;
-    const fileDrop = gid ? p.filing.dropProps(gid) : null;
     const ownSession = ro.dragged?.kind === 'session' && sessions.some(x => x.id === ro.dragged!.id);
-    // A session of the tree over another project (1A), or one dragged from the Atelier (the filing's own drag).
+    // A session of the tree over another project (1A), or one the Atelier carries (the filing's own, which finds this row by its `data-project`).
     const draggedSession = ro.dragged?.kind === 'session' ? p.sessions.find(x => x.id === ro.dragged!.id) ?? null : null;
     const filingHere = gid !== null && ((draggedSession && ro.fileOver === gid) || (p.filing.over === gid && !!p.filing.dragging));
     const filedName = draggedSession?.name ?? p.filing.dragging?.name ?? '';
@@ -631,20 +630,18 @@ export function Tree(p: {
           if (ownSession || !p.filing.canFile(draggedSession, gid)) return;
           e.preventDefault(); e.dataTransfer.dropEffect = 'move';
           if (ro.fileOver !== gid) ro.setFileOver(gid);
-        } else fileDrop!.onDragOver(e);
+        }
       },
       onDragLeave: (e: DragEvent<HTMLElement>) => {
-        if (draggedSession) { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && ro.fileOver === gid) ro.setFileOver(null); }
-        else fileDrop!.onDragLeave(e);
+        if (draggedSession && !e.currentTarget.contains(e.relatedTarget as Node | null) && ro.fileOver === gid) ro.setFileOver(null);
       },
       onDrop: (e: DragEvent<HTMLElement>) => {
         if (ro.dragged?.kind === 'project') { if (ro.accepts('project', gid) && ro.mark) { e.preventDefault(); ro.drop(ro.mark); } }
         else if (draggedSession) { if (!ownSession && p.filing.canFile(draggedSession, gid)) { e.preventDefault(); p.filing.file(draggedSession, gid); } ro.setDragged(null); ro.setFileOver(null); }
-        else fileDrop!.onDrop(e);
       }
     } : {};
     rows.push(
-      <div key={pkey} role="treeitem" aria-level={1} aria-expanded={has ? open : undefined}
+      <div key={pkey} role="treeitem" aria-level={1} aria-expanded={has ? open : undefined} data-project={gid ?? undefined}
         className={cls('st-row st-project', p.filter === (g.id ?? 'none') && !p.current && 'sel', filingHere && 'drop-over',
           gid !== null && canDrag && 'st-grab', ro.dragged?.kind === 'project' && ro.dragged.id === gid && 'st-lifted',
           lineBefore(gid) && 'st-mark-before', gid !== null && p.fresh === gid && 'st-fresh')}

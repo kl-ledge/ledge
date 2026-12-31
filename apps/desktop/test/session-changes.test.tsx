@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Session, ThreadItem } from '@ledge/protocol';
-import { boot, closeDaemons, declarations, listSessions, ottoThread, unfoldPast, toolRow } from './helpers';
+import { boot, closeDaemons, declarations, listSessions, ottoThread, unfoldPast, toolRow, sessionRow } from './helpers';
 import { changesTab, empty, open, serialize } from '../src/workspace/model';
 import { ATELIER_TAB, WORKSPACE_KEY } from '../src/workspace/store';
 
@@ -33,7 +33,7 @@ const more: ThreadItem[] = [
 async function openOtto(extra: ThreadItem[] = more, tool: Session['tool'] = 'claude', base: ThreadItem[] = ottoThread()) {
   const env = await boot({ sessions: listSessions().map(s => (s.name === 'Otto' ? { ...s, tool } : s)), list: true });
   env.d.thread('otto', [...base, ...extra]);
-  await env.user.click(screen.getByRole('button', { name: /^Otto,/ }));
+  await env.user.click(sessionRow('Otto'));
   await unfoldPast(env.user);
   return env;
 }

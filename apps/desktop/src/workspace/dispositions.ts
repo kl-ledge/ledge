@@ -120,7 +120,7 @@ export function plan(d: Disposition, deps: ApplyDeps): { ws: Workspace; panel: s
   return { ws, panel, dropped };
 }
 
-/** The workspace « L'atelier seul » starts on: the main window, one group, the atelier's tab. */
+/** The workspace « L'Atelier seul » starts on: the main window, one group, the atelier's tab. */
 export function atelierOnly(atelier: Tab): Workspace {
   return { version: 1, windows: [MAIN], groups: [{ id: 'g1', window: MAIN, tabs: [atelier], active: 0, link: null }], focus: 'g1', next: 2 };
 }

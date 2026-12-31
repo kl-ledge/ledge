@@ -188,6 +188,56 @@ describe('an open confirmation', () => {
   });
 });
 
+describe('a detached window', () => {
+  type Detached = { listen: ReturnType<typeof useKeys> };
+  function Keys({ out, own, toTerminal = () => true, modal, atelier = true }: { out: Detached; own: (e: KeyboardEvent) => boolean; toTerminal?: (from: Document) => boolean; modal?: boolean; atelier?: boolean }) {
+    const state = initialNav({ view: 'atelier', helpers: false, paused: false } as Overview);
+    out.listen = useKeys(() => { throw new Error('no navigation from a detached window'); }, { state: modal ? { ...state, modal: { kind: 'search' } } : state, order: [], screen: { current: own }, undo: () => false, toTerminal, atelier });
+    return null;
+  }
+  const setup = (o: Partial<Parameters<typeof Keys>[0]> = {}, html = '<div class="ide-atelier"><b tabindex="0">board</b><textarea></textarea><i data-terminal tabindex="0"></i></div>') => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    onTestFinished(() => frame.remove());
+    const own = vi.fn((_: KeyboardEvent) => true), toTerminal = vi.fn((_: Document) => true), out = {} as Detached;
+    render(<Keys out={out} own={own} toTerminal={toTerminal} {...o} />);
+    const view = frame.contentWindow!, page = view.document;
+    page.body.innerHTML = html;
+    out.listen(view);
+    const press = (at: string, init: KeyboardEventInit) => { const el = page.querySelector<HTMLElement>(at)!; el.focus(); return !fireEvent.keyDown(el, init); };
+    return { own, toTerminal, page, press };
+  };
+
+  it('its Atelier takes its own keys, and Ctrl + ²', () => {
+    const { own, toTerminal, page, press } = setup();
+    for (const k of ['j', 'k', 'e', 'F2', 'Escape']) expect(press('b', { key: k })).toBe(true);
+    expect(own.mock.calls.map(([e]) => e.key)).toEqual(['j', 'k', 'e', 'F2', 'Escape']);
+    expect(press('b', { key: '²', code: 'Backquote', ctrlKey: true })).toBe(true);
+    expect(toTerminal).toHaveBeenCalledExactlyOnceWith(page);
+  });
+
+  it('a field, the terminal, an accent being typed, a dialog and the other shortcuts keep theirs', () => {
+    const { own, press } = setup();
+    expect(press('textarea', { key: 'e' })).toBe(false);
+    expect(press('[data-terminal]', { key: 'Escape' })).toBe(false);
+    expect(press('b', { key: 'Escape', isComposing: true })).toBe(false);
+    expect(press('b', { key: 'k', ctrlKey: true })).toBe(false);
+    expect(own).not.toHaveBeenCalled();
+    expect(press('textarea', { key: 'Escape' })).toBe(true);
+    const other = setup({ modal: true });
+    expect(other.press('b', { key: 'j' })).toBe(false);
+    expect(other.own).not.toHaveBeenCalled();
+  });
+
+  it('nothing is heard while another tab is in front, nor in a window without the Atelier', () => {
+    const behind = setup({ atelier: false });
+    expect(behind.press('b', { key: 'j' })).toBe(false);
+    const session = setup({}, '<b tabindex="0">a session</b>');
+    expect(session.press('b', { key: 'j' })).toBe(false);
+    expect(behind.own).not.toHaveBeenCalled();
+    expect(session.own).not.toHaveBeenCalled();
+  });
+});
+
 describe('the terminal and the keyboard', () => {
   function Keys({ dispatch, toTerminal }: { dispatch: () => void; toTerminal?: () => boolean }) {
     useKeys(dispatch, { state: initialNav({ view: 'atelier', helpers: false, paused: false } as Overview), order: [fakeSession('otto', { name: 'Otto' })], screen: { current: null }, undo: () => false, toTerminal });

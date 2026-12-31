@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { applyPack, backdropOf, iconOf, mascotOf, packPalette, packProps, setPack, type Pack } from '../src/pack';
+import { applyPack, backdropOf, iconOf, mascotOf, movingOf, packAnimations, packPalette, packProps, setPack, type Pack } from '../src/pack';
 import { DEFAULT_PALETTE } from '../src/skin';
 import { Bot } from '../src/bots/Bot';
 import { ProviderLogo } from '../src/logos/ProviderLogo';
@@ -35,11 +35,31 @@ describe('a pack', () => {
     expect(mascotOf(pack, 'cursor', 'x', false)).toBeNull();
   });
 
+  describe('its animations', () => {
+    const effect = (image: string) => ({ image, frames: 12 });
+    const animated = (animations: NonNullable<Pack['atelier']>['animations']): Pack => ({ ...pack, atelier: { animations } });
+    it('an image that did not come gives no effect', () => {
+      const p = animated({ arrive: { moves: 'walk', duration: 900, effect: effect('leaves.webp') }, connect: { effect: effect(url('fly')), line: '#ffe08a' } });
+      expect(packAnimations(p)).toEqual({ arrive: { moves: 'walk', duration: 900 }, connect: { effect: effect(url('fly')), line: '#ffe08a' } });
+    });
+    it('has none without a pack, or in one that describes none', () => {
+      expect(packAnimations(null)).toBeNull();
+      expect(packAnimations(pack)).toBeNull();
+    });
+    it('lets no other colour than #rrggbb out', () => { expect(packAnimations(animated({ connect: { line: 'red;}' } }))).toEqual({ connect: {} }); });
+    it("the moving image is the agent's own mascot's, and only one that came", () => {
+      const p: Pack = { ...pack, mascots: { claude: { rest: url('a'), moving: url('walk') }, codex: { rest: url('c'), moving: 'lost.png' }, omp: { rest: url('o') } } };
+      expect((['claude', 'codex', 'omp', 'agy'] as const).map(tool => movingOf(p, tool, 'x'))).toEqual([url('walk'), null, null, null]);
+    });
+  });
+
   it('paints its scenery in the theme it has colours for, its mascots in both, and leaves nothing behind', () => {
     applyPack(pack, 'dark');
-    for (const a of ['data-pack', 'data-pack-mascots', 'data-pack-backdrops', 'data-pack-terminal', 'data-pack-floor', 'data-pack-no-chairs']) expect(root).toHaveAttribute(a);
+    for (const a of ['data-pack', 'data-pack-mascots', 'data-pack-backdrops', 'data-pack-terminal', 'data-pack-floor']) expect(root).toHaveAttribute(a);
     expect(root.style.getPropertyValue('--pack-floor')).toBe(`url("${url('floor')}")`);
-    expect(root.style.getPropertyValue('--pack-ink')).toBe('#112233');
+    // `ink`, `walls` and `chairs` are still accepted, and have no effect.
+    for (const a of ['data-pack-no-walls', 'data-pack-no-chairs']) expect(root).not.toHaveAttribute(a);
+    expect(root.style.getPropertyValue('--pack-ink')).toBe('');
     applyPack(pack, 'light');
     expect(root.getAttributeNames().filter(n => n.startsWith('data-pack'))).toEqual(['data-pack-mascots']);
     applyPack(null, 'light');

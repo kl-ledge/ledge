@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { remoteSessionPlaced, withoutSessionPlace, withRule, withSessionPlace, type Fleet } from '@ledge/fleet';
 import { isRemoteProjectKey, normalizePath, ownSessionId, type Projects, type Rule, type Session, type SessionPlace } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { useMotionPreferences } from '../motionPreferences';
 
 /** Putting an agent away (spec § 2.3, § 3): written to the local daemon, which applies it on its `projects` broadcast. Nothing
  *  moves before that broadcast. Issue #127: by default that session alone goes (`placeFor`), its folder and the project's left as
@@ -73,35 +72,32 @@ export function fileSession(fleet: Pick<Fleet, 'setProjects'>, projects: Project
   }
 }
 
-export interface DropTarget { onDragOver(e: DragEvent): void; onDragLeave(e: DragEvent): void; onDrop(e: DragEvent): void }
 export interface Filing {
+  /** The agent the Atelier carries: the sidebar's projects say they take it. */
   dragging: Session | null;
   /** The id of the project under the pointer. */
   over: string | null;
-  /** The session that just reached its table (1.6 s). */
+  /** The session that just reached its project, or was just launched (1.6 s): the Atelier brings it into sight. */
   seated: string | null;
-  dragProps(s: Session): { draggable: true; onDragStart(e: DragEvent): void; onDragEnd(): void };
-  dropProps(projectId: string): DropTarget;
+  /** The Atelier carries this agent, over that project; null once it is put down. */
+  carry(s: Session | null, over?: string | null): void;
   /** Whether that session may go to that project (another machine's takes only its own sessions). */
   canFile(s: Session, projectId: string): boolean;
   /** Whether « …avec son dossier » is offered for that session and project (canFileWithFolder). */
   canFileWithFolder(s: Session, projectId: string): boolean;
   /** That session alone goes to the project; `folder`, its folder too (a rule: the sessions that work there follow). */
   file(s: Session, projectId: string, o?: { folder?: boolean }): void;
-  /** A launched agent: its seat lights (just-seated) once the session is listed, and it is brought into view. */
+  /** A launched agent: brought into sight once its session is listed. */
   markSeated(id: string): void;
 }
 
 const SEATED_MS = 1600;
-/** How long a launched agent's seat waits for its session to be listed. */
+/** How long a launched agent waits for its session to be listed. */
 const LISTED_MS = 8000;
-/** The mockup's `startAgent`: the seat is brought into view once it is drawn. */
-const SCROLL_DELAY_MS = 80;
 /** How long a sent rule waits for the broadcast that applies it. */
 const UNCONFIRMED_MS = 8000;
 
-/** The drag and drop of observatory.tsx (`dragProps`, `dropProps`, `assign`), on the real fleet: a drop or « Ranger dans… »
- *  writes the session's place (or its folder's rule); once a broadcast places the session in that project, the toast says so and the agent pops into its seat.
+/** A drop or « Ranger dans… » writes the session's place (or its folder's rule); once a broadcast places the session in that project, the toast says so.
  *  A refusal (daemon down or outdated, a folder Ledge cannot remember) is said in plain words and nothing moves. */
 export function useFiling(o: { fleet: Pick<Fleet, 'setProjects'>; projects: Projects | null; sessions: readonly Session[]; projectIdOf: (s: Session) => string | null; notify: (text: string) => void;
   /** Projects of other machines (#160 follow-up): theirs, and the tree's projects that name them (`view`). */
@@ -112,16 +108,10 @@ export function useFiling(o: { fleet: Pick<Fleet, 'setProjects'>; projects: Proj
   const [dragging, setDragging] = useState<Session | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [seated, setSeated] = useState<string | null>(null);
-  // A launched agent whose session is not listed yet, and the seat to bring into view once lit.
+  // A launched agent whose session is not listed yet.
   const [listed, setListed] = useState<string | null>(null);
-  const shown = useRef<string | null>(null);
-  // Read when the scroll starts: a preference changing in between does not cancel it.
-  const reduced = useRef(false);
-  reduced.current = useMotionPreferences().reduced;
   const current = useRef(sessions);
   current.current = sessions;
-  // The drag being carried, read by the targets' handlers whatever render they come from.
-  const carried = useRef<Session | null>(null);
   // Sent places and rules waiting for their broadcast: session id → the project, whether its folder went too, and the clock
   // that gives up on it.
   const waiting = useRef(new Map<string, { projectId: string; folder: boolean; timer: ReturnType<typeof setTimeout> }>());
@@ -160,10 +150,9 @@ export function useFiling(o: { fleet: Pick<Fleet, 'setProjects'>; projects: Proj
   }, [seated]);
 
   const markSeated = useCallback((id: string) => {
-    shown.current = id;
     if (current.current.some(s => s.id === id)) { setListed(null); setSeated(id); } else setListed(id);
   }, []);
-  // The launched session reached the snapshot: its seat lights. It never does within LISTED_MS: nothing to light.
+  // The launched session reached the snapshot: it is brought into sight. It never does within LISTED_MS: nothing to show.
   useEffect(() => {
     if (listed !== null && sessions.some(s => s.id === listed)) { setListed(null); setSeated(listed); }
   }, [listed, sessions]);
@@ -172,63 +161,8 @@ export function useFiling(o: { fleet: Pick<Fleet, 'setProjects'>; projects: Proj
     const timer = setTimeout(() => setListed(l => (l === listed ? null : l)), LISTED_MS);
     return () => clearTimeout(timer);
   }, [listed]);
-  // A launched agent's seat (or its row in the List) is brought to the centre once drawn.
-  useEffect(() => {
-    if (seated === null || shown.current !== seated) return;
-    shown.current = null;
-    const timer = setTimeout(() => {
-      const el = [...document.querySelectorAll<HTMLElement>('[data-agent]')].find(x => x.dataset.agent === seated);
-      el?.scrollIntoView?.({ block: 'center', behavior: reduced.current ? 'auto' : 'smooth' });
-    }, SCROLL_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [seated]);
+  const carry = useCallback((s: Session | null, to: string | null = null) => { setDragging(s); setOver(s && to); }, []);
 
-  const stop = useCallback(() => { carried.current = null; setDragging(null); setOver(null); }, []);
-  // The dragged card unmounted mid-drag (its agent filed elsewhere, gone, now covered by a repo): its dragend fires on a
-  // detached node React never hears, so the drag stops here, and nothing is left carried for a later drop.
-  useEffect(() => {
-    if (dragging !== null && !sessions.some(s => s.id === dragging.id && projectIdOf(s) === null)) stop();
-  }, [dragging, sessions, projectIdOf, stop]);
-  // The safety net: any drag that ends, or drops, stops ours. The drop waits a turn so the target under it files first.
-  useEffect(() => {
-    if (dragging === null) return;
-    let later: ReturnType<typeof setTimeout> | undefined;
-    const end = () => stop();
-    const drop = () => { clearTimeout(later); later = setTimeout(stop, 0); };
-    window.addEventListener('dragend', end, true);
-    window.addEventListener('drop', drop, true);
-    return () => { window.removeEventListener('dragend', end, true); window.removeEventListener('drop', drop, true); clearTimeout(later); };
-  }, [dragging, stop]);
-  const dragProps = (s: Session) => ({
-    draggable: true as const,
-    onDragStart(e: DragEvent) {
-      e.dataTransfer.setData('text/plain', s.id);
-      e.dataTransfer.effectAllowed = 'move';
-      carried.current = s;
-      setDragging(s);
-    },
-    onDragEnd: stop
-  });
-  // A target only takes a drag that started in the app.
-  const dropProps = (projectId: string): DropTarget => ({
-    onDragOver(e) {
-      if (!carried.current || !canFile(carried.current, projectId, remote)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      setOver(projectId);
-    },
-    onDragLeave(e) {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(o => (o === projectId ? null : o));
-    },
-    onDrop(e) {
-      const s = carried.current;
-      if (!s || !canFile(s, projectId, remote)) return;
-      e.preventDefault();
-      stop();
-      file(s, projectId);
-    }
-  });
-
-  return { dragging, over, seated, dragProps, dropProps, canFile: (s, projectId) => canFile(s, projectId, remote),
+  return { dragging, over, seated, carry, canFile: (s, projectId) => canFile(s, projectId, remote),
     canFileWithFolder: (s, projectId) => canFileWithFolder(s, projectId, remote), file, markSeated };
 }

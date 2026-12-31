@@ -4,6 +4,7 @@ import { LOCAL_MACHINE, loadMachines, machineUrl, parseMachines, probeMachine, q
 import type { TokenSource } from './token';
 import type { FleetFollowedSession, FleetForgeStatus, FleetPullRequest } from './forge';
 import { applyRoutineChange, fleetRoutines, type RoutineAsk, type RoutineFailure } from './routines';
+import { createFleetLinks } from './links';
 import { qualifyRemote, seenClones, unqualifyRemote, withFoundClones, withoutUrls } from '@ledge/protocol';
 import type { RemoteProjects } from './machines';
 
@@ -282,6 +283,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   let island: IslandPrefs | null | undefined;
   /** The local daemon's context threshold: undefined until it sends it. */
   let contextNear: number | undefined;
+  /** Each connected machine's links of the day. */
+  const dayLinks = createFleetLinks();
   /** Each machine's last `usage.state` (harness limits, alerts, threshold), by machine id; a machine that goes away takes its own. */
   let usage: ReadonlyMap<string, UsageStateMessage> = new Map();
   /** Each machine's last `operator.state` notices, by machine id; a machine that goes away takes its own. */
@@ -427,7 +430,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   function apply(next: MachineConfig[]) {
     configuring = true;
     const before = [...peers.values()].map(p => ({ p, label: p.config.label })), selectedBefore = selected;
-    for (const [id, p] of peers) if (!next.some(c => !c.disabled && c.id === id && c.url === p.config.url && c.ssh === p.config.ssh)) { p.client.close(); p.off.forEach(off => off()); peers.delete(id); answerFailedForge(id, 'offline'); dropForge(id); answerFailedRoutines(id, 'offline'); setRoutines(id, null); if (usage.has(id)) { const next = new Map(usage); next.delete(id); usage = next; } if (operatorNotices.has(id)) { const next = new Map(operatorNotices); next.delete(id); operatorNotices = next; } if (operatorResults.has(id)) { const next = new Map(operatorResults); next.delete(id); operatorResults = next; } if (owedPrefs.delete(id)) keepOwed(); }
+    for (const [id, p] of peers) if (!next.some(c => !c.disabled && c.id === id && c.url === p.config.url && c.ssh === p.config.ssh)) { p.client.close(); p.off.forEach(off => off()); peers.delete(id); answerFailedForge(id, 'offline'); dropForge(id); answerFailedRoutines(id, 'offline'); setRoutines(id, null); dayLinks.drop(id); if (usage.has(id)) { const next = new Map(usage); next.delete(id); usage = next; } if (operatorNotices.has(id)) { const next = new Map(operatorNotices); next.delete(id); operatorNotices = next; } if (operatorResults.has(id)) { const next = new Map(operatorResults); next.delete(id); operatorResults = next; } if (owedPrefs.delete(id)) keepOwed(); }
     configs = next;
     for (const id of [...remoteSeen.keys()]) if (!next.some(c => !c.disabled && c.id === id)) remoteSeen.delete(id);
     for (const c of active()) { const p = peers.get(c.id); if (p) p.config = c; else add(c); }
@@ -487,6 +490,11 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
     if (m.type === 'mobile') {
       if (machine !== 'local') return;
       mobile = m.state; mobileError = undefined; listeners.forEach(fn => fn());
+      return;
+    }
+    // Every machine's links of the day are consumed here, never relayed: they are read merged, through `links()`.
+    if (m.type === 'links') {
+      if (available(p) && dayLinks.set(machine, m.links)) listeners.forEach(fn => fn());
       return;
     }
     machineMessages.forEach(fn => fn(machine, m));
@@ -775,6 +783,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       p.status = s;
       if (s !== 'open') {
         p.fresh = false;
+        // Told by `refresh` / `publish` below. Gone even when its sessions stay on screen (keepStale): the daemon sends them again.
+        dayLinks.drop(c.id);
         // A launch in flight names its request, as the daemon's refusal does, so the form that sent it hears it.
         if (endOperation(c.id)) emit({ type: 'error', message: `${c.label} is offline`, request: 'session.launch' });
         for (const [requestId, owner] of attachmentAsks) if (owner === c.id) { attachmentAsks.delete(requestId); emit({ type: 'attachment.error', requestId, reason: 'offline' }); }
@@ -1058,6 +1068,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       },
       tasks: () => taskList,
       usage: () => usage,
+      links: dayLinks.all,
       operator: () => operatorNotices,
       operatorResults: () => operatorResults,
       prs: () => [...forgeStates].flatMap(([machine, st]) => st.prs.map(p => ({ ...p, machineId: machine }) as FleetPullRequest)),
