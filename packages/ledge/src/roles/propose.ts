@@ -30,7 +30,8 @@ const WORDS: readonly [string, (h: RoleHead) => string][] = [
 function headChanges(p: RoleProposal, before: RoleFile | undefined, home: string): string[] {
   if (p.target.kind === 'rules') return [];
   const [was, is] = [effective(p, before?.head, home), effective(p, roleFileOf(p.target, p.source, '').head, home)];
-  const wider = is.autonomie !== undefined && RANK[is.autonomie] > (was.autonomie ? RANK[was.autonomie] : 0);
+  // Left to the tool, its own setting may ask less than « demander » or « modifs » did.
+  const wider = is.autonomie ? RANK[is.autonomie] > (was.autonomie ? RANK[was.autonomie] : 0) : was.autonomie !== 'auto';
   return WORDS.flatMap(([name, say]) => (say(was) === say(is) ? [] : [`${name} : ${say(was)} → ${say(is)}${name === 'autonomie' && wider ? ' (plus large)' : ''}`]));
 }
 

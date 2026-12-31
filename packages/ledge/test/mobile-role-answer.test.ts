@@ -76,6 +76,12 @@ describe('reading it', () => {
     expect(fresh).toMatchObject({ label: 'Testeur', create: true, before: null, base: null }); expect(fresh.changes.join('\n')).toContain('tester');
     expect(proposalView({ target: { kind: 'rules', project: 'berth' }, source: 'x', why: 'x', base: null }, 'Berth')).toMatchObject({ project: 'Berth', create: true, changes: [] });
   });
+  it('says « plus large » when an autonomy that asks is taken out: the tool’s own setting may ask less', () => {
+    const autonomy = (from: string, to: string) => { put(role, text('Relis.', from && `autonomie: ${from}\n`)); return proposalView({ target: role, source: text('Relis.', to && `autonomie: ${to}\n`), why: 'x', base: null }, undefined).changes; };
+    expect(autonomy('demander', '')).toEqual(['autonomie : demander → celle de l’outil (plus large)']);
+    expect(autonomy('modifs', '')).toEqual(['autonomie : modifs → celle de l’outil (plus large)']);
+    expect(autonomy('auto', '')).toEqual(['autonomie : auto → celle de l’outil']); expect(autonomy('auto', 'demander')).toEqual(['autonomie : auto → demander']);
+  });
 });
 
 describe('answering it', () => {
