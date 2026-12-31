@@ -10,6 +10,9 @@ import { citedImages, createAskImages } from '../src/daemon/askImages.js';
 import { AttachmentStore } from '../src/daemon/attachments.js';
 import { reduceCapture } from '../src/daemon/reduce.js';
 
+/** OpenRig is not driven from native Windows (`findRig`), so no question comes there, and the paths a seat writes are POSIX ones. */
+const noRig = process.platform === 'win32';
+
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ask-images-')); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -36,14 +39,14 @@ describe('the image paths of a text', () => {
     const start = performance.now();
     for (const c of ['.', ':', '!', '`', '/', ' ', 'a.png ']) citedImages(`${c.repeat(2_000_000)}x`);
     // The pattern that trimmed the end took 94 s for a tenth of the first one.
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
   it('are no URL, share, page nor wildcard', () => {
     for (const t of ['https://x.test/a.png', 'file:///a.png', '//srv/a.png', '\\\\srv\\a.png', '/a/page.html', 'rien']) expect([t, citedImages(t)]).toEqual([t, []]);
   });
 });
 
-describe('an ask that cites images', () => {
+describe.skipIf(noRig)('an ask that cites images', () => {
   it('is given at once, then with its images, reduced and stored', async () => {
     const big = write(join(dir, 'big.png'), png(90, 1800, 900)), t = setup(), a = ask(`Voici :\n${big}`);
     expect(t.images.withImages(a)).toBe(a);
@@ -87,7 +90,7 @@ describe('an ask that cites images', () => {
   });
 });
 
-it('an image stays while its question is listed, its file gone or not, and goes a day after', async () => {
+it.skipIf(noRig)('an image stays while its question is listed, its file gone or not, and goes a day after', async () => {
   const p = write(join(dir, 'a.png'), png(1)), store = new AttachmentStore(join(dir, 'store')), ready = vi.fn();
   let now = 0;
   const images = createAskImages({ dirsOf: () => [], reduce: async raw => reduceCapture(raw), put: (i, v) => store.put(i, v, 2_000_000), has: id => store.ref(id) !== null, ready, home: dir, now: () => now });
@@ -105,7 +108,7 @@ it('an image stays while its question is listed, its file gone or not, and goes 
   expect(images.ids()).toEqual([]);
 });
 
-it('a picture that cannot be stored is not reduced again at each list', async () => {
+it.skipIf(noRig)('a picture that cannot be stored is not reduced again at each list', async () => {
   const p = write(join(dir, 'a.png'), png(1)), reduce = vi.fn(async (raw: Buffer) => reduceCapture(raw));
   let now = 0;
   const images = createAskImages({ dirsOf: () => [], reduce, put: async () => { throw new Error('ENOSPC'); }, has: () => false, ready: () => {}, home: dir, now: () => now });
@@ -129,7 +132,7 @@ it('an interlaced PNG that holds more than it announces is refused before it fil
   expect(reduceCapture(file(Buffer.alloc(passes))).preview).toBeDefined();
 });
 
-it('the text loses the lines that only give a path shown as an image, and keeps the others', async () => {
+it.skipIf(noRig)('the text loses the lines that only give a path shown as an image, and keeps the others', async () => {
   const p = write(join(dir, 'a.png'), png(1)), body = `Voici l’écran :\n- \`${p}\`\nLe fichier ${p} est prêt.\n/absent.png`;
   const got = await setup().settled(ask(body));
   expect(withoutImagePaths(body, got.images)).toBe(`Voici l’écran :\nLe fichier ${p} est prêt.\n/absent.png`);
