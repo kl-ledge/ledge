@@ -7,13 +7,12 @@ import { labelScale, useCamera, type CameraApi } from '../src/atelier/constellat
 const VIEW = { w: 1000, h: 700 };
 let cam: CameraApi;
 let drawn = 0;
-function Stage({ world = { w: 2000, h: 1200 }, corner = false }: { world?: { x?: number; y?: number; w: number; h: number }; corner?: boolean }) {
+function Stage({ world = { w: 2000, h: 1200 } }: { world?: { x?: number; y?: number; w: number; h: number } }) {
   cam = useCamera(world);
   drawn++;
   return (
     <div ref={cam.stageRef} data-testid="stage">
       <div ref={cam.worldRef} data-testid="world"><button type="button">Ada</button><span data-agent="a" /><span className="board-chip" /><h2 data-grip="">Site</h2><i /></div>
-      {corner && <div className="ledge-corner" />}
     </div>
   );
 }
@@ -50,63 +49,11 @@ describe("the board's camera", () => {
     inside(2600, 1500);
   });
 
-  describe("beside Ledge's corner", () => {
-    let width = 100;
-    /** What the browser tells once the corner took another width. */
-    let told: (() => void)[] = [];
-    const say = (w: number) => { width = w; act(() => { for (const tell of told) tell(); }); };
-    // As CSS does it: no wider than its limit.
-    const shown = (el: HTMLElement) => Math.min(width, parseFloat(el.style.maxWidth) || Infinity);
-    beforeEach(() => {
-      width = 100; told = [];
-      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(18);
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return shown(this); });
-      vi.stubGlobal('ResizeObserver', class { constructor(private readonly tell: () => void) {} observe() { told.push(this.tell); } unobserve() {} disconnect() { told = told.filter(t => t !== this.tell); } });
-    });
-    afterEach(() => { vi.unstubAllGlobals(); });
-    const corner = () => document.querySelector<HTMLElement>('.ledge-corner')!;
-    const middle = () => cam.toScreen({ x: 200, y: 600 }).x;
-    // Tall enough for the place beside the corner to show more than the one under it.
-    const TALL = { w: 400, h: 1200 };
-
-    it('a longer word makes the whole board leave it its room; a shorter one moves nothing', () => {
-      render(<Stage world={TALL} corner />);
-      expect(middle()).toBeCloseTo((236 + VIEW.w - 24) / 2);
-      say(282);
-      expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
-      say(150);
-      expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
-      expect(cam.fitted).toBe(true);
-    });
-
-    it('while the view is held it stays, then leaves the longer word its room, unless a hand moved it meanwhile', () => {
-      render(<Stage world={TALL} corner />);
-      const at = middle();
-      act(() => cam.hold(true));
-      say(282);
-      expect(middle()).toBe(at);
-      act(() => cam.hold(false));
-      expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
-      act(() => cam.hold(true));
-      say(320);
-      act(() => cam.panBy(10, 0));
-      const moved = middle();
-      act(() => cam.hold(false));
-      expect(middle()).toBe(moved);
-    });
-
-    it('once the view was moved by hand, the view stays and the corner keeps the room it had', () => {
-      render(<Stage world={TALL} corner />);
-      act(() => cam.panBy(10, 0));
-      const at = middle();
-      say(282);
-      expect(middle()).toBe(at);
-      expect(shown(corner())).toBe(236 - 18);
-      // Fitted again, it says all of it.
-      key('0');
-      expect(shown(corner())).toBe(282);
-      expect(middle()).toBeCloseTo((300 + VIEW.w - 24) / 2);
-    });
+  it('fitted, the board takes the whole stage: as much is left on its left as on its right', () => {
+    render(<Stage world={{ w: 2000, h: 400 }} />);
+    const { x, s } = cam.live();
+    expect(x).toBeCloseTo(24);
+    expect(x + 2000 * s).toBeCloseTo(VIEW.w - 24);
   });
 
   it('wheel keeps the point under the pointer still', () => {

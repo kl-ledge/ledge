@@ -3,6 +3,7 @@ import type { DeviceWord } from '../settings/recovery';
 
 /** English counts only 1 as singular. */
 const pluralEn = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const lasted = (min: number) => (min < 1 ? 'less than 1 min' : min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(min / 1440)} d`);
 const andList = (xs: readonly string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs);
 /** A device in a sentence: a name the user gave is said bare, a model takes « the » or « this ». */
 const theDevice = (d: DeviceWord) => (d.named ? d.text : `the ${d.text}`);
@@ -35,7 +36,7 @@ export const en: Messages = {
       outdated: (n) => `Could not move ${n}: update the local Ledge daemon, it can't keep the order yet.`,
       stale: (n) => `${n} was not moved: the list changed meanwhile. Try again.`
     },
-    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name) => `The rig ${name} on the OpenRig page`, rigAsks: (n) => `${n} ${pluralEn(n, 'request', 'requests')}`, 
+    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name) => `The rig ${name} on the OpenRig page`, 
     label: 'Sidebar', newSession: 'New session', searchLabel: 'Search a session',
     views: 'Views', atelier: 'Atelier', projects: 'Projects', newProject: 'New project', unassigned: 'No project',
     machines: 'Machines', agents: (n) => pluralEn(n, `${n} agent`, `${n} agents`), offline: 'offline', seatStopped: 'stopped', daemonUpdating: 'daemon updating', settings: 'Settings', shortcuts: 'Keyboard shortcuts',
@@ -970,19 +971,21 @@ export const en: Messages = {
     actions: (name) => `Actions of project ${name}`, actionsTitle: 'Project actions',
     edit: 'Edit project', newSession: 'New session', showAll: 'Show every project',
     helperSeat: (kind, parent, task) => `${kind}, subagent of ${parent}: ${task}`,
-    offline: 'Offline',
-    watching: (n) => pluralEn(n, `I'm watching over ${n} agent.`, `I'm watching over ${n} agents.`),
-    assistant: 'Your assistant'
+    offline: 'Offline'
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
-    free: min => (min < 1 ? 'Available just now' : min < 60 ? `Available for ${min} min`
-      : min < 1440 ? `Available for ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Available for ${Math.floor(min / 1440)} d`),
+    free: min => (min < 1 ? 'Available' : `Available, ${lasted(min)}`),
+    script: min => `Script, ${lasted(min)}`,
     working: n => `${n} working`, calm: 'quiet',
     counts: 'Agents shown', count: { work: () => 'working', wait: () => 'waiting for you', free: () => 'available' },
-    pair: (a, b, n) => (n === 0 ? `${a} and ${b}` : `${a} and ${b}, ${pluralEn(n, `${n} message`, `${n} messages`)} today`),
-    readPair: 'read the exchange',
-    task: 'Task', openTask: title => `Open task: ${title}`,
+    pair: (a, b, tasks) => `${a} and ${b}: ${tasks}`,
+    readPair: 'read the exchange', readBetween: (a, b) => `Read the exchange between ${a} and ${b}`,
+    tasks: {
+      both: (running, waiting) => `${running} running, ${waiting} waiting`,
+      tab: n => (n > 0 ? `Tasks ${n}` : 'Tasks'), running: n => `Running, ${n}`, waiting: n => `Waiting, ${n}`,
+      none: 'No task running or waiting.', taken: min => `taken ${lasted(min)} ago`, given: min => `given ${lasted(min)} ago`
+    },
     hint: 'Ctrl + wheel or pinch to zoom, drag the floor to move around, double-click a project to frame it.',
     empty: { title: name => `No agent in ${name}`, body: where => `The project will appear as soon as a session starts in ${where}.`, noRepo: 'this project' },
     isolate: 'Isolate this project',
@@ -993,9 +996,10 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
+      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
-      today: (n: number) => `${pluralEn(n, `${n} exchange`, `${n} exchanges`)} today`,
+      messages: 'Messages',
       relay: 'Handover', relieved: (n: string) => `${n} took over`
     }
   },
@@ -1810,11 +1814,6 @@ export const en: Messages = {
     prev: 'Previous', prevTitle: 'Previous (←)', skip: 'Skip', next: 'Next', nextTitle: 'Next (→)', finish: 'Done', finishTitle: 'Close', closeOne: 'Close',
     reopen: 'Replay What’s up?', palette: 'What’s up? — replay the new features', paletteHint: (v: string, n: number) => `${v} · ${pluralEn(n, `${n} video`, `${n} videos`)}`
   },
-  detached: {
-    detach: 'Detach the Atelier', detachTitle: 'Open the Atelier in its own window',
-    away: 'The Atelier is in its own window', awayBody: 'The sessions you open there show here.',
-    show: 'Show the Atelier', attach: 'Bring it back here', attachTitle: 'Put the Atelier back in the main window'
-  },
   time: { seconds: (n: number) => `${n}s`, minutes: (n: number) => `${n}m`, hours: (n: number) => `${n}h`, locale: 'en-US' },
   offline: 'The local daemon is offline.',
   stateLabel: { approval: 'Approval', question: 'Question', starting: 'Starting', idle: 'Available', working: 'Running', done: 'Done', error: 'Error', readonly: 'Read only' },
@@ -1826,9 +1825,6 @@ export const en: Messages = {
   /** The IDE interface (preview): its switch in Settings › General, then each lot's own copy. */
   ide: {
     setting: 'IDE interface (preview)',
-    /** The Atelier tab's bar (mockup atelierPage() `.abar`): its « Détacher ». */
-    atelierDetach: 'Detach',
-    atelierBack: 'Bring back',
     /** R2: the same session's screen is shown in another group; this tab brings it back. */
     agentElsewhere: 'Terminal shown in the other group', showHere: 'Show here',
     /** An agent's terminal tab: its title (mockup termFor()) and its kind chip (R3: a seat's is a read-only capture). */

@@ -260,8 +260,8 @@ describe('putting an agent away', () => {
     await user.click(screen.getByRole('menuitem', { name: /^Ledge(?! with)/ }));
     await waitFor(() => expect(boardZone('No project')).toBeNull());      // the filter stays, the zone empties
     expect(abar().getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible();
-    // An emptied « Sans projet » filter: Ledge alone, no project, no crash.
-    expect(document.querySelector('.ledge-desk')).toBeVisible();
+    // An emptied « Sans projet » filter: an empty board, no project, no crash.
+    expect(document.querySelector('.board-stage')).toBeVisible();
     expect(document.querySelectorAll('.board-zone')).toHaveLength(0);
     expect(toast()).toHaveTextContent('Kit joins the Ledge project.');
   });

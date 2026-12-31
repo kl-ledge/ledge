@@ -10,10 +10,10 @@ const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: i
 const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 9, min)).toISOString();
 const session = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'idle', ...extra });
 const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
-interface Given { sessions?: readonly Session[]; tasks?: readonly Task[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
+interface Given { sessions?: readonly Session[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
 const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
   boardOf(sceneOf(order, PROJECTS, projectIdOf, 'all', o.byRig ?? true), {
-    sessions: o.sessions ?? order, tasks: o.tasks ?? [], projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
+    sessions: o.sessions ?? order, projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
   });
 const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
 const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
@@ -56,16 +56,34 @@ describe('state and badge', () => {
   });
 });
 
-describe('what an agent shows', () => {
-  it('its topic is the open task it holds, taken first then the latest, else the session\'s', () => {
-    const a = session('a', { topic: 'Subject' });
-    expect(only(a).topic).toBe('Subject');
-    expect(only(a, { tasks: [task('closed', { state: 'done' }), task('other', { owner: 'b' })] }).topic).toBe('Subject');
-    expect(only(a, { tasks: [task('old', {}), task('new', { updatedAt: at(5) })] }).topic).toBe('new');
-    expect(only(a, { tasks: [task('taken', { state: 'taken' }), task('new', { updatedAt: at(5) })] }).topic).toBe('taken');
-    expect(only(session('a', { title: '' })).topic).toBeNull();
+describe('a script left running', () => {
+  const background = [{ id: 'c1', label: 'pnpm test:e2e', since: at(0) }];
+  const states = (extra: Partial<Session>) => { const a = only(session('a', { background, ...extra })); return [a.state, a.scripts.length]; };
+
+  it('its turn over, an agent is at work through it, and counted so', () => {
+    expect(states({})).toEqual(['work', 1]);
+    expect(tallyOf(board([session('a', { background }), session('b')]))).toEqual({ work: 1, wait: 0, free: 1 });
   });
 
+  it('free again once it finished or was stopped (the daemon drops it), or once the session ended', () => {
+    const { background: _gone, ...rest } = session('a', { background });
+    expect(only(rest).state).toBe('free');
+    expect(states({ background: [] })).toEqual(['free', 0]);
+    expect(states({ state: 'exited' })).toEqual(['free', 0]);
+  });
+
+  it('what waits for the user, an error, a start or a lost machine comes first; in its turn it is plainly at work', () => {
+    expect(states({ asks: true })).toEqual(['question', 0]);
+    expect(states({ state: 'waiting_input' })).toEqual(['question', 0]);
+    expect(states({ state: 'waiting_permission' })).toEqual(['approval', 0]);
+    expect(states({ state: 'error' })).toEqual(['error', 0]);
+    expect(states({ state: 'starting' })).toEqual(['starting', 0]);
+    expect(states({ offline: true })).toEqual(['offline', 0]);
+    expect(states({ state: 'working' })).toEqual(['work', 0]);
+  });
+});
+
+describe('what an agent shows', () => {
   it('says what it is running now', () => {
     const running = [{ tool: 'Bash', label: 'pnpm test', since: at(0) }];
     expect(only(session('a', { state: 'working', running })).doing).toBe('pnpm test');

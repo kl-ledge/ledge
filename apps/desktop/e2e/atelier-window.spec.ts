@@ -1,16 +1,19 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { agent, agents, camera, circle, floor, LINKS, openBoard, percent, PLAYING, popup, pushLinks, say, settled, stage, TEAM, watchArrivals } from './atelier-board';
+import { agent, agents, camera, circle, floor, LINKS, openBoard, percent, PLAYING, popup, say, settled, stage, TEAM, watchArrivals } from './atelier-board';
 
 // The Atelier in a window of its own, then back in its tab: the same gestures, answered where they are asked, and nothing left behind.
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(60_000);
 
-/** « Detach »: the Atelier's own window, its board drawn whole. An error there fails the test as one of the main page does. */
+const atelierTab = (page: Page) => page.locator('.dv-tab').filter({ hasText: 'Atelier' });
+
+/** « Open in new window », in its tab's menu: the Atelier's own window, its board drawn whole. An error there fails the test as one of the main page does. */
 async function detach(page: Page, errors: string[]): Promise<Page> {
   const opened = page.context().waitForEvent('page');
-  await page.getByRole('button', { name: 'Detach', exact: true }).click();
+  await atelierTab(page).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Open in new window' }).click();
   const out = await opened;
   out.on('pageerror', e => errors.push(`detached: ${e.message}`));
   out.on('console', m => { if (m.type() === 'error') errors.push(`detached console: ${m.text()}`); });
@@ -20,7 +23,11 @@ async function detach(page: Page, errors: string[]): Promise<Page> {
   await settled(out);
   return out;
 }
-const back = (out: Page) => out.getByRole('button', { name: 'Bring back', exact: true }).click();
+const BACK = 'Bring back to the main window';
+async function back(out: Page): Promise<void> {
+  await atelierTab(out).click({ button: 'right' });
+  await out.getByRole('menuitem', { name: BACK }).click();
+}
 
 test('detached: pan, zoom, open a chat, type, rename, all in its window', async ({ page, errors }) => {
   const daemon = await openBoard(page);
@@ -92,11 +99,12 @@ test('detached: pan, zoom, open a chat, type, rename, all in its window', async 
   expect((await circle(page, 'bix')).x - bix.x, 'back in its tab, the board still pans').toBeCloseTo(50, 0);
 });
 
-test('« Bring back » while a message is flying leaves nothing of it, and the next one flies', async ({ page, errors }) => {
+test('brought back while a message is flying leaves nothing of it, and the next one flies', async ({ page, errors }) => {
   const daemon = await openBoard(page);
   const out = await detach(page, errors);
+  await atelierTab(out).click({ button: 'right' });
   // Pressed by the page itself, in the first frame that shows the envelope: the pointer's way there may last as long as the flight.
-  await out.getByRole('button', { name: 'Bring back', exact: true }).evaluate(el => {
+  await out.getByRole('menuitem', { name: BACK }).evaluate(el => {
     const own = el.ownerDocument.defaultView!, look = () => {
       const letter = el.ownerDocument.querySelector('.board-fly');
       if (letter && own.getComputedStyle(letter).visibility === 'visible') (el as HTMLElement).click(); else own.requestAnimationFrame(look);
@@ -108,8 +116,10 @@ test('« Bring back » while a message is flying leaves nothing of it, and the n
   await page.mouse.move(5, 5);
   await expect(stage(page).locator(PLAYING)).toHaveCount(0, { timeout: 1000 });
   await expect(stage(page).locator('.lit')).toHaveCount(0, { timeout: 1000 });
-  pushLinks(daemon, LINKS().map(l => (l.b === 'pim' ? { ...l, n: 5 } : l)));
-  await expect(stage(page).getByRole('button', { name: /^(Nova and Pim|Pim and Nova), 5 messages today/ })).toHaveText('5');
+  // The board back in the window still hears the daemon.
+  const at = new Date().toISOString();
+  daemon.push({ type: 'task.updated', task: { id: 't1', title: 'Read the logs', giver: 'nova', giverName: 'Nova', owner: 'pim', ownerName: 'Pim', state: 'taken', at, updatedAt: at, log: [] } });
+  await expect(stage(page).getByRole('button', { name: /^(Nova and Pim|Pim and Nova): 1 running, 0 waiting$/ })).toHaveText('1');
   const seen = await watchArrivals(page);
   say(daemon, 'milo', 'rio', 'The next one');
   await expect.poll(seen).toContain('.board-fly');

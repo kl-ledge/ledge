@@ -1191,6 +1191,16 @@ describe('background work from Claude Code\'s own hook payloads (issue #1)', () 
     expect(backgroundOf(s)?.commands).toEqual([{ id: 'toolu_to', label: 'Install dependencies', since: later(1000), taskId: 'bvvyibfhv' }]);
   });
 
+  it('keeps a command Claude Code put in the background by itself, to deliver a message (shape from a real session, 2026-12-29)', async () => {
+    const { mapClaudeHook } = await import('../src/cli/hook.js');
+    const post = mapClaudeHook('PostToolUse', { session_id: 'ae48', cwd: '/w', hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'pnpm test' }, tool_use_id: 'toolu_auto',
+      tool_response: { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: 'b398zt441', backgroundedToDeliverMessage: true } }, later(1000))!;
+    let s = [post.event, ev('Stop', { at: later(2000) })].reduce(reduce, session('working'));
+    expect(backgroundOf(s)?.commands).toEqual([{ id: 'toolu_auto', label: 'pnpm test', since: later(1000), taskId: 'b398zt441' }]);
+    s = reduce(s, ev('UserPromptSubmit', { text: '<task-notification>\n<task-id>b398zt441</task-id>\n<tool-use-id>toolu_auto</tool-use-id>\n<status>killed</status>\n</task-notification>', at: later(3000) }));
+    expect(backgroundOf(s)).toBeUndefined();
+  });
+
   it('a TaskStop of the agent ends its background command, which gets no notification (shapes from a real session, review M1)', async () => {
     const { mapClaudeHook } = await import('../src/cli/hook.js');
     const common = { session_id: 'ae48', transcript_path: '/tmp/t.jsonl', cwd: '/w' };

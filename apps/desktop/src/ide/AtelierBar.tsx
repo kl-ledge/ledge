@@ -16,14 +16,11 @@ export interface AtelierBarProps {
   countersRef?: Ref<HTMLSpanElement>;
   helpers: boolean; onHelpers(): void;
   paused: boolean; onPaused(): void;
-  /** « Détacher »: the atelier tab, alone, in a new window (lot 9, v27). */
-  onDetach?: () => void;
-  /** « Ramener », in place of « Détacher » when the atelier is in a detached window: back to the main window's active group. */
-  onAttach?: () => void;
 }
 
 /** The IDE's Atelier tab bar (mockup atelierPage() `.abar`): what the old top bar gave the atelier, above it. The atelier itself
- *  does not change: « Atelier » and its project filter, « Projets | Rigs », the subagents, the animations (R3), « Détacher ». */
+ *  does not change: « Atelier » and its project filter, « Projets | Rigs », the subagents, the animations (R3). Its tab's menu
+ *  and the palette send it to another window. */
 export function AtelierBar(p: AtelierBarProps): JSX.Element {
   const { t } = useI18n();
   return (
@@ -49,8 +46,6 @@ export function AtelierBar(p: AtelierBarProps): JSX.Element {
       <button type="button" className="ide-abar-icon" aria-pressed={p.paused} aria-label={p.paused ? t.top.play : t.top.pause} title={p.paused ? t.top.play : t.top.pause} onClick={p.onPaused}>
         <Icon d={p.paused ? SHELL_ICONS.play : SHELL_ICONS.pause} size={14} />
       </button>
-      {p.onDetach && <button type="button" className="ide-abar-btn" title={t.detached.detachTitle} onClick={p.onDetach}>{t.ide.atelierDetach}</button>}
-      {!p.onDetach && p.onAttach && <button type="button" className="ide-abar-btn" title={t.detached.attachTitle} onClick={p.onAttach}>{t.ide.atelierBack}</button>}
     </div>
   );
 }

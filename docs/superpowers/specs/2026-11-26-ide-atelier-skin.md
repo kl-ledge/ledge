@@ -166,7 +166,7 @@ and an in-page audit. Four reviewers then looked at a sample of 161 captures cov
 
 ## 9. Acceptance
 
-- The IDE in both themes matches `ledge-ide-atelier-dark.png` and `ledge-ide-atelier-light.png`, and the four zooms per
+- The IDE in both themes matches [`ledge-ide-atelier-dark.png`](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-ide-atelier-dark.png) and [`ledge-ide-atelier-light.png`](https://github.com/kl-ledge/ledge/blob/e2e7824b7/docs/mockups/ledge-ide-atelier-light.png), and the four zooms per
   theme, checked with zoomed Playwright captures.
 - No square corner shows behind a rounded panel, and nothing painted in the IDE has a radius under 6 px except the link
   swatches and the stop glyph (3 px).

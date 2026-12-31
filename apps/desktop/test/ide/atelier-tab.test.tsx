@@ -1,8 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
-import { LedgeDesk } from '../../src/atelier/LedgeDesk';
-import { LangProvider } from '../../src/i18n/lang';
 import { resetDndForTests, resetSoundPrefsForTests, setSounds } from '../../src/notify/prefs';
 import { boot, closeDaemons, DEFAULT_SESSIONS, listSessions, ottoThread, preloadChunks, toolRow, unfoldPast } from '../helpers';
 
@@ -85,17 +83,6 @@ describe('the Atelier tab', () => {
       if (terminal) { await new Promise(done => setTimeout(done, 60)); expect(play.mock.calls).toEqual([]); }
       else await waitFor(() => expect(play).toHaveBeenCalled());
     } finally { vi.restoreAllMocks(); resetSoundPrefsForTests(); }
-  });
-
-  // Since #40 the desk opens no chat: while OpenRig's requests wait it gives their number, and a click opens them.
-  it("Ledge's desk is no button without a request, and opens them with one", async () => {
-    await boot();
-    expect(document.querySelector('.ledge-desk')!.tagName).toBe('DIV');
-    cleanup();
-    const onRequests = vi.fn();
-    render(<LangProvider lang="fr"><LedgeDesk count={3} requests={2} paused={false} onRequests={onRequests} /></LangProvider>);
-    fireEvent.click(screen.getByRole('button', { name: /^2 demandes/ }));
-    expect(onRequests).toHaveBeenCalledOnce();
   });
 
   it('a filter shows its project alone; one that has nobody left names its folder and offers a session', async () => {

@@ -412,7 +412,8 @@ export function isHarnessPrompt(text: string): boolean {
   return said.startsWith('<task-notification>') && !said.replace(/<task-notification>[\s\S]*?(?:<\/task-notification>|$)/g, '').trim();
 }
 
-function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
+/** The session with these background commands; without the field when there are none. */
+export function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
   if (background.length) return { ...s, background };
   if (!s.background) return s;
   const { background: _gone, ...rest } = s;
@@ -420,11 +421,12 @@ function withBackgroundList(s: Session, background: BackgroundCommand[]): Sessio
 }
 
 /**
- * What the agent leaves running besides its turn (issue #1), after an event. The main agent's Bash with `run_in_background` joins
- * `background` when its call returns (its PostToolUse: the command now runs alone), with its description. Claude Code tells the end
- * of each background command and agent in a `<task-notification>` it sends as a prompt (at once when the session rests, after the
- * turn otherwise): that command leaves, and a helper it names (a background agent's task id is its agent id) is finished, its
- * SubagentStop may never come. The session's end drops them all.
+ * What the agent leaves running besides its turn (issue #1), after an event. The main agent's Bash with `run_in_background`, or one
+ * Claude Code put in the background by itself (past its timeout, or to deliver a message: its result alone has a task id), joins `background` when its
+ * call returns (its PostToolUse: the command now runs alone), with its description. Claude Code tells the end of each background
+ * command and agent in a `<task-notification>` it sends as a prompt (at once when the session rests, after the turn otherwise):
+ * that command leaves, and a helper it names (a background agent's task id is its agent id) is finished, its SubagentStop may never
+ * come. The session's end drops them all.
  */
 function withBackground(before: Session, next: Session, ev: SessionEvent): Session {
   if (next.state === 'exited') return withBackgroundList(next, []);

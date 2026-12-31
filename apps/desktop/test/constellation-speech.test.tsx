@@ -72,13 +72,13 @@ describe('a bubble', () => {
     expect(bubbles()[0]).toHaveTextContent('The list is ready');
     expect(bubbles()[0]!.closest('[aria-live=polite]')!.querySelector('.board-fly')).toBeNull();
     fireEvent.click(bubbles()[0]!);
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'true');
     // Again: it stays open, a bubble only opens.
     fireEvent.click(bubbles()[0]!);
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'true');
     // The same exchange as the line's own count, which closes it.
-    fireEvent.click(screen.getByRole('button', { name: /^Ada et Cleo/ }));
-    expect(screen.getByRole('button', { name: /^Ada et Cleo/ })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: /entre Ada et Cleo$/ }));
+    expect(screen.getByRole('button', { name: /entre Ada et Cleo$/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('three bubbles at most: the oldest leaves, its envelope goes on', async () => {
@@ -597,10 +597,10 @@ describe('where a bubble stands', () => {
     expect(declarations('constellation.css', '.board-world:has(.room-menu) ~ .board-says')).toContain('opacity:0');
   });
 
-  it("measures Ledge's corner and the zoom bar, and stays off them", () => {
-    // The corner takes the whole top: the bubble cannot be over its agent.
-    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.ledge-corner') ? 400 : this.matches('.board-say') ? 60 : 0; });
-    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.ledge-corner') ? 5000 : this.matches('.board-say') ? 200 : 0; });
+  it("measures the zoom bar, and stays off it", () => {
+    // The bar takes the whole top: the bubble cannot be over its agent.
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-zoom') ? 400 : this.matches('.board-say') ? 60 : 0; });
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-zoom') ? 5000 : this.matches('.board-say') ? 200 : 0; });
     const sizes = (['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1000));
     const before = team();
     const { rerender } = render(board(before));
@@ -699,7 +699,7 @@ describe('where a bubble stands', () => {
       const { rerender } = render(board(before));
       fireEvent.click(agent('Ada'));
       rerender(board(wrote(before, 'dan', 'ben')));
-      expect(bubbles()[0]!.dataset.side, 'the chat is over Dan').toBe('right');
+      expect(bubbles()[0]!.dataset.side, 'the chat is over Dan').toBe('under');
       fireEvent.click(agent('Ada'));
       expect(document.querySelector('.board-popup')).toBeNull();
       expect(bubbles()[0]!.dataset.side).toBe('over');
@@ -712,7 +712,7 @@ describe('where a bubble stands', () => {
       rerender(board(wrote(before, 'dan', 'ben')));
       fireEvent.pointerEnter(bubbles()[0]!);
       fireEvent.click(agent('Ada'));
-      expect(bubbles()[0]!.dataset.side).toBe('right');
+      expect(bubbles()[0]!.dataset.side).toBe('under');
     });
   });
 

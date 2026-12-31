@@ -22,9 +22,9 @@ function useNow(news: readonly unknown[]): number {
 
 /**
  * The board, from what the daemons push: its zones, everyone's place, the lines. A message changes the lines and never a place:
- * the seats and the plans of the board before are kept, and `planZone` moves nobody while the same agents are there.
+ * the seats and the plans of the board before are kept, and `planZone` moves nobody while there are as many agents.
  */
-export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, held, byRig, kept, whole }: {
+export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, held, byRig, kept, whole, carrying }: {
   scene: AtelierScene; sessions: readonly Session[]; archived: readonly Session[]; projects: Projects | null; projectIdOf(s: Session): string | null;
   helpers: boolean; links: readonly SessionLink[] | null; tasks: readonly Task[];
   /** The session read in the popup: it keeps its place once the scene dropped it. */
@@ -33,6 +33,8 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
   kept: Readonly<Record<string, Spot>>;
   /** No filter hides a zone: one that is missing is gone. */
   whole: boolean;
+  /** An agent is carried: no zone closes up under the hand. */
+  carrying: boolean;
 }): BoardModel {
   const seats = useRef<ReadonlyMap<string, string>>(new Map());
   const plans = useRef<ReadonlyMap<string, ZonePlan>>(new Map());
@@ -45,8 +47,8 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
   // Only one the scene dropped: opening the popup lays nothing again.
   const extra = useMemo(() => (held && ![...scene.rooms.flatMap(r => r.tables.flatMap(t => t.mains)), ...scene.unassigned].some(s => s.id === held.id) ? held : null), [scene, held]);
   const zones = useMemo(
-    () => boardOf(scene, { sessions: [...sessions, ...archived], tasks, projectIdOf, helpers, held: extra, byRig, projects, seats: seats.current }),
-    [scene, sessions, archived, tasks, projectIdOf, helpers, extra, byRig, projects]);
+    () => boardOf(scene, { sessions: [...sessions, ...archived], projectIdOf, helpers, held: extra, byRig, projects, seats: seats.current }),
+    [scene, sessions, archived, projectIdOf, helpers, extra, byRig, projects]);
   const now = useNow([links, sessions, tasks]);
   const lines = useMemo(() => boardLinks({ links, sessions, tasks, drawn: drawnOf(zones), now }), [links, sessions, tasks, zones, now]);
 
@@ -55,11 +57,11 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
     const talk = new Map(lines.map(l => [[seatOf.get(l.a), seatOf.get(l.b)].sort().join('\n'), l.count]));
     const weight = (a: string, b: string) => talk.get([a, b].sort().join('\n')) ?? 0;
     const again = links !== null && !informed.current;
-    const next = zones.map(z => [z.key, planZone(z.agents.map(a => a.seat), weight, again ? undefined : plans.current.get(z.key))] as const);
+    const next = zones.map(z => [z.key, planZone(z.agents.map(a => a.seat), weight, again ? undefined : plans.current.get(z.key), carrying)] as const);
     // The same plans in the same order: the same map, so that a message lays no zone again.
     const last = [...drawnPlans.current];
     return next.length === last.length && next.every(([key, plan], i) => key === last[i]![0] && plan === last[i]![1]) ? drawnPlans.current : new Map(next);
-  }, [zones, lines, links]);
+  }, [zones, lines, links, carrying]);
 
   // Alone under a filter, a zone is laid by itself: the whole board's rows wait for its return.
   const laid = useMemo(() => placeZones([...planned].map(([key, { w, h }]) => ({ key, w, h })), kept, whole ? rows.current : undefined), [planned, kept, whole]);

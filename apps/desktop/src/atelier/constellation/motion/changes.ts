@@ -1,5 +1,6 @@
-import type { Session, SessionLink, Task } from '@ledge/protocol';
+import type { Session, SessionLink } from '@ledge/protocol';
 import type { BoardLink } from '../links';
+import { givenAt } from '../tasks';
 
 /** What changed on the board from one draw to the next, and which of it is news worth an animation. Pure. */
 
@@ -91,8 +92,8 @@ export function refresh(memory: Memory, { online }: Sight, now: number): void {
   for (const id of memory.heard) if (!online.has(id)) memory.heard.delete(id);
 }
 
-/** When a task last changed hands: when it was given, unless it was passed on since. */
-const givenAt = (task: Task | null): string => task?.log.filter(e => e.op === 'give' || e.op === 'pass').at(-1)?.at ?? task?.at ?? '';
+/** When a line's latest task was given. */
+const taskAt = ({ task }: BoardLink): string => (task ? givenAt(task) : '');
 
 /** Keeps what this draw shows. After `newsOf`. */
 export function remember(memory: Memory, { shot, homes, online }: Sight, lines: readonly BoardLink[], links: readonly SessionLink[] | null): void {
@@ -101,7 +102,7 @@ export function remember(memory: Memory, { shot, homes, online }: Sight, lines: 
     const seats = seatsOfLine(line.key, seatOf);
     if (!seats) continue;
     // Yesterday's lines stay until their daemon counts anew: they say nothing of today. A task given today will be counted by it.
-    if (new Date(line.count === 0 ? givenAt(line.task) : line.at).toDateString() === memory.day) memory.met.add(pairOf(...seats));
+    if (new Date(line.count === 0 ? taskAt(line) : line.at).toDateString() === memory.day) memory.met.add(pairOf(...seats));
   }
   if (!links) return;
   // The links come merged: a machine that told none is only recognised when it is alone.
@@ -125,7 +126,7 @@ export function newsOf(before: Sight | null, after: Sight, { memory, spoken, lin
       const line = byKey.get(c.key), seats = seatsOfLine(c.key, seatOf), machines = endsOf(c.key).map(machine);
       if (!line || !seats || memory.met.has(pairOf(...seats)) || !machines.every(m => before.online.has(m))) return false;
       // A note on an older task may bring its line back: only a task just handed over is a contact.
-      if (line.count === 0) return Date.parse(givenAt(line.task)) > now - FRESH_MS;
+      if (line.count === 0) return Date.parse(taskAt(line)) > now - FRESH_MS;
       // Its message was just sent, or a machine whose day was known adds a pair to it.
       const message = spoken.get(c.key);
       if (message !== undefined && !before.said.has(message)) return true;

@@ -8,7 +8,6 @@ import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { ProjectMark } from '../../fleet/ProjectMark';
 import { useI18n, type Messages } from '../../i18n/lang';
 import { useMotionPreferences } from '../../motionPreferences';
-import { activeCount } from '../../nav/agents';
 import { elementOf, useScreenKeys } from '../../nav/screenKeys';
 import type { ContextMenuState } from '../../manage/useContextMenu';
 import type { SessionActions } from '../../manage/useSessionActions';
@@ -21,7 +20,6 @@ import { useTheme } from '../../shell/theme';
 import { isRecord, readJson, writeJson } from '../../state/storage';
 import { folderOf, type Filing } from '../filing';
 import { sceneOf } from '../layout';
-import { LedgeDesk } from '../LedgeDesk';
 import { useMessageClock } from '../MessageLayer';
 import { recipientsOf } from '../peer';
 import { ChatPopup } from './ChatPopup';
@@ -30,12 +28,14 @@ import { Counters } from './Counters';
 import { detailAt, labelsOf } from './labels';
 import { LinkLayer, lineSeats, type CountApi, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
-import { badgeOf, countedIn, drawnOf, tallyOf, type BoardAgent, type Count } from './model';
+import { badgeOf, countedIn, drawnOf, minutesSince, tallyOf, type BoardAgent, type Count } from './model';
 import { radiusOf } from './moons';
 import { useBoardMotion } from './motion/useBoardMotion';
+import { useBoardShift } from './motion/useBoardShift';
 import { PairPopup } from './PairPopup';
 import type { Spot } from './place';
 import { NO_LINES, SpeechLayer } from './SpeechLayer';
+import { tasksBetween, tasksHeld } from './tasks';
 import type { RenderChat, RenderPair } from './types';
 import { followPress, useAgentDrag } from './useAgentDrag';
 import { usePopup, usePopupReading } from './usePopup';
@@ -59,8 +59,6 @@ export interface BoardProps {
   tasks?: readonly Task[];
   /** The local daemon takes a broadcast: each zone's menu offers to write to its project. */
   broadcast?: boolean;
-  /** OpenRig's open requests (#40 D1): Ledge's desk gives their number, a click opens the Rigs view on them. */
-  requests?: number; onRequests?(): void;
   /** Where the bar over the board shows its counters; null while there is none. */
   counters?: HTMLElement | null;
   /** The day's exchanges, every machine's; null while none came. */
@@ -96,9 +94,10 @@ const PET_ROOM = 24;
 const REACH_MS = 400;
 
 /** What an agent does, in words, when it is not the tag's to say. */
-function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages): string | null {
+function lineOf({ state, doing, scripts, session }: BoardAgent, now: number, t: Messages): string | null {
+  if (scripts[0]) return t.board.script(minutesSince(scripts[0].since, now));
   if (state === 'work') return doing ?? t.board.state.work;
-  if (state === 'free') return t.board.free(Math.max(0, Math.floor((now - (Date.parse(session.lastActivityAt) || now)) / 60_000)));
+  if (state === 'free') return t.board.free(minutesSince(session.lastActivityAt, now));
   return state === 'starting' || state === 'offline' ? t.board.state[state] : null;
 }
 
@@ -107,7 +106,7 @@ function lineOf({ state, doing, session }: BoardAgent, now: number, t: Messages)
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, requests = 0, onRequests, counters = null, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, counters = null, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -118,7 +117,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const { reading, held } = read;
 
   const [kept, setKept] = useState(loadZones);
-  const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, held, byRig: grouping === 'rigs', kept, whole: filter === 'all' });
+  const [carrying, setCarrying] = useState(false);
+  const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, held, byRig: grouping === 'rigs', kept, whole: filter === 'all', carrying });
   const cam = useCamera(world);
 
   const [hoveredId, setHovered] = useState<string | null>(null);
@@ -169,6 +169,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     // Gone meanwhile, there is nobody to file.
     drop(s, zone) { const now = byId.get(shownOf(s.id) ?? '')?.agent.session; if (now) filing.file(now, zone); }
   });
+  useLayoutEffect(() => { setCarrying(carried !== null); }, [carried]);
   const { carry } = filing;
   const inHand = carried ? byId.get(shownOf(carried.id) ?? '')?.agent.session ?? null : null;
   useEffect(() => { carry(inHand, carried?.over); }, [carry, inHand, carried?.over]);
@@ -231,8 +232,6 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   useLayoutEffect(settleFocus);
   const popup = usePopup(read, { cam, drawn, seat, refocus });
   const { target, selected, pair } = popup;
-  const { hold } = cam, busy = target !== null || carried !== null;
-  useLayoutEffect(() => { hold(busy); }, [hold, busy]);
 
   /** The focus is on what is about these agents: the keys must not act on another one. */
   const chooseAmong = (ids: readonly string[]) => setChosen(now => (now !== null && ids.includes(drawn.get(now) ?? now) ? now : null));
@@ -241,7 +240,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const atRest = useRef<ReadonlySet<string>>(new Set());
   const point = (id: string | null) => {
     view.clearTimeout(leaving.current);
-    // A count that only this agent shows, old or without a place, would vanish before the pointer reaches it.
+    // An envelope, that only this agent shows, would vanish before the pointer reaches it.
     if (id === null && hovered !== null && lines.some(l => (l.a === hovered || l.b === hovered) && !atRest.current.has(l.key))) {
       leaving.current = view.setTimeout(() => setHovered(null), REACH_MS);
       return;
@@ -346,8 +345,8 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
   const pack = usePack();
   const { s: zoom } = cam.camera;
   const scale = labelScale(zoom), far = zoom < FAR, detail = detailAt(zoom);
-  const placed = useMemo(() => walk.map(({ agent, zone, at }) => ({
-    agent, at, zone: zone.box, line: lineOf(agent, now, t), pet: mascotOf(pack, agent.session.tool, agent.session.id, agent.state === 'work') !== null
+  const placed = useMemo(() => walk.map(({ agent, at }) => ({
+    agent, at, line: lineOf(agent, now, t), pet: mascotOf(pack, agent.session.tool, agent.session.id, agent.state === 'work') !== null
   })), [walk, pack, now, t]);
   const labels = useMemo(() => labelsOf(placed, scale, detail), [placed, scale, detail]);
   const ends = useMemo(() => new Map(walk.map(({ agent, zone, at }, i): [string, LinkEnd] => {
@@ -355,6 +354,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
     return [session.id, { ...at, r: placed[i]!.pet ? r + PET_ROOM : r, seat: agent.seat, zone: zone.zone.key, name: session.label ? `${session.label} (${session.name})` : session.name, waits: badgeOf(agent) !== null, taken, badge }];
   })), [walk, placed, labels]);
 
+  useBoardShift({ stage: cam.stageRef, page: view.document, zones, kept, view: `${filter}\n${grouping}`, informed: links !== null, still: nav.paused || reduced });
   const { ready, under, over } = useBoardMotion({
     stage: cam.stageRef, page: view.document, zones, lines, ends, order, sessions, archived, drawn, recipientsOf: recipients, view: `${filter}\n${grouping}`, links, machines,
     still: nav.paused || reduced, zoom: () => cam.live().s, relay: t.board.popup.relay
@@ -382,28 +382,27 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
-              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} badge={badgeOf(agent)} topic={agent.topic} room={labels.get(id)?.room ?? null} line={lineOf(agent, now, t)} helpers={agent.helpers}
+              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} script={agent.scripts.length > 0} badge={badgeOf(agent)} line={lineOf(agent, now, t)} helpers={agent.helpers}
                 x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={dimmed(agent)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>
         ))}
         <div ref={under} className="board-motion" aria-hidden="true" />
-        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} far={far} onPair={popup.togglePair} api={countApi} atRest={atRest} />
+        <LinkLayer lines={lines} ends={ends} pointed={pointed} pair={pair && `${pair.a}\n${pair.b}`} reached={reached} flying={flying} scale={scale} onPair={popup.togglePair} api={countApi} atRest={atRest} />
         <div ref={over} className="board-motion over" aria-hidden="true" />
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (
-        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
+        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} tasks={tasksHeld(tasks, drawn, selected)} now={now} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
           {...popup.placed([selected], ends, lines)} onClose={popup.close} onHeir={() => { if (heir) chat(heir.id); }}
           onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; popup.close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
       )}
       {pair && pairOf?.a && pairOf.b && (
-        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} count={lines.find(l => l.a === pair.a && l.b === pair.b)?.count ?? 0} renderPair={renderPair} {...popup.placed([pair.a, pair.b], ends, lines)} onClose={popup.close}
+        <PairPopup key={`${pair.a}\n${pair.b}`} a={pairOf.a} b={pairOf.b} tasks={tasksBetween(tasks, drawn, pair.a, pair.b)} now={now} renderPair={renderPair} {...popup.placed([pair.a, pair.b], ends, lines)} onClose={popup.close}
           onChat={chat} onMessage={(id, item) => { popup.close(); dispatch({ type: 'open', id, ...(item !== undefined && { item }) }); }} />
       )}
       <SpeechLayer agents={ends} sessions={sessions} drawn={drawn} recipientsOf={recipients} links={lines} camera={cam} popup={popup.area} clock={clock} tasks={tasks} still={nav.paused || reduced} carried={carried?.id ?? null} ready={ready}
         seat={seat} onOpen={read.setTarget} onFlying={setFlying} onFocus={(el, agents) => { holder.current = { el, agents }; chooseAmong(agents); }} onBlur={blur} settleFocus={settleFocus} />
-      <LedgeDesk count={activeCount(sessions)} requests={requests} paused={nav.paused} onRequests={() => onRequests?.()} />
       {scene.empty && zones.length === 0 && <EmptyProject project={scene.empty} dispatch={dispatch} />}
       {/* Under a whole board the fit leaves it a place; at the smallest zoom the board may pass its window. */}
       {cam.fitted && zoom > ZOOM_MIN && <p className="board-hint">{t.board.hint}</p>}

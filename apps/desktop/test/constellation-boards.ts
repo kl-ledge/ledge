@@ -11,7 +11,7 @@ const agent = (name: string, tool: Session['tool'], project: string, state: Sess
 });
 const running = (label: string): Partial<Session> => ({ running: [{ tool: 'Bash', label, since: ago(1) }] });
 const link = (a: string, b: string, n: number, min: number): SessionLink => ({ a: `local:${a}`, b: `local:${b}`, n, at: ago(min) });
-const task = (giver: string, owner: string): Task => ({ id: `${giver}-${owner}`, title: 'Vérifier les horaires', giver: `local:${giver}`, giverName: giver, owner: `local:${owner}`, ownerName: owner, state: 'open', at: ago(20), updatedAt: ago(20), log: [] });
+const task = (giver: string, owner: string, state: Task['state'] = 'open', n = 0): Task => ({ id: `${giver}-${owner}-${n}`, title: 'Vérifier les horaires', giver: `local:${giver}`, giverName: giver, owner: `local:${owner}`, ownerName: owner, state, at: ago(20), updatedAt: ago(20), log: [] });
 
 export interface BoardCase { sessions: Session[]; links: SessionLink[]; tasks: Task[] }
 
@@ -28,7 +28,7 @@ const main: BoardCase = {
     agent('Paco', 'cursor', 'carnet', 'idle', 'Index par saison', { lastActivityAt: ago(4000) }), agent('Ugo', 'claude', 'none', 'idle', 'Essai libre', { cwd: '/tmp' })
   ],
   links: [link('iris', 'milo', 12, 2), link('iris', 'zoé', 7, 4), link('iris', 'noé', 3, 90), link('milo', 'zoé', 2, 200), link('basile', 'capucine', 24, 1), link('basile', 'iris', 5, 3), link('suzon', 'paco', 4, 140), link('suzon', 'capucine', 1, 60)],
-  tasks: [task('basile', 'tom')]
+  tasks: [task('basile', 'tom'), task('iris', 'milo', 'taken'), task('iris', 'milo', 'open', 1), task('iris', 'zoé', 'taken'), task('basile', 'capucine')]
 };
 
 const NAMES = 'Ada Ben Cléo Dan Eli Fay Gus Hana Ivo Jude Kai Lou Max Nina Otis Pia Quin Rose Sam Tess Uma Vic Wren Xan Yann Zélie Abel Bea Cyr Dora'.split(' ');
@@ -36,7 +36,7 @@ const TOPICS = ['Corriger la recherche', 'Relire le guide des semis', 'Préparer
 const TOOLS: Session['tool'][] = ['claude', 'codex', 'cursor', 'omp', 'agy'];
 const team = NAMES.map((n, i) => agent(n, TOOLS[i % 5]!, COLORS[[0, 0, 0, 1, 1, 2, 2, 3, 4, 0][i % 10]!]![0], (['working', 'idle', 'working', 'idle', 'waiting_permission', 'idle'] as const)[i % 6]!, TOPICS[i % 5]!, i % 6 === 0 ? running('pnpm test') : { lastActivityAt: ago(i * 9 + 1) }));
 const many: BoardCase = {
-  sessions: team, tasks: [],
+  sessions: team, tasks: team.flatMap((s, i) => [4, 7].flatMap(k => (i + k < team.length && (i * k) % 12 === 0 ? [task(s.name.toLowerCase(), team[i + k]!.name.toLowerCase(), i % 2 ? 'open' : 'taken')] : []))),
   links: team.flatMap((s, i) => [4, 7, 11].flatMap(k => (i + k < team.length && (i * k) % 3 === 0 ? [{ a: s.id, b: team[i + k]!.id, n: (i * k) % 17 + 1, at: ago((i * 13) % 60) }] : [])))
 };
 
@@ -47,7 +47,7 @@ const long: BoardCase = {
     agent('Clémence-Éléonore', 'cursor', 'meteo', 'idle', 'Une autre tâche au titre vraiment très long qui ne tient pas sur deux lignes du tout'),
     agent('Théodule', 'omp', 'meteo', 'idle', 'Calibrer', { asks: true }), agent('Oscar', 'claude', 'radio', 'idle', 'Grille', { offline: true, machineName: 'portable' })
   ],
-  links: [link('ana', 'bartholomé-des-grands-chemins', 128, 1), link('ana', 'théodule', 3, 3)], tasks: [task('ana', 'clémence-éléonore')]
+  links: [link('ana', 'bartholomé-des-grands-chemins', 128, 1), link('ana', 'théodule', 3, 3)], tasks: [task('ana', 'clémence-éléonore'), task('ana', 'bartholomé-des-grands-chemins', 'taken'), task('ana', 'bartholomé-des-grands-chemins', 'open', 1)]
 };
 
 /** Ten agents of short topics in two projects and one without: what an ordinary window opens on, just under the zoom of the details. */
@@ -57,7 +57,7 @@ const ordinary: BoardCase = {
     ...([['Luna', 'waiting_input', 'Haut de la page d’accueil'], ['Rio', 'working', 'Accessibilité'], ['Milo', 'working', 'Mise en page sur téléphone'], ['Tess', 'working', 'Relecture des contrastes']] as const).map(([n, state, topic]) => agent(n, 'codex', 'velo', state, topic)),
     agent('Kit', 'claude', 'none', 'idle', 'Essayer une idée', { cwd: '/tmp' })
   ],
-  links: [link('nova', 'pim', 4, 3), link('bix', 'nova', 2, 50), link('milo', 'rio', 7, 1)], tasks: []
+  links: [link('nova', 'pim', 4, 3), link('bix', 'nova', 2, 50), link('milo', 'rio', 7, 1)], tasks: [task('nova', 'otto', 'taken'), task('pim', 'otto', 'taken'), task('pim', 'otto', 'open', 1), task('luna', 'rio')]
 };
 
 export const BOARDS = { main, many, long, ordinary, one: { sessions: [main.sessions[0]!], links: [], tasks: [] } as BoardCase, none: { sessions: [], links: [], tasks: [] } as BoardCase };

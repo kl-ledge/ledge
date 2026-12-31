@@ -24,7 +24,7 @@ const place = ({ x, y, w, h }: Box): CSSProperties => ({ left: x, top: y, width:
 
 /** The zone's ground, under the lines. */
 export const ZoneGround = ({ zone, box, over }: { zone: BoardZone; box: Box; over: boolean }): JSX.Element =>
-  <div className={cls('board-ground', over && 'over')} aria-hidden="true" style={{ ...place(box), '--c': zoneColor(zone) } as CSSProperties} />;
+  <div className={cls('board-ground', over && 'over')} aria-hidden="true" data-ground={zone.key} style={{ ...place(box), '--c': zoneColor(zone) } as CSSProperties} />;
 
 /** A project's zone, over the lines: its title, which moves it, its menu, and its agents. */
 export function Zone({ zone, box, lifted, dropping, isolated, broadcast, actions, dispatch, onGrip, children }: {
