@@ -36,7 +36,7 @@ describe('the rigs store', () => {
     t.rigs.follow();
     expect(t.of('rigs.state')).toHaveLength(1);
     t.deliver({ type: 'rigs.state', state: openrig() });
-    expect(t.rigs.getState().state?.rigs.map(r => r.name)).toEqual(['kernel', 'ledge-dev', 'synapse-review']);
+    expect(t.rigs.getState().state?.rigs.map(r => r.name)).toEqual(['kernel', 'ledge-dev', 'skyline-review']);
     expect(JSON.parse(t.storage.getItem(RIGS_STATE_KEY)!).state.version).toBe('0.7.10');
     const again = createRigs(fakeLink('pc_offline').link, t.store, t.storage);
     open.push({ rigs: again, store: t.store });

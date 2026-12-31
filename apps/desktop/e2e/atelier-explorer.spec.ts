@@ -5,7 +5,7 @@ import { test, expect } from './fixtures';
 import { fakeDaemon, session, T0 } from './daemon';
 
 // Issue #28, the explorer under the « Atelier » skin, on the mockup's own scene (docs/mockups/ide-atelier/daemon.ts and main.tsx):
-// ledge with Ida, Nova and Pim (who waits for an authorisation) on three branches, synapse with Tom (a question) and Echo;
+// ledge with Ida, Nova and Pim (who waits for an authorisation) on three branches, skyline with Tom (a question) and Echo;
 // Pim in front of the focused group. The geometry asserted below is the mockup's, measured in docs/mockups/ledge-ide-atelier.html
 // with the same window, fonts and data (spec §5). The test also leaves the zooms beside docs/mockups/ledge-ide-atelier-zoom-
 // explorateur-*.png and -zoom-compteurs-*.png (same clips, 44 px higher: the mockup's page has its own bar above the window).
@@ -33,12 +33,12 @@ const SESSIONS: Session[] = [
     pending: { kind: 'permission', text: 'pnpm --filter desktop exec playwright test e2e/workspace.spec.ts', tool: 'Bash', source: 'hook' } }),
   mk('nova', { name: 'Nova', tool: 'codex', state: 'working', branch: 'fix/term-webgl', context: { used: 168_000, window: 200_000, at: at(0) } }),
   mk('ida', { name: 'Ida', state: 'idle', branch: 'docs/ide-workspace-mockup', topic: 'Maquette de l\'espace de travail' }),
-  mk('tom', { name: 'Tom', tool: 'omp', project: 'synapse', cwd: '/w/synapse', state: 'waiting_input', branch: 'main', pending: { kind: 'question', text: 'Quel port pour le relais ?', source: 'hook' } }),
-  mk('echo', { name: 'Echo', project: 'synapse', cwd: '/w/synapse', state: 'working', branch: 'test/notifications' })
+  mk('tom', { name: 'Tom', tool: 'omp', project: 'skyline', cwd: '/w/skyline', state: 'waiting_input', branch: 'main', pending: { kind: 'question', text: 'Quel port pour le relais ?', source: 'hook' } }),
+  mk('echo', { name: 'Echo', project: 'skyline', cwd: '/w/skyline', state: 'working', branch: 'test/notifications' })
 ];
 const PROJECTS = { projects: [
   { id: 'ledge', name: 'ledge', color: 'blue' as const, description: '', repos: [{ machine: 'local', path: '/w/ledge' }] },
-  { id: 'synapse', name: 'synapse', color: 'green' as const, description: '', repos: [{ machine: 'local', path: '/w/synapse' }] }
+  { id: 'skyline', name: 'skyline', color: 'green' as const, description: '', repos: [{ machine: 'local', path: '/w/skyline' }] }
 ], rules: [] };
 
 /** The mockup's window: French, the explorer 248 px wide on « Projets », Pim in front of the focused group, Nova and Ida beside. */

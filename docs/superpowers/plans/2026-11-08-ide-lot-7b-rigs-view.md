@@ -97,11 +97,11 @@ Le bouton OpenRig de la barre d'activité disparaît. Le bouton Rigs porte un «
   - `confirmOf(state: OpenRigState, action: OpenRigAction, sessions: readonly Session[], machine: string): { working: string[]; commands: string[]; restart: boolean }`
   - `rigsAlert(state: OpenRigState | undefined): boolean`
 
-- [ ] **Step 1 : écrire les tests qui échouent**, sur un `OpenRigState` écrit dans le test : un kernel de 3 sièges qui tourne, `ledge-dev` qui tourne avec 2 sièges, `synapse-review` arrêté avec 4 sièges, daemon `running`, version `0.7.10`.
+- [ ] **Step 1 : écrire les tests qui échouent**, sur un `OpenRigState` écrit dans le test : un kernel de 3 sièges qui tourne, `ledge-dev` qui tourne avec 2 sièges, `skyline-review` arrêté avec 4 sièges, daemon `running`, version `0.7.10`.
   - `rigsViewOf` :
     - `status: 'running'`, `version: '0.7.10'`.
     - `kernel.count === 3`.
-    - `rigs` contient `ledge-dev` puis `synapse-review` (sans le kernel). `synapse-review` a `running: false`, `dot: 'off'`, `seats: []` et `count: 0`.
+    - `rigs` contient `ledge-dev` puis `skyline-review` (sans le kernel). `skyline-review` a `running: false`, `dot: 'off'`, `seats: []` et `count: 0`.
     - Un siège joint : la session `{ machineId: 'local', rig: { seat: 'dev-build@ledge-dev', name: 'ledge-dev' }, state: 'waiting_permission', context: { used: 50, window: 200, at } }` donne la `SeatLine` `{ logicalId: 'dev.build', name: <nom de la session>, dot: 'perm', ctx: 25 }` et le rig passe en `dot: 'perm'`.
     - Un siège sans session donne `name === 'dev.review'`, `dot: 'off'` et aucune `session`.
     - **La même session sur `machineId: 'srv'`** n'est pas jointe quand `machine === 'local'` (Review Focus 4).
@@ -159,9 +159,9 @@ Le dessin suit `rigsExplorer()` :
 - **La confirmation** : le titre `t.openrig.confirm.title` / `restartTitle`, la ligne `working(n)` suivie des noms, `restartNote` si c'est un redémarrage, les commandes en `<code>`, « Confirmer l'arrêt » / « Confirmer le redémarrage » et « Annuler ».
 
 - [ ] **Step 1 : écrire les tests qui échouent** (Testing Library, avec le faux client de `test/openrig-page.test.tsx:14` : `send` capturé, `emit` d'un `openrig.state`).
-  - Monté sur `local` avec l'état de la Task 1 : les sections « Kernel », « Rigs 2 » et « OpenRig » ; la ligne `ledge-dev` et ses 2 sièges ; `synapse-review` sans sièges ; la ligne « Daemon » avec `0.7.10`.
+  - Monté sur `local` avec l'état de la Task 1 : les sections « Kernel », « Rigs 2 » et « OpenRig » ; la ligne `ledge-dev` et ses 2 sièges ; `skyline-review` sans sièges ; la ligne « Daemon » avec `0.7.10`.
   - Un clic sur « Arrêter ledge-dev » n'envoie rien et montre la confirmation sous cette ligne, avec la commande `rig down ledge-dev`. « Confirmer l'arrêt » envoie `openrig.act` `{ kind: 'rig.stop', rig: 'ledge-dev' }` avec `machineId: 'local'`. « Annuler » et Échap ferment sans rien envoyer.
-  - « Démarrer synapse-review » envoie `{ kind: 'rig.start', rig: 'synapse-review' }` tout de suite.
+  - « Démarrer skyline-review » envoie `{ kind: 'rig.start', rig: 'skyline-review' }` tout de suite.
   - Pendant `pending`, les boutons de la ligne sont `disabled`. Un `openrig.done { ok: false, error: 'busy' }` laisse un message d'erreur sous la ligne (Review Focus 2).
   - Daemon `stopped` : « OpenRig est arrêté. » et « Démarrer OpenRig » envoie `{ kind: 'daemon.start' }`. Une confirmation ouverte sur `ledge-dev` se ferme quand l'état passe à `stopped` (Review Focus 5).
   - Le menu machine : deux machines, `local` et `srv` (`ssh: 'srv'`). Choisir `srv` enregistre `ledge.ide.rigsMachine = "srv"` et la vue demande `openrig.status` avec `machineId: 'srv'`. Un `openrig.state { error: 'offline' }` pour `srv` montre l'état hors ligne, sans bouton d'action (Review Focus 1).

@@ -3,7 +3,7 @@
 // SHOTS=<dir> saves a capture of each screen there; compare with captures/ledge-mobile-refonte-m4-*.png.
 import { devices, expect, test, type Page } from '@playwright/test';
 import { copy, copyFor, type Lang } from '../src/copy';
-import { goal, kernelGraph, ledgeGraph, openrig, routing, synapseGraph } from '../test/model/openrig-fixtures';
+import { goal, kernelGraph, ledgeGraph, openrig, routing, skylineGraph } from '../test/model/openrig-fixtures';
 import { startHarness, type Harness } from './harness';
 import { hasWebkit } from './webkit';
 
@@ -17,7 +17,7 @@ test.beforeEach(async () => {
   h = await startHarness();
   h.daemon.openrig = {
     state: openrig(),
-    graphs: { 'ledge-dev': ledgeGraph(), kernel: kernelGraph(), 'synapse-review': synapseGraph() },
+    graphs: { 'ledge-dev': ledgeGraph(), kernel: kernelGraph(), 'skyline-review': skylineGraph() },
     queues: {
       'ledge-dev': {
         rows: [
@@ -84,7 +84,7 @@ for (const lang of ['fr', 'en'] as const) {
         await shot(page, `permissions-${tag}`);
         await page.keyboard.press('Escape');
 
-        await go(page, '#/rigs/synapse-review');
+        await go(page, '#/rigs/skyline-review');
         await expect(page.getByRole('button', { name: C.actions.start, exact: true })).toBeVisible();
         await shot(page, `stopped-${tag}`);
 
