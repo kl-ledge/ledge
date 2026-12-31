@@ -35,6 +35,81 @@ function urgency(state: Helper['state']): number {
   return 3;
 }
 
+/** Urgent first (D3). */
+export const byUrgency = (helpers: readonly Helper[]): Helper[] => [...helpers].sort((a, b) => urgency(a.state) - urgency(b.state));
+export const isUrgent = (h: Helper): boolean => h.state === 'waiting_permission' || h.state === 'waiting_input';
+
+/** What a subagent is at, as a sign: it waits, it failed, or it works. */
+export function SubagentMark({ state, offline }: { state: Helper['state']; offline: boolean }): JSX.Element {
+  return state === 'waiting_permission' ? <span className="sa-dot approval" />
+    : state === 'waiting_input' ? <span className="sa-dot question" />
+    : state === 'error' ? <span className="sa-dot error">✕</span>
+    : <Spin live={!offline} />;
+}
+
+/** The subagents, a row each, in the order given: the tray's list, and the small chat's (WorkLine). */
+export function SubagentList({ session, items, helpers, activeHelperId, onOpenHelper, now, offline }: Omit<SubagentsDockProps, 'hasPending' | 'detached'>): JSX.Element {
+  const { t, lang } = useI18n();
+  const th = t.session.thread;
+  const td = t.session.subagentsDock;
+  // Index launch rows by helper id to compute each subagent's elapsed run duration.
+  const launchedAt = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!items) return map;
+    for (const item of items) {
+      if (item.kind === 'helper') map.set((item as HelperItem).id, Date.parse(item.at));
+    }
+    return map;
+  }, [items]);
+
+  return (
+    <ul className="sa-list">
+      {helpers.map(h => {
+        const own = items ? helperThread([...items], h.id).items.filter((i): i is ToolItem => i.kind === 'tool') : [];
+        const doing = offline ? undefined : liveTool(own);
+        const start = launchedAt.get(h.id);
+        const ms = start !== undefined && !Number.isNaN(start)
+          ? Math.max(0, now - start)
+          : doing ? elapsedMs(doing, now) : null;
+        const urgent = isUrgent(h);
+        const pendingHere = session.pending?.helperId === h.id ? session.pending : undefined;
+        const pendingDetail = pendingHere?.tool || (doing ? (target(doing) || doing.tool) : undefined);
+        return (
+          <li key={h.id}>
+            <button
+              type="button"
+              className={cls('sa-row', urgent && 'is-urgent', activeHelperId === h.id && 'is-active')}
+              data-dock-helper={h.id}
+              aria-label={th.openThread(h.kind)}
+              aria-current={activeHelperId === h.id ? 'true' : undefined}
+              title={h.task || h.kind}
+              onClick={() => onOpenHelper(h.id)}
+            >
+              <span className="sa-row-mark" aria-hidden="true"><SubagentMark state={h.state} offline={offline} /></span>
+              <span className="sa-row-name">{h.kind}</span>
+              <span className="sa-row-act">
+                {h.state === 'waiting_permission' ? (
+                  <>{td.waitsApproval}{pendingDetail && <> · <code className="mono">{pendingDetail}</code></>}</>
+                ) : h.state === 'waiting_input' ? (
+                  td.waitsQuestion
+                ) : doing ? (
+                  <><span className="sa-verb">{th.verbs[verbOf(doing)]}</span> <code className="mono">{target(doing) || doing.tool}</code></>
+                ) : h.task ? (
+                  <span>{h.task}</span>
+                ) : (
+                  <span className="sa-verb">{th.thinks(h.kind)}</span>
+                )}
+              </span>
+              {ms !== null && <span className="sa-row-time mono">{fmtDur(ms, lang)}</span>}
+              <span className="sa-row-go" aria-hidden="true"><Icon d={ICONS.chevronRight.d} size={13} /></span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * The active subagents tray docked above the reply field (docs/mockups/ledge-subagents-dock.html, Variant A):
  * active-only (D2), urgent-first with a 4-row cap and internal scroll (D3), auto-folded to one line while a
@@ -43,8 +118,7 @@ function urgency(state: Helper['state']): number {
 export const SubagentsDock = memo(function SubagentsDock({
   session, items, helpers, hasPending, detached, activeHelperId, onOpenHelper, now, offline
 }: SubagentsDockProps): JSX.Element | null {
-  const { t, lang } = useI18n();
-  const th = t.session.thread;
+  const { t } = useI18n();
   const td = t.session.subagentsDock;
 
   const [folded, setFolded] = useState(hasPending);
@@ -62,24 +136,11 @@ export const SubagentsDock = memo(function SubagentsDock({
     prevPending.current = hasPending;
   }, [hasPending, folded]);
 
-  const sorted = useMemo(
-    () => [...helpers].sort((a, b) => urgency(a.state) - urgency(b.state)),
-    [helpers]
-  );
-
-  // Index launch rows by helper id to compute each subagent's elapsed run duration.
-  const launchedAt = useMemo(() => {
-    const map = new Map<string, number>();
-    if (!items) return map;
-    for (const item of items) {
-      if (item.kind === 'helper') map.set((item as HelperItem).id, Date.parse(item.at));
-    }
-    return map;
-  }, [items]);
+  const sorted = useMemo(() => byUrgency(helpers), [helpers]);
 
   if (sorted.length === 0) return null;
 
-  const urgentCount = sorted.filter(h => h.state === 'waiting_permission' || h.state === 'waiting_input').length;
+  const urgentCount = sorted.filter(isUrgent).length;
   const workingCount = sorted.length - urgentCount;
   // D7 (#1): parent is idle while its subagents keep running in the background.
   const background = !hasPending && session.state === 'idle';
@@ -98,55 +159,7 @@ export const SubagentsDock = memo(function SubagentsDock({
         <span className="sa-chev" aria-hidden="true"><Icon d={SHELL_ICONS.chevronDown} size={13} /></span>
       </button>
       {!folded && (
-        <ul className="sa-list">
-          {sorted.map(h => {
-            const own = items ? helperThread([...items], h.id).items.filter((i): i is ToolItem => i.kind === 'tool') : [];
-            const doing = offline ? undefined : liveTool(own);
-            const start = launchedAt.get(h.id);
-            const ms = start !== undefined && !Number.isNaN(start)
-              ? Math.max(0, now - start)
-              : doing ? elapsedMs(doing, now) : null;
-            const urgent = h.state === 'waiting_permission' || h.state === 'waiting_input';
-            const pendingHere = session.pending?.helperId === h.id ? session.pending : undefined;
-            const pendingDetail = pendingHere?.tool || (doing ? (target(doing) || doing.tool) : undefined);
-            return (
-              <li key={h.id}>
-                <button
-                  type="button"
-                  className={cls('sa-row', urgent && 'is-urgent', activeHelperId === h.id && 'is-active')}
-                  data-dock-helper={h.id}
-                  aria-label={th.openThread(h.kind)}
-                  aria-current={activeHelperId === h.id ? 'true' : undefined}
-                  title={h.task || h.kind}
-                  onClick={() => onOpenHelper(h.id)}
-                >
-                  <span className="sa-row-mark" aria-hidden="true">
-                    {h.state === 'waiting_permission' ? <span className="sa-dot approval" />
-                      : h.state === 'waiting_input' ? <span className="sa-dot question" />
-                      : h.state === 'error' ? <span className="sa-dot error">✕</span>
-                      : <Spin live={!offline} />}
-                  </span>
-                  <span className="sa-row-name">{h.kind}</span>
-                  <span className="sa-row-act">
-                    {h.state === 'waiting_permission' ? (
-                      <>{td.waitsApproval}{pendingDetail && <> · <code className="mono">{pendingDetail}</code></>}</>
-                    ) : h.state === 'waiting_input' ? (
-                      td.waitsQuestion
-                    ) : doing ? (
-                      <><span className="sa-verb">{th.verbs[verbOf(doing)]}</span> <code className="mono">{target(doing) || doing.tool}</code></>
-                    ) : h.task ? (
-                      <span>{h.task}</span>
-                    ) : (
-                      <span className="sa-verb">{th.thinks(h.kind)}</span>
-                    )}
-                  </span>
-                  {ms !== null && <span className="sa-row-time mono">{fmtDur(ms, lang)}</span>}
-                  <span className="sa-row-go" aria-hidden="true"><Icon d={ICONS.chevronRight.d} size={13} /></span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <SubagentList session={session} items={items} helpers={sorted} activeHelperId={activeHelperId} onOpenHelper={onOpenHelper} now={now} offline={offline} />
       )}
     </div>
   );

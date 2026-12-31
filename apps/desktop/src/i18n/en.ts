@@ -995,7 +995,6 @@ export const en: Messages = {
     popup: {
       chat: (n: string) => `${n}'s chat`, pair: (a: string, b: string) => `Exchange between ${a} and ${b}`,
       helper: (kind?: string) => (kind ? `Subagent ${kind}` : 'Subagent'),
-      scripts: 'Running scripts', scriptSince: min => `for ${lasted(min)}`,
       tab: 'Open in a tab', close: 'Close the chat', closePair: 'Close the exchange', closeKey: 'Close (Esc)',
       open: (n: string) => `Open ${n}'s chat`,
       messages: 'Messages',
@@ -1162,6 +1161,8 @@ export const en: Messages = {
       title: 'Subagents',
       working: (n) => `${n} working`,
       waiting: (n) => `${n} waiting`,
+      count: (n) => pluralEn(n, `${n} subagent`, `${n} subagents`),
+      approvals: (n) => pluralEn(n, `${n} waits for your approval`, `${n} wait for your approval`),
       waitsApproval: 'Waiting for your approval',
       waitsQuestion: 'Asking you a question',
       openPage: 'Open full page'
@@ -1169,6 +1170,7 @@ export const en: Messages = {
     commandsDock: {
       label: 'Background commands',
       title: 'Commands',
+      count: (n) => pluralEn(n, `${n} command`, `${n} commands`),
       running: (n) => `${n} in the background`,
       since: (at) => `running since ${at}`
     },
