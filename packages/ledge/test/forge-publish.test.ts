@@ -221,6 +221,27 @@ describe('publishing on GitLab', () => {
     expect(t.states()).toEqual(['sent', 'sent']);
     expect(g.writes).toHaveLength(2);
   });
+  it('a push while the review goes: what has not gone stays kept, with or without a lost answer', async () => {
+    for (const lost of [false, true]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-publish-'));
+      const g = gitlab(), t = setup('glab', g.run);
+      const ids = [await t.write(reply, 'One'), await t.write(general, 'Two'), await t.write(general, 'Three')];
+      g.on = (_c, i) => { if (i === 1) { g.head = NEXT; return lost ? { after: LOST } : undefined; } return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'stale' });
+      expect([g.writes.length, t.states()]).toEqual([1, ['sent', 'kept', 'kept']]);
+      // The verdict alone was left: the texts went, and it says so.
+      g.head = HEAD; g.on = (_c, i) => { if (i === 3) g.head = NEXT; return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'verdict_failed' });
+      expect([g.approved, g.writes.length, t.states()]).toEqual([false, 3, ['sent', 'sent', 'sent']]);
+    }
+  });
+  it('two general texts with the same words: the one that did not arrive is not taken for the other', async () => {
+    const g = gitlab(), t = setup('glab', g.run);
+    const ids = [await t.write(general, 'Thanks'), await t.write(general, 'Thanks')];
+    g.on = (_c, i) => (i === 2 ? { answer: LOST } : undefined);
+    await expect(t.send(ids)).rejects.toThrow('timed out');
+    expect(t.states()).toEqual(['sent', 'unsure']);
+  });
   it('no answer and nothing there: unsure, not sent again at once, then read again before it is', async () => {
     const g = gitlab(), t = setup('glab', g.run);
     const ids = [await t.write(line(1), 'one'), await t.write(general, 'end')];
@@ -307,8 +328,8 @@ describe('publishing on GitLab', () => {
   it('a line that GitLab would run as a command is written as text', async () => {
     const g = gitlab(), t = setup('glab', g.run);
     g.on = (_c, i) => (i === 1 ? { after: LOST } : undefined);
-    await t.send([await t.write(general, 'Then:\n/merge\n```\n/approve\n```\n  /close now')]);
-    expect(g.writes.map(w => w.json.body)).toEqual(['Then:\n\\/merge\n```\n/approve\n```\n  \\/close now']);
+    await t.send([await t.write(general, 'Then:\n/merge\n```npm test``` passes\n/approve\n<!--\n```\n-->\n  /close now')]);
+    expect(g.writes.map(w => w.json.body)).toEqual(['Then:\n\\/merge\n```npm test``` passes\n\\/approve\n<!--\n```\n-->\n  \\/close now']);
     expect(t.states()).toEqual(['sent']);
   });
   it('sends nothing for a text not kept, an unknown one, a comment without text, or a request that is over', async () => {
@@ -346,6 +367,16 @@ describe('publishing on GitHub', () => {
     expect(g.all.every(c => c.args.join(' ') === 'api graphql --input -')).toBe(true);
     expect(t.states()).toEqual(['sent', 'sent', 'sent', 'sent']);
     expect(t.texts().map(x => x.forgeId)).toEqual(['c3', 'c4', 'R2', 'c1']);
+  });
+  it('a push while the replies go: neither the review nor the approval follows', async () => {
+    for (const lost of [false, true]) {
+      dir = mkdtempSync(join(tmpdir(), 'ledge-publish-'));
+      const g = github(), t = setup('gh', g.run);
+      const ids = [await t.write({ kind: 'reply', threadId: 'PRRT_1' }, 'One'), await t.write(general, 'Two')];
+      g.on = (_c, i) => { if (i === 1) { g.head = NEXT; return lost ? { after: LOST } : undefined; } return undefined; };
+      await expect(t.send(ids, 'approve')).rejects.toMatchObject({ code: 'stale' });
+      expect([g.writes.length, g.reviews, t.states()]).toEqual([1, [], ['sent', 'kept']]);
+    }
   });
   it('no answer to the review: found again whole, verdict included, nothing goes twice', async () => {
     const g = github(), t = setup('gh', g.run);

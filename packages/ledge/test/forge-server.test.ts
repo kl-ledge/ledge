@@ -41,6 +41,7 @@ function reader(prs: ReadPr[]): ForgeReader {
 /** A forge that takes every review. */
 const reviewer = (): ForgeReviewer => ({
   async view(repo, n) { return { url: `https://${repo.host}/${repo.path}/pull/${n}`, headSha: 'a'.repeat(40), open: true, verdicts: ['comment', 'changes', 'approve'], own: [] }; },
+  async head() { return 'a'.repeat(40); },
   steps: (_r, _n, _v, texts) => [{ texts: texts.map(t => t.id), verdict: true, async run() { return Object.fromEntries(texts.map(t => [t.id, 'R1'])); } }],
   async people(_r, _n, query) { return [{ login: 'pim', name: query ?? '', knows: true }]; },
   async ask(_r, _n, add, message) { return { command: `ask ${add.join()} ${message}` }; }
