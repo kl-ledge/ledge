@@ -164,16 +164,108 @@ describe('one popup', () => {
     expect(popup()).toHaveAccessibleName("Ada's chat");
   });
 
-  it('says what still runs over the chat, a line per command, until it ends', () => {
-    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-    const background = [{ id: 'c1', label: 'pnpm test:e2e', since: ago(65) }, { id: 'c2', label: 'pnpm dev', since: ago(0) }];
-    const { rerender } = render(app([session('Ada', { background })]));
-    click(agent('Ada'));
-    expect(within(inside().getByRole('list', { name: 'Running scripts' })).getAllByRole('listitem').map(li => li.textContent)).toEqual(['pnpm test:e2efor 1 h 05', 'pnpm devfor less than 1 min']);
-    rerender(app([session('Ada', { state: 'working', background })]));
-    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
-    rerender(app([session('Ada')]));
-    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+  describe('what runs, on one line over the reply field (docs/mockups/petit-chat-travail, A)', () => {
+    const since = new Date(Date.now() - 65 * 60_000).toISOString();
+    const background = [{ id: 'c1', label: 'pnpm test:e2e', since }, { id: 'c2', label: 'pnpm dev', since }];
+    const helpers = [{ id: 'h1', kind: 'Explore', task: 'Look', state: 'working' as const }, { id: 'h2', kind: 'Plan', task: 'Cut', state: 'working' as const }];
+    const both = (extra: Partial<Session> = {}) => session('Ada', { state: 'working', helpers, background, ...extra });
+    const chip = (name: string | RegExp) => inside().getByRole('button', { name });
+    const list = (name: string) => inside().queryByRole('region', { name });
+
+    it('counts them, and opens nor pushes anything by itself', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      expect(chip('2 subagents')).toHaveAttribute('aria-expanded', 'false');
+      expect(chip('2 commands')).toHaveAttribute('aria-expanded', 'false');
+      expect(inside().queryByText('pnpm dev')).toBeNull();
+      expect(document.querySelector('.board-popup .sa-dock')).toBeNull();
+    });
+
+    it('opens one list at a time, and a second click closes it', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 commands'));
+      expect(within(list('Background commands')!).getAllByRole('listitem')).toHaveLength(2);
+      click(chip('2 subagents'));
+      expect(list('Background commands')).toBeNull();
+      expect(within(list('Active subagents')!).getAllByRole('listitem')).toHaveLength(2);
+      click(chip('2 subagents'));
+      expect(list('Active subagents')).toBeNull();
+    });
+
+    it('closes on Escape before the chat does, and on a press elsewhere', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 commands'));
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(list('Background commands')).toBeNull();
+      expect(popup()).not.toBeNull();
+      click(chip('2 commands'));
+      fireEvent.pointerDown(inside().getByRole('textbox'));
+      expect(list('Background commands')).toBeNull();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(popup()).toBeNull();
+    });
+
+    it('gives the focus back to its count when the list goes with it', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      within(list('Active subagents')!).getAllByRole('button')[0]!.focus();
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(chip('2 subagents')).toHaveFocus();
+    });
+
+    it('says a subagent waits for the approval, first in the list', () => {
+      render(app([both({ helpers: [helpers[0]!, { ...helpers[1]!, state: 'waiting_permission' }] })]));
+      click(agent('Ada'));
+      click(chip('2 subagents, 1 waits for your approval'));
+      expect(within(list('Active subagents')!).getAllByRole('listitem')[0]).toHaveTextContent('Plan');
+    });
+
+    it("a subagent's row asks for its thread", () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      click(within(list('Active subagents')!).getAllByRole('button')[0]!);
+      expect(list('Active subagents')).toBeNull();
+      expect(dispatch).toHaveBeenCalledWith({ type: 'open', id: 'local:ada', helper: 'h1' });
+    });
+
+    it('goes with the last one, and a list never comes back open', () => {
+      const { rerender } = render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 commands'));
+      rerender(app([session('Ada')]));
+      expect(document.querySelector('.work-line')).toBeNull();
+      rerender(app([both()]));
+      expect(chip('2 commands')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('is walked with Tab: the list comes after its count, and leaving both closes it', () => {
+      render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      const row = within(list('Active subagents')!).getAllByRole('button')[0]!;
+      expect(chip('2 subagents').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      act(() => row.focus());
+      expect(list('Active subagents')).not.toBeNull();
+      act(() => inside().getByRole('textbox').focus());
+      expect(list('Active subagents')).toBeNull();
+    });
+
+    it('gives the focus to the reply field when what it lists ends', () => {
+      const { rerender } = render(app([both()]));
+      click(agent('Ada'));
+      click(chip('2 subagents'));
+      act(() => within(list('Active subagents')!).getAllByRole('button')[0]!.focus());
+      rerender(app([both({ helpers: [] })]));
+      expect(inside().getByRole('textbox')).toHaveFocus();
+      click(chip('2 commands'));
+      act(() => chip('2 commands').focus());
+      rerender(app([both({ helpers: [], background: [] })]));
+      expect(inside().getByRole('textbox')).toHaveFocus();
+    });
   });
 
   it("a helper's thread, then its parent's with a click on the agent", () => {

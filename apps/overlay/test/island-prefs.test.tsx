@@ -26,7 +26,7 @@ const prefs = (extra: Partial<IslandPrefs> = {}, shows: Partial<IslandPrefs['sho
 
 describe('the island on a daemon (issue #27)', () => {
   let mock: Awaited<ReturnType<typeof createMockDaemon>>; let client: ReturnType<typeof createDaemonClient>; let detach: () => void;
-  const pim = (extra: Partial<Session> = {}) => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', branch: 'chore/deps', ...extra });
+  const pim = (extra: Partial<Session> = {}) => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', branch: 'chore/deps', ...extra });
   const pimAsks = (extra: Partial<Session> = {}) => pim({ state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm up --latest && pnpm test', tool: 'Bash', source: 'hook' }, ...extra });
   const pimQuestion = () => pim({ state: 'waiting_input', pending: { kind: 'question', text: 'Which strategy?', options: ['Backfill', 'Shadow table'], source: 'hook' } });
   const draw = (p: Partial<Parameters<typeof Surface>[0]> = {}) => <Surface screenH={1080} screenW={1920} client={client} dnd={false} {...p} />;
@@ -57,7 +57,7 @@ describe('the island on a daemon (issue #27)', () => {
     expect(island()).toHaveAttribute('data-phase', 'open');
     expect(island()).toHaveAttribute('data-kind', 'finished');
     expect(card()).toHaveTextContent('DonePim finished');
-    expect(card()).toHaveTextContent('speos-api · chore/deps');
+    expect(card()).toHaveTextContent('sigma-api · chore/deps');
     expect(card().querySelector('.di-preview')).toHaveTextContent('All 14 tests pass, the PR is ready.');
     expect(card().querySelector('.logo')).toHaveAttribute('title', 'OpenAI');
     expect(card().querySelector('[data-ring]')).toHaveAttribute('data-running', 'true');
@@ -226,7 +226,7 @@ describe('the island on a daemon (issue #27)', () => {
     render(draw());
     await say(pimAsks());
     await act(async () => { mock.upsert(fakeSession('c', { name: 'Bix', state: 'waiting_permission', pending: { kind: 'permission', text: 'rm -rf dist', source: 'hook' } })); await sleep(50); });
-    expect(card()).toHaveTextContent('speos-api · chore/deps · +1 more');
+    expect(card()).toHaveTextContent('sigma-api · chore/deps · +1 more');
     fireEvent.keyDown(window, { key: 'Escape' });
     await act(async () => { vi.advanceTimersByTime(320); await sleep(10); vi.advanceTimersByTime(300); await sleep(10); });
     expect(island()).toHaveAttribute('data-phase', 'open');

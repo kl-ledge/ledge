@@ -3,9 +3,11 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { DaemonClient, MachineState } from '@ledge/fleet';
 import type { ClientMessage, OpenRigUpdateAsk, OpenRigUpdateState, OpenRigUpdateView, ServerMessage } from '@ledge/protocol';
+import { fr } from '../src/i18n/fr';
 import { LangProvider } from '../src/i18n/lang';
+import { settingsIndex } from '../src/settings/search';
 import { loadDaemonPrefs, saveDaemonPrefs } from '../src/ide/openrig/prefs';
-import { OpenRigMachine, OpenRigSettings } from '../src/settings/OpenRig';
+import { OpenRigMachine, OpenRigSettings, useOpenRigAbsent } from '../src/settings/OpenRig';
 import { loadRigsMachine, saveRigsMachine } from '../src/workspace/prefs';
 
 beforeEach(() => localStorage.clear());
@@ -191,6 +193,40 @@ describe('« Me signaler une nouvelle version »', () => {
     const f = show([machine('local', 'Laptop')]);
     expect(screen.queryByRole('checkbox', { name: NOTIFY })).toBeNull();
     expect(f.updates()).toEqual([]);
+  });
+});
+
+describe('the rows the search may count', () => {
+  const names = fr.ide.openrigPage;
+  const UPDATES = names.infra.updates.setting.row, PERSON = [names.person.who, names.person.delivery];
+  function Absent({ client, machines, asked }: { client: DaemonClient; machines: MachineState[]; asked: boolean }) {
+    return <output>{useOpenRigAbsent(client, machines, asked, fr).join('|')}</output>;
+  }
+  const absent = () => (screen.getByRole('status').textContent ?? '').split('|').filter(Boolean);
+  const able = (id: string, daemon: object) => ({ ...machine(id, id), daemon: { platform: 'linux', ...daemon } }) as unknown as MachineState;
+
+  it('are the chosen machine’s, not another one’s', () => {
+    render(<Absent client={fake().client} machines={[able('local', {}), able('srv', { openrigSpecs: true, openrigUpdate: true, openrigPersonClass: true })]} asked />);
+    expect(absent()).toEqual([UPDATES, names.repoSpecs, ...PERSON]);
+  });
+
+  it('the person counts once read, and only for a class; nothing is asked before a search', async () => {
+    const f = fake(), machines = [able('local', { openrigSpecs: true, openrigUpdate: true, openrigPersonClass: true })];
+    const view = render(<Absent client={f.client} machines={machines} asked={false} />);
+    expect(f.sent).toEqual([]);
+    view.rerender(<Absent client={f.client} machines={machines} asked />);
+    expect(absent()).toEqual(PERSON);
+    await f.reply('openrig.board', { type: 'openrig.boardChanged', openrig: 'ok', gate: { person: { id: 'ledge', deliveryClass: 'B', default: true } }, cards: [] });
+    expect(absent()).toEqual([]);
+  });
+
+  it('every row of the section is in the index, the person’s included', async () => {
+    const f = fake();
+    render(<LangProvider lang="fr"><OpenRigSettings client={f.client} machines={[able('local', { openrigSpecs: true, openrigUpdate: true, openrigPersonClass: true })]} /></LangProvider>);
+    await f.reply('openrig.board', { type: 'openrig.boardChanged', openrig: 'ok', gate: { person: { id: 'ledge', deliveryClass: 'B', default: true } }, cards: [] });
+    const rows = [...document.querySelectorAll('.set-label')].map(l => l.textContent);
+    expect(rows).toEqual(expect.arrayContaining([UPDATES, ...PERSON]));
+    expect(settingsIndex(fr).openrig.map(e => e.label)).toEqual(expect.arrayContaining(rows));
   });
 });
 

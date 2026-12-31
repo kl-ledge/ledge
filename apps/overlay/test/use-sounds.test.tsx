@@ -58,7 +58,7 @@ describe('the island’s sounds follow Desktop’s settings', () => {
 /** The bug: with the island hidden or unused and the sounds off in Desktop, each request of an agent still rang. */
 describe('the island never plays a session’s cue (Desktop does)', () => {
   let mock: Awaited<ReturnType<typeof createMockDaemon>>; let client: ReturnType<typeof createDaemonClient>; let detach: () => void;
-  const pimAsks = (): Session => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'speos-api', branch: 'chore/deps', state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm test', tool: 'Bash', source: 'hook' } });
+  const pimAsks = (): Session => fakeSession('b', { name: 'Pim', tool: 'codex', project: 'sigma-api', branch: 'chore/deps', state: 'waiting_permission', pending: { kind: 'permission', text: 'pnpm test', tool: 'Bash', source: 'hook' } });
   beforeEach(async () => {
     localStorage.clear(); resetSoundPrefsForTests();
     daemonStore.reset(); mock = await createMockDaemon();

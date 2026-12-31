@@ -53,8 +53,7 @@ export function Appearance({ ctx }: { ctx: SettingsContext }): JSX.Element {
   return (
     <>
     <ProfileCard ctx={ctx} />
-    <Card>
-      <PackRow ctx={ctx} />
+    <Card title={a.blocks.colors}>
       <Row label={a.theme} hint={a.themeHint} stack>
         <div className="theme-picks" role="radiogroup" aria-label={a.theme}>
           {THEME_CARDS.map(th => {
@@ -69,7 +68,10 @@ export function Appearance({ ctx }: { ctx: SettingsContext }): JSX.Element {
           })}
         </div>
       </Row>
+      <PackRow ctx={ctx} />
       <AccentRow ctx={ctx} />
+    </Card>
+    <Card title={a.blocks.reading}>
       <Row label={a.scale} hint={a.scaleHint} error={scaleFailed ? a.scaleFailed : null} stack>
         {describedBy => <Segmented label={a.scale} value={toChoice(scale)} describedBy={describedBy} onChange={chooseScale}
           options={UI_SCALES.map(s => ({ value: toChoice(s), label: s === 'auto' ? (autoFactor === null ? a.auto : a.autoAt(a.percent(autoFactor))) : a.percent(s), wide: s === 'auto' }))} />}

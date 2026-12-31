@@ -89,7 +89,7 @@ From: research-analyst@epic-discovery
 To: orch-lead@epic-discovery
 Sent: 10-23 12:23Z · gen d990cac4
 ---
-Queue handoff: qitem-20261023122333-69f935e8 - check your queue. Summary: SBT-259 : analysis.md prêt
+Queue handoff: qitem-20261023122333-69f935e8 - check your queue. Summary: TCK-259 : analysis.md prêt
 ---
 ↩ Reply: rig send research-analyst@epic-discovery "..."[OpenRig watchdog scheduler · policy: parked-owner-consumer · job: 01M5MAT00EP51G9HH0X9S15V37]
 You are parked (arbitrated: idle at prompt) while holding 1 open obligation: qitem-20261023121706-f4355679.`, AT)!;

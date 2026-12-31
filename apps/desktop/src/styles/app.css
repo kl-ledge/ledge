@@ -17,6 +17,12 @@
 :root[data-theme=dark] { color-scheme: dark; }
 :root[data-theme=light] { color-scheme: light; }
 * { box-sizing: border-box; }
+/* A scrollbar shows only while the pointer or the focus is in its area; its room is kept, so nothing moves. The terminals keep the
+   shared one (base.css), and forced colours the system's. */
+@media (forced-colors: none) {
+  *:not(.xterm, .xterm *) { scrollbar-color: transparent transparent; }
+  :is(:hover, :focus-within):not(.xterm, .xterm *) { scrollbar-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent) transparent; }
+}
 /* The mockup's base (observatory.css): the app is the whole window and nothing scrolls the page itself. */
 html, body, #root { height: 100%; margin: 0; background: var(--background); }
 #root { display: flex; flex-direction: column; }

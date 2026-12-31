@@ -142,7 +142,7 @@
 :root[data-skin="atelier"] .ide-bar .dchip, :root[data-skin="atelier"] .ide-bar-pill { border-radius: 10px; }
 /* Segmented controls: the frame rounds, its segments stay flush inside it. */
 :root[data-skin="atelier"] .ide-abar-seg, :root[data-skin="atelier"] .fg-seg, :root[data-skin="atelier"] .rtn-seg, :root[data-skin="atelier"] .rtn-days,
-:root[data-skin="atelier"] .ide-perm-seg, :root[data-skin="atelier"] .launch-modal-segc { border-radius: 9px; overflow: hidden; }
+:root[data-skin="atelier"] .ide-perm-seg { border-radius: 9px; overflow: hidden; }
 /* Chips and tags met on the other screens (the thread's chips, Settings, Routines, MR et PR, Changes, the model picker). */
 :root[data-skin="atelier"] .decision-chip > span, :root[data-skin="atelier"] .act > span, :root[data-skin="atelier"] .helper-card > span,
 :root[data-skin="atelier"] .set-tag, :root[data-skin="atelier"] .change-badge, :root[data-skin="atelier"] .fg-chip { border-radius: 8px; }
@@ -153,10 +153,7 @@
 :root[data-skin="atelier"] .ide-bar-pill .tab-count { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; }
 /* Buttons and fields of the pages (MR et PR, Rig, OpenRig, Routines, the Tasks view, New session): one radius. */
 :root[data-skin="atelier"] .fg-btn, :root[data-skin="atelier"] .ide-rig-btn, :root[data-skin="atelier"] .rt-btn,
-:root[data-skin="atelier"] .ide-rigs-go button, :root[data-skin="atelier"] .ide-orp-launch, :root[data-skin="atelier"] .ide-abar-btn,
-:root[data-skin="atelier"] .launch-modal .launch-modal-inp, :root[data-skin="atelier"] .launch-modal-ta, :root[data-skin="atelier"] .launch-modal .model-trigger,
-:root[data-skin="atelier"] .launch-modal .effort-stepper, :root[data-skin="atelier"] .launch-modal .effort-none, :root[data-skin="atelier"] .launch-modal-go .ledge-btn { border-radius: 8px !important; }
-:root[data-skin="atelier"] .launch-modal .launch-modal-agent { border-radius: 12px; }
+:root[data-skin="atelier"] .ide-rigs-go button, :root[data-skin="atelier"] .ide-orp-launch, :root[data-skin="atelier"] .ide-abar-btn { border-radius: 8px !important; }
 :root[data-skin="atelier"] select.set-input { border: 1px solid var(--at-line2); }
 /* Cards of the pages, as round as the panels they sit in. */
 :root[data-skin="atelier"] .fg-blk { border-radius: var(--radius-lg); }

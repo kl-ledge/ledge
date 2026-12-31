@@ -19,7 +19,7 @@ const once = (id: string, name: string, at: string): Routine => ({
   id, name, target: { name: 'Iris', cwd: '/home/jde/assistant', tool: 'claude' }, schedule: { kind: 'once', at: [at] }, prompt: `Prépare ${name}.`,
   catchUp: 'once', expiresAfterRun: true, state: 'pending', createdBy: { kind: 'session', id: 'iris', name: 'Iris' }, createdAt: AT
 });
-const GROUP = [once('r000001', 'prepa-121', '2026-12-03T16:00'), once('r000002', 'prepa-comite-archi', '2026-12-07T15:00'), once('r000003', 'prepa-demo-compart', '2026-12-08T09:30')];
+const GROUP = [once('r000001', 'prepa-121', '2026-12-03T16:00'), once('r000002', 'prepa-comite-archi', '2026-12-07T15:00'), once('r000003', 'prepa-demo-novadoc', '2026-12-08T09:30')];
 /** The grouped request as the daemon raises it: Ledge's own task, its routine item naming the three. */
 const TASK: Task = { id: 't1', title: 'Iris veut programmer 3 routines', giver: 'ledge', giverName: 'Ledge', owner: 'ledge', ownerName: 'Ledge', state: 'open', at: AT, updatedAt: AT, log: [],
   routine: { kind: 'approve', id: 'r000001', name: 'prepa-121', ids: GROUP.map(r => r.id) } };

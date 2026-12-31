@@ -515,7 +515,7 @@ Y renvoyer l'utilisateur pour savoir si OpenRig va bien sur une machine, le rép
 
 Un tableau de tous les agents. Chaque projet y a sa zone, avec sa couleur, son nom et le nombre d'agents au travail ; « Sans projet » vient en dernier, et les rigs ont leurs zones. Un agent est un cercle avec le logo de son outil, son nom et ce qu'il fait :
 - **au travail :** grand cercle, un arc bleu tourne ;
-- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat montre chaque commande et sa durée. Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
+- **un script tourne encore :** son tour est fini, mais une commande lancée en arrière-plan (Claude Code) continue. L'anneau bleu passe en tirets, avec une petite icône de terminal, « Script, 6 min » ; il compte parmi les agents au travail, et son chat compte ses sous-agents et ses commandes sur une ligne au-dessus du champ de réponse (un clic ouvre la liste, avec les durées). Codex, Cursor, Antigravity et OMP n'annoncent pas leurs scripts : leur agent est alors « Disponible » ;
 - **il attend l'utilisateur :** une étiquette « Votre accord » (rouge) ou « Une question » (jaune). « Une question » vient aussi quand sa dernière réponse finit par une question ;
 - **disponible :** petit cercle grisé, « Disponible, 12 min » ;
 - **« Démarrage », « Erreur » ou « Hors ligne » :** écrit sous son nom.
@@ -538,7 +538,9 @@ Y renvoyer l'utilisateur pour avoir une vue d'ensemble de qui travaille où.
 
 #### Réglages (`settings`)
 
-Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité.
+Un onglet, ouvert par `Ctrl+,` ou par « Réglages » en bas de la barre d'activité. À gauche, les sections sont rangées par famille : Général seul en tête, puis Affichage (Apparence, Espace de travail, Île), Alertes (Notifications, Sons), Agents (Projets, Notes, OpenRig), Appareils (Machines, Accès mobile), Saisie (Dictée, Raccourcis clavier) et Ledge (À propos).
+
+**Rechercher.** Le champ en haut de la liste cherche un mot dans tous les réglages, sans tenir compte des accents ni des majuscules. Chaque section dit combien de réglages elle a trouvés, celles qui n'en ont pas disparaissent, et seuls les blocs concernés s'affichent, le mot surligné. Échap vide le champ.
 
 ##### Général (`general`)
 
@@ -625,7 +627,11 @@ S'ouvre par `?`. Liste complète des raccourcis.
 #### Nouvelle session (`launch`)
 
 S'ouvre par `Ctrl+N` dans Ledge, sauf dans un terminal (depuis une fenêtre détachée, la fenêtre principale passe devant), `N` hors d'un champ, `Ctrl+Alt+N` partout dans Windows, le + d'un groupe, « Nouvelle session » d'un groupe vide, le menu d'un projet ou la palette. `Ctrl+Entrée` lance, Échap ferme.
-- **Champs :** projet, où travailler (une nouvelle branche dans un worktree, ou le dossier du projet), agent (Claude Code, Codex, Cursor Agent, Antigravity CLI, OMP, avec la limite d'usage de son compte quand Ledge la lit ; aucune pour Antigravity CLI), modèle, permissions, premier message, et où ouvrir la session (groupe actif, à droite).
+- **Premier message :** facultatif ; sans lui, la session démarre et attend.
+- **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
+- **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».
+- **Agent :** le bouton de droite. Son menu montre Claude Code, Codex, Cursor Agent, Antigravity CLI et OMP, avec la limite d'usage de leur compte quand Ledge la lit, puis le modèle, l'effort et, pour OMP seulement, les permissions. Le bouton rappelle un modèle ou un effort choisi, et la limite quand elle dépasse le seuil d'alerte.
+- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Ce qui empêche le lancement est écrit à gauche du bouton.
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 
 Y renvoyer l'utilisateur pour lancer lui-même une session avec des réglages précis.

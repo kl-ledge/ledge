@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { boot, closeDaemons, recordToasts, savedNotices, TWO_PROJECTS } from './helpers';
+import { en } from '../src/i18n/en';
+import { settingsIndex } from '../src/settings/search';
 import type { VoiceDownload, VoiceProbe, VoiceStatus } from '../src/voice/types';
 
 // The shell's voice commands, answered here: the page is Settings › Dictation as the Tauri shell would feed it.
@@ -286,6 +288,26 @@ describe('the download (board 3)', () => {
 
 describe('ready (boards 4 and 4b)', () => {
   const READY = () => status({ models: { turbo: true, small: false }, loaded: 'turbo', accel: 'gpu' });
+
+  it('every row it shows is known to the search', async () => {
+    mocked.voiceStatus.mockResolvedValue(READY());
+    await open({ enabled: true });
+    await screen.findByText(/Accurate · large-v3-turbo/);
+    const rows = [...document.querySelectorAll('.settings-content .set-label')].map(l => l.textContent);
+    expect(rows.length).toBeGreaterThan(6);
+    expect(settingsIndex(en).dictation.map(e => e.label)).toEqual(expect.arrayContaining(rows));
+  });
+
+  it('the recording of the key stops when another field takes the focus: what is typed there is written', async () => {
+    mocked.voiceStatus.mockResolvedValue(READY());
+    const { user } = await open({ enabled: true });
+    await screen.findByText(/Accurate · large-v3-turbo/);
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    expect(document.querySelector('.dict-recording')).not.toBeNull();
+    await user.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'mic');
+    expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveValue('mic');
+    expect(document.querySelector('.dict-recording')).toBeNull();
+  });
 
   it('ready shows the options and saves each change', async () => {
     mocked.voiceStatus.mockResolvedValue(READY());
