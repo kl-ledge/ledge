@@ -155,6 +155,8 @@ a:focus-visible, button:focus-visible, video:focus-visible { outline: 2px solid 
 .rig__issues { border-top: 1px solid var(--violet-line-strong); padding-top: 28px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .rig__issues h3 { margin: 0; }
 .rig__issues-text { margin: 0; color: var(--violet-ink); max-width: 720px; }
+.rig__issues-shot { width: 100%; margin-top: 12px; }
+.rig__issues-shot img { display: block; width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--violet-line-strong); border-radius: var(--radius-frame); }
 .rig__path { margin: 12px 0 0; padding: 0; list-style: none; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
 .rig__path li { position: relative; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--violet-line-strong); border-radius: var(--radius-step); padding: 18px 20px; }
 .rig__path li + li::before { content: '→'; position: absolute; left: -36px; width: 36px; text-align: center; top: 50%; transform: translateY(-50%); color: var(--violet-ink-soft); }
