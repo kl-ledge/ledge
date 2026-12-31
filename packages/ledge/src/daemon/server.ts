@@ -6,7 +6,7 @@ import { homedir, hostname } from 'node:os';
 import { mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
+import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, type RoleTarget, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
 import { ATTACHMENT_LOCAL_MAX, ATTACHMENT_MAX, DEFAULT_RELAY_URL, NOTE_NOT_TYPED, PROTOCOL_PORT, SshAliasSchema, offers, offersAutoMode, parseClientMessage, pendingKey, type AttachmentRef, type ImageUpload, type ClientMessage, type DaemonInfo, type MobileState, type Decision, type DecidedBy, type Pending, type ServerMessage, type Session, type SessionEvent, type Tool, type OmpApproval, type CloseHow, type ModelRefusal, type RefusalCode, type AdoptFailure, backendOf, type ModeRefusal, CLAUDE_SWITCH_MODES } from '@ledge/protocol';
 import type { Store } from './store.js';
 import { handBack, type History } from './history.js';
@@ -97,6 +97,8 @@ import { gitInfo, type GitInfo } from './git.js';
 import { roleBlock, roleNow, rolesList, sessionRoles, roleTold } from '../roles/context.js';
 import { dropText, keepText } from '../roles/texts.js';
 import { readDefaultTool, writeDefaultTool } from '../roles/default.js';
+import { readRoleFiles } from '../roles/files.js';
+import { deleteRole, roleHistory, saveRole } from '../roles/write.js';
 import { readTurn } from './context.js';
 import type { createDaemonUpdater } from '../update/run-update.js';
 import { serveSsh } from '../transport/ssh.js';
@@ -1798,6 +1800,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const r = tasks.run({ type: 'task.cmd', rid, by: LEDGE_GIVER, op: 'done', task, text: choice.yes ? 'oui' : 'non', choice });
     return r.reason !== undefined ? { reason: r.reason } : { ...(r.task?.result ? { result: r.task.result } : {}) };
   }
+  /** Why a role message about a project is refused: its files would be read by nobody. */
+  const unknownProject = (t: RoleTarget): string | undefined => ('project' in t && !projects.projects.some(p => p.id === t.project) ? `projet inconnu : ${t.project}` : undefined);
   /** A resolved row of the action registry through the daemon's own handler (`action.run`): its failure is the handler's `error`, or
    *  the reason its result carries. Ledge's own task commands go straight to the tasks: `by: 'ledge'` is never taken from a client. */
   async function applyRow(row: Pick<ChatAction, 'action' | 'args'>, rid: string): Promise<{ failure?: string }> {
@@ -2443,6 +2447,23 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         } catch (e) { return reply({ type: 'role.launched', rid, reason: (e as Error).message }); }
       }
       case 'tool.default': return writeDefaultTool(msg.tool);
+      // The role files (roles spec §5.4), for the local fronts: only the owner writes, a session proposes.
+      case 'role.list': return reply({ type: 'role.result', rid: msg.rid, files: readRoleFiles() });
+      case 'role.history': return reply({ type: 'role.result', rid: msg.rid, versions: roleHistory(msg.target) });
+      case 'role.save': {
+        const unknown = unknownProject(msg.target);
+        if (unknown) return reply({ type: 'role.result', rid: msg.rid, code: 'invalid', reason: unknown });
+        const r = saveRole({ target: msg.target, source: msg.source, base: msg.base, by: 'toi', at: now() });
+        if ('reason' in r) return reply({ type: 'role.result', rid: msg.rid, ...r });
+        reply({ type: 'role.result', rid: msg.rid, files: [r.file] });
+        return broadcast({ type: 'role.changed' });
+      }
+      case 'role.delete': {
+        const r = deleteRole({ target: msg.target, base: msg.base, by: 'toi', at: now() });
+        if ('reason' in r) return reply({ type: 'role.result', rid: msg.rid, ...r });
+        reply({ type: 'role.result', rid: msg.rid });
+        return broadcast({ type: 'role.changed' });
+      }
       case 'folder.list': return reply(await listFolder(msg.path, opts.home, msg.requestId));
       case 'folder.create': {
         const listing = await createFolder(msg.parent, msg.name, opts.home, msg.requestId);
