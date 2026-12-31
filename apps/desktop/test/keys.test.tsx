@@ -190,9 +190,9 @@ describe('an open confirmation', () => {
 
 describe('a detached window', () => {
   type Detached = { listen: ReturnType<typeof useKeys> };
-  function Keys({ out, own, toTerminal = () => true, modal, atelier = true }: { out: Detached; own: (e: KeyboardEvent) => boolean; toTerminal?: (from: Document) => boolean; modal?: boolean; atelier?: boolean }) {
+  function Keys({ out, own, toTerminal = () => true, modal, atelier = true, enterTerminal }: { out: Detached; own: (e: KeyboardEvent) => boolean; toTerminal?: (from: Document) => boolean; modal?: boolean; atelier?: boolean; enterTerminal?: () => boolean }) {
     const state = initialNav({ view: 'atelier', helpers: false, paused: false } as Overview);
-    out.listen = useKeys(() => { throw new Error('no navigation from a detached window'); }, { state: modal ? { ...state, modal: { kind: 'search' } } : state, order: [], screen: { current: own }, undo: () => false, toTerminal, atelier });
+    out.listen = useKeys(() => { throw new Error('no navigation from a detached window'); }, { state: modal ? { ...state, modal: { kind: 'search' } } : state, order: [], screen: { current: own }, undo: () => false, toTerminal, atelier, ...(enterTerminal && { ide: { toggle: () => {}, enterTerminal } }) });
     return null;
   }
   const setup = (o: Partial<Parameters<typeof Keys>[0]> = {}, html = '<div class="ide-atelier"><b tabindex="0">board</b><textarea></textarea><i data-terminal tabindex="0"></i></div>') => {
@@ -235,6 +235,22 @@ describe('a detached window', () => {
     expect(session.press('b', { key: 'j' })).toBe(false);
     expect(behind.own).not.toHaveBeenCalled();
     expect(session.own).not.toHaveBeenCalled();
+  });
+
+  it('a session tab in front: Ctrl + ² turns its view from that window, Ctrl Shift + ² goes back into its terminal; behind a dialog, neither', () => {
+    const enterTerminal = vi.fn(() => true);
+    const { own, toTerminal, page, press } = setup({ atelier: false, enterTerminal }, '<b tabindex="0">a session</b><textarea></textarea>');
+    expect(press('b', { key: '²', code: 'Backquote', ctrlKey: true })).toBe(true);
+    expect(toTerminal).toHaveBeenCalledExactlyOnceWith(page);
+    // From the reply field too, as in the main window.
+    expect(press('textarea', { key: '²', code: 'Backquote', ctrlKey: true })).toBe(true);
+    expect(toTerminal).toHaveBeenCalledTimes(2);
+    expect(press('b', { key: '²', code: 'Backquote', ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(enterTerminal).toHaveBeenCalledOnce();
+    expect(own).not.toHaveBeenCalled();
+    const behind = setup({ atelier: false, modal: true, enterTerminal }, '<b tabindex="0">a session</b>');
+    expect(behind.press('b', { key: '²', code: 'Backquote', ctrlKey: true })).toBe(false);
+    expect(behind.toTerminal).not.toHaveBeenCalled();
   });
 });
 
