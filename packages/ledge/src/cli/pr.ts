@@ -15,7 +15,7 @@ type Out = { line: string; code: number };
 export const PR_USAGE = `ledge pr show <mr> [--json]                     la MR ou PR qu'on t'a confiée : la consigne, les fils avec leurs id, les fichiers
 ledge pr propose <mr> --file <fichier.json>     proposer tes textes ; l'utilisateur les garde, les corrige ou les jette, puis les envoie
 ledge pr done <mr> "<résumé>" [--head <sha>]    dire que tu as fini ; --head : le dernier commit de la MR
-<mr> : !41, #41 ou son adresse web. Rien ici ne publie, n'approuve ni ne fusionne.`;
+<mr> : 41, !41 ou son adresse web. Rien ici ne publie, n'approuve ni ne fusionne.`;
 /** The longest file of texts read. */
 const FILE_MAX = 1024 * 1024;
 /** The forge is read on the way: longer than a message. */

@@ -294,9 +294,10 @@ function bashCommand(header: string[]): ShownCommand | undefined {
 //      Yes, I trust this folder
 //    Enter to confirm · Esc to cancel
 // 2.1.353 titles it « Trust this folder? », the path on the next line, and writes its footer in lowercase.
+// 2.1.358 asks « Trust this repository? » in a working copy of a repository not seen yet: the path is the repository's.
 const TRUST_FOOTER = /^\s*Enter to confirm\b.*Esc to cancel\b/i;
-const TRUST_TITLE = /^\s*(?:Accessing workspace:|Trust this folder\?)\s*$/;
-const TRUST_OPTION = /\btrust this folder\b/i;
+const TRUST_TITLE = /^\s*(?:Accessing workspace:|Trust this (?:folder|repository)\?)\s*$/;
+const TRUST_OPTION = /\btrust this (?:folder|repository)\b/i;
 
 type Trust = { path: string; options: string[]; selected: number; trust: number };
 
@@ -321,7 +322,7 @@ function parseTrust(pane: string): Trust | null {
 
 function detectPrompt(pane: string): PanePromptMatch | null {
   const t = parseTrust(pane);
-  if (t) return { kind: 'permission', text: `Trust this folder? ${t.path}`.trim(), options: t.options };
+  if (t) return { kind: 'permission', text: `Trust this ${/repository/i.test(t.options[t.trust]!) ? 'repository' : 'folder'}? ${t.path}`.trim(), options: t.options };
   const d = parseDialog(pane);
   if (!d) return null;
   // Only a question's lines under an option are its description; elsewhere they wrap a long option.
