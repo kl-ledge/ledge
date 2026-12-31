@@ -32,7 +32,7 @@
 .prs-flt .seg button[aria-pressed="true"] { background: var(--accent); color: var(--foreground); }
 .prs-flt .seg span { color: var(--muted-foreground); }
 .prs-flt select, .prs-flt input { height: 31px; max-width: 100%; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--well); color: var(--foreground); font: inherit; }
-.prs-flt input { width: 210px; }
+.prs-flt input { width: 260px; }
 .prs-sec { display: flex; align-items: baseline; gap: 9px; margin: 34px 0 6px; }
 .prs-flt + section .prs-sec { margin-top: 24px; }
 .prs-sec h2 { margin: 0; font-size: 14.5px; font-weight: 600; }

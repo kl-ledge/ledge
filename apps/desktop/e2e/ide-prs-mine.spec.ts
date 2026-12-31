@@ -98,6 +98,8 @@ for (const [theme, lang, width] of [['dark', 'fr', 1440], ['light', 'fr', 1440],
     await activity.getByRole('button', { name: w.projects, exact: true }).click();
     await expect(page.locator('.ide-explorer')).toHaveCount(0);
     await page.screenshot({ path: `e2e/.results/prs-table/full-${name}.png`, animations: 'disabled' });
+    await page.locator('.prs').evaluate(el => { el.scrollTop = 0; });
+    await page.screenshot({ path: `e2e/.results/prs-table/top-${name}.png`, animations: 'disabled' });
     expect(await page.locator('.prs').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
