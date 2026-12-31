@@ -2719,7 +2719,7 @@ export const en: Messages = {
     lineGone: 'This line has changed since your comment.', notSent: (reason) => `Not sent${reason ? `: ${reason}` : ''}`, unsure: 'Sending was cut off: Ledge will check before sending again.', textNotKept: (reason) => `Text not kept${reason ? `: ${reason}` : ''}`,
     yourReview: 'Your review', keptOf: (n, of) => `${n} of ${of} kept`, howToComment: 'Hover a line and click + to comment.', youApproved: '✓ You approved this request.',
     generalMessage: 'General message', generalMessagePh: 'General message, if you like', verdict: { comment: 'Comment', changes: 'Request changes', approve: 'Approve' },
-    noChanges: (host) => `${host} does not let you request changes here: only your comments will be sent.`, wordless: 'Write a general message: GitHub needs one to request changes.',
+    noChanges: (host) => `${host} does not let you request changes here: only your comments will be sent.`, wordless: 'GitHub needs a message for this.',
     publish: (approve, n) => `${approve ? 'Approve' : 'Publish'}${n ? ` with ${pluralEn(n, `${n} comment`, `${n} comments`)}` : approve ? '' : ' the review'}`, publishing: 'Publishing…',
     reviewFailed: (reason) => `The review was not fully published${reason ? `: ${reason}` : ''}. What is left is kept.`, verdictFailed: (reason) => `Your comments are published, but not your verdict${reason ? `: ${reason}` : ''}.`,
     reviewShut: 'The review can no longer be published here. Your texts are kept.', published: 'Review published', approvedToast: 'Approved', approveFailed: (reason) => `Not approved${reason ? `: ${reason}` : ''}`, seeMoved: 'See what changed',

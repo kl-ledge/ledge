@@ -57,9 +57,9 @@ export function ReviewPanel({ detail, review, verdict, onVerdict, publishing, on
           {note.error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(note.error))}</small>}
           {offered.length > 1 && <div className="prp-vd" role="radiogroup" aria-label={f.yourReview}>{offered.map(v => <label key={v}><input type="radio" name={name} checked={v === chosen} disabled={sending} onChange={() => onVerdict(v)} />{f.verdict[v]}</label>)}</div>}
           {!offered.includes('changes') && offered.includes('approve') && <small className="fin">{f.noChanges(host)}</small>}
-          {wordless && <small className="fin">{f.wordless}</small>}
           {moved ? <div className="prp-moved" role="alert"><span className="bad">{f.fileMoved}</span><button type="button" className="prs-btn l pri" onClick={onSeeMoved}>{f.seeMoved}</button></div>
             : <button type="button" className="prs-btn l pri go" disabled={down || sending || !ready} title={why} onClick={send}>{sending ? f.publishing : again ? f.retry : f.publish(chosen === 'approve', kept.length)}</button>}
+          {wordless && !moved && !sending && publishing.s !== 'verdict' && <small className="fin">{f.wordless}</small>}
           {publishing.s === 'failed' && <small className="bad fin" role="alert">{f.reviewFailed(publishing.reason)}</small>}
           {publishing.s === 'verdict' && <small className="bad fin" role="alert">{f.verdictFailed(publishing.reason)}</small>}
         </>}

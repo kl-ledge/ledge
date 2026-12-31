@@ -171,8 +171,10 @@ describe('publishing', () => {
     await show(pr({ forge: 'github' }), {}, [line('t1')]);
     fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));
     expect(go()).toBeDisabled();
+    expect(go().nextElementSibling).toHaveTextContent('GitHub demande un message pour ça.');
     fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Voir mes remarques.' } });
     expect(go()).toBeEnabled();
+    expect(panel()).not.toHaveTextContent('GitHub demande');
     await settle();
   });
 
@@ -218,6 +220,17 @@ describe('publishing', () => {
     fireEvent.click(go()); await settle();
     expect(panel()).toHaveTextContent('La branche a bougé depuis ta lecture.');
     expect(panel()).toHaveTextContent('Texte t1');
+  });
+
+  it('« Approuver » of the banner clicked twice approves once', async () => {
+    let done!: () => void;
+    const { prAct } = await show(pr(), {}, [], () => new Promise<void>(r => { done = r; }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Fil/ }));
+    const button = screen.getByRole('button', { name: 'Approuver' });
+    fireEvent.click(button); fireEvent.click(button);
+    expect(button).toBeDisabled();
+    await act(async () => done());
+    expect(prAct).toHaveBeenCalledTimes(1);
   });
 
   it('« Approuver » of the banner shows what is already written instead of sending it', async () => {
