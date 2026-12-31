@@ -361,11 +361,13 @@ export function createMandates(deps: {
         // Looked at last, as the merge may have gone while the request was read.
         if (had?.tried && had.mergeAfter?.state === 'waiting') throw new ForgeRefusal('busy', 'its merge was asked for, and the forge has not answered yet');
         // An agent already on the branch keeps its own folder, and one in a copy of this request goes on there.
-        const at = s && (s.workdir || s.cwd), within = (path: string): boolean => at === path || !!at?.startsWith(path + sep);
-        const own = s && pr.sessions.includes(s.id) ? at : had?.copies.find(within);
+        const at = s && (s.workdir || s.cwd), under = (f: string | undefined, path: string): boolean => f === path || !!f?.startsWith(path + sep);
+        const own = s && pr.sessions.includes(s.id) ? at : had?.copies.find(path => under(at, path));
         // A copy used again is moved to the last commit: never under an agent, whose work in hand would be mixed with it.
         const there = own === undefined ? had?.copies.flatMap(deps.inside) ?? [] : [];
-        if (there.length) throw new ForgeRefusal('busy', 'an agent still works in the copy of this request: give it to that agent, or end its session', there.find(id => id === had?.session) ?? there[0]);
+        // Only one that would be taken is offered: started in the copy, it may work in another folder now.
+        const fit = there.filter(id => { const o = deps.session(id); return !!o && had!.copies.some(path => under(o.workdir || o.cwd, path)); });
+        if (there.length) throw new ForgeRefusal('busy', 'an agent still works in the copy of this request: give it to that agent, or end its session', fit.find(id => id === had?.session) ?? fit[0]);
         await desk.setMandate(key, {
           key, prId: pr.id, title: oneLine(pr.title).slice(0, 200), kind: ask.kind, state: 'working', startedAt, threads, followUp: ask.followUp, prompt: ask.prompt, copies: had?.copies ?? [], ...(had?.kept ? { kept: had.kept } : {}),
           ...(s ? { tool: s.tool, name: s.name } : ask.launch ? { tool: ask.launch.tool, ...(ask.launch.name ? { name: ask.launch.name } : {}) } : {}), ...(since ? { since } : {}),

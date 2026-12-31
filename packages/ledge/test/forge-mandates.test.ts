@@ -330,6 +330,12 @@ describe('the end of a mandate', () => {
     // The one the request was handed to is named, even when another is there too.
     h.w.sessions.get('elsewhere')!.cwd = '/copies/1';
     await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy', session: 'new' });
+    // One that was started there and works in another folder now would be refused in turn: it is not offered.
+    h.w.sessions.get('new')!.workdir = '/w/other';
+    await expect(h.m.delegate(ask())).rejects.toMatchObject({ code: 'busy', session: 'elsewhere' });
+    h.w.sessions.get('elsewhere')!.workdir = '/w/other';
+    expect(await h.m.delegate(ask()).catch((e: ForgeRefusal) => e)).toMatchObject({ code: 'busy', session: undefined });
+    for (const s of h.w.sessions.values()) delete s.workdir;
     h.w.sessions.get('elsewhere')!.cwd = '/w/elsewhere';
     await expect(h.m.delegate(ask({ launch: undefined, session: 'elsewhere' }))).rejects.toMatchObject({ code: 'busy', session: 'new' });
     h.w.pr.headSha = NEXT;
