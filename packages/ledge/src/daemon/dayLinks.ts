@@ -63,7 +63,9 @@ export class DayLinks {
     let kept: z.infer<typeof FileSchema> | undefined;
     try { kept = FileSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))); }
     catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { log(`day's links unreadable, starting empty: ${(e as Error).message}`); return; }
+      // A file that cannot be read counts as none: the histories hold most of the day. Its error's kind only is logged, as a parser quotes the file.
+      const { code, name } = e as NodeJS.ErrnoException;
+      if (code !== 'ENOENT') log(`day's links unreadable, rebuilt from the histories: ${code ?? name}`);
     }
     if (kept?.day === this.day) {
       this.links = new Map(kept.links.map(l => [pairKey(l), l]));

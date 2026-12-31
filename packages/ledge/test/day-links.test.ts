@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LINKS_MAX, LinksMessageSchema, type Session, type ThreadItem } from '@ledge/protocol';
+import { paths } from '../src/paths.js';
 import { DayLinks } from '../src/daemon/dayLinks.js';
 
 type Sent = Extract<ThreadItem, { kind: 'sent' }>;
@@ -178,13 +179,16 @@ describe('DayLinks', () => {
     expect(told(after)).toMatchObject({ day: '2026-10-16', links: [{ a: 'a', b: 'c', n: 1 }] });
   });
 
-  it('starts empty on an unreadable file', async () => {
-    for (const bad of ['{', JSON.stringify({ day: DAY, links: [{ a: 'b', b: 'a', n: 1, at: local(10).toISOString() }], seen: {} })]) {
+  it('logs an unreadable file and rebuilds the day from the histories', async () => {
+    // Not JSON (the parser quotes the file), then JSON the schema refuses.
+    for (const [bad, kind] of [['{"private-text', 'SyntaxError'], [JSON.stringify({ day: DAY, links: [{ a: 'private-text', b: 'b', n: 'x', at: local(10).toISOString() }], seen: {} }), 'ZodError']] as const) {
       writeFileSync(file, bad);
+      writeFileSync(paths().log, '');
       const links = await start([['a', [sent('t1', 'b')]]]);
-      expect(counts(links)).toEqual([]);
-      links.note('a', sent('t2', 'b'));
       expect(counts(links)).toEqual([['a', 'b', 1]]);
+      const logged = readFileSync(paths().log, 'utf8');
+      expect(logged).toContain(`day's links unreadable, rebuilt from the histories: ${kind}\n`);
+      expect(logged).not.toContain('private-text');
       links.stop();
     }
   });
