@@ -15,6 +15,9 @@ export type ToolStatus = z.infer<typeof ToolStatusSchema>;
 export const FileChangeSchema = z.object({ path: z.string().min(1), from: z.string().min(1).optional(), change: z.enum(['add', 'edit', 'delete', 'write']), diff: z.string().optional() });
 export type FileChange = z.infer<typeof FileChangeSchema>;
 
+/** The longest `description` a tool item carries. */
+export const DESCRIPTION_MAX = 200;
+
 /** `turn` counts the prompts so far (0 before the first); `helperId` marks an item of a subagent's own thread. */
 const base = { id: z.string().min(1), at: z.string().datetime(), turn: z.number().int().nonnegative(), helperId: z.string().optional() };
 export const ThreadItemSchema = z.discriminatedUnion('kind', [
@@ -23,8 +26,11 @@ export const ThreadItemSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prompt'), ...base, text: z.string(), images: z.array(AttachmentRefSchema).optional(), noteOf: z.string().optional() }),
   z.object({ kind: z.literal('message'), ...base, text: z.string() }),
   /** `id` is the harness's tool_use_id when it gives one, so the result updates the same row; `byClose`: a question
-   *  dismissed by Ledge closing the session. */
+   *  dismissed by Ledge closing the session; `description`: what the harness says a command is for (Claude Code's Bash
+   *  `description`, its first line, cut to DESCRIPTION_MAX), which the thread's foot shows in place of the command; absent
+   *  where the harness gives none (Codex, Cursor Agent, Antigravity) and for any other tool. */
   z.object({ kind: z.literal('tool'), ...base, tool: z.string(), label: z.string(), input: z.string().optional(), output: z.string().optional(), error: z.string().optional(), status: ToolStatusSchema, durationMs: z.number().nonnegative().optional(), files: z.array(FileChangeSchema).default([]), byClose: z.literal(true).optional(),
+    description: z.string().max(DESCRIPTION_MAX).optional(),
     /** Images the tool returned (a browser screenshot), in order; `imagesDropped`: some were not kept. */
     images: z.array(AttachmentRefSchema).max(ATTACHMENTS_MAX).optional(), imagesDropped: z.literal(true).optional() }),
   /** `unknown`: answered in the terminal, the daemon only saw the prompt go away; `always`: allowed and not asked again;

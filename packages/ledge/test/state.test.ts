@@ -1134,6 +1134,17 @@ describe('background work (issue #1)', () => {
     expect(backgroundOf({ ...s, state: 'exited' })).toBeUndefined();
   });
 
+  it('a Bash Claude Code moved to the background itself joins, dated from its launch, until its notification', () => {
+    // Past its timeout, or to deliver a message, Claude Code backgrounds a foreground call: no run_in_background, a task id.
+    const input = { command: 'pnpm test', description: 'Run the tests' };
+    let s = reduce(session('working'), ev('PreToolUse', { tool: 'Bash', toolUseId: 'toolu_m', text: 'pnpm test', toolInput: input, at: later(1000) }));
+    s = reduce(s, ev('PostToolUse', { tool: 'Bash', toolUseId: 'toolu_m', toolInput: input, output: '', backgroundTaskId: 'bmoved1', at: later(121000) }));
+    expect(s.background).toEqual([{ id: 'toolu_m', label: 'Run the tests', since: later(1000), taskId: 'bmoved1' }]);
+    expect(s.running).toBeUndefined();
+    s = reduce(s, ev('UserPromptSubmit', { text: note('toolu_m', 'bmoved1'), at: later(200000) }));
+    expect(s).not.toHaveProperty('background');
+  });
+
   it('dates a helper by its own events (lastAt), and counts helpers at work while the parent rests', () => {
     let s = reduce(session('working'), ev('SubagentStart', { helperId: 'h', at: later(1000) }));
     s = reduce(s, ev('PreToolUse', { helperId: 'h', tool: 'Read', at: later(4000) }));
@@ -1163,9 +1174,21 @@ describe('background work from Claude Code\'s own hook payloads (issue #1)', () 
     const prompt = '<task-notification>\n<task-id>bcmjbe4t1</task-id>\n<tool-use-id>toolu_012Bj</tool-use-id>\n<output-file>/tmp/claude-1000/x/tasks/bcmjbe4t1.output</output-file>\n<status>completed</status>\n<summary>Background command "Install dependencies in the #1 worktree" completed (exit code 0)</summary>\n</task-notification>';
     const done = mapClaudeHook('UserPromptSubmit', { ...common, hook_event_name: 'UserPromptSubmit', prompt }, later(5000))!;
     let s = [pre.event, post.event, ev('Stop', { at: later(1200) })].reduce(reduce, session('working'));
-    expect(backgroundOf(s)?.commands).toEqual([{ id: 'toolu_012Bj', label: 'Install dependencies in the #1 worktree', since: later(1100), taskId: 'bcmjbe4t1' }]);
+    expect(backgroundOf(s)?.commands).toEqual([{ id: 'toolu_012Bj', label: 'Install dependencies in the #1 worktree', since: later(1000), taskId: 'bcmjbe4t1' }]);
     s = reduce(s, done.event);
     expect(backgroundOf(s)).toBeUndefined();
+  });
+
+  it('maps a foreground Bash that Claude Code moved to the background past its timeout (shape from a real session, 2026-12-31)', async () => {
+    const { mapClaudeHook } = await import('../src/cli/hook.js');
+    const common = { session_id: 'ae48', transcript_path: '/tmp/t.jsonl', cwd: '/w' };
+    const input = { command: 'pnpm install', description: 'Install dependencies', timeout: 120000 };
+    const pre = mapClaudeHook('PreToolUse', { ...common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: input, tool_use_id: 'toolu_to' }, later(1000))!;
+    const post = mapClaudeHook('PostToolUse', { ...common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: input, tool_use_id: 'toolu_to',
+      tool_response: { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: 'bvvyibfhv', timedOutAfterMs: 120000,
+        backgroundCwdHint: 'Session cwd remains /w' } }, later(121000))!;
+    const s = [pre.event, post.event].reduce(reduce, session('working'));
+    expect(backgroundOf(s)?.commands).toEqual([{ id: 'toolu_to', label: 'Install dependencies', since: later(1000), taskId: 'bvvyibfhv' }]);
   });
 
   it('a TaskStop of the agent ends its background command, which gets no notification (shapes from a real session, review M1)', async () => {
