@@ -415,6 +415,26 @@ button.cw-send.stop i { width: 10px; height: 10px; border-radius: 3px; backgroun
 .sa-row:hover .sa-row-go { opacity: 1; transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) { .sa-chev, .sa-row-go { transition: none; } }
 
+/* ---------- What runs, on one line over the small chat's field (WorkLine; docs/mockups/petit-chat-travail, A) ---------- */
+.session-reply > .work-line { position: relative; z-index: 3; display: flex; align-items: center; gap: 4px; height: 28px; margin: 4px 14px 0; }
+.work-line > .work-chip {
+  display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 9px; border-radius: 8px;
+  color: var(--at-ink2, var(--muted-foreground)); font-size: 12.5px; white-space: nowrap; cursor: pointer;
+}
+.work-line > .work-chip:is(:hover, [aria-expanded="true"]) { background: var(--at-raise, var(--accent)); color: var(--at-ink, var(--foreground)); }
+.work-line > .work-chip:focus-visible { outline: 2px solid var(--at-coral, var(--ring)); outline-offset: 1px; }
+.work-line > .work-chip.is-approval { background: color-mix(in srgb, var(--approval) 12%, transparent); color: var(--approval-text); }
+.work-line > .work-chip.is-question { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
+.work-chip.is-commands .work-mark { color: var(--info); }
+.work-mark { flex: none; width: 16px; display: inline-flex; align-items: center; justify-content: center; }
+.work-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.work-list {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--at-line2, var(--input)); border-radius: 12px; background: var(--at-card, var(--card)); box-shadow: 0 12px 34px #0006;
+}
+.work-list > h3 { flex: none; margin: 0; padding: 9px 12px 7px; font-size: 12px; font-weight: 600; color: var(--at-ink2, var(--muted-foreground)); }
+.work-list > .sa-list { flex: 0 1 auto; min-height: 0; max-height: none; scrollbar-width: thin; }
+
 /* ---------- Subagent thread in the side pane (HelperPane, D6) ---------- */
 .helper-pane-head .helper-pane-title { display: inline-flex; align-items: center; gap: 8px; }
 .helper-pane-ico { flex: none; display: inline-flex; color: var(--at-ink2, var(--muted-foreground)); }

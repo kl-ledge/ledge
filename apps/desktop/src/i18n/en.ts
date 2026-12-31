@@ -1161,6 +1161,8 @@ export const en: Messages = {
       title: 'Subagents',
       working: (n) => `${n} working`,
       waiting: (n) => `${n} waiting`,
+      count: (n) => pluralEn(n, `${n} subagent`, `${n} subagents`),
+      approvals: (n) => pluralEn(n, `${n} waits for your approval`, `${n} wait for your approval`),
       waitsApproval: 'Waiting for your approval',
       waitsQuestion: 'Asking you a question',
       openPage: 'Open full page'
@@ -1168,6 +1170,7 @@ export const en: Messages = {
     commandsDock: {
       label: 'Background commands',
       title: 'Commands',
+      count: (n) => pluralEn(n, `${n} command`, `${n} commands`),
       running: (n) => `${n} in the background`,
       since: (at) => `running since ${at}`
     },

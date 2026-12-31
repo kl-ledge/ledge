@@ -41,6 +41,7 @@ import { isLocal, kindOf, pillOf, useBrowser } from './browserLive';
 import { SidePane, tabId, type PanePlan, type PaneTab } from './SidePane';
 import { SubagentsDock } from './SubagentsDock';
 import { CommandsDock } from './CommandsDock';
+import { WorkLine, type WorkList } from './WorkLine';
 import { commandsOf } from './background';
 import { Tags, Thread } from './Thread';
 import { marksOf } from './markers';
@@ -218,6 +219,7 @@ export function SessionPage(p: SessionPageProps): JSX.Element {
   // The bar gone (an emptied list), a list that comes back later shows folded.
   if (todos === null && todoOpen) setTodoOpen(false);
   const toggleTodos = useCallback(() => setTodoOpen(o => !o), []);
+  const [workOpen, setWorkOpen] = useState<WorkList | null>(null);
   const todoShown = todoOpen && todos !== null && view === 'thread';
 
   /* The side pane: a tab per document or change opened from the thread. */
@@ -500,6 +502,7 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
     // Taken (true): a false would hand it to navigation, which goes back.
     if (e.key === 'Escape' && e.repeat) return true;
     if (e.key === 'Escape' && p.changes.listOpen) { p.changes.closeList(); return true; }
+    if (e.key === 'Escape' && workOpen) { setWorkOpen(null); return true; }
     if (e.key === 'Escape' && todoShown) { setTodoOpen(false); return true; }
     if (e.key === 'Escape' && paneShown) { closeTab(activeTab!); return true; }
     if (replyKeys.current?.(e)) return true;
@@ -564,6 +567,9 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const showCommands = view === 'thread' && !archived && seat === null && !helper && commands.length > 0;
   const hasQueue = isNative(session) && !offline && (session.queue?.length ?? 0) > 0;
   const dockDetached = shown !== undefined || hasQueue || offline || session.source === 'hook_only';
+  // The small chat's line: its open list goes with what it lists, for good.
+  const workGone = (workOpen === 'helpers' && !showDock) || (workOpen === 'commands' && !showCommands);
+  useEffect(() => { if (workGone) setWorkOpen(null); }, [workGone]);
   // The session bar goes in the reply field's bottom row when there is a field (#41).
   // D4: when the subagents dock is shown above the field, drop the duplicate kids pill from the bar; keep it on Terminal.
   const barInField = ide && view === 'thread' && !archived && seat === null && session.offline !== true && session.source !== 'hook_only' && !helper;
@@ -657,10 +663,12 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
           {view === 'thread' && !archived && seat === null && <Reply session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
             notify={p.notify} dispatch={p.dispatch} focusOnArrival={compact ? shown === undefined : place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!ide} ide={ide} compact={compact}
             bar={barInField ? sessionBar(true) : undefined}
-            dock={showDock || showCommands ? <>
+            dock={!showDock && !showCommands ? undefined : compact
+              ? <WorkLine session={session} items={items} helpers={kids} commands={commands} open={workOpen} onOpen={setWorkOpen} onOpenHelper={openHelper} now={times} offline={offline} />
+              : <>
               {showCommands && <CommandsDock commands={commands} stacked={showDock} detached={dockDetached} now={times} />}
               {showDock && <SubagentsDock session={session} items={items} helpers={kids} hasPending={shown !== undefined} detached={dockDetached} activeHelperId={helperOpen} onOpenHelper={openHelper} now={times} offline={offline} />}
-            </> : undefined} />}
+            </>} />}
           {/* In an IDE tab, where there is no reply field (the Terminal view, a subagent's page, offline, read only, an OMP seat): the
               model, the context, where it works, and its changes, under the session (#41: with a field, they are in its bottom row). */}
           {p.ide && !compact && !barInField && sessionBar(false)}
