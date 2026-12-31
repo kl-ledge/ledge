@@ -4,6 +4,27 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.98.0 - 2026-12-31
+
+### Nouveautés
+
+- **La vue « MR et PR » est refaite.** Un tableau dit où en est chaque demande GitLab ou GitHub : approbations, commentaires, pipeline, et ce qu'il reste à faire. Tes demandes, celles à relire et celles fusionnées récemment sont séparées, avec un filtre par dépôt et une recherche.
+- **Une demande s'ouvre dans Ledge, en page entière.** Tu y lis la description, les fichiers modifiés, le pipeline et les commits. Tu réponds aux commentaires, tu les marques résolus et tu fusionnes quand tout est réuni ; sinon, Ledge dit ce qui manque.
+- **Relis une MR sans quitter Ledge.** Commente les lignes, écris un message, puis publie le tout en une fois : simple commentaire, demande de changements ou approbation. Personne ne voit rien avant. Tu peux aussi demander un relecteur.
+- **Confie une MR à un agent.** Il corrige les remarques, pousse le code et prépare les réponses ; ou il relit la MR d'un collègue et te propose ses commentaires. Il travaille dans une copie à part, même si le dépôt n'est pas encore sur ton PC. Tu relis, modifies, gardes ou jettes chaque texte : Ledge n'envoie que ceux que tu gardes.
+- **« Fusionner ensuite » attend que tout soit réuni.** Ledge fusionne une seule fois, et annule si un collègue écrit, si le pipeline échoue ou si un autre commit arrive. L'île et le téléphone te le disent.
+
+### Corrections
+
+- **Raccourcis :** quand une fenêtre est ouverte, une touche ne déclenche plus une commande derrière elle.
+- **Claude Code :** quand il demande si tu fais confiance à un dépôt, la session dit qu'elle t'attend. Avant, elle restait sur « démarre ».
+
+### Autres
+
+- La vue « MR et PR » demande aussi la mise à jour du démon.
+- Elle utilise les outils `glab` et `gh` déjà connectés sur ton PC.
+- La consigne interdit à l'agent de publier, d'approuver ou de fusionner lui-même. Mais s'il peut se servir de `glab` ou `gh` dans son terminal, Ledge ne peut pas l'en empêcher : garde des autorisations prudentes pour ces commandes.
+
 ## 0.97.0 - 2026-12-31
 
 ### Nouveautés
