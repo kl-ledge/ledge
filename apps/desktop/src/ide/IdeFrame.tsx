@@ -24,6 +24,7 @@ export { IdePalette } from './palette/IdePalette';
 export { OpenRigView } from './openrig/OpenRigView';
 export { PrsView } from '../forge/PrsView';
 export { PrPage } from '../forge/PrPage';
+export { Delegate } from '../forge/Delegate';
 export { PrsStatus } from '../forge/PrsStatus';
 export { PrTabLabel } from '../forge/PrTabLabel';
 export { RoutinesView } from '../routines/RoutinesView';

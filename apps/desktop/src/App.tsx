@@ -4,7 +4,7 @@ import { ReportDialog } from './report/ReportDialog';
 import { appVersion } from './update/bridge';
 import { VoiceSync } from './voice/VoiceSync';
 import { canBroadcast, daemonStore, qualify, prOfSession, prsFailing, sessionForge, projectOf, splitId, withProjectOrder, type BroadcastTo, type FleetPullRequest, useIsland, useMobile, useMobileError, useProjects, useTokenAbsence, usePeer, type DaemonClient } from '@ledge/fleet';
-import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type PrPerson, type Project, type Projects, type PrText, type Session } from '@ledge/protocol';
+import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type PrDetail, type PrPerson, type Project, type Projects, type PrText, type Session } from '@ledge/protocol';
 import { LangProvider, loadLang, messagesFor, saveLang, useI18n, type Lang } from './i18n/lang';
 import { loadMessages } from './i18n/messages';
 import { useFleet } from './fleet/useFleet';
@@ -122,7 +122,7 @@ import { IdeWelcome, recentSessions, type EmptyPick } from './ide/IdeWelcome';
 import { routeNav, tabNav } from './workspace/route';
 import { asPreview, clickIntent, openAs } from './workspace/intent';
 import { tabTitle, type TabBody } from './ide/tabs';
-import { IdeAtelierBar, IdeBottom, IdeDock, IdeOutput, IdePaletteHost, IdePlace, IdeOpenRig, IdePr, IdePrs, IdePrsStatus, IdePrTabLabel, IdeRigLaunch, IdeRigs, IdeRigView, IdeRoutine, IdeRoutines } from './ide/lazy';
+import { IdeAtelierBar, IdeBottom, IdeDock, IdeOutput, IdePaletteHost, IdePlace, IdeOpenRig, IdeDelegate, IdePr, IdePrs, IdePrsStatus, IdePrTabLabel, IdeRigLaunch, IdeRigs, IdeRigView, IdeRoutine, IdeRoutines } from './ide/lazy';
 import { useRoutines } from './routines/useRoutines';
 import { useRoutineActions } from './routines/useRoutineActions';
 import { RoutineTabLabel } from './routines/icons';
@@ -1071,14 +1071,17 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [prMerge, setPrMerge] = useState<string | null>(null);
   const takePrMerge = useCallback(() => setPrMerge(null), []);
   const machineLabel = (id: string) => machines.find(m => m.id === id)?.label ?? id;
-  /** A request's agent: the session or seat on its branch (the most recently active). */
   /** Who wrote a text for a request: its session, or what its mandate kept of it. Texts name it as its machine does. */
   const prWriterOf = (p: FleetPullRequest, by: string) => {
     const id = qualify('local', by), s = known.find(x => x.id === id), m = forge.desk?.mandates?.find(x => x.key === prKey(p.url) && x.session === id);
     const tool = s?.tool ?? m?.tool;
     return tool ? { name: s?.name ?? m?.name ?? t.forge.deleg.fresh, provider: providerOf(tool) } : null;
   };
-  const prAgentOf = (p: FleetPullRequest) => p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
+  /** A request's agent: the session it was handed to, while it is there, else the session or seat on its branch (the most recently active). */
+  const prMandateOf = (p: FleetPullRequest) => forge.desk?.mandates?.find(x => x.key === prKey(p.url)) ?? null;
+  const [handing, setHanding] = useState<{ pr: FleetPullRequest; kind: 'fix' | 'review'; threadId?: string; detail?: PrDetail } | null>(null);
+  const handsOver = !!machines.find(m => m.id === 'local')?.daemon?.forgeMandates;
+  const prAgentOf = (p: FleetPullRequest) => [...(prMandateOf(p)?.session ? [prMandateOf(p)!.session!] : []), ...p.sessions].map(id => known.find(s => s.id === id)).find((s): s is Session => !!s);
   // #299: a free shell's tab follows its folder (P;Cwd, design-ux qitem-20261113103231): « WSL · Ubuntu 1 · ledge ».
   useSyncExternalStore(useCallback((fn: () => void) => termStore.subscribe(fn), [termStore]), () => termStore.freeIds().map(id => termStore.free(id)?.cwd ?? '').join('\n'));
   const shellName = (id: string) => {
@@ -1186,7 +1189,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} {...(tnav.place.role && { role: tnav.place.role })} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'prs') {
         const answers = (p: FleetPullRequest) => reachOf(machines.find(m => m.id === p.machineId)) === 'ok';
-        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} textsOf={p => agentTexts(forge.desk?.texts?.[prKey(p.url)] ?? NO_TEXTS).length} current={null}
+        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} textsOf={p => agentTexts(forge.desk?.texts?.[prKey(p.url)] ?? NO_TEXTS).length} mandateOf={prMandateOf} {...(handsOver ? { onDelegate: (p: FleetPullRequest, kind: 'fix' | 'review') => setHanding({ pr: p, kind }) } : {})} current={null}
           lines={forgeLines(forge.unread, machines, forge.readAt)} noneReadable={noForgeReadable(forge.unread)} reading={forge.reading} machineLabel={machineLabel}
           onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
           onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
@@ -1207,7 +1210,9 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           {...(forge.desk?.texts ? { texts: forge.desk.texts[prKey(p.url)] ?? NO_TEXTS, onText: (x: TextChange) => fleet!.setText(p.url, x), writer: (by: string) => prWriterOf(p, by) } : {})} reviewers={listed ? reviewersOf(p) : null}
           others={forge.listed} onOpenPr={x => onTab({ kind: 'pr', ref: x.id })}
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
-          agent={a ? { name: a.name, provider: providerOf(a.tool) } : null}
+          mandate={prMandateOf(p)} onCancelMerge={() => fleet!.cancelMergeAfter(p.url)}
+          {...(handsOver ? { onDelegate: (kind: 'fix' | 'review', threadId: string | undefined, detail: PrDetail) => setHanding({ pr: p, kind, threadId, detail }) } : {})}
+          agent={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null}
           onAskAgent={text => (a ? decisions.reply(a, text) : false)}
           onOpenAgent={() => { if (a) dispatch({ type: 'open', id: a.id, where: 'right' }); }} />;
       }
@@ -1407,6 +1412,13 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         return <IdePaletteHost sessions={rows} commands={{ before, after }} rigs={rigs} prs={[]} sessionOf={id => known.find(s => s.id === id)} onClose={close} />;
       })()}
       {nav.modal?.kind === 'shortcuts' && <ShortcutsHelp onClose={close} />}
+      {handing && fleet && (() => {
+        const { pr: p, ...what } = handing, a = p.sessions.map(id => known.find(s => s.id === id)).find((s): s is Session => !!s && splitId(s.id)?.machine === 'local');
+        const project = a && projects?.projects.find(x => x.id === projectIdOf(a));
+        return <IdeDelegate key={p.id} {...what} fleet={fleet} pr={p} client={fleetClient} daemon={machines.find(m => m.id === 'local')?.daemon ?? null} usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }}
+          project={project ?? null} present={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null} onClose={() => setHanding(null)} onDone={() => wsStore.update(w => openAs(w, { kind: 'pr', ref: p.id }))}
+          onFailed={why => { setHanding(null); notify(t.forge.notRead(why)); }} />;
+      })()}
       {nav.modal?.kind === 'launch' && (
         // No `wide`: the modal's own width (ide.css, `.modal:has(> .launch-modal)`), not the old form's 640 px.
         <Modal title={t.modalTitles.launch} onClose={close}>

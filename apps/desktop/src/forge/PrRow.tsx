@@ -1,9 +1,9 @@
 import type { JSX, MouseEvent } from 'react';
-import { prFact, type PrSection } from '@ledge/protocol';
+import type { Mandate, PrSection } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import { agoText, approvalsOf, Avatar, PIPE_TONE, StageBars } from './bits';
 import { firstName, personName } from './names';
-import { factAction, factText, factTone, type PrGesture } from './factText';
+import { deskFact, factAction, factText, factTone, type PrGesture } from './factText';
 import type { ShownPr } from './useForge';
 
 export interface PrRowProps {
@@ -12,6 +12,8 @@ export interface PrRowProps {
   agent: string | null;
   /** How many of its agent's texts wait to be sorted. */
   texts?: number;
+  /** The last agent it was handed to. */
+  mandate?: Mandate | null;
   current: boolean;
   /** The gestures this request allows now. */
   can: ReadonlySet<PrGesture>;
@@ -25,11 +27,11 @@ export interface PrRowProps {
 
 /** One request of the table (docs/mockups/mr-pr/index.html): what it is, who approved it (or who wrote it), its last comment, its
  *  pipeline and its state. A click anywhere opens it, except on its shortcut. */
-export function PrRow({ pr, section, now, agent, texts = 0, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
+export function PrRow({ pr, section, now, agent, texts = 0, mandate, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const ago = (iso: string) => agoText(t, iso, now);
-  const fact = prFact(pr, { texts }), tone = factTone(fact), action = factAction(fact, section, can);
+  const fact = deskFact(pr, { mandate, texts }), tone = factTone(fact), action = factAction(fact, section, can);
   const { by: approved, given, met, text: approvals } = approvalsOf(pr, t);
   const name = (login: string) => (login === pr.me ? f.you : personName(login));
 

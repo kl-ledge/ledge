@@ -1,7 +1,9 @@
 import { useMemo, type JSX, type ReactNode } from 'react';
-import type { PrComment, PrDetail, PrText, PrThread } from '@ledge/protocol';
+import type { PrComment, Mandate, PrDetail, PrText, PrThread } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
 import { agoText, Avatar, DiffLine, LongText } from './bits';
+import { ProviderLogo } from '../ide/ProviderLogo';
+import type { Provider } from '../workspace/sessionTab';
 import { AgentText, type Sorting } from './AgentText';
 import { firstName, personName } from './names';
 import { excerpt } from './diffModel';
@@ -22,6 +24,10 @@ export interface TalkContext {
   onComment(body: string): void;
   /** The texts an agent offers on the request, and what sorting them needs. */
   offers?: readonly PrText[]; sorting?: Sorting;
+  /** What the agent that has the request found of earlier threads: said here, never sent. */
+  checked?: { list: NonNullable<Mandate['checks']>; provider?: Provider };
+  /** Hands one thread to an agent. */
+  onDelegate?(thread: PrThread): void;
 }
 /** The answers offered to a thread. */
 const offersOn = (x: PrThread, ctx: TalkContext): readonly PrText[] => (ctx.sorting && ctx.offers?.filter(y => y.at.kind === 'reply' && y.at.threadId === x.id)) || [];
@@ -63,10 +69,12 @@ export function Thread({ thread, ctx, patch, inDiff = false, onSeeInDiff }: { th
       </>}
       {thread.comments.map((c, i) => <Note key={c.id} comment={c} ctx={ctx} extra={i > 0 ? undefined : thread.resolved ? <span className="ok">{f.resolved}</span> : open ? <small>{f.openThread}</small>
         : opinionOf(c.body) === 'for' ? <span className="ok">{f.opinionFor}</span> : undefined} />)}
+      {ctx.checked?.list.filter(x => x.threadId === thread.id).map((x, i) => <div key={i} className="prp-ag"><div className="prs-r">{ctx.checked!.provider && <ProviderLogo provider={ctx.checked!.provider} size={18} />}<b>{f.agentCheck}</b><span className={x.ok ? 'ok' : 'bad'}>{x.ok ? f.handled : f.notHandled}</span></div><LongText text={x.body} /></div>)}
       {offers.map(x => <AgentText key={x.id} text={x} sorting={ctx.sorting!} label={f.replyOffer(to ? firstName(to) : null)} />)}
       {open && !offers.length && <div className="prp-answer">
         <input className={failure !== undefined ? 'bad' : undefined} aria-label={f.reply} placeholder={to ? f.replyTo(firstName(to)) : f.reply} value={text} disabled={ctx.down} title={ctx.why}
           onChange={e => ctx.setDraft(key, e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+        {ctx.onDelegate && <button type="button" className="prs-btn l" disabled={ctx.down} title={ctx.why} onClick={() => ctx.onDelegate!(thread)}>{f.gesture.delegate}</button>}
         <button type="button" className="prs-btn l" disabled={ctx.down || ctx.pending(`d:${thread.id}`)} title={ctx.why} onClick={() => ctx.onResolve(thread)}>{f.resolve}</button>
         {failure !== undefined && <NotPosted reason={failure} onRetry={send} />}
       </div>}

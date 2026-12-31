@@ -2672,6 +2672,7 @@ export const en: Messages = {
     noComments: 'No comments', nothingOpen: 'Nothing open', commentsClosed: (n) => `${n} ${pluralEn(n, 'comment', 'comments')}, nothing open`,
     pipeState: { ok: 'Passed', run: 'Running', fail: 'Failed', wait: 'Pending', skip: 'Cancelled', none: 'None' },
     fact: {
+      reviews: (name) => `${name} is reviewing`, planned: (running, missing) => `Merge planned, ${running ? 'pipeline running' : missing ? `${missing} ${pluralEn(missing, 'approval', 'approvals')} missing` : 'soon'}`,
       agent: (name) => `${name} is fixing it`, texts: (n) => `${n} ${pluralEn(n, 'text', 'texts')} to review`,
       draft: 'Draft', conflict: (target) => `Conflict with ${target}`,
       failed: 'The pipeline failed', failedJob: (job) => `${job} fails`, noRunner: (job) => `${job} found no runner`, systemError: (job) => `${job}: system error`,
@@ -2774,6 +2775,12 @@ export const en: Messages = {
     emptyTitle: 'No open MR or PR',
     emptyBody: 'Ledge follows the branches of sessions and seats. An MR or PR opened from one of them shows up here.',
     emptyUnread: 'Ledge can’t read any forge for now: see above.',
+    // Once handed to an agent.
+    mandate: { cloning: 'cloning the repository', working: 'at work', done: 'has finished', stopped: 'stopped before finishing', failed: '' },
+    workNote: 'You can do something else, Ledge will tell you.', agentCheck: 'Checked by the agent', handled: '✓ Addressed', notHandled: '✕ Not addressed', brief: 'In short', startWith: 'Start with',
+    plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', cancelMerge: 'Cancel the merge', mergeCancelled: 'Merge cancelled',
+    mergeNotCancelled: (why) => `Merge not cancelled${why ? `: ${why}` : ''}`, mergeGivenUp: (why) => `Merge cancelled: ${why}.`,
+    givenUp: { commented: 'a colleague wrote', moved: 'another commit arrived', closed: 'it was closed', expired: '7 days went by', pipeline: 'the pipeline failed', conflict: 'a conflict appeared', texts: 'texts are still to read' },
     deleg: {
       title: 'Hand to an agent', check: 'Have an agent check it', present: 'Already on this branch', fresh: 'New agent', copyOf: (repo) => `In its own copy of ${repo}`,
       absent: 'This repository is not on this PC: Ledge first clones it into its own folder, without touching yours.',

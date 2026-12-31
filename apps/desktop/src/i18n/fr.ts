@@ -2877,7 +2877,8 @@ export const fr = {
     pipeState: { ok: 'Réussi', run: 'En cours', fail: 'Échoué', wait: 'En attente', skip: 'Annulé', none: 'Aucun' } as Record<'ok' | 'run' | 'fail' | 'wait' | 'skip' | 'none', string>,
     /** `prFact` in words. */
     fact: {
-      agent: (name: string) => `${name} corrige`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
+      agent: (name: string) => `${name} corrige`, reviews: (name: string) => `${name} relit`,
+      planned: (running: boolean, missing: number) => `Fusion prévue, ${running ? 'pipeline en cours' : missing ? `il manque ${plural(missing, `${missing} approbation`, `${missing} approbations`)}` : 'bientôt'}`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
       draft: 'Brouillon', conflict: (target: string) => `Conflit avec ${target}`,
       failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`, systemError: (job: string) => `${job} : erreur du système`,
       changes: (who: string) => (who ? `Changements demandés par ${who}` : 'Changements demandés'),
@@ -2983,6 +2984,12 @@ export const fr = {
     emptyTitle: 'Aucune MR ni PR ouverte',
     emptyBody: 'Ledge suit les branches des sessions et des sièges. Une MR ou PR ouverte depuis l’une d’elles apparaît ici.',
     emptyUnread: 'Ledge ne peut lire aucune forge pour l’instant : voir ci-dessus.',
+    // Once handed to an agent.
+    mandate: { cloning: 'clone le dépôt', working: 'au travail', done: 'a fini', stopped: 's’est arrêté avant d’avoir fini', failed: '' } as Record<'cloning' | 'working' | 'done' | 'stopped' | 'failed', string>,
+    workNote: 'Tu peux faire autre chose, Ledge te préviendra.', agentCheck: 'Vérification de l’agent', handled: '✓ Traité', notHandled: '✕ Pas traité', brief: 'En bref', startWith: 'Commence par',
+    plannedNote: 'Ledge fusionnera quand tout sera réuni. Annulé si un collègue écrit, si le pipeline échoue ou si un autre commit arrive.', cancelMerge: 'Annuler la fusion', mergeCancelled: 'Fusion annulée',
+    mergeNotCancelled: (why: string) => `Fusion non annulée${why ? ` : ${why}` : ''}`, mergeGivenUp: (why: string) => `Fusion annulée : ${why}.`,
+    givenUp: { commented: 'un collègue a écrit', moved: 'un autre commit est arrivé', closed: 'elle a été fermée', expired: '7 jours ont passé', pipeline: 'le pipeline a échoué', conflict: 'un conflit est apparu', texts: 'des textes restent à relire' } as Record<string, string>,
     // Handing a request to an agent (docs/mockups/mr-pr/index.html, the window).
     deleg: {
       title: 'Confier à un agent', check: 'Faire vérifier par un agent', present: 'Déjà sur cette branche', fresh: 'Nouvel agent', copyOf: (repo: string) => `Dans une copie à part de ${repo}`,

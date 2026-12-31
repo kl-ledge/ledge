@@ -27,6 +27,8 @@ export interface PrChangesProps {
   review?: Review; onWrite?(at: LineText['at']): Promise<string>;
   /** Who a session is, for the comments it offers. */
   writer?(by: string): PrAgent | null;
+  /** « En bref », above the files. */
+  brief?(goTo: (path: string) => void): ReactNode;
   /** « Ta review », on the right. */
   panel?: ReactNode;
 }
@@ -39,7 +41,7 @@ const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/'
 
 /** « Fichiers » (docs/mockups/mr-pr/index.html, « Modifications »): the changed files on the left, then each one's lines with their
  *  threads, in one column or side by side. */
-export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, onWrite, writer, panel }: PrChangesProps): JSX.Element {
+export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, reason, review, onWrite, writer, brief, panel }: PrChangesProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const [split, setSplit] = useState(storedSplit);
@@ -87,7 +89,7 @@ export function PrChanges({ detail, ctx, at, seen, onSeen, readFile, onReload, r
           ];
         })}</div>
       </nav>
-      <div className="prp-files">{shown.map(x => (
+      <div className="prp-files">{brief?.(path => sections.current.get(path)?.scrollIntoView?.({ block: 'start' }))}{shown.map(x => (
         <FileView key={`${since}:${x.path}:${x.print ?? ''}`} file={x} split={split} threads={threadsOf(x)} writing={writingOf(x)} fullPatch={since ? detail.files.find(y => y.path === x.path)?.patch : undefined} whole={!since} ctx={ctx} target={target && (target.file === x.path || target.file === x.from) ? target : undefined}
           seen={isSeen(x.path)} onSeen={seen && onSeen && prints.has(x.path) ? on => onSeen(x.path, on ? prints.get(x.path)! : null) : undefined} readFile={readFile} onReload={onReload} reason={reason}
           mount={el => { if (el) sections.current.set(x.path, el); else sections.current.delete(x.path); }} />
