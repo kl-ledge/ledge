@@ -38,6 +38,13 @@ export function target(item: Pick<ToolItem, 'tool' | 'label'>): string {
   return looksLikePath(raw) ? shortPath(raw) : cut(raw);
 }
 
+/** The thread foot's target (docs/mockups/ledge-shell-dock.md, question 4): the description the agent gave its command (Claude
+ *  Code), else the target as everywhere else. */
+export function describedTarget(item: Pick<ToolItem, 'tool' | 'label' | 'description'>): string {
+  const description = item.description?.split('\n')[0]?.trim();
+  return description ? cut(description) : target(item);
+}
+
 export const toolItems = (items: ThreadItem[]): ToolItem[] => items.filter((i): i is ToolItem => i.kind === 'tool');
 
 /** The tool running now: the latest one still without a result. */

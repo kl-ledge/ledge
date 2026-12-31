@@ -346,6 +346,17 @@ button.cw-send.stop i { width: 10px; height: 10px; border-radius: 3px; backgroun
 .ide-reply.session-reply > .sa-dock { width: auto; max-width: none; margin: 6px 22px -7px; }
 .ide-reply.session-reply > .sa-dock.detached { margin: 6px 12px 0; }
 :root[data-skin="atelier"] .ide-reply.session-reply > form { z-index: 2; }
+/* The « Commandes » tray (docs/mockups/ledge-shell-dock.md): the subagents tray's look; stacked on it, the two make one block,
+   « Commandes » on top. Its rows do nothing on a click. */
+.session-reply > .sa-dock.cmd-dock.stacked { margin-bottom: 0; border-bottom: 0; border-radius: 12px 12px 0 0; }
+.session-reply > .sa-dock.cmd-dock.stacked + .sa-dock { margin-top: 0; border-top: 1px solid var(--at-line, var(--border)); border-radius: 0; }
+.session-reply > .sa-dock.cmd-dock.stacked + .sa-dock.detached { border-radius: 0 0 12px 12px; }
+.ide-reply.session-reply > .sa-dock.cmd-dock.stacked { margin-bottom: 0; }
+.ide-reply.session-reply > .sa-dock.cmd-dock.stacked + .sa-dock { margin-top: 0; }
+.cmd-dock .sa-ico, .cmd-dock .sa-row-mark { color: var(--info); }
+.cmd-dock .sa-row { cursor: default; }
+.cmd-dock .sa-row:hover { background: transparent; }
+.cmd-dock .sa-row-act { color: var(--at-ink, var(--foreground)); }
 
 .sa-head {
   display: flex; align-items: center; gap: 8px;

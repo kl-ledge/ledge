@@ -1164,6 +1164,12 @@ export const en: Messages = {
       waitsQuestion: 'Asking you a question',
       openPage: 'Open full page'
     },
+    commandsDock: {
+      label: 'Background commands',
+      title: 'Commands',
+      running: (n) => `${n} in the background`,
+      since: (at) => `running since ${at}`
+    },
     views: { label: 'Session view', thread: 'Thread', terminal: 'Terminal', changes: 'Changes' },
     panel: { label: 'Panel: shells and changes', resize: 'Panel width', max: 'Enlarge the panel', unmax: 'Shrink the panel' },
     changes: {

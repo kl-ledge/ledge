@@ -109,8 +109,9 @@ export type Helper = z.infer<typeof HelperSchema>;
 export const HELPER_STALE_MS = 15 * 60 * 1000;
 
 /**
- * A command the agent left running in the background (issue #1, Claude Code's Bash with `run_in_background`): the call's id, its
- * description (else its command's first line, cut to DOING_LABEL_MAX), since when. Known from the call's end until the harness says
+ * A command the agent left running in the background (issue #1, Claude Code's Bash with `run_in_background`, or one Claude Code
+ * moved there itself past its timeout): the call's id, its description (else its command's first line, cut to DOING_LABEL_MAX),
+ * since when (its call's start, when the daemon saw it). Known from the call's end until the harness says
  * it finished (its `<task-notification>`), the agent stops it (TaskStop, which sends no notification), or the session ends.
  */
 export const BackgroundCommandSchema = z.object({ id: z.string(), label: z.string(), since: z.string().datetime(),

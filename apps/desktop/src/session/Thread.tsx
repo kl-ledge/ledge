@@ -5,7 +5,7 @@ import { doneCount, latestTodos, type Helper, type HelperItem, type NoticeItem, 
 import type { BotState } from '@ledge/ui/bots/poseFor';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import type { DocumentReference } from '@ledge/ui/documents/references';
-import { elapsedMs, liveTool, target } from '@ledge/ui/thread/tools';
+import { describedTarget, elapsedMs, liveTool, target } from '@ledge/ui/thread/tools';
 import { helperThread } from '@ledge/ui/thread/turns';
 import { Badge } from '@ledge/ui/ui/Badge';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
@@ -643,7 +643,7 @@ function Foot({ run, waiting, wait, thinking, seedKey, now }: {
   if (run) return (
     <li className="cw-foot" role="status" aria-label={th.liveAction}>
       <span className="cw-foot-mark" aria-hidden="true"><Spin live /></span>
-      <span className="cw-foot-text cw-shimmer" aria-hidden="true">{th.verbs[verbOf(run)]} <code className="mono">{target(run) || run.tool}</code></span>
+      <span className="cw-foot-text cw-shimmer" aria-hidden="true">{th.verbs[verbOf(run)]} <code className="mono">{describedTarget(run) || run.tool}</code></span>
       <span className="cw-step-time mono" aria-hidden="true">{fmtDur(elapsedMs(run, now), lang)}</span>
     </li>
   );

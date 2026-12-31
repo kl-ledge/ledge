@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AttachmentRef, SessionEvent, Task, TaskTransmission } from '@ledge/protocol';
+import { DESCRIPTION_MAX, type AttachmentRef, type SessionEvent, type Task, type TaskTransmission } from '@ledge/protocol';
 import { History, MAX_ITEMS, SYNC_MS, handBack, crossSession } from '../src/daemon/history.js';
 import { formatLedgeMessage, formatLedgeNotice, formatLedgeTask, mailId } from '../src/daemon/crossSession.js';
 import { paths } from '../src/paths.js';
@@ -30,6 +30,27 @@ describe('History', () => {
     expect(h.items('s').find(i => i.id === 'call')).toMatchObject({ status: 'success', files: [{ path: '/a', change: 'edit', diff: '- a\n+ b' }] });
   });
   it('journals under the ledge home', () => { expect(paths().history).toBe(join(dir, 'history')); });
+
+  it('keeps Claude Code\'s description of a command on its row, from its start to its result; none for other tools or without one', () => {
+    const h = new History();
+    h.record('s', ev('UserPromptSubmit', { text: 'Vérifie' }));
+    const input = { command: 'tail -n +3 /tmp/board.log', description: 'See what changed since the last pass', timeout: 60000 };
+    h.record('s', ev('PreToolUse', { tool: 'Bash', text: 'tail -n +3 /tmp/board.log', toolUseId: 'toolu_d', toolInput: input }, 1));
+    expect(h.items('s').find(i => i.id === 'toolu_d')).toMatchObject({ status: 'running', label: 'tail -n +3 /tmp/board.log', description: 'See what changed since the last pass' });
+    h.record('s', ev('PostToolUse', { tool: 'Bash', toolUseId: 'toolu_d', toolInput: input, output: 'ok' }, 2));
+    expect(h.items('s').find(i => i.id === 'toolu_d')).toMatchObject({ status: 'success', description: 'See what changed since the last pass' });
+    // The result alone (its start lost): the row still gets it.
+    h.record('s', ev('PostToolUse', { tool: 'Bash', toolUseId: 'toolu_e', toolInput: { command: 'ls', description: '  List the folder\nsecond line ' }, output: '' }, 3));
+    expect(h.items('s').find(i => i.id === 'toolu_e')).toMatchObject({ description: 'List the folder' });
+    // Codex gives none; another tool's description (an agent's) is its label already; a long one is cut.
+    h.record('s', ev('PreToolUse', { tool: 'Bash', text: 'ls', toolUseId: 'call_c', toolInput: { command: 'ls' } }, 4));
+    h.record('s', ev('PreToolUse', { tool: 'Agent', text: 'Review', toolUseId: 'toolu_a', toolInput: { description: 'Review', prompt: 'x' } }, 5));
+    h.record('s', ev('PreToolUse', { tool: 'Bash', text: 'x', toolUseId: 'toolu_l', toolInput: { command: 'x', description: 'd'.repeat(300) } }, 6));
+    expect(h.items('s').find(i => i.id === 'call_c')).not.toHaveProperty('description');
+    expect(h.items('s').find(i => i.id === 'toolu_a')).not.toHaveProperty('description');
+    const long = h.items('s').find(i => i.id === 'toolu_l');
+    expect(long?.kind === 'tool' && long.description).toHaveLength(DESCRIPTION_MAX);
+  });
 
   it('a call auto mode refused: its row fails with the reason, and the refusal is said under it, once', () => {
     const h = new History();

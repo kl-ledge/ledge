@@ -18,3 +18,7 @@ export function newestCommand(commands: readonly BackgroundCommand[]): { label: 
   const last = commands.at(-1);
   return last ? { label: last.label, others: commands.length - 1 } : undefined;
 }
+
+/** The commands its agent left running in the background, oldest first, for the « Commandes » tray (docs/mockups/ledge-shell-dock.md):
+ *  none once the session has ended. */
+export const commandsOf = (s: Pick<Session, 'state' | 'helpers' | 'background'>): BackgroundCommand[] => backgroundOf(s)?.commands ?? [];

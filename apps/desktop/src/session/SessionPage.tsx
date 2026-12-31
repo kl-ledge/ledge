@@ -40,6 +40,8 @@ import { capturesOf } from './captures';
 import { isLocal, kindOf, pillOf, useBrowser } from './browserLive';
 import { SidePane, tabId, type PanePlan, type PaneTab } from './SidePane';
 import { SubagentsDock } from './SubagentsDock';
+import { CommandsDock } from './CommandsDock';
+import { commandsOf } from './background';
 import { Tags, Thread } from './Thread';
 import { marksOf } from './markers';
 import { TodoBar } from './TodoBar';
@@ -145,9 +147,11 @@ export function SessionPage(p: SessionPageProps): JSX.Element {
 
   // Active subagents (issue #47, D2): also drives the 1 s clock while subagents work in the background (#1).
   const kids = useMemo(() => (helper === null ? liveHelpers(session) : []), [helper, session]);
+  // The commands the agent left running in the background: the « Commandes » tray, its times ticking.
+  const commands = useMemo(() => (helper === null ? commandsOf(session) : []), [helper, session]);
   // The clock: every second while an action runs, the agent works, or a subagent runs (online), every 30 s otherwise
   // (« il y a » keeps up). The spinner turns on its own (Spinner), so neither tick renders more than the times.
-  const running = !offline && ((helper ?? session).state === 'working' || kids.length > 0
+  const running = !offline && ((helper ?? session).state === 'working' || kids.length > 0 || commands.length > 0
     || xs.some(x => x.segments.some(s => s.kind === 'tools' && s.tools.some(tool => tool.status === 'running'))));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -556,6 +560,8 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   useEffect(() => { if (session.offline === true) failAsking(session.id); }, [session.offline, session.id]);
   // Active subagents dock above the reply field (docs/mockups/ledge-subagents-dock.html, D1–D7).
   const showDock = view === 'thread' && !archived && seat === null && !helper && kids.length > 0;
+  // The « Commandes » tray (docs/mockups/ledge-shell-dock.md): the same place, stacked on the subagents' when both show.
+  const showCommands = view === 'thread' && !archived && seat === null && !helper && commands.length > 0;
   const hasQueue = isNative(session) && !offline && (session.queue?.length ?? 0) > 0;
   const dockDetached = shown !== undefined || hasQueue || offline || session.source === 'hook_only';
   // The session bar goes in the reply field's bottom row when there is a field (#41).
@@ -651,7 +657,10 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
           {view === 'thread' && !archived && seat === null && <Reply session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
             notify={p.notify} dispatch={p.dispatch} focusOnArrival={compact ? shown === undefined : place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!ide} ide={ide} compact={compact}
             bar={barInField ? sessionBar(true) : undefined}
-            dock={showDock ? <SubagentsDock session={session} items={items} helpers={kids} hasPending={shown !== undefined} detached={dockDetached} activeHelperId={helperOpen} onOpenHelper={openHelper} now={times} offline={offline} /> : undefined} />}
+            dock={showDock || showCommands ? <>
+              {showCommands && <CommandsDock commands={commands} stacked={showDock} detached={dockDetached} now={times} />}
+              {showDock && <SubagentsDock session={session} items={items} helpers={kids} hasPending={shown !== undefined} detached={dockDetached} activeHelperId={helperOpen} onOpenHelper={openHelper} now={times} offline={offline} />}
+            </> : undefined} />}
           {/* In an IDE tab, where there is no reply field (the Terminal view, a subagent's page, offline, read only, an OMP seat): the
               model, the context, where it works, and its changes, under the session (#41: with a field, they are in its bottom row). */}
           {p.ide && !compact && !barInField && sessionBar(false)}
