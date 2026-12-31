@@ -29,7 +29,8 @@ export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.E
   useEffect(() => { if (text.state === 'proposed') setTaken(false); }, [text.state]);
   const editing = text.state === 'proposed' || (taken && text.state !== 'sending' && text.state !== 'unsure'), stopped = text.state === 'failed' || text.state === 'unsure';
   const field = useRef<HTMLTextAreaElement>(null), edited = useRef(false);
-  useEffect(() => { if (edited.current) field.current?.focus(); edited.current = false; }, [editing]);
+  // At the end of the text: one goes on writing it.
+  useEffect(() => { const el = field.current; if (edited.current && el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } edited.current = false; }, [editing]);
   // Kept, its field goes: the keyboard then goes to « Modifier », not to the page and its shortcuts. Someone gone elsewhere stays there.
   const box = useRef<HTMLDivElement>(null), again = useRef<HTMLButtonElement>(null), leaving = useRef(false);
   useLayoutEffect(() => {

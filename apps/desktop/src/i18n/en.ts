@@ -2672,7 +2672,7 @@ export const en: Messages = {
     noComments: 'No comments', nothingOpen: 'Nothing open', commentsClosed: (n) => `${n} ${pluralEn(n, 'comment', 'comments')}, nothing open`,
     pipeState: { ok: 'Passed', run: 'Running', fail: 'Failed', wait: 'Pending', skip: 'Cancelled', none: 'None' },
     fact: {
-      reviews: (name) => `${name} is reviewing`, planned: (running, missing) => `Merge planned, ${running ? 'pipeline running' : missing ? `${missing} ${pluralEn(missing, 'approval', 'approvals')} missing` : 'soon'}`,
+      reviews: (name) => `${name} is reviewing`, waits: (name) => `${name} is waiting for your answer`, planned: (running, missing) => `Merge planned, ${running ? 'pipeline running' : missing ? `${missing} ${pluralEn(missing, 'approval', 'approvals')} missing` : 'soon'}`,
       agent: (name) => `${name} is fixing it`, texts: (n) => `${n} ${pluralEn(n, 'text', 'texts')} to review`,
       draft: 'Draft', conflict: (target) => `Conflict with ${target}`,
       failed: 'The pipeline failed', failedJob: (job) => `${job} fails`, noRunner: (job) => `${job} found no runner`, systemError: (job) => `${job}: system error`,
@@ -2776,6 +2776,7 @@ export const en: Messages = {
     emptyBody: 'Ledge follows the branches of sessions and seats. An MR or PR opened from one of them shows up here.',
     emptyUnread: 'Ledge can’t read any forge for now: see above.',
     // Once handed to an agent.
+    waitsForYou: 'waiting for your answer',
     mandate: { cloning: 'cloning the repository', working: 'at work', done: 'has finished', stopped: 'stopped before finishing', failed: '' },
     workNote: 'You can do something else, Ledge will tell you.', agentCheck: 'Checked by the agent', handled: '✓ Addressed', notHandled: '✕ Not addressed', brief: 'In short', startWith: 'Start with',
     plannedNote: 'Ledge will merge once everything is met. Cancelled if a colleague writes, if the pipeline fails or if another commit arrives.', mergeHeld: (name) => `${name} stopped: the merge is waiting.`, cancelMerge: 'Cancel the merge', mergeThen: 'Merge planned afterwards', giveUp: 'Cancel', mergeCancelled: 'Merge cancelled',

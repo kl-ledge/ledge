@@ -23,7 +23,7 @@ export function AgentCard({ agent, mandate, kind, host, onOpen, onCancelMerge }:
     <section className="prp-cd"><h2 className="prp-h">{f.agent}</h2><div className="prp-in">
       {name === undefined ? <small>{f.noAgent}</small> : <div className="prp-rw">
         {provider && <ProviderLogo provider={provider} size={22} />}
-        <span><b>{name}</b><small className={handed && (m.state === 'failed' || m.state === 'stopped') ? 'bad' : undefined}>{handed ? (m.state === 'failed' ? f.deleg.refused(kind, m.error ?? '') : f.mandate[m.state]) : f.onBranch}</small></span>
+        <span><b>{name}</b><small className={handed && (m.state === 'failed' || m.state === 'stopped') ? 'bad' : undefined}>{handed ? (m.state === 'failed' ? f.deleg.refused(kind, m.error ?? '') : isWorking(m) && agent?.waits && agent.id === m.session ? f.waitsForYou : f.mandate[m.state]) : f.onBranch}</small></span>
         {agent && (!handed || agent.id === m.session) && <button type="button" className="prs-btn" onClick={onOpen}>{f.gesture.open}</button>}
       </div>}
       {lost && <small className="bad fin">{lost}</small>}

@@ -24,7 +24,7 @@ import '../styles/forge.css';
 
 /** The agent on the request's branch: its session or seat. */
 /** `id`: its session's, when it can be told from another. */
-export interface PrAgent { id?: string; name: string; provider: Provider }
+export interface PrAgent { id?: string; name: string; provider: Provider; /** It waits for the user's answer. */ waits?: boolean }
 
 export interface PrPageProps {
   pr: FleetPullRequest & { stale?: boolean };
@@ -142,7 +142,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   if (texts && onText) held.current = { texts, save: onText };
   const kept = held.current?.texts ?? NO_KEPT;
   // The threads are counted on what the page shows once it is read: the banner and the « Fil » tab never disagree.
-  const section = sectionOf(pr), offers = agentTexts(kept), fact = deskFact(detail ? { ...pr, openThreads: open.length } : pr, { mandate, texts: offers.length }), ended = pr.state === 'merged' || pr.state === 'closed';
+  const section = sectionOf(pr), offers = agentTexts(kept), fact = deskFact(detail ? { ...pr, openThreads: open.length } : pr, { mandate, texts: offers.length, waits: !!agent?.waits && agent.id === mandate?.session }), ended = pr.state === 'merged' || pr.state === 'closed';
   const conditions = useMemo(() => (detail ? mergeConditions(pr, detail) : []), [pr, detail]);
   const ready = detail !== null && !ended && section !== 'review' && canMerge(conditions);
   const asked = useRef(false);
@@ -225,7 +225,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     setCancelling(true);
     onCancelMerge!().then(() => notify(f.mergeCancelled), (e: Failure) => notify(f.mergeNotCancelled(reason(e)))).finally(() => setCancelling(false));
   };
-  const working = fact.kind === 'working';
+  const working = fact.kind === 'working' || fact.kind === 'waits';
   // Only the user's own request, and not a fork's, is given to correct; one agent at a time.
   const canFix = !!onDelegate && section === 'mine' && !ended && !working && detail !== null && !detail.fork;
   const canAsk = !!reviewers && section === 'mine' && !ended;
@@ -241,7 +241,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     } else if (fact.kind === 'failed' && fact.infra === 'runner') note = f.notTheCode;
     const sorting = fact.kind === 'texts';
     if (sorting) note = section === 'review' ? f.unseenReview(firstName(pr.author ?? detail?.author ?? '?')) : `${f.keptOf(going.length, offers.length)}. ${f.unseen}`;
-    if (working) note = f.workNote;
+    if (working) note = fact.kind === 'waits' ? '' : f.workNote;
     if (fact.kind === 'planned') note = f.plannedNote;
     if (!sorting && !ended && mandate?.state === 'stopped' && mandate.mergeAfter?.state === 'waiting') note = f.mergeHeld(mandate.name ?? f.deleg.fresh);
     const canApprove = !sorting && !working && section === 'review' && !ended && !approved && !!review && offered.includes('approve');
@@ -254,8 +254,9 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     const toAgent = toFix ? { label: f.deleg.title, run: () => onDelegate!('fix', undefined, detail!) } : agent && !ended && idle && (section === 'followed' || (section === 'mine' && !onDelegate)) ? (fact.kind === 'failed' && !fact.infra ? { label: f.askFix(agent.name), run: askFix } : open.length ? { label: f.sendAll(agent.name), run: sendAll } : null) : null;
     return (
       <div className="prp-now">
-        <div>{working ? <span className="prs-r"><span className="prp-spin" aria-hidden="true" /><b>{title}</b></span> : <b>{title}</b>}{note && <small>{note}</small>}</div>
+        <div>{fact.kind === 'working' ? <span className="prs-r"><span className="prp-spin" aria-hidden="true" /><b>{title}</b></span> : <b>{title}</b>}{note && <small>{note}</small>}</div>
         {fact.kind === 'failed' && section !== 'review' && <button type="button" className="prs-btn l" disabled={down || pending.has('rerun')} title={why} onClick={rerun}>{f.rerun}</button>}
+        {fact.kind === 'waits' && <button type="button" className="prs-btn l pri" onClick={onOpenAgent}>{f.gesture.open}</button>}
         {toAgent && <button type="button" className="prs-btn l pri" disabled={down} title={why} onClick={toAgent.run}>{toAgent.label}</button>}
         {canReview && <button type="button" className="prs-btn l" disabled={down} title={why} onClick={() => onDelegate!('review', undefined, detail!)}>{detail!.sinceMe ? f.deleg.check : f.gesture.review}</button>}
         {fact.kind === 'planned' && onCancelMerge && <button type="button" className="prs-btn l" disabled={cancelling} onClick={cancelMerge}>{f.cancelMerge}</button>}

@@ -92,7 +92,6 @@ test('a slow daemon: what is typed right after « + » and « Modifier » is in 
   await expect(plus).toBeFocused();
   await review.getByRole('button', { name: 'Modifier' }).focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+End');
   await page.keyboard.type(' non');
   await expect(field).toHaveValue('non, pourquoi 5 ? non');
   await page.keyboard.press('Control+Enter');

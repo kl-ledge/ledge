@@ -2877,7 +2877,7 @@ export const fr = {
     pipeState: { ok: 'Réussi', run: 'En cours', fail: 'Échoué', wait: 'En attente', skip: 'Annulé', none: 'Aucun' } as Record<'ok' | 'run' | 'fail' | 'wait' | 'skip' | 'none', string>,
     /** `prFact` in words. */
     fact: {
-      agent: (name: string) => `${name} corrige`, reviews: (name: string) => `${name} relit`,
+      agent: (name: string) => `${name} corrige`, reviews: (name: string) => `${name} relit`, waits: (name: string) => `${name} attend ta réponse`,
       planned: (running: boolean, missing: number) => `Fusion prévue, ${running ? 'pipeline en cours' : missing ? `il manque ${plural(missing, `${missing} approbation`, `${missing} approbations`)}` : 'bientôt'}`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
       draft: 'Brouillon', conflict: (target: string) => `Conflit avec ${target}`,
       failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`, systemError: (job: string) => `${job} : erreur du système`,
@@ -2985,6 +2985,7 @@ export const fr = {
     emptyBody: 'Ledge suit les branches des sessions et des sièges. Une MR ou PR ouverte depuis l’une d’elles apparaît ici.',
     emptyUnread: 'Ledge ne peut lire aucune forge pour l’instant : voir ci-dessus.',
     // Once handed to an agent.
+    waitsForYou: 'attend ta réponse',
     mandate: { cloning: 'clone le dépôt', working: 'au travail', done: 'a fini', stopped: 's’est arrêté avant d’avoir fini', failed: '' } as Record<'cloning' | 'working' | 'done' | 'stopped' | 'failed', string>,
     workNote: 'Tu peux faire autre chose, Ledge te préviendra.', agentCheck: 'Vérification de l’agent', handled: '✓ Traité', notHandled: '✕ Pas traité', brief: 'En bref', startWith: 'Commence par',
     plannedNote: 'Ledge fusionnera quand tout sera réuni. Annulé si un collègue écrit, si le pipeline échoue ou si un autre commit arrive.', mergeHeld: (name: string) => `${name} s’est arrêté : la fusion attend.`, cancelMerge: 'Annuler la fusion', mergeThen: 'Fusion prévue ensuite', giveUp: 'Annuler', mergeCancelled: 'Fusion annulée',

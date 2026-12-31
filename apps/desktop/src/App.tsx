@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { ReportDialog } from './report/ReportDialog';
 import { appVersion } from './update/bridge';
 import { VoiceSync } from './voice/VoiceSync';
-import { canBroadcast, daemonStore, qualify, prOfSession, prsFailing, sessionForge, projectOf, splitId, withProjectOrder, type BroadcastTo, type FleetPullRequest, useIsland, useMobile, useMobileError, useProjects, useTokenAbsence, usePeer, type DaemonClient } from '@ledge/fleet';
+import { canBroadcast, daemonStore, isPending, qualify, prOfSession, prsFailing, sessionForge, projectOf, splitId, withProjectOrder, type BroadcastTo, type FleetPullRequest, useIsland, useMobile, useMobileError, useProjects, useTokenAbsence, usePeer, type DaemonClient } from '@ledge/fleet';
 import { isOmpSeat, labelledName, prKey, remoteProjectKey, sortSessions, type PrDetail, type PrPerson, type Project, type Projects, type PrText, type Session } from '@ledge/protocol';
 import { LangProvider, loadLang, messagesFor, saveLang, useI18n, type Lang } from './i18n/lang';
 import { loadMessages } from './i18n/messages';
@@ -1193,7 +1193,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       if (tab.kind === 'settings') return tnav.place.kind === 'settings' ? <SettingsPlace section={tnav.place.section} {...(tnav.place.role && { role: tnav.place.role })} ctx={settings} noBack visit={settingsVisits.current} /> : null;
       if (tab.kind === 'prs') {
         const answers = (p: FleetPullRequest) => reachOf(machines.find(m => m.id === p.machineId)) === 'ok';
-        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} textsOf={p => agentTexts(forge.desk?.texts?.[prKey(p.url)] ?? NO_TEXTS).length} mandateOf={prMandateOf} {...(handsOver ? { onDelegate: (p: FleetPullRequest, kind: 'fix' | 'review') => setHanding({ pr: p, kind }) } : {})} current={null}
+        return <IdePrs prs={forge.listed} filter={prsFilter} onFilter={setPrsFilter} agentOf={p => prAgentOf(p)?.name ?? null} waitsOf={p => known.some(s => s.id === prMandateOf(p)?.session && isPending(s))} textsOf={p => agentTexts(forge.desk?.texts?.[prKey(p.url)] ?? NO_TEXTS).length} mandateOf={prMandateOf} {...(handsOver ? { onDelegate: (p: FleetPullRequest, kind: 'fix' | 'review') => setHanding({ pr: p, kind }) } : {})} current={null}
           lines={forgeLines(forge.unread, machines, forge.readAt)} noneReadable={noForgeReadable(forge.unread)} reading={forge.reading} machineLabel={machineLabel}
           onCopy={cmd => { void navigator.clipboard.writeText(cmd).then(() => notify(t.forge.copied), () => {}); }}
           onOpen={(p, right) => onTab({ kind: 'pr', ref: p.id }, right ? 'right' : undefined)}
@@ -1216,7 +1216,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           reach={reachOf(machines.find(m => m.id === p.machineId))} machine={machineLabel(p.machineId)} readAt={forge.readAt(p.machineId)}
           mandate={prMandateOf(p)} onCancelMerge={() => fleet!.cancelMergeAfter(p.url)}
           {...(handsOver ? { onDelegate: (kind: 'fix' | 'review', threadId: string | undefined, detail: PrDetail) => setHanding({ pr: p, kind, threadId, detail }) } : {})}
-          agent={a ? { id: a.id, name: a.name, provider: providerOf(a.tool) } : null}
+          agent={a ? { id: a.id, name: a.name, provider: providerOf(a.tool), waits: isPending(a) } : null}
           onAskAgent={text => (a ? decisions.reply(a, text) : false)}
           onOpenAgent={() => { if (a) dispatch({ type: 'open', id: a.id, where: 'right' }); }} />;
       }

@@ -102,7 +102,6 @@ test('a slow daemon: « Modifier » opens at once, and no key reaches the shortc
   const said = app.forge.texts[MINE.url]![0]!.body;
   app.forge.textDelayMs = 1200; from = app.daemon.received.length;
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+End');
   await page.keyboard.type(' non');
   expect(app.forge.texts[MINE.url]![0]!.body, 'typed before the daemon answered').toBe(said);
   await expect(offer.getByRole('textbox')).toHaveValue(`${said} non`);
@@ -163,6 +162,11 @@ for (const [theme, width, lang] of [['dark', 1440, 'fr'], ['light', 1440, 'fr'],
     app.put([mandate(MINE, { state: 'working' })]);
     await expect(now.locator('.prp-spin')).toBeVisible();
     await shot('working');
+    app.daemon.upsert({ ...sessions[1]!, state: 'waiting_permission' });
+    await expect(now).toContainText(en ? 'Lou is waiting for your answer' : 'Lou attend ta réponse');
+    await expect(now.getByRole('button', { name: en ? 'Open' : 'Ouvrir' })).toBeVisible();
+    await shot('agent-waits');
+    app.daemon.upsert(sessions[1]!);
     const later: Mandate['mergeAfter'] = { state: 'waiting', until: ago(-9000), reason: 'agent' }, giveUp = mine.locator('.prp-rail').getByRole('button', { name: en ? 'Cancel the merge' : 'Annuler la fusion' });
     app.put([mandate(MINE, { state: 'working', mergeAfter: later })]);
     await expect(giveUp).toBeVisible();

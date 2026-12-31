@@ -104,6 +104,26 @@ describe('once it is over', () => {
   });
 });
 
+describe('an agent that waits for the user', () => {
+  const lou = { id: 'local:lou', name: 'Lou', provider: 'anthropic' as const, waits: true };
+  it('is said so in the banner and on its card, and opens from both', async () => {
+    const { onOpenAgent } = await page(pr(), { agent: lou, mandate: mandate({ state: 'working', session: 'local:lou' }) });
+    expect(banner().getByText('Lou attend ta réponse')).toBeTruthy(); expect(document.querySelector('.prp-now')).not.toHaveTextContent('Tu peux faire autre chose');
+    expect(agentCard()).toHaveTextContent('attend ta réponse'); expect(agentCard()).not.toHaveTextContent('au travail');
+    fireEvent.click(banner().getByRole('button', { name: 'Ouvrir' })); expect(onOpenAgent).toHaveBeenCalledTimes(1);
+    expect(banner().queryByRole('button', { name: 'Confier à un agent' })).toBeNull();
+  });
+  it('another session that waits, or one that is done with it, says nothing of it', async () => {
+    const { unmount } = await page(pr(), { agent: { ...lou, id: 'local:max', name: 'Max' }, mandate: mandate({ state: 'working', session: 'local:lou' }) }); expect(banner().getByText('Lou corrige')).toBeTruthy();
+    unmount(); await page(pr(), { agent: lou, mandate: mandate({ state: 'done', session: 'local:lou' }) }); expect(document.querySelector('.prp-now')).not.toHaveTextContent('attend ta réponse');
+  });
+  it('is said in the table too', () => {
+    const a = pr(), b = pr(), shown = (p: FleetPullRequest) => screen.getByRole('button', { name: p.title }).closest('[role=row]');
+    render(<LangProvider lang="fr"><PrsView prs={[a, b]} agentOf={() => 'Lou'} waitsOf={p => p.id === a.id} mandateOf={() => mandate()} current={null} onOpen={() => {}} now={() => NOW} /></LangProvider>);
+    expect(shown(a)).toHaveTextContent('Lou attend ta réponse'); expect(shown(b)).toHaveTextContent('Lou corrige');
+  });
+});
+
 describe('« Fusionner ensuite »', () => {
   it.each([['the pipeline', { pipeline: 'run' }, 'Fusion prévue, pipeline en cours'], ['an approval', {}, 'Fusion prévue, il manque 1 approbation'], ['nothing', { approvals: { given: 1, required: 1 } }, 'Fusion prévue, bientôt']] as const)('waits for %s, and can be given up', async (_n, extra, title) => {
     const { onCancelMerge, notify } = await page(pr({ openThreads: 0, ...extra } as Partial<FleetPullRequest>), { mandate: waiting() });

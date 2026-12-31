@@ -17,6 +17,7 @@ export interface PrRowProps {
   current: boolean;
   /** The gestures this request allows now. */
   can: ReadonlySet<PrGesture>;
+  /** That agent waits for the user's answer. */ waits?: boolean;
   /** Its shortcut is running. */
   busy: boolean;
   onOpen(right: boolean): void;
@@ -27,11 +28,11 @@ export interface PrRowProps {
 
 /** One request of the table (docs/mockups/mr-pr/index.html): what it is, who approved it (or who wrote it), its last comment, its
  *  pipeline and its state. A click anywhere opens it, except on its shortcut. */
-export function PrRow({ pr, section, now, agent, texts = 0, mandate, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
+export function PrRow({ pr, section, now, agent, waits, texts = 0, mandate, current, can, busy, onOpen, onGesture, onHide }: PrRowProps): JSX.Element {
   const { t } = useI18n();
   const f = t.forge;
   const ago = (iso: string) => agoText(t, iso, now);
-  const fact = deskFact(pr, { mandate, texts }), tone = factTone(fact), action = factAction(fact, section, can);
+  const fact = deskFact(pr, { mandate, texts, waits }), tone = factTone(fact), action = factAction(fact, section, can);
   const { by: approved, given, met, text: approvals } = approvalsOf(pr, t);
   const name = (login: string) => (login === pr.me ? f.you : personName(login));
 

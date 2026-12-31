@@ -32,7 +32,13 @@ export function LineComment({ text, review, gone, focus, left = false, writer = 
   const [moving, setMoving] = useState(false), [refused, setRefused] = useState<unknown>(null);
   /** « Modifier » was pressed here: the field takes the keyboard. */
   const edited = useRef(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (focus || edited.current) field.current?.focus(); edited.current = false; }, [focus, editing]);
+  useEffect(() => {
+    const el = field.current;
+    if (focus || edited.current) el?.focus();
+    // At the end of the text: one goes on writing it.
+    if (edited.current && el) el.setSelectionRange(el.value.length, el.value.length);
+    edited.current = false;
+  }, [focus, editing]);
   useLayoutEffect(() => {
     if (typing?.id !== name || !field.current) return;
     const { from, to } = typing;
