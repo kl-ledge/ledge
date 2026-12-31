@@ -168,7 +168,8 @@ Le fichier contient le texte entier proposé, en-tête compris. `--project` vise
 projet se proposent avec `ledge role propose --instructions --project <id> …`.
 
 - La proposition est une décision pour l'utilisateur dans `tasks.json`, comme celles des notes (`brain`), avec le texte proposé, la
-  raison et l'empreinte de la version de départ. Trois en attente au plus par session. Un texte qui ressemble à un secret est refusé.
+  raison et l'empreinte de la version de départ. Trois en attente au plus par session. Un texte qui ressemble à un secret est refusé, comme un
+  caractère de contrôle ou invisible, dans le texte ou la raison : l'utilisateur doit voir tout ce qu'il accepte.
 - La proposition reste ouverte quand la session qui l'a faite se ferme (*choix*) : son texte est complet, et un relecteur se ferme souvent
   juste après. Elle survit au redémarrage du daemon, son auteur fermé n'est pas réveillé par la réponse, et elle compte dans les trois en
   attente de toutes les sessions.

@@ -3,6 +3,7 @@
 import type { Autonomy, RoleFile, RoleHead, RoleProposal } from '@ledge/protocol';
 import { PENDING_MAX, readAnswer } from '../brain/write.js';
 import { readRoleFile, roleFileOf, rolesHome } from './files.js';
+import { hiddenIn } from '../visible.js';
 import { changeRefusal, saveRole, secretLike } from './write.js';
 
 export interface RoleAnswer { yes: boolean; source?: string | undefined; /** The fingerprint of the file the user was shown. */ base: string | null }
@@ -10,6 +11,9 @@ export interface RoleAnswer { yes: boolean; source?: string | undefined; /** The
 /** Why a proposal is not put to the user, or undefined. `pending`: its session's own, open now. */
 export function checkRoleProposal(p: RoleProposal, pending: number, home = rolesHome()): string | undefined {
   if (pending >= PENDING_MAX) return `trop de propositions en attente (${PENDING_MAX} au plus) : attends que l'utilisateur réponde`;
+  // The user accepts what they read: nothing may be hidden from the screen that shows it. A byte order mark opens some editors' files.
+  const hidden = hiddenIn(p.source.replace(/^\uFEFF/, '')) ?? hiddenIn(p.why);
+  if (hidden) return `un caractère invisible ou de contrôle (${hidden}) cacherait une partie du texte à l'utilisateur : retire-le`;
   if (secretLike(p.why)) return 'la raison ressemble à un secret';
   if (readRoleFile(p.target, home)?.source === p.source) return 'rien ne change : c’est déjà le texte du fichier';
   return changeRefusal(p, home)?.reason;
