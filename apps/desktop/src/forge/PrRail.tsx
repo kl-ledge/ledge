@@ -31,7 +31,7 @@ export function PrRail({ pr, detail, conditions, agent, mandate, others, now, on
       case 'approvals': return f.lacking.approvals(c.missing);
       case 'pipeline': return f.lacking.pipeline(f.pipeState[c.state].toLowerCase());
       case 'conflict': return f.fact.conflict(pr.target);
-      case 'changes_requested': return f.fact.changes(c.who.map(name).join(', '));
+      case 'changes_requested': return f.fact.changes(c.who.map(x => (x === pr.me ? f.byYou : name(x))).join(', '));
       case 'blocked': return c.reason ? factText({ kind: 'blocked', reason: c.reason }, t, pr.target) : f.lacking.forge(f.host[pr.forge]);
       case 'raw': return c.code;
       default: return f.lacking[c.key];
@@ -49,7 +49,7 @@ export function PrRail({ pr, detail, conditions, agent, mandate, others, now, on
       {(!review || mandate) && <AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />}
       {related.length > 0 && card(<>{f.sameTicket} <span className="prp-tk">{ticketOf(pr)}</span></>, related.map(r => {
         const fact = prFact(r);
-        return <button key={r.id} type="button" className="prp-lnk" onClick={() => onOpenPr(r)}><span>{r.title}</span><small>{r.repo} {r.ref} · <span className={fact.kind === 'merged' ? 'ok' : undefined}>{factText(fact, t, r.target)}</span></small></button>;
+        return <button key={r.id} type="button" className="prp-lnk" onClick={() => onOpenPr(r)}><span>{r.title}</span><small>{r.repo} {r.ref} · <span className={fact.kind === 'merged' ? 'ok' : undefined}>{factText(fact, t, r.target, r.me)}</span></small></button>;
       }))}
       {!review && open && card(f.toMerge, <div role="list" aria-label={f.toMerge}>{conditions.map((c, i) => <div key={i} role="listitem" className="prp-rw s"><span className={c.ok ? 'ok' : 'bad'}>{c.ok ? '✓' : '✕'}</span>{text(c)}</div>)}</div>)}
     </aside>

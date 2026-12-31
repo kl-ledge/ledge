@@ -1,4 +1,4 @@
-# Histoire du clip `review` (à approuver)
+# Histoire du clip `review` (approuvée le 31 décembre 2026)
 
 La review d'une demande depuis Ledge. Environ 30 s, 864×540, thème sombre, interface en français, projets et personnes inventés (shop ;
 Lea, Marc). Rien n'est publié sur une vraie forge : le daemon est simulé.

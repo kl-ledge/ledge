@@ -65,7 +65,7 @@ type Failure = { code?: string; message?: string };
 const hm = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
 /** The texts being written, by request then by field: they outlive the tab, so that closing it or changing tab loses nothing. */
 const DRAFTS = new Map<string, Record<string, string>>();
-const NO_PRS: readonly FleetPullRequest[] = [];
+const NO_PRS: readonly FleetPullRequest[] = [], NO_KEPT: readonly PrText[] = [];
 
 /** A request in a tab (docs/mockups/mr-pr/index.html): its head, a banner with its one fact and what can be done now, then its thread, its
  *  changes, its pipeline and its commits, with what sums it up on the right. The detail is asked of the machine that read the
@@ -135,8 +135,12 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   };
 
   const threads = detail?.threads ?? [], open = threads.filter(x => x.resolvable && !x.resolved);
+  // The desk goes with the connection to the local daemon: while it is cut, what was written stays on screen.
+  const held = useRef<{ texts: readonly PrText[]; save: SaveText }>(undefined);
+  if (texts && onText) held.current = { texts, save: onText };
+  const kept = held.current?.texts ?? NO_KEPT;
   // The threads are counted on what the page shows once it is read: the banner and the « Fil » tab never disagree.
-  const section = sectionOf(pr), offers = onText ? agentTexts(texts ?? []) : [], fact = deskFact(detail ? { ...pr, openThreads: open.length } : pr, { mandate, texts: offers.length }), ended = pr.state === 'merged' || pr.state === 'closed';
+  const section = sectionOf(pr), offers = agentTexts(kept), fact = deskFact(detail ? { ...pr, openThreads: open.length } : pr, { mandate, texts: offers.length }), ended = pr.state === 'merged' || pr.state === 'closed';
   const conditions = useMemo(() => (detail ? mergeConditions(pr, detail) : []), [pr, detail]);
   const ready = detail !== null && !ended && section !== 'review' && canMerge(conditions);
   const asked = useRef(false);
@@ -149,25 +153,31 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
   // On one's own request it is the agent that pushes: the page follows, unless the user has comments of their own on the lines.
-  const follows = section !== 'review' && !lineTexts(texts ?? []).some(isOwn), read = follows ? detail?.pr.headSha ?? null : lastRead;
-  const review: Review | undefined = texts && onText && detail ? { texts, save: onText, headSha: read ?? detail.pr.headSha, reason: e => reason(e as Failure) } : undefined;
+  const follows = section !== 'review' && !lineTexts(kept).some(isOwn), read = follows ? detail?.pr.headSha ?? null : lastRead;
+  const general = useRef<Review['general']['current']>(null);
+  const review: Review | undefined = held.current && detail ? { pr: pr.id, ...held.current, headSha: read ?? detail.pr.headSha, locked: publishing.s === 'sending', general, open: !!detail.verdicts?.length, reason: e => reason(e as Failure) } : undefined;
   const moved = !follows && (behind || (read !== null && detail !== null && read !== detail.pr.headSha)), offered = detail?.verdicts ?? [], approved = pr.me !== undefined && !!pr.approvedBy?.includes(pr.me);
   // A head the user has now in front of them: the comments written on an older one follow their line, and those whose line cannot be
   // found again are to look at once more, never sent as they are.
-  const anchored = useRef(new Set<string>());
+  const anchored = useRef(new Set<string>()), heads = useRef(new Map<string, PrDetail['files']>());
+  if (detail) heads.current.set(detail.pr.headSha, detail.files);
   useEffect(() => {
     if (!review || !detail || moved || read !== detail.pr.headSha) return;
     for (const x of lineTexts(review.texts)) {
       const key = `${x.id}:${read}`;
       if (x.headSha === read || anchored.current.has(key) || x.state === 'sending' || x.state === 'unsure') continue;
       anchored.current.add(key);
-      const at = anchorOf(x, detail.files), state = at && x.state !== 'proposed' ? 'kept' : 'proposed';
-      if (at || x.state !== 'proposed') review.save({ id: x.id, at: at ?? x.at, body: x.body, state, headSha: at ? read : x.headSha }).catch(() => anchored.current.delete(key));
+      const to = anchorOf(x, detail.files, heads.current.get(x.headSha)), at = to?.at ?? x.at, state = to?.sure && x.state !== 'proposed' ? 'kept' : 'proposed';
+      // Not sure of its line, it keeps the head it was written on: that is what asks the user to look.
+      if (to?.sure || at.line !== x.at.line || x.state !== 'proposed') review.save({ id: x.id, at, body: x.body, state, headSha: to?.sure ? read : x.headSha }).catch(() => anchored.current.delete(key));
     }
   });
   /** Sends the texts named with the verdict, on the head that was read. */
+  const sending = useRef(false);
   const publish = (as: PrVerdict, ids: string[]) => {
-    if (publishing.s === 'sending' || !read) return;
+    // Two clicks in a row see the same page: only this tells the second one.
+    if (sending.current || !read) return;
+    sending.current = true;
     setPublishing({ s: 'sending' });
     fleet.prAct(pr.id, pr.machineId, { kind: 'publish', verdict: as, texts: ids, headSha: read }).then(() => {
       setPublishing({ s: 'idle' }); setVerdict('comment');
@@ -179,19 +189,20 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
       setPublishing(e?.code === 'verdict_failed' ? { s: 'verdict', reason: r } : { s: 'failed', reason: r });
       if (tab !== 'changes') notify(f.approveFailed(r));
       reload();
-    });
+    }).finally(() => { sending.current = false; });
   };
   /** Sends what was kept of an agent's texts on one's own request, on the head this page shows. */
   const going = detail ? offers.filter(x => canGo(x, detail)) : [];
   const sendKept = () => {
-    if (publishing.s === 'sending' || !detail || !going.length) return;
+    if (sending.current || !detail || !going.length) return;
+    sending.current = true;
     setPublishing({ s: 'sending' });
     fleet.prAct(pr.id, pr.machineId, { kind: 'publish', verdict: 'comment', texts: going.map(x => x.id), headSha: detail.pr.headSha }).then(() => notify(f.sentToast), (e: Failure) => notify(e?.code === 'stale' ? f.fileMoved : f.notSent(reason(e))))
-      .finally(() => { setPublishing({ s: 'idle' }); reload(); });
+      .finally(() => { sending.current = false; setPublishing({ s: 'idle' }); reload(); });
   };
   const seeMoved = () => { setBehind(false); setRead(null); setPublishing({ s: 'idle' }); setTarget(undefined); setTab('changes'); reload(); };
   const approve = () => {
-    const now = reviewState(detail!, texts!);
+    const now = reviewState(detail!, review!.texts);
     // What is already written is looked at first: approving from here never sends it unseen, nor leaves it behind in silence.
     if (now.lines.length || now.general) { setVerdict('approve'); setTab('changes'); } else publish('approve', []);
   };
@@ -210,7 +221,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   const canAsk = !!reviewers && section === 'mine' && !ended;
   const banner = () => {
     const pipe = pr.pipeline === 'none' ? f.noCi : f.pipeNow(f.pipeState[pr.pipeline].toLowerCase(), pr.pipelineEndedAt && pr.pipeline !== 'run' ? agoText(t, pr.pipelineEndedAt, at) : null);
-    let title = factText(fact, t, pr.target), note = `${pipe}.`;
+    let title = factText(fact, t, pr.target, pr.me), note = `${pipe}.`;
     if (fact.kind === 'merged') { title = f.mergedInto(pr.target); note = detail?.afterMerge && detail.afterMerge !== 'none' ? `${f.afterMerge(pr.target, f.pipeState[detail.afterMerge].toLowerCase())}.` : ''; }
     else if (fact.kind === 'closed') note = '';
     else if (fact.kind === 'ready') {
@@ -237,7 +248,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
         {canReview && <button type="button" className="prs-btn l" disabled={down} title={why} onClick={() => onDelegate!('review', undefined, detail!)}>{detail!.sinceMe ? f.deleg.check : f.gesture.review}</button>}
         {fact.kind === 'planned' && onCancelMerge && <button type="button" className="prs-btn l" disabled={cancelling} onClick={cancelMerge}>{f.cancelMerge}</button>}
         {canApprove && (moved ? <button type="button" className="prs-btn l pri" onClick={seeMoved}>{f.seeMoved}</button>
-          : <button type="button" className="prs-btn l pri" disabled={down || publishing.s === 'sending'} title={why} onClick={approve}>{publishing.s === 'sending' ? f.publishing : f.verdict.approve}</button>)}
+          : <button type="button" className="prs-btn l pri" disabled={down || read === null || publishing.s === 'sending'} title={why} onClick={approve}>{publishing.s === 'sending' ? f.publishing : f.verdict.approve}</button>)}
         {canAsk && fact.kind === 'approvals' && fact.noReviewer && <button type="button" className={`prs-btn l${toAgent ? '' : ' pri'}`} disabled={down} title={why} onClick={() => setAsking(true)}>{f.gesture.reviewer}</button>}
         {sorting && section !== 'review' && <button type="button" className="prs-btn l pri" disabled={down || !going.length || publishing.s === 'sending'} title={why} onClick={sendKept}>{publishing.s === 'sending' ? f.sending : f.sendTexts(going.length)}</button>}
         {canAsk && ready && idle && <button type="button" className="prs-btn l" disabled={down} title={why} onClick={() => setAsking(true)}>{f.askReview}</button>}
@@ -261,7 +272,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   // Always there on a request to review; on another, once something is written.
   const panel = review && detail && (section === 'review' ? offered.length > 0 || lineTexts(review.texts).length > 0 : lineTexts(review.texts).length > 0)
     ? <ReviewPanel detail={detail} review={review} verdict={verdict} onVerdict={setVerdict} publishing={publishing} onPublish={ids => publish(offered.includes(verdict) ? verdict : offered[0]!, ids)} moved={moved} onSeeMoved={seeMoved}
-      offers={section === 'review' ? offers.filter(x => x.at.kind !== 'line') : []} sorting={sorting} approved={approved} down={down} why={why} onGo={setTarget} /> : undefined;
+      offers={section === 'review' ? offers.filter(x => x.at.kind !== 'line') : []} sorting={sorting} approved={approved} down={down || read === null} why={why} onGo={setTarget} /> : undefined;
   const side = section === 'review' && mandate ? <><AgentCard agent={agent} mandate={mandate} kind={f.prKind[pr.forge]} host={f.host[pr.forge]} onOpen={onOpenAgent} />{panel}</> : panel;
   const onWrite = review && offered.length > 0 && !ended && !moved ? (at: LineText['at']) =>
     review.save({ at, body: '', state: 'proposed', headSha: review.headSha }).catch((e: unknown) => { notify(f.textNotKept(reason(e as Failure))); throw e; }) : undefined;

@@ -22,7 +22,7 @@ export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.E
   const f = t.forge, { review } = sorting, writer = sorting.writer(text.by);
   const [title, setTitle] = useState(text.at.kind === 'request' ? text.at.title : '');
   const at = text.at.kind === 'request' ? { ...text.at, title: title.trim() || text.at.title } : text.at;
-  const { body, write, flush, error } = useWriting(text, (b, state) => review.save({ id: text.id, at, body: b, state, headSha: review.headSha }), () => 'proposed');
+  const { body, write, flush, error } = useWriting(`${review.pr}:${text.id}`, text, (b, state) => review.save({ id: text.id, at, body: b, state, headSha: review.headSha }), () => 'proposed');
   const editing = text.state === 'proposed', stopped = text.state === 'failed' || text.state === 'unsure';
   const set = (state: 'proposed' | 'kept' | 'dropped') => { flush(state).catch(() => {}); };
   return (
@@ -35,9 +35,10 @@ export function AgentText({ text, sorting, label, gone }: AgentTextProps): JSX.E
       {stopped && <small className="bad">{text.state === 'unsure' ? f.unsure : f.notSent(text.error ?? '')}</small>}
       {error !== null && <small className="bad" role="alert">{f.textNotKept(review.reason(error))}</small>}
       <div className="prs-r">
-        {gone ? null : editing ? <button type="button" className="prs-btn" disabled={!body.trim()} onClick={() => set('kept')}>{f.keep}</button>
-          : <>{!stopped && <span className="ok">{f.kept}</span>}<button type="button" className="prs-btn q end" disabled={text.state === 'sending'} onClick={() => set('proposed')}>{f.edit}</button></>}
-        {(editing || gone) && <button type="button" className="prs-btn q" onClick={() => set('dropped')}>{f.drop}</button>}
+        {/* Perhaps already on the forge: it can be put aside, not changed. */}
+        {gone || text.state === 'unsure' ? null : editing ? <button type="button" className="prs-btn" disabled={!body.trim() || review.locked} onClick={() => set('kept')}>{f.keep}</button>
+          : <>{!stopped && <span className="ok">{f.kept}</span>}<button type="button" className="prs-btn q end" disabled={text.state === 'sending' || review.locked} onClick={() => set('proposed')}>{f.edit}</button></>}
+        {(editing || gone || text.state === 'unsure') && <button type="button" className="prs-btn q" disabled={review.locked} onClick={() => set('dropped')}>{f.drop}</button>}
       </div>
     </div>
   );

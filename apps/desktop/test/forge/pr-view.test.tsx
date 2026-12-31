@@ -214,5 +214,6 @@ describe('a fact in words and its shortcut', () => {
     expect(factText({ kind: 'blocked', reason: 'some_new_rule' }, t, 'main')).toBe('Fusion bloquée : some new rule');
     expect(factText({ kind: 'conflict' }, t, 'develop')).toBe('Conflit avec develop');
     expect(factText({ kind: 'changes', by: [] }, t, 'main')).toBe('Changements demandés');
+    expect(factText({ kind: 'changes', by: ['ana.roy', 'lea.martin'] }, t, 'main', 'ana.roy')).toBe('Changements demandés par toi, Lea Martin');
   });
 });

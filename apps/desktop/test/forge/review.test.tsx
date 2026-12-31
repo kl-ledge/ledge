@@ -7,7 +7,7 @@ import type { ForgeAction, PrDetail, PrPerson, PrText } from '@ledge/protocol';
 import { LangProvider } from '../../src/i18n/lang';
 import { PrPage } from '../../src/forge/PrPage';
 import { PrsView, type PrsViewProps } from '../../src/forge/PrsView';
-import { commentable, lineGone, type LineText, type TextChange } from '../../src/forge/review';
+import { anchorOf, commentable, lineGone, type LineText, type TextChange } from '../../src/forge/review';
 
 const NOW = Date.parse('2026-12-31T12:00:00.000Z');
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
@@ -118,16 +118,30 @@ describe('commenting a line', () => {
   });
 
   it('on a new head, once looked at, a comment follows its line; one whose line is lost is to write again', async () => {
-    const p = pr(), old = { headSha: 'c'.repeat(40) }, at = (l: number, code: string): Partial<LineText> => ({ ...old, at: { kind: 'line', path: 'src/login.ts', line: l, side: 'new', code } });
-    const { texts, again } = await show(p, {}, [line('same', at(12, '+const ttl = 30;')), line('moved', at(40, ' const c = 3;')), line('lost', at(12, '+const ttl = 9;'))]);
-    await settle();
-    expect(texts().map(x => [x.id, x.state, (x as LineText).at.line, x.headSha === HEAD])).toEqual([['same', 'kept', 12, true], ['moved', 'kept', 13, true], ['lost', 'proposed', 12, false]]);
-    // Not while a push has not been looked at.
-    const next = 'b'.repeat(40);
-    await again({ ...p, headSha: next }); await settle();
+    const p = pr(), next = 'b'.repeat(40), { texts, again } = await show(p, {}, [line('a'), line('b', { at: { kind: 'line', path: 'src/login.ts', line: 11, side: 'new', code: '+const b = 2;' } })]);
+    // Not while the push has not been looked at.
+    await again({ ...p, headSha: next }, { files: [{ path: 'src/login.ts', added: 2, removed: 1, patch: PATCH.replace('+const b = 2;', '+const z = 0;\n+const b = 3;') }] }); await settle();
     expect(texts()[0]!.headSha).toBe(HEAD);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
-    expect(texts().map(x => x.headSha === next)).toEqual([true, true, false]);
+    expect(texts().map(x => [x.id, x.state, (x as LineText).at.line, x.headSha === next])).toEqual([['a', 'kept', 13, true], ['b', 'proposed', 11, false]]);
+  });
+
+  it('written on a head this page has not read, it goes to its likely line and the user confirms', async () => {
+    const { texts } = await show(pr(), {}, [line('t1', { headSha: 'c'.repeat(40), at: { kind: 'line', path: 'src/login.ts', line: 40, side: 'new', code: ' const c = 3;' } })]);
+    await settle();
+    expect(texts()[0]).toMatchObject({ state: 'proposed', at: { line: 13 }, headSha: 'c'.repeat(40) });
+    expect(screen.getByText('La branche a bougé : vérifie que c’est toujours la bonne ligne.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(texts()[0]).toMatchObject({ state: 'kept', at: { line: 13 }, headSha: HEAD });
+  });
+
+  it('the Tab key still reaches a file whose last reached line has left it', async () => {
+    const p = pr(), { again } = await show(p);
+    act(() => plus(13).focus());
+    const files = [{ path: 'src/login.ts', added: 1, removed: 0, print: 'y', patch: '@@ -10,1 +10,2 @@\n const a = 1;\n+const b = 2;' }];
+    await again({ ...p, headSha: 'b'.repeat(40) }, { files });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' })); await settle();
+    expect(document.querySelectorAll('.prp-plus[tabindex="0"]')).toHaveLength(1);
   });
 
   it('gives an unchanged line both its numbers, and a renamed file its old path', () => {
@@ -136,6 +150,127 @@ describe('commenting a line', () => {
     expect(at.get(13)).toEqual({ kind: 'line', path: 'b.ts', from: 'a.ts', line: 13, otherLine: 12, side: 'new', code: ' const c = 3;' });
     const text = line('t') as LineText;
     expect([lineGone(text, [{ path: 'src/login.ts', added: 1, removed: 0, patch: PATCH }]), lineGone(text, [{ path: 'src/login.ts', added: 1, removed: 0, more: true }]), lineGone(text, [])]).toEqual([false, false, true]);
+  });
+});
+
+describe('what is written is not lost', () => {
+  const field = () => screen.getByRole('textbox', { name: 'Texte du commentaire' });
+  it('not kept, it is still there after another tab, and is tried again', async () => {
+    const { onText, texts } = await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]);
+    onText.mockRejectedValue({ message: 'disque plein' });
+    fireEvent.change(field(), { target: { value: 'Un deux trois' } });
+    fireEvent.click(screen.getByRole('tab', { name: /^Fil/ })); await settle();
+    onText.mockReset();
+    onText.mockImplementation(() => Promise.reject({ message: 'disque plein' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^1 fichier/ })); await settle();
+    expect(field()).toHaveValue('Un deux trois');
+    expect(screen.getByText('Texte non gardé : disque plein')).toBeInTheDocument();
+    expect(texts()[0]!.body).toBe('Un');
+    expect(onText).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', body: 'Un deux trois' }));
+  });
+
+  it('the local daemon stops: the review stays, and what was typed goes once it is back', async () => {
+    vi.useFakeTimers();
+    try {
+      const p = pr(), save = vi.fn((_x: TextChange): Promise<string> => Promise.reject({ message: 'coupé' })), desk = [line('t1', { state: 'proposed', body: 'Un' })];
+      const page = (on: boolean) => <LangProvider lang="fr"><PrPage pr={p} fleet={{ prDetail: () => Promise.resolve(detail(p)), prAct: vi.fn() } as never} agent={null} now={() => NOW} onAskAgent={() => true} onOpenAgent={() => {}} onOpenUrl={() => {}} notify={() => {}} {...(on ? { texts: desk, onText: save } : {})} /></LangProvider>;
+      const r = render(page(true));
+      await act(async () => {});
+      fireEvent.change(field(), { target: { value: 'Un deux' } });
+      r.rerender(page(false));
+      expect(field()).toHaveValue('Un deux');
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      save.mockImplementation(async () => 't1');
+      r.rerender(page(true));
+      await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', body: 'Un deux' }));
+      expect(screen.queryByText(/^Texte non gardé/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a comment whose file has left the request is still read, and put aside', async () => {
+    const { texts } = await show(pr(), {}, [line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } })]);
+    const card = screen.getByRole('region', { name: 'src/old.ts' });
+    expect(card).toHaveTextContent('n’est plus dans les fichiers modifiés');
+    expect(card).toHaveTextContent('Ce fichier n’est plus dans la demande : ton commentaire ne peut pas partir.');
+    expect(within(card).queryByRole('button', { name: 'Modifier' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Jeter' })); await settle();
+    expect(texts()[0]!.state).toBe('dropped');
+    expect(screen.queryByRole('region', { name: 'src/old.ts' })).toBeNull();
+  });
+
+  it('… or taken into the general message, after what it already says', async () => {
+    const { texts, prAct, onText } = await show(pr(), {}, [line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } })]);
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Presque.' } });
+    fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' })); await settle();
+    onText.mockRejectedValueOnce({ message: 'disque plein' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
+    expect(texts()[0]!.state).toBe('kept');
+    expect(screen.getByRole('region', { name: 'src/old.ts' })).toHaveTextContent('Texte non gardé : disque plein');
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' })); await settle();
+    expect(texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]);
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toHaveValue('Presque.\n\nTexte t1');
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['new1'] }));
+  });
+
+  it('… whatever the field of that message is still keeping, one at a time and in one message', async () => {
+    const lost = line('t1', { at: { kind: 'line', path: 'src/old.ts', line: 3, side: 'new', code: '+x' } });
+    const type = () => fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Presque.' } });
+    const move = () => fireEvent.click(screen.getByRole('button', { name: 'Reprendre dans le message général' }));
+    // A save that has just failed.
+    const one = await show(pr(), {}, [lost]);
+    one.onText.mockRejectedValueOnce({ message: 'non' });
+    type(); fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' })); await settle();
+    move(); await settle();
+    expect(one.texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]);
+    one.unmount(); await settle();
+    expect(one.texts()).toHaveLength(2);
+    // A first save still on its way.
+    const two = await show(pr(), {}, [lost]), real = two.onText.getMockImplementation()!;
+    two.onText.mockImplementationOnce(async x => { await new Promise(r => setTimeout(r, 40)); return real(x); });
+    type(); fireEvent.blur(within(panel()).getByRole('textbox', { name: 'Message général' }));
+    move();
+    await waitFor(() => expect(two.texts().map(x => [x.state, x.body])).toEqual([['dropped', 'Texte t1'], ['kept', 'Presque.\n\nTexte t1']]));
+  });
+
+  it('a push while a comment is typed: the keyboard stays in it, at the same place', async () => {
+    const p = pr(), { again } = await show(p, {}, [line('t1', { state: 'proposed', body: 'Bonjour' })]);
+    act(() => { field().focus(); (field() as HTMLTextAreaElement).setSelectionRange(3, 3); });
+    fireEvent.select(field());
+    await again({ ...p, headSha: 'b'.repeat(40) }, { files: [{ path: 'src/login.ts', added: 3, removed: 1, print: 'x', patch: PATCH.replace(' const a = 1;', '+// new\n const a = 1;') }] });
+    expect(field()).toHaveFocus();
+    expect((field() as HTMLTextAreaElement).selectionStart).toBe(3);
+  });
+
+  it('« Garder » and « Jeter » give the keyboard back to the « + » of the line, « Modifier » to the field', async () => {
+    await show(pr(), {}, [line('t1', { state: 'proposed', body: 'Un' })]);
+    act(() => screen.getByRole('button', { name: 'Garder' }).focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Garder' })); await settle();
+    expect(plus(12)).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' })); await settle();
+    expect(field()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' })); await settle();
+    expect(plus(12)).toHaveFocus();
+  });
+});
+
+describe('where a comment goes after a push', () => {
+  const file = (patch: string) => [{ path: 'a.ts', added: 1, removed: 0, patch }];
+  const on = (n: number, code: string) => line('t', { at: { kind: 'line', path: 'a.ts', line: n, side: 'new', code } }) as LineText;
+  const WAS = '@@ -1,2 +1,5 @@\n a();\n+if (x) {\n+  b();\n+}\n c();';
+  const NOW_ = '@@ -1,2 +1,8 @@\n a();\n+if (y) {\n+  z();\n+}\n+if (x) {\n+  b();\n+}\n c();';
+  it('a line that repeats is followed by its neighbours, never taken by its number', () => {
+    expect(anchorOf(on(4, '+}'), file(NOW_), file(WAS))).toMatchObject({ at: { line: 7 }, sure: true });
+    expect(anchorOf(on(4, '+}'), file(NOW_))).toBeNull();
+    expect(anchorOf(on(4, '+}'), file(WAS))).toBeNull();
+    expect(anchorOf(on(4, '+}'), file(WAS), file(WAS))).toMatchObject({ at: { line: 4 }, sure: true });
+    expect(anchorOf(on(3, '+  b();'), file(NOW_))).toMatchObject({ at: { line: 6 }, sure: false });
+  });
+
+  it('the commented line taken out, the comment does not go to the one like it', () => {
+    const was = '@@ -0,0 +1,6 @@\n+f() {\n+  a();\n+  return null;\n+g() {\n+  b();\n+  return null;', now = '@@ -0,0 +1,5 @@\n+f() {\n+  a();\n+g() {\n+  b();\n+  return null;';
+    expect(anchorOf(on(3, '+  return null;'), file(now), file(was))).toBeNull();
   });
 });
 
@@ -152,11 +287,27 @@ describe('publishing', () => {
     expect(texts().filter(x => x.state !== 'sent').map(x => x.id)).toEqual(['t3']);
   });
 
+  it('« Publier » clicked twice right after typing goes once; not before the request has been read', async () => {
+    let done!: () => void;
+    const p = pr(), { prAct, again } = await show(p, {}, [line('t1')], () => new Promise<void>(r => { done = r; }));
+    fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Voilà' } });
+    fireEvent.click(go()); fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledTimes(1);
+    await act(async () => done());
+    await again({ ...p, headSha: 'b'.repeat(40) });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Voir ce qui a changé' }));
+    expect(go()).toBeDisabled();
+    await settle();
+    expect(go()).toBeEnabled();
+  });
+
   it('has nothing to publish without a word, but approves', async () => {
     await show();
     expect(go()).toHaveTextContent('Publier la review');
     expect(go()).toBeDisabled();
+    expect(go().nextElementSibling).toHaveTextContent('Garde un commentaire ou écris un message.');
     fireEvent.click(within(panel()).getByRole('radio', { name: 'Approuver' }));
+    expect(panel()).not.toHaveTextContent('Garde un commentaire');
     expect(go()).toHaveTextContent('Approuver');
     expect(go()).toBeEnabled();
   });
@@ -171,8 +322,10 @@ describe('publishing', () => {
     await show(pr({ forge: 'github' }), {}, [line('t1')]);
     fireEvent.click(within(panel()).getByRole('radio', { name: 'Demander des changements' }));
     expect(go()).toBeDisabled();
+    expect(go().nextElementSibling).toHaveTextContent('GitHub demande un message pour ça.');
     fireEvent.change(within(panel()).getByRole('textbox', { name: 'Message général' }), { target: { value: 'Voir mes remarques.' } });
     expect(go()).toBeEnabled();
+    expect(panel()).not.toHaveTextContent('GitHub demande');
     await settle();
   });
 
@@ -190,6 +343,25 @@ describe('publishing', () => {
     expect(go()).toHaveTextContent('Réessayer');
     fireEvent.click(go()); await settle();
     expect(prAct).toHaveBeenLastCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t2', 't3'] }));
+  });
+
+  it('a sending cut off: the text can be put aside, not changed, and is asked again even when its line has gone', async () => {
+    const { prAct, texts } = await show(pr(), {}, [line('t1', { state: 'unsure', at: { kind: 'line', path: 'src/login.ts', line: 12, side: 'new', code: '+const ttl = 9;' } }), { id: 'g', at: { kind: 'general' }, body: 'Voilà', headSha: HEAD, by: 'owner', state: 'unsure' }]);
+    expect(within(panel()).getByRole('textbox', { name: 'Message général' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+    fireEvent.click(go()); await settle();
+    expect(prAct).toHaveBeenCalledWith(expect.anything(), 'local', expect.objectContaining({ texts: ['t1', 'g'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jeter' })); await settle();
+    expect(texts()[0]).toMatchObject({ id: 't1', state: 'dropped' });
+  });
+
+  it('nothing can be changed in what is being sent', async () => {
+    let done!: () => void;
+    await show(pr(), {}, [line('t1')], () => new Promise<void>(r => { done = r; }));
+    fireEvent.click(go()); await settle();
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeDisabled();
+    await act(async () => done());
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeEnabled();
   });
 
   it('every text gone but the verdict: it says so, and the verdict is asked again', async () => {
@@ -218,6 +390,17 @@ describe('publishing', () => {
     fireEvent.click(go()); await settle();
     expect(panel()).toHaveTextContent('La branche a bougé depuis ta lecture.');
     expect(panel()).toHaveTextContent('Texte t1');
+  });
+
+  it('« Approuver » of the banner clicked twice approves once', async () => {
+    let done!: () => void;
+    const { prAct } = await show(pr(), {}, [], () => new Promise<void>(r => { done = r; }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Fil/ }));
+    const button = screen.getByRole('button', { name: 'Approuver' });
+    fireEvent.click(button); fireEvent.click(button);
+    expect(button).toBeDisabled();
+    await act(async () => done());
+    expect(prAct).toHaveBeenCalledTimes(1);
   });
 
   it('« Approuver » of the banner shows what is already written instead of sending it', async () => {

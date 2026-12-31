@@ -2923,7 +2923,7 @@ export const fr = {
     stuck: (host: string) => `Le job a attendu, puis ${host} l’a arrêté : aucun runner ne correspond à ce projet. Les jobs suivants n’ont pas démarré. Il faut activer un runner dans les réglages du projet.`,
     openCommit: (host: string) => `Ouvrir ce commit sur ${host}`,
     // The user's review (docs/mockups/mr-pr/index.html, « Ta review », « Demander une review »).
-    commentLine: (n: number) => `Commenter la ligne ${n}`, yourComment: 'Ton commentaire', commentText: 'Texte du commentaire', keep: 'Garder', drop: 'Jeter', edit: 'Modifier', inReview: 'Dans ta review',
+    commentLine: (n: number) => `Commenter la ligne ${n}`, yourComment: 'Ton commentaire', commentText: 'Texte du commentaire', keep: 'Garder', drop: 'Jeter', edit: 'Modifier', inReview: 'Dans ta review', toWrite: 'À écrire',
     // The texts an agent offers (« Fil », « Ta review »).
     agentOffers: 'L’agent propose', level: { important: 'Important', remark: 'Remarque' } as Record<'important' | 'remark', string>, kept: '✓ Gardé', sortTexts: 'Relire', titleLabel: 'Titre',
     replyOffer: (name: string | null) => (name ? `Réponse à ${name}, sous ton nom` : 'Réponse, sous ton nom'), generalOffer: 'Message général, sous ton nom', descriptionOffer: 'Description, sous ton nom',
@@ -2931,11 +2931,11 @@ export const fr = {
     sortAgain: { answered: 'Quelqu’un a répondu depuis : relis ce texte avant de le garder.', moved: 'Cette ligne a changé depuis cette remarque.' } as Record<'answered' | 'moved', string>,
     unseen: 'Personne ne les voit avant l’envoi.', unseenReview: (name: string) => `${name} ne voit rien tant que tu n’as pas publié.`, agentCannot: 'L’agent ne peut ni publier ni approuver.',
     sendTexts: (n: number) => (n ? `Envoyer ${plural(n, `${n} texte`, `${n} textes`)}` : 'Envoyer'), sending: 'Envoi…', sentToast: 'Envoyé',
-    toWrite: 'À écrire',
-    lineGone: 'Cette ligne a changé depuis ton commentaire.', notSent: (reason: string) => `Non envoyé${reason ? ` : ${reason}` : ''}`, unsure: 'Envoi interrompu : Ledge vérifiera avant de renvoyer.', textNotKept: (reason: string) => `Texte non gardé${reason ? ` : ${reason}` : ''}`,
+    lineGone: 'Cette ligne a changé depuis ton commentaire.', checkLine: 'La branche a bougé : vérifie que c’est toujours la bonne ligne.', fileLeft: 'n’est plus dans les fichiers modifiés',
+    fileGone: 'Ce fichier n’est plus dans la demande : ton commentaire ne peut pas partir.', toGeneral: 'Reprendre dans le message général', nothingToSend: 'Garde un commentaire ou écris un message.', notSent: (reason: string) => `Non envoyé${reason ? ` : ${reason}` : ''}`, unsure: 'Envoi interrompu : Ledge vérifiera avant de renvoyer.', textNotKept: (reason: string) => `Texte non gardé${reason ? ` : ${reason}` : ''}`,
     yourReview: 'Ta review', keptOf: (n: number, of: number) => `${n} sur ${plural(of, `${of} gardé`, `${of} gardés`)}`, howToComment: 'Survole une ligne et clique sur + pour commenter.', youApproved: '✓ Tu as approuvé cette MR.',
     generalMessage: 'Message général', generalMessagePh: 'Message général, si tu veux', verdict: { comment: 'Commenter', changes: 'Demander des changements', approve: 'Approuver' } as Record<'comment' | 'changes' | 'approve', string>,
-    noChanges: (host: string) => `Ici, ${host} ne permet pas de demander des changements : seuls tes commentaires partiront.`, wordless: 'Écris un message général : GitHub l’exige pour demander des changements.',
+    noChanges: (host: string) => `Ici, ${host} ne permet pas de demander des changements : seuls tes commentaires partiront.`, wordless: 'GitHub demande un message pour ça.',
     publish: (approve: boolean, n: number) => `${approve ? 'Approuver' : 'Publier'}${n ? ` avec ${plural(n, `${n} commentaire`, `${n} commentaires`)}` : approve ? '' : ' la review'}`, publishing: 'Publication…',
     reviewFailed: (reason: string) => `Review non publiée en entier${reason ? ` : ${reason}` : ''}. Ce qui reste est gardé.`, verdictFailed: (reason: string) => `Tes commentaires sont publiés, mais pas ton avis${reason ? ` : ${reason}` : ''}.`,
     reviewShut: 'La review ne peut plus être publiée ici. Tes textes sont gardés.', published: 'Review publiée', approvedToast: 'Approuvée', approveFailed: (reason: string) => `Non approuvée${reason ? ` : ${reason}` : ''}`, seeMoved: 'Voir ce qui a changé',
