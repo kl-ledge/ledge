@@ -12,6 +12,8 @@ import { Menu, MenuItem } from '../shell/Menu';
 import { Modal } from '../shell/Modal';
 import { dropDraft, saveDraft, setDraft, useDraft } from './draft';
 import { draftOf, fileOf, lost, ownRole, problemOf, projectName, roleName, sameTarget, sameText, targetKey, weigh, writtenTo, type RoleDraft } from './model';
+import { ProposalCard } from './ProposalCard';
+import { roleTasks } from './proposal';
 import { RoleRow } from './RoleList';
 import { RoleProps } from './RoleProps';
 import type { RoleAnswered, RolesState } from './useRoles';
@@ -105,6 +107,8 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
 
   const backButton = <div><Button variant="ghost" size="sm" className="role-back" onClick={() => open()}><Icon d={ICONS.chevronLeft.d} size={14} />{t.sections.roles}</Button></div>;
   const history = target && <Versions roles={roles} target={target} version={file?.fingerprint ?? null} disabled={saving || mine !== null} onBack={v => { void back(v); }} />;
+  const cards = ctx.tasks && roleTasks(ctx.tasks.tasks).filter(x => sameTarget(x.role.target, target)).map(x => <ProposalCard key={x.id} task={x} files={files} api={ctx.tasks!} notify={ctx.notify} />);
+  if (gone && cards?.length) return <>{backButton}{cards}</>;
   if (gone) {
     const kept = roles.deleted.some(x => sameTarget(x, target));
     return <>{backButton}<p className="set-hint">{kept ? r.deletedRole(target.role) : r.goneRole}</p>{error && <p className="set-error" role="alert">{error}</p>}{kept && history}</>;
@@ -122,6 +126,7 @@ export function RolePage({ ctx, roles, at }: { ctx: SettingsContext; roles: Role
   return (
     <>
       {backButton}
+      {cards}
       {late && (
         <div className="set-banner role-late" role="status">
           <div><strong>{file ? r.changedElsewhere : r.goneElsewhere}</strong>{r.changedHint}</div>

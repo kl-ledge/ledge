@@ -948,7 +948,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // What the Settings page's sections receive; « Setting saved · … » goes through the app's toast, once per accepted change
   // (in the language just chosen, for the language itself: the render that speaks it has not happened yet).
   const settings: SettingsContext = {
-    notify: (text, mark) => notify(text, undefined, mark), saved: (what, l) => notify((l ? messagesFor(l) : t).settings.saved(what)), fleet, client: fleetClient, machines, projects, island, mobile, mobileError, projectIdOf, remote: { fleet: fleetProj, actions: remoteActions, ready: !localDown && !!projects }, sessions, dispatch, alerts, daemonUpdates,
+    notify: (text, mark) => notify(text, undefined, mark), saved: (what, l) => notify((l ? messagesFor(l) : t).settings.saved(what)), fleet, client: fleetClient, machines, projects, island, mobile, mobileError, projectIdOf, remote: { fleet: fleetProj, actions: remoteActions, ready: !localDown && !!projects }, sessions, tasks: tasksApi, dispatch, alerts, daemonUpdates,
     lang, setLang, paused: nav.paused, applyDisposition: applyAndTell
   };
 
@@ -1247,7 +1247,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
         explorer={layout.sideView === 'tasks'
           ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
-              onShow={setShownTask} report={reportHandlers} peer={peer} />
+              onShow={setShownTask} onRole={role => dispatch({ type: 'settings', section: 'roles', role })} report={reportHandlers} peer={peer} />
           : layout.sideView === 'routines'
           ? <IdeRoutines routines={routines} proposals={routineProposals} sessionOf={routineSession} machines={routineMachines} dirLabel={(r, path) => homeLabel(path, homeOf(r.machineId))} current={front?.kind === 'routine' ? front.ref : null} lit={routinesLit}
               running={routineActions.running} connecting={routinesConnecting} offline={localDown}

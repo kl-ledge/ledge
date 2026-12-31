@@ -180,7 +180,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       let msg: ClientMessage;
       try { msg = JSON.parse(String(m)); } catch { return; }
       received.push(msg);
-      if (extras.roleFiles) answerRoleFiles(m2 => ws.send(JSON.stringify(m2)), msg, extras.roleFiles);
+      if (extras.roleFiles) answerRoleFiles(m2 => ws.send(JSON.stringify(m2)), msg, extras.roleFiles, extras.tasks);
       if (msg.type === 'packs.list' && extras.packs) ws.send(JSON.stringify({ type: 'packs.listed', rid: msg.rid, dir: extras.packs.dir, packs: extras.packs.list }));
       const pk = extras.packs;
       if (msg.type === 'packs.upload' && pk) ws.send(JSON.stringify({ type: 'packs.uploaded', rid: msg.rid, upload: msg.upload, part: msg.part }));

@@ -29,6 +29,8 @@ import { SHELL_ICONS } from '../shell/icons';
 import { Mobile, mobileAsks, mobileDown, PHONE } from './Mobile';
 import { Projects } from './Projects';
 import { Notes } from './Notes';
+import type { TasksApi } from '../tasks/useTasksApi';
+import { roleTasks } from '../roles/proposal';
 import { Roles } from '../roles/Roles';
 import { ROLE_ICON } from '../roles/RoleList';
 import { roleEntries } from '../roles/model';
@@ -67,6 +69,8 @@ export interface SettingsContext {
   /** Projects of other machines (#160 follow-up, option A): Settings › Projects lists them by machine. */
   remote?: { fleet: FleetProjects; actions: RemoteProjectActions; /** The local daemon is connected: « Reprendre » writes to it. */ ready: boolean };
   sessions: readonly Session[];
+  /** Ledge's tasks: the proposals about a role are answered on its page. */
+  tasks?: Pick<TasksApi, 'tasks' | 'answerRole'>;
   dispatch(a: NavAction): void;
   alerts: Alerts;
   daemonUpdates: DaemonUpdates;
@@ -165,6 +169,7 @@ export function SettingsPage({ section: asked, role, ctx, noBack = false, visit 
     : id === 'mobile' && mobileDown(ctx.mobile) ? s.mobileOffline
     : id === 'about' && (updateReady(update) || ctx.machines.some(m => ctx.daemonUpdates.of(m.id).offer !== 'none')) ? s.updateWaiting
     : (id === 'shortcuts' && shortcutOff) || (id === 'island' && reopenOff) ? s.shortcuts.navInactive
+    : id === 'roles' && roleTasks(ctx.tasks?.tasks ?? []).length > 0 ? s.roles.proposal.waiting
     : null;
 
   const sectionTab = (id: SectionId): JSX.Element => {

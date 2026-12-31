@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useContextNear, useTasks, type DaemonClient } from '@ledge/fleet';
 import { CONTEXT_NEAR, contextNear, contextShare, LEDGE_GIVER, openDecision, taskClosed, type BrainChoice, type Session, type Task } from '@ledge/protocol';
+import { askRole, type RoleAnswered } from '../roles/useRoles';
 
 /** What the fronts do with Ledge's tasks and the sessions near their context limit: every command goes to the daemon, whose
  *  broadcast (`task.updated`, `sessions.updated`) changes what is shown. */
@@ -21,6 +22,9 @@ export interface TasksApi {
   /** The buttons of a proposal about the notes (brain spec, lot 4): `brain.answer`. Undefined once written (or refused as asked),
    *  else why not (ANSWER_SILENT when the daemon does not say in time). */
   answerNote(task: string, choice: BrainChoice): Promise<string | undefined>;
+  /** The buttons of a proposal about a role (roles spec §5.4): `role.answer`, on the version of the file shown (`base`); null when the
+   *  daemon does not say in time. */
+  answerRole(task: string, choice: { yes: boolean; source?: string }, base: string | null): Promise<RoleAnswered>;
 }
 
 let seq = 0;
@@ -56,13 +60,14 @@ export function useTasksApi(client: DaemonClient): TasksApi {
     const timer = setTimeout(() => done(ANSWER_SILENT), ANSWER_TIMEOUT_MS);
     client.send({ type: 'brain.answer', rid, task, choice });
   }), [client]);
+  const answerRole = useCallback((task: string, choice: { yes: boolean; source?: string }, base: string | null) => askRole(client, rid => ({ type: 'role.answer', rid, task, choice, base })), [client]);
   const [later, setLater] = useState<ReadonlyMap<string, number>>(new Map());
   const near = useContextNear(client);
   const putLater = useCallback((s: Session) => setLater(m => new Map(m).set(s.id, contextShare(s.context) ?? 1)), []);
   return useMemo(() => ({
-    tasks, handover, later, putLater, near, answer, answerNote,
+    tasks, handover, later, putLater, near, answer, answerNote, answerRole,
     seen: task => client.send({ type: 'task.cmd', rid: `seen-${++seq}`, by: LEDGE_GIVER, op: 'seen', task })
-  }), [client, tasks, handover, later, putLater, near, answer, answerNote]);
+  }), [client, tasks, handover, later, putLater, near, answer, answerNote, answerRole]);
 }
 
 /**

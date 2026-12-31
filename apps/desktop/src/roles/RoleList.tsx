@@ -7,6 +7,7 @@ import { ProjectSwatch } from '../projects/ProjectSwatch';
 import { Marked, useFound } from '../settings/SearchContext';
 import { Card } from '../settings/controls';
 import { fileOf, ownRole, roleName, targetKey } from './model';
+import { changesOf, type RoleTask } from './proposal';
 import { ToolLogo } from './RoleProps';
 
 export const ROLE_ICON = ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M4 21c0-4 3.6-6 8-6s8 2 8 6'];
@@ -25,7 +26,7 @@ export function RoleRow({ label, hint, icon = ROLE_ICON, tag, bad, onOpen }: { l
 }
 
 /** Settings › Rôles: « Partout », a block per project, then what is to be read again and what was deleted. */
-export function RoleList({ files, deleted, projects, onOpen }: { files: readonly RoleFile[]; deleted: readonly RoleTarget[]; projects: readonly Project[]; onOpen(at: RoleSpot): void }): JSX.Element {
+export function RoleList({ files, proposals, deleted, projects, onOpen }: { files: readonly RoleFile[]; proposals: readonly RoleTask[]; deleted: readonly RoleTarget[]; projects: readonly Project[]; onOpen(at: RoleSpot): void }): JSX.Element {
   const { t } = useI18n();
   const r = t.settings.roles;
   const row = (f: RoleFile, label: string, hint: string) => (
@@ -38,8 +39,20 @@ export function RoleList({ files, deleted, projects, onOpen }: { files: readonly
   // A project taken out of Ledge keeps its files: its texts are still there to read.
   const ids = [...new Set([...projects.map(p => p.id), ...files.flatMap(f => ('project' in f.target ? [f.target.project] : []))])];
   const first = (body: string) => body.trim().split('\n')[0] ?? '';
+  const c = r.proposal;
+  const waiting = [...new Map(proposals.map(p => [targetKey(p.role.target), proposals.filter(x => targetKey(x.role.target) === targetKey(p.role.target))])).values()];
+  const proposed = (all: readonly RoleTask[]) => {
+    const { role, giverName } = all[0]!;
+    const at = role.target, ch = changesOf(role, files);
+    const project = 'project' in at ? projects.find(p => p.id === at.project)?.name ?? at.project : '';
+    const name = at.kind === 'rules' ? r.rulesOf(project) : at.kind === 'complement' ? r.alsoIn(roleName(files, at.role, at.project), project) : ch.is.label ?? roleName(files, at.role);
+    const lines = Math.max(ch.lines.filter(l => l.op === '+').length, ch.lines.filter(l => l.op === '-').length);
+    return <RoleRow key={targetKey(at)} label={name} hint={all.length > 1 ? '' : ch.isNew ? c.hintNew(giverName) : lines ? c.hintLines(giverName, lines) : c.hintHead(giverName)} icon={at.kind === 'rules' ? TEXT_ICON : ROLE_ICON}
+      tag={<span className="set-tag warn">{c.count(all.length)}</span>} onOpen={() => onOpen(at)} />;
+  };
   return (
     <>
+      {waiting.length > 0 && <Card title={c.toReview}>{waiting.map(proposed)}</Card>}
       <Card title={r.everywhere}>
         {general.map(f => row(f, f.head.label ?? idOf(f), f.head.quand ?? ''))}
         {general.length === 0 && <p className="set-hint role-none">{r.none}</p>}

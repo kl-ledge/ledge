@@ -8,6 +8,7 @@ import '../styles/roles.css';
 import { RoleList } from './RoleList';
 import { RolePage } from './RolePage';
 import { targetKey } from './model';
+import { roleTasks } from './proposal';
 import { useRoles } from './useRoles';
 
 /** Settings › Rôles (docs/mockups/roles/refonte.html, tab 2; roles spec §5.6): the list, or the role `at`. A search shows the list. */
@@ -28,7 +29,7 @@ export function Roles({ ctx, at }: { ctx: SettingsContext; at?: RoleSpot | undef
       {status === 'loading' && <p className="set-hint" role="status">{r.loading}</p>}
       {status === 'failed' && <p className="set-error" role="alert">{r.failed}</p>}
       {status === 'outdated' && <p className="set-hint" role="status">{r.outdated}</p>}
-      {status === 'ready' && <RoleList files={roles.files} deleted={roles.deleted} projects={ctx.projects?.projects ?? []} onOpen={role => ctx.dispatch({ type: 'settings', section: 'roles', role })} />}
+      {status === 'ready' && <RoleList files={roles.files} proposals={roleTasks(ctx.tasks?.tasks ?? [])} deleted={roles.deleted} projects={ctx.projects?.projects ?? []} onOpen={role => ctx.dispatch({ type: 'settings', section: 'roles', role })} />}
     </>
   );
 }

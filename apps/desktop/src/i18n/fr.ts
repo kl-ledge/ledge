@@ -948,6 +948,13 @@ export const fr = {
       changedHint: 'Votre texte est toujours là. Gardez-le, ou rechargez l’autre.', keepMine: 'Garder ma version', reload: 'Recharger',
       goneRole: 'Ce rôle n’existe plus.', deletedRole: (role: string) => `« ${role} » a été supprimé. Choisissez la version à remettre.`,
       unsaved: 'Modifications non enregistrées', unsavedText: 'Voulez-vous enregistrer ce texte avant de le quitter ?', dontSave: 'Ne pas enregistrer',
+      proposal: {
+        toReview: 'À valider', waiting: 'Un changement de rôle à valider', count: (n: number): string => (n === 1 ? '1 changement' : `${n} changements`),
+        hintLines: (who: string, n: number): string => (n === 1 ? `${who} propose de changer une ligne` : `${who} propose de changer ${n} lignes`), hintHead: (who: string) => `${who} propose de changer ses réglages`, hintNew: (who: string) => `${who} propose un nouveau rôle`,
+        by: (who: string) => `Changement proposé par ${who}`, newBy: (who: string) => `Nouveau rôle proposé par ${who}`,
+        no: 'Refuser', edit: 'Modifier', yes: 'Accepter', yesMine: 'Accepter mon texte', text: 'Le texte proposé', accepted: 'Rôle modifié, version précédente gardée', refused: 'Changement refusé',
+        stale: 'Le rôle a changé entre-temps.', wider: 'plus large', field: (name: string, value: string) => `${name} : ${value}`, reason: 'Raison', noName: 'aucun', noWhen: 'non dit', noReason: 'aucune'
+      },
       needName: 'Donnez un nom à ce rôle.', noId: 'Ce nom doit contenir au moins une lettre sans accent ou un chiffre.', taken: (id: string) => `Un rôle « ${id} » existe déjà.`, needWhen: 'Dites quand l’utiliser.', needReason: 'Dites pourquoi ce rôle impose ses outils.',
       tooLong: (n: number, max: number) => `Ce texte est trop long : ${thousands(n)} caractères, ${thousands(max)} au plus.`,
       tooLongIn: (role: string, project: string, n: number, max: number) => `« ${role} » avec les textes de ${project} fait ${thousands(n)} caractères, ${thousands(max)} au plus.`,
@@ -1153,7 +1160,7 @@ export const fr = {
     noneLive: 'Rien en attente ni en cours.', seeClosed: (n: number) => `Voir les terminées (${n})`,
     closedHidden: (n: number) => plural(n, `${n} tâche terminée masquée`, `${n} tâches terminées masquées`), showClosed: 'Afficher',
     /** A question to the user: who it goes to, and its state. */
-    you: 'toi', yourAnswer: 'attend ta réponse',
+    you: 'toi', seeRole: 'Voir le changement', yourAnswer: 'attend ta réponse',
     connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
     // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
     state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },

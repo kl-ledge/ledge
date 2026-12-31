@@ -886,6 +886,13 @@ export const en: Messages = {
       changedHint: 'Your text is still here. Keep it, or load the other one.', keepMine: 'Keep my version', reload: 'Reload',
       goneRole: 'This role no longer exists.', deletedRole: role => `“${role}” was deleted. Choose the version to put back.`,
       unsaved: 'Unsaved changes', unsavedText: 'Do you want to save this text before you leave it?', dontSave: 'Don’t save',
+      proposal: {
+        toReview: 'To review', waiting: 'A role change to review', count: n => (n === 1 ? '1 change' : `${n} changes`),
+        hintLines: (who, n) => (n === 1 ? `${who} proposes to change one line` : `${who} proposes to change ${n} lines`), hintHead: who => `${who} proposes to change its settings`, hintNew: who => `${who} proposes a new role`,
+        by: who => `Change proposed by ${who}`, newBy: who => `New role proposed by ${who}`,
+        no: 'Refuse', edit: 'Edit', yes: 'Accept', yesMine: 'Accept my text', text: 'The proposed text', accepted: 'Role changed, previous version kept', refused: 'Change refused',
+        stale: 'The role changed in the meantime.', wider: 'wider', field: (name, value) => `${name}: ${value}`, reason: 'Reason', noName: 'none', noWhen: 'not said', noReason: 'none'
+      },
       needName: 'Give this role a name.', noId: 'This name needs at least one plain letter or a digit.', taken: id => `A role “${id}” already exists.`, needWhen: 'Say when to use it.', needReason: 'Say why this role imposes its tools.',
       tooLong: (n, max) => `This text is too long: ${thousands(n)} characters, ${thousands(max)} at most.`,
       tooLongIn: (role, project, n, max) => `“${role}” with the texts of ${project} makes ${thousands(n)} characters, ${thousands(max)} at most.`,
@@ -1072,7 +1079,7 @@ export const en: Messages = {
     back: 'Tasks', noneFiltered: 'No task matches these filters.', resetFilters: 'Back to the default view', allHidden: 'Every state is hidden.',
     noneLive: 'Nothing waiting or running.', seeClosed: (n: number) => `See the finished ones (${n})`,
     closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
-    you: 'you', yourAnswer: 'waits for your answer',
+    you: 'you', seeRole: 'See the change', yourAnswer: 'waits for your answer',
     connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
     // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
     state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },

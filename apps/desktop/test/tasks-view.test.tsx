@@ -17,7 +17,7 @@ const TASKS = [
   task('t-13', { giver: 'nova', giverName: 'Nova', owner: 'ledge', ownerName: 'Ledge', title: 'Pick the folder' }),
   task('t-14', { state: 'taken' })
 ];
-const api = (tasks: Task[] = TASKS): TasksApi => ({ tasks, seen: vi.fn(), handover: vi.fn(), later: new Map(), near: 0.8, putLater: vi.fn(), answer: vi.fn(() => Promise.resolve(undefined)), answerNote: vi.fn() });
+const api = (tasks: Task[] = TASKS): TasksApi => ({ tasks, seen: vi.fn(), handover: vi.fn(), later: new Map(), near: 0.8, putLater: vi.fn(), answer: vi.fn(() => Promise.resolve(undefined)), answerNote: vi.fn(), answerRole: vi.fn() });
 
 const ALL: TaskFilters = { ...DEFAULT_FILTERS, closed: true };
 function Tasks({ tasks = TASKS, state = 'ready' as ListState, from = DEFAULT_FILTERS, onShow = vi.fn() as (id: string | null) => void, task: shown = null as string | null }) {

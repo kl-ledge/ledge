@@ -609,6 +609,7 @@ Les rôles de cette machine (`~/.ledge/roles`) : des consignes qu'un agent reço
 - Un rôle ouvert s'écrit directement dans la page : son nom, « Quand l'utiliser », ses consignes, et ses choix : l'outil (en imposer un demande de dire pourquoi), l'autonomie, le modèle de chaque outil.
 - « Là où il change » mène aux consignes en plus d'un projet, ou en ajoute.
 - « Enregistrer » garde la version précédente ; « Versions précédentes » permet d'y revenir. Quitter une page modifiée demande quoi faire. Un texte changé ailleurs entre-temps n'est jamais écrasé : on garde le sien ou on recharge l'autre.
+- Un agent peut proposer un changement : « À valider » en tête de la liste, un point sur « Rôles » et une ligne dans la vue Tâches y mènent. La page montre la raison et les lignes avant et après ; « Refuser », « Modifier » ou « Accepter ». Rien n'est écrit sans « Accepter ».
 - Un rôle, avec les textes d'un projet, tient en 5 000 caractères.
 
 ##### Notes (`notes`)
