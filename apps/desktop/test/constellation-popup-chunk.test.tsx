@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ClientMessage, Projects, Session } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import './pointer';
@@ -52,7 +52,9 @@ it('opens at once while the page loads, closes meanwhile, and gives it the keybo
   expect(agent()).toHaveFocus();
   press(agent());
   gate.open();
-  expect(await within(popup()!).findByRole('textbox', { name: 'Reply to the agent' }, { timeout: 10_000 })).toHaveFocus();
+  const field = await within(popup()!).findByRole('textbox', { name: 'Reply to the agent' }, { timeout: 10_000 });
+  // The field takes the keyboard in an effect, after it is drawn.
+  await waitFor(() => expect(field).toHaveFocus());
 });
 
 it('a page that cannot load leaves a note in the popup, which still closes', async () => {
