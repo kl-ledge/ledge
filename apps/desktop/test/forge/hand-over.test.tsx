@@ -170,6 +170,10 @@ describe('the window', () => {
   it('passes on the permissions chosen for OMP', () => {
     expect(launchOf({ tool: 'omp', model: 'm', approval: 'always-ask', role: 'dev' })).toEqual({ tool: 'omp', model: 'm', approval: 'always-ask', role: 'dev' });
   });
+  it('passes on what was chosen against the role, and what the role gave', () => {
+    expect(launchOf({ tool: 'claude', role: 'dev', ownModel: true })).toEqual({ tool: 'claude', role: 'dev', ownModel: true });
+    expect(launchOf({ tool: 'claude', role: 'dev', toolFromRole: true })).toEqual({ tool: 'claude', role: 'dev', toolFromRole: true });
+  });
   it('offers the agent that already had it, in its own copy, before one on the branch', () => {
     const at = (id: string) => ({ id, name: id, tool: 'claude' }) as Session;
     const p = pr({ sessions: ['ssh:max', 'local:otto'] }), all = [at('local:otto'), at('local:lou'), at('ssh:max')];

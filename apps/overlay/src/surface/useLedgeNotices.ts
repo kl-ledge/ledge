@@ -139,11 +139,13 @@ export function useLedgeNotices(o: {
     }
     const m = findMerge(item.id);
     if (m) {
-      const { ref, forge, outcome, reason, who } = m.end, x = L.merge;
-      if (outcome === 'merged') return { id: item.id, kind: 'merged', who: ref, sentence: x.merged(ref), bold: ref };
+      const { ref, title, forge, outcome, reason, who } = m.end, x = L.merge;
+      // Two repositories may each have their !12: the title tells which.
+      const under = (first?: string) => [first, title].filter(Boolean).join(' · ') || undefined;
+      if (outcome === 'merged') return { id: item.id, kind: 'merged', who: ref, sentence: x.merged(ref), bold: ref, meta: under() };
       // Asked for and never confirmed: whether it was merged is not known, so it is not said to be cancelled.
-      if (reason === 'forge') return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.unsure(forge === 'github' ? 'GitHub' : 'GitLab', forge === 'github' ? 'PR' : 'MR'), meta: ref };
-      return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.cancelled(ref), bold: ref, meta: reason === 'commented' ? (who ? x.commented(who) : undefined) : reason && Object.hasOwn(x.why, reason) ? x.why[reason] : undefined };
+      if (reason === 'forge') return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.unsure(forge === 'github' ? 'GitHub' : 'GitLab', forge === 'github' ? 'PR' : 'MR'), meta: under(ref) };
+      return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.cancelled(ref), bold: ref, meta: under(reason === 'commented' ? (who ? x.commented(who) : undefined) : reason && Object.hasOwn(x.why, reason) ? x.why[reason] : undefined) };
     }
     const n = find(item.id); if (!n) return null;
     const who = n.notice.who ?? 'Ledge';

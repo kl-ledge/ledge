@@ -11,4 +11,4 @@ export function presentOn(pr: Pick<FleetPullRequest, 'sessions'>, mandate: Manda
 
 /** The new agent as the daemon is asked for it. */
 export const launchOf = (c: AgentChoice): NonNullable<ForgeDelegate['launch']> => ({ tool: c.tool, ...(c.model !== undefined ? { model: c.model } : {}), ...(c.effort !== undefined ? { effort: c.effort } : {}),
-  ...(c.approval !== undefined ? { approval: c.approval } : {}), ...(c.role !== undefined ? { role: c.role } : {}) });
+  ...(c.approval !== undefined ? { approval: c.approval } : {}), ...(c.role !== undefined ? { role: c.role } : {}), ...(c.toolFromRole ? { toolFromRole: true } : {}), ...(c.ownModel ? { ownModel: true } : {}) });

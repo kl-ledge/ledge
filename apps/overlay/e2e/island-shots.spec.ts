@@ -60,7 +60,7 @@ const rig = (l: Lang, options = true): OperatorNotice => ({ id: 'rig.ask:q1', ki
   text: l === 'fr' ? 'On publie la 0.62 ce soir ou on attend la revue de Codex ?' : 'Do we ship 0.62 tonight or wait for Codex’s review?',
   ...(options ? { options: l === 'fr' ? [{ id: 'tonight', label: 'Ce soir' }, { id: 'after', label: 'Après la revue' }] : [{ id: 'tonight', label: 'Tonight' }, { id: 'after', label: 'After the review' }] } : {}) });
 
-const mergeEnd = { id: 'end-1', key: 'https://gitlab.example/boutique/api/12', prId: 'gitlab.example/boutique/api#12', forge: 'gitlab' as const, ref: '!12', at };
+const mergeEnd = { id: 'end-1', key: 'https://gitlab.example/boutique/api/12', prId: 'gitlab.example/boutique/api#12', forge: 'gitlab' as const, ref: '!12', title: 'Garder le panier entre deux visites', at };
 
 type Daemon = Awaited<ReturnType<typeof fakeDaemon>>;
 interface Shot { name: string; sessions: Session[]; go: (d: Daemon, l: Lang, page: import('@playwright/test').Page) => Promise<void>; prefs?: Partial<IslandPrefs>; viewport?: { width: number; height: number } }

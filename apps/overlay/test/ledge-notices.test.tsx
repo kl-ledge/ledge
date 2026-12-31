@@ -351,6 +351,12 @@ describe('how a merge asked for ahead ended, said once on the island', () => {
     const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ reason: 'forge', forge: 'github', ref: '#12' })] });
     expect(said()).toEqual(['GitHub did not confirm the merge: check the PR.', '#12']);
   });
+  it.each([
+    [{ reason: 'pipeline' }, 'The pipeline failed. · Keep the cart'], [{}, 'Keep the cart'], [{ reason: 'forge' }, '!12 · Keep the cart'], [{ outcome: 'merged' as const }, 'Keep the cart']
+  ])('names the request, since two repositories may each have their !12 (%o)', (extra, under) => {
+    const f = fleetClient(); mount(f); f.setMerges({ local: [merge({ title: 'Keep the cart', ...extra })] });
+    expect(said()[1]).toBe(under);
+  });
   it('merged; « View » says it is seen on its machine and opens the request', () => {
     const f = fleetClient(); mount(f); f.setMerges({ dev: [merge({ outcome: 'merged' })] });
     expect(said()).toEqual(['!12 is merged', null]); expect(island()).toHaveAttribute('data-ledge', 'done');
