@@ -63,4 +63,12 @@ describe('a request handed to an agent (§7)', () => {
     expect(() => parseClientMessage({ ...ask, launch: { tool: 'other' } })).toThrow();
     expect(PhoneClientMessageSchema.safeParse({ ...ask, op: '018f0c1e-7b7a-7c1e-8a55-1234567890ab' }).success).toBe(false);
   });
+  it('how a merge asked for ahead ended: one of a kind to come is left out, not the whole message; an older daemon sends none', () => {
+    const merge = { id: 'merge:1', key: KEY, prId: 'gitlab.example/acme/shop#41', forge: 'gitlab', ref: '!41', outcome: 'cancelled', reason: 'commented', who: 'Lea', at: '2026-12-31T10:00:00.000Z' };
+    const m = parseServerMessage({ type: 'operator.state', notices: [], merges: [merge, { ...merge, outcome: 'queued' }, { ...merge, reason: 'to come' }] });
+    expect(m.type === 'operator.state' && m.merges).toEqual([merge, { ...merge, reason: 'to come' }]);
+    expect(parseServerMessage({ type: 'operator.state', notices: [] })).toEqual({ type: 'operator.state', notices: [] });
+    expect(parseClientMessage({ type: 'forge.mandate.set', requestId: 'r', key: KEY, seen: 'merge:1' })).toMatchObject({ seen: 'merge:1' });
+    expect(parseClientMessage({ type: 'forge.mandate.set', requestId: 'r', key: KEY, mergeAfter: null })).toMatchObject({ mergeAfter: null });
+  });
 });

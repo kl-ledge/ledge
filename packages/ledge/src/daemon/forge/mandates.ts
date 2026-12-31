@@ -1,4 +1,5 @@
-import { FORGE_BODY_MAX, prKey, PrProposedTextSchema, type ForgeDelegate, type ForgeStateMessage, type PrCmd, type PrDetail, type PrProposal, type PrResult, type PrText, type PullRequest, type Session } from '@ledge/protocol';
+import { randomUUID } from 'node:crypto';
+import { FORGE_BODY_MAX, prKey, PrProposedTextSchema, type ForgeDelegate, type ForgeStateMessage, type MergeEnd, type PrCmd, type PrDetail, type PrProposal, type PrResult, type PrText, type PullRequest, type Session } from '@ledge/protocol';
 import { log } from '../../log.js';
 import type { ForgeCopies } from './copies.js';
 import type { DeskMandate, DeskText, ForgeDesk } from './desk.js';
@@ -25,6 +26,8 @@ export interface Mandates {
   delegate(ask: Omit<ForgeDelegate, 'type' | 'requestId'>): Promise<{ session?: string }>;
   /** Gives up the merge waited for. */
   cancelMerge(url: string): Promise<void>;
+  /** How the merges asked for ahead ended, those the owner has not seen yet, oldest first. */ ended(): MergeEnd[];
+  /** The owner saw one: no longer told. An id of another end changes nothing. */ seen(url: string, id: string): Promise<void>;
   /** What the session `by` asks with `ledge pr`; the caller has checked that it is that session. */
   command(by: string, mr: string, cmd: PrCmd['cmd']): Promise<Omit<PrResult, 'type' | 'rid'>>;
   /** Looks at every request handed over again: ended sessions, answered threads, the merges waited for, the copies to remove. */
@@ -85,7 +88,7 @@ export function createMandates(deps: {
   /** The owner's folder of a repository, when this machine has one. */ local(pr: PullRequest): Promise<string | undefined>;
   start(req: StartRequest): Promise<Session>;
   /** Types a line for a session at its next free moment; false when nothing can be typed there. */ tell(session: string, text: string): boolean;
-  /** A merge waited for was given up on, once for each. */ onCancelled?: (m: DeskMandate, pr?: PullRequest) => void;
+  /** A merge asked for ahead ended without the owner: once for each, and only when the disk keeps it, or a restart would say it again. */ onEnded?: (end: MergeEnd) => void;
   now?: () => number;
 }): Mandates {
   const { desk, forge, copies } = deps, now = deps.now ?? Date.now;
@@ -101,16 +104,21 @@ export function createMandates(deps: {
   let closed = false;
 
   /** Changes a mandate as it is now. What already happened is kept in memory even when the disk refuses it. */
-  async function change(key: string, by: (m: DeskMandate) => DeskMandate | undefined): Promise<void> {
+  async function change(key: string, by: (m: DeskMandate) => DeskMandate | undefined): Promise<boolean> {
     const m = desk.mandate(key), next = m && by(m);
-    if (next) await desk.setMandate(key, next, true).catch(e => log(`forge desk: a mandate not kept: ${(e as Error).message}`));
+    if (!next) return false;
+    return desk.setMandate(key, next, true).then(() => true, e => { log(`forge desk: a mandate not kept: ${(e as Error).message}`); return false; });
   }
-  async function cancel(key: string, reason: string, pr?: PullRequest, error?: string): Promise<void> {
+  /** The merge waited for is over: its end is written with it, then told. */
+  async function end(key: string, outcome: MergeEnd['outcome'], why: { reason?: string; who?: string; error?: string } = {}): Promise<void> {
     const m = desk.mandate(key);
     if (m?.mergeAfter?.state !== 'waiting') return;
-    await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, state: 'cancelled', reason }, ...(error ? { error } : {}) }));
-    if (reason !== 'owner') deps.onCancelled?.(desk.mandate(key)!, pr);
+    const { error, ...said } = why, gitlab = key.includes('/-/merge_requests/');
+    const ended: MergeEnd = { id: `merge:${randomUUID()}`, key, prId: m.prId, forge: gitlab ? 'gitlab' : 'github', ref: `${gitlab ? '!' : '#'}${m.prId.slice(m.prId.lastIndexOf('#') + 1)}`, outcome, ...said, at: iso() };
+    const kept = await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, state: outcome, ...(said.reason ? { reason: said.reason } : {}) }, ended, ...(error ? { error } : {}) }));
+    if (kept) deps.onEnded?.(ended);
   }
+  const cancel = (key: string, reason: string, more: { who?: string; error?: string } = {}): Promise<void> => end(key, 'cancelled', { reason, ...more });
 
   async function begin(key: string, startedAt: string, pr: PullRequest, ask: Omit<ForgeDelegate, 'type' | 'requestId'>, hasOwn: string | undefined): Promise<void> {
     /** Still this mandate: nothing here writes over a later one. */
@@ -174,10 +182,11 @@ export function createMandates(deps: {
   }
 
   /** Why the merge waits or stops now, from what the forge says; null: all is met. */
-  function verdict(m: DeskMandate, d: PrDetail, texts: readonly DeskText[]): { wait: string } | { stop: string } | null {
+  function verdict(m: DeskMandate, d: PrDetail, texts: readonly DeskText[]): { wait: string } | { stop: string; who?: string } | null {
     if (over(d.pr)) return { stop: 'closed' };
     const me = d.pr.me ?? d.author;
-    if (d.threads.some(t => t.comments.some(c => c.author !== me && !isBot(c.author) && c.at > (m.since ?? '')))) return { stop: 'commented' };
+    const said = d.threads.flatMap(t => t.comments).find(c => c.author !== me && !isBot(c.author) && c.at > (m.since ?? ''));
+    if (said) return { stop: 'commented', who: said.author.slice(0, 100) };
     const head = m.mergeAfter!.head;
     if (m.state !== 'done' || !head) return { wait: 'agent' };
     if (d.pr.headSha !== head) return { stop: 'moved' };
@@ -190,32 +199,30 @@ export function createMandates(deps: {
   async function merge(key: string, d: PrDetail): Promise<void> {
     const m = desk.mandate(key);
     if (m?.mergeAfter?.state !== 'waiting') return;
-    if (m.tried) {
-      // Asked for before the daemon stopped, or without an answer: never asked again.
-      if (d.pr.state === 'merged') await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, state: 'merged' } }));
-      else await cancel(key, 'forge', d.pr);
-      return;
-    }
+    // By Ledge, whose answer was lost, or by someone on the site.
+    if (d.pr.state === 'merged') return end(key, 'merged');
+    // Asked for before the daemon stopped, or without an answer: never asked again.
+    if (m.tried) return cancel(key, 'forge');
     const v = verdict(m, d, desk.texts(key));
-    if (v && 'stop' in v) return cancel(key, v.stop, d.pr);
+    if (v && 'stop' in v) return cancel(key, v.stop, v.who ? { who: v.who } : {});
     if (v) { if (m.mergeAfter.reason !== v.wait) await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, reason: v.wait } })); return; }
     // On the disk first, and nothing goes when the disk refuses it: a daemon that stops from here on does not merge a second time.
     const { reason: _r, ...waiting } = m.mergeAfter;
     await desk.setMandate(key, { ...m, mergeAfter: waiting, tried: true });
     try {
       await forge.act(m.prId, { kind: 'merge', headSha: waiting.head! });
-      await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, state: 'merged' } }));
+      await end(key, 'merged');
     } catch (e) {
       // Refused before anything left this machine: the wait goes on, unless the head moved.
       if (e instanceof ForgeRefusal) {
         await change(key, ({ tried: _t, ...x }) => x);
-        if (e.code === 'stale') await cancel(key, 'moved', d.pr);
+        if (e.code === 'stale') await cancel(key, 'moved');
         return;
       }
       const error = redact(e instanceof Error ? e.message : String(e)).slice(0, 400);
       const after = await forge.detail(m.prId, { fresh: true }).catch(() => null);
-      if (after?.pr.state === 'merged') await change(key, x => ({ ...x, mergeAfter: { ...x.mergeAfter!, state: 'merged' } }));
-      else if (after) await cancel(key, 'forge', d.pr, error);
+      if (after?.pr.state === 'merged') await end(key, 'merged');
+      else if (after) await cancel(key, 'forge', { error });
     }
   }
 
@@ -227,7 +234,7 @@ export function createMandates(deps: {
       else if (m.state === 'stopped' && live(m.session)) await change(key, x => ({ ...x, state: 'working' }));
     }
     const waits = m?.mergeAfter?.state === 'waiting';
-    if (waits && now() >= Date.parse(m.mergeAfter!.until) && !m.tried) return cancel(key, 'expired', pr);
+    if (waits && now() >= Date.parse(m.mergeAfter!.until) && !m.tried) return cancel(key, 'expired');
     if (!pr) return;
     if (m && over(pr) && !live(m.session)) await drop(key);
     const agents = desk.texts(key).some(t => t.by !== 'owner' && (t.state === 'kept' || t.state === 'proposed' || t.state === 'failed'));
@@ -343,6 +350,13 @@ export function createMandates(deps: {
       if (m?.mergeAfter?.state !== 'waiting') throw new ForgeRefusal('not_offered', 'no merge is waited for');
       if (m.tried) throw new ForgeRefusal('busy', 'the merge was already asked for');
       await desk.setMandate(url, { ...m, mergeAfter: { ...m.mergeAfter, state: 'cancelled', reason: 'owner' } });
+    },
+    ended: () => desk.mandates().flatMap(([, m]) => (m.ended ? [m.ended] : [])).sort((a, b) => a.at.localeCompare(b.at)),
+    async seen(url, id) {
+      const m = desk.mandate(url);
+      if (m?.ended?.id !== id) return;
+      const { ended: _e, ...rest } = m;
+      await desk.setMandate(url, rest);
     },
     async command(by, mr, cmd) {
       const { key, m } = named(by, mr);

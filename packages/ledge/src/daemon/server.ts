@@ -41,7 +41,7 @@ import { inspectRepos } from './repos.js';
 import { extraRoots, scanRepos } from './scan.js';
 import { createFolder, listFolder, resolveFolder } from './folders.js';
 import { overlayEnv, userEnv } from '../shell-path.js';
-import { baseName, isWindowsPath, normalizePath, type AgentStatus, type PrDetail, type InstallableTool } from '@ledge/protocol';
+import { baseName, isWindowsPath, normalizePath, type AgentStatus, type PrDetail, type MergeEnd, type InstallableTool } from '@ledge/protocol';
 import { agentStatus, createAgentInstaller, runAgentCommand, type Installed } from './agents.js';
 import { log } from '../log.js';
 import { paths } from '../paths.js';
@@ -111,7 +111,7 @@ import { createPhoneGateway, type PhoneGateway } from '../mobile/gateway.js';
 import { phoneLaunch } from '../mobile/launch.js';
 import { createNotifier } from '../mobile/push/notifier.js';
 import { phoneBadge } from '../mobile/project.js';
-import { decisionPayload, issueAlertPayload, rigAskPayload } from '../mobile/push/triggers.js';
+import { decisionPayload, issueAlertPayload, mergeEndPayload, rigAskPayload } from '../mobile/push/triggers.js';
 import { setAsideChatData, setAsideOperatorJournal } from './retired.js';
 import { createAskWatch, createNoticeFeed, noticesOf } from './notices.js';
 import { createAsides, type Asides } from './aside.js';
@@ -775,6 +775,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   let notifyDecision: ((task: Task) => void) | undefined;
   /** The urgent rig asks, pushed to every paired phone as they arrive (set once the notifier is). */
   let notifyAsks: ((asks: HumanAsk[]) => void) | undefined;
+  /** How a merge asked for ahead ended, pushed once (set once the notifier is). */
+  let notifyMerge: ((end: MergeEnd) => void) | undefined;
   /** The notices the island last got (`operator.state`), replayed after every snapshot: the daemon's own (#40, D11), told from the start. */
   const notices = createNoticeFeed(n => broadcast({ type: 'operator.state', ...n }));
   /** OpenRig's asks as the notices and the urgent push see them (a channel not ready changes nothing). */
@@ -782,7 +784,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** Tells the island's notices again (only when they change): the urgent rig asks and the open decisions. */
   /** False while createTasks runs: its start sweep drops the tasks of ended sessions through onTask before `tasks` exists (the notices are told once after). */
   let tasksBuilt = false;
-  const tellNotices = () => { if (tasksBuilt) notices.tell(noticesOf(askWatch.asks(), tasks.all()), results.results()); };
+  const tellNotices = () => { if (tasksBuilt) notices.tell(noticesOf(askWatch.asks(), tasks.all()), results.results(), mandates?.ended()); };
+  // How a merge asked for ahead ended is kept on the desk: said, and no longer said once seen.
+  desk.onChange(() => tellNotices());
   /** Every local front gets it; the phone gateway passes on only what it knows. */
   const broadcast = (msg: ServerMessage) => { for (const c of localClients) send(c, msg); gateway?.forward(msg); };
   // Issue #160: the folders of projects saved before origins were kept learn theirs once at start.
@@ -1091,9 +1095,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     mandates = createMandates({
       desk, forge, copies: opts.forgeCopies, session: id => store.get(id), local: pr => folderOf(pr.host, pr.repo),
       start: async ({ cwd, prompt, launch: { role, tool, ...how } }) => (role ? (await launchRole({ ...how, cwd, prompt, role, asked: tool })).session : launch({ ...how, tool, cwd, prompt })),
-      tell: (id, text) => mailbox.notify(id, text, `pr-${randomUUID()}`)
+      tell: (id, text) => mailbox.notify(id, text, `pr-${randomUUID()}`),
+      onEnded: end => notifyMerge?.(end)
     });
-    void mandates.tick();
   }
   const mandateTimer = setInterval(() => { void mandates?.tick(); }, LOOK_AGAIN_MS);
   mandateTimer.unref();
@@ -2474,7 +2478,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       case 'forge.mandate.set': {
         try {
           if (!mandates) throw new ForgeRefusal('unavailable', 'pull and merge requests are not read on this machine');
-          await mandates.cancelMerge(msg.key);
+          if (msg.seen !== undefined) await mandates.seen(msg.key, msg.seen);
+          else if (msg.mergeAfter === null) await mandates.cancelMerge(msg.key);
+          else throw new ForgeRefusal('invalid', 'nothing to change');
           return reply({ type: 'forge.mandate.reply', requestId: msg.requestId, ok: true });
         } catch (e) { return reply({ type: 'forge.mandate.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
       }
@@ -3237,6 +3243,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       const badge = phoneBadge(store.all(), tasks.all());
       void notifier.insist(issueAlertPayload(text, scope, key, badge)).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
     });
+    // Insisted on: the daemon may learn of it as it starts, before the relay is reached.
+    notifyMerge = end => { void notifier.insist(mergeEndPayload(end, phoneBadge(store.all(), tasks.all()))).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`)); };
     notifyAsks = asks => {
       const badge = phoneBadge(store.all(), tasks.all());
       for (const a of asks) void notifier.notify(rigAskPayload(a, badge), undefined).catch(e => log(`push failed (${e instanceof Error ? e.name : 'error'})`));
@@ -3255,6 +3263,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     });
     unsubscribePush = () => { unsubscribeDecided(); unsubscribeApply(); };
   }
+  // Only now that a merge that ended while the daemon was off can be told on the phone.
+  void mandates?.tick();
 
   // OpenRig's update (#164): each change to the local fronts, never to a phone. What a dead Ledge left is finished without waiting for it.
   // OpenRig's own state is told again, phones included, when a run ends and when OpenRig is free again (its rigs are then back).

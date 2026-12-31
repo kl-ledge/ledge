@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ForgeDeskEntrySchema, MandateSchema, PR_TEXTS_MAX, prKey, PrTextSchema, type ForgeDeskChange, type ForgeDeskMessage, type ForgeTextSet, type Mandate, type PrText, type PullRequest } from '@ledge/protocol';
+import { ForgeDeskEntrySchema, MandateSchema, MergeEndSchema, PR_TEXTS_MAX, prKey, PrTextSchema, type ForgeDeskChange, type ForgeDeskMessage, type ForgeTextSet, type Mandate, type PrText, type PullRequest } from '@ledge/protocol';
 import { z } from 'zod';
 import { renameRetry } from '../../fs-retry.js';
 import { log } from '../../log.js';
@@ -29,7 +29,8 @@ const TextSchema = PrTextSchema.extend({ /** When it last went to the forge, to 
 export type DeskText = z.infer<typeof TextSchema>;
 /** A mandate and what only the daemon needs of it: `prompt`, the owner's words; `copies`, every folder made for the request, removed when it
  *  is over; `since`, the forge's time of the last comment when it was handed over; `tried`: the merge was asked for, and never is again. */
-const DeskMandateSchema = MandateSchema.extend({ prId: z.string(), prompt: z.string(), copies: z.array(z.string()), folder: z.string().optional(), since: z.string().optional(), tried: z.literal(true).optional() });
+const DeskMandateSchema = MandateSchema.extend({ prId: z.string(), prompt: z.string(), copies: z.array(z.string()), folder: z.string().optional(), since: z.string().optional(), tried: z.literal(true).optional(),
+  /** How the merge asked for ahead ended, until the owner saw it. */ ended: MergeEndSchema.optional() });
 export type DeskMandate = z.infer<typeof DeskMandateSchema>;
 const EntrySchema = ForgeDeskEntrySchema.extend({ mandate: DeskMandateSchema.optional(), texts: z.array(TextSchema).optional(), listed: z.literal(true).optional(), goneAt: z.string().optional() });
 type Entry = z.infer<typeof EntrySchema>;
@@ -120,7 +121,7 @@ export function createForgeDesk(path: string, now: () => number = Date.now): For
       const hidden: Record<string, string> = {}, seen: Record<string, Record<string, string>> = {}, texts: Record<string, PrText[]> = {}, mandates: Mandate[] = [];
       for (const [k, e] of requests) {
         if (e.texts?.length) texts[k] = e.texts.map(({ sentAt: _s, answers: _a, ...t }) => t);
-        if (e.mandate) { const { prId: _i, prompt: _p, copies: _c, folder: _f, since: _w, tried: _t, ...m } = e.mandate; mandates.push(m); }
+        if (e.mandate) { const { prId: _i, prompt: _p, copies: _c, folder: _f, since: _w, tried: _t, ended: _e, ...m } = e.mandate; mandates.push(m); }
         if (e.hidden !== undefined) hidden[k] = e.hidden; if (e.seen && Object.keys(e.seen).length) seen[k] = e.seen;
       }
       return { type: 'forge.desk', hidden, seen, ...(Object.keys(texts).length ? { texts } : {}), ...(mandates.length ? { mandates } : {}) };

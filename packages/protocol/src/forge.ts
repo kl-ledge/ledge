@@ -427,11 +427,22 @@ export type ForgeDelegate = z.infer<typeof ForgeDelegateSchema>;
 /** Given once the mandate is kept; the clone and the launch go on, told by `forge.desk`. `busy`: the request is already handed over. */
 export const ForgeDelegateReplySchema = z.object({ type: z.literal('forge.delegate.reply'), requestId: z.string(), ok: z.boolean(), session: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeDelegateReply = z.infer<typeof ForgeDelegateReplySchema>;
-/** Client → its local daemon: gives up the merge a mandate waits for (`mergeAfter: null`). */
-export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), mergeAfter: z.null() });
+/** Client → its local daemon, one of the two: gives up the merge a mandate waits for (`mergeAfter: null`), or stops saying how it ended
+ *  (`seen`: the `MergeEnd.id` the island showed). */
+export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), mergeAfter: z.null().optional(), seen: z.string().min(1).max(200).optional() });
 export type ForgeMandateSet = z.infer<typeof ForgeMandateSetSchema>;
 export const ForgeMandateReplySchema = z.object({ type: z.literal('forge.mandate.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeMandateReply = z.infer<typeof ForgeMandateReplySchema>;
+
+/** How a merge asked for ahead (« Fusionner ensuite ») ended, which the island says once, until it is seen (`forge.mandate.set`).
+ *  `key`: the request's `prKey`; `ref`: `!12` or `#12`. `reason`: why it was given up: `pipeline`, `conflict`, `commented` (by `who`),
+ *  `moved`, `closed`, `expired`, or `forge` (asked for, never confirmed); one a front does not know is shown without a reason. Never the
+ *  words of a comment. The owner's own « Annuler » is not told. */
+export const MergeEndSchema = z.object({
+  id: z.string().min(1).max(200), key: z.string(), prId: z.string(), forge: ForgeKindSchema, ref: z.string(), outcome: z.enum(['merged', 'cancelled']),
+  reason: z.string().optional(), who: z.string().max(100).optional(), at: z.string().datetime()
+});
+export type MergeEnd = z.infer<typeof MergeEndSchema>;
 
 // What the session a request is handed to may say of it, with `ledge pr` (§7). Nothing here publishes, approves or merges.
 /** One text an agent offers: it waits for the owner as `proposed`. */

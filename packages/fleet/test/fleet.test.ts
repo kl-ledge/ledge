@@ -610,6 +610,15 @@ describe('multi-machine connections', () => {
     client.fleet!.configure([LOCAL_MACHINE]);
     expect([...client.fleet!.operatorResults().keys()]).toEqual(['local']);
   });
+  it('fleet keeps how the merges ended per machine, none from a daemon that sends none, and drops a machine that goes', () => {
+    const { client, local, server } = setup();
+    const merge = { id: 'merge:1', key: 'https://gitlab.example/acme/shop/-/merge_requests/12', prId: 'gitlab.example/acme/shop#12', forge: 'gitlab' as const, ref: '!12', outcome: 'cancelled' as const, reason: 'pipeline', at: '2026-12-31T10:00:00.000Z' };
+    expect(client.fleet!.operatorMerges().size).toBe(0);
+    local.emit({ type: 'operator.state', notices: [], merges: [merge] }); server.emit({ type: 'operator.state', notices: [] });
+    expect([client.fleet!.operatorMerges().get('local'), client.fleet!.operatorMerges().get('server')]).toEqual([[merge], []]);
+    client.fleet!.configure([LOCAL_MACHINE]);
+    expect([...client.fleet!.operatorMerges().keys()]).toEqual(['local']);
+  });
   it('keeps each machine\'s usage; the threshold goes to every machine, « Compris » to those that hold the alert', () => {
     const { client, local, server } = setup();
     const alert = { id: 'claude|a1b2c3d4e5f6|five_hour|-|threshold|-', harness: 'claude' as const, account: 'a1b2c3d4e5f6', window: { kind: 'five_hour' as const, pct: 84, resetsAt: null }, level: 'threshold' as const, at: '2026-11-05T14:00:00.000Z' };

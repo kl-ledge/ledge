@@ -1,4 +1,4 @@
-import { openRigUpdateActs, joinPath, samePath, broadcastLabel, broadcastRecipient, BROADCAST_LABEL_MAX, BROADCAST_SESSIONS_MAX, ClientMessageSchema, MESSAGE_MAX, ContextPrefsSchema, isArchived, projectOf, IslandPrefsSchema, UsagePrefsSchema, type UsagePrefs, type UsageStateMessage, type OperatorNotice, type OperatorResult, type ForgeAction, type ForgeDeskMessage, type ForgeStateMessage, type PrDetail, type PrPerson, type RefusalCode, LEDGE_GIVER, ProjectsSchema, type Task, type IslandPrefs, type MobileState, type Projects, type ClientMessage, type Machine, type Routine, type ServerMessage, type Session, type Tool, type ImageUpload, type BrowserLive, type BrowserHand, type BrowserDialog } from '@ledge/protocol';
+import { openRigUpdateActs, joinPath, samePath, broadcastLabel, broadcastRecipient, BROADCAST_LABEL_MAX, BROADCAST_SESSIONS_MAX, ClientMessageSchema, MESSAGE_MAX, ContextPrefsSchema, isArchived, projectOf, IslandPrefsSchema, UsagePrefsSchema, type UsagePrefs, type UsageStateMessage, type OperatorNotice, type MergeEnd, type OperatorResult, type ForgeAction, type ForgeDeskMessage, type ForgeStateMessage, type PrDetail, type PrPerson, type RefusalCode, LEDGE_GIVER, ProjectsSchema, type Task, type IslandPrefs, type MobileState, type Projects, type ClientMessage, type Machine, type Routine, type ServerMessage, type Session, type Tool, type ImageUpload, type BrowserLive, type BrowserHand, type BrowserDialog } from '@ledge/protocol';
 import { createDaemonClient, type DaemonClient, type DaemonStatus } from './client';
 import { LOCAL_MACHINE, loadMachines, machineUrl, parseMachines, probeMachine, qualify, shellCommand, splitId, terminalCommand, type BroadcastResult, type MachineConfig, type MobileError, type MachineState } from './machines';
 import type { TokenSource } from './token';
@@ -300,6 +300,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   /** Each machine's last `operator.state` results (suivi des demandes 3A: a request delivered, said once), by machine id; a daemon
    *  that sends none has none. A machine that goes away takes its own. */
   let operatorResults: ReadonlyMap<string, OperatorResult[]> = new Map();
+  /** Each machine's last `operator.state` merges (how a merge asked for ahead ended, said once), by machine id. */
+  let operatorMerges: ReadonlyMap<string, MergeEnd[]> = new Map();
   /** Each machine's last `forge.state` (lot 8a), sessions qualified; a machine that falls takes its own out. */
   let forgeStates: ReadonlyMap<string, ForgeStateMessage> = new Map();
   /** The local daemon's `forge.desk`: the requests hidden and the files seen. */
@@ -443,7 +445,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   function apply(next: MachineConfig[]) {
     configuring = true;
     const before = [...peers.values()].map(p => ({ p, label: p.config.label })), selectedBefore = selected;
-    for (const [id, p] of peers) if (!next.some(c => !c.disabled && c.id === id && c.url === p.config.url && c.ssh === p.config.ssh)) { p.client.close(); p.off.forEach(off => off()); peers.delete(id); answerFailedForge(id, 'offline'); dropForge(id); answerFailedRoutines(id, 'offline'); setRoutines(id, null); dayLinks.drop(id); if (usage.has(id)) { const next = new Map(usage); next.delete(id); usage = next; } if (operatorNotices.has(id)) { const next = new Map(operatorNotices); next.delete(id); operatorNotices = next; } if (operatorResults.has(id)) { const next = new Map(operatorResults); next.delete(id); operatorResults = next; } if (owedPrefs.delete(id)) keepOwed(); }
+    for (const [id, p] of peers) if (!next.some(c => !c.disabled && c.id === id && c.url === p.config.url && c.ssh === p.config.ssh)) { p.client.close(); p.off.forEach(off => off()); peers.delete(id); answerFailedForge(id, 'offline'); dropForge(id); answerFailedRoutines(id, 'offline'); setRoutines(id, null); dayLinks.drop(id); if (usage.has(id)) { const next = new Map(usage); next.delete(id); usage = next; } if (operatorNotices.has(id)) { const next = new Map(operatorNotices); next.delete(id); operatorNotices = next; } if (operatorResults.has(id)) { const next = new Map(operatorResults); next.delete(id); operatorResults = next; } if (operatorMerges.has(id)) { const next = new Map(operatorMerges); next.delete(id); operatorMerges = next; } if (owedPrefs.delete(id)) keepOwed(); }
     configs = next;
     for (const id of [...remoteSeen.keys()]) if (!next.some(c => !c.disabled && c.id === id)) remoteSeen.delete(id);
     for (const c of active()) { const p = peers.get(c.id); if (p) p.config = c; else add(c); }
@@ -597,6 +599,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       // Not emitted: the message names no machine, so a front reads `operator()` instead of a mix of machines' notices.
       operatorNotices = new Map(operatorNotices).set(machine, m.notices);
       operatorResults = new Map(operatorResults).set(machine, m.results ?? []);
+      operatorMerges = new Map(operatorMerges).set(machine, m.merges ?? []);
       listeners.forEach(fn => fn()); return;
     }
     // The pull and merge requests (lot 8a): kept per machine, sessions qualified; an answer goes out once, from the machine asked.
@@ -1115,6 +1118,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       links: dayLinks.all,
       operator: () => operatorNotices,
       operatorResults: () => operatorResults,
+      operatorMerges: () => operatorMerges,
       prs: () => [...forgeStates].flatMap(([machine, st]) => st.prs.map(p => ({ ...p, machineId: machine }) as FleetPullRequest)),
       mine: () => [...forgeStates].flatMap(([machine, st]) => (st.mine ?? []).map(p => ({ ...p, machineId: machine }) as FleetPullRequest)),
       forges: () => [...forgeStates].flatMap(([machine, st]) => st.forges.map(f => ({ ...f, machineId: machine }) as FleetForgeStatus)),

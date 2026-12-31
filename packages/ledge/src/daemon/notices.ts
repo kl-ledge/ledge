@@ -1,4 +1,4 @@
-import { openDecision, type HumanAsk, type OperatorNotice, type OperatorResult, type Task } from '@ledge/protocol';
+import { openDecision, type HumanAsk, type MergeEnd, type OperatorNotice, type OperatorResult, type Task } from '@ledge/protocol';
 import { cut } from '../mobile/push/triggers.js';
 
 /*
@@ -8,6 +8,8 @@ import { cut } from '../mobile/push/triggers.js';
 
 const TEXT_MAX = 300;
 const OPTIONS_MAX = 3;
+/** As many as `operator.state` takes. */
+const MERGES_MAX = 20;
 /** A time that never changes, for an ask whose own times are unreadable: a notice must not differ between two calls. */
 const EPOCH = '1970-01-01T00:00:00.000Z';
 
@@ -43,14 +45,14 @@ export function noticesOf(asks: readonly HumanAsk[], tasks: readonly Task[] = []
   return out;
 }
 
-export interface NoticeState { notices: OperatorNotice[]; /** 3A, absent when none. */ results?: OperatorResult[] }
+export interface NoticeState { notices: OperatorNotice[]; /** 3A, absent when none. */ results?: OperatorResult[]; /** Absent when none. */ merges?: MergeEnd[] }
 /** The notices the island last got, and the delivered results beside them: told again only when they change, and replayed to a client
  *  that connects later. */
-export function createNoticeFeed(send: (n: NoticeState) => void): { tell(n: OperatorNotice[], results?: readonly OperatorResult[]): void; current(): NoticeState | undefined } {
+export function createNoticeFeed(send: (n: NoticeState) => void): { tell(n: OperatorNotice[], results?: readonly OperatorResult[], merges?: readonly MergeEnd[]): void; current(): NoticeState | undefined } {
   let last: NoticeState | undefined;
   return {
-    tell(n, results = []) {
-      const next: NoticeState = { notices: n, ...(results.length ? { results: [...results] } : {}) };
+    tell(n, results = [], merges = []) {
+      const next: NoticeState = { notices: n, ...(results.length ? { results: [...results] } : {}), ...(merges.length ? { merges: merges.slice(-MERGES_MAX) } : {}) };
       if (last !== undefined && JSON.stringify(next) === JSON.stringify(last)) return;
       last = next; send(next);
     },

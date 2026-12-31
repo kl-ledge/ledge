@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PushPayloadSchema, pendingKey, type HumanAsk, type Session } from '@ledge/protocol';
 import { topicOf } from '../src/mobile/push/notifier.js';
-import { decisionPayload, issueAlertPayload, pushFor, resolvedFor, rigAskPayload, safeTag } from '../src/mobile/push/triggers.js';
+import { decisionPayload, issueAlertPayload, mergeEndPayload, pushFor, resolvedFor, rigAskPayload, safeTag } from '../src/mobile/push/triggers.js';
 
 const T0 = '2026-10-09T18:00:00.000Z';
 const mk = (over: Partial<Session> = {}): Session => ({
@@ -114,5 +114,17 @@ describe('an urgent rig ask', () => {
     expect(p).toEqual({ v: 1, kind: 'question', title: 'Ledge', name: 'pilot-lead@ledge-dev', body: 'pilot-lead@ledge-dev · Fusionner #309 maintenant ?', url: '/#/ask/qitem-9', badge: 3, tag: 'ask-qitem-9' });
     expect(PushPayloadSchema.safeParse(p).success).toBe(true);
     expect(rigAskPayload(ask({ questions: [] }), 0).kind).toBe('request');
+  });
+});
+
+describe('mergeEndPayload', () => {
+  const of = (o: object) => PushPayloadSchema.parse(mergeEndPayload({ id: 'merge:1', key: 'k', prId: 'gitlab.example/acme/shop#12', forge: 'gitlab', ref: '!12', outcome: 'cancelled', at: '2026-12-31T10:00:00.000Z', ...o }, 1));
+  it('says how the merge ended in one sentence, and opens the request', () => {
+    expect(of({ reason: 'pipeline' })).toMatchObject({ kind: 'point', title: 'Ledge', body: 'Fusion annulée : !12. Le pipeline a échoué.', url: '/#/prs/gitlab.example%2Facme%2Fshop%2312', tag: 'merge_1' });
+    expect(of({ reason: 'commented', who: 'Lea' }).body).toBe('Fusion annulée : !12. Lea a écrit un commentaire.');
+    expect(of({ reason: 'to come' }).body).toBe('Fusion annulée : !12');
+    expect(of({ reason: 'forge' }).body).toBe('!12 : GitLab n’a pas confirmé la fusion : vérifie la MR.');
+    expect(of({ reason: 'forge', forge: 'github', ref: '#12' }).body).toBe('#12 : GitHub n’a pas confirmé la fusion : vérifie la PR.');
+    expect(of({ outcome: 'merged' }).body).toBe('!12 est fusionnée');
   });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ForgeActionSchema, prKey, type ForgeDelegate, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
+import { ForgeActionSchema, prKey, type ForgeDelegate, type MergeEnd, type PrDetail, type PrText, type PullRequest, type Session } from '@ledge/protocol';
 import type { Closed, CopyRequest } from '../src/daemon/forge/copies.js';
 import { createForgeDesk, DESK_KEEP_MS } from '../src/daemon/forge/desk.js';
 import { createMandates, lineIn, LOOK_AGAIN_MS, MERGE_WAIT_MS, type StartRequest } from '../src/daemon/forge/mandates.js';
@@ -26,7 +26,7 @@ function world() {
     threads: [{ id: 'd1', resolvable: true, resolved: false, file: 'src/a.ts', line: 2, comments: [said('1', 'pim', '2026-12-31T08:00:00.000Z', 'Why?')] }],
     files: [{ path: 'src/a.ts', added: 2, removed: 1, patch: PATCH }, { path: 'src/big.ts', added: 1, removed: 0, more: true }] };
   const w = {
-    pr, detail, said, listed: true, reads: 0, merges: [] as string[], asked: [] as CopyRequest[], removed: [] as string[], told: [] as Array<[string, string]>, starts: [] as StartRequest[], cancelled: [] as string[],
+    pr, detail, said, listed: true, reads: 0, merges: [] as string[], asked: [] as CopyRequest[], removed: [] as string[], told: [] as Array<[string, string]>, starts: [] as StartRequest[], cancelled: [] as string[], ends: [] as MergeEnd[],
     onMerge: async (): Promise<void> => { pr.state = 'merged'; }, onOpen: async (_o: CopyRequest): Promise<void> => {}, onClose: (_p: string): Closed => ({ removed: true }), onStart: async (): Promise<void> => {},
     sessions: new Map<string, Session>()
   };
@@ -43,7 +43,7 @@ function world() {
       },
       copies: { async open(o) { w.asked.push(o); await w.onOpen(o); return { path: `/copies/${w.asked.length}`, cloned: false }; }, async close(p) { w.removed.push(p); return w.onClose(p); } },
       async start(r) { w.starts.push(r); await w.onStart(); add('new', 'working'); return w.sessions.get('new')!; },
-      tell: (id, text) => { w.told.push([id, text]); return true; }, onCancelled: x => { w.cancelled.push(x.mergeAfter!.reason!); }
+      tell: (id, text) => { w.told.push([id, text]); return true; }, onEnded: e => { w.ends.push(e); if (e.outcome === 'cancelled') w.cancelled.push(e.reason!); }
     });
     return { desk, m };
   };
@@ -299,6 +299,37 @@ describe('merge afterwards', () => {
     await h.done(); expect(h.after().state).toBe('waiting');
     h.w.onMerge = async () => {}; await later(h);
     expect(h.after().state).toBe('merged');
+  });
+  it('how it ended is told once, kept until it is seen, also over a restart, and never with the words of a comment', async () => {
+    const h = await ready();
+    h.w.detail.mergeBlockers = ['approvals']; await h.done();
+    h.w.detail.threads[0]!.comments.push(h.w.said('2', 'pim', '2026-12-31T10:05:00.000Z', 'Not so fast'));
+    await later(h); await later(h);
+    const [end] = h.m.ended();
+    expect(end).toEqual({ id: expect.stringMatching(/^merge:/), key: KEY, prId: ID, forge: 'gitlab', ref: '!41', outcome: 'cancelled', reason: 'commented', who: 'pim', at: new Date(clock - LOOK_AGAIN_MS).toISOString() });
+    expect(JSON.stringify(h.desk.state())).not.toContain('merge:');
+    const b = h.w.boot(); await b.m.tick();
+    expect([b.m.ended(), h.w.ends]).toEqual([[end], [end]]);
+    await b.m.seen(URL_, 'merge:another'); expect(b.m.ended()).toEqual([end]);
+    await b.m.seen(URL_, end!.id); await b.m.seen(URL_, end!.id);
+    expect([b.m.ended(), h.w.boot().m.ended(), b.desk.mandate(KEY)!.mergeAfter!.state]).toEqual([[], [], 'cancelled']);
+  });
+  it('merged by Ledge or by someone on the site is told as merged; the owner\'s « Annuler » is not told', async () => {
+    const h = await ready(); await h.done();
+    expect([h.w.merges.length, h.w.ends.map(e => [e.outcome, e.reason])]).toEqual([1, [['merged', undefined]]]);
+    dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-')); clock = T0;
+    const b = await ready(); b.w.pr.state = 'merged'; await later(b); await later(b);
+    expect([b.w.merges, b.after().state, b.w.ends.map(e => e.outcome)]).toEqual([[], 'merged', ['merged']]);
+    dir = mkdtempSync(join(tmpdir(), 'ledge-mandates-')); clock = T0;
+    const c = await ready(); await c.m.cancelMerge(URL_); await later(c);
+    expect([c.w.ends, c.m.ended()]).toEqual([[], []]);
+  });
+  it('an end the disk refuses is not pushed: a restart would push it again', async () => {
+    const h = await ready();
+    h.w.detail.mergeBlockers = ['approvals']; await h.done(); h.w.detail.mergeBlockers = ['conflict'];
+    const { mkdirSync } = await import('node:fs'); mkdirSync(join(dir, 'desk.json.tmp')); writeFileSync(join(dir, 'desk.json.tmp', 'x'), '');
+    await later(h);
+    expect([h.after().state, h.w.ends]).toEqual(['cancelled', []]);
   });
   it('nothing goes when the desk cannot say that it was asked for', async () => {
     const h = await ready();

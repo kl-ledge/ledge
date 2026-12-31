@@ -1,7 +1,8 @@
 // The island's notices and the urgent asks' push, the daemon's own (#40, D11): pure, operator or not.
 import { describe, it, expect } from 'vitest';
 import { OperatorNoticeSchema, PushPayloadSchema, ServerMessageSchema, type BoardCard, type HumanAsk, type Task } from '@ledge/protocol';
-import { createAskWatch, createNoticeFeed, noticesOf } from '../src/daemon/notices.js';
+import type { MergeEnd } from '@ledge/protocol';
+import { createAskWatch, createNoticeFeed, noticesOf, type NoticeState } from '../src/daemon/notices.js';
 import { boardPushPayload, createBoardWatch, EVENING_HOUR, told } from '../src/daemon/boardNotices.js';
 import type { GateEnvelope } from '../src/daemon/openrigGate.js';
 import { createResultWatch, seeNews } from '../src/daemon/boardResults.js';
@@ -66,6 +67,14 @@ describe('noticesOf', () => {
 });
 
 describe('createNoticeFeed', () => {
+  it('sends how the merges ended beside the notices, the last twenty, and nothing of them when there are none', () => {
+    const sent: NoticeState[] = [], feed = createNoticeFeed(x => sent.push(x));
+    const merge = (i: number): MergeEnd => ({ id: `merge:${i}`, key: 'k', prId: 'h/a/b#1', forge: 'github', ref: '#1', outcome: 'merged', at: '2026-12-31T10:00:00.000Z' });
+    feed.tell([], [], [merge(1)]); feed.tell([], [], [merge(1)]); feed.tell([], [], []);
+    expect(sent).toEqual([{ notices: [], merges: [merge(1)] }, { notices: [] }]);
+    feed.tell([], [], Array.from({ length: 25 }, (_, i) => merge(i)));
+    expect([sent[2]!.merges!.length, sent[2]!.merges![19]!.id]).toEqual([20, 'merge:24']);
+  });
   const n = { id: 'decision:t1', kind: 'decision' as const, text: 't', priority: 'routine' as const, at: T(1) };
   it('sends a change once, not an unchanged list, and replays the last to a later client', () => {
     const sent: unknown[] = [];
