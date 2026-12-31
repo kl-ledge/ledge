@@ -1,3 +1,5 @@
+import { leave } from './leave.js';
+
 const USAGE = `ledge <claude|codex|cursor|agy> [--name <bot>] [-- args]     start an agent in a tracked session
 ledge attach [--read-only] <id>                              put this terminal on a running session
 ledge shell [--nonce <hex32>] <dir>                          print the line that starts your login shell in <dir> with Ledge's marks
@@ -92,7 +94,7 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-/** Every command but `hook` (index.ts runs that one without loading this file): runs it, then exits with its code. */
+/** Every command but `hook` (index.ts runs that one without loading this file): runs it, then exits with its code, its output written. */
 export function runCli(argv: string[]): void {
-  main(argv).then(code => process.exit(code), e => { console.error(`ledge: ${(e as Error).message}`); process.exit(1); });
+  void main(argv).catch((e: unknown) => { console.error(`ledge: ${(e as Error).message}`); return 1; }).then(leave);
 }

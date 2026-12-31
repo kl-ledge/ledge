@@ -5,7 +5,7 @@ import { useCallback, useMemo, type JSX } from 'react';
 import { daemonStore, type DaemonClient } from '@ledge/fleet';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { setPack } from '@ledge/ui/pack';
-import type { ClientMessage, Projects, Session, SessionLink, ThreadItem } from '@ledge/protocol';
+import type { ClientMessage, Projects, Session, SessionLink, Task, ThreadItem } from '@ledge/protocol';
 import './pointer';
 import { fakeBackend, fakeSurface, type FakeSurface } from './term-fakes';
 import type { Decisions } from '../src/fleet/decisions';
@@ -164,6 +164,18 @@ describe('one popup', () => {
     expect(popup()).toHaveAccessibleName("Ada's chat");
   });
 
+  it('says what still runs over the chat, a line per command, until it ends', () => {
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const background = [{ id: 'c1', label: 'pnpm test:e2e', since: ago(65) }, { id: 'c2', label: 'pnpm dev', since: ago(0) }];
+    const { rerender } = render(app([session('Ada', { background })]));
+    click(agent('Ada'));
+    expect(within(inside().getByRole('list', { name: 'Running scripts' })).getAllByRole('listitem').map(li => li.textContent)).toEqual(['pnpm test:e2efor 1 h 05', 'pnpm devfor less than 1 min']);
+    rerender(app([session('Ada', { state: 'working', background })]));
+    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+    rerender(app([session('Ada')]));
+    expect(inside().queryByRole('list', { name: 'Running scripts' })).toBeNull();
+  });
+
   it("a helper's thread, then its parent's with a click on the agent", () => {
     render(app([session('Ada', { state: 'working', helpers: [{ id: 'h1', kind: 'Explore', task: 'Look', state: 'working' }] })]));
     click(document.querySelector('button.board-moon')!);
@@ -287,10 +299,8 @@ describe('the view and the draft', () => {
     setDefaultView('terminal');
     render(app());
     const tab = (name: string) => inside().getByRole('tab', { name });
-    const icons = () => inside().getAllByRole('tab').map(el => el.querySelectorAll('svg').length);
     click(agent('Ada'));
     expect(tab('Terminal')).toHaveAttribute('aria-selected', 'true');
-    expect(icons()).toEqual([1, 1]);
     click(tab('Thread'));
     expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
     click(agent('Ada')); click(agent('Ada'));
@@ -444,8 +454,9 @@ describe('an exchange', () => {
     click(chip);
     expect(popup()).toHaveAccessibleName('Exchange between Ada and Ben');
     await waitFor(() => expect(inside().getAllByRole('article')).toHaveLength(2));
-    // The line's number: the day's, which the threads may not all hold.
-    expect(popup()!.querySelector('.board-popup-state')).toHaveTextContent(/^3 exchanges today$/);
+    // No open task between them: on their messages.
+    expect(inside().getByRole('tab', { name: 'Messages' })).toHaveAttribute('aria-selected', 'true');
+    expect(popup()).not.toHaveTextContent('today');
     // Logos, as on the board: no mascot.
     expect(popup()!.querySelectorAll('.conv-who .logo')).toHaveLength(2);
     expect(popup()!.querySelector('.conv-who [class*="bot"]')).toBeNull();
@@ -482,6 +493,92 @@ describe('an exchange', () => {
   });
 });
 
+describe('the open tasks', () => {
+  const before = (min: number) => new Date(Date.now() - min * 60_000 - 1000).toISOString();
+  const task = (id: string, title: string, giver: string, owner: string, o: Partial<Task> = {}): Task =>
+    ({ id, title, text: `${title}, in detail.`, giver, giverName: giver.replace('local:', ''), owner, ownerName: owner.replace('local:', ''), state: 'open', at: before(25), updatedAt: before(1), log: [{ at: before(25), by: 'x', what: 'given', op: 'give' }], ...o });
+  const A = 'local:ada', B = 'local:ben', C = 'local:cleo';
+  const taken = (min: number): Partial<Task> => ({ state: 'taken', log: [{ at: before(25), by: 'x', what: 'given', op: 'give' }, { at: before(min), by: 'x', what: 'taken', op: 'take' }] });
+  const TASKS = [task('t1', 'Write the page', A, B, taken(8)), task('t2', 'Read it again', B, A), task('t3', 'Old one', A, B, { state: 'done' }), task('t4', 'Elsewhere', C, B)];
+  const groups = () => [...popup()!.querySelectorAll('.board-tasks h3')].map(h => h.textContent);
+  const titles = () => [...popup()!.querySelectorAll('.board-task b')].map(b => b.textContent);
+  const tab = (name: string) => inside().getByRole('tab', { name });
+
+  it('come first in an exchange, those under way before the others, each with its detail', () => {
+    render(app(TEAM, { tasks: TASKS }));
+    click(screen.getByRole('button', { name: 'Ada and Ben: 1 running, 1 waiting' }));
+    expect(tab('Tasks 2')).toHaveAttribute('aria-selected', 'true');
+    expect(groups()).toEqual(['Running, 1', 'Waiting, 1']);
+    expect(titles()).toEqual(['Write the page', 'Read it again']);
+    expect([...popup()!.querySelectorAll('.board-task small')].map(s => s.textContent)).toEqual(['ada to ben · taken 8 min ago', 'ben to ada · given 25 min ago']);
+    const row = popup()!.querySelector('details')!;
+    expect(row.open).toBe(false);
+    expect(row).toHaveTextContent('Write the page, in detail.');
+    click(tab('Messages'));
+    expect(popup()!.querySelector('.board-tasks')).toBeNull();
+  });
+
+  it('an exchange open on its tasks stays there when the last one ends', () => {
+    const { rerender } = render(app(TEAM, { tasks: [TASKS[0]!] }));
+    click(screen.getByRole('button', { name: /^Ada and Ben:/ }));
+    rerender(app(TEAM, { tasks: [{ ...TASKS[0]!, state: 'done' }] }));
+    expect(tab('Tasks')).toHaveAttribute('aria-selected', 'true');
+    expect(popup()).toHaveTextContent('No task running or waiting.');
+  });
+
+  it("an agent's are a third tab of its chat, whoever gave them; the chat still opens on its usual view", () => {
+    const all = [...TASKS, task('t5', 'From the user', 'ledge', B, { giverName: 'Ledge' }), task('t6', 'From a script', 'local:ext:gw', B, { giverName: 'gw (hors Ledge)' }), task('t7', 'From afar', 'local:remote:x', B, { giverName: 'PC:Nova', ...taken(0) })];
+    render(app(TEAM, { tasks: all }));
+    click(agent('Ben'));
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal', 'Tasks 5']);
+    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
+    click(tab('Tasks 5'));
+    expect(titles()).toEqual(['Write the page', 'From afar', 'Elsewhere', 'From the user', 'From a script']);
+    expect(popup()).toHaveTextContent('Nova (PC) to ben · taken less than 1 min ago');
+    expect(popup()!.querySelector('.board-popup-body textarea')).toBeNull();
+    click(tab('Thread'));
+    expect(field()).toBeVisible();
+  });
+
+  it('the arrows go through the tabs, and take the focus along', () => {
+    render(app(TEAM, { tasks: TASKS }));
+    click(agent('Ben'));
+    act(() => tab('Thread').focus());
+    press('ArrowLeft');
+    expect(tab('Tasks 2')).toHaveFocus();
+    expect(groups()).toEqual(['Running, 1', 'Waiting, 1']);
+    // The page takes the focus for its field, as when it comes back from the terminal.
+    press('ArrowRight');
+    expect(tab('Thread')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  // The fleet knows the local daemon's tasks alone: nothing is told of another machine's, not even that there are none.
+  const far = session('Nas', { machineId: 'srv', machineName: 'NAS' });
+  far.id = 'srv:nas';
+
+  it('an agent of another machine has no tab for its tasks', () => {
+    render(app([...TEAM, far], { tasks: TASKS }));
+    click(agent('Nas'));
+    expect(inside().getAllByRole('tab').map(x => x.textContent)).toEqual(['Thread', 'Terminal']);
+  });
+
+  it.each([['srv:nas', B], [B, 'srv:nas']])('an exchange with one is its messages alone, without tabs (%s, %s)', (a, b) => {
+    const { container } = render(app([...TEAM, far], { links: [{ a, b, n: 3, at: soon() }], tasks: TASKS }));
+    click(screen.getByRole('button', { name: /^Read the exchange between .*Nas/ }));
+    expect(container.ownerDocument.querySelector('.board-popup.is-pair')).not.toBeNull();
+    expect(inside().queryByRole('tab')).toBeNull();
+    expect(popup()).not.toHaveTextContent('No task running or waiting.');
+    expect(popup()!.querySelector('.board-popup-body')!.childElementCount).toBeGreaterThan(0);
+  });
+
+  it("a relieved session's go to the one drawn in its place", () => {
+    const heir = session('Zed', { relieves: { id: B, name: 'Ben', at: soon() }, state: 'working' });
+    render(app([...TEAM.map(s => (s.name === 'Ben' ? { ...s, state: 'exited' as const } : s)), heir], { tasks: [TASKS[0]!] }));
+    click(agent('Zed'));
+    expect(tab('Tasks 1')).toBeVisible();
+  });
+});
+
 describe('beside its agent', () => {
   it('the board slides just enough, the popup follows the camera without a draw', () => {
     const sizes = [vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700), vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)];
@@ -493,10 +590,10 @@ describe('beside its agent', () => {
       const place = () => /(-?\d+)px (-?\d+)px/.exec(popup()!.style.translate)!.slice(1).map(Number) as [number, number];
       const middle = () => { const node = agent('Cleo').parentElement!, [x, , s] = world(); return (parseFloat(node.parentElement!.style.left) + parseFloat(node.style.left)) * s + x; };
       const [x] = place(), at = middle();
-      expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
+      expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
       // Its circle, then the space for the tail.
       expect(popup()!.dataset.side).toBe('right');
-      expect(x - at).toBeGreaterThanOrEqual(54);
+      expect(x - at).toBeGreaterThanOrEqual(36 * world()[2] + 13);
       const calls = drawn.mock.calls.length, env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
       env.IS_REACT_ACT_ENVIRONMENT = false;
       // Towards the side with room: at the stage's edge it stays whole.
@@ -536,7 +633,7 @@ describe('the stage changes size', () => {
     resize(900);
     expect(middle()).toBeCloseTo(675, 0);
     expect(popup()!.dataset.side).toBe('left');
-    expect(left() + 440).toBeLessThan(675 - 40);
+    expect(left() + 480).toBeLessThan(675 - 40);
   });
 
   it.each([['moved by hand', true], ['whole in its window', false]])('no side free, on a board %s: the board slides', (_, moved) => {
@@ -545,8 +642,10 @@ describe('the stage changes size', () => {
     if (moved) bring(400); else click(screen.getByRole('button', { name: /^Fit/ }));
     resize(700);
     const x = left(), at = middle();
-    expect(x).toBeGreaterThanOrEqual(14); expect(x + 440).toBeLessThanOrEqual(686);
-    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 440).toBeGreaterThan(50);
+    expect(x).toBeGreaterThanOrEqual(14); expect(x + 480).toBeLessThanOrEqual(686);
+    // Clear of its circle, with the space for the tail.
+    const zoom = Number(/scale\(([\d.]+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)![1]);
+    expect(popup()!.dataset.side === 'right' ? x - at : at - x - 480).toBeGreaterThanOrEqual(36 * zoom + 13);
   });
 });
 

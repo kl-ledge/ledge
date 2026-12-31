@@ -19,6 +19,8 @@ type PlanStatus = PlanDoc['status'];
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** « de Otto », « d’Iris ». */
 const deName = (n: string) => (/^[aeiouyhàâéèêîôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(n) ? `d’${n}` : `de ${n}`);
+/** How long something has lasted, in whole minutes: « moins d’1 min », « 6 min », « 1 h 05 », « 2 j ». */
+const lasted = (min: number) => (min < 1 ? 'moins d’1 min' : min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(min / 1440)} j`);
 const andList = (xs: readonly string[]) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(xs);
 /** A device in a sentence: a name the user gave is said bare, a model takes its article (« l'iPad », « cet iPad », « de l'iPad »). */
 const vowel = (w: string) => /^[aeiouyhàâéèêîôûAEIOUYHÀÂÉÈÊÎÔÛ]/.test(w);
@@ -57,7 +59,7 @@ export const fr = {
       outdated: (n: string) => `Impossible de déplacer ${n} : mettez à jour le daemon Ledge local, il ne sait pas encore garder l'ordre.`,
       stale: (n: string) => `${n} n'a pas été déplacé : la liste a changé entre-temps. Réessayez.`
     },
-    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name: string) => `Le rig ${name} sur la page OpenRig`, rigAsks: (n: number) => `${n} ${n > 1 ? 'demandes' : 'demande'}`, 
+    rigs: 'Rigs', kernel: 'Kernel', coordination: 'Coordination', rigOf: (name: string) => `Le rig ${name} sur la page OpenRig`, 
     label: 'Barre latérale', newSession: 'Nouvelle session', searchLabel: 'Rechercher une session',
     views: 'Vues', atelier: 'Atelier', projects: 'Projets', newProject: 'Nouveau projet', unassigned: 'Sans projet',
     machines: 'Machines', agents: (n: number) => plural(n, `${n} agent`, `${n} agents`), offline: 'hors ligne', seatStopped: 'arrêté', daemonUpdating: 'mise à jour du daemon', settings: 'Réglages', shortcuts: 'Raccourcis clavier',
@@ -1036,22 +1038,27 @@ export const fr = {
     actions: (name: string) => `Actions du projet ${name}`, actionsTitle: 'Actions du projet',
     edit: 'Modifier le projet', newSession: 'Nouvelle session', showAll: 'Voir tous les projets',
     helperSeat: (kind: string, parent: string, task: string) => `${kind}, sous-agent de ${parent} : ${task}`,
-    offline: 'Hors ligne',
-    watching: (n: number) => plural(n, `Je veille sur ${n} agent.`, `Je veille sur ${n} agents.`),
-    assistant: 'Votre assistant'
+    offline: 'Hors ligne'
   },
   /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
   board: {
     state: { work: 'Au travail', approval: 'Votre accord', question: 'Une question', free: 'Disponible', starting: 'Démarrage', error: 'Erreur', offline: 'Hors ligne' },
-    /** How long a free agent has been so, in whole minutes. */
-    free: (min: number) => (min < 1 ? 'Disponible à l’instant' : min < 60 ? `Disponible depuis ${min} min`
-      : min < 1440 ? `Disponible depuis ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `Disponible depuis ${Math.floor(min / 1440)} j`),
+    /** How long a free agent has been so, in whole minutes; short, so that the time is not cut under a small circle. */
+    free: (min: number) => (min < 1 ? 'Disponible' : `Disponible, ${lasted(min)}`),
+    /** A script its turn left running, since how many whole minutes. */
+    script: (min: number) => `Script, ${lasted(min)}`,
     working: (n: number) => `${n} au travail`, calm: 'au calme',
     /** The bar's counters: each word follows its number. */
     counts: 'Agents affichés', count: { work: () => 'au travail', wait: (n: number) => plural(n, 'vous attend', 'vous attendent'), free: (n: number) => plural(n, 'disponible', 'disponibles') },
-    pair: (a: string, b: string, n: number) => (n === 0 ? `${a} et ${b}` : `${a} et ${b}, ${plural(n, `${n} message`, `${n} messages`)} aujourd’hui`),
-    readPair: 'lire l’échange',
-    task: 'Tâche', openTask: (title: string) => `Tâche en cours : ${title}`,
+    /** On a line between two agents: their open tasks (`tasks.both`), else an envelope that opens their exchange. */
+    pair: (a: string, b: string, tasks: string) => `${a} et ${b} : ${tasks}`,
+    readPair: 'lire l’échange', readBetween: (a: string, b: string) => `Lire l’échange entre ${a} et ${b}`,
+    /** The open tasks, taken (« en cours ») or not yet (« en attente »): on the lines and in the popups. */
+    tasks: {
+      both: (running: number, waiting: number) => `${running} en cours, ${waiting} en attente`,
+      tab: (n: number) => (n > 0 ? `Tâches ${n}` : 'Tâches'), running: (n: number) => `En cours, ${n}`, waiting: (n: number) => `En attente, ${n}`,
+      none: 'Aucune tâche en cours ni en attente.', taken: (min: number) => `prise il y a ${lasted(min)}`, given: (min: number) => `donnée il y a ${lasted(min)}`
+    },
     hint: 'Ctrl + molette ou pincer pour zoomer, glisser le fond pour se déplacer, double-clic sur un projet pour le cadrer.',
     empty: { title: (name: string) => `Aucun agent dans ${name}`, body: (where: string) => `Le projet apparaîtra dès qu’une session démarre dans ${where}.`, noRepo: 'ce projet' },
     isolate: 'Isoler ce projet',
@@ -1064,10 +1071,10 @@ export const fr = {
     popup: {
       chat: (n: string) => `Chat ${deName(n)}`, pair: (a: string, b: string) => `Échange entre ${a} et ${b}`,
       helper: (kind?: string) => (kind ? `Sous-agent ${kind}` : 'Sous-agent'),
+      scripts: 'Scripts en cours', scriptSince: (min: number) => `depuis ${lasted(min)}`,
       tab: 'Ouvrir dans un onglet', close: 'Fermer le chat', closePair: 'Fermer l’échange', closeKey: 'Fermer (Échap)',
       open: (n: string) => `Ouvrir le chat ${deName(n)}`,
-      /** An exchange's number, the one on its line: messages, and the tasks handed over. */
-      today: (n: number) => `${plural(n, `${n} échange`, `${n} échanges`)} aujourd’hui`,
+      messages: 'Messages',
       /** The session being read gave its place to another; `relay` is also said over an agent that takes over. */
       relay: 'Relève', relieved: (n: string) => `${n} a pris la suite`
     }
@@ -1943,12 +1950,6 @@ export const fr = {
     prev: 'Précédente', prevTitle: 'Précédente (←)', skip: 'Passer', next: 'Suivant', nextTitle: 'Suivante (→)', finish: 'Terminer', finishTitle: 'Fermer', closeOne: 'Fermer',
     reopen: 'Revoir What’s up ?', palette: 'What’s up ? — revoir les nouveautés', paletteHint: (v: string, n: number) => `${v} · ${plural(n, `${n} vidéo`, `${n} vidéos`)}`
   },
-  /** The detached Atelier (#21): its own window, beside the session the main window keeps. */
-  detached: {
-    detach: 'Détacher l’Atelier', detachTitle: 'Ouvrir l’Atelier dans sa propre fenêtre',
-    away: 'L’Atelier est dans sa propre fenêtre', awayBody: 'Les sessions que vous y ouvrez s’affichent ici.',
-    show: 'Afficher l’Atelier', attach: 'Rattacher ici', attachTitle: 'Remettre l’Atelier dans la fenêtre principale'
-  },
   time: { seconds: (n: number) => `${n} s`, minutes: (n: number) => `${n} min`, hours: (n: number) => `${n} h`, locale: 'fr-FR' },
   /** The local daemon is away. */
   offline: 'Le daemon local est hors ligne.',
@@ -1962,9 +1963,6 @@ export const fr = {
   /** The IDE interface (preview): its switch in Settings › General, then each lot's own copy. */
   ide: {
     setting: 'Interface IDE (aperçu)',
-    /** The Atelier tab's bar (mockup atelierPage() `.abar`): its « Détacher ». */
-    atelierDetach: 'Détacher',
-    atelierBack: 'Ramener',
     /** R2: the same session's screen is shown in another group; this tab brings it back. */
     agentElsewhere: 'Terminal affiché dans l’autre groupe', showHere: 'Afficher ici',
     terminalTitle: (name: string) => `>_ ${name} · tmux`, termAttached: 'attaché', termReadOnly: 'lecture seule',

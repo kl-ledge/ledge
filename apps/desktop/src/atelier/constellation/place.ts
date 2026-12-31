@@ -1,7 +1,7 @@
 /** Where the constellation puts its agents and its zones: pure, in board units, and never a function of time. */
 
 export interface Spot { x: number; y: number }
-/** A zone's size and its places; `at`: seat → its place's index. `hub`: the seat at the centre, null in a row or once it left. */
+/** A zone's size and its places, one for each of its agents; `at`: seat → its place's index. `hub`: the seat at the centre, null in a row. */
 export interface ZonePlan { w: number; h: number; hub: string | null; slots: readonly Spot[]; at: ReadonlyMap<string, number> }
 
 /** Up to this many agents stand in a row; more surround the one who talks most. */
@@ -57,35 +57,64 @@ function bringTogether(ring: readonly number[], weights: readonly (readonly numb
   return order;
 }
 
+/** The places of `count` agents around a centre, which comes first. */
+function ellipseOf(count: number): Pick<ZonePlan, 'w' | 'h' | 'slots'> {
+  const rx = Math.max(270, count * 56), ry = Math.max(230, count * 36);
+  const centre: Spot = { x: rx + 140, y: ry + 125 };
+  // An even count is turned by half a step, so that nobody stands right above or below the centre.
+  const turn = -Math.PI / 2 + (count % 2 ? 0 : Math.PI / count);
+  const ellipse = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 2 * Math.PI + turn;
+    return { x: centre.x + rx * Math.cos(angle), y: centre.y + ry * Math.sin(angle) };
+  });
+  return { w: 2 * rx + 280, h: 2 * ry + 255, slots: [centre, ...ellipse] };
+}
+
 function planConstellation(seats: readonly string[], weight: (a: string, b: string) => number): ZonePlan {
   const weights = seats.map(() => seats.map(() => 0));
   for (let i = 1; i < seats.length; i++) for (let j = 0; j < i; j++) weights[i]![j] = weights[j]![i] = weight(seats[i]!, seats[j]!);
   const talk = weights.map(row => row.reduce((sum, w) => sum + w, 0));
   const [hub, ...others] = seats.map((_, i) => i).sort((a, b) => talk[b]! - talk[a]! || a - b);
-  const count = others.length;
-  const rx = Math.max(270, count * 56), ry = Math.max(230, count * 36);
-  const centre: Spot = { x: rx + 140, y: ry + 125 };
-  // An even count is turned by half a step, so that nobody stands right above or below the centre.
-  const turn = -Math.PI / 2 + (count % 2 ? 0 : Math.PI / count);
-  const ellipse = others.map((_, i) => {
-    const angle = (i / count) * 2 * Math.PI + turn;
-    return { x: centre.x + rx * Math.cos(angle), y: centre.y + ry * Math.sin(angle) };
-  });
-  const order = [hub!, ...bringTogether(others, weights, ellipse)];
+  const { slots, ...size } = ellipseOf(others.length);
+  const order = [hub!, ...bringTogether(others, weights, slots.slice(1))];
   return {
-    w: 2 * rx + 280, h: 2 * ry + 255, hub: seats[hub!]!, slots: [centre, ...ellipse],
+    ...size, hub: seats[hub!]!, slots,
     at: new Map(order.map((seat, place) => [seats[seat]!, place]))
   };
 }
 
+/** Fewer agents than places: the zone closes up on those who stay, in the order they stood, each as near as can be to where it was. */
+function closeUp(prev: ZonePlan, weight: (a: string, b: string) => number): ZonePlan {
+  const stood = (seat: string): Spot => prev.slots[prev.at.get(seat)!]!;
+  const seats = [...prev.at.keys()].sort((a, b) => prev.at.get(a)! - prev.at.get(b)!);
+  if (seats.length <= ROW_MAX) {
+    const across = seats.sort((a, b) => stood(a).x - stood(b).x || stood(a).y - stood(b).y);
+    return planRow(across, new Map());
+  }
+  const talk = (seat: string) => seats.reduce((sum, other) => (other === seat ? sum : sum + weight(seat, other)), 0);
+  const hub = prev.hub ?? seats.map(seat => ({ seat, talk: talk(seat) })).sort((a, b) => b.talk - a.talk)[0]!.seat;
+  const ring = seats.filter(seat => seat !== hub);
+  const { slots, ...size } = ellipseOf(ring.length);
+  // The two centres are laid one on the other: only the way around it counts.
+  const [was, now] = [prev.slots[CENTRE]!, slots[CENTRE]!];
+  const placeOf = (i: number, turn: number) => 1 + (i + turn) % ring.length;
+  const cost = (turn: number) => ring.reduce((sum, seat, i) => {
+    const from = stood(seat), to = slots[placeOf(i, turn)]!;
+    return sum + distance({ x: from.x - was.x, y: from.y - was.y }, { x: to.x - now.x, y: to.y - now.y });
+  }, 0);
+  const [best] = ring.map((_, turn) => ({ turn, cost: cost(turn) })).sort((a, b) => a.cost - b.cost || a.turn - b.turn);
+  return { ...size, hub, slots, at: new Map([[hub, CENTRE], ...ring.map((seat, i) => [seat, placeOf(i, best!.turn)] as const)]) };
+}
+
 /**
- * The places of a zone's agents. Without `prev`, a full plan. With it nobody who is already placed moves, whatever the weights:
- * a leaver frees its place and a newcomer takes the free one closest to those it talks to; only a newcomer without any free place
- * has the zone planned again. The centre is for one who talks: a newcomer nobody wrote to yet takes it only when nothing else is free.
+ * The places of a zone's agents, as many as they are. Without `prev`, a full plan. With it, the same number of agents moves nobody,
+ * whatever the weights: one who comes as another leaves takes the free place closest to those it talks to. Fewer close up in the order
+ * they stood, unless `hold` keeps their places free for now; more have the zone planned again. The centre is for one who talks: a newcomer nobody wrote to yet takes it only when
+ * nothing else is free.
  */
-export function planZone(seats: readonly string[], weight: (a: string, b: string) => number, prev?: ZonePlan): ZonePlan {
+export function planZone(seats: readonly string[], weight: (a: string, b: string) => number, prev?: ZonePlan, hold = false): ZonePlan {
   const known = prev ? seats.filter(s => prev.at.has(s)) : [];
-  if (prev && known.length === seats.length && known.length === prev.at.size) return prev;
+  if (prev && known.length === seats.length && known.length === prev.at.size && (hold || prev.slots.length === seats.length)) return prev;
   if (!prev || seats.length > prev.slots.length) {
     // A row only grows out of a shorter one, whose places it keeps.
     return seats.length > ROW_MAX ? planConstellation(seats, weight) : planRow(seats, prev?.at ?? new Map());
@@ -108,7 +137,8 @@ export function planZone(seats: readonly string[], weight: (a: string, b: string
     free.delete(best);
   }
   const hub = hasCentre ? [...at].find(([, place]) => place === CENTRE)?.[0] ?? null : null;
-  return { ...prev, hub, at };
+  const next = { ...prev, hub, at };
+  return seats.length < slots.length && !hold ? closeUp(next, weight) : next;
 }
 
 const ZONE_GAP_X = 70, ZONE_GAP_Y = 60;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { Session, SessionLink, Task } from '@ledge/protocol';
-import { boardLinks, CHIP_HALF, chipOn, chipSpot, curveOf, HOT_MS, pointOn, type Curve } from '../src/atelier/constellation/links';
+import { boardLinks, CHIP_HALF, chipNear, chipOn, chipSpot, curveOf, HOT_MS, pointOn, type Curve } from '../src/atelier/constellation/links';
 
 // Local times, as « today » is the local date.
 const NOW = new Date(2026, 0, 5, 12, 0).getTime();
@@ -22,7 +22,7 @@ describe('the lines of the board', () => {
   it('hot under ten minutes, then old', () => {
     expect(HOT_MS).toBe(600_000);
     const [fresh, old] = lines({ links: [link(A, B, 3, HOT_MS - 1), link(A, C, 2, HOT_MS)] });
-    expect(fresh).toEqual({ key: `${A}\n${B}`, a: A, b: B, count: 3, at: NOW - HOT_MS + 1, hot: true, task: null });
+    expect(fresh).toEqual({ key: `${A}\n${B}`, a: A, b: B, count: 3, at: NOW - HOT_MS + 1, hot: true, task: null, running: 0, waiting: 0 });
     expect([old!.count, old!.hot]).toEqual([2, false]);
   });
 
@@ -33,13 +33,23 @@ describe('the lines of the board', () => {
 
   it('an open task has its line without any message', () => {
     const open = task('t', B, A, { state: 'taken' });
-    expect(lines({ tasks: [open] })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 0, at: 0, hot: false, task: open }]);
+    expect(lines({ tasks: [open] })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 0, at: 0, hot: false, task: open, running: 1, waiting: 0 }]);
   });
 
   it('shows the latest open task of a pair, on the line of its messages', () => {
     const old = task('old', A, B, { updatedAt: ago(60_000) }), latest = task('new', B, A);
     const [line] = lines({ links: [link(A, B, 4, 0)], tasks: [latest, old] });
     expect([line!.count, line!.task?.id]).toEqual([4, 'new']);
+  });
+
+  it('counts every open task of a pair, both ways, taken or not; the closed ones are out', () => {
+    const tasks = [task('t', A, B, { state: 'taken' }), task('u', B, A, { state: 'taken' }), task('v', A, B), task('w', A, B, { state: 'done' }), task('x', A, C)];
+    expect(lines({ links: [link(A, B, 9, 0)], tasks }).map(l => [l.b, l.count, l.running, l.waiting])).toEqual([[B, 9, 2, 1], [C, 0, 0, 1]]);
+  });
+
+  it('counts the tasks of a whole relay chain under the session drawn', () => {
+    const drawn = new Map([['local:a0', A], [A, A], [B, B]]);
+    expect(lines({ drawn, tasks: [task('t', B, 'local:a0', { state: 'taken' }), task('u', A, B)] }).map(l => [l.running, l.waiting])).toEqual([[1, 1]]);
   });
 
   it('a task given back loses it', () => {
@@ -57,7 +67,7 @@ describe('the lines of the board', () => {
   it('falls back on lastMessage with an older daemon', () => {
     // The peer is the daemon's own id: the fleet's is on the sender's machine. Both ways still count 1.
     const sessions = [sent(A, 'b', 1000), sent(B, 'a', 2000), sent(C, undefined, 0)];
-    expect(lines({ links: null, sessions })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 1, at: NOW - 1000, hot: true, task: null }]);
+    expect(lines({ links: null, sessions })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 1, at: NOW - 1000, hot: true, task: null, running: 0, waiting: 0 }]);
   });
 
   it('falls back per pair, beside a daemon that sends links', () => {
@@ -77,7 +87,7 @@ describe('the lines of the board', () => {
   it('adds up a relay chain under the session drawn, without a line to itself', () => {
     const drawn = new Map([['local:a0', A], [A, A], [B, B]]);
     const links = [link('local:a0', B, 2, 5000), link(A, B, 1, 1000), link(A, 'local:a0', 7, 0)];
-    expect(lines({ links, drawn })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 3, at: NOW - 1000, hot: true, task: null }]);
+    expect(lines({ links, drawn })).toEqual([{ key: `${A}\n${B}`, a: A, b: B, count: 3, at: NOW - 1000, hot: true, task: null, running: 0, waiting: 0 }]);
     expect(brief({ drawn, sessions: [sent('local:a0', 'b', 0)], tasks: [task('t', B, 'local:a0')] })).toEqual([[A, B, 1]]);
   });
 });
@@ -165,6 +175,12 @@ describe('the count\'s place', () => {
 
   it('has no place when everything near its line is covered', () => {
     expect(chipSpot(c, [{ x0: -400, y0: -400, x1: 1400, y1: 400 }])).toBeNull();
+  });
+
+  it('a task\'s count goes beside its line rather than over a name, even nearer another line', () => {
+    const wall = { x0: -100, y0: -10, x1: 1100, y1: 10 }, along = (y: number): Curve => ({ from: { x: 0, y }, mid: { x: 500, y }, to: { x: 1000, y } });
+    expect(chipSpot(c, [wall], 1, CHIP_HALF.w, [c, along(-40), along(40)])).toBeNull();
+    expect(covers(chipNear(c, [wall]), wall)).toBe(false);
   });
 
   it('asked for all the same, covers the edge of a label rather than its middle', () => {

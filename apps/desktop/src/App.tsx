@@ -1053,15 +1053,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const title = (tab: Tab) => tabTitle(tab, { session: id => known.find(s => s.id === id), t, machine: id => machines.find(m => m.id === id)?.label, shell: shellName, pr: id => prOf(id)?.ref, routine: ref => findRoutine(routines, ref)?.name });
   /** The whole title and the whole path, a free shell's tab's tooltip (#299). */
   const shellTip = (tab: Tab) => { const f = tab.kind === 'terminal' && tab.ref.startsWith('shell:') ? termStore.free(tab.ref) : undefined; return f?.cwd ? `${f.title} — ${f.cwd}` : undefined; };
-  // The main window's active group, kept while the focus is in a detached window: where « Ramener » gives the atelier back.
-  const mainFocus = useRef<string | null>(null);
-  if (ws.groups.some(g => g.id === ws.focus && g.window === MAIN)) mainFocus.current = ws.focus;
-  // « Détacher » (v27): the atelier tab, alone, in a new window; « Ramener », back to the main window's active group.
-  const detachAtelier = () => wsStore.update(w => moveTab(w, keyOf(ATELIER_TAB), { window: 'new' }));
-  const attachAtelier = () => wsStore.update(w => {
-    const main = w.groups.find(g => g.id === mainFocus.current && g.window === MAIN) ?? w.groups.find(g => g.window === MAIN)!;
-    return moveTabTo(w, keyOf(ATELIER_TAB), { group: main.id });
-  });
   // A detached window's name (lot 9, v27): « Pim · ledge » for a session, « dev-front · ledge-dev » for a seat, else the tab's title.
   const windowTitle = (tab: Tab) => {
     const s = tab.kind === 'session' || tab.kind === 'seat' ? known.find(x => x.id === tab.ref) : undefined;
@@ -1139,7 +1130,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         return s ? <AgentTerminalPlace client={fleetClient} session={s} notify={notify} readOnly={s.rig != null} onOpenSession={() => dispatch({ type: 'open', id: s.id })} /> : null;
       }
       // The atelier as it is, under the bar the old top bar gave it (lot 6): its filter, « Projets | Rigs », the subagents, the
-      // animations, « Détacher ». Detached, the tab says where it went (no bar).
+      // animations.
       if (tab.kind === 'atelier') {
         const pf = tnav.place.kind === 'settings' ? tnav.place.back.project : tnav.place.project;
         const fp = pf === 'all' || pf === 'none' ? null : projects?.projects.find(x => x.id === pf);
@@ -1147,13 +1138,11 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           <div className="ide-atelier">
             <IdeAtelierBar filter={pf === 'all' ? null : { name: fp?.name ?? t.side.unassigned, color: fp?.color ?? null }} onClearFilter={() => dispatch({ type: 'home', project: 'all' })}
               countersRef={setCountersAt} grouping={offersRigs(sessions, sidebarOpenRig?.installed) ? grouping : null} onGrouping={setGrouping}
-              helpers={nav.helpers} onHelpers={() => dispatch({ type: 'helpers' })} paused={nav.paused} onPaused={() => dispatch({ type: 'paused' })}
-              {...(windowOf(ws, keyOf(ATELIER_TAB)) === MAIN ? { onDetach: detachAtelier } : { onAttach: attachAtelier })} />
+              helpers={nav.helpers} onHelpers={() => dispatch({ type: 'helpers' })} paused={nav.paused} onPaused={() => dispatch({ type: 'paused' })} />
             <AtelierTab client={fleetClient} counters={countersAt} page={chatPage} reading={popupChat} archived={fleetView.archived} machines={machines} nav={tnav} dispatch={dispatch} sessions={sessions} projects={treeProjects} order={order} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={sessionMenu}
               onRename={sessionMenu.rename} onRevealCurrent={() => setRevealCurrent(n => n + 1)} onShell={shellOf} onChanges={(s, path) => changesFrom(tab, s, path)} canShowScreen={canShowScreen}
               onOpenTab={({ session: s, helper, view, where }) => { dispatch({ type: 'open', id: s.id, ...(helper !== undefined && { helper }), ...(where && { where }) }); wsStore.update(w => setView(w, keyOf(sessionTab(s)), view)); }}
-              tasks={tasksApi.tasks} broadcast={canBroadcast(machines)} requests={openRequests(asks)}
-              onRequests={() => onLayout({ type: 'showView', view: 'rigs' })} />
+              tasks={tasksApi.tasks} broadcast={canBroadcast(machines)} />
           </div>
         );
       }

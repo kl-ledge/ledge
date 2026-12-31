@@ -89,7 +89,7 @@ export function floor(page: Page, near: Spot | null = null): Promise<Spot> {
     const r = el.getBoundingClientRect(), page = el.ownerDocument;
     const free = (x: number, y: number) => {
       const hit = page.elementFromPoint(x, y);
-      return !!hit && el.contains(hit) && !hit.closest('[data-agent],.board-chip,.board-popup,.zoom-controls,.ledge-desk,.board-say,[data-grip],button');
+      return !!hit && el.contains(hit) && !hit.closest('[data-agent],.board-chip,.board-popup,.zoom-controls,.board-say,[data-grip],button');
     };
     for (let y = r.top + 120; y < r.bottom - 80; y += 9) for (let x = r.left + 20; x < r.right - 20; x += 9)
       if ([[0, 0], [gap, 0], [-gap, 0], [0, gap], [0, -gap]].every(([dx, dy]) => free(x + dx!, y + dy!))) {

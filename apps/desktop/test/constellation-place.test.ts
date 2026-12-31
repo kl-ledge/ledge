@@ -59,31 +59,58 @@ describe('planZone', () => {
     expect(planZone([...seats].reverse(), silence, p)).toBe(p);
   });
 
-  it("a leaver's place goes to the next one, nobody moves", () => {
+  it('a zone takes the size of its agents again after an exit, down to a row and to one', () => {
+    let here = names(9), p = planZone(here, silence);
+    while (here.length > 1) {
+      here = here.filter((_, i) => i !== Math.floor(here.length / 2));
+      p = planZone(here, silence, p);
+      const fresh = planZone(here, silence);
+      expect([p.w, p.h, p.slots], `${here.length} agents`).toEqual([fresh.w, fresh.h, fresh.slots]);
+      expect([...p.at.values()].sort((x, y) => x - y)).toEqual(here.map((_, i) => i));
+    }
+  });
+
+  it('after an exit the centre stays, and the others keep their order around it', () => {
+    const p = planZone(names(9), talk({ 's0-s1': 3 }));
+    const ring = (q: ZonePlan) => [...q.at].filter(([, place]) => place !== 0).sort((a, b) => a[1] - b[1]).map(([s]) => s);
+    const gone = ring(p)[3]!;
+    const left = planZone(names(9).filter(s => s !== gone), silence, p);
+    expect(left.hub).toBe(p.hub);
+    const [was, now] = [ring(p).filter(s => s !== gone), ring(left)], turn = now.indexOf(was[0]!);
+    expect([...now.slice(turn), ...now.slice(0, turn)]).toEqual(was);
+    // Turned as little as can be: nobody goes across the zone.
+    const from = (q: ZonePlan, s: string) => ({ x: spot(q, s).x - q.slots[0]!.x, y: spot(q, s).y - q.slots[0]!.y });
+    for (const s of now) expect(apart(from(p, s), from(left, s)), s).toBeLessThan(p.w / 4);
+  });
+
+  it('one who comes as another leaves takes its place, nobody moves', () => {
     const p = planZone(names(6), talk({ 's0-s1': 3 }));
-    const left = planZone(names(6).filter(s => s !== 's3'), silence, p);
+    const next = planZone([...names(6).filter(s => s !== 's3'), 'new'], silence, p);
     const { s3, ...others } = places(p);
-    expect(places(left)).toEqual(others);
-    expect([left.w, left.h]).toEqual([p.w, p.h]);
-    expect(places(planZone([...left.at.keys(), 'new'], silence, left))).toEqual({ ...others, new: s3 });
+    expect(places(next)).toEqual({ ...others, new: s3 });
+    expect([next.w, next.h]).toEqual([p.w, p.h]);
   });
 
   it('a newcomer takes the free place closest to those it talks to', () => {
     const p = planZone(names(9), silence);
-    const ring = names(9).filter(s => s !== p.hub);
-    const gone = [ring[0]!, ring[4]!];
-    const holes = planZone(names(9).filter(s => !gone.includes(s)), silence, p);
-    for (const [friend, place] of [[ring[1]!, ring[0]!], [ring[5]!, ring[4]!]] as const) {
-      const next = planZone([...holes.at.keys(), 'new'], talk({ [`new-${friend}`]: 4 }), holes);
-      expect(spot(next, 'new')).toEqual(spot(p, place));
-    }
+    const ring = names(9).filter(s => s !== p.hub), gone = [ring[0]!, ring[4]!];
+    const next = planZone([...names(9).filter(s => !gone.includes(s)), 'x', 'y'], talk({ [`x-${ring[5]!}`]: 4, [`y-${ring[1]!}`]: 4 }), p);
+    expect([spot(next, 'x'), spot(next, 'y')]).toEqual([spot(p, ring[4]!), spot(p, ring[0]!)]);
   });
 
-  it('the centre left empty has no hub until someone takes it', () => {
-    const p = planZone(names(4), talk({ 's2-s0': 1, 's2-s1': 1 }));
-    const left = planZone(['s0', 's1', 's3'], silence, p);
-    expect([p.hub, left.hub]).toEqual(['s2', null]);
-    expect(planZone(['s0', 's1', 's3', 'new'], silence, left).hub).toBe('new');
+  it('once the centre left, the one who talks most of those who stay takes it', () => {
+    const p = planZone(names(6), talk({ 's2-s0': 9, 's2-s1': 9 }));
+    expect(p.hub).toBe('s2');
+    expect(planZone(['s0', 's1', 's3', 's4', 's5'], talk({ 's4-s0': 2, 's4-s1': 1 }), p).hub).toBe('s4');
+  });
+
+  it('a constellation that becomes a row reads from left to right as it stood', () => {
+    const p = planZone(names(5), silence);
+    const here = names(5).filter(s => s !== p.hub).slice(0, 3);
+    const row = planZone(here, silence, p);
+    expect([row.w, row.h, row.hub]).toEqual([800, 310, null]);
+    const across = (q: ZonePlan) => [...here].sort((a, b) => spot(q, a).x - spot(q, b).x || spot(q, a).y - spot(q, b).y);
+    expect(across(row)).toEqual(across(p));
   });
 
   it('a row that grows keeps its first agents where they are', () => {
@@ -91,20 +118,16 @@ describe('planZone', () => {
     expect(places(planZone(['new', 'b', 'a'], silence, two))).toEqual({ ...places(two), new: { x: 630, y: 150 } });
   });
 
-  it('a row that grows moves nobody', () => {
-    const left = planZone(['b'], silence, planZone(['a', 'b'], silence));
-    const grown = planZone(['c', 'd', 'b'], silence, left);
-    expect(places(grown)).toEqual({ c: { x: 170, y: 150 }, b: spot(left, 'b'), d: { x: 630, y: 150 } });
+  it('a row that loses its first closes up, in its order', () => {
+    const left = planZone(['b', 'c'], silence, planZone(['a', 'b', 'c'], silence));
+    expect(places(left)).toEqual({ b: { x: 170, y: 150 }, c: { x: 400, y: 150 } });
   });
 
   it('a silent newcomer leaves the empty centre to one who talks', () => {
     const p = planZone(names(6), silence);
     const [hub, gone] = [p.hub!, names(6).find(s => s !== p.hub)!];
-    const holes = planZone(names(6).filter(s => s !== hub && s !== gone), silence, p);
-    const quiet = planZone([...holes.at.keys(), 'quiet'], silence, holes);
-    expect([quiet.hub, spot(quiet, 'quiet')]).toEqual([null, spot(p, gone)]);
-    // The centre is the only place left: it is taken rather than have everybody move.
-    expect(planZone([...quiet.at.keys(), 'other'], silence, quiet).hub).toBe('other');
+    const next = planZone([...names(6).filter(s => s !== hub && s !== gone), 'quiet', 'other'], silence, p);
+    expect([spot(next, 'quiet'), next.hub]).toEqual([spot(p, gone), 'other']);
   });
 
   it('keeps its promises through a day of arrivals and departures', () => {
@@ -125,10 +148,9 @@ describe('planZone', () => {
       expect(new Set(plan.at.values()).size).toBe(here.length);
       const spots = here.map(s => spot(plan, s));
       for (const [i, a] of spots.entries()) for (const b of spots.slice(0, i)) expect(apart(a, b)).toBeGreaterThanOrEqual(190);
-      if (here.length <= was.slots.length) {
-        expect(plan.slots).toBe(was.slots);
-        for (const s of here) if (was.at.has(s)) expect(plan.at.get(s)).toBe(was.at.get(s));
-      }
+      // The zone is always as large as its agents ask, and the same number moves nobody.
+      expect(plan.slots).toHaveLength(here.length);
+      if (here.length === was.slots.length) for (const s of here) if (was.at.has(s)) expect(plan.at.get(s)).toBe(was.at.get(s));
     }
     expect(largest).toBe(30);
   });

@@ -271,18 +271,37 @@ test('a bottom-panel terminal let go outside the window opens alone in a new win
   expect(m.groups.find(g => g.window !== 'main')!.tabs[0]).toMatch(/^terminal:shell:/);
 });
 
-test('the atelier: « Detach » sends its tab alone to a new window, « Bring back » gives it back to the main window', async ({ page }) => {
+test('the atelier: the menu of its tab, and the palette, send it alone to a new window, and give it back to the main window', async ({ page }) => {
+  const command = async (where: Page, name: string) => {
+    await where.keyboard.press('Control+k');
+    await where.keyboard.type(`>${name}`);
+    await where.getByRole('option', { name }).click();
+  };
   await boot(page);
   await open(page, 'Otto');
   await tabs(page).filter({ hasText: 'Atelier' }).click();
   const popped = page.context().waitForEvent('page');
-  await page.locator('.ide-abar').getByRole('button', { name: 'Detach' }).click();
+  await tabs(page).filter({ hasText: 'Atelier' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Open in new window' }).click();
   const pop = await popped;
   await expect(pop.locator('.ide-popout-bar .ide-wtitle')).toHaveText('Atelier');
   const closed = pop.waitForEvent('close');
-  await pop.locator('.ide-abar').getByRole('button', { name: 'Bring back' }).click();
+  await tabs(pop).filter({ hasText: 'Atelier' }).click({ button: 'right' });
+  await pop.getByRole('menuitem', { name: 'Bring back to the main window' }).click();
   await closed;
   const m = await model(page);
   expect(m.windows).toEqual(['main']);
   expect(m.groups[0]!.tabs).toContain('atelier:main');
+
+  // The same two gestures from the palette, which acts on the tab in front, wherever its window is.
+  await tabs(page).filter({ hasText: 'Atelier' }).click();
+  const again = page.context().waitForEvent('page');
+  await command(page, 'Active tab: open in new window');
+  const second = await again;
+  await expect(second.locator('.board-stage')).toBeVisible();
+  const gone = second.waitForEvent('close');
+  await command(page, 'Active tab: bring back to the main window');
+  await gone;
+  expect((await model(page)).windows).toEqual(['main']);
+  await expect(page.locator('.ide-atelier .board-stage')).toBeVisible();
 });

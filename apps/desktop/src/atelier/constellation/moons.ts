@@ -15,3 +15,5 @@ export function moonsOf(helpers: number, r: number): Spot[] {
     return { x: (r + MOON_GAP) * Math.cos(angle), y: (r + MOON_GAP) * Math.sin(angle) };
   });
 }
+/** The terminal's mark of a script still running, from its agent's centre (constellation.css, .board-ring > i). */
+export const SCRIPT_MARK = { x: 34, y: 34, r: 14 };
