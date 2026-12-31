@@ -75,3 +75,20 @@ test('at most four thumbnails, then « + 3 » opens the rest', async ({ page }) 
   await page.getByRole('button', { name: '+ 3' }).click();
   await expect(page.getByRole('dialog', { name: c.images.view })).toContainText('a.png'.replace('a', 'c'));
 });
+
+test('opened while the link is down, a question shows its images once it is back', async ({ page }) => {
+  test.setTimeout(60_000);
+  h.daemon.asks = [ask(2)];
+  await opened(page, 'dark');
+  await expect(page.locator('[data-thumbs] img')).toHaveCount(2);
+  // Another question, never opened: its images are not here yet when the relay goes.
+  h.daemon.asks = [{ ...ask(4), id: 'qitem-43', summary: 'Seconde maquette' }];
+  await h.pc.send({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: h.daemon.asks });
+  await page.evaluate(() => { location.hash = '#/rigs'; });
+  await expect(page.getByRole('link', { name: 'Seconde maquette' })).toBeVisible();
+  await h.stopRelay();
+  await page.getByRole('link', { name: 'Seconde maquette' }).click();
+  await expect(page.locator('[data-thumb="loading"]').first()).toBeVisible();
+  await h.startRelay();
+  await expect(page.locator('[data-thumbs] img')).toHaveCount(4, { timeout: 40_000 });
+});

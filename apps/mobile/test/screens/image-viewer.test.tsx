@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { AttachmentRef } from '@ledge/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageViewer } from '../../src/ui/ImageViewer';
+import { PhoneThumbs } from '../../src/ui/PhoneThumbs';
 import { setup } from './setup';
 
 const ID = 'e'.repeat(64);
@@ -39,5 +40,37 @@ describe('Partager', () => {
     await opened();
     fireEvent.click(await screen.findByRole('button', { name: 'Partager' }));
     expect(share).toHaveBeenCalledWith({ files: [expect.any(File)] });
+  });
+});
+
+describe('a link that was down', () => {
+  const answer = (t: ReturnType<typeof setup>, n: number) => act(() => t.deliver({ type: 'attachment.data', requestId: t.of('attachment.get')[n]!.requestId, attachment: ID, mime: 'image/png', data: 'AAAA' }));
+  const shown = () => document.querySelector('[data-thumb]')?.getAttribute('data-thumb');
+
+  it('opened before the link is back, an image comes with it', async () => {
+    const t = setup();
+    act(() => t.set('pc_offline'));
+    render(<PhoneThumbs store={t.store} refs={[REF]} />);
+    await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+    expect(shown()).toBe('loading');
+    act(() => t.set('ready'));
+    await waitFor(() => expect(t.of('attachment.get')).toHaveLength(1));
+    answer(t, 0);
+    await waitFor(() => expect(shown()).toBe('ready'));
+  });
+
+  it('lost while an image was on its way, it is asked again; one the PC refused is not', async () => {
+    const t = setup();
+    render(<PhoneThumbs store={t.store} refs={[REF]} />);
+    await waitFor(() => expect(t.of('attachment.get')).toHaveLength(1));
+    act(() => t.set('pc_offline'));
+    act(() => t.set('ready'));
+    await waitFor(() => expect(t.of('attachment.get')).toHaveLength(2));
+    act(() => t.deliver({ type: 'attachment.error', requestId: t.of('attachment.get')[1]!.requestId, reason: 'not_found' }));
+    await waitFor(() => expect(shown()).toBe('failed'));
+    act(() => t.set('pc_offline'));
+    act(() => t.set('ready'));
+    await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+    expect(t.of('attachment.get')).toHaveLength(2);
   });
 });

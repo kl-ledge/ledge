@@ -475,6 +475,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     asksAsked = false;
     routinesAsked = false;
     detailAsks.clear();
+    images.back();
   }
 
   function onLost() {
