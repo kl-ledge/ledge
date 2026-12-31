@@ -654,6 +654,68 @@ describe('where a bubble stands', () => {
     for (const spy of [...spies, ...sizes]) spy.mockRestore();
   });
 
+  describe('and an agent’s circle', () => {
+    /** Bubbles of 200 × 60 on a stage of 1000 × 1000 whose edge is at 0, 0. */
+    let spies: { mockRestore(): void }[] = [];
+    beforeEach(async () => {
+      await new Promise(done => setTimeout(done, 0));
+      spies = [...[['offsetHeight', 60], ['offsetWidth', 200]].map(([k, v]) => vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.board-say') ? v as number : 0; })),
+        ...(['clientWidth', 'clientHeight'] as const).map(k => vi.spyOn(HTMLElement.prototype, k, 'get').mockReturnValue(1000))];
+    });
+    afterEach(() => { for (const spy of spies) spy.mockRestore(); });
+    const stage = () => document.querySelector<HTMLElement>('.board-stage')!;
+    /** The centre of an agent's circle, in the window. */
+    const centre = (name: string) => {
+      const el = agent(name).parentElement!, z = el.closest<HTMLElement>('.board-zone')!, r = parseFloat(el.querySelector<HTMLElement>('.board-ring')!.style.width) / 2;
+      const [, x, y, s] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\((.+)\)/.exec(document.querySelector<HTMLElement>('.board-world')!.style.transform)!.map(Number) as [number, number, number, number];
+      return { clientX: (parseFloat(z.style.left) + parseFloat(el.style.left)) * s + x, clientY: (parseFloat(z.style.top) + parseFloat(el.style.top) + r) * s + y };
+    };
+
+    it('a bubble lets the pointer through to any agent, and takes it elsewhere', () => {
+      const before = team();
+      const { rerender } = render(board(before));
+      rerender(board(wrote(before, 'ada', 'ben')));
+      const say = bubbles()[0]!, at = centre('Ben');
+      expect(say.style.pointerEvents).toBe('');
+      fireEvent.pointerMove(stage(), at);
+      expect(say.style.pointerEvents).toBe('none');
+      // Drawn again, or the board moved a little under the pointer: still through.
+      rerender(board(wrote(before, 'ada', 'ben')));
+      expect(say.style.pointerEvents).toBe('none');
+      fireEvent.pointerMove(stage(), { clientX: at.clientX, clientY: at.clientY + 400 });
+      expect(say.style.pointerEvents).toBe('');
+    });
+
+    it('a finger, which nothing announces, opens the agent it lands on', () => {
+      const before = team();
+      const { rerender } = render(board(before));
+      rerender(board(wrote(before, 'ada', 'ben')));
+      fireEvent.click(bubbles()[0]!, { ...centre('Cleo'), detail: 1 });
+      expect(document.querySelector('.board-popup')).toHaveAttribute('data-popup', 'local:cleo');
+    });
+
+    it('chooses its side again once the popup it kept off is closed', () => {
+      const before = team();
+      const { rerender } = render(board(before));
+      fireEvent.click(agent('Ada'));
+      rerender(board(wrote(before, 'dan', 'ben')));
+      expect(bubbles()[0]!.dataset.side, 'the chat is over Dan').toBe('right');
+      fireEvent.click(agent('Ada'));
+      expect(document.querySelector('.board-popup')).toBeNull();
+      expect(bubbles()[0]!.dataset.side).toBe('over');
+    });
+
+    it('but stays under the pointer that reads it', () => {
+      const before = team();
+      const { rerender } = render(board(before));
+      fireEvent.click(agent('Ada'));
+      rerender(board(wrote(before, 'dan', 'ben')));
+      fireEvent.pointerEnter(bubbles()[0]!);
+      fireEvent.click(agent('Ada'));
+      expect(bubbles()[0]!.dataset.side).toBe('right');
+    });
+  });
+
   it('follows the camera without a draw', () => {
     const before = team();
     const { rerender } = render(board(before));

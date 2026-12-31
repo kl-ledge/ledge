@@ -11,9 +11,10 @@ import { BUBBLE_MS, useRecentTransmissions, type MessageClock } from '../Message
 import { lineCurve, pathOf, type LinkEnd } from './LinkLayer';
 import type { BoardLink } from './links';
 import { GRACE_MS } from './motion/play';
+import type { Spot } from './place';
 import { bubblesOf, placeBubbles, saidOf, type Rect, type Said, type Side } from './speech';
 import type { PopupTarget } from './types';
-import type { CameraApi } from './useCamera';
+import type { Camera, CameraApi } from './useCamera';
 import type { PopupArea } from './usePopupPlace';
 
 /** An envelope's way along its line, then what its arrival does to the one it reaches. */
@@ -110,6 +111,26 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
   const sides = useRef(new Map<string, Side | null>());
   /** What stands still over the board, measured with them. */
   const fixed = useRef<Rect[]>([]);
+  /** Where the camera and the popup were when the bubbles were last placed. */
+  const last = useRef<{ camera: Camera; open: Rect | null }>({ camera: camera.live(), open: null });
+  /** The popup came, left, or took another place by itself: each bubble chooses its side again, but for one the user is on. */
+  const again = () => { for (const key of [...sides.current.keys()]) if (key !== held.pointer?.key && key !== held.focus?.key) sides.current.delete(key); };
+  const rechoose = useRef(again);
+  rechoose.current = again;
+  /** Where the pointer is over the board, in the window. */
+  const pointer = useRef<Spot | null>(null);
+  /** The agent whose circle is there. */
+  const agentAt = (at: Spot | null): string | undefined => {
+    if (!at) return undefined;
+    const p = camera.toBoard(at);
+    return [...agents].find(([, a]) => Math.hypot(a.x - p.x, a.y - p.y) <= a.r)?.[0];
+  };
+  /** A bubble may stand over another agent when there is no better place: the pointer goes through it to that agent (spec §6). */
+  const through = useRef(() => {});
+  through.current = () => {
+    const onAgent = agentAt(pointer.current) !== undefined;
+    for (const { el } of sizes.current) el.style.pointerEvents = onAgent || el.tabIndex < 0 ? 'none' : '';
+  };
   const follow = useRef(() => {});
   follow.current = () => {
     const { x, y, s } = camera.live(), stage = camera.stageRef.current;
@@ -121,7 +142,10 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
     const size = { w: stage.clientWidth, h: stage.clientHeight };
     // A hidden tab has no size, and nowhere to put them.
     if (size.w === 0 || size.h === 0) return;
-    const open = popup.rect();
+    const open = popup.rect(), was = last.current;
+    const still = was.camera.x === x && was.camera.y === y && was.camera.s === s;
+    if (!open !== !was.open || (still && open && was.open && (open.x0 !== was.open.x0 || open.y0 !== was.open.y0))) again();
+    last.current = { camera: { x, y, s }, open };
     const placed = placeBubbles({ bubbles: sizes.current.map(({ key, from, w, h }) => ({ from, w, h, side: sides.current.get(key) ?? null })), agents, camera: { x, y, s }, stage: size, fixed: open ? [...fixed.current, open] : fixed.current });
     sizes.current.forEach(({ el, key, from, w, h }, i) => {
       const to = placed[i];
@@ -137,9 +161,9 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
       // Still there for a screen reader, which must not be told twice.
       const seen = to && from !== carried;
       el.style.opacity = seen ? '' : '0';
-      el.style.pointerEvents = seen ? '' : 'none';
       el.tabIndex = seen ? 0 : -1;
     });
+    through.current();
   };
   useLayoutEffect(() => {
     const drawnNow = [...(says.current?.children ?? [])] as HTMLElement[];
@@ -153,7 +177,18 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
   });
   const { onMove } = camera;
   useLayoutEffect(() => onMove(() => follow.current()), [onMove]);
-  useLayoutEffect(() => { popup.changed = () => follow.current(); return () => { popup.changed = () => {}; }; }, [popup]);
+  useLayoutEffect(() => { popup.changed = () => { rechoose.current(); follow.current(); }; return () => { popup.changed = () => {}; }; }, [popup]);
+
+  const { stageRef } = camera;
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const move = (e: PointerEvent) => { pointer.current = { x: e.clientX, y: e.clientY }; through.current(); };
+    const leave = () => { pointer.current = null; through.current(); };
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerleave', leave);
+    return () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerleave', leave); };
+  }, [stageRef]);
 
   return <>
     <div ref={sky} className="board-flights" aria-hidden="true">
@@ -172,7 +207,10 @@ export function SpeechLayer({ agents, sessions, drawn, recipientsOf, links, came
           <button key={b.key} type="button" className="board-say" aria-haspopup="dialog" aria-label={t.board.saysLabel(head, b.text, other === undefined ? t.board.openChat : t.board.readPair)}
             onPointerEnter={e => { if (e.pointerType !== 'touch') setHeld(now => ({ ...now, pointer: b })); }} onPointerLeave={() => release('pointer')}
             onFocus={e => { setHeld(now => ({ ...now, focus: b })); onFocus(e.currentTarget, other === undefined ? [b.from] : [b.from, other]); }} onBlur={() => { release('focus'); onBlur(); }}
-            onClick={() => {
+            onClick={e => {
+              // A finger comes without a move before it; the keyboard's click has no place.
+              const under = e.detail > 0 ? agentAt({ x: e.clientX, y: e.clientY }) : undefined;
+              if (under !== undefined) { onOpen({ kind: 'agent', id: under }); return; }
               if (other === undefined) { onOpen({ kind: 'agent', id: b.from }); return; }
               const [a, z] = [b.from, other].sort() as [string, string];
               onOpen({ kind: 'pair', a, b: z });
