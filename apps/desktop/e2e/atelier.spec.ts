@@ -263,7 +263,9 @@ test.describe('a press', () => {
 
 for (const lang of ['fr', 'en'] as const) test(`a chat's header tells the state whole beside a long nickname, which is cut (${lang})`, async ({ page }) => {
   await realFonts(page);
-  await openBoard(page, { sessions: TEAM.map(s => (s.id === 'otto' ? { ...s, label: 'Release and publishing of Desktop, the island and the phone' } : s)), storage: { 'desktop.lang': lang } });
+  // Without a Tasks tab, only the widest nickname Ledge takes (SESSION_LABEL_MAX) is still too long.
+  const widest = 'W'.repeat(40);
+  await openBoard(page, { sessions: TEAM.map(s => (s.id === 'otto' ? { ...s, label: widest } : s)), storage: { 'desktop.lang': lang } });
   await page.evaluate(() => document.fonts.ready);
   const otto = await circle(page, 'otto');
   await page.mouse.click(otto.x, otto.y);
@@ -276,7 +278,7 @@ for (const lang of ['fr', 'en'] as const) test(`a chat's header tells the state 
   expect(await state.evaluate(cut), 'the state is cut').toBe(false);
   expect(await name.evaluate(cut), 'the nickname is cut').toBe(true);
   expect((await name.boundingBox())!.width, 'enough of it is left to tell').toBeGreaterThan(40);
-  await expect(name).toHaveAttribute('title', 'Release and publishing of Desktop, the island and the phone (Otto)');
+  await expect(name).toHaveAttribute('title', `${widest} (Otto)`);
 });
 
 test('popup inside the window at 1024 × 700, on both views, beside each agent', async ({ page }) => {
