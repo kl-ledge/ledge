@@ -166,6 +166,8 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
   async function ofDeleted(mine: string): Promise<string[] | null> {
     const all: string[] = [];
     for (const id of await readdir(join(mine, '.git/worktrees')).catch(() => [])) {
+      const at = (await readFile(join(mine, '.git/worktrees', id, 'gitdir'), 'utf8').catch(() => '')).trim();
+      if (at && existsSync(dirname(at))) continue;
       const head = await git(mine, ['rev-parse', '--quiet', '--verify', `worktrees/${id}/HEAD`]), left = await leftBehind(mine, `worktrees/${id}/HEAD`);
       if (head.code !== 0 || !left) return null;
       all.push(head.stdout.trim(), ...left);
@@ -268,10 +270,13 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
             await create(path, mine.path, headSha);
             return { path, cloned: mine.cloned };
           }
-          if (!at.isDirectory() || await held(path, forge, number)) continue;
+          if (!at.isDirectory()) continue;
+          // Read before they are looked for on the forge: a commit made from here on is not among them, and still counts when it is closed.
+          const had = [(await git(path, ['rev-parse', '--quiet', '--verify', 'HEAD'])).stdout.trim(), ...await leftBehind(path) ?? []];
+          if (await held(path, forge, number)) continue;
           await bring(path, forge, number, headSha);
-          // All it held is on the forge now, and may no longer be when it is closed: written down first, its history left whole.
-          for (const sha of [await must(path, ['rev-parse', 'HEAD']), ...await leftBehind(path) ?? []]) await must(path, ['update-ref', `${KNOWN}${sha}`, sha]);
+          // All of them are on the forge now, and may no longer be when it is closed: written down first, its history left whole.
+          for (const sha of had) await must(path, ['update-ref', `${KNOWN}${sha}`, sha]);
           await must(path, ['checkout', '--quiet', '--detach', headSha], CHECKOUT_MS);
           await must(path, ['update-ref', BASE, headSha]);
           return { path, cloned: false };
@@ -288,16 +293,14 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
       if (join(resolve(worktrees), key, name[0]) !== path) throw new Error('not a copy of a request');
       return alone(key, async (): Promise<Closed> => {
         const mine = join(repos, key);
-        const copiesLeft = async (): Promise<string[]> => (await must(mine, ['worktree', 'list', '--porcelain'])).split('\n\n').filter(Boolean).slice(1);
+        /** The clone's copies whose folders are there. One deleted by hand stays in git's list: its history may be all that holds a commit. */
+        const copiesThere = async (): Promise<string[]> => (await must(mine, ['worktree', 'list', '--porcelain'])).split('\n\n').slice(1).flatMap(c => /^worktree (.*)$/m.exec(c)?.[1] ?? []).filter(at => existsSync(at));
+        /** Whether nothing in the copies deleted by hand is missing from the forge. */
+        const deletedArePushed = async (): Promise<boolean> => { const had = await ofDeleted(mine); return had !== null && (!had.length || await lost(mine, forge, number, had, []) === false); };
         const dropClone = async (): Promise<void> => { await rm(mine, { recursive: true, force: true }); await tidy(dirname(mine), repos); };
         if (!await lstat(path).catch(() => null)) {
           // Deleted by hand: only Ledge's clone is left to look at, with the commits git still knows of those copies.
-          if (existsSync(mine)) {
-            const others = await copiesLeft();
-            const last = others.every(c => { const at = /^worktree (.*)$/m.exec(c)?.[1]; return at !== undefined && !existsSync(at); });
-            const had = last ? await ofDeleted(mine) : null;
-            if (had && (!had.length || await lost(mine, forge, number, had, []) === false) && !await heldByClone(mine, forge, number)) await dropClone();
-          }
+          if (existsSync(mine) && !(await copiesThere()).length && await deletedArePushed() && !await heldByClone(mine, forge, number)) await dropClone();
           return { removed: true };
         }
         // A link put in its place would lead somewhere else.
@@ -309,8 +312,7 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
         const common = await must(path, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
         let last = false;
         if (await realpath(common) === await realpath(join(mine, '.git')).catch(() => '')) {
-          await git(mine, ['worktree', 'prune']);
-          last = (await copiesLeft()).length === 1;
+          last = (await copiesThere()).length === 1 && await deletedArePushed();
           const more = last ? await heldByClone(mine, forge, number) : null;
           if (more) return more;
         }
