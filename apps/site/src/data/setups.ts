@@ -4,7 +4,7 @@ import type { Locale } from '../i18n/index.ts';
 // live here once, and only the example names a reader replaces change with the language. The copy that explains them is in
 // `i18n/setup.fr.ts` and `i18n/setup.en.ts`, which name a command by its key.
 
-export type SetupId = 'windows' | 'terminal' | 'noWsl' | 'phone' | 'server' | 'relay' | 'openrig' | 'dictation' | 'update' | 'help';
+export type SetupId = 'windows' | 'terminal' | 'noWsl' | 'phone' | 'server' | 'relay' | 'openrig' | 'issues' | 'dictation' | 'update' | 'help';
 export type SetupGroup = 'start' | 'further' | 'help';
 
 export interface SetupDef {
@@ -24,6 +24,7 @@ export const setups: readonly SetupDef[] = [
   { id: 'server', group: 'further', anchor: { en: 'server', fr: 'serveur' } },
   { id: 'relay', group: 'further', anchor: { en: 'relay', fr: 'relais' } },
   { id: 'openrig', group: 'further', anchor: { en: 'openrig', fr: 'openrig' } },
+  { id: 'issues', group: 'further', anchor: { en: 'github-issues', fr: 'issues-github' } },
   { id: 'dictation', group: 'further', anchor: { en: 'dictation', fr: 'dictee' } },
   { id: 'update', group: 'help', anchor: { en: 'update', fr: 'mise-a-jour' } },
   { id: 'help', group: 'help', anchor: { en: 'help', fr: 'aide' } }
@@ -65,6 +66,13 @@ export const commands = {
   relayHealth: { en: 'curl https://relay.example.com/healthz', fr: 'curl https://relais.exemple.com/healthz' },
   setup: both('ledge setup'),
   issues: { en: 'ledge issues add github.com/you/your-repo --to orch-lead@web-dev', fr: 'ledge issues add github.com/vous/votre-depot --to orch-lead@web-dev' },
+  issuesShow: { en: 'ledge issues show github.com/you/your-repo', fr: 'ledge issues show github.com/vous/votre-depot' },
+  issuesEdit: { en: 'ledge issues edit github.com/you/your-repo --grace 30 --per-pass 1', fr: 'ledge issues edit github.com/vous/votre-depot --grace 30 --per-pass 1' },
+  issuesPreview: { en: 'ledge issues preview github.com/you/your-repo 42', fr: 'ledge issues preview github.com/vous/votre-depot 42' },
+  issuesBug: {
+    en: '1. Check that nobody is already working on issue #{number} ({url}).\n2. Reproduce the bug with a failing test, in a worktree of its own.\n3. Report the cause and the fix you suggest.\n4. Change nothing before I agree.',
+    fr: '1. Vérifie que personne ne travaille déjà sur l’issue #{number} ({url}).\n2. Reproduis le bug avec un test qui échoue, dans son propre worktree.\n3. Rapporte la cause et le correctif que tu proposes.\n4. Ne change rien avant mon accord.'
+  },
   update: both('npm i -g @paradow/ledge@latest && systemctl --user restart ledge-daemon'),
   uninstall: both('ledge uninstall'),
   wslWhich: both('wsl -l -v\nwsl --exec sh -c \'whoami; test -f ~/.ledge/token && echo token found\''),
@@ -72,6 +80,21 @@ export const commands = {
   wslUser: { en: '[user]\ndefault=<your user>', fr: '[user]\ndefault=<votre utilisateur>' },
   port: both('Test-NetConnection 127.0.0.1 -Port 47831')
 } satisfies Record<string, Record<Locale, string>>;
+
+/** The settings of an issue watch: the option that changes each one, what it takes, and its value when nothing is said.
+ *  `test/site-issue-watch.test.ts` holds them to the CLI and to the daemon's own defaults. */
+export const issueSettings = {
+  to: { flag: '--to', takes: 'member@rig' },
+  authors: { flag: '--authors', takes: 'collaborators | all', usual: 'collaborators' },
+  features: { flag: '--features', takes: 'a,b', usual: 'enhancement,feature' },
+  grace: { flag: '--grace', takes: 'min', usual: '15' },
+  perPass: { flag: '--per-pass', takes: 'n', usual: '3' },
+  stale: { flag: '--stale', takes: 'h', usual: '2' },
+  wake: { flag: '--wake', takes: 'coordinator | no', usual: 'coordinator' },
+  checkout: { flag: '--checkout', takes: '~/path' },
+  paused: { flag: '--paused', takes: '' }
+} satisfies Record<string, { flag: string; takes: string; usual?: string }>;
+export type IssueSettingId = keyof typeof issueSettings;
 
 export type CommandId = keyof typeof commands;
 export type DownloadId = 'desktop' | 'noWsl';
@@ -87,7 +110,10 @@ export type Block =
   | { command: CommandId; where?: string }
   | { download: DownloadId; label: string }
   | { shot: ShotId; alt: string }
-  | { summary: string; blocks: Block[] };
+  | { summary: string; blocks: Block[] }
+  | { terms: { term: string; text: string }[] }
+  /** The settings of an issue watch, each with what it is for and what changing it does. */
+  | { settings: Record<IssueSettingId, { usual?: string; what: string; change: string }>; usual: string; change: string };
 
 export interface SetupCopy {
   title: string;

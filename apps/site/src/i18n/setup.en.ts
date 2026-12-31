@@ -106,10 +106,42 @@ export const setupEn: SetupCatalogue = {
         { title: 'Start it from Ledge', blocks: ['Open OpenRig in the sidebar, then "Start". "Infrastructure" says whether all is well.'] },
         { title: 'Connect Ledge', blocks: ['In Missions, "Connect Ledge to OpenRig", then "Restart OpenRig". Its questions and approvals then arrive in "Yours", on the island and on the phone.'] },
         { title: 'Choose who hands out the work', blocks: ['Optional: "Replace the kernel" puts a single coordinator, Ledge, in place of OpenRig\'s own. "Back to the kernel" undoes it all.'] },
-        { title: 'Make a request', blocks: ['"+ New request": describe what you want and name the project.'] },
-        { title: 'Hand it your GitHub issues', blocks: ['Optional. `gh` must be signed in to your account on this machine. Give your repository and the seat that receives them:', { command: 'issues', where: 'WSL or server' }, 'Ledge hands over the issues opened from then on by you, the repository\'s members or its collaborators. A feature request waits for your go-ahead. `ledge issues pause`, followed by the repository, suspends the watch.'] }
+        { title: 'Make a request', blocks: ['"+ New request": describe what you want and name the project.'] }
       ],
-      check: ['Your request becomes a card in Missions, then moves to "In progress".']
+      check: ['Your request becomes a card in Missions, then moves to "In progress".'],
+      note: 'The team can also receive a repository\'s new issues: see [Your GitHub issues](#issues).'
+    },
+    issues: {
+      title: 'Your GitHub issues',
+      card: 'An issue opens, your team takes it on.',
+      gives: 'Ledge watches a repository and hands each new issue, once, to your OpenRig team. You set who can send them, when they leave and what the team must do with them.',
+      needs: ['A team running with OpenRig: see [A team, with OpenRig](#openrig).', 'A repository on github.com, and `gh` signed in to your account.', 'WSL, Linux or macOS. Do it on one machine only, the team\'s: on two, each issue would leave twice.'],
+      steps: [
+        { title: 'Watch a repository', blocks: ['Give your repository and the agent that receives, written `member@team`:', { command: 'issues', where: 'WSL or server' }, 'Issues already open do not leave: only those opened from then on count. To hand over an older one: `ledge issues give`, the repository, then its number.'] },
+        { title: 'What happens to a new issue', blocks: ['Ledge looks at the repository every 2 minutes and waits 15 minutes before acting. Then:', { terms: [
+          { term: 'A bug, a task', text: 'The issue goes to the team, with your instructions and the work that already exists: PRs, branches, worktrees.' },
+          { term: 'A feature request', text: 'Ledge asks you first, on the PC, the island and the phone, whether to do it now or later.' },
+          { term: 'A stranger', text: 'The issue is left aside and you are told. Handing it over or not is up to you.' }
+        ] }, 'Ledge itself writes nothing on GitHub: no comment, no label, no closing.'] },
+        { title: 'Change a setting', blocks: ['The settings are kept in `~/.ledge/issues.json`. Do not edit that file by hand: Ledge rewrites it. Use `edit`, with only what changes:', { command: 'issuesEdit', where: 'WSL or server' }, 'Here, an issue waits 30 minutes, and only one leaves at a time. It applies at the next pass, without restarting Ledge.', { settings: {
+          to: { usual: 'none, required', what: 'The agent that receives the issues.', change: 'the next issues go to the new agent. Those already handed over stay with the old one.' },
+          authors: { what: 'Who can send an issue to your agents. `collaborators`: you, the repository\'s members and its collaborators.', change: 'with `all`, anyone on GitHub can give your agents work. Avoid it on a public repository.' },
+          features: { what: 'The GitHub labels that make an issue a feature request, matched by how they start.', change: 'an issue with one of these labels waits for your go-ahead. With `""`, none waits any more: they all leave directly.' },
+          grace: { usual: '15 minutes', what: 'How long to wait after an issue opens, so its author can correct it, close it or open their PR.', change: 'shorter, the team starts sooner. With `0`, the issue leaves at the next pass.' },
+          perPass: { usual: '3 issues', what: 'How many issues are handed over at each pass, at most.', change: 'lower, the team is not flooded. The others wait for the next passes, none is lost.' },
+          stale: { usual: '2 hours', what: 'How long before Ledge tells you that nobody has taken an issue it handed over.', change: 'shorter, you know sooner. The issue itself stays with the team.' },
+          wake: { what: 'What to do if the team is stopped when an issue is ready. `coordinator`: the Ledge coordinator starts it again. If it is not running, you are told.', change: 'with `no`, Ledge keeps the issue and tells you. Choose it if you sometimes stop the team on purpose.' },
+          checkout: { usual: 'the project\'s folder', what: 'Your local copy of the repository, where Ledge looks for branches and worktrees that already mention the issue.', change: 'set it if the repository is in none of Ledge\'s projects. Without a folder, the team is not told of that local work.' },
+          paused: { usual: 'active', what: 'Pauses the watch.', change: 'nothing leaves any more. `ledge issues resume`, followed by the repository, also picks up what opened in the meantime.' }
+        }, usual: 'Default:', change: 'If you change it:' }, 'A change only applies from then on. An issue already left aside or proposed stays so: hand it over with `ledge issues give`.'] },
+        { title: 'Write your instructions', blocks: ['Three text files tell the team how to work. Create only the ones you want to change. This command gives their location and your current settings:', { command: 'issuesShow', where: 'WSL or server' }, { terms: [
+          { term: '`bug.md`', text: 'For a bug or a task.' },
+          { term: '`feature.md`', text: 'For a feature you accepted.' },
+          { term: '`review.md`', text: 'When a PR already exists for the issue.' }
+        ] }, { summary: 'See an example of `bug.md`', blocks: [{ command: 'issuesBug', where: 'bug.md' }, 'Ledge replaces `{number}` with the number, `{url}` with the link and `{prs}` with the PRs to review.'] }, 'Without a file, the team checks, reports to you and changes nothing before you agree. If you leave that last line out of your instructions, it may act without waiting for you. Ledge\'s safety rules stay, whatever you write.'] }
+      ],
+      check: ['This command shows what the team would receive for issue 42, and sends nothing:', { command: 'issuesPreview', where: 'WSL or server' }],
+      note: '`ledge issues list` shows your watches, what is waiting and the problems. `ledge issues pause`, followed by the repository, suspends everything; `ledge issues rm` removes the watch.'
     },
     dictation: {
       title: 'Dictation',
