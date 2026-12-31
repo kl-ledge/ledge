@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { LEDGE_GIVER, TASK_TEXT_MAX } from '@ledge/protocol';
 import { connect } from '../client.js';
+import { shown } from '../visible.js';
 import { readAnswer } from '../brain/write.js';
 import { runOnClient, daemonDown } from './action.js';
 import { CODEX_HOOK_VAR } from '../spawn.js';
@@ -31,9 +32,9 @@ export async function runDecide(args: string[], opts: { port?: number; env?: Nod
       client.send({ type: 'task.cmd', rid: randomUUID(), by: LEDGE_GIVER, op: 'list' });
       const asked = ((await client.next('task.result', DECIDE_MS)).tasks ?? []).filter(t => t.owner === LEDGE_GIVER);
       if (!asked.length) return { line: 'aucune décision en attente', code: 0 };
-      return { line: asked.map(t => [`${t.id}  de ${t.giverName}  ${t.title}`, ...(t.text ? t.text.split('\n').map(l => `    ${l}`) : []),
-        // What « oui » writes: read before it is accepted (roles spec §5.4).
-        ...(t.role ? ['', '    Texte proposé :', ...t.role.source.trimEnd().split('\n').map(l => `    | ${l}`)] : [])].join('\n')).join('\n\n'), code: 0 };
+      return { line: asked.map(t => shown([`${t.id}  de ${t.giverName}  ${t.title}`, ...(t.text ? t.text.split('\n').map(l => `    ${l}`) : []),
+        // What « oui » writes, with no character the terminal would hide or obey: read before it is accepted (roles spec §5.4).
+        ...(t.role ? ['', '    Texte proposé :', ...t.role.source.trimEnd().split('\n').map(l => `    | ${l}`)] : [])].join('\n'))).join('\n\n'), code: 0 };
     }
     client.send({ type: 'task.cmd', rid: randomUUID(), by: LEDGE_GIVER, op: 'list' });
     const asked = (await client.next('task.result', DECIDE_MS)).tasks?.find(t => t.id === op.task);
