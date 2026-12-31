@@ -66,11 +66,6 @@ function SameRepoOffer({ remote, id, target, name, origin, ready }: { remote: Re
 /** A row the keyboard walks: Left folds it (or goes to its parent), Right unfolds it. `session` is set only for a principal. */
 interface Nav { toggle?: () => void; open?: boolean; parent?: string; session?: Session; target?: MenuTarget }
 
-/** The six-dot grip a draggable row shows on hover: drawn dots, so it sits the same whatever the font (the « ⋮⋮ » glyphs did not). */
-function Grip({ title }: { title: string }): JSX.Element {
-  return <span className="st-grip" aria-hidden="true" title={title}><i /><i /><i /><i /><i /><i /></span>;
-}
-
 /** A session's nickname as a field, in place (docs/mockups/ledge-sidebar-names.html, card 2, v2): its name stays shown in brackets,
  *  the nickname selected at first (empty, « Surnom de Otto » greyed, when it has none). Enter or a click elsewhere keeps it, an emptied
  *  field removes it, Escape leaves it as it was. Nothing is refused, a nickname being only shown; the keys stay in the field (the
@@ -202,7 +197,6 @@ const AgentRow = memo(function AgentRow({ s, helper, level, treeKey, selected, p
           onDrop: (e: DragEvent<HTMLElement>) => api.drop(e, s.id)
         } : {})}
         onContextMenu={helper ? undefined : e => api.menu(s.id, e)}>
-        {!helper && canDrag && <Grip title={t.side.reorder.grip} />}
         {!helper && <span className="st-bot"><ProviderLogo provider={providerOf(s.tool)} size={14} />{bg && <span className="st-bg-ring" aria-hidden="true" />}</span>}
         {/* No « Name, » label: boot() and the title bar find the atelier seat with /^Name,/. */}
         {editing ? <RenameField session={s} outdated={editing.outdated} onDone={label => api.renamed(label, treeKey)} /> :
@@ -619,7 +613,6 @@ export function Tree(p: {
           gid !== null && canDrag && 'st-grab', ro.dragged?.kind === 'project' && ro.dragged.id === gid && 'st-lifted',
           lineBefore(gid) && 'st-mark-before', gid !== null && p.fresh === gid && 'st-fresh')}
         {...dnd} onContextMenu={e => menuOn(target, e)}>
-        {gid !== null && canDrag && <Grip title={t.side.reorder.grip} />}
         {filingHere && <span className="st-drop-tip" role="status">{t.side.reorder.fileInto(filedName, label)}</span>}
         <button type="button" className="st-main" data-tree-key={pkey} tabIndex={tabOf(pkey)} title={g.repo} onClick={toggle}>
           <ProjectSwatch project={project} /><strong>{label}</strong>{remoteOf && <ProjectMachineTag label={remoteOf.label} />}{has && <Turn open={open} size={11} />}

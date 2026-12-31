@@ -127,12 +127,8 @@
 .st-tally .t-bg i{background:none;border:1.5px solid currentColor;width:7px;height:7px}
 
 /* Issue #16 (docs/mockups/ledge-reorder.html): putting projects and sessions in order by dragging them. */
-/* The grip in the row's left margin, on hover or focus only; the whole row takes the drag (the grip is a sign). Six drawn
-   dots, centred on the row's first line: a project's beside its chevron, never over it; a session's on its name and logo. */
+/* The whole row takes the drag; no grip is drawn on it (the owner, 2026-12-31). */
 .st-row.st-grab{cursor:grab}
-.st-grip{position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,2px);gap:2px;padding:2px 1px;opacity:0;pointer-events:auto;cursor:grab}
-.st-grip i{width:2px;height:2px;border-radius:50%;background:var(--muted-foreground)}
-.st-row:hover > .st-grip,.st-row:focus-within > .st-grip{opacity:1}
 /* The row lifted leaves its place dashed, its content faded. */
 .st-row.st-lifted{outline:1.5px dashed var(--input);outline-offset:-1.5px;background:transparent}
 .st-row.st-lifted > *{opacity:.35}
@@ -159,7 +155,7 @@
 /* Over the first line's own rule (its marks keep their width): the field is what gives way, so « (Otto) » stays in the row. */
 .st-agent .st-main.st-renaming strong > .st-rename{flex:1 1 auto;min-width:0;width:0}
 /* The second line is the field's own while it is open (the mockup's card 2): no time, no row buttons over the field. */
-.st-row:has(> .st-renaming) > .st-end,.st-row:has(> .st-renaming) > .st-acts,.st-row:has(> .st-renaming) > .st-grip{display:none!important}
+.st-row:has(> .st-renaming) > .st-end,.st-row:has(> .st-renaming) > .st-acts{display:none!important}
 .st-rename{flex:1;min-width:0;width:auto;height:20px;margin:-1px 0 -1px -4px;padding:0 4px;border:1px solid var(--ring);border-radius:4px;background:var(--background);color:var(--sidebar-foreground);font:inherit;font-weight:500;outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--ring) 25%,transparent)}
 .st-rename:focus-visible{outline:none}
 .st-rename.bad{border-color:var(--danger-text,var(--destructive));box-shadow:0 0 0 2px color-mix(in srgb,var(--danger-text,var(--destructive)) 25%,transparent)}

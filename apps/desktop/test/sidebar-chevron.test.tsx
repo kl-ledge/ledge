@@ -1,6 +1,6 @@
 // A row's fold chevron survives the tree's renders: one defined inside the tree was remounted on every render, which kept its
 // turn from animating (#96, Biome's noNestedComponentDefinitions). A click still leaves the focus out of the row, as the remount
-// did, so that the row's actions and grip (shown on `:focus-within`) do not stay once the pointer leaves.
+// did, so that the row's actions (shown on `:focus-within`) do not stay once the pointer leaves.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';

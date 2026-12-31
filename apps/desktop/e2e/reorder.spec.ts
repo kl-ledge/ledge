@@ -56,20 +56,18 @@ async function drag(page: Page, from: Locator, to: () => Promise<{ x: number; y:
 }
 
 for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] as const) {
-  test(`reorder in the explorer (${theme}, ${lang}): the grip, a session dragged in its group, a project dragged, the keys and the menu`, async ({ page }) => {
+  test(`reorder in the explorer (${theme}, ${lang}): no grip, a session dragged by its name in its group, a project dragged, the keys and the menu`, async ({ page }) => {
     await boot(page, { theme, lang });
     // One branch for the three: it has its heading, and a session's group is that branch.
     const ledge = 'feat/ide-shell';
     expect(await names(page, 'Ledge')).toEqual(['Pim', 'Ida', 'Nova']);
-    // 1 · The grip shows on hover only, with its tooltip.
+    // 1 · A row under the pointer draws no grip: nothing is left of a session's logo, nor of a project's colour.
     const ida = row(page, 'Ida');
-    await expect(ida.locator('.st-grip')).toHaveCSS('opacity', '0');
     await ida.hover();
-    await expect(ida.locator('.st-grip')).toHaveCSS('opacity', '1');
-    await expect(ida.locator('.st-grip')).toHaveAttribute('title', lang === 'fr' ? 'Glisser pour déplacer · Alt+↑ / Alt+↓' : 'Drag to move · Alt+↑ / Alt+↓');
-    await tree(page).screenshot({ path: `${OUT}/grip-${theme}-${lang}.png` });
+    await expect(tree(page).locator('.st-grip')).toHaveCount(0);
+    await tree(page).screenshot({ path: `${OUT}/hover-${theme}-${lang}.png` });
     // 2 · Ida dragged above Pim: a dashed place, the violet line; let go, she is first, the daemon keeps it, it is said.
-    await drag(page, ida, async () => { const b = await box(row(page, 'Pim')); return { x: b.x + b.width / 2, y: b.y + 4 }; }, async () => {
+    await drag(page, ida.locator('.st-aname'), async () => { const b = await box(row(page, 'Pim')); return { x: b.x + b.width / 2, y: b.y + 4 }; }, async () => {
       await expect(ida).toHaveClass(/st-lifted/);
       await expect(row(page, 'Pim')).toHaveClass(/st-mark-before/);
       await tree(page).screenshot({ path: `${OUT}/drag-session-${theme}-${lang}.png` });
@@ -77,7 +75,7 @@ for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] 
     await expect.poll(() => names(page, 'Ledge')).toEqual(['Ida', 'Pim', 'Nova']);
     await expect(said(page)).toHaveText(lang === 'fr' ? `Ida est maintenant 1re sur 3 dans ${ledge}.` : `Ida is now 1 of 3 in ${ledge}.`);
     // 3 · Website dragged above Ledge: the projects' order, kept.
-    await drag(page, row(page, 'Website'), async () => { const b = await box(row(page, 'Ledge')); return { x: b.x + b.width / 2, y: b.y + 3 }; }, async () => {
+    await drag(page, row(page, 'Website').locator('.st-main strong'), async () => { const b = await box(row(page, 'Ledge')); return { x: b.x + b.width / 2, y: b.y + 3 }; }, async () => {
       await expect(row(page, 'Ledge')).toHaveClass(/st-mark-before/);
       await tree(page).screenshot({ path: `${OUT}/drag-project-${theme}-${lang}.png` });
     });

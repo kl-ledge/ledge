@@ -27,7 +27,6 @@ export const en: Messages = {
       outdated: (machine) => `Update Ledge on ${machine} to give this session a nickname.`
     },
     reorder: {
-      grip: 'Drag to move · Alt+↑ / Alt+↓',
       moved: (n, i, total, p) => `${n} is now ${i} of ${total} in ${p}.`,
       movedProject: (n, i, total) => `${n} is now ${i} of ${total} projects.`,
       fileInto: (n, p) => `Release to file ${n} in ${p}`,

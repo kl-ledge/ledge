@@ -3,8 +3,7 @@ import type { ClientMessage } from '@ledge/protocol';
 import { test, expect } from './fixtures';
 import { fakeDaemon, session, twoProjects } from './daemon';
 
-// docs/mockups/ledge-sidebar-names.html, validated by the owner on 2026-11-27: card 1, the drag grip redrawn (six dots, beside a
-// project's chevron, never over it; on a session's name line); card 2 (v2), a session's nickname given in place in the explorer and
+// docs/mockups/ledge-sidebar-names.html, validated by the owner on 2026-11-27: card 2 (v2), a session's nickname given in place in the explorer and
 // shown before its name, « KB Projet 1 (Echo) ». Dark and light, zoomed captures in the test's output folder.
 test.use({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 3 });
 test.setTimeout(90_000);
@@ -39,35 +38,6 @@ async function boot(page: Page, theme: 'dark' | 'light') {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`the grip: six dots, left of a project's colour, on a session's name line (${theme})`, async ({ page }, info) => {
-    await boot(page, theme);
-    const project = row(page, 'Ledge');
-    await project.hover();
-    const grip = project.locator('.st-grip');
-    await expect(grip).toHaveCSS('opacity', '1');
-    await expect(grip.locator('i')).toHaveCount(6);
-    const p = await box(project);
-    await page.screenshot({ path: info.outputPath(`grip-project-${theme}.png`), clip: { x: p.x - 6, y: p.y - 4, width: 150, height: p.height + 8 } });
-    const [g, dot] = [await box(grip.locator('i').first()), await box(project.locator('.side-swatch'))];
-    // Its dots end before the colour starts, and sit on the row's middle.
-    const dotsRight = Math.max(...await grip.locator('i').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().right)));
-    expect(dotsRight).toBeLessThanOrEqual(dot.x);
-    expect(Math.abs(mid(await box(grip)) - mid(await box(project)))).toBeLessThanOrEqual(1);
-    expect(g.width).toBe(2);
-
-    const otto = row(page, 'Otto');
-    await otto.hover();
-    const sg = otto.locator('.st-grip');
-    await expect(sg).toHaveCSS('opacity', '1');
-    const o = await box(otto);
-    await page.screenshot({ path: info.outputPath(`grip-session-${theme}.png`), clip: { x: o.x - 6, y: o.y - 4, width: 170, height: o.height + 8 } });
-    // On the name and logo's line, not on the middle of the two lines; left of the logo, not touching it.
-    const logo = await box(otto.locator('.st-bot'));
-    expect(Math.abs(mid(await box(sg)) - mid(logo))).toBeLessThanOrEqual(1);
-    const sgRight = Math.max(...await sg.locator('i').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().right)));
-    expect(sgRight).toBeLessThanOrEqual(logo.x);
-  });
-
   test(`a nickname in place: F2, the field with the name beside it, Enter sends session.label; « KB Projet 1 (Echo) » shown (${theme})`, async ({ page }, info) => {
     const daemon = await boot(page, theme);
     // Shown: the nickname, then the name in brackets, muted, on the name's line.
@@ -88,7 +58,6 @@ for (const theme of ['dark', 'light'] as const) {
     expect(Math.abs(mid(await box(field)) - mid(await box(otto.locator('.st-bot'))))).toBeLessThanOrEqual(1.5);
     await expect(otto).toHaveClass(/\bsel\b/);
     await expect(otto.locator('.st-rename-hint')).toHaveText('↵ renommer · Échap annuler');
-    await expect(otto.locator('.st-grip')).toBeHidden();
     // « (Otto) » stays inside the row, after the field.
     const [nm, rowBox, fb] = [await box(otto.locator('.st-renaming .sn-name')), await box(otto), await box(field)];
     expect(nm.x + nm.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);

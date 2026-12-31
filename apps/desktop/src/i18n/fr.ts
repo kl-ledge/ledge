@@ -50,7 +50,6 @@ export const fr = {
     },
     /** Issue #16 (docs/mockups/ledge-reorder.html): putting projects and sessions in order. `i` is already an ordinal (« 1re », « 2e »). */
     reorder: {
-      grip: 'Glisser pour déplacer · Alt+↑ / Alt+↓',
       moved: (n: string, i: string, total: number, p: string) => `${n} est maintenant ${i} sur ${total} dans ${p}.`,
       movedProject: (n: string, i: string, total: number) => `${n} est maintenant ${i} sur ${total} projets.`,
       fileInto: (n: string, p: string) => `Lâcher pour ranger ${n} dans ${p}`,

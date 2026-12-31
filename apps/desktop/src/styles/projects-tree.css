@@ -126,11 +126,6 @@
 .st-tree .st-agent:has(> .st-renaming) > .st-bot { grid-area: 2 / 1; }
 .st .st-tree .st-agent > .st-main.st-renaming { grid-area: 2 / 2 / 4 / 4; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
 
-/* The grip, in the row's left margin. */
-.st-tree .st-row > .st-grip { left: 0; }
-.st-tree .st-agent > .st-grip { top: 14px; }
-.st-dense .st-agent > .st-grip { top: 50%; }
-
 /* A narrow window's 64 px rail: the projects as swatches, with what waits in them. */
 @media (max-width: 850px) {
   .st-head, .st .st-new, .st .st-jump, .st-list .st-empty, .st-offer, .st-rnote { display: none; }
