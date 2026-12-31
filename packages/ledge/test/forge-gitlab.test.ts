@@ -157,6 +157,8 @@ describe('GitLab detail', () => {
     expect(d.files.map(f => f.path)).toEqual(['docs/source/milestone/list.md', 'internal/commands/milestone/list/list.go', 'internal/commands/milestone/list/list_test.go']);
     expect(d.files.every(f => f.added + f.removed > 0)).toBe(true);
     expect(d.commits[0]!.author).not.toMatch(/@/);
+    expect(d.commits[0]!.url).toBe(`https://gitlab.com/gitlab-org/cli/-/commit/${d.commits[0]!.sha}`);
+    expect(d).not.toHaveProperty('afterMerge');
     // 17 jobs in 5 stages, columns in the order the jobs were created.
     expect(new Set(d.jobs.map(j => j.columnName))).toEqual(new Set(['application-security-testing', 'checks', 'documentation', 'test']));
     expect(d.jobs.find(j => j.name === 'tests:coverage')).toMatchObject({ status: 'fail', column: 3, durationS: 54 });
@@ -170,6 +172,17 @@ describe('GitLab detail', () => {
     const { run } = fakeGlab(p => (p.includes('/pipelines/3041001851/jobs') ? JSON.stringify(jobs) : undefined));
     const d = await gitlabReader(run).detail(repo, 4340, {});
     expect(d.jobs.map(j => [j.name, j.column, j.status])).toEqual([['build', 0, 'ok'], ['test', 1, 'fail'], ['deploy:staging', 2, 'skip']]);
+  });
+});
+
+describe('a merged request', () => {
+  it('tells the target branch\'s pipeline on the merge\'s commit; one it cannot read is left out', async () => {
+    const sha = 'c'.repeat(40);
+    const mr = JSON.stringify({ ...JSON.parse(fx('gl-mr-4340.json')), state: 'merged', merge_commit_sha: sha });
+    const at = (answer: string | undefined) => fakeGlab(p => (p === `${P}/merge_requests/4340` ? mr : p === `${P}/repository/commits/${sha}` ? answer : undefined)).run;
+    expect((await gitlabReader(at('{"last_pipeline":{"status":"success"}}')).detail(repo, 4340, {})).afterMerge).toBe('ok');
+    expect(await gitlabReader(at('{"last_pipeline":null}')).detail(repo, 4340, {})).not.toHaveProperty('afterMerge');
+    expect(await gitlabReader(at('not json')).detail(repo, 4340, {})).not.toHaveProperty('afterMerge');
   });
 });
 

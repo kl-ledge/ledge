@@ -12,7 +12,7 @@ import { blockersOf, given as present, lastCommentOf, mergeBlockersOf, mergeMine
 interface GlUser { username?: string }
 interface GlMr {
   iid: number; title: string; web_url: string; state: string; draft?: boolean; work_in_progress?: boolean;
-  source_branch: string; target_branch: string; sha: string; updated_at: string; reviewers?: GlUser[]; author?: GlUser;
+  source_branch: string; target_branch: string; sha: string; merge_commit_sha?: string | null; squash_commit_sha?: string | null; updated_at: string; reviewers?: GlUser[]; author?: GlUser;
   description?: string | null; labels?: string[]; detailed_merge_status?: string;
   head_pipeline?: { id: number; project_id?: number; status: string; finished_at?: string | null } | null;
   project_id?: number; source_project_id?: number; created_at?: string; has_conflicts?: boolean; user_notes_count?: number;
@@ -343,12 +343,15 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       const base = `${project(repo)}/merge_requests/${Math.trunc(iid)}`;
       const { pr: prWith, mr, approvals, discussions } = await read(repo, { iid } as GlMr, true);
       const pipeProject = mr.head_pipeline ? `projects/${Math.trunc(mr.head_pipeline.project_id ?? 0) || encodeURIComponent(repo.path)}` : null;
-      const [diffs, commits, closes, reviewers, rawJobs] = await Promise.all([
+      // What the merge put on the target branch: its own commit, or the head itself for a fast-forward.
+      const landed = mr.state === 'merged' ? mr.merge_commit_sha || mr.squash_commit_sha || mr.sha : '';
+      const [diffs, commits, closes, reviewers, rawJobs, after] = await Promise.all([
         pages<GlDiff>(repo, `${base}/diffs`, 30),
         pages<{ id: string; title: string; author_name?: string; committed_date?: string; created_at?: string }>(repo, `${base}/commits`),
         getJson<Array<{ iid: number }>>(repo, `${base}/closes_issues`),
         getJson<Array<{ user?: GlUser; state?: string }>>(repo, `${base}/reviewers`).catch(() => [] as Array<{ user?: GlUser; state?: string }>),
-        mr.head_pipeline && pipeProject ? pages<GlJob>(repo, `${pipeProject}/pipelines/${Math.trunc(mr.head_pipeline.id)}/jobs?include_retried=false`) : Promise.resolve([] as GlJob[])
+        mr.head_pipeline && pipeProject ? pages<GlJob>(repo, `${pipeProject}/pipelines/${Math.trunc(mr.head_pipeline.id)}/jobs?include_retried=false`) : Promise.resolve([] as GlJob[]),
+        SHA.test(landed) ? getJson<{ last_pipeline?: { status?: string } | null }>(repo, `${project(repo)}/repository/commits/${landed}`).then(c => c.last_pipeline?.status, () => undefined) : undefined
       ]);
       // The API gives jobs newest first: the stages' order is that of the jobs' creation (Task 0).
       const sorted = [...rawJobs].sort((a, b) => a.id - b.id);
@@ -388,7 +391,8 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
       return {
         pr, description: mr.description ?? '', author: mr.author?.username ?? '?', reviewers: rv, labels: mr.labels ?? [],
         issues: closes.map(i => `#${i.iid}`), jobs, ...(log ? { log } : {}), threads, files,
-        commits: commits.map(c => ({ sha: c.id, title: c.title, author: c.author_name ?? '?', at: iso(c.committed_date ?? c.created_at) })),
+        commits: commits.map(c => ({ sha: c.id, title: c.title, author: c.author_name ?? '?', at: iso(c.committed_date ?? c.created_at), ...(SHA.test(c.id) ? { url: `https://${repo.host}/${repo.path}/-/commit/${c.id}` } : {}) })),
+        ...(after ? { afterMerge: glStatus(after) } : {}),
         // The head comes from the forge: shown only when it is a commit id, so the line stays one shell command.
         mergeCommand: shellJoin('glab', ['api', '--hostname', repo.host, '--method', 'PUT', mergePath(repo, iid), '-H', 'Content-Type: application/json', '--input', '-']) + (SHA.test(mr.sha) ? `  # {"sha":"${mr.sha}"}` : ''),
         mergeBlockers: mergeBlockersOf(pr)

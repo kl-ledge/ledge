@@ -175,6 +175,8 @@ describe('GitHub detail', () => {
     expect(d.files[0]!.patch).toMatch(/^@@/);
     expect(d.commits).toHaveLength(4);
     for (const c of d.commits) expect(c.author).not.toMatch(/@/);
+    expect(d.commits[0]!.url).toBe(`https://github.com/cli/cli/commit/${d.commits[0]!.sha}`);
+    expect(d).not.toHaveProperty('afterMerge');
     // One column per workflow: the run of the fixture is « Release » (production failed).
     expect(d.jobs.map(j => [j.columnName, j.name, j.status])).toContainEqual(['Release', 'production', 'fail']);
     expect(d.log?.text.split('\n').length).toBeLessThanOrEqual(60);
@@ -185,6 +187,15 @@ describe('GitHub detail', () => {
     expect(d.mergeBlockers).toEqual(['changes_requested']);
     // R5: the repository's default method (here merge commits are off: squash).
     expect(d.mergeCommand).toBe('gh pr merge 13506 -R cli/cli --squash --match-head-commit fdb4e47437a3140146e76d12c0f3b5dd23df34a1');
+  });
+
+  it('a merged one tells the target branch\'s pipeline on the merge\'s commit', async () => {
+    const merged = fx('gh-pr-view-13506.json').replace('"state":"OPEN"', '"state":"MERGED"').replace('"state": "OPEN"', '"state": "MERGED"');
+    const answer = JSON.parse(fx('gh-graphql-13506.json')) as { data: { repository: { pullRequest: Record<string, unknown> } } };
+    answer.data.repository.pullRequest.mergeCommit = { statusCheckRollup: { state: 'FAILURE' } };
+    const { run } = fakeGh(c => (c.args[1] === 'view' && c.args[0] === 'pr' ? { stdout: merged } : c.input?.includes('closingIssuesReferences') ? { stdout: JSON.stringify(answer) } : undefined));
+    const d = await githubReader(run).detail(repo, 13506, {});
+    expect([d.pr.state, d.afterMerge]).toEqual(['merged', 'fail']);
   });
 
   it('refuses a log id that is not a job id', async () => {

@@ -342,8 +342,8 @@ export function githubReader(run: ForgeRun): ForgeReader {
 
     async detail(repo, n, opts) {
       const v = okJson<GhPrView>(await run('gh', ['pr', 'view', String(n), '-R', repo.repo, '--json', VIEW_FIELDS]), 'gh');
-      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
-      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
+      const q = (state: boolean): string => `query($o: String!, $r: String!, $n: Int!) { viewer { login } repository(owner: $o, name: $r) { pullRequest(number: $n) { author { login } createdAt mergeable ${state ? NEWER.join(' ') : ''} ${TALK} mergeCommit { statusCheckRollup { state } } commits(last: 1) { nodes { commit { ${ROLLUP} } } } closingIssuesReferences(first: 20) { nodes { number } } reviewThreads(first: 100) { nodes { id isResolved path line originalLine comments(first: 50) { nodes { id author { login } body createdAt diffHunk } } } } } } }`;
+      type Extra = Told & Pick<GqlPr, 'latestReviews' | 'commits'> & { mergeCommit?: { statusCheckRollup?: GqlRollup | null } | null; closingIssuesReferences?: { nodes: Array<{ number: number }> }; reviewThreads?: { nodes: GhThread[] } };
       const g = await ask<{ data?: { viewer?: { login?: string }; repository?: { pullRequest?: Extra | null } | null }; errors?: Array<{ message?: string }> }>(
         repo.host, state => JSON.stringify({ query: q(state), variables: { o: ownerOf(repo), r: nameOf(repo), n: Math.trunc(n) } }));
       const gp = g.data?.repository?.pullRequest;
@@ -374,7 +374,8 @@ export function githubReader(run: ForgeRun): ForgeReader {
         reviewers: [...reviewers].map(([name, state]) => ({ name, state })),
         labels: (v.labels ?? []).map(l => l.name), issues: (gp?.closingIssuesReferences?.nodes ?? []).map(i => `#${i.number}`),
         jobs: js, ...(log ? { log } : {}), threads: [...reviewThreads, ...talk], files: fs,
-        commits: (v.commits ?? []).map(c => ({ sha: c.oid, title: c.messageHeadline, author: c.authors?.[0]?.login || c.authors?.[0]?.name || '?', at: iso(c.committedDate) })),
+        commits: (v.commits ?? []).map(c => ({ sha: c.oid, title: c.messageHeadline, author: c.authors?.[0]?.login || c.authors?.[0]?.name || '?', at: iso(c.committedDate), ...(SHA.test(c.oid) ? { url: `https://${repo.host}/${repo.path}/commit/${c.oid}` } : {}) })),
+        ...(pr.state === 'merged' && gp.mergeCommit?.statusCheckRollup ? { afterMerge: pipelineOf(gp.mergeCommit.statusCheckRollup) } : {}),
         mergeCommand: shellJoin('gh', mergeArgs(repo, n, inf.method, SHA.test(v.headRefOid) ? v.headRefOid : '<head>')),
         mergeBlockers: mergeBlockersOf(pr)
       };

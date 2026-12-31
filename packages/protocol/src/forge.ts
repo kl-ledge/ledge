@@ -177,7 +177,9 @@ export const PrFileSchema = z.object({ path: z.string(), added: z.number().int()
 export type PrFile = z.infer<typeof PrFileSchema>;
 export const PrReviewerSchema = z.object({ name: z.string(), state: z.enum(['approved', 'changes', 'pending']) });
 export type PrReviewer = z.infer<typeof PrReviewerSchema>;
-export const PrCommitSchema = z.object({ sha: z.string(), title: z.string(), author: z.string(), at: z.string().datetime() });
+export const PrCommitSchema = z.object({ sha: z.string(), title: z.string(), author: z.string(), at: z.string().datetime(),
+  /** Its page on the forge; absent from an older daemon. */
+  url: z.string().optional() });
 export type PrCommit = z.infer<typeof PrCommitSchema>;
 
 export const PrDetailSchema = z.object({
@@ -193,6 +195,8 @@ export const PrDetailSchema = z.object({
   threads: z.array(PrThreadSchema),
   files: z.array(PrFileSchema),
   commits: z.array(PrCommitSchema),
+  /** Merged: the target branch's pipeline on the commit of the merge; absent when the forge does not tell it. */
+  afterMerge: PipeStatusSchema.optional().catch(undefined),
   /** The exact command a merge runs, for the front's confirmation (R5). */
   mergeCommand: z.string(),
   /**
