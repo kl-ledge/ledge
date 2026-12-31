@@ -1,3 +1,4 @@
+// The TTL is in seconds.
 // A tiny cache, only for a trial.
 export function makeCache(ttlSeconds, now = Date.now) {
   const kept = new Map();
