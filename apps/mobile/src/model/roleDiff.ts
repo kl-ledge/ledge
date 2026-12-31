@@ -1,3 +1,5 @@
+import { formatRole, parseRole } from '@ledge/protocol';
+
 /** A line of two texts put in one column: kept, taken out, or brought in. */
 export type DiffLine = readonly ['same' | 'del' | 'add', string];
 
@@ -28,4 +30,28 @@ export function lineDiff(before: string | null, after: string): DiffLine[] {
   }
   for (const l of a.slice(a.length - tail)) out.push(['same', l]);
   return out;
+}
+
+const SAID = new Set(['label', 'quand', 'outils', 'raison', 'autonomie', 'modeles']);
+/** The lines of a file's head that Ledge reads and leaves aside (October's fields): the words do not say them, so the text does. */
+function aside(source: string): string[] {
+  const [first, ...rest] = source.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const end = rest.findIndex(l => l.trim() === '---');
+  return first?.trim() !== '---' || end < 0 ? [] : rest.slice(0, end).filter(l => l.trim() !== '' && !SAID.has(l.split(':')[0]!.trim()));
+}
+
+/** What a proposal changes in the text of its file, as Desktop compares it: the owner accepts what they see, so nothing is left unsaid.
+ *  A project's rules have no head, and one that does not read is compared as text. */
+export function roleLines(before: string | null, source: string, kind: 'role' | 'complement' | 'rules'): DiffLine[] {
+  const was = before === null ? null : parseRole(before), is = parseRole(source);
+  if (kind === 'rules' || is.error || was?.error) return lineDiff(before, source);
+  const lines = lineDiff(was && [...aside(before!), was.body].join('\n'), [...aside(source), is.body].join('\n'));
+  // Neither a choice nor a line: the layout of the file changes, shown whole rather than nothing.
+  return lines.every(l => l[0] === 'same') && was !== null && formatRole(was.head, '') === formatRole(is.head, '') ? lineDiff(before, source) : lines;
+}
+
+/** The lines shown: each change with two lines around it, null where unchanged ones are left out. */
+export function shownLines(lines: readonly DiffLine[]): (DiffLine | null)[] {
+  const near = lines.map((_, i) => lines.slice(Math.max(0, i - 2), i + 3).some(l => l[0] !== 'same'));
+  return lines.flatMap((l, i) => (near[i] ? [l] : near[i - 1] || i === 0 ? [null] : []));
 }

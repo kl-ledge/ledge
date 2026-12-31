@@ -5,7 +5,7 @@ import type { PhoneRoleProposal, PhoneServerMessage, PhoneTask } from '@ledge/pr
 import { copy } from '../../src/copy';
 import { getAssertion, platformAvailable } from '../../src/link/webauthn';
 import { answerable } from '../../src/model/tasks';
-import { lineDiff } from '../../src/model/roleDiff';
+import { lineDiff, roleLines, shownLines } from '../../src/model/roleDiff';
 import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
@@ -21,16 +21,16 @@ const task: PhoneTask = { id: 't1', owner: 'ledge', ownerName: 'Ledge', giver: '
   role: { target: { kind: 'role', role: 'relecteur' }, why: 'Tu m’as demandé deux fois un scénario.' } };
 const proposal: PhoneRoleProposal = { label: 'Relecteur', before: role('Classe les constats.\nCite la ligne.'), source: role('Classe les constats.\nCite la ligne et le <b>scénario</b>.'), base: 'f1', changes: ['autonomie : demander → auto (plus large)'] };
 
-async function open(o: { confirm?: boolean; state?: 'exited'; detail?: PhoneRoleProposal | null } = {}) {
+async function open(o: { confirm?: boolean; state?: 'exited'; detail?: PhoneRoleProposal | null; kind?: 'complement' } = {}) {
   const t = setup();
   const snap = snapshot([session('nova', { name: 'Nova', repo: 'ledge', ...(o.state ? { state: o.state } : {}) })], 'PC-Desan', undefined, { confirm: o.confirm ?? true }) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
   t.deliver({ ...snap, daemon: { ...snap.daemon, taskAnswer: true, roleAnswer: true } } as PhoneServerMessage);
-  t.deliver({ type: 'tasks', tasks: [task] });
-  render(<Thread store={t.store} sessionId="nova" />);
+  t.deliver({ type: 'tasks', tasks: [o.kind ? { ...task, role: { ...task.role!, target: { kind: 'complement', role: 'relecteur', project: 'berth' } } } : task] });
+  const view = render(<Thread store={t.store} sessionId="nova" />);
   const f = await screen.findByRole('contentinfo', { name: copy.cards.decision });
   await waitFor(() => expect(t.of('role.show')).toEqual([{ type: 'role.show', task: 't1' }]));
   if (o.detail !== null) act(() => t.deliver({ type: 'role.proposal', task: 't1', proposal: o.detail ?? proposal }));
-  return { t, f };
+  return { t, f, view };
 }
 const button = (name: string) => within(screen.getByRole('contentinfo', { name: copy.cards.decision })).getByRole('button', { name });
 const challenge = (t: ReturnType<typeof setup>) => act(() => t.deliver({ type: 'confirm.challenge', purpose: 'role', challenge: 'Y2g', rpId: 'pc.local', credentialId: 'Y3I', expiresInMs: 60_000 }));
@@ -99,12 +99,36 @@ describe('a role\'s proposal on the phone', () => {
     act(() => t.deliver({ type: 'operation.result', op: t.of('role.answer')[0]!.op, status: 'applied' }));
     expect(await screen.findByText('Refusé : rien n’a changé.')).toBeInTheDocument();
   });
+  it('a project\'s first complement says nothing of a former version', async () => {
+    const { t } = await open({ detail: { ...proposal, project: 'Berth', create: true, before: null, base: null }, kind: 'complement' });
+    fireEvent.click(button('Accepter')); await waitFor(() => expect(t.of('confirm.prepare')).toHaveLength(1)); challenge(t); await waitFor(() => expect(t.of('role.answer')).toHaveLength(1));
+    act(() => t.deliver({ type: 'operation.result', op: t.of('role.answer')[0]!.op, status: 'applied' }));
+    expect(await screen.findByText('Rôle modifié pour ce projet.')).toBeInTheDocument(); expect(screen.queryByText(/ancienne version/)).toBeNull();
+  });
+  it('keeps the text being written when its thread is left, until it is cancelled', async () => {
+    const { t, view } = await open();
+    fireEvent.click(button('Modifier')); fireEvent.change(screen.getByRole('textbox', { name: copy.cards.role.field }), { target: { value: 'Mon texte.' } });
+    view.unmount(); const again = render(<Thread store={t.store} sessionId="nova" />);
+    expect(await screen.findByRole('textbox', { name: copy.cards.role.field })).toHaveValue('Mon texte.');
+    fireEvent.click(button('Annuler')); again.unmount(); render(<Thread store={t.store} sessionId="nova" />);
+    expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
+  });
   it('is not counted on the Sessions tab when its session is not on the phone', () => {
     expect(answerable([task], new Map([['nova', session('nova')]]))).toHaveLength(1); expect(answerable([task], new Map())).toEqual([]);
   });
 });
 
 describe('the lines of two texts', () => {
+  it('leaves nothing unsaid: a head line Ledge leaves aside, or a change of layout only', () => {
+    const changed = (before: string | null, after: string, kind: 'role' | 'rules' = 'role') => roleLines(before, after, kind).filter(l => l[0] !== 'same');
+    expect(changed(role('x'), '---\nlabel: Relecteur\nquand: relire\ntool: codex\neffort: high\n---\nx')).toEqual([['add', 'tool: codex'], ['add', 'effort: high']]);
+    expect(changed(role('x'), '---\nquand: relire\nlabel: Relecteur\n---\nx').length).toBeGreaterThan(0);
+    expect(changed(role('x'), role('y'))).toEqual([['del', 'x'], ['add', 'y']]);
+    expect(changed('---\na', '---\nb', 'rules')).toEqual([['del', 'a'], ['add', 'b']]);
+  });
+  it('shows each change with two lines around it', () => {
+    expect(shownLines(lineDiff('1\n2\n3\n4\n5\n6', '1\n2\n3\n4\n5\nx'))).toEqual([null, ['same', '4'], ['same', '5'], ['del', '6'], ['add', 'x']]);
+  });
   it('pairs what is taken out with what comes in', () => {
     expect(lineDiff('a\nb\nc', 'a\nx\nc\nd')).toEqual([['same', 'a'], ['del', 'b'], ['add', 'x'], ['same', 'c'], ['add', 'd']]);
     expect(lineDiff(null, 'a')).toEqual([['add', 'a']]); expect(lineDiff('a', 'a')).toEqual([['same', 'a']]);

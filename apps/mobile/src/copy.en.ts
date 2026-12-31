@@ -53,7 +53,7 @@ export const en: Copy = {
       complement: (label: string, project: string) => `suggests changing the role ${label} for the project ${project}`, rules: (project: string) => `suggests changing the rules of the project ${project}`,
       why: (s: string) => `“${s}”`, reading: 'Reading the text…', diff: 'Before and after', removed: 'Removed: ', added: 'Added: ',
       yes: 'Accept', edit: 'Edit', no: 'Refuse', field: 'Your version', editYes: 'Save my version', cancel: 'Cancel',
-      changed: 'Role changed. The former version is kept.', created: 'Role created.', rulesChanged: 'Rules changed. The former version is kept.', rulesCreated: 'Rules created.',
+      changed: 'Role changed. The former version is kept.', created: 'Role created.', complemented: 'Role changed for this project.', rulesChanged: 'Rules changed. The former version is kept.', rulesCreated: 'Rules created.',
       refused: (told: string | null) => `Refused: nothing changed.${told ? ` ${told} is told.` : ''}`,
       moved: 'The file changed since this proposal: read it again before you accept.', invalid: 'This text cannot be saved: it is too long, or it looks like a secret.',
       confirmRequired: 'Protect your accepts from Settings first: accepting asks for this device’s passkey.'

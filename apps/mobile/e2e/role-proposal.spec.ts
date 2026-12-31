@@ -35,7 +35,7 @@ async function shot(page: Page, name: string) {
 /** The proposal takes the height left: the tabs below it are never pushed out. */
 const tabsInView = (page: Page) => expect(page.getByRole('navigation', { name: c.nav.label })).toBeInViewport({ ratio: 1 });
 /** Paired with a passkey (Chromium's virtual authenticator), on the session's thread; its foot. */
-async function atFoot(page: Page, theme: 'dark' | 'light') {
+async function atFoot(page: Page, theme: 'dark' | 'light', added = 2) {
   h.daemon.device = createDeviceCheck(h.url);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -52,7 +52,7 @@ async function atFoot(page: Page, theme: 'dark' | 'light') {
   await page.getByRole('link', { name: 'Voir les sessions' }).click();
   await page.getByRole('link', { name: /Relecteur-2/ }).first().click();
   const foot = page.getByRole('contentinfo', { name: c.cards.decision });
-  await expect(foot.locator('[data-line="add"]')).toHaveCount(2);
+  await expect(foot.locator('[data-line="add"]')).toHaveCount(added);
   return foot;
 }
 
@@ -85,8 +85,8 @@ for (const theme of ['dark', 'light'] as const) {
 
     test('a very long text scrolls, its buttons stay in view', async ({ page }) => {
       const long = Array.from({ length: 60 }, (_, i) => `Consigne ${i + 1} : ${'mot '.repeat(12)}`).join('\n');
-      h.daemon.roles = { t1: { ...PROPOSAL, before: head + long, source: `${head}${long}\n${'x'.repeat(200)}\nFin.`, changes: ['autonomie : demander → auto (plus large)'], moved: true } };
-      const foot = await atFoot(page, theme);
+      h.daemon.roles = { t1: { ...PROPOSAL, before: head + long, source: `${head}${long.replaceAll('Consigne', 'Règle')}\n${'x'.repeat(200)}\nFin.`, changes: ['autonomie : demander → auto (plus large)'], moved: true } };
+      const foot = await atFoot(page, theme, 62);
       await expect(foot.getByRole('button', { name: c.cards.role.yes })).toBeInViewport({ ratio: 1 });
       await expect(foot.getByRole('button', { name: c.cards.role.no })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

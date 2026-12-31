@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { formatRole, parseRole, type PhoneRoleProposal, type PhoneTask, type RoleChoice } from '@ledge/protocol';
 import { copy } from '../../copy';
-import { lineDiff, type DiffLine } from '../../model/roleDiff';
+import { roleLines, shownLines, type DiffLine } from '../../model/roleDiff';
 import { useMobile, type MobileStore } from '../../state/store';
 import { buttonClass } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
@@ -10,6 +10,10 @@ import { Tag } from '../../ui/Tag';
 const YES = buttonClass({ variant: 'primary', block: true });
 const HALF = buttonClass({ block: true });
 const LINE: Record<DiffLine[0], [string, string]> = { same: ['', ''], del: ['bg-danger-fg/15', '−'], add: ['bg-ok/15', '+'] };
+
+/** The owner's own version of a proposed text, by task: kept while its thread is left. */
+const edits = new WeakMap<MobileStore, Map<string, string>>();
+const editsOf = (store: MobileStore) => { const m = edits.get(store) ?? new Map<string, string>(); edits.set(store, m); return m; };
 
 type RoleTask = PhoneTask & { role: NonNullable<PhoneTask['role']> };
 
@@ -20,7 +24,8 @@ function headOf(task: RoleTask, p: PhoneRoleProposal): string {
 }
 function doneOf(task: RoleTask, p: PhoneRoleProposal): string {
   const R = copy.cards.role;
-  return task.role.target.kind === 'rules' ? (p.create ? R.rulesCreated : R.rulesChanged) : p.create && task.role.target.kind === 'role' ? R.created : R.changed;
+  const kind = task.role.target.kind;
+  return kind === 'rules' ? (p.create ? R.rulesCreated : R.rulesChanged) : !p.create ? R.changed : kind === 'role' ? R.created : R.complemented;
 }
 
 /**
@@ -39,12 +44,15 @@ export function RoleProposal({ task, store, fresh, keyless, count, onDone }: {
   const id = useId();
   const read = state.roleProposals[task.id];
   const p = read === 'gone' ? undefined : read;
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setText] = useState<string | null>(() => editsOf(store).get(task.id) ?? null);
+  const setDraft = (text: string | null) => { if (text === null) editsOf(store).delete(task.id); else editsOf(store).set(task.id, text); setText(text); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (fresh && read === undefined) store.showRole(task.id); }, [fresh, read, store, task.id]);
-  const next = useMemo(() => (p ? parseRole(p.source) : null), [p]);
-  const lines = useMemo(() => (p && next ? lineDiff(p.before === null ? null : parseRole(p.before).body, next.body) : []), [p, next]);
+  const kind = task.role.target.kind;
+  // A project's rules are text only: they have no head to keep apart.
+  const next = useMemo(() => (!p ? null : kind === 'rules' ? { head: null, body: p.source } : parseRole(p.source)), [p, kind]);
+  const lines = useMemo(() => (p ? roleLines(p.before, p.source, kind) : []), [p, kind]);
   const author = task.giverName ?? copy.cards.someone;
 
   const send = async (choice: RoleChoice) => {
@@ -53,6 +61,7 @@ export function RoleProposal({ task, store, fresh, keyless, count, onDone }: {
     const r = await store.answerRole(task.id, choice, p?.base ?? null);
     setBusy(false);
     if (r.status === 'applied') {
+      editsOf(store).delete(task.id);
       const alive = task.giver !== undefined && (store.getState().sessions.get(task.giver)?.state ?? 'exited') !== 'exited';
       return onDone(choice.yes && p ? doneOf(task, p) : R.refused(alive ? author : null));
     }
@@ -63,7 +72,7 @@ export function RoleProposal({ task, store, fresh, keyless, count, onDone }: {
   };
   const saveMine = () => {
     if (draft === null || !p || !next) return;
-    void send(draft === next.body ? { yes: true } : { yes: true, source: formatRole(next.head, draft) });
+    void send(draft === next.body ? { yes: true } : { yes: true, source: next.head ? formatRole(next.head, draft) : draft });
   };
 
   const off = !fresh || busy;
@@ -81,12 +90,12 @@ export function RoleProposal({ task, store, fresh, keyless, count, onDone }: {
         {p?.moved && <Notice title={R.moved} tone="warning" role="status" />}
         {p && p.changes.length > 0 && <ul className="m-0 flex list-none flex-col gap-1 p-0 text-small">{p.changes.map(c => <li key={c} className="break-words">{c}</li>)}</ul>}
         {read === undefined && <p role="status" className="m-0 text-small text-muted">{R.reading}</p>}
-        {p && draft === null && (
+        {p && draft === null && lines.some(l => l[0] !== 'same') && (
           <div role="group" aria-label={R.diff} className="overflow-hidden rounded-control border border-line bg-well text-body">
-            {lines.map(([kind, text], i) => (
-              <div key={i} data-line={kind} className={`relative min-h-[26px] py-[3px] pr-3 pl-[26px] break-words whitespace-pre-wrap [overflow-wrap:anywhere] ${LINE[kind][0]}`}>
-                {kind !== 'same' && <><span aria-hidden="true" className="absolute left-2.5 text-muted">{LINE[kind][1]}</span><span className="sr-only">{kind === 'del' ? R.removed : R.added}</span></>}
-                <span>{text}</span>
+            {shownLines(lines).map((l, i) => (l === null ? <div key={i} aria-hidden="true" className="pl-[26px] text-muted">…</div> :
+              <div key={i} data-line={l[0]} className={`relative min-h-[26px] py-[3px] pr-3 pl-[26px] break-words whitespace-pre-wrap [overflow-wrap:anywhere] ${LINE[l[0]][0]}`}>
+                {l[0] !== 'same' && <><span aria-hidden="true" className="absolute left-2.5 text-muted">{LINE[l[0]][1]}</span><span className="sr-only">{l[0] === 'del' ? R.removed : R.added}</span></>}
+                <span>{l[1]}</span>
               </div>
             ))}
           </div>

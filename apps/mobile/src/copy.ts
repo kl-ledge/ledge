@@ -54,7 +54,7 @@ const fr = {
       complement: (label: string, project: string) => `propose de modifier le rôle ${label} pour le projet ${project}`, rules: (project: string) => `propose de modifier les règles du projet ${project}`,
       why: (s: string) => `« ${s} »`, reading: 'Lecture du texte…', diff: 'Avant et après', removed: 'Retiré : ', added: 'Ajouté : ',
       yes: 'Accepter', edit: 'Modifier', no: 'Refuser', field: 'Ta version', editYes: 'Enregistrer ma version', cancel: 'Annuler',
-      changed: 'Rôle modifié. L’ancienne version est gardée.', created: 'Rôle créé.', rulesChanged: 'Règles modifiées. L’ancienne version est gardée.', rulesCreated: 'Règles créées.',
+      changed: 'Rôle modifié. L’ancienne version est gardée.', created: 'Rôle créé.', complemented: 'Rôle modifié pour ce projet.', rulesChanged: 'Règles modifiées. L’ancienne version est gardée.', rulesCreated: 'Règles créées.',
       refused: (told: string | null) => `Refusé : rien n’a changé.${told ? ` ${told} en est informé.` : ''}`,
       moved: 'Le fichier a changé depuis cette proposition : relis avant d’accepter.', invalid: 'Ce texte ne peut pas être enregistré : il est trop long, ou il ressemble à un secret.',
       confirmRequired: 'Protège d’abord tes accords depuis Réglages : accepter demande la passkey de cet appareil.'
