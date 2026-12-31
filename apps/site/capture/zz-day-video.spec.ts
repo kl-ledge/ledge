@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, CDPSession, Page } from '@playwright/test';
-import type { BrowserLive, ClientMessage, DaemonInfo, GalleryPack, MobileState, PackManifest, Session, ThreadItem } from '@ledge/protocol';
+import type { BoardCard, BrowserLive, ClientMessage, DaemonInfo, GalleryPack, HumanAsk, MobileState, PackManifest, Session, ThreadItem } from '@ledge/protocol';
 import { test, expect, seedAtelier } from './fixtures';
 import { eight as seats, fakeDaemon, fakeRemote, session, twoProjects } from './daemon';
 import { walk as steps, WALK, type WalkStep } from './openrig-fixtures';
@@ -382,4 +382,47 @@ test('setup: dictation', async ({ page }) => {
   await open(page);
   await settings(page, L('Dictée', 'Dictation'));
   await keep(page, 'dictation');
+});
+
+// ── GitHub issues on the Missions board: a still only, in a smaller window so that the cards can be read on the page ──
+test.describe('issues', () => {
+  test.skip(!STILL, 'a still, not a film');
+  test.use({ viewport: { width: 1200, height: 560 } });
+  test('issues', async ({ page }) => {
+    await look(page);
+    const min = (n: number) => ago(n * 60), LEAD = 'orch-lead@web-dev';
+    const github = (number: number, author: string) => ({ number, url: `https://github.com/${L('exemple', 'example')}/atelier/issues/${number}`, author });
+    const TITLE = L('Le bouton Exporter est invisible en sombre', 'Export button invisible in dark mode');
+    const ASK = L('Garder l’ancien format des dates ?', 'Keep the old date format?');
+    const card = (id: string, extra: object) => ({ id, asks: [], updates: 0, lead: LEAD, holder: { seat: LEAD }, ...extra }) as unknown as BoardCard;
+    const ask: HumanAsk = {
+      id: 'ask-45', kind: 'decision', alert: false, priority: 'routine', from: { seat: LEAD, rig: 'web-dev', role: 'orch.lead' }, summary: ASK, body: ASK, bodyTruncated: false, detail: null, evidenceRef: null,
+      createdAt: min(2), updatedAt: min(2), questions: [{ id: 'q', question: ASK, options: [{ id: 'y', label: L('Oui', 'Yes'), recommended: true }, { id: 'n', label: L('Non', 'No'), recommended: false }], answer: null }]
+    };
+    const cards = [
+      card('q43', { column: 'running', kind: 'working', since: min(6), title: TITLE, holder: { seat: 'dev-build@web-dev', activity: 'running' }, issue: github(43, 'camille') }),
+      card('q45', { column: 'mine', kind: 'question', since: min(2), title: L('Les dates de l’export ne se trient pas', 'The dates in the export do not sort'), asks: [ask.id], waitsOn: { kind: 'question', text: ASK, qitemId: ask.id, at: min(2) }, issue: github(45, 'sacha') }),
+      card('q46', { column: 'waiting', kind: 'unclaimed', since: min(1), title: L('Plantage à l’ouverture d’un gros fichier', 'Crash when opening a large file'), issue: github(46, 'robin') }),
+      card('q41', { column: 'delivered', kind: 'delivered', since: min(40), title: L('La date du rapport a un jour de retard', 'The report date is one day late'), fact: L('PR #47 fusionnée', 'PR #47 merged'), issue: github(41, 'noa') })
+    ];
+    await fakeDaemon(page, [seat('qa'), seat('dev-build')], {
+      projects: twoProjects, openrig: RIGS as never, machines: [{ id: 'local', label: 'WSL' }],
+      daemon: { version: LEDGE_VERSION, install: 'npm', systemd: true, openrig: true, openrigAsks: true, openrigBoard: true, openrigTasks: true, openrigRig: true, ping: true } as DaemonInfo,
+      asks: { channel: { state: 'ready', person: { address: 'ledge@external', name: 'ledge' }, slack: false }, asks: [ask] },
+      board: {
+        board: { openrig: 'ok', gate: { state: 'ready', isDefault: true, appAnswers: true, lastEventAt: ago(0) }, missions: [], cards },
+        details: {}
+      }
+    } as never);
+    await open(page);
+    await page.getByRole('navigation', { name: L('Barre d’activité', 'Activity bar') }).getByRole('button', { name: L('Rigs OpenRig', 'OpenRig rigs') }).click();
+    await page.getByRole('navigation', { name: L('Sections d’OpenRig', 'OpenRig sections') }).getByRole('button', { name: /^Missions/ }).click();
+    const shown = page.locator('.orb .kc').filter({ hasText: TITLE });
+    await expect(shown).toContainText('GitHub #43');
+    // Without its side bar, the four columns fit.
+    await page.keyboard.press('Control+b');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${VIDEO}desktop-issues.png` });
+  });
 });

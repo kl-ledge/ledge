@@ -41,6 +41,10 @@ const media = mediaFor(Astro.currentLocale);
     <div class="rig__issues">
       <h3 class="heading">{t.openrig.issues.title}</h3>
       <p class="rig__issues-text">{t.openrig.issues.text}</p>
+      <div class="scroller rig__issues-shot">
+        <img class="wide" src={media('desktop-issues.png')} alt={t.openrig.issues.alt} width="2400" height="1120" loading="lazy" />
+      </div>
+      <p class="hint">{t.showcase.scrollHint}</p>
       <ol class="rig__path">
         {t.openrig.issues.steps.map(step => <li><b>{step.term}</b><span>{step.text}</span></li>)}
       </ol>
