@@ -88,10 +88,11 @@ describe('the Atelier tab', () => {
   it('a filter shows its project alone; one that has nobody left names its folder and offers a session', async () => {
     const { d, side, user } = await boot();
     const zones = () => [...document.querySelectorAll('.board-zone')].map(z => z.getAttribute('aria-label'));
-    await user.click(side.getByRole('button', { name: /^Ledge/ }));
+    const isolate = async (row: HTMLElement) => { fireEvent.contextMenu(row); await user.click(await screen.findByRole('menuitem', { name: 'Show in the Atelier' })); };
+    await isolate(side.getByRole('button', { name: /^Ledge/ }));
     expect(zones()).toEqual(['Ledge']);
     d.upsert(fakeSession('doc', { name: 'Doc', cwd: '/w/docs', state: 'working' }));
-    await user.click(await side.findByRole('button', { name: /^Docs/ }));
+    await isolate(await side.findByRole('button', { name: /^Docs/ }));
     d.remove('doc');
     expect(await screen.findByRole('heading', { name: 'No agent in Docs' })).toBeVisible();
     const empty = document.querySelector<HTMLElement>('.empty-project')!;
@@ -99,7 +100,7 @@ describe('the Atelier tab', () => {
     await user.click(within(empty).getByRole('button', { name: 'New session' }));
     expect(screen.getByRole('dialog', { name: 'New session' })).toBeVisible();
     await user.keyboard('{Escape}');
-    await user.click(side.getByRole('button', { name: /^No project/ }));
+    await isolate(side.getByRole('button', { name: /^No project/ }));
     expect(zones()).toEqual(['No project']);
   });
 

@@ -331,9 +331,13 @@ Raccourcis principaux :
 
 #### Projets (`projects`)
 
-Les sessions par projet, puis par branche. Un clic ouvre une session ; le clic droit propose « Ouvrir », « Ouvrir à droite », son terminal, « Envoyer un message… » et « Gérer la session ». Le menu d'un projet propose « Nouvelle session ici », « Écrire à tout le projet… », « Ajouter un dossier… » et « Modifier le projet… ». `Ctrl`+clic choisit plusieurs sessions, pour leur écrire d'un coup. On range une session en la glissant sur un projet. En bas, les **Archives**, repliables : les sessions archivées, avec leur projet et leur ancienneté. Une archive s'ouvre en lecture seule, avec « Reprendre ».
+En haut, « Nouvelle session » (`Ctrl+N`) et « Affichage », dont le menu masque ce qui est fini (`H`), groupe par branche (`B`), passe en vue dense (`D`), replie ou déplie tout et mène à « Gérer les projets… ».
 
-Une session disponible dont l'agent travaille encore en arrière-plan prend un petit anneau bleu sur son logo, et sa ligne dit pourquoi : le compteur de ses sous-agents passe en bleu tant que l'un travaille, et une commande lancée en arrière-plan (Claude Code) s'affiche sous la tâche, « … · en arrière-plan ». Le survol le redit (« Disponible, mais… »). Le projet compte ces sessions à part, avec un cercle creux bleu. Rien de tel pour Codex et Cursor, que Ledge ne sait pas lire.
+Les sessions par projet. Un clic sur un projet le replie ou le déplie ; replié, il montre ses compteurs. Son « + » ouvre une nouvelle session dedans. Une branche, `main` comprise, a sa ligne quand plusieurs sessions la partagent ; sinon son nom suit celui de la session. Une ligne de session porte son nom et son état (« Accord », « Question », « Erreur », un anneau qui tourne quand elle travaille, sinon son ancienneté), puis son sujet. « ↓ 2 demandes » signale celles qui sont hors de vue ; un clic y mène.
+
+Un clic ouvre une session ; le clic droit propose « Ouvrir », « Ouvrir à droite », son terminal, « Envoyer un message… » et « Gérer la session ». Le menu d'un projet propose « Nouvelle session ici », « Écrire à tout le projet… », « Voir dans l'Atelier », « Ajouter un dossier… », « Modifier le projet… » et « Nouveau projet… ». `Ctrl`+clic choisit plusieurs sessions, pour leur écrire d'un coup. On range une session en la glissant sur un projet. En bas, les **Archives**, repliables : les sessions archivées, avec leur projet et leur ancienneté. Une archive s'ouvre en lecture seule, avec « Reprendre ».
+
+Une session disponible dont l'agent travaille encore en arrière-plan prend un petit anneau bleu sur son logo, et sa ligne dit pourquoi : le compteur de ses sous-agents passe en bleu tant que l'un travaille, et une commande lancée en arrière-plan (Claude Code) s'affiche sous la tâche, « … · en arrière-plan ». Le survol le redit (« Disponible, mais… »). Replié, le projet compte ces sessions à part, avec un cercle creux bleu. Rien de tel pour Codex et Cursor, que Ledge ne sait pas lire.
 
 Y renvoyer l'utilisateur pour retrouver une session, ou une session archivée.
 

@@ -56,20 +56,18 @@ async function drag(page: Page, from: Locator, to: () => Promise<{ x: number; y:
 }
 
 for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] as const) {
-  test(`reorder in the explorer (${theme}, ${lang}): the grip, a session dragged in its group, a project dragged, the keys and the menu`, async ({ page }) => {
+  test(`reorder in the explorer (${theme}, ${lang}): no grip, a session dragged by its name in its group, a project dragged, the keys and the menu`, async ({ page }) => {
     await boot(page, { theme, lang });
-    // One branch: the tree shows the project flat, and a session's group is its project.
-    const ledge = 'Ledge';
+    // One branch for the three: it has its heading, and a session's group is that branch.
+    const ledge = 'feat/ide-shell';
     expect(await names(page, 'Ledge')).toEqual(['Pim', 'Ida', 'Nova']);
-    // 1 · The grip shows on hover only, with its tooltip.
+    // 1 · A row under the pointer draws no grip: nothing is left of a session's logo, nor of a project's colour.
     const ida = row(page, 'Ida');
-    await expect(ida.locator('.st-grip')).toHaveCSS('opacity', '0');
     await ida.hover();
-    await expect(ida.locator('.st-grip')).toHaveCSS('opacity', '1');
-    await expect(ida.locator('.st-grip')).toHaveAttribute('title', lang === 'fr' ? 'Glisser pour déplacer · Alt+↑ / Alt+↓' : 'Drag to move · Alt+↑ / Alt+↓');
-    await tree(page).screenshot({ path: `${OUT}/grip-${theme}-${lang}.png` });
+    await expect(tree(page).locator('.st-grip')).toHaveCount(0);
+    await tree(page).screenshot({ path: `${OUT}/hover-${theme}-${lang}.png` });
     // 2 · Ida dragged above Pim: a dashed place, the violet line; let go, she is first, the daemon keeps it, it is said.
-    await drag(page, ida, async () => { const b = await box(row(page, 'Pim')); return { x: b.x + b.width / 2, y: b.y + 4 }; }, async () => {
+    await drag(page, ida.locator('.st-aname'), async () => { const b = await box(row(page, 'Pim')); return { x: b.x + b.width / 2, y: b.y + 4 }; }, async () => {
       await expect(ida).toHaveClass(/st-lifted/);
       await expect(row(page, 'Pim')).toHaveClass(/st-mark-before/);
       await tree(page).screenshot({ path: `${OUT}/drag-session-${theme}-${lang}.png` });
@@ -77,7 +75,7 @@ for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] 
     await expect.poll(() => names(page, 'Ledge')).toEqual(['Ida', 'Pim', 'Nova']);
     await expect(said(page)).toHaveText(lang === 'fr' ? `Ida est maintenant 1re sur 3 dans ${ledge}.` : `Ida is now 1 of 3 in ${ledge}.`);
     // 3 · Website dragged above Ledge: the projects' order, kept.
-    await drag(page, row(page, 'Website'), async () => { const b = await box(row(page, 'Ledge')); return { x: b.x + b.width / 2, y: b.y + 3 }; }, async () => {
+    await drag(page, row(page, 'Website').locator('.st-main strong'), async () => { const b = await box(row(page, 'Ledge')); return { x: b.x + b.width / 2, y: b.y + 3 }; }, async () => {
       await expect(row(page, 'Ledge')).toHaveClass(/st-mark-before/);
       await tree(page).screenshot({ path: `${OUT}/drag-project-${theme}-${lang}.png` });
     });
@@ -112,6 +110,22 @@ test('a session dropped on another project is filed there: the row ringed, « Re
   // Ida alone is placed in Website (#127): an entry for the session, no « this folder → Website » rule.
   await expect.poll(() => daemon.received.some(m => m.type === 'projects.set' && ((m as { projects: { sessions?: { project: string }[] } }).projects.sessions ?? []).some(x => x.project === 'website'))).toBe(true);
   expect(daemon.received.some(m => m.type === 'projects.set' && (m as { projects: { rules: { project: string }[] } }).projects.rules.some(r => r.project === 'website'))).toBe(false);
+});
+
+test('a session outside a shared branch lands before its heading or after its last session, never inside', async ({ page }) => {
+  await boot(page, { extra: [session('max', { name: 'Max', cwd: '/w/ledge', project: 'ledge', branch: 'main', startedAt: T(6) })] });
+  const heading = tree(page).locator('.st-branch');
+  expect(await names(page, 'Ledge')).toEqual(['Pim', 'Ida', 'Nova', 'Max']);
+  await drag(page, row(page, 'Max'), async () => { const b = await box(heading); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, async () => {
+    await expect(heading).toHaveClass(/st-mark-before/);
+    await expect(tree(page).locator('.st-mark-before, .st-mark-after')).toHaveCount(1);
+  });
+  await expect.poll(() => names(page, 'Ledge')).toEqual(['Max', 'Pim', 'Ida', 'Nova']);
+  await drag(page, row(page, 'Max'), async () => { const b = await box(row(page, 'Ida')); return { x: b.x + b.width / 2, y: b.y + 4 }; }, async () => {
+    await expect(row(page, 'Nova')).toHaveClass(/st-mark-after/);
+    await expect(tree(page).locator('.st-mark-before, .st-mark-after')).toHaveCount(1);
+  });
+  await expect.poll(() => names(page, 'Ledge')).toEqual(['Pim', 'Ida', 'Nova', 'Max']);
 });
 
 test('a session never lands among another group\'s sessions: no line, nothing sent', async ({ page }) => {

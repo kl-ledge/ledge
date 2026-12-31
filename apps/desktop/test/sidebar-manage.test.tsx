@@ -23,7 +23,7 @@ describe('archive and delete from the sidebar tree', () => {
   it('the … button and a right click open the same session menu; E archives a finished principal', async () => {
     const { d, side, user } = await boot({ projects: PROJECTS, sessions: listSessions(), daemon: CAN });
     const tree = treeOf(side);
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     expect(tree.getByRole('button', { name: /^Bix/ })).toBeVisible();
 
     // A subagent row has no archive and no delete: E and Suppr on Explore send nothing and ask nothing.
@@ -71,7 +71,7 @@ describe('archive and delete from the sidebar tree', () => {
     const labels = () => sent(d).filter(m => m.type === 'session.label');
 
     // A subagent row, a finished session and an offline one: F2 opens nothing (the menu greys Rename for the last two).
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     await user.click(tree.getByRole('button', { name: /Show Otto.s subagents/ }));
     for (const name of [/^Explore/, /^Bix/, /^Rio/]) {
       tree.getByRole('button', { name }).focus();
@@ -150,13 +150,13 @@ describe('archive and delete from the sidebar tree', () => {
   it('the +N finished row only shows the finished sessions: no group Archive button', async () => {
     const { d, side, user } = await boot({ projects: PROJECTS, sessions: listSessions(), daemon: CAN });
     const tree = treeOf(side);
-    const more = tree.getByRole('button', { name: '+1 finished' }).closest('.st-more');
+    const more = tree.getByRole('button', { name: '1 finished' }).closest('.st-more');
     expect(more).not.toBeNull();
     expect(within(more as HTMLElement).queryByRole('button', { name: /Archive/ })).toBeNull();
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     expect(tree.getByRole('button', { name: /^Bix/ })).toBeVisible();
     // Once shown, the row has nothing left to offer: it goes, and nothing was archived on the way.
-    expect(tree.queryByRole('button', { name: '+1 finished' })).toBeNull();
+    expect(tree.queryByRole('button', { name: '1 finished' })).toBeNull();
     expect(side.getByRole('tree').querySelector('.st-more:not(.st-more-projects)')).toBeNull();
     expect(archives(d)).toEqual([]);
   });
@@ -167,7 +167,7 @@ describe('archive and delete from the sidebar tree', () => {
       daemon: { version: '0.7.0', install: 'npm', systemd: true }
     });
     const tree = treeOf(side);
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     tree.getByRole('button', { name: /^Bix/ }).focus();
     await user.keyboard('e');
     expect(archives(d)).toEqual([]);

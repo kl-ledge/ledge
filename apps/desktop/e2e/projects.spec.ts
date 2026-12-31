@@ -130,7 +130,8 @@ test('Edit project › Delete the project › Move to… Website: its agents joi
   const daemon = await fakeDaemon(page, eight, { projects: twoProjects });
   await page.goto('/'); await booted(page);
   // The filter on Ledge: only its zone is shown.
-  await sidebarProjects(page).getByRole('button', { name: /^Ledge/ }).click();
+  await sidebarProjects(page).getByRole('button', { name: /^Ledge/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show in the Atelier' }).click();
   const ledge = page.getByRole('region', { name: 'Ledge', exact: true });
   await expect(ledge).toBeVisible();
   await expect(page.getByRole('region', { name: 'Website', exact: true })).toHaveCount(0);

@@ -30,7 +30,6 @@ export const en: Messages = {
       outdated: (machine) => `Update Ledge on ${machine} to give this session a nickname.`
     },
     reorder: {
-      grip: 'Drag to move · Alt+↑ / Alt+↓',
       moved: (n, i, total, p) => `${n} is now ${i} of ${total} in ${p}.`,
       movedProject: (n, i, total) => `${n} is now ${i} of ${total} projects.`,
       fileInto: (n, p) => `Release to file ${n} in ${p}`,
@@ -54,9 +53,15 @@ export const en: Messages = {
     waitTag: { approval: 'Approval', question: 'Question', error: 'Error' },
     allow: 'Yes', deny: 'No', reply: 'Reply', see: 'View',
     ofHelper: (parent) => `↳ ${parent}`,
-    hideDone: 'Only projects with a live agent (H)', moreProjects: (n) => `+${n} ${pluralEn(n, 'project', 'projects')} with no live agent`,
-    dense: 'Compact mode (D)', byBranch: 'Group by branch (B)', branchTag: (b: string) => `Branch ${b}`,
-    machineTag: { tip: (m: string) => `Runs on ${m}`, off: (m: string) => `${m} is disconnected`, project: (m) => `Project of ${m}’s Ledge` }, foldAll: 'Fold all',
+    view: {
+      label: 'View options', hideDone: 'Hide what is finished',
+      hides: (n) => (n ? `Finished, and ${n} ${pluralEn(n, 'project', 'projects')} with no live agent` : 'Finished sessions'),
+      byBranch: 'Group by branch', dense: 'Dense view', foldAll: 'Fold all', unfoldAll: 'Unfold all', manage: 'Manage projects…'
+    },
+    requests: (n) => `${n} ${pluralEn(n, 'request', 'requests')}`,
+    requestsOut: (n, down) => `${n} ${pluralEn(n, 'request', 'requests')} further ${down ? 'down' : 'up'} the list`,
+    branchTag: (b: string) => `Branch ${b}`,
+    machineTag: { tip: (m: string) => `Runs on ${m}`, off: (m: string) => `${m} is disconnected`, project: (m) => `Project of ${m}’s Ledge` },
     remote: {
       hidden: (n) => `${n} hidden on this PC`, show: 'Show',
       offline: { title: (m) => `${m} disconnected`, body: 'Its projects come back when it reconnects.' },
@@ -68,10 +73,9 @@ export const en: Messages = {
     fold: (name) => `Fold ${name}`, unfold: (name) => `Unfold ${name}`,
     foldKids: (name) => `Hide ${name}’s subagents`,
     unfoldKids: (name) => `Show ${name}’s subagents`,
-    newHere: (name) => `New session in ${name}`,
+    newHere: (name) => `New session in ${name}`, newLoose: 'New session without a project',
     newOn: (branch) => `New session on ${branch}`,
-    filterProject: (name) => `Show only ${name} in the atelier`,
-    moreDone: (n) => `+${n} finished`,
+    moreDone: (n) => `${n} finished`,
     archiveOne: (name) => `Archive ${name}`,
     manageOne: (name) => `Manage ${name}’s session`,
     terminalOne: (name) => `Open ${name}’s terminal`,
@@ -86,7 +90,7 @@ export const en: Messages = {
     },
     ctx: {
       label: (name) => `Actions for ${name}`,
-      newHere: 'New session here', broadcast: 'Write to the whole project…', addFolder: 'Add a folder…', edit: 'Edit project…',
+      newHere: 'New session here', broadcast: 'Write to the whole project…', inAtelier: 'Show in the Atelier', addFolder: 'Add a folder…', edit: 'Edit project…',
       fold: 'Fold', unfold: 'Unfold', deleteProject: 'Delete project…', newSession: 'New session…', newProject: 'New project…',
       editOn: (m) => `Edit (on ${m})`, takeOver: 'Take over on this PC', hide: 'Hide on this PC',
       deleteAll: (n) => `Delete all (${n})…`,
@@ -980,7 +984,7 @@ export const en: Messages = {
     title: 'Keyboard shortcuts',
     intro: 'Active while the window has focus. Navigation keys stay available for typing and the terminal when they have focus.',
     outro: 'Ctrl / ⌘ K opens the search from any view. Y and N only act on the pinned request of the open session, never while typing.',
-    rows: [['Ctrl / ⌘ K','Search and open a session'],['Ctrl ,','Open the settings'],['Alt 1…9','Jump to the main sessions'],['Alt ← / →','Previous / next session'],['J / K or ↓ / ↑','Walk through the sessions (atelier)'],['Enter','Open the selected session'],['← / →','Fold / unfold a project (sidebar)'],['Alt ↑ / ↓','Move the session or the project up / down (sidebar)'],['Alt Home','To the top of the project, or of the list (sidebar)'],['E','Archive the selected session'],['H','Only projects with a live agent, or all (sidebar)'],['Ctrl ⇧ E','Focus the sidebar'],['Ctrl N or N','New session'],['+ / −','Zoom the atelier in / out'],['0','Fit the atelier to the screen'],['Ctrl + wheel / pinch','Zoom under the pointer or the fingers'],['Space + drag','Pan the view'],['R','Write a reply to the agent'],['Y / N','Allow / deny the pending request'],['1…9','Pick a suggested answer'],['J / K','Next / previous file (Changes tab)'],['Ctrl `','Switch between the thread and the agent’s screen, the keyboard follows'],['Shift + drag, then Ctrl C','Copy from a terminal'],['Esc','Close the menu or dialog, or step back (task detail, atelier filter)'],['?','Show these shortcuts']],
+    rows: [['Ctrl / ⌘ K','Search and open a session'],['Ctrl ,','Open the settings'],['Alt 1…9','Jump to the main sessions'],['Alt ← / →','Previous / next session'],['J / K or ↓ / ↑','Walk through the sessions (atelier)'],['Enter','Open the selected session'],['← / →','Fold / unfold a project (sidebar)'],['Alt ↑ / ↓','Move the session or the project up / down (sidebar)'],['Alt Home','To the top of the project, or of the list (sidebar)'],['E','Archive the selected session'],['H','Hide what is finished, or show it all (sidebar)'],['Ctrl ⇧ E','Focus the sidebar'],['Ctrl N or N','New session'],['+ / −','Zoom the atelier in / out'],['0','Fit the atelier to the screen'],['Ctrl + wheel / pinch','Zoom under the pointer or the fingers'],['Space + drag','Pan the view'],['R','Write a reply to the agent'],['Y / N','Allow / deny the pending request'],['1…9','Pick a suggested answer'],['J / K','Next / previous file (Changes tab)'],['Ctrl `','Switch between the thread and the agent’s screen, the keyboard follows'],['Shift + drag, then Ctrl C','Copy from a terminal'],['Esc','Close the menu or dialog, or step back (task detail, atelier filter)'],['?','Show these shortcuts']],
     ide: { title: 'Tabs and groups', rows: [['Ctrl W','Close the tab, or the empty group'],['Ctrl ⇧ T','Reopen the last closed tab'],['Ctrl Tab / Ctrl ⇧ Tab','Next / previous tab of the group'],['Ctrl PgDn / PgUp','Next / previous tab of the group'],['Ctrl 1…9','Go to group N, from a terminal too'],['Ctrl ⇧ `','Leave the terminal for its tab (← / → walk the tabs), or go back into it'],['Ctrl Alt ← / →','Move the tab to the group on the left / right'],['Ctrl Alt ↑ / ↓','Move the tab to the group above / below'],['Ctrl \\','Split right'],['Ctrl B','Show / hide the sidebar'],['Ctrl J','Show / hide the bottom panel (terminals)'],['Ctrl /','Open or close Tasks']] }
   },
   tray: { open: 'Open Ledge Desktop', newSession: 'New session', dnd: 'Do not disturb', dndOff: 'Resume alerts', quit: 'Quit Ledge Desktop' },

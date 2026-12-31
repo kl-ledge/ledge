@@ -140,7 +140,8 @@ describe('deleting a project', () => {
     const env = await boot({ sessions: SESSIONS, projects: STATE });
     // The Atelier tab's bar shows the project filter (the IDE has no top bar).
     const top = within(screen.getByRole('toolbar', { name: 'Atelier' }));
-    await env.user.click(env.side.getByRole('button', { name: /^Ledge/ }));
+    fireEvent.contextMenu(env.side.getByRole('button', { name: /^Ledge/ }));
+    await env.user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));
     expect(top.getByRole('button', { name: 'Remove the filter: show every project' })).toBeVisible();
     await env.user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
     await env.user.click(screen.getByRole('menuitem', { name: 'Edit project' }));
@@ -157,7 +158,8 @@ describe('deleting a project', () => {
     // Ledge has no repository on Local (only on NAS): Otto is in it through the rule, and the New session form offers « Edit the project ».
     const projects: Projects = { projects: [{ ...LEDGE, repos: [{ machine: 'nas', path: '/srv/ledge' }] }, PAYMENT], rules: [{ machine: 'local', path: '/w/ledge', project: 'ledge' }] };
     const env = await boot({ sessions: SESSIONS, projects, machines: LOCAL_AND_NAS });
-    await env.user.click(env.side.getByRole('button', { name: /^Ledge/ }));
+    fireEvent.contextMenu(env.side.getByRole('button', { name: /^Ledge/ }));
+    await env.user.click(screen.getByRole('menuitem', { name: 'Show in the Atelier' }));
     await env.user.click(sessionRow('Otto'));
     await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:otto'));
     // The IDE's New session has no « Edit the project »: the project's own menu, from the explorer, opens the editor.

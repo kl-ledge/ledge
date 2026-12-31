@@ -4,7 +4,7 @@ import type { FileResult } from '../../atelier/filing';
 import { useI18n } from '../../i18n/lang';
 import type { ProjectGroup } from './model';
 import { placeSessions, type Project } from '@ledge/protocol';
-import { dropIndex, moveTo, orderIds, ordinalFr, projectKeyOf, sessionGroup, target, type How, type SessionGroup } from './reorder';
+import { dropIndex, moveTo, orderIds, ordinalFr, projectKeyOf, sessionGroup, target, unitOf, type How, type SessionGroup } from './reorder';
 
 /** Writes the order to the local daemon (the app's fleet). Never throws: what went wrong is its result. */
 export interface OrderWriter {
@@ -42,9 +42,9 @@ export function useReorder(o: {
   all(project: string | null): readonly Session[];
   write?: OrderWriter;
   notify(text: string): void;
-  /** Whether the tree shows a session of a group (the eye may hide the finished ones): a move steps over the hidden ones, which keep
+  /** Whether the tree shows a session of a project (the eye may hide the finished ones): a move steps over the hidden ones, which keep
    *  their places (the lead's call on #16 review C4). */
-  shown(s: Session, g: SessionGroup): boolean;
+  shown(s: Session, project: string | null): boolean;
   /** The tree is shown: its controller serves the menus. */
   active: boolean;
 }) {
@@ -69,8 +69,7 @@ export function useReorder(o: {
   /** Session `id`'s group as the tree shows it: the sessions it hides are left out (they keep their places). */
   const visibleGroup = (id: string, unassigned = ''): SessionGroup | null => {
     const { groups, byBranch, shown } = latest.current;
-    const g = sessionGroup(groups, byBranch, id, unassigned);
-    return g ? { ...g, sessions: g.sessions.filter(s => s.id === id || shown(s, g)) } : null;
+    return sessionGroup(groups, byBranch, id, unassigned, shown);
   };
   /** The projects the tree shows, in their order (the eye may hide some). */
   const visibleProjects = (): string[] => latest.current.groups.flatMap(g => (g.id === null ? [] : [g.id]));
@@ -79,12 +78,12 @@ export function useReorder(o: {
   const placeSession = (id: string, to: number) => {
     const { write, all } = latest.current;
     const g = visibleGroup(id, t.side.unassigned);
-    const from = g ? g.sessions.findIndex(s => s.id === id) : -1;
+    const from = g ? unitOf(g, id) : -1;
     if (!g || from < 0 || from === to || !write) return;
-    const s = g.sessions[from]!;
-    const next = moveTo(g.sessions, from, to);
+    const s = g.units[from]![0]!;
+    const next = moveTo(g.units, from, to);
     lastMoved.current = s.name;
-    if (failed(write.sessions(projectKeyOf(g.project), orderIds(all(g.project), next)), s.name)) return;
+    if (failed(write.sessions(projectKeyOf(g.project), orderIds(all(g.project), next.flat())), s.name)) return;
     setSaid(r.moved(s.name, nth(to + 1, true), next.length, g.label));
   };
   /** Project `id` at index `to` among the projects shown; the hidden ones keep their places among the others. */
@@ -109,8 +108,8 @@ export function useReorder(o: {
       return i < 0 ? null : { i, n: shown.length };
     }
     const g = visibleGroup(id);
-    const i = g ? g.sessions.findIndex(s => s.id === id) : -1;
-    return i < 0 ? null : { i, n: g!.sessions.length };
+    const i = g ? unitOf(g, id) : -1;
+    return i < 0 ? null : { i, n: g!.units.length };
   };
   const controller: ReorderCtl = {
     can: (kind, id, how) => { const w = where(kind, id); return !!latest.current.write && !!w && target(w.i, w.n, how) !== null; },
@@ -145,7 +144,7 @@ export function useReorder(o: {
     }
     const g = visibleGroup(d.id);
     if (!g) return;
-    const from = g.sessions.findIndex(s => s.id === d.id), at = g.sessions.findIndex(s => s.id === over.id);
+    const from = unitOf(g, d.id), at = unitOf(g, over.id);
     if (from >= 0 && at >= 0) placeSession(d.id, dropIndex(from, at, over.after));
   };
   /** Whether `dragged` may land by row `id` (a session among its group's, a project among the projects). */
@@ -154,8 +153,15 @@ export function useReorder(o: {
     if (!d || d.kind !== kind || d.id === id || !latest.current.write) return false;
     if (kind === 'project') return true;
     const g = visibleGroup(d.id);
-    return !!g && g.sessions.some(s => s.id === id);
+    return !!g && unitOf(g, id) >= 0;
+  };
+  /** Where the dragged session lands by row `id`, which `accepts` it: by a session, before or after it; by a block of another branch,
+   *  before its heading or after its last session (`id` is then its first session). */
+  const markBy = (id: string, after: boolean, heading = false): Mark => {
+    const g = dragged ? visibleGroup(dragged.id) : null;
+    const unit = g?.units[unitOf(g, id)];
+    return unit && unit.length > 1 ? { id: unit[0]!.id, after: !heading } : { id, after };
   };
 
-  return { controller, said, dragged, setDragged, mark, setMark, drop, accepts, fileOver, setFileOver };
+  return { controller, said, dragged, setDragged, mark, setMark, drop, accepts, markBy, fileOver, setFileOver };
 }

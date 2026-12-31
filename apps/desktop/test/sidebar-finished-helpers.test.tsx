@@ -27,13 +27,13 @@ describe('the tree lists only the subagents still at work (#47)', () => {
     expect(kids).toHaveAttribute('title', '1 subagent, 1 working');
     expect(row('Ops').querySelector('.st-bg-ring')).not.toBeNull();
     // Unfolded: the subagent at work alone.
-    fireEvent.click(row('Ops').querySelector('.st-chev')!);
+    fireEvent.click(row('Ops').querySelector('.st-kids')!);
     await waitFor(() => expect(box.getByRole('button', { name: /^Planner/ })).toBeTruthy());
     expect(box.queryByRole('button', { name: /^Finished/ })).toBeNull();
     expect(box.queryByRole('button', { name: /^Stopped/ })).toBeNull();
     expect(document.querySelectorAll('.st-row.helper')).toHaveLength(1);
     // A session whose subagents all finished has nothing to unfold.
-    expect(row('Old').querySelector('.st-chev')).toBeNull();
+    expect(row('Old').querySelector('.st-kids')).toBeNull();
     expect(row('Old').querySelector('.st-kids')).toBeNull();
     expect(row('Old')).not.toHaveAttribute('aria-expanded');
   });

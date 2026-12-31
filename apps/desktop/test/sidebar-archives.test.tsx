@@ -70,7 +70,7 @@ describe('archives in the sidebar', () => {
     const bix = sessions.find(s => s.id === 'bix')!;
     const { d, side, user } = await boot({ projects: PROJECTS, sessions, daemon: CAN });
     const tree = within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
-    await user.click(tree.getByRole('button', { name: '+1 finished' }));
+    await user.click(tree.getByRole('button', { name: '1 finished' }));
     await user.click(tree.getByRole('button', { name: /^Bix/ }));
     await waitFor(() => expect(activeTab()).toHaveAccessibleName('Bix'));
     tree.getByRole('button', { name: /^Bix/ }).focus();

@@ -2,40 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { projectOf } from '@ledge/fleet';
 import { TWO_PROJECTS } from './helpers';
-import { attentionOf, branchOf, eyeGroups, filterArchived, isLive, quickDecide, treeModel } from '../src/shell/sidebar/model';
+import { attentionOf, eyeGroups, filterArchived, isLive, branchOf, quickDecide, treeItems, treeModel } from '../src/shell/sidebar/model';
 
 const idOf = (s: ReturnType<typeof fakeSession>) => projectOf(s, TWO_PROJECTS);
 
 describe('treeModel', () => {
-  it('folds a single branch into the project and names it repo · branch', () => {
-    const otto = fakeSession('otto', { cwd: '/w/ledge', branch: 'desktop', repo: 'harness-assistant' });
-    const [g] = treeModel([otto], TWO_PROJECTS, idOf);
-    expect(g).toMatchObject({ id: 'ledge', name: 'Ledge', repo: 'harness-assistant', flatten: true });
-    expect(g!.branches).toEqual([expect.objectContaining({ branch: 'desktop', worktree: false, sessions: [otto] })]);
-  });
-
-  it('splits two branches and marks a linked worktree', () => {
+  it('keeps a project\'s sessions in their order, with its repository', () => {
     const a = fakeSession('a', { cwd: '/w/ledge', branch: 'desktop', repo: 'harness-assistant' });
     const b = fakeSession('b', { cwd: '/w/ledge', branch: 'release-0.6', worktree: true, repo: 'harness-assistant' });
-    const [g] = treeModel([a, b], TWO_PROJECTS, idOf);
-    expect(g!.flatten).toBe(false);
-    expect(g!.branches.map(x => [x.branch, x.worktree, x.sessions.map(s => s.id)])).toEqual([
-      ['desktop', false, [a.id]],
-      ['release-0.6', true, [b.id]]
-    ]);
-  });
-
-  it('treats a missing branch as main and keeps Sans projet flat', () => {
-    const kit = fakeSession('kit', { cwd: '/tmp' });
-    const [none] = treeModel([kit], TWO_PROJECTS, idOf).filter(g => g.id === null);
-    expect(none).toMatchObject({ flatten: true });
-    expect(none!.branches[0]!.branch).toBe('main');
-    expect(none!.branches[0]!.sessions).toEqual([kit]);
+    expect(treeModel([a, b], TWO_PROJECTS, idOf)[0]).toEqual({ id: 'ledge', name: 'Ledge', repo: 'harness-assistant', sessions: [a, b] });
   });
 
   it('keeps an empty project so the sidebar can still launch into it', () => {
     const ids = treeModel([], TWO_PROJECTS, idOf).map(g => g.id);
     expect(ids).toEqual(['ledge', 'pay']);
+  });
+});
+
+describe('treeItems', () => {
+  const on = (id: string, branch?: string) => fakeSession(id, { cwd: '/w/ledge', ...(branch ? { branch } : {}) });
+  const shape = (items: ReturnType<typeof treeItems>) => items.map(i => [i.branch, i.sessions.map(s => s.name)]);
+  const [a, b, c, d] = [on('a', 'x'), on('b', 'y'), on('c', ' x '), on('d', 'main')];
+
+  it('a branch two sessions share is one block, at the first of them; a branch of one is its session', () => {
+    expect(shape(treeItems([a, b, c, d], true))).toEqual([['x', [a.name, c.name]], [null, [b.name]], [null, [d.name]]]);
+  });
+  it('`main` makes a block as any other branch; an unknown one never does', () => {
+    for (const name of ['main', 'master', 'trunk']) expect(treeItems([on('e', name), on('f', name)], true).map(i => i.branch)).toEqual([name]);
+    expect(treeItems([on('e'), on('f')], true).map(i => i.branch)).toEqual([null, null]);
+  });
+  it('not grouped: every session by itself', () => {
+    expect(shape(treeItems([a, c], false))).toEqual([[null, [a.name]], [null, [c.name]]]);
   });
 });
 
@@ -73,8 +70,7 @@ describe('quickDecide', () => {
 
 describe('filterArchived / helpers', () => {
   it('branchOf, and a live agent: neither ended nor archived (docs/mockups/ledge-projects-eye.html)', () => {
-    expect(branchOf({})).toBe('main');
-    expect(branchOf({ branch: '  desktop ' })).toBe('desktop');
+    expect([branchOf({}), branchOf({ branch: 'main' }), branchOf({ branch: '  desktop ' })]).toEqual([null, 'main', 'desktop']);
     for (const state of ['working', 'idle', 'waiting_input', 'waiting_permission', 'error', 'starting'] as const) expect(isLive(fakeSession('a', { state }))).toBe(true);
     expect(isLive(fakeSession('a', { state: 'idle', offline: true }))).toBe(true);
     expect(isLive(fakeSession('a', { state: 'exited' }))).toBe(false);

@@ -93,12 +93,12 @@ export function skinTokens({ theme, palette = DEFAULT_PALETTE, accent = null }: 
   const coral = chosen ? accentTokens(chosen, theme).sidebarPrimary : p.coral;
   const [cl, cc, ch] = hexToOklch(coral);
   const coralInk = chosen ? accentTokens(chosen, theme).primaryForeground : theme === 'dark' ? at(0.2, 0.04, ch) : '#ffffff';
-  // The ink on an amber pill (« À toi » for a question): tokens.css's --warning, darkened as the mockup's oklch(from … .2 .04 h).
-  const wh = hexToOklch(theme === 'dark' ? '#fbbf24' : '#b45309')[2];
+  // The ink on an amber pill (« Question »): dark on the dark theme's yellow, white on the light theme's brown, as the mockup's.
+  const warningInk = theme === 'dark' ? at(0.2, 0.04, hexToOklch('#fbbf24')[2]) : '#ffffff';
   return {
     '--at-pane': s.pane, '--at-side': s.side, '--at-well': s.well, '--at-bench': s.bench, '--at-card': s.card, '--at-raise': s.raise,
     '--at-field': s.field, '--at-ink': s.ink, '--at-ink2': s.ink2, '--at-line': s.line, '--at-line2': s.line2, '--at-line3': s.line3,
-    '--at-coral': coral, '--at-coral-ink': coralInk, '--at-warning-ink': at(0.2, 0.04, wh),
+    '--at-coral': coral, '--at-coral-ink': coralInk, '--at-warning-ink': warningInk,
     '--background': s.field, '--foreground': s.ink,
     '--card': s.card, '--card-foreground': s.ink, '--popover': s.card, '--popover-foreground': s.ink,
     '--secondary': s.raise, '--secondary-foreground': s.ink, '--muted': s.raise, '--muted-foreground': s.ink2,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { MESSAGE_MAX, type ClientMessage, type DaemonInfo } from '@ledge/protocol';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import { boot, closeDaemons, PROJECTS, type MockDaemon } from './helpers';
@@ -22,6 +23,12 @@ const broadcasts = (d: MockDaemon) => d.received.filter((m): m is Broadcast => m
 /** The front tab of the IDE's editor, when it is a session's (Lot 12b: the IDE has no top bar naming the page). */
 const activeTab = () => screen.queryAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-selected') === 'true' && t.getAttribute('aria-label') !== 'Atelier');
 const tree = (side: ReturnType<typeof within>) => within(side.getByRole('tree', { name: 'Projects, branches and sessions' }));
+
+/** « Write to the whole project… » in a project's menu. */
+const writeTo = async (side: ReturnType<typeof within>, user: UserEvent, project: RegExp) => {
+  fireEvent.contextMenu(tree(side).getByRole('button', { name: project }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Write to the whole project…' }));
+};
 
 /** The local daemon answers each broadcast: Otto and Bix got it, Zed refused. */
 function answering(d: MockDaemon) {
@@ -48,9 +55,9 @@ describe('writing to a whole project', () => {
     expect(notice()).toHaveTextContent('Refused: Zed n’a pas été lancée par Ledge');
   });
 
-  it('the sidebar’s project row has a ✉ beside +, which opens the same dialog', async () => {
+  it('the sidebar’s project menu opens the same dialog', async () => {
     const { side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
-    await user.click(side.getByRole('button', { name: 'Write to Payment Service Platform Migration Europe' }));
+    await writeTo(side, user, /^Payment/);
     expect(await screen.findByRole('dialog', { name: 'Write to Payment Service Platform Migration Europe' })).toBeVisible();
     expect(side.getByRole('button', { name: 'New session in Ledge' })).toBeVisible();
   });
@@ -58,7 +65,7 @@ describe('writing to a whole project', () => {
   it('nothing went: the dialog stays open with the daemon’s reason', async () => {
     const { d, side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
     d.onMessage(m => { if (m.type === 'session.broadcast') d.reply({ type: 'session.broadcast.result', rid: m.rid, sent: [], refused: [], reason: 'personne d’autre dans le projet Ledge' }); });
-    await user.click(side.getByRole('button', { name: 'Write to Ledge' }));
+    await writeTo(side, user, /^Ledge/);
     const dialog = within(await screen.findByRole('dialog', { name: 'Write to Ledge' }));
     await user.type(dialog.getByRole('textbox'), 'Hello');
     await user.click(dialog.getByRole('button', { name: 'Send' }));
@@ -156,7 +163,10 @@ describe('writing to the sessions selected in the sidebar', () => {
 describe('a local daemon that does not take a broadcast', () => {
   it('offers no ✉, no zone menu item and no selection', async () => {
     const { side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: OLD });
-    expect(side.queryByRole('button', { name: 'Write to Ledge' })).toBeNull();
+    fireEvent.contextMenu(tree(side).getByRole('button', { name: /^Ledge/ }));
+    expect(screen.getByRole('menuitem', { name: 'New session here' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Write to the whole project…' })).toBeNull();
+    await user.keyboard('{Escape}');
     expect(side.getByRole('button', { name: 'New session in Ledge' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Actions of project Ledge' }));
     expect(screen.queryByRole('menuitem', { name: 'Write to the whole project…' })).toBeNull();
@@ -172,7 +182,7 @@ describe('a local daemon that does not take a broadcast', () => {
 describe('the dialog', () => {
   it('takes at most MESSAGE_MAX characters', async () => {
     const { side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
-    await user.click(side.getByRole('button', { name: 'Write to Ledge' }));
+    await writeTo(side, user, /^Ledge/);
     const dialog = within(await screen.findByRole('dialog', { name: 'Write to Ledge' }));
     expect(dialog.getByRole('textbox')).toHaveAttribute('maxlength', String(MESSAGE_MAX));
   });
@@ -181,13 +191,13 @@ describe('the dialog', () => {
     const { d, side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
     const asked: Broadcast[] = [];
     d.onMessage(m => { if (m.type === 'session.broadcast') asked.push(m); });
-    await user.click(side.getByRole('button', { name: 'Write to Ledge' }));
+    await writeTo(side, user, /^Ledge/);
     const dialog = within(await screen.findByRole('dialog', { name: 'Write to Ledge' }));
     await user.type(dialog.getByRole('textbox'), 'Hello');
     await user.click(dialog.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(asked).toHaveLength(1));
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
-    await user.click(side.getByRole('button', { name: 'Write to Payment Service Platform Migration Europe' }));
+    await writeTo(side, user, /^Payment/);
     await screen.findByRole('dialog', { name: 'Write to Payment Service Platform Migration Europe' });
     d.reply({ type: 'session.broadcast.result', rid: asked[0]!.rid, sent: [{ id: 'otto', name: 'Otto' }], refused: [] });
     await new Promise(r => setTimeout(r, 100));
@@ -198,7 +208,7 @@ describe('the dialog', () => {
     const { d, side, user } = await boot({ sessions: SESSIONS, projects: PROJECTS, daemon: NEW });
     const asked: Broadcast[] = [];
     d.onMessage(m => { if (m.type === 'session.broadcast') { asked.push(m); d.reply({ type: 'session.broadcast.result', rid: m.rid, sent: [], refused: [{ name: 'Dev SSH', reason: 'Dev SSH : pas de réponse' }], reason: 'personne à qui écrire' }); } });
-    await user.click(side.getByRole('button', { name: 'Write to Ledge' }));
+    await writeTo(side, user, /^Ledge/);
     const dialog = within(await screen.findByRole('dialog', { name: 'Write to Ledge' }));
     await user.type(dialog.getByRole('textbox'), 'Hello');
     await user.click(dialog.getByRole('button', { name: 'Send' }));
