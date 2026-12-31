@@ -6,7 +6,7 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 import { ottoThread } from './thread';
 import { ideReady } from './ide';
 import { appPolicy, OCEAN, OCEAN_ENTRY, OCEAN_MOVES_ENTRY, oceanPacks } from './pack-fixture';
-import { agent, calm, census, popup, pushLinks, settled, stage, watchArrivals } from './atelier-board';
+import { agent, calm, census, circle, popup, pressDuring, pushLinks, settled, stage, untouched, watchArrivals } from './atelier-board';
 
 /** The packs on screen (docs/mockups/ledge-packs.html), under the Windows app's own rule for images. */
 const DAEMON = { version: '0.89.0', install: 'npm', systemd: true, packs: true } as DaemonInfo;
@@ -154,13 +154,15 @@ for (const own of [true, false]) test(`pack ${own ? 'with' : 'without'} animatio
   // The daemon's day of messages is known, and empty: what comes next is a first message.
   pushLinks(daemon, []);
   await settled(page);
+  await untouched(page);
   const before = await census(page), swims = '.board-gone .board-face', turns = '.board-gone .board-halo', sparks = '.board-traveller .board-strip', gilded = '.board-traveller[style*="--tone: #ffe08a"]';
-  const seen = await watchArrivals(page, [swims, turns, sparks, gilded, '.board-fly.pack']);
+  const watch = () => watchArrivals(page, [swims, turns, sparks, gilded, '.board-fly.pack']);
+  let seen = await watch();
   daemon.upsert(S('zed', 'Zed', 'codex', 'working') as never);
   await expect(agent(page, 'zed')).toBeVisible();
   await expect.poll(seen).toContain(own ? '.board-strip' : '.board-halo');
   // The agent answers a press while its mascot is still on its way.
-  await agent(page, 'zed').click();
+  expect(await pressDuring(page, await circle(page, 'zed')), 'pressed during its arrival').toContain(own ? '.board-face' : '.board-halo');
   await expect(popup(page)).toHaveAttribute('data-popup', 'local:zed');
   await page.keyboard.press('Escape');
   await calm(page);
@@ -173,7 +175,20 @@ for (const own of [true, false]) test(`pack ${own ? 'with' : 'without'} animatio
   await calm(page);
   expect((await seen()).includes(turns)).toBe(!own);
   await expect(mascots(page)).toHaveCount(LIST.length);
-  await page.mouse.move(5, 5);
+  await untouched(page);
+  await expect.poll(() => census(page)).toEqual(before);
+
+  // Another session takes Mila's seat: the same agent, its mascot turned by the pack's own move or by Ledge's, and its tag.
+  seen = await watch();
+  daemon.upsert({ ...LIST[3]!, state: 'exited' } as never);
+  daemon.upsert({ ...S('yuna', 'Yuna', 'claude', 'working'), relieves: { id: 'mila', name: 'Mila', at: new Date().toISOString() } } as never);
+  await expect(agent(page, 'yuna')).toBeVisible();
+  await expect.poll(seen).toContain('.board-relay');
+  expect((await seen()).filter(k => k === '.board-face' || k === '.board-halo' || k === '.board-gone'), 'nobody left; the mascot moves the pack’s way, or Ledge’s circle turns').toEqual([own ? '.board-face' : '.board-halo']);
+  await calm(page);
+  await expect(agent(page, 'mila')).toHaveCount(0);
+  await expect(mascots(page)).toHaveCount(LIST.length);
+  await untouched(page);
   await expect.poll(() => census(page)).toEqual(before);
 
   daemon.upsert({ ...LIST[1]!, lastMessage: { id: 'm2', to: 'Vera', peer: 'vera', summary: 'Hello', at: new Date().toISOString() } });

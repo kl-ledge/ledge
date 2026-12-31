@@ -136,10 +136,18 @@ export async function bring(page: Page, id: string): Promise<Spot & { r: number 
   return circle(page, id);
 }
 
-/** Every kind of element of the board with how many there are, what an agent wears included: what an animation leaves shows. */
+/** Nobody is pointed at: the pointer off the board, and the focus on nothing. */
+export async function untouched(page: Page): Promise<void> {
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(stage(page).locator('.dim, .lit, .hushed'), 'no agent nor line stays pale or lit').toHaveCount(0);
+}
+/** Every kind of element of the board with how many there are, what it wears included: what an animation leaves shows, and an agent left
+ *  pale or a line left lit too. For a board nobody points at (`untouched`). A count is `unseen` where the agents leave it no place, and
+ *  they do not all go back where they were after an arrival. */
 export const census = (page: Page): Promise<Record<string, number>> => stage(page).evaluate(el => {
   const out: Record<string, number> = {};
-  for (const e of [el, ...el.querySelectorAll('*')]) { const k = `${e.tagName.toLowerCase()}.${[...e.classList].filter(c => c !== 'dim' && c !== 'lit' && c !== 'hushed').sort().join('.')}`; out[k] = (out[k] ?? 0) + 1; }
+  for (const e of [el, ...el.querySelectorAll('*')]) { const k = `${e.tagName.toLowerCase()}.${[...e.classList].filter(c => c !== 'unseen').sort().join('.')}`; out[k] = (out[k] ?? 0) + 1; }
   return out;
 });
 /** What the animations draw, each only while it plays. */
@@ -150,6 +158,16 @@ export async function calm(page: Page): Promise<void> {
     const own = el.ownerDocument.defaultView! as Window & typeof globalThis;
     return el.querySelectorAll(kinds).length + el.getAnimations({ subtree: true }).filter(a => !(a instanceof own.CSSAnimation) && !(a instanceof own.CSSTransition)).length;
   }, PLAYING), { timeout: 15_000 }).toBe(0);
+}
+/** Presses there, and gives which animations were playing at that very moment, as the page saw it. */
+export async function pressDuring(page: Page, at: Spot): Promise<string[]> {
+  await page.mouse.move(at.x, at.y);
+  await stage(page).evaluate((el, kinds) => {
+    const own = window as unknown as { playedAtPress: string[] };
+    el.addEventListener('pointerdown', () => { own.playedAtPress = kinds.filter(k => el.querySelector(k)); }, { capture: true, once: true });
+  }, PLAYING.split(', '));
+  await page.mouse.click(at.x, at.y);
+  return page.evaluate(() => (window as unknown as { playedAtPress: string[] }).playedAtPress);
 }
 /** Records from now on which of these kinds of elements come into the board, in their order, however short their life: a busy machine
  *  may look too late for one that lasts half a second. */

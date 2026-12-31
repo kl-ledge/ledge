@@ -3,7 +3,7 @@ import type { Session } from '@ledge/protocol';
 import { test, expect } from './fixtures';
 import { session, twoProjects } from './daemon';
 import { ideReady, pane } from './ide';
-import { agent, agents, bring, calm, camera, census, circle, fitButton, floor, LINKS, member, openBoard, percent, PLAYING, popup, pushLinks, say, settled, stage, TEAM, watchArrivals, wheelTo, zone, zoomBar } from './atelier-board';
+import { agent, agents, bring, calm, camera, census, circle, fitButton, floor, LINKS, member, openBoard, percent, PLAYING, popup, pressDuring, pushLinks, say, settled, stage, TEAM, untouched, watchArrivals, wheelTo, zone, zoomBar } from './atelier-board';
 
 // The Atelier as a constellation (docs/superpowers/specs/2026-12-30-atelier-constellation-design.md), in the app, with the real mouse and keyboard.
 
@@ -244,11 +244,9 @@ test.describe('a press', () => {
       await expect(popup(page)).toHaveAttribute('data-popup', `local:${id}`);
       await page.keyboard.press('Escape');
       await expect(popup(page)).toHaveCount(0);
+      // The next press comes while the bubble is still there, wherever it stands now that the chat is closed.
       await page.keyboard.press('0');
       await settled(page);
-      // A bubble under the pointer would stay, and take the next press for itself.
-      await page.mouse.move(5, 5);
-      await expect(stage(page).locator('.board-say')).toHaveCount(0, { timeout: 8000 });
     }
   });
 
@@ -409,14 +407,14 @@ test('arrival and exit leave no extra element', async ({ page }) => {
   // The first chat takes the board's hint away for good: it is no part of what is compared.
   await page.keyboard.press('+');
   await settled(page);
+  await untouched(page);
   const before = await census(page), seen = await watchArrivals(page);
   const zed = session('zed', { name: 'Zed', cwd: '/w/ledge', project: 'ledge', topic: 'Read the logs', startedAt: new Date().toISOString() });
   daemon.upsert(zed);
   pushLinks(daemon, [...LINKS(), { a: 'nova', b: 'zed', n: 1, at: new Date().toISOString() }]);
   await expect(agent(page, 'zed')).toBeVisible();
   // It can be pressed at once, while its star still shines.
-  const at = await circle(page, 'zed');
-  await page.mouse.click(at.x, at.y);
+  expect(await pressDuring(page, await circle(page, 'zed')), 'pressed during its arrival').toContain('.board-halo');
   await expect(popup(page)).toHaveAttribute('data-popup', 'local:zed');
   await page.keyboard.press('Escape');
   await expect(popup(page)).toHaveCount(0);
@@ -427,7 +425,7 @@ test('arrival and exit leave no extra element', async ({ page }) => {
   await expect(agents(page)).toHaveCount(TEAM.length);
   await expect.poll(seen, 'its copy left').toContain('.board-gone');
   await calm(page);
-  await page.mouse.move(5, 5);
+  await untouched(page);
   await expect.poll(() => census(page)).toEqual(before);
 });
 
@@ -544,40 +542,48 @@ test('30 agents: 60 frames in at most 1200 ms while panning', async ({ page }) =
   // Past the click, the board is in hand; then one move per frame, as a mouse gives.
   await page.mouse.move(at.x + 20, at.y, { steps: 3 });
   await expect(stage(page)).toHaveClass(/panning/);
-  const pan = () => stage(page).evaluate((el, { x, y }) => new Promise<{ ms: number; redrawn: number }>(done => {
+  const pan = () => stage(page).evaluate((el, { x, y }) => new Promise<{ ms: number; redrawn: number; places: number }>(done => {
     let redrawn = 0, n = 0, start = 0;
+    const world = el.querySelector<HTMLElement>('.board-world')!, places = new Set<string>();
     const drawn = new MutationObserver(list => { redrawn += list.length; });
     for (const z of el.querySelectorAll('.board-zone, .board-lines')) drawn.observe(z, { childList: true, subtree: true, attributes: true, characterData: true });
     const frame = (now: number) => {
-      if (n === 0) start = now;
-      if (n === 60) { drawn.disconnect(); done({ ms: now - start, redrawn }); return; }
+      if (n === 0) start = now; else places.add(world.style.transform);
+      if (n === 60) { drawn.disconnect(); done({ ms: now - start, redrawn, places: places.size }); return; }
       n++;
       window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: x + 20 + 80 * Math.sin(n / 10), clientY: y + 60 * Math.sin(n / 7) }));
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }), at);
-  /** Sixty frames of this same window with nothing to draw but the page at rest: what the machine gives just now. */
+  /** Sixty frames of this same window without the board: what the machine gives just now. The board is out of the page meanwhile, or
+   *  one slow by itself, at rest, would pass for a slow machine. */
   const rest = () => page.evaluate(() => new Promise<number>(done => {
+    const world = document.querySelector<HTMLElement>('.board-world')!;
     let n = 0, start = 0;
-    const frame = (now: number) => { if (n === 0) start = now; if (n++ === 60) done(now - start); else requestAnimationFrame(frame); };
-    requestAnimationFrame(frame);
+    const frame = (now: number) => { if (n === 0) start = now; if (n++ === 60) { world.style.display = ''; done(now - start); } else requestAnimationFrame(frame); };
+    world.style.display = 'none';
+    // Its own removal is not counted.
+    requestAnimationFrame(() => requestAnimationFrame(frame));
   }));
-  // A busy machine drops frames whatever the board does. A pass that is too slow counts only when the window at rest, measured right
-  // after it, has its sixty frames in time; one good pass proves the board. Without any that counts, nothing can be said here.
-  const slow: number[] = [];
-  let best = Infinity, unsure = 0;
-  for (let i = 0; i < 6 && best > 1200; i++) {
-    const { ms, redrawn } = await pan();
+  // A busy machine drops frames whatever the board does. A pass that is too slow counts only when the window without its board, measured
+  // right after it, has its sixty frames in time. Of six passes that count, four must be good.
+  const good: number[] = [], slow: number[] = [];
+  let unsure = 0;
+  while (good.length < 4 && slow.length < 3 && unsure < 6) {
+    const { ms, redrawn, places } = await pan();
     expect(redrawn, 'a pan draws no agent nor line again, whatever the machine').toBe(0);
-    if (ms <= 1200) best = ms;
+    expect(places, 'the board follows the pointer at each frame').toBeGreaterThanOrEqual(55);
+    if (ms <= 1200) good.push(Math.round(ms));
     else if (await rest() <= 1100) slow.push(Math.round(ms));
     else unsure++;
   }
   await page.mouse.up();
-  test.info().annotations.push({ type: 'pan', description: `best ${best === Infinity ? '-' : Math.round(best)} ms, too slow ${slow.join(' ') || 'none'}, machine too busy ${unsure}` });
-  test.skip(best > 1200 && slow.length === 0, 'this machine does not draw 60 frames of a page at rest in 1100 ms');
-  expect(best, `sixty frames of a pan (too slow: ${slow.join(', ')} ms)`).toBeLessThanOrEqual(1200);
+  const passes = `good ${good.join(' ') || 'none'}, too slow ${slow.join(' ') || 'none'}, machine too busy ${unsure}`;
+  test.info().annotations.push({ type: 'pan', description: passes });
+  console.log(`pan of 30 agents, ms for 60 frames: ${passes}`);
+  test.skip(good.length < 4 && slow.length < 3, `this machine is too busy to say: ${passes}`);
+  expect(good.length, `sixty frames of a pan in 1200 ms, four times of six (${passes})`).toBeGreaterThanOrEqual(4);
 });
 
 test('a board left at its place comes back there: a zone moved by its title stays where it was put after a restart', async ({ page }) => {
