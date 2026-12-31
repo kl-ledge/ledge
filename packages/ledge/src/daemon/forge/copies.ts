@@ -36,8 +36,10 @@ const COPY = /^(\d+)(?:-\d+)?$/;
 const BESIDE_MAX = 20;
 /** The commit a copy was made at: a reference of that worktree alone, never one of the repository. */
 const BASE = 'refs/worktree/ledge/base';
-/** The commit it was at when it was last used again, all of it on the forge then; at first, its base. */
-const WAS = 'refs/worktree/ledge/was';
+/** The commits it had when it was used again, all of them on the forge then: one reference each, of that worktree alone. */
+const KNOWN = 'refs/worktree/ledge/known/';
+/** All of these, for a copy looked at from inside. A copy that never got its base has none, and is judged by the forge alone. */
+const FROM_FORGE = '--glob=refs/worktree/ledge/*';
 /** No hook of the repository runs, git tidies nothing up by itself, and a copy has its history of moves (`lost`) whatever the owner's settings. */
 const QUIET = ['-c', 'core.hooksPath=/dev/null', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.logAllRefUpdates=true'];
 /** Fetches objects only: no reference is written, none pruned. */
@@ -146,14 +148,29 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
   }
   /**
    * The commits made on no branch, then left for another one with a checkout: nothing but the copy's history of moves holds them. A
-   * reset, an amend or a rebase replaces its commits on purpose, and they are not counted. Null when that history is not there.
+   * reset, an amend or a rebase replaces its commits on purpose, and they are not counted. Nor is a commit left for a branch without a
+   * past (`checkout --orphan`) before that branch has a commit: git writes nothing then. Null when that history is not there.
+   * `head`: the copy's, from the repository when its folder is gone.
    */
-  async function leftBehind(path: string): Promise<string[] | null> {
-    const r = await git(path, ['log', '--walk-reflogs', '--format=%H %gs', 'HEAD', '--']);
+  async function leftBehind(path: string, head = 'HEAD'): Promise<string[] | null> {
+    const r = await git(path, ['log', '--walk-reflogs', '--format=%H %gs', head, '--']);
     const moves = r.stdout.split('\n').filter(Boolean);
     if (r.code !== 0 || !moves.length) return null;
-    const left = moves.flatMap(l => { const m = /^(\S+) checkout: moving from ([0-9a-f]{40,64}) to /.exec(l); return m && m[1] !== m[2] ? [m[2]!] : []; });
+    const left = moves.flatMap((l, i) => {
+      const m = /^(\S+) (?:checkout: moving from ([0-9a-f]{40,64}) to |commit \(initial\))/.exec(l), from = m && (m[2] ?? moves[i + 1]?.split(' ')[0]);
+      return from && m[1] !== from ? [from] : [];
+    });
     return [...new Set(left)];
+  }
+  /** The commits git still knows of the copies whose folders were deleted by hand; null when it cannot tell. */
+  async function ofDeleted(mine: string): Promise<string[] | null> {
+    const all: string[] = [];
+    for (const id of await readdir(join(mine, '.git/worktrees')).catch(() => [])) {
+      const head = await git(mine, ['rev-parse', '--quiet', '--verify', `worktrees/${id}/HEAD`]), left = await leftBehind(mine, `worktrees/${id}/HEAD`);
+      if (head.code !== 0 || !left) return null;
+      all.push(head.stdout.trim(), ...left);
+    }
+    return all;
   }
   /** What Ledge's own clone holds besides its copies, that is not on the forge, or null: it goes with the last of them. */
   async function heldByClone(mine: string, forge: ForgeRepo, number: number): Promise<Kept | null> {
@@ -190,7 +207,7 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
     if (doing) return kept('busy', `${doing[1]} is under way`);
     const left = await leftBehind(path);
     if (!left) return kept('unreadable', 'the history of its moves could not be read');
-    const gone = await lost(path, forge, number, ['HEAD', ...left], [BASE, WAS]);
+    const gone = await lost(path, forge, number, ['HEAD', ...left], [FROM_FORGE]);
     if (gone === null) return kept('unreadable', 'its commits could not be read');
     return gone ? kept('unpushed', 'it holds commits that are not pushed') : null;
   }
@@ -209,7 +226,6 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
       // Forced for a copy whose folder was removed by hand, which git still lists, twice for one it still locks; it never writes over a
       // folder that is there.
       await must(source, ['worktree', 'add', '--quiet', '--force', '--force', '--detach', path, sha], CHECKOUT_MS);
-      await must(path, ['update-ref', WAS, sha]);
       await must(path, ['update-ref', BASE, sha]);
     } catch (e) {
       await discard(source, path);
@@ -254,9 +270,8 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
           }
           if (!at.isDirectory() || await held(path, forge, number)) continue;
           await bring(path, forge, number, headSha);
-          // All it held is on the forge: its moves are counted from here.
-          await must(path, ['update-ref', WAS, 'HEAD']);
-          await must(path, ['reflog', 'expire', '--expire=all', '--expire-unreachable=all', 'HEAD']);
+          // All it held is on the forge now, and may no longer be when it is closed: written down first, its history left whole.
+          for (const sha of [await must(path, ['rev-parse', 'HEAD']), ...await leftBehind(path) ?? []]) await must(path, ['update-ref', `${KNOWN}${sha}`, sha]);
           await must(path, ['checkout', '--quiet', '--detach', headSha], CHECKOUT_MS);
           await must(path, ['update-ref', BASE, headSha]);
           return { path, cloned: false };
@@ -278,9 +293,10 @@ export function createForgeCopies(home: string, run: ForgeRun): ForgeCopies {
         if (!await lstat(path).catch(() => null)) {
           // Deleted by hand: only Ledge's clone is left to look at, with the commits git still knows of those copies.
           if (existsSync(mine)) {
-            const others = await copiesLeft(), heads = others.map(c => /^HEAD (\S+)$/m.exec(c)?.[1]);
+            const others = await copiesLeft();
             const last = others.every(c => { const at = /^worktree (.*)$/m.exec(c)?.[1]; return at !== undefined && !existsSync(at); });
-            if (last && heads.every(h => h !== undefined) && (!heads.length || await lost(mine, forge, number, heads as string[], []) === false) && !await heldByClone(mine, forge, number)) await dropClone();
+            const had = last ? await ofDeleted(mine) : null;
+            if (had && (!had.length || await lost(mine, forge, number, had, []) === false) && !await heldByClone(mine, forge, number)) await dropClone();
           }
           return { removed: true };
         }

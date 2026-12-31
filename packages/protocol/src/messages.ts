@@ -42,7 +42,7 @@ import { BrainAddSchema, BrainAnswerSchema, BrainListSchema, BrainNoteSchema, Br
 import { UsageAckSchema, UsageSetSchema, UsageStateMessageSchema } from './usage.js';
 import { SessionAsideAskSchema, SessionAsideSchema } from './aside.js';
 import { AgentsInstallSchema, AgentsInstalledSchema, AgentsListingSchema, AgentsStatusSchema } from './agents.js';
-import { ForgeActReplySchema, ForgeActSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeDelegateReplySchema, ForgeDelegateSchema, ForgeMandateReplySchema, ForgeMandateSetSchema, PrCmdSchema, PrResultSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
+import { ForgeActReplySchema, ForgeActSchema, MergeEndSchema, ForgeDeskMessageSchema, ForgeDeskReplySchema, ForgeDeskSetSchema, ForgeDetailReplySchema, ForgeDetailSchema, ForgeFileReplySchema, ForgeFileSchema, ForgeDelegateReplySchema, ForgeDelegateSchema, ForgeMandateReplySchema, ForgeMandateSetSchema, PrCmdSchema, PrResultSchema, ForgeReviewersReplySchema, ForgeReviewersSchema, ForgeTextReplySchema, ForgeTextSetSchema, ForgeStateMessageSchema } from './forge.js';
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
 import { LinksMessageSchema } from './links.js';
 
@@ -379,7 +379,9 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('peer.identity.result'), requestId: z.string(), ok: z.boolean(), sent: z.number().int().min(0), dropped: z.number().int().min(0), code: z.string().optional() }),
   /** The operator's notices, broadcast on change and in the snapshot. */
   z.object({ type: z.literal('operator.state'), notices: z.array(OperatorNoticeSchema).max(50),
-    /** 3A: the delivered requests the island says once; absent from an older daemon. */ results: z.array(OperatorResultSchema).max(20).optional() }),
+    /** 3A: the delivered requests the island says once; absent from an older daemon. */ results: z.array(OperatorResultSchema).max(20).optional(),
+    /** How the merges asked for ahead ended, said once each; absent from an older daemon. One a front cannot read is left out. */
+    merges: z.preprocess(v => (Array.isArray(v) ? v.filter(m => MergeEndSchema.safeParse(m).success) : v), z.array(MergeEndSchema).max(20).optional()) }),
   z.object({ type: z.literal('error'), message: z.string(), id: z.string().optional(), /** Le type du message client refusé. */ request: z.string().optional(),
     /** Le `requestId` du message refusé, quand il en portait un : le front qui l'attend sait que sa demande a échoué. */ requestId: z.string().optional(),
     /** Ce que le front doit reconnaître au-delà du texte (NOTE_NOT_TYPED) ; une chaîne libre, qu'un front plus ancien ignore. */ code: z.string().optional() })

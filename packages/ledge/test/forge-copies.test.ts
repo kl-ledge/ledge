@@ -213,6 +213,26 @@ describe('closing a copy', () => {
     await open({ local, headSha: next }); git(local, 'fetch', '-q', '--prune');
     await removed();
   });
+  it.each([['the owner’s clone', true], ['Ledge’s own', false]])('is used again on the same commit as often as asked, then removed (%s)', async (_, mine) => {
+    const o = mine ? { local } : {};
+    for (let i = 0; i < 3; i++) expect((await open(o)).path).toBe(folder());
+    await removed();
+  });
+  it('still knows, used again, the pushed commits it had left whose branch is gone since', async () => {
+    await open({ local }); commit(folder(), 'd.txt', 'x'); git(folder(), 'push', '-q', 'origin', 'HEAD:refs/heads/tmp'); git(folder(), 'checkout', '-q', '--detach', head);
+    await open({ local }); git(bare, 'update-ref', '-d', 'refs/heads/tmp'); git(local, 'fetch', '-q', '--prune');
+    await removed();
+  });
+  it.each([['as asked', true], ['closed', false]])('takes one whose making was not written down for what it is (%s)', async (_, again) => {
+    git(local, 'fetch', '-q'); mkdirSync(join(home, 'worktrees', HOST, REPO), { recursive: true }); git(local, 'worktree', 'add', '-q', '--detach', folder(), head);
+    if (again) expect((await open({ local })).path).toBe(folder());
+    await removed();
+  });
+  it('keeps a commit left for a branch without a past', async () => {
+    await open({ local }); commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '--orphan', 'fresh'); git(folder(), 'commit', '-q', '-m', 'first');
+    git(folder(), 'push', '-q', 'origin', 'HEAD:refs/heads/fresh');
+    await kept(/not pushed/);
+  });
   it('keeps one whose history of moves is gone', async () => {
     await open({ local }); git(folder(), 'reflog', 'expire', '--expire=all', '--expire-unreachable=all', 'HEAD');
     await kept(/moves/);
@@ -235,6 +255,10 @@ describe('closing a copy', () => {
     await open(); rmSync(folder(), { recursive: true });
     await removed(); expect(existsSync(clone())).toBe(false);
     await open(); commit(folder(), 'd.txt', 'x'); rmSync(folder(), { recursive: true });
+    await removed(); expect(existsSync(clone())).toBe(true);
+  });
+  it('keeps the clone when a copy deleted by hand had left a commit not pushed', async () => {
+    await open(); commit(folder(), 'd.txt', 'x'); git(folder(), 'checkout', '-q', '--detach', head); rmSync(folder(), { recursive: true });
     await removed(); expect(existsSync(clone())).toBe(true);
   });
   it('reads a repository whose list of files is longer than a forge’s answer may be', async () => {

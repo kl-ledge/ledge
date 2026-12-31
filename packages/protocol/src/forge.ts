@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ModelIdSchema, EffortSchema } from './models.js';
 import { RoleIdSchema } from './roleTypes.js';
-import { ToolSchema } from './session.js';
+import { OmpApprovalSchema, ToolSchema } from './session.js';
 import { RefusalCodeSchema } from './refusal.js';
 
 /**
@@ -164,7 +164,8 @@ export const PrJobSchema = z.object({
 });
 export type PrJob = z.infer<typeof PrJobSchema>;
 
-export const PrCommentSchema = z.object({ id: z.string(), author: z.string(), at: z.string().datetime(), body: z.string() });
+export const PrCommentSchema = z.object({ id: z.string(), author: z.string(), at: z.string().datetime(), body: z.string(),
+  /** Written by a program, when the forge says so. */ bot: z.literal(true).optional() });
 export type PrComment = z.infer<typeof PrCommentSchema>;
 /**
  * A discussion: a review thread on a line (`file`, `line`, the diff's line as `code`), or a comment on the request itself
@@ -382,7 +383,7 @@ export const MandateSchema = z.object({
   /** The request is over and its copy stays, as it may hold work that is nowhere else: where it is, and why. */
   kept: z.object({ path: z.string(), why: z.string() }).optional(),
   /** « Fusionner ensuite »: `head`, the commit the agent announced, the only one merged; `until`: given up then; `reason`: why it waits
-   *  or was cancelled, a `mergeBlockers` code or `agent` (it has not said it is done), `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
+   *  or was cancelled, a `mergeBlockers` code, `checking` (the forge works out whether it can be merged) or `agent` (it has not said it is done), `texts`, `commented`, `moved`, `closed`, `expired`, `owner`. */
   mergeAfter: z.object({ state: z.enum(['waiting', 'merged', 'cancelled']), until: z.string().datetime(), head: z.string().optional(), reason: z.string().optional() }).optional()
 });
 export type Mandate = z.infer<typeof MandateSchema>;
@@ -419,7 +420,8 @@ export type ForgeTextReply = z.infer<typeof ForgeTextReplySchema>;
 export const ForgeDelegateSchema = z.object({
   type: z.literal('forge.delegate'), requestId: z.string().min(1).max(100), prId: z.string().min(1).max(500),
   session: z.string().min(1).max(200).optional(),
-  launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional() }).optional(),
+  launch: z.object({ tool: ToolSchema, model: ModelIdSchema.optional(), effort: EffortSchema.optional(), role: RoleIdSchema.optional(), name: z.string().min(1).max(100).optional(),
+    /** OMP only, as in `session.launch`. */ approval: OmpApprovalSchema.optional() }).optional(),
   kind: z.enum(['fix', 'review']), threads: z.array(z.string().min(1).max(200)).max(PR_TEXTS_MAX), followUp: z.boolean(), mergeAfter: z.boolean(),
   prompt: z.string().max(FORGE_BODY_MAX)
 });
@@ -427,11 +429,22 @@ export type ForgeDelegate = z.infer<typeof ForgeDelegateSchema>;
 /** Given once the mandate is kept; the clone and the launch go on, told by `forge.desk`. `busy`: the request is already handed over. */
 export const ForgeDelegateReplySchema = z.object({ type: z.literal('forge.delegate.reply'), requestId: z.string(), ok: z.boolean(), session: z.string().optional(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeDelegateReply = z.infer<typeof ForgeDelegateReplySchema>;
-/** Client → its local daemon: gives up the merge a mandate waits for (`mergeAfter: null`). */
-export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), mergeAfter: z.null() });
+/** Client → its local daemon, one of the two: gives up the merge a mandate waits for (`mergeAfter: null`), or stops saying how it ended
+ *  (`seen`: the `MergeEnd.id` the island showed). */
+export const ForgeMandateSetSchema = z.object({ type: z.literal('forge.mandate.set'), requestId: z.string().min(1).max(100), key: z.string().min(1).max(2048), mergeAfter: z.null().optional(), seen: z.string().min(1).max(200).optional() });
 export type ForgeMandateSet = z.infer<typeof ForgeMandateSetSchema>;
 export const ForgeMandateReplySchema = z.object({ type: z.literal('forge.mandate.reply'), requestId: z.string(), ok: z.boolean(), message: z.string().optional(), code: RefusalCodeSchema.optional() });
 export type ForgeMandateReply = z.infer<typeof ForgeMandateReplySchema>;
+
+/** How a merge asked for ahead (« Fusionner ensuite ») ended, which the island says once, until it is seen (`forge.mandate.set`).
+ *  `key`: the request's `prKey`; `ref`: `!12` or `#12`. `reason`: why it was given up: `pipeline`, `conflict`, `commented` (by `who`),
+ *  `moved`, `closed`, `expired`, or `forge` (asked for, never confirmed); one a front does not know is shown without a reason. Never the
+ *  words of a comment. The owner's own « Annuler » is not told. */
+export const MergeEndSchema = z.object({
+  id: z.string().min(1).max(200), key: z.string(), prId: z.string(), forge: ForgeKindSchema, ref: z.string(), outcome: z.enum(['merged', 'cancelled']),
+  reason: z.string().optional(), who: z.string().max(100).optional(), at: z.string().datetime()
+});
+export type MergeEnd = z.infer<typeof MergeEndSchema>;
 
 // What the session a request is handed to may say of it, with `ledge pr` (§7). Nothing here publishes, approves or merges.
 /** One text an agent offers: it waits for the owner as `proposed`. */
@@ -440,7 +453,7 @@ export type PrProposedText = z.infer<typeof PrProposedTextSchema>;
 export const PR_PROPOSED_MAX = 100;
 /** What `ledge pr propose` reads in its file. Each text is checked on its own, so that a wrong one does not take the others with it. */
 export const PrProposalSchema = z.object({
-  /** The commit the agent read; the request's last one when left out. */ head: z.string().regex(/^[0-9a-f]{7,64}$/).optional(),
+  /** The commit the agent read, asked for with a text on a line; refused when it is no longer the request's last one. */ head: z.string().regex(/^[0-9a-f]{7,64}$/).optional(),
   texts: z.array(z.unknown()).max(PR_PROPOSED_MAX).optional(),
   checks: z.array(z.object({ threadId: z.string().min(1).max(200), ok: z.boolean(), body: z.string().min(1).max(4000) }).strict()).max(PR_PROPOSED_MAX).optional(),
   startWith: z.string().min(1).max(4096).optional()
