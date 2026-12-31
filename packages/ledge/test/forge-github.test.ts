@@ -187,6 +187,7 @@ describe('GitHub detail', () => {
     expect(d.pr.pipeline).toBe('none');
     // An approval counts only where GitHub says one is demanded.
     expect(d.mergeBlockers).toEqual(['changes_requested']);
+    expect(d.verdicts).toEqual(['comment', 'changes', 'approve']);
     // R5: the repository's default method (here merge commits are off: squash).
     expect(d.mergeCommand).toBe('gh pr merge 13506 -R cli/cli --squash --match-head-commit fdb4e47437a3140146e76d12c0f3b5dd23df34a1');
   });

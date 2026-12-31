@@ -129,6 +129,7 @@ import { issuesSchemaRefusal } from './issues/commands.js';
 import type { IssueService } from './issues/service.js';
 import { ForgeError, ForgeRefusal } from './forge/types.js';
 import { createForgeDesk } from './forge/desk.js';
+import { createPublisher } from './forge/publish.js';
 import { execForge, installedCli, redact, type ForgeRun } from './forge/run.js';
 import { signedInHosts } from './forge/hosts.js';
 import { createIssue, issueBody, logExcerpt, systemLine } from './report.js';
@@ -726,8 +727,9 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   // The pull and merge requests, after every snapshot and on each change: to the local clients, and to the phones that asked (B5), which
   // the gateway gives no CLI message.
   const forge = opts.forge;
-  // The requests hidden and the files seen, told to the local clients only: the phone shows neither.
+  // The requests hidden, the files seen and the texts of the reviews, told to the local clients only: the phone shows neither.
   const desk = createForgeDesk(join(paths().dir, 'forge-desk.json'));
+  const publisher = forge ? createPublisher({ desk, forge }) : null;
   desk.onChange(() => { for (const c of localClients) send(c, desk.state()); });
   const sweepDesk = (): void => { if (forge) { const st = forge.state(); desk.sync([...st.prs, ...(st.mine ?? [])], forge.readHosts()); } };
   const deskTimer = setInterval(sweepDesk, 60 * 60_000);
@@ -1153,7 +1155,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     broadcast(c.type === 'updated' ? { type: 'session.updated', session: c.session } : { type: 'session.removed', id: c.id });
   });
   const sendSnapshot = (reply: Reply) => {
-    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true, forgeDesk: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
+    reply({ type: 'snapshot', sessions: store.all(), recents: store.recents(), launcher, ...(opts.daemon ? { daemon: { ...opts.daemon, roles: true, packs: true, packsFile: true, packsGallery: true, packsShare: true, archive: true, freeShell: true, models: true, modelSwitch: true, adopt: true, commands: true, omp: true, ompApproval: true, agy: true, clones: true, sshProjects: true, openrigRoleWrite: true, openrig: true, openrigRoles: true, openrigRig: true, openrigPolicy: true, openrigFresh: true, ping: true, openrigRows: true, broadcast: true, openrigAsks: true, openrigGoals: true, openrigMissions: true, openrigNews: true, openrigPersonClass: true, mockups: true, openrigBoard: true, openrigTasks: true, openrigArchive: true, openrigInfra: true, openrigSeats: true, openrigMap: true, ...(platform === 'win32' ? {} : { openrigSpecs: true }), ...(updates ? { openrigUpdate: true } : {}), browserLive: true, browserHand: true, routines: true, routineGroups: true, sessionLabel: true, ...(stoppable ? { daemonStop: true } : {}), ...(offersAgents ? { agents: true } : {}), ...(hub ? { peer: true } : {}), ...(panes ? { terminalStream: true, terminalStreamSeats: true } : {}), ...(asides ? { aside: true } : {}), ...(usage ? { usage: true } : {}), ...(forge ? { forge: true, forgeDesk: true, forgeReview: true } : {}), ...(opts.issues ? { issues: true } : {}), ...(mobile || unavailable ? { mobile: true } : {}) } } : {}) });
     reply(machinesMsg()); // spec §5.2: after each snapshot, the shared machines list
     reply(projectsMsg()); // then the shared projects (build spec §5)
     reply(islandMsg()); // then the island's settings
@@ -2422,9 +2424,18 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         try { await desk.set(msg.key, { hidden: msg.hidden, seen: msg.seen }); return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }); }
         catch (e) { return reply({ type: 'forge.desk.reply', requestId: msg.requestId, ok: false, message: (e as Error).message }); }
       }
+      case 'forge.text.set': {
+        try { return reply({ type: 'forge.text.reply', requestId: msg.requestId, ok: true, id: await desk.setText(msg.key, msg.text) }); }
+        catch (e) { return reply({ type: 'forge.text.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
+      }
+      case 'forge.reviewers': {
+        if (!forge) return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
+        try { return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: true, people: await forge.people(msg.prId, msg.query) }); }
+        catch (e) { return reply({ type: 'forge.reviewers.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
+      }
       case 'forge.act': {
-        if (!forge) return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
-        try { return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: true, ...await forge.act(msg.prId, msg.action) }); }
+        if (!forge || !publisher) return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: false, code: 'unavailable', message: 'pull and merge requests are not read on this machine' });
+        try { return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: true, ...await (msg.action.kind === 'publish' ? publisher.publish(msg.prId, msg.action) : forge.act(msg.prId, msg.action)) }); }
         catch (e) { return reply({ type: 'forge.act.reply', requestId: msg.requestId, ok: false, ...forgeFailure(e) }); }
       }
       case 'usage.ack': {

@@ -2,11 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
+import type { ForgeDeskMessage, ForgeTextReply, ForgeActReply, ForgeDetailReply, ForgeStateMessage, Session } from '@ledge/protocol';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
 import { createForgeService } from '../src/daemon/forge/service.js';
 import type { ForgeReader, ReadPr } from '../src/daemon/forge/types.js';
+import type { ForgeReviewer } from '../src/daemon/forge/review.js';
 import { connect, type Client } from '../src/client.js';
 import type { Tmux } from '../src/tmux.js';
 
@@ -37,6 +38,13 @@ function reader(prs: ReadPr[]): ForgeReader {
   };
 }
 
+/** A forge that takes every review. */
+const reviewer = (): ForgeReviewer => ({
+  async view(repo, n) { return { url: `https://${repo.host}/${repo.path}/pull/${n}`, headSha: 'a'.repeat(40), open: true, verdicts: ['comment', 'changes', 'approve'], own: [] }; },
+  steps: (_r, _n, _v, texts) => [{ texts: texts.map(t => t.id), verdict: true, async run() { return Object.fromEntries(texts.map(t => [t.id, 'R1'])); } }],
+  async people(_r, _n, query) { return [{ login: 'pim', name: query ?? '', knows: true }]; },
+  async ask(_r, _n, add, message) { return { command: `ask ${add.join()} ${message}` }; }
+});
 /** No git configuration: every branch is taken as pushed to origin. */
 const noGit = async () => ({ code: 1, stdout: '', stderr: '' });
 let srv: Awaited<ReturnType<typeof startServer>> | undefined; let store: Store; let c: Client | undefined;
@@ -89,5 +97,31 @@ describe('server: pull and merge requests', () => {
     expect((await c.next('snapshot')).daemon?.forge).toBeUndefined();
     c.send({ type: 'forge.detail', requestId: 'd1', prId: 'github.com/x/y#1' });
     expect(await c.next('forge.detail.reply')).toMatchObject({ requestId: 'd1', ok: false, code: 'unavailable' });
+  });
+
+  it('writes a review, publishes it for a request only another machine reads, tells every window, and lists the reviewers', async () => {
+    const forge = createForgeService({ store, run: noGit, signedIn: async () => new Set(['github.com']), installed: async () => true, readers: { gh: reader([]) }, reviewers: { gh: reviewer() } });
+    await forge.refresh();
+    srv = await startServer({ store, tmux: fakeTmux(), port: 0, daemon: { version: '1.0.0', install: 'npm', systemd: false }, forge });
+    c = await connect({ port: srv.port });
+    const other = await connect({ port: srv.port });
+    expect((await c.next('snapshot')).daemon?.forgeReview).toBe(true);
+    await other.next('forge.desk'); await c.next('forge.desk');
+    const id = 'github.com/acme/shop#7', url = 'https://github.com/acme/shop/pull/7', headSha = 'a'.repeat(40);
+    c.send({ type: 'forge.text.set', requestId: 't1', key: url, text: { at: { kind: 'general' }, body: 'Good', state: 'kept', headSha } });
+    const kept = await c.next('forge.text.reply') as ForgeTextReply;
+    expect(kept).toMatchObject({ requestId: 't1', ok: true });
+    c.send({ type: 'forge.act', requestId: 'p1', prId: id, action: { kind: 'publish', verdict: 'approve', texts: [kept.id!], headSha } });
+    expect(await c.next('forge.act.reply')).toMatchObject({ requestId: 'p1', ok: true });
+    const states: string[] = [];
+    while (states.at(-1) !== 'sent') states.push((await other.next('forge.desk') as ForgeDeskMessage).texts![url]![0]!.state);
+    expect(states).toEqual(['kept', 'sending', 'sent']);
+    c.send({ type: 'forge.act', requestId: 'p2', prId: 'gitlab.example/acme/shop#7', action: { kind: 'publish', verdict: 'approve', texts: [], headSha } });
+    expect(await c.next('forge.act.reply')).toMatchObject({ requestId: 'p2', ok: false, code: 'unavailable', message: expect.stringContaining('not signed in to gitlab.example') });
+    c.send({ type: 'forge.reviewers', requestId: 'r1', prId: id, query: 'pi' });
+    expect(await c.next('forge.reviewers.reply')).toEqual({ type: 'forge.reviewers.reply', requestId: 'r1', ok: true, people: [{ login: 'pim', name: 'pi', knows: true }] });
+    c.send({ type: 'forge.act', requestId: 'a1', prId: id, action: { kind: 'askReviewers', add: ['pim', 'pim'], message: 'Look?' } });
+    expect(await c.next('forge.act.reply')).toMatchObject({ requestId: 'a1', ok: true, command: 'ask pim Look?' });
+    await other.close();
   });
 });
