@@ -55,7 +55,6 @@ export const commands = {
   install: both('npm i -g @paradow/ledge && ledge setup'),
   claude: both('ledge claude'),
   status: both('ledge status'),
-  tui: both('ledge tui'),
   sshConfig: { en: sshHost('my-server', 'server.example.com', 'you'), fr: sshHost('mon-serveur', 'serveur.exemple.com', 'vous') },
   sshTest: { en: 'ssh my-server \'bash -lc "command -v ledge"\'', fr: 'ssh mon-serveur \'bash -lc "command -v ledge"\'' },
   relayInstall: both('sudo npm i -g @paradow/ledge-relay'),

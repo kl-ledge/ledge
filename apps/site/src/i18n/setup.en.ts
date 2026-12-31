@@ -28,16 +28,16 @@ export const setupEn: SetupCatalogue = {
     },
     terminal: {
       title: 'Linux, without Windows',
-      card: 'A server or a workstation, all in the terminal.',
-      gives: 'A Linux server or workstation, with all of Ledge in the terminal. You can link a phone to it too.',
+      card: 'A server or a workstation, with no window.',
+      gives: 'Your agents run on a Linux server or workstation, in sessions you get back to from any terminal.',
       needs: ['Node 22.13 or later, Git and tmux.', 'systemd, so that Ledge starts with the machine.', 'At least one agent installed.'],
       steps: [
         { title: 'Install Ledge', blocks: [{ command: 'install', where: 'Linux' }] },
         { title: 'Start an agent', blocks: [{ command: 'claude', where: 'Linux' }] },
-        { title: 'Open Ledge in another terminal', blocks: [{ command: 'tui', where: 'Linux' }, '`tab` moves to the next session that is waiting. `y` allows, `n` denies, a digit answers a question, `?` opens the help.'] }
+        { title: 'Get back to your sessions', blocks: [{ command: 'status', where: 'Linux' }, 'The list says what each one is waiting for. `ledge attach`, followed by its id, puts you back in its terminal to answer it.'] }
       ],
-      check: ['Your session is in the overview, and its state changes when the agent works.'],
-      note: 'To link a phone, open Settings › Mobile access in `ledge tui`, then follow the steps for the [phone](#phone).'
+      check: ['Your session is in the list, and its state changes when the agent works.'],
+      note: 'To follow these agents in a window, add the machine to a PC that has Ledge Desktop: see [A server, over SSH](#server). A phone is linked from Ledge Desktop, not from this machine alone.'
     },
     noWsl: {
       title: 'Windows without WSL',
@@ -56,7 +56,7 @@ export const setupEn: SetupCatalogue = {
       title: 'A phone or a tablet',
       card: 'Answer your agents from anywhere.',
       gives: 'Your sessions, your requests and your PRs in your pocket, end-to-end encrypted.',
-      needs: ['A Ledge running on your PC or your server.', 'A GitHub account, the same on both sides.', 'A relay. Ledge\'s own, `app.kl-ledge.dev`, is invitation-only: without an invitation, [host your own](#relay).'],
+      needs: ['Ledge Desktop on your PC.', 'A GitHub account, the same on both sides.', 'A relay. Ledge\'s own, `app.kl-ledge.dev`, is invitation-only: without an invitation, [host your own](#relay).'],
       steps: [
         { title: 'Turn on access on the PC', blocks: ['In Settings › Mobile access, turn access on, enter the address of the relay server, then "Sign in with GitHub".'] },
         { title: 'Open the same address on the phone', blocks: ['Sign in with the same GitHub account.'] },

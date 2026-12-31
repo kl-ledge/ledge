@@ -23,14 +23,6 @@
   --prompt: #4ade9a;
   --amber: #fbbf24;
   --ok: #5fe0a6;
-  --player-line: #262626;
-  --player-ink: #fafafa;
-  --player-soft: #d4d4d4;
-  --player-muted: #a3a3a3;
-  --player-progress: #f07a62;
-  --player-button: #1a1a1a;
-  --player-button-line: #3a3a3a;
-  --keycap-shadow: #8a8a8a;
 
   /* The four states of an agent, each a small room of its own colour. */
   --red-room: #2a1414;
@@ -50,7 +42,7 @@
   --green-line: #24503b;
   --green-ink: #c4e2d3;
 
-  /* The large rooms: a day in Ledge (navy), OpenRig (violet), the terminal (green), the notch (olive). */
+  /* The large rooms: a day in Ledge (navy), OpenRig (violet), the notch (olive). */
   --navy-room: #161d33;
   --navy-line: #2a355c;
   --navy-line-strong: #44517f;
@@ -65,10 +57,6 @@
   --violet-hint: #b3abcf;
   --violet-frame: #120e1f;
   --violet-outline: #5a4c8a;
-  --forest-room: #13261d;
-  --forest-line: #24483a;
-  --forest-frame: #2f5a48;
-  --forest-ink: #cfe3d8;
   --olive-room: #1b1c17;
   --phone-outline: #55584a;
 
