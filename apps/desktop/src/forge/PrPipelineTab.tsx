@@ -22,7 +22,7 @@ export function PrPipelineTab({ pr, detail, now, down, why, busy, onRerun, readL
   const longest = jobs.reduce<PrJob | undefined>((a, j) => ((j.durationS ?? 0) > (a?.durationS ?? -1) ? j : a), undefined);
   const job = jobs.find(j => j.id === chosen) ?? jobs.find(j => j.status === 'fail') ?? longest;
   // A job no runner took has no log to read.
-  const stuck = job?.status === 'fail' && pr.failed?.infra === true && pr.failed.job === job.name;
+  const stuck = job?.status === 'fail' && pr.failed?.infra === 'runner' && pr.failed.job === job.name;
   const logOf = job && !stuck && (job.status === 'fail' || job.status === 'ok') ? job.id : null;
   const [log, setLog] = useState<{ id: string; text: string | null } | null>(null);
   useEffect(() => {

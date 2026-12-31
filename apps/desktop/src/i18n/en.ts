@@ -2674,7 +2674,7 @@ export const en: Messages = {
     fact: {
       agent: (name) => `${name} is fixing it`, texts: (n) => `${n} ${pluralEn(n, 'text', 'texts')} to review`,
       draft: 'Draft', conflict: (target) => `Conflict with ${target}`,
-      failed: 'The pipeline failed', failedJob: (job) => `${job} fails`, noRunner: (job) => `${job} found no runner`,
+      failed: 'The pipeline failed', failedJob: (job) => `${job} fails`, noRunner: (job) => `${job} found no runner`, systemError: (job) => `${job}: system error`,
       changes: (who) => (who ? `Changes requested by ${who}` : 'Changes requested'),
       threads: (n) => `${n} open ${pluralEn(n, 'thread', 'threads')}`, running: 'Pipeline running',
       approvals: (given, required, noReviewer) => `${given} of ${required} ${pluralEn(required, 'approval', 'approvals')}${noReviewer ? ', no reviewer' : ''}`,

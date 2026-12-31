@@ -63,8 +63,8 @@ describe('a request\'s page', () => {
   });
 
   it('its banner shows the table\'s fact', async () => {
-    for (const extra of [{ conflict: true }, { pipeline: 'fail', failed: { job: 'unit' } }, { state: 'draft' }, { openThreads: 2 }, { pipeline: 'run' }, { approvals: { given: 0, required: 2 }, approvedBy: [], mergeable: false }, {}] as Partial<FleetPullRequest>[]) {
-      const p = pr(extra), r = await show(p);
+    for (const extra of [{ conflict: true }, { pipeline: 'fail', failed: { job: 'unit' } }, { state: 'draft' }, { openThreads: 1 }, { pipeline: 'run' }, { approvals: { given: 0, required: 2 }, approvedBy: [], mergeable: false }, {}] as Partial<FleetPullRequest>[]) {
+      const p = pr(extra), r = await show(p, { threads: p.openThreads ? THREADS : [] });
       expect(banner().querySelector('b')!.textContent).toBe(factText(prFact(p), MESSAGES.fr, 'main'));
       r.unmount();
     }
@@ -177,10 +177,23 @@ describe('a request\'s page', () => {
   });
 
   it('a job no runner took: no log is asked, the reason is told', async () => {
-    const { prDetail } = await show(pr({ pipeline: 'fail', failed: { job: 'install', infra: true } }), { jobs: [{ id: '1', name: 'install', column: 0, columnName: 'build', status: 'fail' }] });
+    const { prDetail } = await show(pr({ pipeline: 'fail', failed: { job: 'install', infra: 'runner' } }), { jobs: [{ id: '1', name: 'install', column: 0, columnName: 'build', status: 'fail' }] });
     expect(banner()).toHaveTextContent('install n’a trouvé aucun runnerCe n’est pas le code : aucun runner n’est disponible pour ce projet.');
     expect(screen.getByRole('region', { name: 'install' })).toHaveTextContent('Le job a attendu, puis GitLab l’a arrêté');
     expect(prDetail.mock.calls.every(c => c[2] === undefined)).toBe(true);
+  });
+
+  it('a job the forge itself failed says so, with its log and « Relancer », and no agent is asked', async () => {
+    const { prDetail } = await show(pr({ pipeline: 'fail', failed: { job: 'install', infra: 'system' } }), { jobs: [{ id: '1', name: 'install', column: 0, columnName: 'build', status: 'fail' }] }, { agent: { name: 'Otto', provider: 'anthropic' } });
+    expect(banner().querySelector('b')).toHaveTextContent('install : erreur du système');
+    expect(within(banner() as HTMLElement).getAllByRole('button').map(b => b.textContent)).toEqual(['Relancer']);
+    expect(prDetail.mock.calls.some(c => c[2]?.log === '1')).toBe(true);
+  });
+
+  it('counts the open threads the same in the banner and in the « Fil » tab, whatever the list said', async () => {
+    await show(pr({ openThreads: 0 }), { threads: [1, 2].map(n => ({ id: `t${n}`, resolvable: true, resolved: false, comments: [say(`c${n}`, 'lea.martin', 'Pourquoi ?')] })) });
+    expect(banner().querySelector('b')).toHaveTextContent('2 fils ouverts');
+    expect(tab(/^Fil/).querySelector('.prp-count')).toHaveTextContent('2');
   });
 
   it('the commits, the latest first; one opens on its forge, an older daemon\'s does not', async () => {

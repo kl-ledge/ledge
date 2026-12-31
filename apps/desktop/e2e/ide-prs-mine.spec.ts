@@ -18,12 +18,12 @@ const pr = (p: Partial<PullRequest> & Pick<PullRequest, 'number' | 'title'>): Pu
     approvedBy: [], changesBy: [], reviewers: [], conflict: false, comments: 0, stages: ['ok', 'ok', 'ok'], pipelineEndedAt: ago(p.number + 5), ...p };
 };
 const FOLLOWED: PullRequest[] = [
-  pr({ number: 12, title: 'Garder le panier quand la session expire', branch: 'feat/panier', sessions: ['otto'], openThreads: 2, comments: 6, reviewers: ['lea.martin'], approvals: { given: 1, required: 2 }, approvedBy: ['marc.petit'],
+  pr({ number: 12, title: 'Garder le panier quand la session expire', branch: 'feat/panier', sessions: ['otto'], openThreads: 1, comments: 6, reviewers: ['lea.martin'], approvals: { given: 1, required: 2 }, approvedBy: ['marc.petit'],
     lastComment: { author: 'lea.martin', at: ago(20), text: 'Le délai de trente minutes vient d’où ? Je préférerais une valeur lue dans la configuration, avec un test sur le cas limite et un mot dans la documentation.' } })
 ];
 const MINE: PullRequest[] = [
   pr({ number: 14, title: 'SHOP-218 : calculer la TVA par ligne', pipeline: 'fail', stages: ['ok', 'fail', 'none'], failed: { job: 'test:integration' }, reviewers: ['marc.petit'] }),
-  pr({ number: 30, title: 'Mettre à jour les dépendances de l’API', repo: 'shop-api', pipeline: 'fail', stages: ['fail'], failed: { job: 'install', infra: true } }),
+  pr({ number: 30, title: 'Mettre à jour les dépendances de l’API', repo: 'shop-api', pipeline: 'fail', stages: ['fail'], failed: { job: 'install', infra: 'runner' } }),
   pr({ number: 41, title: 'Afficher le délai de livraison', forge: 'github', repo: 'acme/storefront', approvals: { given: 1 }, approvedBy: ['marc.petit'], mergeable: true, comments: 3, lastComment: { author: 'marc.petit', at: ago(45), text: 'Rien à redire, merci pour les captures.' } }),
   pr({ number: 55, title: 'Relances de paiement', conflict: true, reviewers: ['lea.martin', 'marc.petit'] }),
   pr({ number: 61, title: 'Exporter les commandes en CSV' }),
@@ -59,7 +59,7 @@ test('the table in a tab: sections, states, « Masquer », the search kept, the 
   await expect(page.getByRole('tab', { name: 'MR et PR' })).toBeVisible();
   await expect.poll(() => titles(page, 'Mes MR et PR')).toHaveLength(7);
   await expect.poll(() => titles(page, 'À relire')).toEqual(['Limiter les essais de connexion', 'Traduire les courriels']);
-  await expect(view.locator('.prs-tr .go > span')).toHaveText(['2 fils ouverts', 'test:integration échoue', 'install n’a trouvé aucun runner', 'Prête à fusionner', 'Conflit avec main', '0 approbation sur 1, aucun relecteur', 'Brouillon',
+  await expect(view.locator('.prs-tr .go > span')).toHaveText(['1 fil ouvert', 'test:integration échoue', 'install n’a trouvé aucun runner', 'Prête à fusionner', 'Conflit avec main', '0 approbation sur 1, aucun relecteur', 'Brouillon',
     'Pas encore approuvée par toi', 'Tu as approuvé']);
   // The badge of the activity bar still counts the followed requests' failed pipelines only.
   await expect(activity.getByRole('button', { name: 'MR et PR', exact: true }).locator('.ide-badge')).toHaveCount(0);

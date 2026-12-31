@@ -9,7 +9,7 @@ export function factText(f: PrFact, t: Messages, target: string): string {
     case 'agent': return x.agent(f.name);
     case 'texts': return x.texts(f.count);
     case 'conflict': return x.conflict(target);
-    case 'failed': return !f.job ? x.failed : f.infra ? x.noRunner(f.job) : x.failedJob(f.job);
+    case 'failed': return !f.job ? x.failed : f.infra === 'runner' ? x.noRunner(f.job) : f.infra ? x.systemError(f.job) : x.failedJob(f.job);
     case 'changes': return x.changes(f.by.map(personName).join(', '));
     case 'threads': return x.threads(f.count);
     case 'approvals': return x.approvals(f.given, f.required, f.noReviewer);

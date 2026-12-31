@@ -24,7 +24,7 @@ describe('the fact a request shows', () => {
   const both: Line[] = [
     ['draft', { state: 'draft', mergeable: false }, { kind: 'draft' }],
     ['conflict', { conflict: true, mergeable: false }, { kind: 'conflict' }],
-    ['failed', { pipeline: 'fail', failed: { job: 'unit' } }, { kind: 'failed', job: 'unit', infra: false }],
+    ['failed', { pipeline: 'fail', failed: { job: 'unit' } }, { kind: 'failed', job: 'unit' }],
     ['changes', { changesBy: ['lea'], mergeable: false }, { kind: 'changes', by: ['lea'] }],
     ['threads', { openThreads: 2 }, { kind: 'threads', count: 2 }],
     ['running', { pipeline: 'run' }, { kind: 'running' }]
@@ -54,8 +54,8 @@ describe('the fact a request shows', () => {
   });
 
   it('a failure without a known job, or that is not the code\'s, says so; a waiting pipeline is a running one; a skipped one is not ready', () => {
-    expect(prFact(pr({ pipeline: 'fail' }))).toEqual({ kind: 'failed', infra: false });
-    expect(prFact(pr({ pipeline: 'fail', failed: { job: 'install', infra: true } }))).toEqual({ kind: 'failed', job: 'install', infra: true });
+    expect(prFact(pr({ pipeline: 'fail' }))).toEqual({ kind: 'failed' });
+    expect(prFact(pr({ pipeline: 'fail', failed: { job: 'install', infra: 'system' } }))).toEqual({ kind: 'failed', job: 'install', infra: 'system' });
     expect(prFact(pr({ pipeline: 'wait' }))).toEqual({ kind: 'running' });
     expect(prFact(pr({ pipeline: 'skip' }))).toEqual({ kind: 'blocked', reason: 'pipeline_skip' });
     expect(prFact(pr({ pipeline: 'none' }))).toEqual({ kind: 'ready' });

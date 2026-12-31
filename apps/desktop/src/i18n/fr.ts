@@ -2879,7 +2879,7 @@ export const fr = {
     fact: {
       agent: (name: string) => `${name} corrige`, texts: (n: number) => plural(n, `${n} texte à relire`, `${n} textes à relire`),
       draft: 'Brouillon', conflict: (target: string) => `Conflit avec ${target}`,
-      failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`,
+      failed: 'Le pipeline a échoué', failedJob: (job: string) => `${job} échoue`, noRunner: (job: string) => `${job} n’a trouvé aucun runner`, systemError: (job: string) => `${job} : erreur du système`,
       changes: (who: string) => (who ? `Changements demandés par ${who}` : 'Changements demandés'),
       threads: (n: number) => plural(n, `${n} fil ouvert`, `${n} fils ouverts`), running: 'Pipeline en cours',
       approvals: (given: number, required: number, noReviewer: boolean) => `${plural(given, `${given} approbation`, `${given} approbations`)} sur ${required}${noReviewer ? ', aucun relecteur' : ''}`,

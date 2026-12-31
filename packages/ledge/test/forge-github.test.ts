@@ -171,6 +171,8 @@ describe('GitHub detail', () => {
     expect(review[0]).toMatchObject({ id: 'PRRT_kwDODKw3uc6EXf8h', file: 'script/gen-winres.ps1', line: 36 });
     expect(review[0]!.code).toBeTruthy();
     expect(d.threads.filter(t => !t.resolvable)).toHaveLength(2);
+    // What the table counts is what the page lists.
+    expect(d.pr.openThreads).toBe(d.threads.filter(t => t.resolvable && !t.resolved).length);
     expect(d.files.map(f => f.path)).toHaveLength(3);
     expect(d.files[0]!.patch).toMatch(/^@@/);
     expect(d.commits).toHaveLength(4);

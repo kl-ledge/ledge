@@ -88,12 +88,15 @@ interface GlTold {
 }
 type Told = Pick<PrCore, 'stages' | 'failed' | 'pipelineEndedAt' | 'changesBy'>;
 /**
- * Whether a job failed because no runner took it: by its code (REST), or by the sentence GraphQL gives for that code. Anything else,
- * a runner that broke included, is an ordinary failure, whose log says more.
+ * Why a job failed when GitLab itself says it is not the code's doing: no runner took it, or its system failed. By its code (REST), or
+ * by the sentence GraphQL gives for that code. Anything unclear is an ordinary failure, whose log says more.
  */
-const INFRA_CODES = new Set(['no_matching_runner', 'stuck_pending_no_matching_runners', 'stuck_pending_no_active_runners']);
-export const infraOf = (why: string | null | undefined): boolean => !!why && (INFRA_CODES.has(why) || /no (?:matching|active) runners?\b/i.test(why));
-const failedJob = (name: string, why: string | null | undefined): PrCore['failed'] => ({ job: name, ...(infraOf(why) ? { infra: true as const } : {}) });
+const NO_RUNNER = new Set(['no_matching_runner', 'stuck_pending_no_matching_runners', 'stuck_pending_no_active_runners']);
+const SYSTEM = new Set(['runner_system_failure', 'api_failure', 'scheduler_failure', 'data_integrity_failure', 'server_failure']);
+export const infraOf = (why: string | null | undefined): 'runner' | 'system' | undefined =>
+  (!why ? undefined : NO_RUNNER.has(why) || /no (?:matching|active) runners?\b/i.test(why) ? 'runner'
+    : SYSTEM.has(why) || /runner system failure|\bAPI failure|scheduler failed|structural integrity/i.test(why) ? 'system' : undefined);
+const failedJob = (name: string, why: string | null | undefined): PrCore['failed'] => present({ job: name, infra: infraOf(why) });
 function toldOf(n: GlTold): Told {
   const p = n.headPipeline, status = glStatus(p?.status?.toLowerCase());
   const job = status === 'fail' ? p?.jobs?.nodes.find(j => !j.allowFailure) : undefined;
@@ -398,8 +401,10 @@ export function gitlabReader(run: ForgeRun): ForgeReader {
         const pos = notes[0]!.position;
         const file = pos?.new_path ?? pos?.old_path;
         // A comment GitLab could not carry over to the last push keeps the line it had then, which is another one now.
-        const line = pos?.head_sha && pos.head_sha !== mr.sha ? undefined : pos?.new_line ?? pos?.old_line ?? undefined;
-        const code = file && pos && line !== undefined ? diffLine(byPath.get(file) ?? '', pos.new_line, pos.old_line) : undefined;
+        const current = !pos?.head_sha || pos.head_sha === mr.sha;
+        const code = file && pos && current ? diffLine(byPath.get(file) ?? '', pos.new_line, pos.old_line) : undefined;
+        // A deleted line's number counts in the file as it was: without its text, it would be taken for another line.
+        const line = current ? pos?.new_line ?? (code ? pos?.old_line : undefined) ?? undefined : undefined;
         const resolvable = notes.some(n => n.resolvable);
         return [{ id: d.id, resolvable, resolved: resolvable && !isOpen(d), ...(file ? { file } : {}), ...(line ? { line } : {}), ...(code ? { code } : {}),
           comments: notes.map(n => ({ id: String(n.id), author: n.author?.username ?? '?', at: iso(n.created_at), body: n.body })) }];

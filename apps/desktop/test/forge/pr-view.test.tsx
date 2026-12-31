@@ -117,7 +117,7 @@ describe('the table of « MR et PR »', () => {
   it('« Relancer » and « Fusionner… » act without opening; the first waits for its answer', async () => {
     let done = () => {};
     const onRerun = vi.fn(() => new Promise<void>(r => { done = r; })), onMerge = vi.fn();
-    const { onOpen } = show({ onRerun, onMerge, onHide: () => {}, prs: [pr(1), pr(2, { pipeline: 'fail', failed: { job: 'install', infra: true } }), pr(3, { pipeline: 'fail', failed: { job: 'unit' } })] });
+    const { onOpen } = show({ onRerun, onMerge, onHide: () => {}, prs: [pr(1), pr(2, { pipeline: 'fail', failed: { job: 'install', infra: 'runner' } }), pr(3, { pipeline: 'fail', failed: { job: 'unit' } })] });
     const [ready, stuck, broken] = rows('Mes MR et PR');
     fireEvent.click(within(ready!).getByRole('button', { name: 'Fusionner…' }));
     expect(onMerge).toHaveBeenCalledTimes(1);

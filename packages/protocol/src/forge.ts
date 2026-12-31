@@ -90,8 +90,9 @@ export const PullRequestSchema = z.object({
   /** The pipeline by stage (GitLab) or by workflow (GitHub), in the order of the detail's graph; an unknown status reads `none`. */
   stages: z.preprocess(noneForUnknown, z.array(PipeStatusSchema)).optional(),
   pipelineEndedAt: z.string().datetime().optional(),
-  /** The job that made the pipeline fail; `infra`: it found no runner, which is not the code's doing. */
-  failed: z.object({ job: z.string(), infra: z.literal(true).optional() }).optional(),
+  /** The job that made the pipeline fail; `infra`: the forge says it is not the code's doing, as no runner
+   *  took the job (`runner`) or its own system failed (`system`). */
+  failed: z.object({ job: z.string(), infra: z.enum(['runner', 'system']).optional().catch(undefined) }).optional(),
   /** The forge refuses a merge for a reason Ledge does not model: its own code for it (`need_rebase`, `behind`). */
   blocked: z.string().optional()
 });

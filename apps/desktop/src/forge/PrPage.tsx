@@ -110,7 +110,9 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     onReply: (x, body) => act(`r:${x.id}`, { kind: 'reply', threadId: x.id, body }), onResolve: x => act(`d:${x.id}`, { kind: 'resolve', threadId: x.id }), onComment: body => act('c', { kind: 'comment', body })
   };
 
-  const section = sectionOf(pr), fact = prFact(pr), ended = pr.state === 'merged' || pr.state === 'closed';
+  const threads = detail?.threads ?? [], open = threads.filter(x => x.resolvable && !x.resolved);
+  // The threads are counted on what the page shows once it is read: the banner and the « Fil » tab never disagree.
+  const section = sectionOf(pr), fact = prFact(detail ? { ...pr, openThreads: open.length } : pr), ended = pr.state === 'merged' || pr.state === 'closed';
   const conditions = useMemo(() => (detail ? mergeConditions(pr, detail) : []), [pr, detail]);
   const ready = detail !== null && !ended && section !== 'review' && canMerge(conditions);
   const asked = useRef(false);
@@ -122,7 +124,6 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
   }, [askMerge, onMergeTaken, detail, ready]);
   const nobody = !pr.approvedBy?.length && !pr.approvals.given && detail !== null && !(pr.reviewers?.length || detail.reviewers.length);
 
-  const threads = detail?.threads ?? [], open = threads.filter(x => x.resolvable && !x.resolved);
   const where = (x: PrThread) => (x.file && x.line !== undefined ? `${x.file.split('/').pop()}:${x.line}` : null);
   const askFix = () => { if (onAskAgent(f.fixText(pr.ref, pr.failed?.job ?? detail?.jobs.find(j => j.status === 'fail')?.name ?? 'pipeline'))) onOpenAgent(); };
   const sendAll = () => { if (onAskAgent(f.notesText(pr.ref, open.map(x => f.note(x.comments[0]!.author, where(x), x.comments[0]!.body))))) onOpenAgent(); };
@@ -135,7 +136,7 @@ export function PrPage({ pr, gone = false, fleet, agent, others = NO_PRS, onOpen
     else if (fact.kind === 'ready') {
       if (nobody) title = f.readyUnread;
       note = `${pr.conflict === false ? f.noConflictAfter(pipe) : `${pipe}.`}${pr.approvals.required || pr.approvals.given ? '' : ` ${f.noApprovalAsked}`}`;
-    } else if (fact.kind === 'failed' && fact.infra) note = f.notTheCode;
+    } else if (fact.kind === 'failed' && fact.infra === 'runner') note = f.notTheCode;
     const toAgent = agent && !ended && section !== 'review' ? (fact.kind === 'failed' && !fact.infra ? { label: f.askFix(agent.name), run: askFix } : open.length ? { label: f.sendAll(agent.name), run: sendAll } : null) : null;
     return (
       <div className="prp-now">

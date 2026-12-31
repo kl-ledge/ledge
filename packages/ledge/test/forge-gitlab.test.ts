@@ -151,11 +151,11 @@ describe('GitLab detail', () => {
     await expect(reader.file(repo, 4340, 'logo.png')).rejects.toMatchObject({ code: 'not_offered' });
     await expect(reader.file(repo, 4340, 'nope')).rejects.toMatchObject({ code: 'invalid' });
   });
-  it('a comment left on an older push that GitLab could not carry over keeps its file, not its old line', async () => {
-    const at = (id: string, head_sha: string) => ({ id, notes: [{ id: 1, body: 'x', resolvable: true, author: { username: 'lea' }, created_at: '2026-01-02T00:00:00Z', position: { new_path: 'a.ts', new_line: 1, head_sha } }] });
+  it('a comment whose line cannot be told for sure keeps its file only: left on an older push, or on a deleted line whose text is not there', async () => {
+    const at = (id: string, head_sha: string, line: object = { new_line: 1 }) => ({ id, notes: [{ id: 1, body: 'x', resolvable: true, author: { username: 'lea' }, created_at: '2026-01-02T00:00:00Z', position: { new_path: 'a.ts', ...line, head_sha } }] });
     const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha;
-    const { run } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify([at('now', head), at('old', 'c'.repeat(40))]) : undefined));
-    expect((await gitlabReader(run).detail(repo, 4340, {})).threads.map(x => [x.id, x.file, x.line])).toEqual([['now', 'a.ts', 1], ['old', 'a.ts', undefined]]);
+    const { run } = fakeGlab(p => (/\/discussions\?/.test(p) ? JSON.stringify([at('now', head), at('old', 'c'.repeat(40)), at('deleted', head, { old_line: 4 })]) : undefined));
+    expect((await gitlabReader(run).detail(repo, 4340, {})).threads.map(x => [x.id, x.file, x.line])).toEqual([['now', 'a.ts', 1], ['old', 'a.ts', undefined], ['deleted', 'a.ts', undefined]]);
   });
   it('what changed since the account\'s last comment, only on the same start of the target branch', async () => {
     const head = (JSON.parse(fx('gl-mr-4340.json')) as { sha: string }).sha, old = 'c'.repeat(40);
@@ -183,6 +183,8 @@ describe('GitLab detail', () => {
     const parsed = PrDetailSchema.safeParse({ ...d, pr: { ...d.pr, sessions: [] } });
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
     expect(d.threads).toHaveLength(6);
+    // What the table counts is what the page lists.
+    expect(d.pr.openThreads).toBe(d.threads.filter(t => t.resolvable && !t.resolved).length);
     const diff = d.threads.filter(t => t.file);
     expect(diff.map(t => [t.file, t.line, t.resolved])).toEqual([
       ['internal/commands/milestone/list/list.go', 188, false], ['internal/commands/milestone/list/list.go', 207, false], ['internal/commands/milestone/list/list_test.go', 331, false]]);
@@ -423,9 +425,12 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
   it('tells a job that found no runner from one whose script failed', () => {
     expect(own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'optional', allowFailure: true, failureMessage: 'There are no active runners' }, { name: 'unit', failureMessage: null }] as never) }).failed).toEqual({ job: 'unit' });
     const why = (failureMessage: string) => own({ headPipeline: pipe('FAILED', ['failed'], [{ name: 'install', failureMessage }]) }).failed;
-    expect(why('No matching runner available')).toEqual({ job: 'install', infra: true });
-    expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install' });
-    expect(why('There has been an API failure, please try again')).toEqual({ job: 'install' });
+    expect(why('No matching runner available')).toEqual({ job: 'install', infra: 'runner' });
+    expect(why('There has been a runner system failure, please try again')).toEqual({ job: 'install', infra: 'system' });
+    expect(why('There has been an API failure, please try again')).toEqual({ job: 'install', infra: 'system' });
+    expect(why('There is an unknown failure, please try again')).toEqual({ job: 'install' });
+    // Too slow or stuck: GitLab does not tell which.
+    expect(why('There has been a timeout failure or the job got stuck. Check your timeout limits or try again')).toEqual({ job: 'install' });
     expect(why('The script exceeded the maximum execution time set for the job')).toEqual({ job: 'install' });
   });
 
@@ -485,6 +490,6 @@ describe('GitLab: what a request carries for the table (MR and PR rework)', () =
     const mr = { ...JSON.parse(fx('gl-mr-4340.json')), head_pipeline: { id: 3041001851, project_id: 45049979, status: 'failed', finished_at: '2026-11-08T10:01:00Z' } };
     const { run } = fakeGlab(p => (p.includes('/pipelines/3041001851/jobs') ? JSON.stringify(jobs) : p === `${P}/merge_requests/4340` ? JSON.stringify(mr) : undefined));
     const d = await gitlabReader(run).detail(repo, 4340, {});
-    expect(d.pr).toMatchObject({ stages: ['fail', 'skip'], failed: { job: 'install', infra: true }, pipelineEndedAt: '2026-11-08T10:01:00.000Z', changesBy: ['GitLabDuo'] });
+    expect(d.pr).toMatchObject({ stages: ['fail', 'skip'], failed: { job: 'install', infra: 'runner' }, pipelineEndedAt: '2026-11-08T10:01:00.000Z', changesBy: ['GitLabDuo'] });
   });
 });

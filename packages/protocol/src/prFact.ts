@@ -18,8 +18,8 @@ export type PrFact =
   /** An agent the request was given to is at work, or its texts wait to be read. */
   | { kind: 'agent'; name: string } | { kind: 'texts'; count: number }
   | { kind: 'draft' } | { kind: 'conflict' }
-  /** `infra`: the failure is not the code's, so running the pipeline again may be enough. */
-  | { kind: 'failed'; job?: string; infra: boolean }
+  /** `infra`: the forge says the failure is not the code's (no runner, or its own system), so running the pipeline again may be enough. */
+  | { kind: 'failed'; job?: string; infra?: 'runner' | 'system' }
   | { kind: 'changes'; by: string[] } | { kind: 'threads'; count: number } | { kind: 'running' }
   | { kind: 'approvals'; given: number; required: number; noReviewer: boolean }
   /** `reason`: the forge's own code, or `pipeline_skip` for a pipeline that was cancelled or skipped. */
@@ -33,7 +33,7 @@ export function prFact(pr: PullRequest, desk: { agent?: string; texts?: number }
   if (desk.texts) return { kind: 'texts', count: desk.texts };
   if (pr.state === 'draft') return { kind: 'draft' };
   if (pr.conflict) return { kind: 'conflict' };
-  if (pr.pipeline === 'fail') return { kind: 'failed', ...(pr.failed ? { job: pr.failed.job } : {}), infra: pr.failed?.infra === true };
+  if (pr.pipeline === 'fail') return { kind: 'failed', ...pr.failed };
   if (pr.changesBy?.length) return { kind: 'changes', by: pr.changesBy };
   if (pr.openThreads > 0) return { kind: 'threads', count: pr.openThreads };
   if (pr.pipeline === 'run' || pr.pipeline === 'wait') return { kind: 'running' };
