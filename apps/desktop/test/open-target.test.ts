@@ -15,6 +15,9 @@ describe('« Open in Ledge » targets from the island', () => {
     // Suivi des demandes 3A: the island's « Voir le résultat », a Missions card on its machine.
     expect(parseTarget('{"kind":"card","machine":"dev","id":"qitem-ledge-req-7"}')).toEqual({ kind: 'card', machine: 'dev', id: 'qitem-ledge-req-7' });
     for (const raw of ['{"kind":"card","machine":"dev"}', '{"kind":"card","id":"c1"}', '{"kind":"card","machine":"a:b","id":"c1"}', JSON.stringify({ kind: 'card', machine: 'dev', id: 'x'.repeat(201) })]) expect(parseTarget(raw)).toBeNull();
+    // How a merge asked for ahead ended: the request's page.
+    expect(parseTarget('{"kind":"pr","id":"gitlab.example/shop#12"}')).toEqual({ kind: 'pr', id: 'gitlab.example/shop#12' });
+    for (const raw of ['{"kind":"pr"}', '{"kind":"pr","id":""}', JSON.stringify({ kind: 'pr', id: 'x'.repeat(2049) })]) expect(parseTarget(raw)).toBeNull();
     for (const raw of ['', 'settings', '{"kind":"point"}', '{"kind":"ask","id":""}', '{"kind":"session"}', '{"kind":"session","id":""}', '{"kind":"nope"}', 'null', '[1]']) expect(parseTarget(raw)).toBeNull();
   });
   it('a session or its terminal opens its page; settings land on the island section; machines, updates and New session where they live', () => {

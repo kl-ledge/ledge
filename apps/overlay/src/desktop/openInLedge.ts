@@ -18,7 +18,9 @@ export type LedgeTarget =
   /** A routine's page (routines mockup, card 15: « Voir »), by the machine that holds it and its id. */
   | { kind: 'routine'; machine: string; id: string }
   /** A card of the Missions board, by the machine that holds it and its id (suivi des demandes 3A: « Voir le résultat »). */
-  | { kind: 'card'; machine: string; id: string };
+  | { kind: 'card'; machine: string; id: string }
+  /** A pull or merge request's page, by its id. */
+  | { kind: 'pr'; id: string };
 
 /** 'opening' at once; then 'failed' when Ledge Desktop's window could not be shown. */
 export type OpenOutcome = 'opening' | 'failed';

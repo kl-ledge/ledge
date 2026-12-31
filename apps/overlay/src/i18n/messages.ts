@@ -19,11 +19,15 @@ const fr = {
   time: { locale: 'fr-FR' },
   /** Ledge's own notices (dynamic-island complement, cards #ledge): a rig's question, a decision, a routine, a machine offline. */
   ledge: {
-    badge: { rig: 'Question d’un rig', decision: 'Décision', routine: 'Routine', offline: 'Hors ligne', result: 'Livré' },
+    badge: { rig: 'Question d’un rig', decision: 'Décision', routine: 'Routine', offline: 'Hors ligne', result: 'Livré', merged: 'MR et PR', mergeEnded: 'MR et PR' },
     rigQuote: (text: string) => `« ${text.replace(/ (?=[?!:;])/g, '\u202f')} »`, colon: ' : ',
     answerIn: 'Répondre dans Ledge', decisionAsks: ' te demande une décision', see: 'Voir',
     /** A request delivered (suivi des demandes 3A, card 3): « {équipe} a livré « {demande} » », and its button. */
     delivered: (title: string) => ` a livré « ${title.replace(/ (?=[?!:;])/g, '\u202f')} »`, seeResult: 'Voir le résultat',
+    /** How a merge asked for ahead ended (« Fusionner ensuite »); `mr`: « MR » or « PR ». */
+    merge: { merged: (ref: string) => `${ref} est fusionnée`, cancelled: (ref: string) => `Fusion annulée : ${ref}`, unsure: (host: string, mr: string) => `${host} n’a pas confirmé la fusion : vérifie la ${mr}.`,
+      commented: (who: string) => `${who} a écrit un commentaire.`,
+      why: { pipeline: 'Le pipeline a échoué.', conflict: 'Un conflit est apparu.', moved: 'Un nouveau commit est arrivé.', closed: 'La demande a été fermée.', expired: 'Rien n’a bougé depuis 7 jours.' } as Record<string, string> },
     offline: 'Une machine est hors ligne', offlineSub: 'Reconnexion automatique', openMachines: 'Ouvrir les machines dans Ledge'
   },
   routine: {
@@ -72,10 +76,13 @@ const en: Messages = {
   },
   time: { locale: 'en-US' },
   ledge: {
-    badge: { rig: 'Rig question', decision: 'Decision', routine: 'Routine', offline: 'Offline', result: 'Delivered' },
+    badge: { rig: 'Rig question', decision: 'Decision', routine: 'Routine', offline: 'Offline', result: 'Delivered', merged: 'MRs and PRs', mergeEnded: 'MRs and PRs' },
     rigQuote: (text: string) => `“${text}”`, colon: ': ',
     answerIn: 'Answer in Ledge', decisionAsks: ' asks you for a decision', see: 'View',
     delivered: (title: string) => ` delivered “${title}”`, seeResult: 'View the result',
+    merge: { merged: (ref: string) => `${ref} is merged`, cancelled: (ref: string) => `Merge cancelled: ${ref}`, unsure: (host: string, mr: string) => `${host} did not confirm the merge: check the ${mr}.`,
+      commented: (who: string) => `${who} wrote a comment.`,
+      why: { pipeline: 'The pipeline failed.', conflict: 'A conflict appeared.', moved: 'A new commit arrived.', closed: 'The request was closed.', expired: 'Nothing has moved for 7 days.' } as Record<string, string> },
     offline: 'A machine is offline', offlineSub: 'Reconnecting on its own', openMachines: 'Open the machines in Ledge'
   },
   routine: {

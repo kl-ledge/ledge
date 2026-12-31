@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { OpenRigAnswered, OperatorNotice, OperatorResult, Session } from '@ledge/protocol';
+import type { MergeEnd, OpenRigAnswered, OperatorNotice, OperatorResult, Session } from '@ledge/protocol';
 import type { DaemonClient, DaemonStatus } from '../daemon/client';
-import { LOCAL_MACHINE, useMachines, useOperatorNotices, useOperatorResults, useTasks } from '../daemon/machines';
+import { LOCAL_MACHINE, useMachines, useOperatorMerges, useOperatorNotices, useOperatorResults, useTasks } from '../daemon/machines';
 import { openInLedge } from '../desktop/openInLedge';
 import { routineNotice } from '../routines';
 import type { Messages } from '../i18n/lang';
@@ -13,13 +13,15 @@ import type { Card } from './Island';
 interface LedgeNotice { key: string; machine: string; notice: OperatorNotice }
 /** A request delivered as the island holds it (suivi des demandes 3A): its key in the queue, its machine, the result. */
 interface LedgeResult { key: string; machine: string; result: OperatorResult }
+/** The end of a merge asked for ahead as the island holds it: its key in the queue, its machine, the end. */
+interface LedgeMerge { key: string; machine: string; end: MergeEnd }
 
 /** Who delivered, as the island names it: a seat's rig (`dev-front@ledge-dev` → `ledge-dev`), else the name as sent, else Ledge. */
 export const teamOf = (by: string | undefined): string => {
   const at = by ? by.lastIndexOf('@') : -1;
   return by && at > 0 && at < by.length - 1 ? by.slice(at + 1) : by || 'Ledge';
 };
-let nextResultSeen = 0;
+let nextResultSeen = 0, nextMergeSeen = 0;
 
 /** How long a rig answer waits for its end before it is told `uncertain` (the fleet's « À toi » waits as long). */
 export const OPENRIG_ANSWER_WAIT_MS = 45_000;
@@ -38,6 +40,7 @@ export const offlineId = (machine: string) => `machine:${machine}`;
  * the person, a routine to activate or that could not run (requests, in the island's queue under `ledge:<machine>|<id>`), and
  * a machine that dropped (a 6 s notice), and a request of the person's delivered (suivi des demandes 3A), said once: « Voir le
  * résultat » and « Plus tard » both send « Vu » (`openrig.resultSeen`). News along the way never reaches the island.
+ * How a merge asked for ahead ended is said once in the same way (`forge.mandate.set`, `seen`).
  * « Le point » stays in Ledge Desktop's chat: it never reaches the island.
  * The words, the buttons and the daemon commands are the notch's of before (routines through `routine.cmd`, an approval bound to the
  * key it was shown with). A rig's question is answered through OpenRig's own `openrig.answer` (#40 D1).
@@ -52,6 +55,7 @@ export function useLedgeNotices(o: {
   const tasks = useTasks(client);
   const routines = useRoutines(client);
   const byResults = useOperatorResults(client);
+  const byMerges = useOperatorMerges(client);
   // Every machine's notices but the point, oldest first, each keyed by its machine so two daemons never collide.
   const notices = useMemo(() => {
     const all: LedgeNotice[] = [];
@@ -67,22 +71,23 @@ export function useLedgeNotices(o: {
     }
     return all.sort((a, b) => a.result.at.localeCompare(b.result.at));
   }, [byResults, machines]);
+  const merges = useMemo(() => [...byMerges].flatMap(([machine, list]) => list.map((end): LedgeMerge => ({ key: `${LEDGE_PREFIX}${machine}|merge:${end.id}`, machine, end }))).sort((a, b) => a.end.at.localeCompare(b.end.at)), [byMerges]);
   /** Notices answered here: out of the island until the daemon's next notices settle them. */
   const [aside, setAsideSet] = useState<ReadonlySet<string>>(() => new Set());
   const setAside = (key: string, on: boolean) => setAsideSet(x => { if (x.has(key) === on) return x; const next = new Set(x); if (on) next.add(key); else next.delete(key); return next; });
   // A key the daemon no longer lists is forgotten, so a later notice with the same id speaks again.
-  useEffect(() => { setAsideSet(x => { const live = new Set([...notices.map(n => n.key), ...results.map(r => r.key)]); const next = new Set([...x].filter(k => live.has(k))); return next.size === x.size ? x : next; }); }, [notices, results]);
+  useEffect(() => { setAsideSet(x => { const live = new Set([...notices.map(n => n.key), ...results.map(r => r.key), ...merges.map(m => m.key)]); const next = new Set([...x].filter(k => live.has(k))); return next.size === x.size ? x : next; }); }, [notices, results, merges]);
 
   // Each notice that comes joins the queue; one the daemon settled, or answered here, leaves it (« Reçu » when it was ours).
   const shown = useRef<Set<string>>(new Set());
   /** Answers the daemon refused: the question comes back where it was, at the head of the line. */
   const back = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const now = new Set([...notices, ...results].filter(n => !aside.has(n.key)).map(n => n.key));
+    const now = new Set([...notices, ...results, ...merges].filter(n => !aside.has(n.key)).map(n => n.key));
     for (const k of now) if (!shown.current.has(k)) dispatch({ type: 'ask', id: k, ...(back.current.delete(k) ? { first: true } : {}) });
     for (const k of shown.current) if (!now.has(k)) dispatch({ type: 'askCleared', id: k });
     shown.current = now;
-  }, [notices, results, aside, dispatch]);
+  }, [notices, results, merges, aside, dispatch]);
 
   // A machine that drops is a 6 s notice; coming back removes it. Nothing during Do not disturb or while hidden.
   const ready = useRef<Map<string, boolean>>(new Map());
@@ -102,6 +107,12 @@ export function useLedgeNotices(o: {
   const resultSeen = (r: LedgeResult) => {
     client.send({ type: 'openrig.resultSeen', requestId: `island-result-${++nextResultSeen}`, machineId: r.machine, card: r.result.card });
     setAside(r.key, true);
+  };
+  const findMerge = (key: string) => merges.find(m => m.key === key);
+  /** The end of a merge was seen: its machine stops saying it. Set aside here at once. */
+  const mergeSeen = (m: LedgeMerge) => {
+    client.fleet?.sendTo(m.machine, { type: 'forge.mandate.set', requestId: `island-merge-${++nextMergeSeen}`, key: m.end.key, seen: m.end.id });
+    setAside(m.key, true);
   };
   const routineOf = (n: LedgeNotice) => {
     // A decision that is a routine's request (routines mockup, cards 15 and 23): its task is the local daemon's.
@@ -126,6 +137,14 @@ export function useLedgeNotices(o: {
       const team = teamOf(r.result.by);
       return { id: item.id, kind: 'result', who: team, sentence: `${team}${L.delivered(r.result.title)}`, bold: team, meta: r.result.text };
     }
+    const m = findMerge(item.id);
+    if (m) {
+      const { ref, forge, outcome, reason, who } = m.end, x = L.merge;
+      if (outcome === 'merged') return { id: item.id, kind: 'merged', who: ref, sentence: x.merged(ref), bold: ref };
+      // Asked for and never confirmed: whether it was merged is not known, so it is not said to be cancelled.
+      if (reason === 'forge') return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.unsure(forge === 'github' ? 'GitHub' : 'GitLab', forge === 'github' ? 'PR' : 'MR'), meta: ref };
+      return { id: item.id, kind: 'mergeEnded', who: ref, sentence: x.cancelled(ref), bold: ref, meta: reason === 'commented' ? (who ? x.commented(who) : undefined) : reason && Object.hasOwn(x.why, reason) ? x.why[reason] : undefined };
+    }
     const n = find(item.id); if (!n) return null;
     const who = n.notice.who ?? 'Ledge';
     if (n.notice.kind === 'rig.ask') return {
@@ -148,6 +167,8 @@ export function useLedgeNotices(o: {
     // « Voir le résultat »: said once, so « Vu » first, then Missions on that card.
     const r = findResult(item.id);
     if (r) { resultSeen(r); openInLedge({ kind: 'card', machine: r.machine, id: r.result.card }); return; }
+    const m = findMerge(item.id);
+    if (m) { mergeSeen(m); openInLedge({ kind: 'pr', id: m.end.prId }); return; }
     const n = find(item.id); if (!n) return;
     // #40: a rig's question opens Desktop's Rigs view on it, a decision its Tasks view on that task.
     if (n.notice.kind === 'rig.ask') { openInLedge(n.notice.qitem ? { kind: 'ask', id: n.notice.qitem } : { kind: 'requests' }); return; }
@@ -226,9 +247,9 @@ export function useLedgeNotices(o: {
 
   return {
     card, open, choose, blocked,
-    /** A delivered request (3A): « Plus tard » is « Vu », it never comes back. */
-    isResult: (key: string) => !!findResult(key),
-    later: (key: string) => { const r = findResult(key); if (r) resultSeen(r); },
+    /** Said once, a delivered request (3A) or the end of a merge: « Plus tard » is « Vu », it never comes back. */
+    isResult: (key: string) => !!findResult(key) || !!findMerge(key),
+    later: (key: string) => { const r = findResult(key); if (r) resultSeen(r); const m = findMerge(key); if (m) mergeSeen(m); },
     routine: (key: string, action: 'approve' | 'refuse' | 'run') => { void routineAct(key, action); },
     failure: (key: string) => (failure?.key === key ? failure.message : null),
     busy: (key: string) => busy === key

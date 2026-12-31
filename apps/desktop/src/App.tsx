@@ -431,6 +431,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       setLayout(l => (l.sideOpen && l.sideView === 'rigs' ? l : layoutFor(l, { type: 'view', view: 'rigs' }, window.innerWidth)));
       dispatch({ type: 'openrig', machine: target.machine, section: 'missions', card: target.id });
     }
+    else if (target?.kind === 'pr') wsStore.update(w => openAs(w, { kind: 'pr', ref: target.id }));
     else if (target?.kind === 'routine') {
       // The island's « Voir » on a routine's item: the sidebar on Routines, the routine's page in front.
       setLayout(l => (l.sideOpen && l.sideView === 'routines' ? l : layoutFor(l, { type: 'view', view: 'routines' }, window.innerWidth)));
