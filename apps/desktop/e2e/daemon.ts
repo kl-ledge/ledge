@@ -379,7 +379,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
         ws.send(JSON.stringify({ type: 'forge.desk.reply', requestId: msg.requestId, ok: true }));
       }
       if (msg.type === 'forge.text.set' && extras.forge) {
-        const all = extras.forge.texts?.[msg.key] ?? [], id = msg.text.id ?? `text-${all.length + 1}`, text: PrText = { ...all.find(x => x.id === id), by: 'owner', ...msg.text, id };
+        const all = extras.forge.texts?.[msg.key] ?? [], id = msg.text.id ?? `text-${all.length + 1}`, text: PrText = { by: 'owner', ...all.find(x => x.id === id), ...msg.text, id };
         extras.forge.texts = { ...extras.forge.texts, [msg.key]: all.some(x => x.id === id) ? all.map(x => (x.id === id ? text : x)) : [...all, text] };
         ws.send(deskOf(extras.forge));
         ws.send(JSON.stringify({ type: 'forge.text.reply', requestId: msg.requestId, ok: true, id }));

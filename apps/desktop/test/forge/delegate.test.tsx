@@ -160,6 +160,15 @@ describe('sending', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confier' }).disabled).toBe(true);
     await act(async () => done());
   });
+  it('Escape closes the agents’ list first, then the window; Tab stays in it', async () => {
+    const { user, onClose } = open({ failedJob: 'lint' });
+    await user.click(screen.getByRole('button', { name: /^Agent :/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Agent' })).toBeNull(); expect(onClose).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'Confier' }).focus(); await user.tab();
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}'); expect(onClose).toHaveBeenCalledTimes(1);
+  });
   it('in English', () => {
     open({ lang: 'en', threads: [thread('t1'), thread('t2')] });
     expect(screen.getByRole('heading', { name: 'Hand to an agent' })).toBeTruthy();

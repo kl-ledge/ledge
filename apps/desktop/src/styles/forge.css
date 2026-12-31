@@ -319,6 +319,7 @@ button.prp-cm:hover .sha { color: var(--foreground); border-color: var(--muted-f
 .prp-ag .prs-btn.end { margin-left: auto; }
 .prp .prp-ag .l > :read-only { background: transparent; }
 .prp-mine.ag { border-color: color-mix(in srgb, var(--info) 55%, transparent); }
+.prd-keys { display: contents; }
 /* « En bref ». */
 .prp-brief { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
 .prp-brief p { margin: 0; overflow-wrap: anywhere; }

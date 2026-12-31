@@ -5,7 +5,7 @@ import { fakeDaemon, session, twoProjects } from './daemon';
 
 // A request handed to an agent, its texts sorted and sent, and the merge that waits (docs/mockups/mr-pr/index.html), in both themes.
 // Everything here is made up, and nothing is written on a real forge.
-test.setTimeout(60_000);
+test.setTimeout(30_000);
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const sessions: Session[] = [session('otto', { name: 'Otto', project: 'shop', cwd: '/w/shop', branch: 'feat/218', state: 'idle' }), session('lou', { name: 'Lou', project: 'shop', cwd: '/w/copy', branch: 'feat/218', state: 'working' })];
