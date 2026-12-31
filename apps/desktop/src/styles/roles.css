@@ -1,0 +1,68 @@
+/* Settings › Rôles (docs/mockups/roles/refonte.html, tab 2). Every button names its parent: app.css's `button:not(.ledge-btn)` would win. */
+.settings-head.role-open{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.role-grow{flex:1;min-width:0}
+.settings-head.with-act{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px}
+.settings-head.with-act>.ledge-btn{grid-area:1/2/span 2;align-self:center}
+.role-machine{margin:-10px 0 0;font-size:12.5px;line-height:18px;color:var(--muted-foreground)}
+.role-back{margin-left:-8px}
+.set-rows>.role-row{display:flex;align-items:center;width:100%;min-width:0;min-height:52px;padding:11px 16px;border:0;border-radius:0;background:none;color:var(--foreground);font:inherit;text-align:left;cursor:pointer;gap:12px}
+.set-rows>.role-row+.role-row{border-top:1px solid var(--border)}
+.set-rows>.role-row:first-child{border-radius:10px 10px 0 0}.set-rows>.role-row:last-child{border-radius:0 0 10px 10px}.set-rows>.role-row:only-child{border-radius:10px}
+.set-rows>.role-row:hover{background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+.set-rows>.role-row:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.role-row>svg{flex:none;color:var(--muted-foreground)}
+.role-row .set-hint,.role-row .set-error{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:17px}
+.set-card>h2:has(>i){display:flex;align-items:center;gap:8px}
+.set-rows>.role-none{margin:0;padding:14px 16px}
+.set-card:has(.role-props,.role-prop) .set-box{overflow:visible}
+.role-logo{display:inline-flex;flex:none}
+.role-doc{border:1px solid var(--border);border-radius:12px;background:var(--set-box);padding:26px 34px 22px}
+.role-doc p{margin:0}
+.role-doc .role-name,.role-doc .role-when,.role-doc .role-text{display:block;width:100%;padding:0;border:0;border-radius:0;outline:0;box-shadow:none;background:none;color:var(--foreground);font:inherit}
+.role-doc .role-name{font-size:24px;line-height:30px;font-weight:600}
+.role-doc .role-when{padding:2px 0;font-size:14px;line-height:20px;color:var(--muted-foreground)}
+.role-doc :is(input.role-name,input.role-when):focus{box-shadow:0 1px 0 var(--ring)}
+.role-doc .role-text{min-height:200px;max-height:none;margin-top:16px;field-sizing:content;resize:none;overflow:hidden;font-size:14px;line-height:24px}
+.role-doc .role-text.mono{font:12.5px/21px 'Geist Mono',monospace}
+.role-doc .role-text:focus-visible{outline:none}
+.role-doc ::placeholder{color:var(--muted-foreground);opacity:1}
+.role-doc .role-error{margin-top:14px}
+.role-props{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin:14px 0 0;padding:0;border:0}
+.role-props:disabled{opacity:.6}
+.role-prop{position:relative;display:inline-flex;min-width:0;max-width:100%}
+.role-prop .role-pill,.role-prop .role-choose{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;height:28px;padding:0 10px;border:1px solid var(--input);border-radius:14px;background:none;color:var(--foreground);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+.role-prop .role-choose{border-radius:8px}
+.role-prop :is(.role-pill,.role-choose):is(:hover,[aria-expanded=true]){background:var(--accent)}
+.role-prop .role-pill i{font-style:normal;color:var(--muted-foreground)}
+.role-prop .role-pill>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.role-pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;box-sizing:border-box;width:min(300px,calc(100vw - 48px));max-height:min(420px,60vh);padding:6px;overflow-y:auto;background:var(--popover);color:var(--popover-foreground);border:1px solid var(--input);border-radius:11px;box-shadow:var(--shadow-overlay)}
+.role-pop.role-projects{left:auto;right:0}.role-pop.up{top:auto;bottom:calc(100% + 6px)}
+.role-pop hr{margin:6px 0;border:0;border-top:1px solid var(--border)}
+.role-pop .role-opt{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:6px 9px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:17px;text-align:left;cursor:pointer}
+.role-pop .role-opt:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]){background:var(--accent)}
+.role-pop .role-opt small{display:block;font-size:11.5px;color:var(--muted-foreground)}
+.role-pop .role-opt>svg{flex:none}
+.role-mut{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground)}
+.role-why{display:flex;flex-direction:column;gap:5px;padding:4px 9px 8px;font-size:12px;color:var(--muted-foreground)}
+.role-pop .role-why input{height:30px;padding:0 9px;border:1px solid var(--input);border-radius:7px;background:var(--background);color:var(--foreground);font:inherit}
+.role-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:32px}
+.role-late{align-items:center;flex-wrap:wrap}.role-late>div{flex:1 1 260px}.role-late .role-acts{display:flex;gap:8px}
+.role-version{border-top:1px solid var(--border);padding:0 16px}.role-version:first-child{border-top:0}
+.role-version summary{display:flex;align-items:center;gap:12px;min-height:48px;font-size:12.5px;cursor:pointer}
+.role-version pre{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/19px 'Geist Mono',monospace;color:var(--muted-foreground)}
+@media(max-width:760px){.role-doc{padding:20px 18px 18px}}
+@container (max-width:760px){.ide-pane .role-doc{padding:20px 18px 18px}}
+.role-prop-why{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px}
+.role-prop-why p{margin:0;flex:1 1 280px;font-size:13px;line-height:19px;overflow-wrap:anywhere;white-space:pre-wrap}
+.role-acts{display:flex;flex-wrap:wrap;gap:8px}
+.role-prop-note{margin:0;padding:0 16px 12px;font-size:12px;line-height:17px;color:var(--warning)}
+.role-prop-note.set-error{color:var(--danger-text)}
+.role-prop-head{margin:0;padding:10px 16px;border-top:1px solid var(--border);list-style:none;font-size:12.5px;line-height:22px;overflow-wrap:anywhere}
+.role-prop-head .set-tag{margin-left:4px}
+.role-diff{padding:6px 0;border-top:1px solid var(--border);font-size:13px;line-height:22px}
+.role-diff>*{display:block;padding:1px 16px;white-space:pre-wrap;overflow-wrap:anywhere;text-decoration:none}
+.role-diff .del{color:var(--muted-foreground);text-decoration:line-through}
+.role-diff .add{background:color-mix(in srgb,var(--info) 13%,transparent)}
+.role-diff .gap{color:var(--muted-foreground)}
+.role-prop-edit{display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding:12px 16px;border-top:1px solid var(--border)}
+.role-prop-edit textarea{box-sizing:border-box;width:100%;min-height:180px;max-height:60vh;padding:10px 12px;field-sizing:content;resize:vertical;border:1px solid var(--input);border-radius:8px;background:var(--background);color:var(--foreground);font:12.5px/20px 'Geist Mono',monospace}

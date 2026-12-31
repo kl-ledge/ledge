@@ -467,6 +467,9 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     model: ModelIdSchema.optional(), effort: EffortSchema.optional(),
     /** OMP only: its approval mode, `always-ask` when left out. */ approval: OmpApprovalSchema.optional(),
     /** The role it works with (roles spec §5.7): sent only to a daemon whose snapshot says `roles`. */ role: RoleIdSchema.optional(),
+    /** With a role: `tool` is only the one planned from the role's list. The daemon takes the first of them installed there, and leaves out
+     *  the model and effort meant for the one planned. */ toolFromRole: z.boolean().optional(),
+    /** With a role: the model is the person's choice, so none named is the agent's own default, not the role's. */ ownModel: z.boolean().optional(),
     /** Routing by the fleet, removed before the message reaches the daemon. */ machineId: z.string().optional() }),
   /** The launch form's folder browser: list a folder's subfolders (home when no `path`), or make `name` inside `parent`
    *  and list it. Both are answered with a `folder.listing`. */

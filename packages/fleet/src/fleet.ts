@@ -109,6 +109,8 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   const attachmentAsks = new Map<string, string>();
   /** The broadcasts in flight, by the rid the front gave, in the order sent (an `error`, which names no rid, settles a machine's oldest). */
   const broadcasts = new Map<string, PendingBroadcast>();
+  /** `role.list` rid -> the machine asked, so only its answer is taken. Every other `role.*` is this machine's. */
+  const roleLists = new Map<string, string>();
   /** `models.list` requestId -> the machine asked and the agent, so only its `models.listing` answers it (and a drop or a refusal answers « offline » or « outdated »). */
   const modelLists = new Map<string, { machine: string; tool: Tool }>();
   /** `session.commands` requestId -> the machine asked and the session's qualified id, so only its listing answers it (a drop or a refusal answers « offline » or « outdated »). */
@@ -228,6 +230,10 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
   /** Each pending models.list of `machine` is answered empty with `error` (#58): 'offline' when it dropped, 'outdated' when its daemon does not know models.list. */
   const answerFailedModels = (machine: string, error: 'offline' | 'outdated') => {
     for (const [requestId, l] of modelLists) if (l.machine === machine) { modelLists.delete(requestId); emit({ type: 'models.listing', requestId, tool: l.tool, models: [], error }); }
+  };
+  /** Each pending role.list of `machine` is refused when it dropped. */
+  const answerFailedRoles = (machine: string) => {
+    for (const [rid, owner] of roleLists) if (owner === machine) { roleLists.delete(rid); emit({ type: 'role.result', rid, code: 'unknown', reason: 'offline' }); }
   };
   /** Each pending session.commands of `machine` is answered empty with `error`: 'offline' when it dropped, 'outdated' when its daemon does not know session.commands. */
   const answerFailedCommands = (machine: string, error: 'offline' | 'outdated') => {
@@ -623,6 +629,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
       } else emit(reply);
       return;
     }
+    if (m.type === 'role.result' && (machine !== 'local' || roleLists.has(m.rid))) { if (roleLists.get(m.rid) === machine) { roleLists.delete(m.rid); emit(m); } return; }
     if (m.type === 'models.listing') { if (modelLists.get(m.requestId)?.machine === machine) { modelLists.delete(m.requestId); emit(m); } return; }
     // Another machine's 127.0.0.1 is not this one's: its mockups keep their paths, not their URLs.
     if (m.type === 'mockups.listing') { const l = mockupLists.get(m.requestId); if (l?.machine === machine) { mockupLists.delete(m.requestId); emit({ ...m, id: l.id, items: machine === LOCAL_MACHINE.id ? m.items : m.items.map(withoutUrls) }); } return; }
@@ -790,7 +797,7 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
         for (const [requestId, owner] of attachmentAsks) if (owner === c.id) { attachmentAsks.delete(requestId); emit({ type: 'attachment.error', requestId, reason: 'offline' }); }
         for (const b of [...broadcasts.values()]) if (b.waiting.has(c.id)) { b.refused.push(machineRefusal(c.id, 'hors ligne')); settleBroadcast(b, c.id); }
         if (c.id === 'local') for (const [requestId, tool] of agentInstalls) { agentInstalls.delete(requestId); emit({ type: 'agents.installed', requestId, tool, ok: false, code: null, output: 'The local Ledge daemon dropped during the install: its outcome is unknown.', error: 'failed' }); }
-        answerUnfoundInspections(c.id); answerUnfoundListings(c.id, 'offline'); answerFailedScans(c.id, 'offline'); answerFailedModels(c.id, 'offline'); answerFailedCommands(c.id, 'offline'); answerFailedMockups(c.id, 'offline'); answerFailedRigs(c.id, 'offline'); answerFailedForge(c.id, 'offline'); dropForge(c.id); answerFailedRoutines(c.id, 'offline');
+        answerUnfoundInspections(c.id); answerUnfoundListings(c.id, 'offline'); answerFailedScans(c.id, 'offline'); answerFailedModels(c.id, 'offline'); answerFailedRoles(c.id); answerFailedCommands(c.id, 'offline'); answerFailedMockups(c.id, 'offline'); answerFailedRigs(c.id, 'offline'); answerFailedForge(c.id, 'offline'); dropForge(c.id); answerFailedRoutines(c.id, 'offline');
         for (const [requestId, owner] of documents) if (owner === c.id) { documents.delete(requestId); emit({ type: 'document.error', requestId, path: '', code: 'read_failed' }); }
       }
       // A fallen peer retrying (connecting, unreachable, again) changes nothing the overlay shows: a snapshot would drop the
@@ -881,6 +888,14 @@ export function createFleetClient(config: MachineConfig[], makeClient = createDa
         const { machineId: _m, ...rest } = msg; outgoing = rest;
         if (!available(peers.get(machine))) { emit({ type: 'repos.found', requestId: msg.requestId, repos: [], truncated: false, error: 'offline' }); return; }
         scans.set(msg.requestId, machine);
+      }
+      // The roles and the default agent are this machine's, whichever one is shown; the launch form reads the roles of the one it launches on.
+      if (msg.type === 'role.save' || msg.type === 'role.delete' || msg.type === 'role.history' || msg.type === 'role.answer' || msg.type === 'tool.default') machine = 'local';
+      if (msg.type === 'role.list') {
+        machine = msg.machineId ?? 'local';
+        const { machineId: _m, ...rest } = msg; outgoing = rest;
+        if (!available(peers.get(machine))) { emit({ type: 'role.result', rid: msg.rid, code: 'unknown', reason: 'offline' }); return; }
+        roleLists.set(msg.rid, machine);
       }
       if (msg.type === 'models.list') {
         machine = msg.machineId ?? 'local';

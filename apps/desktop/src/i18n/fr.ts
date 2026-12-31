@@ -15,6 +15,8 @@ import type { ModelId, VoiceLang } from '../voice/types';
 
 type PlanStatus = PlanDoc['status'];
 
+/** A number with its thousands apart. */
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 /** French counts 0 and 1 as singular. */
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** « de Otto », « d’Iris ». */
@@ -363,7 +365,7 @@ export const fr = {
       older: 'Démon plus ancien que ce Ledge Desktop ? Mettez-le à jour. Installé avec npm', git: 'Installé depuis un clone git'
     }
   },
-  sections: { general: 'Général', workspace: 'Espace de travail', appearance: 'Apparence', island: 'Île', notifications: 'Notifications', sounds: 'Sons', dictation: 'Dictée', machines: 'Machines', openrig: 'OpenRig', mobile: 'Accès mobile', projects: 'Projets', notes: 'Notes', shortcuts: 'Raccourcis clavier', about: 'À propos' } as Record<SectionId, string>,
+  sections: { general: 'Général', workspace: 'Espace de travail', appearance: 'Apparence', island: 'Île', notifications: 'Notifications', sounds: 'Sons', dictation: 'Dictée', machines: 'Machines', openrig: 'OpenRig', mobile: 'Accès mobile', projects: 'Projets', roles: 'Rôles', notes: 'Notes', shortcuts: 'Raccourcis clavier', about: 'À propos' } as Record<SectionId, string>,
   settings: {
     nav: 'Sections des réglages', back: 'Retour à l’Atelier',
     search: {
@@ -385,6 +387,7 @@ export const fr = {
       openrig: '',
       mobile: 'Piloter vos agents depuis votre téléphone, via le serveur relais. Le contenu est chiffré de bout en bout : le serveur ne peut ni le lire ni le modifier.',
       projects: 'Projets, dépôts et dossiers mémorisés.',
+      roles: 'Dites « prends un relecteur » : l’agent lance une session avec ces consignes.',
       notes: 'Ce que Ledge sait de votre environnement : vos notes, pour les sessions.',
       shortcuts: 'Dans l’application, et partout dans Windows.',
       about: 'Versions et mises à jour.'
@@ -927,6 +930,41 @@ export const fr = {
       title: 'Dans Ledge Desktop',
       note: 'Y et N n’agissent que sur la demande épinglée de la session ouverte, jamais pendant la saisie.'
     },
+    roles: {
+      machine: (m: string) => `Ces rôles sont ceux de cette machine (${m}).`, new: 'Nouveau rôle',
+      loading: 'Lecture des rôles…', failed: 'Ledge n’a pas pu lire ou écrire les rôles.', outdated: 'Le Ledge de cette machine est trop ancien pour les rôles. Mettez-le à jour dans À propos.',
+      everywhere: 'Partout', none: 'Aucun rôle pour l’instant.', rules: 'Règles du projet', noRules: 'Aucune pour l’instant',
+      rulesCount: (n: number) => (n === 1 ? '1 règle, pour tous les rôles lancés ici' : `${n} règles, pour tous les rôles lancés ici`),
+      also: (role: string) => `${role}, en plus`, alsoIn: (role: string, project: string) => `${role}, en plus dans ${project}`, alsoHint: 'S’ajoute au rôle général, qui ne change pas.',
+      rulesOf: (project: string) => `Règles de ${project}`, rulesHint: 'Ajoutées à tous les rôles lancés dans ce projet, sur cette machine.',
+      old: 'Anciens rôles', oldHint: 'Écrits dans l’ancien format. Ouvrez-en un, complétez-le et enregistrez pour le garder.',
+      deleted: 'Rôles supprimés', deletedHint: 'Leurs versions sont gardées : ouvrez-en un pour le remettre.', inProject: (project: string) => `Dans ${project}`,
+      name: 'Nom', namePlaceholder: 'Nom du rôle', when: 'Quand l’utiliser', text: 'Consignes', textPlaceholder: 'Ce que l’agent doit faire, et comment.', wholeFile: 'Fichier entier',
+      unread: (why: string) => `Ce fichier ne se lit pas : ${why}`,
+      tool: 'Outil', anyTool: 'Tous', allTools: 'Tous les outils', only: (names: string) => `Seulement ${names}`, whyOnly: (n: number): string => (n === 1 ? 'Pourquoi seulement celui-là ?' : 'Pourquoi seulement ceux-là ?'), whyPlaceholder: 'besoin de…',
+      autonomy: 'Autonomie', autonomies: { tool: ['Comme l’outil', 'Son réglage habituel'], demander: ['Demander', 'Un accord pour chaque action'], modifs: ['Modifications auto', 'Écrit les fichiers sans demander'], auto: ['Auto', 'Travaille sans demander'] } as Record<'tool' | 'demander' | 'modifs' | 'auto', readonly [string, string]>,
+      model: 'Modèle', byDefault: 'Par défaut', models: (n: number) => `${n} modèles`,
+      where: 'Là où il change', addFor: 'Ajouter des consignes pour un seul projet', pickProject: 'Choisir un projet',
+      save: 'Enregistrer', saving: 'Enregistrement…', cancel: 'Annuler', isSaved: 'Enregistré', saved: 'Enregistré, version précédente gardée', savedNew: 'Enregistré',
+      versions: 'Versions précédentes', noVersions: 'Aucune version précédente.', backTo: 'Revenir à cette version', count: (n: number, max: number) => `${thousands(n)} sur ${thousands(max)} caractères`,
+      remove: 'Supprimer', removed: 'Supprimé', removeTitle: (name: string) => `Supprimer « ${name} » ?`, removeText: 'Ses versions sont gardées, vous pourrez le remettre.',
+      removeWith: (projects: readonly string[]) => `Ses consignes en plus dans ${projects.join(', ')} partent avec lui. Les versions sont gardées, vous pourrez les remettre.`,
+      changedSince: 'Ce texte a changé entre-temps : relisez-le, puis recommencez.', changedElsewhere: 'Ce texte a changé ailleurs pendant que vous l’écriviez.', goneElsewhere: 'Ce texte a été supprimé ailleurs pendant que vous l’écriviez.',
+      changedHint: 'Votre texte est toujours là. Gardez-le, ou rechargez l’autre.', keepMine: 'Garder ma version', reload: 'Recharger',
+      goneRole: 'Ce rôle n’existe plus.', deletedRole: (role: string) => `« ${role} » a été supprimé. Choisissez la version à remettre.`,
+      unsaved: 'Modifications non enregistrées', unsavedText: 'Voulez-vous enregistrer ce texte avant de le quitter ?', dontSave: 'Ne pas enregistrer',
+      proposal: {
+        toReview: 'À valider', waiting: 'Un changement de rôle à valider', count: (n: number): string => (n === 1 ? '1 changement' : `${n} changements`),
+        hintLines: (who: string, n: number): string => (n === 1 ? `${who} propose de changer une ligne` : `${who} propose de changer ${n} lignes`), hintHead: (who: string) => `${who} propose de changer ses réglages`, hintNew: (who: string) => `${who} propose un nouveau rôle`,
+        by: (who: string) => `Changement proposé par ${who}`, newBy: (who: string) => `Nouveau rôle proposé par ${who}`,
+        no: 'Refuser', edit: 'Modifier', yes: 'Accepter', yesMine: 'Accepter mon texte', text: 'Le texte proposé', accepted: 'Rôle modifié, version précédente gardée', refused: 'Changement refusé',
+        stale: 'Le rôle a changé entre-temps.', staleText: 'Ce texte a changé entre-temps.', wider: 'plus large', field: (name: string, value: string) => `${name} : ${value}`, reason: 'Raison', noName: 'aucun', noWhen: 'non dit', noReason: 'aucune'
+      },
+      needName: 'Donnez un nom à ce rôle.', noId: 'Ce nom doit contenir au moins une lettre sans accent ou un chiffre.', taken: (id: string) => `Un rôle « ${id} » existe déjà.`, needWhen: 'Dites quand l’utiliser.', needReason: 'Dites pourquoi ce rôle impose ses outils.',
+      tooLong: (n: number, max: number) => `Ce texte est trop long : ${thousands(n)} caractères, ${thousands(max)} au plus.`,
+      tooLongIn: (role: string, project: string, n: number, max: number) => `« ${role} » avec les textes de ${project} fait ${thousands(n)} caractères, ${thousands(max)} au plus.`,
+      fileTooLong: (n: number, max: number) => `Ce fichier est trop long : ${thousands(n)} caractères, ${thousands(max)} au plus.`
+    },
     notes: {
       title: 'Notes', intro: 'Une session lancée par Ledge reçoit l’index des notes de son projet, et en lit une avec `ledge brain <nom>`.',
       count: (n: number) => (n === 1 ? '1 note' : `${n} notes`), openFolder: 'Ouvrir le dossier', openFolderHint: 'Un terminal s’ouvre dans le dossier des notes.',
@@ -1127,7 +1165,7 @@ export const fr = {
     noneLive: 'Rien en attente ni en cours.', seeClosed: (n: number) => `Voir les terminées (${n})`,
     closedHidden: (n: number) => plural(n, `${n} tâche terminée masquée`, `${n} tâches terminées masquées`), showClosed: 'Afficher',
     /** A question to the user: who it goes to, and its state. */
-    you: 'toi', yourAnswer: 'attend ta réponse',
+    you: 'toi', seeRole: 'Voir le changement', yourAnswer: 'attend ta réponse',
     connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
     // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
     state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
@@ -1257,7 +1295,7 @@ export const fr = {
     rigTerminalOnly: { title: 'Pas de fil pour ce siège.', body: 'Ledge ne lit pas la conversation d’un siège OMP lancé par OpenRig. Sa vue Terminal montre son écran : ce que tu y tapes lui est envoyé.' },
     rigStopped: { title: 'Siège arrêté.', body: 'Son terminal n’existe plus : la page OpenRig montre son rig.' }, badgeStopped: 'Arrêté',
     subagent: 'Sous-agent',
-    kidsPill: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`), kidsPillTitle: 'Voir les sous-agents dans la barre latérale',
+    kidsPill: (n: number) => plural(n, `${n} sous-agent`, `${n} sous-agents`), roleTitle: (role: string) => `Rôle : ${role}`, kidsPillTitle: 'Voir les sous-agents dans la barre latérale',
     /** Active subagents dock above the reply field (docs/mockups/ledge-subagents-dock.html, D1–D7). */
     subagentsDock: {
       label: 'Sous-agents actifs',
@@ -1813,6 +1851,17 @@ export const fr = {
     pickSummary: (m: string, e?: string) => (e ? `${m} · ${e}` : m),
     /** The IDE's New session modal (docs/mockups/ledge-ide-interactive.html, launchPage()). */
     modal: {
+      role: 'Rôle', noRole: 'Sans rôle', mission: (role: string) => `Quelle mission pour ${role} ?`, alsoRules: (p: string) => `Reçoit aussi les règles de ${p}.`, roleAutonomy: 'Autonomie du rôle',
+      onlyOn: (role: string, tools: readonly string[], why: string | null) => `${role} ne tourne que sur ${tools.join(', ').replace(/, ([^,]*)$/, ' ou $1')}${why ? ` (${why})` : ''}.`,
+      rolesFailed: 'Ledge n’a pas pu lire les rôles.',
+      cannotHold: (tool: string, level: string, role: string) => `${tool} ne sait pas appliquer l’autonomie « ${level} » de ${role} : choisissez un autre agent.`,
+      unreadable: {
+        role: (role: string, _p: string, machine: string | null) => `Le rôle ${role} ne se lit pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
+        complement: (role: string, p: string, machine: string | null) => `Les consignes de ${role} pour ${p} ne se lisent pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
+        rules: (_role: string, p: string, machine: string | null) => `Les règles de ${p} ne se lisent pas : à réparer ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`
+      },
+      roleTooLong: (role: string, p: string, n: number, machine: string | null) => `${role} et les textes de ${p} font ${thousands(n)} caractères, 5 000 au plus : à raccourcir ${machine ? `sur ${machine}` : 'dans Réglages › Rôles'}.`,
+      roleNotOn: (role: string, machine: string) => `${role} n’existe pas sur ${machine} : la session partira sans rôle.`, roleNotIn: (role: string, p: string) => `${role} n’existe pas dans ${p} : la session partira sans rôle.`,
       project: 'Projet', agent: 'Agent', model: 'Modèle', permissions: 'Permissions', message: 'Premier message',
       placeholder: 'Que doit faire l’agent ? Facultatif : il peut aussi attendre votre premier message.',
       unheardEmpty: 'Rien entendu : cliquez encore sur Lancer pour démarrer sans message.', unheard: 'Rien entendu : cliquez encore sur Lancer pour démarrer.',

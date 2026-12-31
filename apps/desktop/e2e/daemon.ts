@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import type { BoardCard, OpenRigBoardChanged, OpenRigCardDetail, RigGraph, RigRow, RigSeatPermission, RigSnapshot, BrowserLive, OpenRigInfra, HumanAsk, HumanChannel, OpenRigAction, OpenRigAnswered, OpenRigDone, OpenRigState, RigSpec, RoleDetail, RoleSummary, ClientMessage, DaemonInfo, FoundRepo, IslandPrefs, Machines, ModelChoice, Projects, SlashCommand, Recent, Session, ThreadItem, Tool, UsageStateMessage, PullRequest, ForgeStatus, PrDetail, ForgeAction, FollowedSession, Task, Routine, RoutineRun, PeerStatus, AgentStatus, InstallableTool, OpenRigLaunched, OpenRigSpecDuplicated, OpenRigSpecRemoved, OpenRigSpecSearched, OpenRigSpecValidated, RigLaunch, SpecDetail, SpecEntry, SpecList, OpenRigMap, OpenRigUpdateAsk, OpenRigUpdateView, SeatAnswer, SeatAsk, PackEntry, PackManifest, PackProblem, GalleryPack } from '@ledge/protocol';
+import { answerRoleFiles, type FakeRoleFiles } from './role-files';
 
 /** How long a launched session stays `starting` in the fake daemon before it is `working`. */
 /** A routine's key as the fake daemon gives it: a digest of what « Activer » applies, as the real `routineKey` (not its bytes). */
@@ -109,6 +110,8 @@ function answerRoles(ws: WebSocketRoute, msg: ClientMessage, roles?: FakeRoles):
   if (msg.type === 'openrig.roleFile') { const content = roles.files[msg.path]; ws.send(JSON.stringify({ type: 'openrig.roleFileContent', requestId: msg.requestId, roleId: msg.roleId, path: msg.path, ...(content !== undefined ? { content, size: content.length } : { error: 'missing' }) })); }
 }
 export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInfra & FakeSpecs & { machines?: Machines; launcher?: string[]; recents?: Recent[]; daemon?: DaemonInfo; projects?: Projects; threads?: Record<string, ThreadItem[]>; documents?: Record<string, string>; repoInfo?: Record<string, { exists: boolean; branch: string | null }>; folders?: Record<string, Folder>; home?: string; launches?: 'auto' | 'manual'; found?: Record<string, Found>; scanDelayMs?: number; island?: IslandPrefs | null | 'unknown'; models?: Partial<Record<Tool, ModelChoice[]>>; /** What `session.commands` answers, for every session. */ commands?: SlashCommand[]; openrig?: OpenRigState; /** The `rig` commands an `openrig.act` reports having run (the bottom panel's Output logs the actions that ran some). */ rigCommands?: string[]; rigSpecs?: RigSpec[]; /** #163: how an `openrig.act` ends instead of `ok`: `hold` never answers (an action still running); otherwise the end's fields, and the state OpenRig is in afterwards. */ rigAct?: (action: OpenRigAction) => 'hold' | { done: Partial<OpenRigDone>; state?: OpenRigState; /** Answers this late (the action runs meanwhile). */ delayMs?: number }; /** Images the daemon already holds, by id (no preview: a preview get is served the whole image). */ images?: Record<string, { mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; data: string }>; roles?: FakeRoles; /** Lot 7a, by rig name (see RIG_7A in openrig-fixtures.ts): a rig's topology, snapshots, permissions and queue. */ rigGraphs?: Record<string, RigGraph>; rigSnapshots?: Record<string, RigSnapshot[]>; rigPermissions?: Record<string, { policy?: string; seats: RigSeatPermission[] }>; rigQueues?: Record<string, RigRow[]>; /** « À toi » (docs/vision/ledge-human-channel-contract.md): the channel and what OpenRig asks the person; answers end as `answered`. */ asks?: { channel: HumanChannel; asks: HumanAsk[]; answered?: Partial<OpenRigAnswered>; /** An answer that takes this long. */ delayMs?: number }; /** Ledge's tasks, oldest first, answered to the fleet's `task.cmd list` (it asks only a daemon from 0.17: give `extras.daemon` a version). */ tasks?: Task[]; /** Issue #9: what a report's preview attaches (and its log excerpt), and how a creation ends (never a real issue). */ report?: { items: { key: string; value: string }[]; log?: string; created: { ok: boolean; number?: number; url?: string; code?: string; message?: string } };
+  /** Settings › Rôles: this machine's role files; a save, a deletion and a version put back change them. Give `daemon.roles` too. */
+  roleFiles?: FakeRoleFiles;
   /** The agents' browsers (docs/mockups/ledge-browser-live.html), by session: their state, and the image a `browser.watch` gets (JPEG, base64). */
   browsers?: Record<string, { live: Omit<BrowserLive, 'type'>; frame?: string }>;
   /** The harnesses' limits (`usage.state`, docs/mockups/ledge-harness-usage.html), sent after the island; `usage.set` and
@@ -177,6 +180,7 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
       let msg: ClientMessage;
       try { msg = JSON.parse(String(m)); } catch { return; }
       received.push(msg);
+      if (extras.roleFiles) answerRoleFiles(m2 => ws.send(JSON.stringify(m2)), msg, extras.roleFiles, extras.tasks);
       if (msg.type === 'packs.list' && extras.packs) ws.send(JSON.stringify({ type: 'packs.listed', rid: msg.rid, dir: extras.packs.dir, packs: extras.packs.list }));
       const pk = extras.packs;
       if (msg.type === 'packs.upload' && pk) ws.send(JSON.stringify({ type: 'packs.uploaded', rid: msg.rid, upload: msg.upload, part: msg.part }));
@@ -442,7 +446,8 @@ export async function fakeDaemon(page: Page, initial: Session[], extras: FakeInf
         const id = `launched-${++launches}`;
         const project = msg.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || msg.cwd;
         const name = msg.name ?? `Agent ${launches}`;
-        const s = session(id, { name, tool: msg.tool, cwd: msg.cwd, project, title: `${name} · ${project}`, state: 'starting', startedAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() });
+        const roleLabel = extras.roleFiles?.files.find(f => f.target.kind === 'role' && f.target.role === msg.role)?.head.label;
+        const s = session(id, { ...(msg.role ? { role: msg.role, roleLabel: roleLabel ?? msg.role } : {}), name, tool: msg.tool, cwd: msg.cwd, project, title: `${name} · ${project}`, state: 'starting', startedAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() });
         sessions.set(id, s);
         ws.send(JSON.stringify({ type: 'session.updated', session: s }));
         ws.send(JSON.stringify({ type: 'session.launched', id }));

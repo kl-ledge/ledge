@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ToolSchema, type Tool } from './session.js';
-import { AutonomySchema, RoleHeadSchema, RoleIdSchema, RoleTargetSchema, ROLE_SOURCE_MAX, type RoleHead } from './roleTypes.js';
+import { AutonomySchema, RoleHeadSchema, RoleIdSchema, RoleTargetSchema, ROLE_SOURCE_MAX, type Autonomy, type RoleHead } from './roleTypes.js';
 import { ModelIdSchema } from './models.js';
 
 export * from './roleTypes.js';
@@ -12,6 +12,10 @@ export const ROLES_TOLD = 20;
 /** The head's one-line fields: they are told to every session of the project. */
 export const ROLE_LABEL_MAX = 60;
 export const ROLE_LINE_MAX = 200;
+/** The levels of autonomy each agent can hold: a launch with any other is refused, so a front says it before. */
+export const TOOL_AUTONOMIES: Readonly<Record<Tool, readonly Autonomy[]>> = {
+  claude: ['demander', 'modifs', 'auto'], codex: ['demander', 'modifs', 'auto'], agy: ['modifs', 'auto'], cursor: ['auto'], omp: ['demander', 'modifs', 'auto']
+};
 
 /** One file of `~/.ledge/roles` or `~/.ledge/projets`. `error`: why it cannot be launched; `old`: an October role, without `quand`,
  *  not offered; `orphan`: a complement whose role does not exist. A head this reader does not know is empty: `source` tells it all. */

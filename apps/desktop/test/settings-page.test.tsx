@@ -28,14 +28,14 @@ describe('the Settings page', () => {
     expect(tab('General')).toHaveAttribute('aria-current', 'page');
     expect(nav().getAllByRole('button', { current: 'page' })).toHaveLength(1);
     expect(nav().getAllByRole('button').map(b => b.textContent)).toEqual([
-      'General', 'Appearance', 'Workspace', 'Island', 'Notifications', 'Sounds', 'Projects', 'Notes', 'OpenRig', 'Machines', 'Mobile access', 'Dictationnew', 'Keyboard shortcuts', 'About'
+      'General', 'Appearance', 'Workspace', 'Island', 'Notifications', 'Sounds', 'Projects', 'Roles', 'Notes', 'OpenRig', 'Machines', 'Mobile access', 'Dictationnew', 'Keyboard shortcuts', 'About'
     ]);
   });
 
   it('the sections by family, in order', () => {
     expect(FAMILIES).toEqual([
       { id: null, sections: ['general'] }, { id: 'display', sections: ['appearance', 'workspace', 'island'] },
-      { id: 'alerts', sections: ['notifications', 'sounds'] }, { id: 'agents', sections: ['projects', 'notes', 'openrig'] },
+      { id: 'alerts', sections: ['notifications', 'sounds'] }, { id: 'agents', sections: ['projects', 'roles', 'notes', 'openrig'] },
       { id: 'devices', sections: ['machines', 'mobile'] }, { id: 'input', sections: ['dictation', 'shortcuts'] }, { id: 'ledge', sections: ['about'] }]);
     expect(FAMILIES.flatMap(f => f.sections)).toEqual([...SECTIONS]);
   });
@@ -48,7 +48,7 @@ describe('the Settings page', () => {
     const english = screen.getByRole('navigation', { name: 'Settings sections' });
     expect(titles(english)).toEqual(['Display', 'Alerts', 'Agents', 'Devices', 'Input', 'Ledge']);
     expect(within(english).queryByRole('button', { name: 'Agents' })).toBeNull();
-    expect(within(within(english).getByRole('group', { name: 'Agents' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Projects', 'Notes', 'OpenRig']);
+    expect(within(within(english).getByRole('group', { name: 'Agents' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Projects', 'Roles', 'Notes', 'OpenRig']);
     await user.click(screen.getByRole('radio', { name: 'Français' }));
     const french = await screen.findByRole('navigation', { name: 'Sections des réglages' });
     expect(titles(french)).toEqual(['Affichage', 'Alertes', 'Agents', 'Appareils', 'Saisie', 'Ledge']);

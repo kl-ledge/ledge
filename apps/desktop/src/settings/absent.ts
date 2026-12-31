@@ -29,6 +29,7 @@ export function useAbsent(ctx: SettingsContext, t: Messages, asked: boolean): Ab
     appearance: packs.offered ? [] : [s.appearance.pack],
     workspace: dispositions.length > 0 ? [] : [s.workspace.dispositions],
     openrig,
+    roles: local?.roles ? [] : 'all',
     machines: local?.peer === true ? [] : [s.machines.self.field],
     mobile: ctx.mobile === undefined || ctx.mobile.link.state === 'unavailable' ? 'all' : ctx.mobile.terminalInput === undefined ? [m.terminalInput] : [],
     dictation: !prefs.enabled ? [...model, ...usageRows, ...readyRows] : voice?.models[prefs.model] ? [d.before] : [...model, ...readyRows, d.before]

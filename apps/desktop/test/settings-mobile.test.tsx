@@ -256,7 +256,7 @@ describe('the Mobile access section in the app', () => {
     await user.keyboard('{Control>},{/Control}');
     await screen.findByRole('heading', { level: 1, name: 'General' });
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    expect(nav.getAllByRole('button').map(b => b.textContent).slice(8, 11)).toEqual(['OpenRig', 'Machines', 'Mobile access']);
+    expect(nav.getAllByRole('button').map(b => b.textContent).slice(9, 12)).toEqual(['OpenRig', 'Machines', 'Mobile access']);
     const tab = nav.getByRole('button', { name: /^Mobile access/ });
     await waitFor(() => expect(within(tab).getAllByRole('img').map(i => i.getAttribute('aria-label'))).toEqual(['Mobile access is offline', 'A device asks for access']));
     await user.click(tab);

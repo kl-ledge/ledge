@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import type { DaemonClient } from '@ledge/fleet';
 import type { Tool } from '@ledge/protocol';
 import { readJson, writeJson } from '../state/storage';
 
@@ -26,4 +27,12 @@ export function saveTool(t: Tool): void {
 /** The default agent and its setter. The snapshot is read from storage, so it never lags behind a store that was cleared. */
 export function useDefaultTool(): [Tool, (t: Tool) => void] {
   return [useSyncExternalStore(subscribe, loadTool, loadTool), saveTool];
+}
+
+const chosenTool = (): Tool | null => { const v = readJson(TOOL_KEY); return isTool(v) ? v : null; };
+/** Tells the local daemon the default agent, for the roles it launches by itself (roles spec §5.2): only one the owner chose, at each
+ *  connection and at each change. `on`: that daemon is there and has roles. */
+export function useToldTool(client: DaemonClient, on: boolean): void {
+  const tool = useSyncExternalStore(subscribe, chosenTool, chosenTool);
+  useEffect(() => { if (on && tool) client.send({ type: 'tool.default', tool }); }, [client, on, tool]);
 }

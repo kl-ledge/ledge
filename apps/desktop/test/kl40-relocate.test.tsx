@@ -42,7 +42,7 @@ describe('D3 and D5: the Tasks view', () => {
   const T0 = T(0);
   const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, title: `Task ${id}`, giver: 'otto', giverName: 'Otto', owner: 'ledge', ownerName: 'Ledge', state: 'open', at: T0, updatedAt: T0, log: [], ...extra });
   const report = task('r-4', { title: 'The island test fails under load', report: { kind: 'bug', title: 'The island test fails under load', detail: 'island.spec: the release comes after Esc.' } } as Partial<Task>);
-  const api = (tasks: Task[]): TasksApi => ({ tasks, seen: vi.fn(), handover: vi.fn(), later: new Map(), near: 0.8, putLater: vi.fn(), answer: vi.fn(() => Promise.resolve(undefined)), answerNote: vi.fn() });
+  const api = (tasks: Task[]): TasksApi => ({ tasks, seen: vi.fn(), handover: vi.fn(), later: new Map(), near: 0.8, putLater: vi.fn(), answer: vi.fn(() => Promise.resolve(undefined)), answerNote: vi.fn(), answerRole: vi.fn() });
 
   it('the badge counts the decisions waiting, a report among them; not a routine\'s request, not a closed one', () => {
     const tasks = [task('t-13'), report, task('t-14', { owner: 'pim', ownerName: 'Pim' }), task('t-15', { state: 'done' }), task('r-1', { routine: { kind: 'approve', id: 'r000001', name: 'x' } } as Partial<Task>)];

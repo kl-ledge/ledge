@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react';
-import { LEDGE_GIVER, openDecision, taskClosed, type Task } from '@ledge/protocol';
+import { LEDGE_GIVER, openDecision, taskClosed, type RoleTarget, type Task } from '@ledge/protocol';
 import type { DaemonClient, PeerView } from '@ledge/fleet';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
@@ -57,10 +57,10 @@ export interface ReportHandlers { client: DaemonClient; desktop: string | null; 
  * state and one by giver, the latest first; a click opens the task in place of the list, « ‹ Tâches » (and Escape) brings the list back at the same place
  * with its filters. An agent's report (#40 D5) is a decision whose detail is its report card.
  */
-export function TasksPane({ api, task, filters, onFilters, state, onShow, report, peer }: {
+export function TasksPane({ api, task, filters, onFilters, state, onShow, onRole, report, peer }: {
   api: TasksApi; task: string | null;
   /** Held by the app, so that they last while another view is shown. */
-  filters: TaskFilters; onFilters(f: TaskFilters): void; state: ListState; onShow(id: string | null): void; report?: ReportHandlers;
+  filters: TaskFilters; onFilters(f: TaskFilters): void; state: ListState; onShow(id: string | null): void; /** Where a proposal about a role is answered: its page. */ onRole?(target: RoleTarget): void; report?: ReportHandlers;
   /** The local daemon's links to other machines (#81): whether a task given to one has news. */
   peer?: PeerView | null;
 }): JSX.Element {
@@ -105,7 +105,8 @@ export function TasksPane({ api, task, filters, onFilters, state, onShow, report
         {detail.result && <div><b>{detail.state === 'done' ? c.result : c.reason} :</b> {detail.result}</div>}
         {asked && r && report && <ReportDecision task={{ ...detail, report: r }} {...report} />}
         {asked && !r && detail.brain && <NoteDecision task={{ ...detail, brain: detail.brain }} api={api} />}
-        {asked && !r && !detail.brain && (answering === detail.id && !offline
+        {asked && detail.role && onRole && <button type="button" className="rt-btn pri" disabled={offline} onClick={() => onRole(detail.role!.target)}>{c.seeRole}</button>}
+        {asked && !r && !detail.brain && !detail.role && (answering === detail.id && !offline
           ? <DecisionAnswer task={detail} api={api} onClose={() => setAnswering(null)} />
           : <button type="button" className="rt-btn pri" disabled={offline} onClick={() => setAnswering(detail.id)}>{t.decision.answer}</button>)}
         <h4>{c.log}</h4>
@@ -149,7 +150,7 @@ export function TasksPane({ api, task, filters, onFilters, state, onShow, report
                 const [k, m] = markOf(x);
                 const news = copyNews(x, peer);
                 return (
-                  <button key={x.id} type="button" className="rt-trow" data-task={x.id} onClick={() => open(x.id)}>
+                  <button key={x.id} type="button" className="rt-trow" data-task={x.id} onClick={() => { if (x.role && onRole && openDecision(x)) onRole(x.role.target); else open(x.id); }}>
                     <span className={`mk ${k}`} aria-hidden="true">{m}</span>
                     <b>{x.title}</b>
                     {/* Who gives to whom and the state, apart, so the line wraps rather than cuts them (#81: names carry their machine now). */}
@@ -170,7 +171,7 @@ export function TasksPane({ api, task, filters, onFilters, state, onShow, report
  * « Tâches » as a view of the activity bar (#40 D3, docs/mockups/ledge-remove-chat-d1-d3-d6.html, cards 5 and 6): the title and
  * the open tasks counted, then TasksPane. Escape on a task's detail brings the list back.
  */
-export function TasksView({ api, task, filters, onFilters, state, onShow, report, peer }: Parameters<typeof TasksPane>[0]): JSX.Element {
+export function TasksView({ api, task, filters, onFilters, state, onShow, onRole, report, peer }: Parameters<typeof TasksPane>[0]): JSX.Element {
   const { t } = useI18n();
   const open = shownTasks(api.tasks).filter(x => !taskClosed(x)).length;
   const onKey = (e: KeyboardEvent) => {
@@ -181,7 +182,7 @@ export function TasksView({ api, task, filters, onFilters, state, onShow, report
     <aside className="ide-tasks" aria-label={t.tasks.back} onKeyDown={onKey}>
       <div className="ide-tasks-h"><span>{t.tasks.back}</span><small>{t.ide.tasksOpen(open)}</small></div>
       <div className="ide-tasks-b">
-        <TasksPane api={api} task={task} filters={filters} onFilters={onFilters} state={state} onShow={onShow} {...(report ? { report } : {})} peer={peer ?? null} />
+        <TasksPane api={api} task={task} filters={filters} onFilters={onFilters} state={state} onShow={onShow} {...(onRole ? { onRole } : {})} {...(report ? { report } : {})} peer={peer ?? null} />
       </div>
     </aside>
   );

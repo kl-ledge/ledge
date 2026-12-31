@@ -78,6 +78,13 @@ describe('nav state', () => {
     expect(s.place).toMatchObject({ section: 'machines', back: inSession.place });
     expect(navReducer(s, { type: 'escape' }).place).toEqual(inSession.place);
   });
+  it('a role is part of the Settings place, on its section alone', () => {
+    const role = { kind: 'role', role: 'relecteur' } as const;
+    const s = navReducer(s0, { type: 'settings', section: 'roles', role });
+    expect(s.place).toMatchObject({ section: 'roles', role });
+    expect(navReducer(s, { type: 'settings', section: 'roles' }).place).not.toHaveProperty('role');
+    expect(navReducer(s, { type: 'settings', section: 'notes', role }).place).not.toHaveProperty('role');
+  });
   it('escape closes one layer at a time: modal, settings, session, filter', () => {
     let s = navReducer(s0, { type: 'home', project: 'ledge' });
     s = navReducer(s, { type: 'open', id: 'local:otto' });
