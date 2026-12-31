@@ -412,7 +412,8 @@ export function isHarnessPrompt(text: string): boolean {
   return said.startsWith('<task-notification>') && !said.replace(/<task-notification>[\s\S]*?(?:<\/task-notification>|$)/g, '').trim();
 }
 
-function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
+/** The session with these background commands; without the field when there are none. */
+export function withBackgroundList(s: Session, background: BackgroundCommand[]): Session {
   if (background.length) return { ...s, background };
   if (!s.background) return s;
   const { background: _gone, ...rest } = s;
