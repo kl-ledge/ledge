@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { RoleTarget } from '@ledge/protocol';
-import { fingerprint, pathOf, readRoleFiles } from '../src/roles/files.js';
+import { fingerprint, pathOf, readRoleFile, readRoleFiles } from '../src/roles/files.js';
 import { linuxOnly } from './platform.js';
 import { offeredRoles, resolveRole, roleText } from '../src/roles/assemble.js';
 
@@ -56,6 +56,8 @@ describe('role files', () => {
     put(role('relecteur'), REVIEWER);
     symlinkSync(join(home, 'roles', 'relecteur.md'), join(home, 'roles', 'lien.md'));
     expect(readRoleFiles(home).map(f => f.target)).toEqual([role('relecteur')]);
+    expect(resolveRole('lien', null, home)).toEqual({ error: expect.stringContaining('lien') });
+    expect(readRoleFile(role('lien'), home)).toMatchObject({ source: '', error: expect.stringContaining('lien') });
   });
   it('builds a path from valid ids only', () => {
     expect(pathOf(extra('relecteur'), home)).toBe(join(home, 'projets', 'berth', 'roles', 'relecteur.md'));

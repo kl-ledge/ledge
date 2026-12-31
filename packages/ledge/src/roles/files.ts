@@ -1,7 +1,7 @@
 // The role files of this machine (spec 2026-12-31 §5.1): `roles/<rôle>.md`, and for each project `projets/<id>/instructions.md` and
 // `projets/<id>/roles/<rôle>.md`, under ~/.ledge. Read whole at each use: a file edited by hand is seen at once.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseRole, ProjectIdSchema, ROLE_TEXT_MAX, RoleIdSchema, type RoleFile, type RoleTarget } from '@ledge/protocol';
 import { paths } from '../paths.js';
@@ -36,7 +36,9 @@ export function readRoleFile(target: RoleTarget, home = rolesHome()): RoleFile |
   const path = pathOf(target, home);
   let modifiedAt = new Date(0).toISOString();
   try {
-    const st = statSync(path);
+    // As the lists do: a link would show one file under two names, and a save would replace the link.
+    const st = lstatSync(path);
+    if (st.isSymbolicLink()) return { ...roleFileOf(target, '', st.mtime.toISOString()), error: 'c’est un lien symbolique : mets-y le fichier lui-même' };
     modifiedAt = st.mtime.toISOString();
     if (st.size > FILE_MAX) return { ...roleFileOf(target, '', modifiedAt), error: `le fichier fait ${st.size} octets, bien plus qu’un rôle` };
     return roleFileOf(target, readFileSync(path, 'utf8'), modifiedAt);

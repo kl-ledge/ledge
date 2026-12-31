@@ -38,6 +38,15 @@ describe('ledge role', () => {
     process.env.LEDGE_HOME = mkdtempSync(join(tmpdir(), 'ledge-role-none-'));
     expect(await runRole(['list'], { cwd: work })).toEqual({ line: 'aucun rôle : ils se créent dans Ledge, Réglages › Rôles', code: 0 });
   });
+  it('says which roles it leaves out, and why', async () => {
+    put({ kind: 'role', role: 'casse' }, '---\nlabel: C\nquand: c\nautonomie: totale\n---\nx'); put({ kind: 'role', role: 'ancien' }, '---\nlabel: Ancien\n---\nx');
+    const { line } = await runRole(['list'], { cwd: work });
+    expect(line).toMatch(/^relecteur /); expect(line).toMatch(/À corriger avant de pouvoir les lancer :\n- ancien : .*quand[^\n]*\n- casse : .*totale/);
+    put({ kind: 'rules', project: 'berth' }, 'x'.repeat(5001));
+    const all = (await runRole(['list'], { cwd: work })).line;
+    expect(all).not.toContain('aucun rôle'); expect(all).toMatch(/- relecteur : .*règles du projet.*5001/);
+    expect(JSON.parse((await runRole(['list', '--json'], { cwd: work })).line)).toContainEqual({ id: 'relecteur', error: expect.stringContaining('5001') });
+  });
   it('shows a role as a session of this folder gets it, or its file', async () => {
     expect((await runRole(['show', 'relecteur'], { cwd: work })).line).toMatch(/Relis la branche\.[\s\S]*Commits sans portée\./);
     expect(await runRole(['show', 'relecteur', '--source'], { cwd: work })).toEqual({ line: REVIEWER.trimEnd(), code: 0 });
@@ -53,7 +62,7 @@ describe('the line of ledge start', () => {
     expect(startLine({ ...o, why: 'fallback', texts: ['role', 'complement', 'rules'] })).toBe('Rex · Relecteur · codex (par défaut) · ~/x · rôle, complément et règles de Berth');
     expect(startLine({ ...o, project: 'Hold', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles de Hold$/);
     expect(startLine({ ...o, project: 'Épices', why: 'asked', texts: ['role', 'rules'] })).toMatch(/règles d’Épices$/);
-    expect(startLine({ ...o, cwd: '/srv/x', why: 'nouveau', texts: ['role'] })).toBe('Rex · Relecteur · codex · /srv/x · rôle');
+    expect(startLine({ ...o, cwd: '/srv/x', why: 'nouveau', texts: ['role'] })).toBe('Rex · Relecteur · codex · /srv/x · rôle seul, aucune règle de projet sur cette machine');
   });
 });
 
@@ -95,7 +104,7 @@ linuxOnlySuite('shebang')('ledge start', () => {
     const at = new Date().toISOString();
     store.upsert({ id: 'pim', name: 'Pim', tool: 'codex', cwd: work, project: 'berth', title: 'Pim', tmuxSession: null, state: 'idle', helpers: [], startedAt: at, lastActivityAt: at, source: 'launcher' });
     const r = await start(['relecteur', '--cwd', '../autre', '--model', 'gpt-6', '--', 'va'], { LEDGE_SESSION: 'pim' });
-    expect(r.line).toMatch(/ · Relecteur · codex \(comme toi\) · .*\/autre · rôle$/); expect(launched[0]).toContain('gpt-6');
+    expect(r.line).toMatch(/ · Relecteur · codex \(comme toi\) · .*\/autre · rôle seul, aucune règle de projet sur cette machine$/); expect(launched[0]).toContain('gpt-6');
   });
   it('gives the reason of a refusal, and its usage to an incomplete command', async () => {
     expect(await start(['absent', '--', 'va'])).toMatchObject({ code: 1, line: expect.stringMatching(/^refusé : .*absent/) });

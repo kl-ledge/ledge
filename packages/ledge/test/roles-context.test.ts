@@ -85,6 +85,9 @@ describe('fitting a hook’s answer', () => {
     expect(fitContext(parts, 20_000)).toHaveLength(11_002);
     expect(fitContext(parts)).toBe(`${'a'.repeat(4000)}\nroles\n${'c'.repeat(3000)}`);
     expect(fitContext(parts, 5000)).toBe(`${'a'.repeat(4000)}\nroles\nnotes`);
+    // `late` gives way after the others, wherever it stands.
+    expect(fitContext([{ text: 'a'.repeat(4000), short: 'tâches', late: 2 }, { text: 'd'.repeat(4000), short: 'routines', late: 1 }, { text: 'b'.repeat(4000), short: 'roles' }], 8200)).toBe(`${'a'.repeat(4000)}\n${'d'.repeat(4000)}\nroles`);
+    expect(fitContext([{ text: 'a'.repeat(4000), short: 'tâches', late: 2 }, { text: 'd'.repeat(4000), short: 'routines', late: 1 }, { text: 'b'.repeat(4000), short: 'roles' }], 5000)).toBe(`${'a'.repeat(4000)}\nroutines\nroles`);
     expect(fitContext([{ text: 'a'.repeat(12_000) }, { text: '' }])).toHaveLength(12_000);
   });
 });

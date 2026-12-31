@@ -10,6 +10,7 @@ import { CAPTURE_RAW_MAX, MESSAGE_MAX } from '@ledge/protocol';
 import { mapClaudeHook, mapHook, mapCursorHook, runHook, codexLedgeId, underCodexDaemon, identityContext, BROWSER_HAND_LINE, tasksContext, routinesContext, REPLY_MAX, INPUT_MAX, questionReplyText, toolOutput, trimInput } from '../src/cli/hook.js';
 import type { Routine, Session, Weekday } from '@ledge/protocol';
 import { startServer } from '../src/daemon/server.js';
+import { sessionRoles } from '../src/roles/context.js';
 import { Store } from '../src/daemon/store.js';
 import { connect } from '../src/client.js';
 import { paths } from '../src/paths.js';
@@ -711,6 +712,17 @@ describe('session identity (SessionStart additionalContext)', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b)); expect(order).not.toContain(-1);
     const long = identityContext({ name: 'Pim', tool: 'agy', project: 'ledge', cwd: '/w/ledge', roles: { text: 'R'.repeat(5000), list: 'L'.repeat(3000) }, brain: 'N'.repeat(4000) });
     expect(long.length).toBeLessThanOrEqual(10_000); expect(long).toContain('R'.repeat(5000)); expect(long).toContain('`ledge role list`'); expect(long).toContain('`ledge brain`');
+  });
+  it('fits what an agent reads at the worst: the longest role, ten tasks, many routines, a relief', () => {
+    mkdirSync(join(home, 'roles'), { recursive: true }); writeFileSync(join(home, 'roles', 'relecteur.md'), `---\nlabel: ${'R'.repeat(60)}\nquand: ${'q'.repeat(200)}\n---\n${'R'.repeat(5000)}`);
+    const roles = sessionRoles({ session: 'x1', role: 'relecteur', project: 'p'.repeat(40) });
+    const tasks = Array.from({ length: 12 }, (_, i) => ({ id: `t00000${i % 10}`, title: 'T'.repeat(200), giver: 'a', giverName: 'N'.repeat(40), owner: 'x1', ownerName: 'Pim', state: 'taken' as const, at, updatedAt: at, log: [] }));
+    const routines = Array.from({ length: 30 }, (_, i) => ({ name: `${'r'.repeat(50)}${i}`, state: 'enabled', schedule: { kind: 'recurring', times: ['08:00', '13:30', '16:30'], days: ['mon', 'tue', 'wed', 'thu', 'fri'] } }) as never);
+    for (const tool of ['claude', 'codex', 'agy'] as const) {
+      const text = identityContext({ name: 'P'.repeat(40), tool, project: 'ledge', repo: 'l'.repeat(80), branch: `feat/${'b'.repeat(80)}`, worktree: true, cwd: `/w/${'w'.repeat(80)}`, roles, tasks, routines, relieves: { id: '1', name: 'O'.repeat(40), at }, browserHand: true, brain: 'N'.repeat(5000) });
+      expect(text.length, tool).toBeLessThanOrEqual(10_000);
+      expect(text).toContain('R'.repeat(5000)); expect(text).toContain('ledge role propose'); expect(text).toContain('Tu tiens 12 tâches'); expect(text).toContain('`ledge task list`'); expect(text).toContain('`ledge routine list`'); expect(text).toContain('ledge handover show');
+    }
   });
   it('reads the role again at every start, and keeps the last text it could read', async () => {
     const store = new Store(); store.upsert(pim({ role: 'relecteur', roleLabel: 'Relecteur' }));

@@ -10,6 +10,7 @@ import { createOmpHost } from '../src/daemon/omp/host.js';
 import { connect, type Client } from '../src/client.js';
 import { AGENT_BIN } from '../src/spawn.js';
 import { pathOf } from '../src/roles/files.js';
+import { roleProject } from '../src/roles/context.js';
 import { keptText } from '../src/roles/texts.js';
 import type { Tmux } from '../src/tmux.js';
 import { until } from './helpers.js';
@@ -116,7 +117,7 @@ linuxOnlySuite('shebang')('launching with a role', () => {
   it('puts the role before the mission for Cursor, which takes no text from a hook', async () => {
     put({ kind: 'role', role: 'relecteur' }, REVIEWER); await start();
     const r = await ask({ role: 'relecteur', tool: 'cursor', cwd: work, prompt: 'Relis feat/x' });
-    expect(launched[0]!.command.at(-1)).toMatch(/^Ton rôle : Relecteur[\s\S]*Relis la branche\.[\s\S]*Relis feat\/x$/);
+    expect(launched[0]!.command.at(-1)).toMatch(/^Ton rôle : Relecteur[\s\S]*Relis la branche\.[\s\S]*ledge start[\s\S]*Relis feat\/x$/);
     expect(store.get(r.id!)!.topic).toBe('Relis feat/x');
     await ask({ role: 'relecteur', tool: 'cursor', cwd: work });
     expect(launched[1]!.command.at(-1)).toMatch(/Relis la branche\.[\s\S]*attends/);
@@ -178,6 +179,20 @@ linuxOnlySuite('shebang')('keeping the role of a session', () => {
     await until(() => launched.length === 1, 8000);
     expect(has(launched[0]!.command, '--permission-mode', 'acceptEdits')).toBe(true); expect(launched[0]!.kept).toContain('Relis la branche.');
     await until(() => store.all().some(x => x.id !== s.id && x.role === 'relecteur' && x.autonomy === 'modifs' && x.roleLabel === 'Relecteur'));
+  });
+  it('files the relief in the project its predecessor was put in by hand', async () => {
+    const hold = join(home, 'hold'); mkdirSync(hold);
+    writeFileSync(join(home, 'projects.json'), JSON.stringify({ projects: [{ id: 'hold', name: 'Hold', color: 'blue', repos: [{ machine: 'local', path: hold }] }, { id: 'berth', name: 'Berth', color: 'red', repos: [{ machine: 'local', path: work }] }], rules: [] }));
+    put({ kind: 'rules', project: 'hold' }, 'Règle de Hold.');
+    const s = await launchAuto(); launched = [];
+    c.send({ type: 'projects.set', projects: { projects: JSON.parse(readFileSync(join(home, 'projects.json'), 'utf8')).projects, rules: [], sessions: [{ machine: 'local', session: s.id, project: 'hold' }] } });
+    await until(() => readFileSync(join(home, 'projects.json'), 'utf8').includes(s.id));
+    store.upsert({ ...store.get(s.id)!, state: 'idle' });
+    c.send({ type: 'session.handover', rid: 'h', id: s.id } as never);
+    await until(() => store.all().some(x => x.id !== s.id && x.role === 'relecteur'), 8000);
+    const relief = store.all().find(x => x.id !== s.id)!;
+    expect(launched[0]!.kept).toContain('Règle de Hold.');
+    expect(await roleProject(relief)).toBe('hold');
   });
   it('drops the kept text with the session', async () => {
     const s = await launchAuto(); expect(existsSync(join(home, 'role-texts', `${s.id}.md`))).toBe(true);

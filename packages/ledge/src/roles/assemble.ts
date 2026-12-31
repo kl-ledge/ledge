@@ -28,14 +28,19 @@ export function resolveRole(role: string, project: string | null, home = rolesHo
 
 export interface OfferedRole { id: string; label: string; quand: string; tools?: Tool[]; raison?: string }
 
-/** The roles a session of `project` may launch: those that can be, the project's own included. */
-export function offeredRoles(project: string | null, home = rolesHome()): OfferedRole[] {
+/** Every role `project` sees, its own included: what may be launched, and what may not with why. */
+export function rolesOf(project: string | null, home = rolesHome()): { offered: OfferedRole[]; refused: { id: string; error: string }[] } {
   const ids = new Set([...roleIds(join(home, 'roles')), ...(project ? roleIds(join(home, 'projets', project, 'roles')) : [])]);
-  return [...ids].sort().flatMap(id => {
+  const offered: OfferedRole[] = [], refused: { id: string; error: string }[] = [];
+  for (const id of [...ids].sort()) {
     const r = resolveRole(id, project, home);
-    return 'error' in r ? [] : [{ id, label: r.head.label!, quand: r.head.quand!, ...(r.head.outils ? { tools: r.head.outils, ...(r.head.raison ? { raison: r.head.raison } : {}) } : {}) }];
-  });
+    if ('error' in r) refused.push({ id, error: r.error });
+    else offered.push({ id, label: r.head.label!, quand: r.head.quand!, ...(r.head.outils ? { tools: r.head.outils, ...(r.head.raison ? { raison: r.head.raison } : {}) } : {}) });
+  }
+  return { offered, refused };
 }
+/** The roles a session of `project` may launch. */
+export const offeredRoles = (project: string | null, home = rolesHome()): OfferedRole[] => rolesOf(project, home).offered;
 
 const TITLES: Record<RolePart['kind'], string> = { role: 'Rôle', complement: 'Ce que ce projet ajoute au rôle', rules: 'Règles du projet' };
 

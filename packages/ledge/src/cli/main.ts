@@ -18,7 +18,8 @@ ledge send|task|read … --from <programme>                    the same from a p
 ledge brain [<nom>]                                          what Ledge knows of itself and of your environment (your notes)
 ledge brain propose|flag …                                   a session proposes a fact for a note, or flags one; the user decides
 ledge task <give|list|show|take|done|refuse|pass|cancel> …   give another session work, take it, close it (ledge task: details)
-ledge role list|show <rôle>                                   the roles a session can be launched with
+ledge role list | show <rôle>                                the roles a session can be launched with
+ledge role propose …                                         a session proposes a role's new text; the user decides
 ledge start <rôle> [--tool …] [--name …] -- "<mission>"      launch a session with a role (ledge start: details)
 ledge routine <add|once|list|show|run|pause|resume|edit|rm> … wake a standing session at set times (ledge routine: details)
 ledge issues <add|list|show|edit|pause|resume|rm|give|…>    give a repository's new issues to a rig (ledge issues: details)

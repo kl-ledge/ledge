@@ -103,7 +103,7 @@ export function roleHistory(target: RoleTarget, home = rolesHome()): RoleVersion
 }
 
 /** Why a text would not be written, or undefined. */
-export function refusal(o: Pick<RoleChange, 'target' | 'base'> & { source: string }, home = rolesHome()): Refusal | undefined {
+export function changeRefusal(o: Pick<RoleChange, 'target' | 'base'> & { source: string }, home = rolesHome()): Refusal | undefined {
   const late = stale(o, home);
   if (late) return late;
   const why = invalid(o.target, o.source, home);
@@ -111,7 +111,7 @@ export function refusal(o: Pick<RoleChange, 'target' | 'base'> & { source: strin
 }
 
 export function saveRole(o: RoleChange & { source: string }, home = rolesHome()): { file: RoleFile } | Refusal {
-  const why = refusal(o, home);
+  const why = changeRefusal(o, home);
   if (why) return why;
   archive(o.target, o.at, home);
   writePrivate(pathOf(o.target, home), o.source);

@@ -1,0 +1,58 @@
+// What a session proposes about a role's text (roles spec 2026-12-31 §5.4): checked before the user is asked, written only on their yes,
+// and only while the file is the one they saw.
+import type { Autonomy, RoleFile, RoleHead, RoleProposal } from '@ledge/protocol';
+import { PENDING_MAX, readAnswer } from '../brain/write.js';
+import { readRoleFile, roleFileOf, rolesHome } from './files.js';
+import { changeRefusal, saveRole, secretLike } from './write.js';
+
+export interface RoleAnswer { yes: boolean; source?: string | undefined; /** The fingerprint of the file the user was shown. */ base: string | null }
+
+/** Why a proposal is not put to the user, or undefined. `pending`: its session's own, open now. */
+export function checkRoleProposal(p: RoleProposal, pending: number, home = rolesHome()): string | undefined {
+  if (pending >= PENDING_MAX) return `trop de propositions en attente (${PENDING_MAX} au plus) : attends que l'utilisateur réponde`;
+  if (secretLike(p.why)) return 'la raison ressemble à un secret';
+  if (readRoleFile(p.target, home)?.source === p.source) return 'rien ne change : c’est déjà le texte du fichier';
+  return changeRefusal(p, home)?.reason;
+}
+
+const RANK: Record<Autonomy, number> = { demander: 0, modifs: 1, auto: 2 };
+/** The head as a launch takes it: a complement's fields over its role's. */
+const effective = (p: RoleProposal, own: RoleHead | undefined, home: string): RoleHead => ({ ...(p.target.kind === 'complement' ? readRoleFile({ kind: 'role', role: p.target.role }, home)?.head : {}), ...own });
+const WORDS: readonly [string, (h: RoleHead) => string][] = [
+  ['nom', h => h.label ?? 'aucun'], ['quand', h => h.quand ?? 'non dit'], ['outils', h => h.outils?.join(', ') || 'tous'], ['raison', h => h.raison ?? 'aucune'],
+  ['autonomie', h => h.autonomie ?? 'celle de l’outil'], ['modèles', h => Object.entries(h.modeles ?? {}).map(([t, m]) => `${t} : ${m}`).join(', ') || 'ceux des outils']
+];
+/** What the proposed head changes, in words; a wider autonomy says so. */
+function headChanges(p: RoleProposal, before: RoleFile | undefined, home: string): string[] {
+  if (p.target.kind === 'rules') return [];
+  const [was, is] = [effective(p, before?.head, home), effective(p, roleFileOf(p.target, p.source, '').head, home)];
+  const wider = is.autonomie !== undefined && RANK[is.autonomie] > (was.autonomie ? RANK[was.autonomie] : 0);
+  return WORDS.flatMap(([name, say]) => (say(was) === say(is) ? [] : [`${name} : ${say(was)} → ${say(is)}${name === 'autonomie' && wider ? ' (plus large)' : ''}`]));
+}
+
+const labelOf = (p: RoleProposal, home: string): string => (p.target.kind === 'rules' ? '' : effective(p, roleFileOf(p.target, p.source, '').head, home).label ?? p.target.role);
+const of = (name: string): string => (/^[aeiouy]/i.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
+
+/** The decision put to the user, its text left to the fronts that show the two versions. */
+export function roleTask(p: RoleProposal, project: string | undefined, home = rolesHome()): { title: string; text: string } {
+  const before = readRoleFile(p.target, home);
+  const label = labelOf(p, home);
+  const title = p.target.kind === 'rules' ? `Changer les règles ${of(project ?? p.target.project)} ?`
+    : p.target.kind === 'complement' ? `Changer le rôle ${label} pour ${project ?? p.target.project} ?` : `${before ? 'Changer' : 'Créer'} le rôle ${label} ?`;
+  // A new role's head is all new: the fronts show it whole.
+  const changes = before || p.target.kind === 'complement' ? headChanges(p, before, home) : headChanges(p, before, home).filter(l => l.startsWith('autonomie') || l.startsWith('outils'));
+  return { title, text: [p.why, ...(changes.length ? ['', ...changes] : []), '', 'oui — écrire ce texte, l’ancien reste dans l’historique', 'non — ne rien changer'].join('\n') };
+}
+
+/** The user answered: what its author is told, or why nothing could be written and the question stands. Synchronous, as the task's close. */
+export function answerRole(p: RoleProposal, answer: string | RoleAnswer, by: string, at: string, home = rolesHome()): { result: string } | { reason: string } {
+  const said = typeof answer === 'string' ? readAnswer(answer) : undefined;
+  if (said ? !said.yes : !(answer as RoleAnswer).yes) return { result: typeof answer === 'string' ? `rien n’est écrit : l’utilisateur a répondu « ${answer.trim().slice(0, 200)} »` : 'rien n’est écrit : l’utilisateur a refusé' };
+  if (said?.yes && said.text !== undefined) return { reason: 'le texte d’un rôle se corrige dans Ledge, pas ici : réponds « oui » ou « non »' };
+  const a: RoleAnswer = typeof answer === 'string' ? { yes: true, base: p.base } : answer;
+  const source = a.source ?? p.source, edited = source !== p.source;
+  const r = saveRole({ target: p.target, source, base: a.base, by: edited ? `${by}, corrigé par toi` : by, at }, home);
+  if ('reason' in r) return { reason: r.reason };
+  const what = p.target.kind === 'rules' ? 'les règles du projet sont à jour' : `le rôle ${labelOf({ ...p, source }, home)} est à jour`;
+  return { result: `écrit : ${what}${edited ? ', corrigé par l’utilisateur' : ''}` };
+}

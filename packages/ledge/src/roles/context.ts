@@ -65,10 +65,10 @@ export function sessionRoles(o: { session?: string | undefined; role?: string | 
 /** The same in one text, for the tools whose hook gives them none (OMP's command line, Cursor Agent's first prompt). */
 export const roleTold = (r: { text?: string; warning?: string }, list = ''): string => [r.warning, r.text, list].filter(Boolean).join('\n\n');
 
-/** The parts of a hook's answer joined, those with a `short` form giving way to it in order while the whole is over `max`. */
-export function fitContext(parts: readonly { text: string; short?: string }[], max = 10_000): string {
+/** The parts of a hook's answer joined. Those with a `short` form give way to it while the whole is over `max`: in order, the `late` ones after the others. */
+export function fitContext(parts: readonly { text: string; short?: string; late?: number }[], max = 10_000): string {
   const kept = parts.filter(p => p.text).map(p => ({ ...p }));
   const join = () => kept.map(p => p.text).join('\n');
-  for (const p of kept) { if (join().length <= max) break; if (p.short !== undefined && p.short.length < p.text.length) p.text = p.short; }
+  for (const p of [...kept].sort((a, b) => (a.late ?? 0) - (b.late ?? 0))) { if (join().length <= max) break; if (p.short !== undefined && p.short.length < p.text.length) p.text = p.short; }
   return join();
 }

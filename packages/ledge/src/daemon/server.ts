@@ -98,7 +98,8 @@ import { roleBlock, roleNow, rolesList, sessionRoles, roleTold } from '../roles/
 import { dropText, keepText } from '../roles/texts.js';
 import { readDefaultTool, writeDefaultTool } from '../roles/default.js';
 import { readRoleFiles } from '../roles/files.js';
-import { deleteRole, roleHistory, saveRole } from '../roles/write.js';
+import { changeRefusal, deleteRole, roleHistory, saveRole } from '../roles/write.js';
+import { answerRole, checkRoleProposal, roleTask } from '../roles/propose.js';
 import { readTurn } from './context.js';
 import type { createDaemonUpdater } from '../update/run-update.js';
 import { serveSsh } from '../transport/ssh.js';
@@ -1018,7 +1019,11 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   };
   /** The tasks' way out to the other machines: the hub's, once it exists below. */
   const taskWire: { current?: TaskWire } = {};
-  const tasks = createTasks({ store, mailbox, now, wire: taskWire, ...(opts.tasks ? { journal: opts.tasks } : {}), brain: (p, answer, by, at) => applyProposal(p, answer, by, at, notesDir()), onTask: (task, entry) => {
+  const tasks = createTasks({ store, mailbox, now, wire: taskWire, ...(opts.tasks ? { journal: opts.tasks } : {}), brain: (p, answer, by, at) => applyProposal(p, answer, by, at, notesDir()),
+    role: {
+      ask: p => roleTask(p, 'project' in p.target ? projects.projects.find(x => 'project' in p.target && x.id === p.target.project)?.name : undefined),
+      answer: (p, answer, by, at) => { const r = answerRole(p, answer, by, at); if ('result' in r && r.result.startsWith('écrit')) broadcast({ type: 'role.changed' }); return r; }
+    }, onTask: (task, entry) => {
     broadcast({ type: 'task.updated', task });
     tellNotices();
     // A session that handed it over sees it in its thread, as a message it sent (issue #92); Ledge has no thread.
@@ -1925,7 +1930,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   const launchingNames = new Set<string>();
   type LaunchReq = { tool: Tool; cwd: string; name?: string; prompt?: string; continue?: boolean; dirs?: string[]; model?: string; effort?: string; approval?: OmpApproval; agyModeArgs?: string[]; /** The role it is launched with, already read and allowed. */ given?: GivenRole };
   /** What a launched session keeps of its role: `text` what it is given, `git` what its folder's repository was read as. */
-  interface GivenRole { role: string; roleLabel?: string; autonomy?: Autonomy; text?: string; project: string | null; git?: GitInfo | null }
+  interface GivenRole { role: string; roleLabel?: string; autonomy?: Autonomy; text?: string; project: string | null; git?: GitInfo | null; /** The project its predecessor was put in by hand: the relief's too. */ place?: string }
   const roleOf = (s: Pick<Session, 'role' | 'roleLabel' | 'autonomy'>) => ({ ...(s.role ? { role: s.role } : {}), ...(s.roleLabel ? { roleLabel: s.roleLabel } : {}), ...(s.autonomy ? { autonomy: s.autonomy } : {}) });
   /** The options of the autonomy a session was launched with. agy's are its own mode arguments, kept since before the roles. */
   function modeArgs(s: { tool: Tool; autonomy?: Autonomy | undefined; agyModeArgs?: string[] | undefined }): string[] {
@@ -1938,7 +1943,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const from = store.get(g.from), project = projectOf(from ?? { cwd }, projects);
     const { text } = roleNow({ session: g.from, role: g.role, project });
     const { from: _f, ...kept } = g;
-    return { ...kept, project, ...(text ? { text } : {}) };
+    const place = projects.sessions?.find(x => x.session === g.from && x.machine === 'local')?.project;
+    return { ...kept, project, ...(text ? { text } : {}), ...(place ? { place } : {}) };
   }
   /**
    * A launch with a role (roles spec §5.2), for `ledge start` and the fronts: the role read for the folder's project, the tool chosen and
@@ -2005,6 +2011,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const { name, release } = holdName(req.name);
     const started = await omp.launch({ cwd, name, ...(system ? { appendSystemPrompt: system } : {}), ...(dirs ? { dirs } : {}), ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...(req.approval ? { approval: req.approval } : {}) }).finally(release); // recorded by then: the host stores the session before it answers
     if (given) {
+      placeGiven(started.id, given);
       if (given.text) keepGiven(started.id, given.text);
       store.upsert({ ...(store.get(started.id) ?? started), ...recordOf(given) });
     }
@@ -2026,6 +2033,12 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     if (mine) launchingNames.add(name);
     return { name, names, release: () => { if (mine) launchingNames.delete(name); } };
   }
+  /** Before the agent starts: its hook reads its project's texts from the file. */
+  const placeGiven = (id: string, g: GivenRole) => {
+    if (!g.place) return;
+    const next = withSessionPlace(projects, { machine: 'local', session: id, project: g.place });
+    try { writeProjects(next, projectsFile); projects = next; broadcast(projectsMsg()); } catch (e) { log(`${id} not filed with its predecessor: ${(e as Error).message}`); }
+  };
   const keepGiven = (id: string, text: string) => { try { keepText(id, text); } catch (e) { log(`role text of ${id} not kept: ${(e as Error).message}`); } };
   async function launchTmux(req: LaunchReq & { tool: TmuxTool }): Promise<Session> {
     if (req.dirs?.length && !MULTI_DIR_ARGS[req.tool]) throw new Error(`launch: ${req.tool} takes one folder`);
@@ -2036,12 +2049,12 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const { given } = req;
     const mission = req.prompt?.trim();
     // Cursor Agent's hook gives it no text: its role comes before its mission, in its first prompt.
-    const prompt = given && req.tool === 'cursor' ? `${givenText(given)}\n\n## Mission\n${mission || 'Elle n\'est pas encore donnée : attends-la, sans rien entreprendre.'}` : req.prompt;
+    const prompt = given && req.tool === 'cursor' ? `${[givenText(given), rolesList(given.project)].filter(Boolean).join('\n\n')}\n\n## Mission\n${mission || 'Elle n\'est pas encore donnée : attends-la, sans rien entreprendre.'}` : req.prompt;
     const { name, names, release } = holdName(req.name);
     let session: Session;
     try {
       const spawned = await spawnSession({ tool: req.tool, args: [...modeArgs({ tool: req.tool, autonomy: given?.autonomy, agyModeArgs: req.agyModeArgs }), ...launchArgs({ ...req, ...(prompt ? { prompt } : {}), dirs })], name, cwd, tmux, now, env,
-        prepare: id => { if (given?.text) keepGiven(id, given.text); else dropText(id); },
+        prepare: id => { if (given) placeGiven(id, given); if (given?.text) keepGiven(id, given.text); else dropText(id); },
         taken: { names, ids: store.all().map(s => s.id) } });
       session = { ...spawned, ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...recordOf(given),
         // Its first prompt opens with the role: what the session is about is its mission.
@@ -2461,8 +2474,21 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       case 'role.delete': {
         const r = deleteRole({ target: msg.target, base: msg.base, by: 'toi', at: now() });
         if ('reason' in r) return reply({ type: 'role.result', rid: msg.rid, ...r });
+        // What was proposed about a file that is gone has no answer left: closed, its author told.
+        const gone = new Set(r.removed.map(t => JSON.stringify(t)));
+        const about = (t: RoleTarget) => gone.has(JSON.stringify(t)) || (msg.target.kind === 'role' && t.kind === 'complement' && t.role === msg.target.role);
+        for (const t of tasks.all()) if (t.role && openDecision(t) && about(t.role.target)) tasks.run({ type: 'task.cmd', rid: msg.rid, by: LEDGE_GIVER, op: 'cancel', task: t.id, text: 'l’utilisateur a supprimé ce fichier' });
         reply({ type: 'role.result', rid: msg.rid });
         return broadcast({ type: 'role.changed' });
+      }
+      case 'role.answer': {
+        const t = tasks.all().find(x => x.id === msg.task);
+        if (!t?.role || t.owner !== LEDGE_GIVER || taskClosed(t)) return reply({ type: 'role.result', rid: msg.rid, code: 'unknown', reason: `aucune proposition de rôle en attente : ${msg.task}` });
+        const { yes, source } = msg.choice;
+        const why = yes ? changeRefusal({ target: t.role.target, source: source ?? t.role.source, base: msg.base }) : undefined;
+        if (why) return reply({ type: 'role.result', rid: msg.rid, ...why });
+        const r = tasks.run({ type: 'task.cmd', rid: msg.rid, by: LEDGE_GIVER, op: 'done', task: t.id, text: yes ? 'oui' : 'non' }, { yes, source, base: msg.base });
+        return reply({ type: 'role.result', rid: msg.rid, ...(r.reason !== undefined ? { code: 'unknown' as const, reason: r.reason } : { result: r.task?.result ?? '' }) });
       }
       case 'folder.list': return reply(await listFolder(msg.path, opts.home, msg.requestId));
       case 'folder.create': {
@@ -2895,6 +2921,12 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         if (msg.brain) {
           const pending = tasks.all().filter(t => t.giver === msg.by && t.brain && !taskClosed(t)).length;
           const why = msg.op === 'give' ? await checkProposal(msg.brain, pending, notesDir()) : 'une proposition de note se donne (give)';
+          if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
+        }
+        // A proposal about a role (roles spec §5.4), against the file as it is now.
+        if (msg.role) {
+          const pending = tasks.all().filter(t => t.giver === msg.by && t.role && !taskClosed(t)).length;
+          const why = msg.op === 'give' ? unknownProject(msg.role.target) ?? checkRoleProposal(msg.role, pending) : 'une proposition de rôle se donne (give)';
           if (why) return reply({ type: 'task.result', rid: msg.rid, reason: why });
         }
         const route = async (): Promise<TaskResultMsg> => {
