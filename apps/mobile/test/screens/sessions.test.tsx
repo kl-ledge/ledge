@@ -55,8 +55,9 @@ describe('Sessions (m2-sessions.html §1)', () => {
     expect(screen.getAllByRole('region').flatMap(r => [...r.querySelectorAll('.avatar')]).every(x => x.querySelector('svg'))).toBe(true);
     expect(ida).toHaveTextContent('Disponible');
     expect(rows('skyline')[1]).toHaveTextContent(/Terminée à \d\d:\d\d/);
-    // Neither the context's percentage nor the branch.
-    expect(document.body).not.toHaveTextContent(/%|term-webgl/);
+    // The branch, not the context's percentage.
+    expect(document.body).toHaveTextContent('term-webgl');
+    expect(document.body).not.toHaveTextContent('%');
   });
 
   it('the head: « Agents », Réglages and « Nouvelle session » on a phone; no filter', () => {

@@ -6,6 +6,7 @@ import { LONG_PRESS_MS } from '../../src/screens/longPress';
 import { Home } from '../../src/agents/Home';
 import { pending, session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
+import { groupOf } from '../../src/screens/SessionMore';
 import { setup } from './setup';
 
 // Issue #16 on the phone (docs/mockups/ledge-reorder.html, cards 6 and 7, design-ux d49d1c6e and effaa3f5): the PC's kept order
@@ -57,6 +58,46 @@ describe('the kept order (card 7)', () => {
     old.deliver(fleet({ ledge: ['ida', 'nova', 'pim'] }, false));
     render(<Home store={old.store} />);
     expect(rows('ledge')).toEqual(['pim', 'nova', 'ida']);
+  });
+});
+
+describe('a project\'s worktrees', () => {
+  const PC: PhoneProject[] = [{ id: 'atelier', name: 'Atelier de fleurs', color: 'blue' }, { id: 'skyline', name: 'skyline', color: 'green' }];
+  // `project` is the folder's name: each worktree has its own.
+  const trees = (projects: PhoneProject[], caps = {}) => ({
+    ...snapshot([
+      session('otto', { name: 'Otto', project: 'fleurs', projectId: 'atelier', branch: 'main', startedAt: at(1) }),
+      session('pim', { name: 'Pim', project: 'panier', projectId: 'atelier', branch: 'feat/panier', startedAt: at(2) }),
+      session('ida', { name: 'Ida', project: 'panier-tests', projectId: 'atelier', branch: 'feat/panier-tests', startedAt: at(3) }),
+      session('bix', { name: 'Bix', project: 'notes', startedAt: at(4) }), session('lu', { name: 'Lu', project: 'brouillon', startedAt: at(5) })
+    ].map(s => ({ ...s, ...(projects.length ? {} : { projectId: undefined }) }))),
+    daemon: { version: '0.99.0', name: 'PC', ...caps }, projects
+  } as PhoneServerMessage);
+  const names = () => screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
+
+  it.each([{ atelier: true }, { atelier: true, sessionOrder: true }])('are under the one project, by its own name; the rest under « Sans projet »: %o', caps => {
+    const t = setup();
+    t.deliver(trees(PC, caps));
+    render(<Home store={t.store} />);
+    expect(names()).toEqual(['Atelier de fleurs', 'Sans projet']);
+    expect(rows('Atelier de fleurs')).toEqual(['otto', 'pim', 'ida']);
+    expect(rows('Sans projet')).toEqual(['bix', 'lu']);
+    // Each says its branch, by its last word; out of Git, nothing.
+    expect(screen.getByTitle('feat/panier-tests')).toHaveTextContent(/^panier-tests$/);
+    expect(screen.getByRole('link', { name: /Bix/ })).not.toHaveTextContent('Branche');
+  });
+
+  it('a PC that does not send its projects: by folder, as before', () => {
+    const t = setup();
+    t.deliver(trees([]));
+    render(<Home store={t.store} />);
+    expect(names()).toEqual(['fleurs', 'panier', 'panier-tests', 'notes', 'brouillon']);
+  });
+
+  it('« Écrire au groupe » writes to the whole project, and says its name', () => {
+    const s = (trees(PC) as unknown as { sessions: Parameters<typeof sessionGroups>[0] }).sessions;
+    expect(groupOf(s[1]!, s, PC)).toEqual({ name: 'Atelier de fleurs', ids: ['otto', 'pim', 'ida'] });
+    expect(groupOf(s[3]!, s, PC)).toEqual({ name: 'Sans projet', ids: ['bix', 'lu'] });
   });
 });
 

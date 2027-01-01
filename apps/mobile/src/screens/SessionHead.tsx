@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { navigate } from '../router';
 import { copy } from '../copy';
 import { closeHeld } from '../model/sessionEnd';
-import { dotOf } from '../model/sessions';
+import { dotOf, projectName } from '../model/sessions';
 import { useMobile, type MobileStore } from '../state/store';
 import { iconButtonClass } from '../ui/Button';
 import { BackLink } from '../ui/Header';
@@ -37,7 +37,7 @@ export function SessionHead({ store, session, current, onLeave, onReconnect, dis
   // Upright, the terminal has the whole width (t-tablette.html §3, Q93): its head says where the session works, as the thread's on its side.
   const wide = useWide();
   const side = useWideSide();
-  const where = current === 'terminal' && wide && !side ? [session.project, session.branch].filter(Boolean).join(' · ') || undefined : undefined;
+  const where = current === 'terminal' && wide && !side ? [projectName(session, state.projects), session.branch].filter(Boolean).join(' · ') || undefined : undefined;
   const closable = !!state.daemon?.sessionClose && !session.readOnly;
   const shut = closeHeld(session, state.ops, state.daemon?.boot ?? null, now);
   return (
@@ -71,7 +71,7 @@ export function SessionActions({ store, session, onDone, order }: { store: Mobil
   const [pane, setPane] = useState<'menu' | 'model' | 'close'>('menu');
   const closable = !!state.daemon?.sessionClose && !session.readOnly;
   const shut = closeHeld(session, state.ops, state.daemon?.boot ?? null, now);
-  const who = session.rig ? copy.sessions.seatOf(session.rig.role ?? session.name, session.rig.name) : session.project;
+  const who = session.rig ? copy.sessions.seatOf(session.rig.role ?? session.name, session.rig.name) : projectName(session, state.projects);
   const go = (r: Parameters<typeof navigate>[0]) => { onDone(); navigate(r); };
   if (pane === 'model') return modelSwitchable(state.daemon, session) ? <ChangeSheet store={store} session={session} onClose={onDone} /> : null;
   if (pane === 'close') return <EndSheet store={store} session={session} mode="close" onClose={onDone} onSent={onDone} />;

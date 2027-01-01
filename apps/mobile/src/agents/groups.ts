@@ -44,7 +44,7 @@ export function homeGroups(sessions: readonly PhoneSession[], { now, projects, k
   /** The PC sends its missions: OpenRig's seats are under « OpenRig ». */ seatsElsewhere?: boolean;
 }): HomeGroup[] {
   const colors = new Map(projects.map(p => [p.id, PROJECT_COLORS[p.color]]));
-  return sessionGroups(homeSessions(sessions, decisions, seatsElsewhere), kept).map(g => {
+  return sessionGroups(homeSessions(sessions, decisions, seatsElsewhere), kept, projects).map(g => {
     const color = g.project ? colors.get(g.project) : undefined;
     const rows = g.sessions.map(session => ({ session, view: viewOf(session, now, decisions.get(session.id)) }));
     return {

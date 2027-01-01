@@ -3,11 +3,15 @@ import type { PhoneSession, PhoneTask } from '@ledge/protocol';
 import { copy } from '../copy';
 import { ageLabel } from '../model/requests';
 import { AgentAvatar } from '../ui/AgentAvatar';
+import { Icon } from '../ui/icons';
 import { AgentTitle } from '../ui/NameCut';
 import type { AgentView } from './standing';
 
 /** « 3 min », « 2 h »; under a minute, « à l'instant ». */
 const since = (iso: string, now: number): string => (now - Date.parse(iso) < 60_000 ? copy.home.now : ageLabel(iso, now));
+
+/** « feat/panier » → « panier ». */
+const shortBranch = (branch: string): string => branch.split('/').filter(Boolean).pop() ?? branch;
 
 /** A decision whose session is no longer listed, in the same row as an agent who waits: who asked, since when, and the question. */
 export function DecisionRow({ task, now, href, selected = false, stale = false }: { task: PhoneTask; now: number; href: string; selected?: boolean; stale?: boolean }) {
@@ -57,6 +61,8 @@ export function AgentRow({ session: s, view, now, href, selected = false, presse
               {text && <span className={`text-body [overflow-wrap:anywhere] ${standing === 'waiting' ? 'line-clamp-3' : 'line-clamp-2'} ${colour}`}>{text}</span>}
               {doing && <span className="truncate text-small text-muted"><em className="font-semibold text-info not-italic">{doing.verb}</em>{doing.detail && <span className="ml-1.5"> {doing.detail}</span>}</span>}
             </>}
+        {/* In one project, what tells two agents apart. A seat's rig says where it works. */}
+        {s.branch && !s.rig && <span className="flex min-w-0 items-center gap-1 text-small text-muted"><Icon name="branch" className="size-3.5 flex-none" /><span className="sr-only">{copy.detail.branch} </span><span className="truncate" title={s.branch}>{shortBranch(s.branch)}</span></span>}
       </span>
     </a>
   );
