@@ -107,6 +107,19 @@ describe('threadItems', () => {
     expect(threadItems([reply('r1', 9, 'Je regarde.')], s(), lost).map(i => i.key)).toEqual(['r1']);
   });
 
+  it('the same word sent again is said once, even when the first one has left the PC\'s window', () => {
+    const sent = (op: string, m: number): Op => ({ op, message: { type: 'session.reply', op, id: 'a', text: 'Oui', expect: null }, phase: 'applied', at: T(m) });
+    const now = Date.parse(T(20)) + 5_000;
+    // « Oui » at 2 is no longer listed: it must not take the prompt of the one at 10, nor that one the prompt of the last.
+    const sentAll = ops(sent('o1', 2), sent('o2', 10), sent('o3', 20));
+    const items = threadItems([reply('r0', 5, 'Prête.'), prompt('p2', 10, 'Oui'), reply('r2', 11, 'Fait.'), prompt('p3', 20, 'Oui')], s(), sentAll, now);
+    expect(items.map(i => i.key)).toEqual(['r0', 'p2', 'r2', 'p3']);
+    expect(items.filter(i => i.kind === 'me').map(i => i.kind === 'me' && i.delivery)).toEqual(['taken', 'taken']);
+    // Before the PC lists the last one, it is still shown, after the earlier one.
+    const waiting = threadItems([reply('r0', 5, 'Prête.'), prompt('p2', 10, 'Oui'), reply('r2', 11, 'Fait.')], s(), sentAll, now);
+    expect(waiting.map(i => i.key)).toEqual(['r0', 'p2', 'r2', 'o3']);
+  });
+
   it('recognizes its instruction in the PC\'s prompt despite surrounding spaces, or shortened by the PC', () => {
     expect(threadItems([prompt('p', 6, '  Lance les tests\n')], s(), ops(instruction({ phase: 'applied' })))).toMatchObject([{ key: 'p', delivery: 'taken' }]);
     expect(threadItems([prompt('p', 6, 'Lance les')], s(), ops(instruction({ phase: 'applied' })), Date.now(), ['p'])).toMatchObject([{ key: 'p', delivery: 'taken' }]);
