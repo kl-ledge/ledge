@@ -123,7 +123,6 @@ for (const lang of ['fr', 'en'] as const) {
         const field = page.getByLabel(C.thread.composer.label('Rex'));
         await field.fill('!git log -5');
         await expect(page.locator('.sh-note')).toContainText(S.note('Rex'));
-        await expect(page.getByRole('group', { name: C.thread.composer.quickLabel })).toHaveCount(0);
         await expect(page.getByRole('button', { name: C.images.attach })).toBeDisabled();
         await shot(page, `tel-saisie-${n}`);
         await page.getByRole('button', { name: S.run }).click();

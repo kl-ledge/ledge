@@ -190,7 +190,7 @@ describe('the live terminal screen', () => {
     return { ...t, xt };
   }
 
-  it('upright, its head says where the session works and its foot is the phone\'s; on its side neither (t-tablette.html §3, Q93)', async () => {
+  it('the chat\'s head; the banner says the project, the foot the branch, and on a tablet on its side the project too', async () => {
     const { TerminalLive } = await import('../../src/screens/TerminalLive');
     const media = (q: (s: string) => boolean) => { globalThis.matchMedia = ((s: string) => ({ matches: q(s), media: s, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia; };
     try {
@@ -198,13 +198,16 @@ describe('the live terminal screen', () => {
       const t = page({ terminal: true }, undefined, 'working', 'feat/x');
       const kai = () => t.store.getState().sessions.get('a')!;
       const upright = render(<TerminalLive store={t.store} link={t.link} session={kai()} storage={t.storage} makeScreen={t.xt.make} />);
-      expect(screen.getByText('billing-api · feat/x')).toBeInTheDocument();
+      const head = document.querySelector<HTMLElement>('.chat-head')!;
+      expect(head).toHaveTextContent('Kai');
+      expect(head).toHaveTextContent('Au travail');
+      expect(screen.getByRole('main')).toHaveTextContent('billing-api');
       expect(screen.getByRole('contentinfo', { name: 'État de Kai' })).toHaveTextContent('feat/x');
       expect(screen.getByRole('contentinfo', { name: 'État de Kai' })).not.toHaveTextContent('billing-api');
       upright.unmount();
       media(s => !s.includes('pointer'));
       render(<TerminalLive store={t.store} link={t.link} session={kai()} storage={t.storage} makeScreen={t.xt.make} />);
-      expect(screen.queryByText('billing-api · feat/x')).toBeNull();
+      expect(screen.getByRole('contentinfo', { name: 'État de Kai' })).toHaveTextContent('billing-api');
     } finally {
       media(() => false);
     }

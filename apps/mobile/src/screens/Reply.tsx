@@ -7,7 +7,7 @@ import type { Op } from '../state/operations';
 import { useBusy } from '../useBusy';
 import { Notice } from '../ui/Notice';
 import type { Attachments } from '../ui/useAttachments';
-import { buttonClass, chipClass } from '../ui/Button';
+import { buttonClass } from '../ui/Button';
 import { MessageField } from '../ui/MessageField';
 import { SlashList } from '../ui/SlashList';
 
@@ -62,7 +62,7 @@ export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft
     el.setSelectionRange(el.value.length, el.value.length);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // « / » at the head of the draft: the agent's commands in the place of the quick instructions, asked once it is typed.
+  // « / » at the head of the draft: the agent's commands over the field, asked once it is typed.
   const query = slash && composer.enabled && !dialog ? slashQuery(draft) : null;
   const open = query !== null;
   useEffect(() => { if (open) slash?.ask(); }, [open]);
@@ -98,13 +98,6 @@ export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft
         </div>
       )}
       {open && <SlashList listing={slash!.listing} query={query} matches={matches} tool={slash!.tool} name={name} onPick={pick} />}
-      {!open && composer.enabled && !shell && (
-        <div role="group" aria-label={C.quickLabel} className="flex gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none]">
-          {C.quick.map(q => (
-            <button key={q} type="button" onClick={() => { onDraft(q); ref.current?.focus(); }} className={`${chipClass()} whitespace-nowrap`}>{q}</button>
-          ))}
-        </div>
-      )}
       {note}
       <div className={shell ? 'sh-field' : undefined}>
         <MessageField

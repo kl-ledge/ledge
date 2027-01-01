@@ -11,6 +11,7 @@ import { localStore } from '../state/storage';
 import { useMobile, type MobileStore } from '../state/store';
 import { Sheet } from '../ui/Dialog';
 import { Icon } from '../ui/icons';
+import { projectName } from '../model/sessions';
 import { DetailHeader, kitButtonClass } from '../ui/kit/Controls';
 import { Dot } from '../ui/kit/marks';
 import { MODEL_TITLE_ID, ModelSheet } from '../ui/ModelSheet';
@@ -191,7 +192,7 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
   const holder = nameRefused ? nameHolder(live, typed) : undefined;
   const nameError = !nameRefused ? null
     : !holder ? L.nameReserved
-    : holder.name.toLowerCase() === clean.toLowerCase() && holder.project ? L.nameTaken(clean, holder.project)
+    : holder.name.toLowerCase() === clean.toLowerCase() && holder.project ? L.nameTaken(clean, projectName(holder, projects))
     : L.nameTakenBy(clean, holder.name);
 
   const agent = copy.tools[tool];

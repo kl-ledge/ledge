@@ -92,3 +92,8 @@
   .or-wide[data-open] > .or-teams, .or-wide[data-open] > .or-board { margin-right: 0; padding-right: 468px; }
 }
 .split-detail [data-back="teams"] { display: none; }
+
+/* A phone with a question to answer: who the words go to is in the field itself, and is chosen once one writes. */
+@media (max-width: 767px) {
+  .or-mission:has(.or-need[data-tone="mine"]) .or-write:not(:focus-within):has(textarea:placeholder-shown) > label { display: none; }
+}

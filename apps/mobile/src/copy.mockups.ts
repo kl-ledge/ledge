@@ -25,6 +25,6 @@ export const mockupsFr = {
   },
   reply: (agent: string) => `Répondre à ${agent}`, write: (agent: string) => `Écrire à ${agent}`, send: 'Envoyer',
   notSent: 'Le message n’est pas parti. Il reste dans le champ.',
-  answerInChat: 'Répondre dans le chat', toChat: 'Retour au chat', toMission: 'Retour à la mission'
+  answerInChat: 'Répondre dans le chat', toChat: 'Retour au chat', toMission: 'Retour à la mission', toAsk: 'Retour à la demande'
 };
 export type MockupsCopy = typeof mockupsFr;

@@ -360,19 +360,6 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
   );
 }
 
-/** « Fil · Terminal » in a session's head (§3): the two views of one session, each its own screen. */
-export function ViewToggle({ sessionId, current, onLeave }: { sessionId: string; current: 'thread' | 'terminal'; /** Before going to the other view: it keeps this one's place. */ onLeave?: () => void }) {
-  const V = copy.sessions.view;
-  // 12 px on a phone (Q84 A): with « Thread », wider than « Fil », 14 left an ended session's English date 4 px short.
-  const tab = 'grid h-11 place-items-center px-3 tablet:px-3.5 text-small font-medium text-muted aria-[current=page]:bg-raised aria-[current=page]:text-fg';
-  return (
-    <nav aria-label={V.label} className="flex flex-none overflow-hidden rounded-lg border border-input">
-      <a href={href({ name: 'thread', sessionId })} onClick={current === 'thread' ? undefined : onLeave} aria-current={current === 'thread' ? 'page' : undefined} className={tab}>{V.thread}</a>
-      <a href={href({ name: 'terminal', sessionId })} onClick={current === 'terminal' ? undefined : onLeave} aria-current={current === 'terminal' ? 'page' : undefined} className={tab}>{V.terminal}</a>
-    </nav>
-  );
-}
-
 /**
  * The session's foot (§3, §4): its model (a tap opens « Modèle et effort » when the phone can change it), its context in percent,
  * amber past « Contexte max », its branch, or its folder without Git. What is not known is not there.

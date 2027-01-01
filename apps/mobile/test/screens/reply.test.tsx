@@ -36,26 +36,17 @@ describe('an instruction from the phone', () => {
     expect(t.of('session.reply')).toEqual([]);
   });
 
+  it('has no instruction ready over the field: the person writes their own', () => {
+    opened();
+    const foot = screen.getByLabelText('Message pour Kai').closest('footer')!;
+    expect(within(foot).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Joindre une image', 'Envoyer à Kai']);
+  });
+
   it('a trailing line break is not counted against it', () => {
     const t = opened();
     fireEvent.change(screen.getByLabelText('Message pour Kai'), { target: { value: 'Lance les tests\n' } });
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Kai' }));
     expect(t.of('session.reply')).toMatchObject([{ text: 'Lance les tests' }]);
-  });
-
-  it.each([
-    ['fr', 'Consignes rapides', 'Envoyer à Kai', ['Montre le diff', 'Lance les tests', 'Explique les changements']],
-    ['en', 'Quick instructions', 'Send to Kai', ['Show the diff', 'Run the tests', 'Explain the changes']]
-  ] as const)('a quick reply is sent in the words it shows, in %s', (lang, group, send, words) => {
-    setLang(lang);
-    try {
-      const t = opened();
-      const replies = within(screen.getByRole('group', { name: group })).getAllByRole('button');
-      expect(replies.map(b => b.textContent)).toEqual(words);
-      fireEvent.click(replies[0]!);
-      fireEvent.click(screen.getByRole('button', { name: send }));
-      expect(t.of('session.reply')).toMatchObject([{ text: words[0] }]);
-    } finally { setLang('fr'); }
   });
 
   it('takes Enter as send, never as a line break', () => {
@@ -88,12 +79,3 @@ describe('an agent at work', () => {
   });
 });
 
-describe('the quick row', () => {
-  it('no empty quick row when the composer is off', () => {
-    const t = setup();
-    t.deliver(snapshot([session('a', { name: 'Kai', state: 'starting', canSwitch: true })]));
-    render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
-    act(() => t.deliver({ type: 'session.thread', id: 'a', items: [], cut: [], more: false }));
-    expect(screen.queryByRole('group', { name: 'Consignes rapides' })).toBeNull();
-  });
-});

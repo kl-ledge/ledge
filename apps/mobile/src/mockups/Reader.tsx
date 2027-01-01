@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copy, locale } from '../copy';
 import { composerState, MESSAGE_MAX } from '../model/thread';
+import { parseRoute } from '../router';
 import { askedBy } from '../screens/TaskFoot';
 import { replyProblem } from '../screens/Reply';
 import { loadDraft, saveDraft } from '../state/drafts';
@@ -171,7 +172,7 @@ export function Reader({ m, layer, storage }: { m: MockupsValue; layer: Extract<
       </div>
       {sessionId
         ? <Answer m={m} sessionId={sessionId} storage={storage} />
-        : <footer className="mk-foot"><button type="button" className={kitButtonClass({ className: 'mk-foot-button' })} onClick={() => m.layers.leave()}>{C.toMission}</button></footer>}
+        : <footer className="mk-foot"><button type="button" className={kitButtonClass({ className: 'mk-foot-button' })} onClick={() => m.layers.leave()}>{parseRoute(location.hash).name === 'ask' ? C.toAsk : C.toMission}</button></footer>}
     </div>,
     document.body
   );

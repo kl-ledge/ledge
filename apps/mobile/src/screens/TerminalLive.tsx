@@ -4,6 +4,7 @@ import type { PhoneSession } from '@ledge/protocol';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { copy } from '../copy';
 import type { PhoneLink } from '../link/link';
+import { projectName } from '../model/sessions';
 import { href } from '../router';
 import { localStore } from '../state/storage';
 import { useMobile, type MobileStore } from '../state/store';
@@ -208,12 +209,12 @@ export function TerminalLive({ store, link, session, storage, makeScreen }: {
 
   return (
     <>
-      <SessionHead store={store} session={session} current="terminal" onLeave={leave} model={model} onModel={setModel}
+      <SessionHead store={store} session={session} onLeave={leave} model={model} onModel={setModel}
         display={phase === 'live' || offline ? { value: mode === 'readable' ? L.readable : L.fit, onToggle: () => pick(mode === 'readable' ? 'fit' : 'readable') } : undefined} />
       <main className="flex min-h-0 flex-1 flex-col pt-2">
         {/* The banner (§6): the project, the state in the app's words, the size; « Rendre la main » while at the keyboard. Dark in both themes. */}
         <div className={`flex min-h-11 flex-none items-center gap-2 rounded-t-card bg-term-bg px-3 text-meta text-term-fg ${held ? 'border-2 border-b-0 border-info' : 'border border-b-0 border-line'}`}>
-          {!lastMinute && <span className="min-w-0 truncate font-mono">{session.project}</span>}
+          {!lastMinute && <span className="min-w-0 truncate font-mono">{projectName(session, state.projects)}</span>}
           <span role="status" className={`flex-none rounded-[6px] px-2 py-0.5 font-medium ${held ? 'bg-info text-white' : offline ? 'text-attention' : phase === 'live' ? 'text-ok' : 'text-muted'}`}>
             {lastMinute ? L.heldLeft(left(heldLeft)) : status}
           </span>

@@ -40,11 +40,3 @@ export function IconButton({ label, variant = 'ghost', round = false, large = fa
 
 export const iconButtonClass = ({ variant = 'ghost', round = false, large = false, className }: { variant?: ButtonVariant; round?: boolean; large?: boolean; className?: string | undefined } = {}): string =>
   [BASE, variant === 'ghost' ? ICON_GHOST : VARIANT[variant], large ? 'size-12' : 'size-11', 'flex-none p-0', round ? 'rounded-full' : '', className ?? ''].filter(Boolean).join(' ');
-
-/**
- * A chip: a quick reply, a suggestion, or a filter. A filter says whether it is on with `pressed`; a chip without it is
- * an action.
- */
-export const chipClass = (pressed?: boolean): string =>
-  `inline-flex min-h-11 flex-none items-center rounded-full border px-3.5 text-body font-medium transition-colors duration-100 active:bg-raised ${
-    pressed === undefined ? 'border-line bg-surface text-fg' : pressed ? 'border-fg/25 bg-raised text-fg' : 'border-transparent text-muted'}`;

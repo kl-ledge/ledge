@@ -221,16 +221,15 @@ for (const [size, width, height] of SIZES) {
       }
     });
 
-    if (size === 'upright') test('a short name keeps its width in a terminal head, and a long branch gives way', async ({ page }) => {
+    if (size === 'upright') test('a short name keeps its width in a terminal head', async ({ page }) => {
       await page.setViewportSize({ width: 1024, height: 1366 });
       await open(page, 'light', fleet(7).map(s => (s.id === 's04' ? { ...s, name: 'Nova', branch: 'feat/mobile-rework-atelier-avec-un-nom-long' } : s)) as PhoneSession[]);
       for (const width of [1024, 820]) {
         await page.setViewportSize({ width, height: 1366 });
         await page.evaluate(() => { location.hash = '#/terminal/s04'; });
-        const name = page.locator('header b', { hasText: 'Nova' });
+        const name = page.locator('.chat-head h1', { hasText: 'Nova' });
         await expect(name).toBeVisible();
         expect(await name.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
-        expect(await name.evaluate(b => b.getBoundingClientRect().right <= b.nextElementSibling!.getBoundingClientRect().left)).toBe(true);
         await shot(page, `tete-terminal-${width}`);
       }
     });
