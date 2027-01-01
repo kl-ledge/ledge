@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.99.1 - 2027-01-01
+
+### Corrections
+
+- **Le téléphone range bien tes agents par projet.** Ceux qui travaillent dans un dossier à part (un worktree) avaient chacun leur groupe, sur l'accueil comme dans l'Atelier. Ils sont réunis sous le nom de leur projet, et « Écrire au groupe » écrit à tout le projet.
+- **La branche de chaque agent est de retour** sur l'accueil du téléphone et de la tablette.
+
 ## 0.99.0 - 2027-01-01
 
 ### Nouveautés
