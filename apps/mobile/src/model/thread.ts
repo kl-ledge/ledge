@@ -86,6 +86,9 @@ function eventLabel(item: Extract<PcItem, { kind: 'permission' }>, sessionId: st
 /** How long a taken instruction is said to be taken « à l’instant », and keeps the composer closed. */
 export const TAKEN_WINDOW = 20_000;
 
+/** How far the phone's clock may run ahead of the PC's: a row listed earlier than that before an instruction is not its own. */
+const CLOCK_SLACK = 10_000;
+
 /** Whether the PC's prompt is this phone's instruction: the same text but for the spaces around it, or its start when the PC shortened it. */
 const sameText = (prompt: string, sent: string, shortened: boolean) => {
   const p = prompt.trim(), m = sent.trim();
@@ -107,17 +110,20 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
   const shortened = new Set(cut);
   const mark = (id: string) => shortened.has(id) ? { cut: true as const } : {};
   const mine = messagesOf(session.id, ops);
-  // Each applied instruction is consumed by the first prompt of the same text the PC shows, so it is never said twice.
+  // Each applied instruction is consumed by the first prompt of the same text the PC lists from its sending on, so it is never said
+  // twice. The newest choose first: an old « Oui » whose prompt left the PC's window must not take the prompt of a later « Oui ».
   const claimed = new Set<string>();
   const shown = new Set<string>();
-  for (const o of mine) {
+  for (const o of [...mine].reverse()) {
     if (o.phase !== 'applied') continue;
+    const from = Date.parse(o.at) - CLOCK_SLACK;
+    const free = (i: PcItem) => !claimed.has(i.id) && Date.parse(i.at) >= from;
     const ids = o.message.attachments ?? [];
     // A « ! » the PC ran never shows as a prompt but as its shell item: the one of the same command.
     const command = shellCommand(session.tool, o.message.text);
     const hit = command !== null
-      ? items.find(i => i.kind === 'shell' && i.command.trim() === command && !claimed.has(i.id))
-      : items.find(i => i.kind === 'prompt' && sameText(i.text, o.message.text, shortened.has(i.id)) && !claimed.has(i.id) && sameIds(i.images?.map(x => x.id) ?? [], ids));
+      ? items.find(i => i.kind === 'shell' && i.command.trim() === command && free(i))
+      : items.find(i => i.kind === 'prompt' && sameText(i.text, o.message.text, shortened.has(i.id)) && free(i) && sameIds(i.images?.map(x => x.id) ?? [], ids));
     if (hit) { claimed.add(hit.id); shown.add(o.op); }
     // Several instructions waiting for the end of a turn may reach the agent as one prompt, a line each.
     else if (o.midTurn && items.some(i => i.kind === 'prompt' && Date.parse(i.at) >= Date.parse(o.at) && i.text.split('\n').some(l => l.trim() === o.message.text.trim()))) shown.add(o.op);
