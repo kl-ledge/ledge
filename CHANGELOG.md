@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.98.4 - 2027-01-01
+
+### Corrections
+
+- **Un mot envoyé plusieurs fois, comme « Oui », ne s'affiche plus en double sur le téléphone.** Il n'était envoyé qu'une fois : seul l'affichage se trompait.
+- **Ledge sollicite moins le processeur quand OpenRig tourne.** Il ne relit plus tout l'état d'OpenRig toutes les 5 secondes.
+
 ## 0.98.3 - 2027-01-01
 
 ### Corrections
