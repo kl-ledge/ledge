@@ -651,7 +651,7 @@ S'ouvre par `Ctrl+N` dans Ledge, sauf dans un terminal (depuis une fenêtre dét
 - **Nom :** dans le titre, celui que Ledge donnera. Un clic ou `F2` le change.
 - **Projet :** le bouton de gauche, avec la branche ; son menu montre les dossiers de chaque projet sur chaque machine, et « Nouveau projet ».
 - **Agent :** le bouton de droite. Son menu montre Claude Code, Codex, Cursor Agent, Antigravity CLI et OMP, avec la limite d'usage de leur compte quand Ledge la lit, puis le modèle, l'effort et, pour OMP seulement, les permissions. Le bouton rappelle un modèle ou un effort choisi, et la limite quand elle dépasse le seuil d'alerte.
-- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Ce qui empêche le lancement est écrit à gauche du bouton.
+- **Lancer :** la flèche à côté choisit où ouvrir la session, dans le groupe actif ou à droite. Depuis l'Atelier, « Lancer » n'ouvre pas d'onglet : on y reste, la vue va au nouvel agent, et un clic sur lui ouvre son chat ; la flèche permet quand même d'ouvrir un onglet. Ce qui empêche le lancement est écrit à gauche du bouton.
 - **Dictée :** le premier message a le micro et le raccourci du champ de réponse (voir Session › La dictée) ; Échap y annule la dictée sans fermer la fenêtre, et Entrée pendant l'écoute lance la session avec le texte final.
 
 Y renvoyer l'utilisateur pour lancer lui-même une session avec des réglages précis.

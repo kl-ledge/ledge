@@ -23,7 +23,7 @@ async function pickAgent(user: ReturnType<typeof userEvent.setup>, form: ReturnT
 const launchButton = (form: ReturnType<typeof within>) => form.getByRole('button', { name: /Launch/ });
 
 describe('launching', () => {
-  it('one launch at a time; launched: the form closes, the session opens in its tab, the notice names agent and project', async () => {
+  it('one launch at a time; launched: the form closes, the Atelier it was asked from stays in front, the notice names agent and project', async () => {
     const { d, user, form } = await openLaunch({ list: false });
     await user.type(form.getByRole('textbox', { name: 'First message' }), 'Relis la PR');
     await pickAgent(user, form, /^Codex/);
@@ -41,8 +41,9 @@ describe('launching', () => {
     d.releaseLaunch();
     await waitFor(() => expect(dialog()).toBeNull());
     expect(screen.getByText(`${name} is starting in the Ledge project.`)).toBeVisible();
-    // The IDE opens the launched session in its tab (where the modal said: the active group).
-    await waitFor(() => expect(screen.queryAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-selected') === 'true')).toHaveAccessibleName(name));
+    // The Atelier shows the launched agent: no tab opens for it.
+    await waitFor(() => expect(screen.queryAllByRole('tab').find(t => t.closest('.dv-tabs-container') && t.getAttribute('aria-selected') === 'true')).toHaveAccessibleName('Atelier'));
+    expect(screen.queryAllByRole('tab').filter(t => t.closest('.dv-tabs-container')).map(t => t.getAttribute('aria-label'))).not.toContain(name);
     expect(launches(d)).toHaveLength(1);
   }, 30_000);
 

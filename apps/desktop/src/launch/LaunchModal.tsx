@@ -74,6 +74,7 @@ export function LaunchModal(p: {
     return r ? takeRow(f, projects, r) : withPick(f, loadPick(f.project, f.tool));
   });
   const [where, setWhere] = useState<LaunchWhere>(p.where);
+  const [stay] = useState(p.where === 'stay');
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { field.current?.focus(); }, []);
@@ -320,7 +321,7 @@ export function LaunchModal(p: {
         {listening && !nameError ? <ListenRow dictation={voice} /> : (
           <p id={lbl('sub')} className={cls('launch-modal-say', bad && 'bad')} role={bad ? 'alert' : unheard || lostRole ? 'status' : undefined}>{bad ?? hint}</p>
         )}
-        <LaunchButton where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null || roleStop !== null} />
+        <LaunchButton stay={stay} where={where} onWhere={setWhere} busy={launching} disabled={refused || !!missing || unavailable !== null || notHere !== null || roleStop !== null} />
       </div>
     </form>
   );

@@ -62,8 +62,14 @@ describe('launch modal model', () => {
     expect(agentLimit([group('a', 'claude', ['local'], null)], 'claude', 'local', 0.8, NOW)).toBeNull();
   });
   it('openWhere: « + » always opens in the active pane; the others follow the setting', () => {
-    expect(openWhere('right', 'plus')).toBe('active');
-    expect(openWhere('right', 'other')).toBe('right');
-    expect(openWhere('active', 'other')).toBe('active');
+    expect(openWhere('right', 'plus', false)).toBe('active');
+    expect(openWhere('right', 'other', false)).toBe('right');
+    expect(openWhere('active', 'other', false)).toBe('active');
+  });
+
+  it('openWhere: with the Atelier in front, the launch stays there, whatever the door and the setting', () => {
+    expect(openWhere('right', 'plus', true)).toBe('stay');
+    expect(openWhere('right', 'other', true)).toBe('stay');
+    expect(openWhere('active', 'other', true)).toBe('stay');
   });
 });

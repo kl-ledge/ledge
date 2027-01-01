@@ -1736,7 +1736,7 @@ export const en: Messages = {
       limitHead: '5 h limit', limitOver: { month: 'month', seven_day: 'week' }, unread: 'not read', limitTag: (pct) => `limit ${pct} %`,
       limitNames: { five_hour: '5 h limit', month: 'monthly limit', seven_day: 'weekly limit' },
       limitNear: (limit, agent, reached, reset) => `${agent}’s ${limit} ${reached ? 'is reached' : 'is nearly reached'}${reset ? ` · resets ${reset}` : ''}`,
-      offline: 'offline', launch: 'Launch', launchActive: 'Launch in the active group', launchRight: 'Launch on the right', whereToOpen: 'Where to open it', launchKeys: 'Ctrl Enter',
+      offline: 'offline', launch: 'Launch', launchStay: 'Launch and stay in the Atelier', launchActive: 'Launch in the active group', launchRight: 'Launch on the right', whereToOpen: 'Where to open it', launchKeys: 'Ctrl Enter',
       name: 'Name', renameTip: 'Rename', editHint: (n) => `Enter keeps the name · Esc goes back to ${n}`,
       cleaned: (n) => `The session will be called ${n}: spaces and punctuation are removed.`,
       nameTaken: (n, p) => `${n} is already the name of a session in ${p}. Choose another name, or leave it empty.`,

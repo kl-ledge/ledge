@@ -4,6 +4,12 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.98.2 - 2027-01-01
+
+### Corrections
+
+- **Lancer une session depuis l'Atelier t'y laisse.** Son onglet ne s'ouvre plus par-dessus : la vue va au nouvel agent, et un clic sur lui ouvre son chat. La flèche à côté de « Lancer » permet toujours d'ouvrir un onglet.
+
 ## 0.98.1 - 2027-01-01
 
 ### Corrections
