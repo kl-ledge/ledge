@@ -20,6 +20,7 @@ Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 - **Autorisations sur le téléphone :** pour une demande d'OpenRig, c'est la même règle que sur l'ordinateur, une fois ou refuser. Si Ledge ne connaît pas toute la commande, il faut répondre sur le PC.
 - **« Oui » envoyé plusieurs fois** ne s'affiche plus en double sur le téléphone.
 - **Ledge sollicite moins le processeur quand OpenRig tourne.**
+- **Une machine distante prend moins de mémoire.** Chaque liaison occupe environ 15 Mo au lieu de 55 à 70.
 
 ### Autres
 
