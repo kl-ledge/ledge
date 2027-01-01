@@ -74,6 +74,16 @@ describe('the ledge entry (bin)', () => {
     expect(run(['hook', 'PostToolUse'], 'x')).toMatchObject({ status: 0, stdout: 'full PostToolUse\n', stderr: '' });
   });
 
+  it('`ledge bridge` runs bridge.js, never main.js; bridge.js missing says so and exits 1', () => {
+    writeFileSync(join(dir, 'main.js'), 'export const runCli = () => { console.log("main"); process.exit(3); };\n');
+    writeFileSync(join(dir, 'bridge.js'), 'export const runBridge = args => { console.log(`bridge ${args.join(" ")}`); process.exit(0); };\n');
+    expect(run(['bridge', '--peer'])).toMatchObject({ status: 0, stdout: 'bridge --peer\n' });
+    rmSync(join(dir, 'bridge.js'));
+    const r = run(['bridge']);
+    expect(r).toMatchObject({ status: 1, stdout: '' });
+    expect(r.stderr).toMatch(/^ledge: /);
+  });
+
   it('every other command runs main.js with its arguments; main.js missing says so and exits 1', () => {
     writeFileSync(join(dir, 'main.js'), 'export const runCli = argv => { console.log(argv.join(" ")); process.exit(3); };\n');
     expect(run(['status', '--json'])).toMatchObject({ status: 3, stdout: 'status --json\n' });
