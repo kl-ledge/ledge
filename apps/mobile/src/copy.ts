@@ -176,7 +176,7 @@ const fr = {
     foot: (bot: string) => `État de ${bot}`,
     requestBelow: 'Demande en bas',
     keysHint: 'Entrée envoie, Maj+Entrée passe à la ligne',
-    contextLabel: (pct: number) => `Contexte utilisé : ${pct} %`,
+    contextLabel: (pct: number) => `Contexte restant : ${pct} %`,
     folder: (name: string) => `Dossier ${name}`,
     /** « Plus d'actions » (§5). */
     sheet: {

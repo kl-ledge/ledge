@@ -58,6 +58,9 @@ describe('a rig', () => {
     act(() => t.deliver({ type: 'rigs.graph', rig: 'ledge-dev', graph: ledgeGraph() }));
     expect(screen.getByRole('button', { name: C.seatLabel('dev-front', C.seatState.work) })).toBeTruthy();
     expect(screen.getByText('5/5')).toBeTruthy();
+    // Amber past the PC's threshold (80 %), a share on the wire.
+    expect(screen.getByText('81 %')).toHaveClass('text-attention');
+    expect(screen.getByText('40 %')).not.toHaveClass('text-attention');
   });
 
   it('opens a seat’s sheet with its links and its settings', () => {

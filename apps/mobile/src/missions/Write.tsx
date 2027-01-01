@@ -47,6 +47,8 @@ function useDraft(key: string, act: Act | undefined): [string, (v: string) => vo
 export function WriteBar({ missions, card, recipients, live }: { missions: MissionsStore; card: BoardCard; recipients: readonly string[]; live: boolean }) {
   const acts = useMissions(missions).acts;
   const [chosen, setChosen] = useState<string | null>(null);
+  /** The person went to the field once: who it goes to stays in sight from then on. */
+  const [used, setUsed] = useState(false);
   const id = useId();
   const seat = chosen !== null ? chosen : recipients[0] ?? '';
   const key = noteKey(card.id, 'say_now', seat);
@@ -62,7 +64,7 @@ export function WriteBar({ missions, card, recipients, live }: { missions: Missi
   const again = () => { void missions.note(card.id, 'say_now', act!.text, seat, act!.told); };
   if (!seat) return null;
   return (
-    <form className="or-write -mx-1 flex flex-none flex-col gap-2 border-t border-line px-1 pt-2.5 pb-[calc(10px+var(--foot-inset,0px))]" onSubmit={e => { e.preventDefault(); send(); }}>
+    <form data-used={used || undefined} className="or-write -mx-1 flex flex-none flex-col gap-2 border-t border-line px-1 pt-2.5 pb-[calc(10px+var(--foot-inset,0px))]" onSubmit={e => { e.preventDefault(); send(); }}>
       <Outcome act={act} done={W.told(label(seat))} live={live && able} onAgain={again} />
       {!able && <p role="status" className="text-small text-muted">{W.stuck(label(seat))}</p>}
       {choices.length > 1 && (
@@ -75,7 +77,7 @@ export function WriteBar({ missions, card, recipients, live }: { missions: Missi
       )}
       <div className="flex items-end gap-[9px]">
         <label htmlFor={id} className="sr-only">{W.to(label(seat))}</label>
-        <textarea id={id} rows={1} value={text} placeholder={live ? W.to(label(seat)) : W.offline} disabled={going(act)}
+        <textarea id={id} rows={1} value={text} placeholder={live ? W.to(label(seat)) : W.offline} disabled={going(act)} onFocus={() => setUsed(true)}
           onChange={e => { setChosen(seat); put(e.target.value); if (act) missions.dismiss(key); }}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && physicalKeyboard()) { e.preventDefault(); send(); } }} />
         <button type="submit" disabled={!can} aria-label={W.send} title={W.send} className={iconButtonClass({ variant: 'primary', round: true, className: 'size-12' })}><Icon name="arrowUp" /></button>

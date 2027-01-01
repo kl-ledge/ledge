@@ -107,6 +107,27 @@ button.event-head, a.event-head { min-height: 44px; padding-block: 10px; margin-
 .tap::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 
 /* The field's line runs from one edge to the other. */
+.mf-box { padding: 2px 5px 5px; border: 1px solid var(--input); border-radius: 24px; background: var(--card); }
+.mf-box:focus-within { border-color: var(--ring); }
+/* Out of any layer, as the app's own rules for a field: the frame shows the focus, and under 16 px an iPhone zooms the page in. */
+.mf-box textarea { font-size: max(16px, 1.0625rem); line-height: 1.5rem; }
+.mf-box textarea:focus-visible { outline: none; }
+.mf-box { container-type: inline-size; }
+.mf-acts { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mf-said { flex: 1; min-width: 0; }
+.mf-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; font-size: .9375rem; line-height: 1.3125rem; color: var(--muted-foreground); }
+.mf-bar > * { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 0; white-space: nowrap; }
+.mf-bar > [data-context] { flex: none; gap: 7px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.mf-bar > :not([data-context]) { flex: 0 1 auto; overflow: hidden; }
+.mf-bar b { min-width: 0; overflow: hidden; font-weight: 600; color: var(--foreground); text-overflow: ellipsis; }
+.mf-bar b + span { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mf-bar > button:disabled { opacity: .6; }
+/* A text twice as large leaves them no room between the two buttons: they take the line above. */
+@container (max-width: 15rem) {
+  .mf-acts { flex-wrap: wrap; gap: 0 10px; }
+  .mf-said { flex: 0 0 100%; order: -1; padding-inline: 12px; }
+  .mf-bar { flex-wrap: wrap; }
+}
 .composer { padding-inline: var(--bleed-l, 20px) var(--bleed-r, 20px); }
 
 /* The request still open, at the thread's foot. */

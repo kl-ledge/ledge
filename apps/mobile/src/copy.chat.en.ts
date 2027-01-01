@@ -15,5 +15,8 @@ export const chatEn: ChatCopy = {
   answerTo: name => `Reply to ${name}…`,
   facts: { label: 'Good to know', context: 'Context', branch: 'Branch', folder: 'Folder', project: 'Project', limit: (tool, window) => `${tool} ${window} limit` },
   percent: n => `${n}%`,
-  full: pct => `Context ${pct}% full`
+  bar: {
+    left: pct => `Context left: ${pct}%. See the detail`, remaining: 'left', used: 'Used', close: 'Close',
+    near: 'Context almost full.', over: 'Context past the limit you chose.', next: (what, name) => `${what} once ${name} ends its turn.`
+  }
 };

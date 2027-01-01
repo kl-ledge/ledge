@@ -41,6 +41,7 @@ import { useAttachments } from '../ui/useAttachments';
 import { startedHere } from './launchStarted';
 import { Reply, replyFailure, replyProblem } from './Reply';
 import { AdoptFoot, AdoptToast, adoptShown } from './SessionAdopt';
+import { SessionBar, SessionBarNote } from './SessionBar';
 import { ChangeSheet, SessionModelNote, available as modelSwitchable } from './SessionModel';
 import { EndErrorNotice, EndFooter, EndSheet } from './SessionClose';
 import { closeHeld, endingOf, lastEndOp, resumeHeld } from '../model/sessionEnd';
@@ -292,7 +293,6 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
   // An OMP seat launched by OpenRig has no thread Ledge reads: in the panel, its terminal instead (as on Desktop).
   const omp = !!panel && session.tool === 'omp';
   const threshold = state.device?.contextNear ?? CONTEXT_NEAR;
-  const { context } = indicators(session, now, threshold);
   const startedIn = startedHere(sessionId, storage);
 
   return (
@@ -331,9 +331,10 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
           </button>
         </div>
       )}
-      {context?.near && ending.kind === 'open' && <p role="status" className="flex-none pb-1.5 text-center text-meta text-attention">{copy.chat.full(context.pct)}</p>}
       {/* A decision still waits once the session ended: its foot stays, above « Session terminée » (design-ux, 19:43Z). */}
       {ending.kind !== 'open' && (asked.length > 0 || answered !== null) && <TaskFoot store={store} asker={session.name} tasks={asked} sent={answered} onSent={setAnswered} />}
+      {/* The field says it itself; what takes its place would hide it. */}
+      {ending.kind === 'open' && (adoptFoot || asked.length > 0 || answered !== null) && <div className="flex-none px-5 text-center"><SessionBarNote session={session} threshold={threshold} /></div>}
       {adoptFoot
         ? <AdoptFoot store={store} session={session} onResume={() => openSheet('resume')} />
         : ending.kind === 'open' && (asked.length > 0 || answered !== null)
@@ -342,7 +343,8 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
         ? <Reply name={session.name} tool={session.tool} focusAtEnd={focusOnOpen} composer={wide && physicalKeyboard() ? { ...composer, placeholder: `${placeholder} · ${copy.sessions.keysHint}` } : { ...composer, placeholder }} draft={draft} onDraft={changeDraft} onSend={send} fresh={fresh} taken={takenNow} checking={last?.phase === 'uncertain' && fresh && !lost} error={error} onReconnect={onReconnect} images={images} dialog={dialog}
           {...(state.daemon?.commands && session.tool === 'claude' && !session.readOnly ? { slash: { tool: copy.tools[session.tool], listing: state.commands[sessionId], ask: () => store.requestCommands(sessionId) } } : {})}
           alert={endError && <EndErrorNotice error={endError} fresh={fresh} onRetry={() => openSheet('close')} onReconnect={onReconnect} />}
-          note={<SessionModelNote store={store} session={session} />} />
+          bar={<SessionBar store={store} session={session} threshold={threshold} onModel={() => setModel(true)} />}
+          note={<><SessionBarNote session={session} threshold={threshold} /><SessionModelNote store={store} session={session} /></>} />
         : <EndFooter key={ending.kind} ending={ending.kind === 'ended' && ending.error?.op === cleared ? { ...ending, error: null } : ending} name={session.name} canResume={closable} resumeHeld={resumeHeld(session, ops, boot, now)} readOnly={!!session.readOnly} fresh={fresh} focus={sent} onResume={() => openSheet('resume')} onReconnect={onReconnect} />}
       <AdoptToast store={store} />
       </>}
@@ -361,7 +363,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
 }
 
 /**
- * The session's foot (§3, §4): its model (a tap opens « Modèle et effort » when the phone can change it), its context in percent,
+ * The session's foot (§3, §4): its model (a tap opens « Modèle et effort » when the phone can change it), what is left of its context,
  * amber past « Contexte max », its branch, or its folder without Git. What is not known is not there.
  */
 export function SessionFoot({ store, session, wide, threshold, onModel }: { store: MobileStore; session: PhoneSession; wide: boolean; threshold: number; onModel: () => void }) {
@@ -378,9 +380,9 @@ export function SessionFoot({ store, session, wide, threshold, onModel }: { stor
         ? <button type="button" disabled={!fresh} aria-haspopup="dialog" aria-label={copy.model.chip(i.model)} onClick={onModel} className="inline-flex h-8 items-center gap-1 text-fg disabled:opacity-60">{i.model}<Icon name="down" className="size-3.5" /></button>
         : <span className="text-fg">{i.model}</span>)}
       {i.context && (
-        <span role="img" aria-label={S.contextLabel(i.context.pct)} className={`inline-flex items-center gap-1.5 ${i.context.near ? 'text-attention' : ''}`}>
-          <span className="relative block h-1 w-8 overflow-hidden rounded-sm bg-raised"><span className="absolute inset-y-0 left-0 bg-current" style={{ width: `${i.context.pct}%` }} /></span>
-          {i.context.pct} %
+        <span role="img" aria-label={S.contextLabel(100 - i.context.pct)} className={`inline-flex items-center gap-1.5 ${i.context.near ? 'text-attention' : ''}`}>
+          <span className="relative block h-1 w-8 overflow-hidden rounded-sm bg-raised"><span className="absolute inset-y-0 left-0 bg-current" style={{ width: `${100 - i.context.pct}%` }} /></span>
+          {copy.chat.percent(100 - i.context.pct)} {copy.chat.bar.remaining}
         </span>
       )}
       {wide && session.context && <span>· {tokenCount(session.context.used)} / {tokenCount(session.context.window)}</span>}

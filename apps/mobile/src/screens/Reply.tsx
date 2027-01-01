@@ -31,17 +31,18 @@ export function replyFailure(o: Op): { title: string; body: string } {
 }
 
 /**
- * The composer of a thread (boards Continue and Sent): an instruction for an agent, free or at work, with quick ones. A
+ * The composer of a thread (boards Continue and Sent): an instruction for an agent, free or at work. A
  * text the PC would refuse (too long, or not typable on one line) is said so here and never sent.
  */
 /** The « / » list of a field: the session's agent, its commands as the PC said (undefined until it answers), and how to ask them. */
 export interface ReplySlash { tool: string; listing: { commands: readonly PhoneSlashCommand[]; error?: true } | undefined; ask(): void }
 
-export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft, onSend, fresh, taken, checking, error, alert, onReconnect, images, dialog, note, slash }: {
+export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft, onSend, fresh, taken, checking, error, alert, onReconnect, images, dialog, note, bar, slash }: {
   /** The « / » list, where the agent's commands can be listed; left out, none. */ slash?: ReplySlash | undefined;
   /** The session's harness: a « !… » on Claude Code or Codex is a command for its shell mode. */ tool?: string | undefined;
   /** Focus the field on open, the cursor after its text (« Répondre » on an OpenRig message). */ focusAtEnd?: boolean;
-  /** A line of its own over the field: a model change that failed. */ note?: ReactNode;
+  /** Lines of their own over the field: the context almost full, a model change that waits or failed. */ note?: ReactNode;
+  /** In the field: the agent's model and what is left of its context. */ bar?: ReactNode;
   /** Said above the field instead of `error`: why the session was not closed (the composer is back, the draft kept). */ alert?: ReactNode;
   name: string; composer: Composer; draft: string; onDraft: (t: string) => void; onSend: () => void; fresh: boolean;
   /** The images waiting under the field. */ images: Attachments;
@@ -76,7 +77,7 @@ export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft
     : chosen.bare && /^\/\S+\s*$/.test(draft) ? { warn: true, text: copy.thread.slash.bare(chosen.name) }
     : chosen.argumentHint ? { warn: false, text: `/${chosen.name} ${chosen.argumentHint}` } : null;
   // « !… » on a free Claude Code or Codex (docs/mockups/ledge-shell-mode-phone-tui.md §1): a command the agent runs as typed,
-  // without the model. The quick instructions would replace it, and a command takes no image.
+  // without the model, which takes no image.
   const shell = composer.enabled && tool !== undefined && draft.startsWith('!') && shellCommand(tool, draft) !== null;
   // Text or images; an image still uploading, or refused, holds the send back.
   // A shell command goes alone, its images left in the field: they never hold it back.
@@ -101,8 +102,8 @@ export function Reply({ name, tool, focusAtEnd = false, composer, draft, onDraft
       {note}
       <div className={shell ? 'sh-field' : undefined}>
         <MessageField
-          large id="draft" label={C.label(name)} sendLabel={shell ? copy.thread.shell.run : C.send(name)} value={draft} onChange={onDraft} onSend={onSend} canSend={canSend}
-          oneLine images={images} placeholder={composer.placeholder} disabled={!composer.enabled} attachDisabled={shell ? true : undefined} fieldRef={ref}
+          id="draft" label={C.label(name)} sendLabel={shell ? copy.thread.shell.run : C.send(name)} value={draft} onChange={onDraft} onSend={onSend} canSend={canSend}
+          oneLine bar={bar} images={images} placeholder={composer.placeholder} disabled={!composer.enabled} attachDisabled={shell ? true : undefined} fieldRef={ref}
           invalid={problem !== null} describedBy={problem ? 'draft-problem' : undefined}
         />
       </div>

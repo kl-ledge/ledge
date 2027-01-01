@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AttachmentChips } from '@ledge/ui/images';
 import { copy, lang } from '../copy';
 import { AttachButton, pastedImages } from './Attach';
@@ -8,8 +8,6 @@ import { useKeptFocus } from './remount';
 import type { Attachments } from './useAttachments';
 
 const MIN = 44;
-/** The chat's own field, where the person writes most. */
-const MIN_LARGE = 48;
 const MAX = 120;
 
 /** Only a physical keyboard sends with Enter in a text that may hold line breaks; on a touch keyboard Enter breaks the line. */
@@ -17,33 +15,31 @@ const MAX = 120;
 export const physicalKeyboard = () => globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches === true;
 
 /**
- * The phone's one message field: the images waiting under it, ＋, the text growing from 44 to 120 px as it wraps, and
- * the send button. `oneLine`: what is sent is typed on one line at the PC (an agent's instruction), so Enter always
+ * The phone's one message field (docs/mockups/telephone-modele-contexte.html, C): in one frame, the text, growing from 44 to 120 px as
+ * it wraps, and under it ＋, `bar` and the send button; the images waiting are above. `oneLine`: what is sent is typed on one line at the PC (an agent's instruction), so Enter always
  * sends and never breaks the line; else (a question for Ledge) Enter sends from a physical keyboard only, Shift+Enter
  * breaks the line.
  */
-export function MessageField({ id, label, sendLabel, value, onChange, onSend, canSend, oneLine, images, placeholder, disabled = false, attachDisabled, maxLength, invalid = false, describedBy, fieldRef, large = false }: {
+export function MessageField({ id, label, sendLabel, value, onChange, onSend, canSend, oneLine, images, placeholder, disabled = false, attachDisabled, maxLength, invalid = false, describedBy, fieldRef, bar }: {
   id: string; label: string; sendLabel: string; value: string; onChange: (v: string) => void; onSend: () => void; canSend: boolean;
   oneLine: boolean; images: Attachments; placeholder?: string | undefined; disabled?: boolean; attachDisabled?: boolean | undefined;
   maxLength?: number | undefined; invalid?: boolean; describedBy?: string | undefined; fieldRef?: RefObject<HTMLTextAreaElement | null>;
-  /** The chat's field: 48 px, in the size of what is read above it. */ large?: boolean;
+  /** Between ＋ and the send button: what runs the agent. */ bar?: ReactNode;
 }) {
   const own = useRef<HTMLTextAreaElement>(null);
   const field = fieldRef ?? own;
   useKeptFocus(field, `${id} ${label}`);
-  const min = large ? MIN_LARGE : MIN;
   useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;
-    el.style.height = `${min}px`;
-    el.style.height = `${Math.min(MAX, Math.max(min, el.scrollHeight + el.offsetHeight - el.clientHeight))}px`;
-  }, [value, field, min]);
+    el.style.height = `${MIN}px`;
+    el.style.height = `${Math.min(MAX, Math.max(MIN, el.scrollHeight + el.offsetHeight - el.clientHeight))}px`;
+  }, [value, field]);
   const noAttach = attachDisabled ?? disabled;
   return (
     <div className="flex flex-col gap-2">
       {images.items.length > 0 && <AttachmentChips items={images.items} onRemove={images.remove} size={{ w: 72, h: 54 }} removeLabel={copy.images.remove} lang={lang} />}
-      <div className="flex items-end gap-2">
-        <div className={large ? 'pb-0.5' : undefined}><AttachButton onFiles={images.add} disabled={noAttach} /></div>
+      <div className="mf-box">
         <label htmlFor={id} className="sr-only">{label}</label>
         <textarea
           id={id} ref={field} rows={1} value={value} disabled={disabled} placeholder={placeholder} maxLength={maxLength}
@@ -56,11 +52,15 @@ export function MessageField({ id, label, sendLabel, value, onChange, onSend, ca
             e.preventDefault();
             if (canSend) onSend();
           }}
-          className={`max-h-[120px] min-w-0 flex-1 resize-none border border-input bg-surface text-fg placeholder:text-muted disabled:opacity-60 ${large ? 'min-h-12 rounded-[24px] px-[17px] py-[11px] text-[1.0625rem] leading-6' : 'min-h-11 rounded-[22px] px-3.5 py-[11px] text-base leading-5'}`}
+          className="block max-h-[120px] min-h-11 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-fg placeholder:text-muted disabled:opacity-60"
         />
-        <button type="button" disabled={!canSend} onClick={onSend} aria-label={sendLabel} title={sendLabel} className={iconButtonClass({ variant: 'primary', round: true, large })}>
-          <Icon name="arrowUp" />
-        </button>
+        <div className="mf-acts">
+          <AttachButton onFiles={images.add} disabled={noAttach} className={iconButtonClass({ round: true })} />
+          <div className="mf-said">{bar}</div>
+          <button type="button" disabled={!canSend} onClick={onSend} aria-label={sendLabel} title={sendLabel} className={iconButtonClass({ variant: 'primary', round: true })}>
+            <Icon name="arrowUp" />
+          </button>
+        </div>
       </div>
     </div>
   );
