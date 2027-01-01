@@ -136,6 +136,12 @@ describe('the short path does not load the protocol', () => {
     const { packages } = runtimeGraph(src('hookFast.ts'));
     expect([...packages].sort()).toEqual(['node', 'ws']);
   });
+  it('nor does `ledge bridge`, which runs as long as each link: only the protocol\'s light part, which imports nothing', () => {
+    const { packages } = runtimeGraph(src('bridge.ts'));
+    expect([...packages].sort()).toEqual(['@ledge/protocol/light', 'node', 'ws']);
+    const light = runtimeGraph(fileURLToPath(new URL('../../protocol/src/light.ts', import.meta.url)));
+    expect(light.files).toHaveLength(1); expect([...light.packages]).toEqual([]);
+  });
   it('the same check finds them in the full hook (what it would have caught)', () => {
     const { packages } = runtimeGraph(src('hook.ts'));
     expect(packages.has('@ledge/protocol')).toBe(true);

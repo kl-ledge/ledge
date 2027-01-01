@@ -280,12 +280,3 @@ export const PacksShareSchema = z.object({ type: z.literal('packs.share'), rid, 
 export const PacksSharedSchema = z.object({ type: z.literal('packs.shared'), rid: z.string(), pack: z.string(),
   problems: z.array(PackProblemSchema).max(20).catch([{ reason: 'unreadable' }]).optional(), gallery: z.boolean().optional(),
   images: z.number().int().min(0).optional(), bytes: z.number().int().min(0).optional(), file: z.string().optional(), path: z.string().optional() });
-
-/** The messages that stay between a daemon and the fronts of its own machine: a pack is worn by the front, whatever machine it shows. */
-export const isPackMessage = (type: string): boolean => type.startsWith('packs.');
-/** A snapshot without the daemon's offer of packs, for a front of another machine. */
-export function withoutPacks<T extends { type: string; daemon?: { packs?: boolean; packsFile?: boolean; packsGallery?: boolean; packsShare?: boolean } }>(msg: T): T {
-  if (msg.type !== 'snapshot' || (msg.daemon?.packs === undefined && msg.daemon?.packsFile === undefined && msg.daemon?.packsGallery === undefined && msg.daemon?.packsShare === undefined)) return msg;
-  const { packs: _packs, packsFile: _packsFile, packsGallery: _packsGallery, packsShare: _packsShare, ...daemon } = msg.daemon;
-  return { ...msg, daemon };
-}

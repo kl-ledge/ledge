@@ -2,12 +2,13 @@
 /**
  * The `ledge` command's entry. It imports nothing when it loads: an ES module's static imports are all resolved before
  * its first line runs, so a package missing or half written (npm reinstalling Ledge while agents run) would fail the
- * process before any try could catch it, and every hook would print Node's error. The hook (`hook.js`) and the rest of
- * the CLI (`main.js`) are separate bundles beside this file, loaded on demand by their URL (a literal path would be
+ * process before any try could catch it, and every hook would print Node's error. The hook (`hook.js`), the bridge
+ * (`bridge.js`) and the rest of the CLI (`main.js`) are separate bundles beside this file, loaded on demand by their URL (a literal path would be
  * bundled back into this one).
  */
 import type { runHook as RunHook } from './hook.js';
 import type { runFastHook as RunFastHook } from './hookFast.js';
+import type { runBridge as RunBridge } from './bridge.js';
 import type { runCli as RunCli } from './main.js';
 
 /** A module beside this one: `hook.js` once built, `hook.ts` when tsx runs the sources. */
@@ -54,6 +55,12 @@ async function hookMain(args: string[]): Promise<void> {
 
 if (process.argv[2] === 'hook') {
   void hookMain(process.argv.slice(3));
+} else if (process.argv[2] === 'bridge') {
+  // One bridge runs for as long as each link from another machine: its own bundle, without the rest of the CLI, keeps it small.
+  import(sibling('bridge')).then(
+    (m: { runBridge: typeof RunBridge }) => m.runBridge(process.argv.slice(3)),
+    (e: unknown) => { console.error(`ledge: ${(e as Error).message}`); process.exit(1); }
+  );
 } else {
   import(sibling('main')).then(
     (m: { runCli: typeof RunCli }) => m.runCli(process.argv.slice(2)),

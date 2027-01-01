@@ -1,4 +1,4 @@
-import { PROTOCOL_PORT } from '@ledge/protocol';
+import { PROTOCOL_PORT } from '@ledge/protocol/light';
 
 /** The daemon's port: `LEDGE_PORT` when it is a valid port (a second daemon beside the usual one), else the protocol's. */
 export function ledgePort(env: NodeJS.ProcessEnv = process.env): number {
