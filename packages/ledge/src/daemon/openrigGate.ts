@@ -3,7 +3,7 @@ import { chmod, mkdir, open as openFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { GateStatus, OpenRigAction, OpenRigState } from '@ledge/protocol';
 import { log } from '../log.js';
-import { failure, localRequest, type ActResult, type RigRun } from './openrig.js';
+import { failure, localRequest, type ActResult, type Reach, type RigRun } from './openrig.js';
 
 /**
  * Ledge as OpenRig's gateway for the person `ledge@external` (#162): Ledge's relay connector in pull mode. One-time setup
@@ -76,6 +76,7 @@ const errCode = (e: unknown): string => (e as NodeJS.ErrnoException)?.code ?? 'r
 
 export interface GateDeps {
   /** OpenRig's state on this machine (version, daemon, port). */ state: () => Promise<OpenRigState>;
+  /** Whether the daemon answers and on what port (`OpenRig.reach`): the pull asks every few seconds and needs no more. Default: from `state`. */ reach?: () => Promise<Reach>;
   run: RigRun;
   /** `openrig.act`: the restart goes through it, with its busy guard and the coordinator's start. */ act: (a: OpenRigAction) => Promise<ActResult>;
   http?: GateHttp;
@@ -139,8 +140,9 @@ export function createGate(deps: GateDeps): GateService {
   const now = deps.now ?? Date.now;
   const envPath = join(deps.dir, 'relay.env'), tokenPath = join(deps.dir, 'app-token'), journalPath = join(deps.dir, 'gate.jsonl');
   const binding = `relay:${RELAY_HANDLE}:file:${envPath}:primary:handle=${RELAY_HANDLE}`;
+  const reach = deps.reach ?? (async () => (await deps.state()).daemon);
   const http: GateHttp = deps.http ?? (async (method, path, opts) => {
-    const port = (await deps.state()).daemon.port;
+    const { port } = await reach();
     if (!port) return { status: 0, json: undefined };
     return localRequest(port, method, path, opts?.body, opts?.bearer ? { authorization: `Bearer ${opts.bearer}` } : {}, HTTP_MS);
   });
@@ -312,8 +314,8 @@ export function createGate(deps: GateDeps): GateService {
     // Before setup there is no token, and nothing is asked of OpenRig at all.
     const token = await inboundToken();
     if (!token) return [];
-    const st = await deps.state();
-    if (st.daemon.state !== 'running' || !st.daemon.port) return [];
+    const daemon = await reach();
+    if (daemon.state !== 'running' || !daemon.port) return [];
     const res = await http('GET', `${OUTBOX}?limit=${OUTBOX_LIMIT}`, { bearer: token });
     if (res.status !== 200) return [];
     const deliveries = obj(res.json).deliveries;

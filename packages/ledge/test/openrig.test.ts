@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { delimiter } from 'node:path';
 import { OpenRigActionSchema, OpenRigStateSchema, parseClientMessage } from '@ledge/protocol';
-import { createOpenRig, readRow, toSeat, ROW_TTL_MS, failure, findRig, rigEnv, stripAnsi, planAction, readState, showCommand, type RigRun } from '../src/daemon/openrig.js';
+import { createOpenRig, STATE_TTL_MS, readRow, toSeat, ROW_TTL_MS, failure, findRig, rigEnv, stripAnsi, planAction, readState, showCommand, type RigRun } from '../src/daemon/openrig.js';
 import { linuxOnly } from './platform.js';
 
 // What OpenRig 0.6.14 printed on 2026-11-02, daemon started with --no-kernel (trimmed to the fields Ledge reads, plus a few it ignores).
@@ -351,6 +351,44 @@ describe('daemon start, seat attention, spec path', () => {
   it('state() reads startedAt from daemon.json when its pid is the running daemon\'s', async () => {
     const rig = createOpenRig({ run: rigRun(), daemonRecord: async () => ({ pid: 382882, port: 7433, host: '127.0.0.1', db: '/x', startedAt: STARTED }) });
     expect((await rig.state()).daemon.startedAt).toBe(STARTED);
+  });
+  describe('reach(): where the daemon answers, asked every few seconds', () => {
+    const setup = (over: { status?: unknown } = {}) => {
+      const s = { calls: [] as string[], clock: 0, alive: true, record: { pid: 382882, port: 7433 } as unknown, status: over.status ?? STATUS as unknown };
+      const rig = createOpenRig({
+        run: async (args, ms) => { s.calls.push(args.join(' ')); return rigRun(s.status)(args, ms); },
+        now: () => s.clock, alive: () => s.alive, daemonRecord: async () => { if (s.record instanceof Error) throw s.record; return s.record; }
+      });
+      /** Past the time a state is answered again. */
+      const later = () => { s.clock += STATE_TTL_MS * 2; s.calls.length = 0; };
+      return { s, rig, later };
+    };
+    const RUNS = { state: 'running', port: 7433 };
+
+    it('runs no rig while the daemon last read is still there', async () => {
+      const { s, rig, later } = setup();
+      expect(await rig.reach!()).toMatchObject(RUNS);
+      expect(s.calls).toContain('status --json');
+      later();
+      expect(await rig.reach!()).toEqual(RUNS);
+      expect(s.calls).toEqual([]);
+    });
+    it('reads OpenRig again once its process ended, or its record names another daemon or cannot be read', async () => {
+      for (const change of [{ alive: false }, { record: { pid: 9, port: 7433 } }, { record: { pid: 382882, port: 7500 } }, { record: new Error('ENOENT') }, { record: null }]) {
+        const { s, rig, later } = setup();
+        await rig.reach!(); later();
+        Object.assign(s, change);
+        expect(await rig.reach!()).toMatchObject(RUNS);
+        expect(s.calls).toContain('status --json');
+      }
+    });
+    it('says it is stopped once it is', async () => {
+      const { s, rig, later } = setup();
+      await rig.reach!(); later();
+      Object.assign(s, { alive: false, status: STOPPED });
+      const r = await rig.reach!();
+      expect(r.state).toBe('stopped'); expect(r.port).toBeUndefined();
+    });
   });
   it('a record of another pid (stale), without a startedAt, or unreadable, gives nothing', async () => {
     for (const record of [{ pid: 1, startedAt: STARTED }, { pid: 382882 }, { pid: 382882, startedAt: 5 }, 'junk', null]) {
