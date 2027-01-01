@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { PhoneSession } from '@ledge/protocol';
+import type { PhoneProject, PhoneSession } from '@ledge/protocol';
 import { copy } from '../copy';
+import { projectName } from '../model/sessions';
 import { effortLabel, modelLabel } from '../model/modelChoice';
 import { indicators } from '../model/usage';
 import type { Fact } from '../chat/facts';
@@ -29,10 +30,10 @@ export function modelOff(daemon: { models?: true } | null, s: PhoneSession): str
 }
 
 /** The live sessions of this one's group in the list (its rig for a seat, else its project): who « Écrire au groupe » writes to. */
-export function groupOf(s: PhoneSession, sessions: Iterable<PhoneSession>): { name: string; ids: string[] } {
-  const same = (o: PhoneSession) => (s.rig ? o.rig?.name === s.rig.name : !o.rig && o.project === s.project);
+export function groupOf(s: PhoneSession, sessions: Iterable<PhoneSession>, projects: readonly PhoneProject[] = []): { name: string; ids: string[] } {
+  const same = (o: PhoneSession) => (s.rig ? o.rig?.name === s.rig.name : !o.rig && (s.projectId || o.projectId ? o.projectId === s.projectId : projects.length > 0 || o.project === s.project));
   const ids = [...sessions].filter(o => same(o) && o.state !== 'exited').map(o => o.id);
-  return { name: s.rig ? copy.sessions.rigGroup(s.rig.name) : s.project, ids };
+  return { name: s.rig ? copy.sessions.rigGroup(s.rig.name) : s.projectId || projects.length === 0 ? projectName(s, projects) : copy.pairs.unassigned, ids };
 }
 
 /** One line of the sheet: its icon, its words and, under them, why it is off; what it shows on the right. */
@@ -109,10 +110,10 @@ export function SessionMore({ store, session, closable, closing, onClose, onMode
   const interruptProblem = last?.phase === 'rejected' && last.reason === 'read_only' ? T.readOnly
     : refused || last?.phase === 'rejected' || last?.phase === 'failed' ? T.fail : null;
 
-  const group = groupOf(session, state.sessions.values());
+  const group = groupOf(session, state.sessions.values(), state.projects);
   const canGroup = !!state.daemon?.broadcast && group.ids.length > 1;
 
-  const where = who ?? [session.project, session.branch].filter(Boolean).join(' · ');
+  const where = who ?? [projectName(session, state.projects), session.branch].filter(Boolean).join(' · ');
   return (
     <Sheet labelledBy={titleId} onClose={onClose}>
       <h2 id={titleId} aria-label={S.sheet.label(name)} className="flex min-w-0 items-center gap-2">

@@ -114,7 +114,7 @@ describe('the map', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Atelier' })).toBeInTheDocument();
       const names = (r: HTMLElement) => within(within(r).getByRole('list', { name: /^Agents d/ })).getAllByRole('link').map(l => l.getAttribute('aria-label')!.split(',')[0]);
       const drawn = screen.getAllByRole('region').map(r => [r.getAttribute('aria-label'), names(r).sort()] as const);
-      const [ledge, site, proxy, gone, rig] = [['ledge', ['Nova', 'Otto']], ['website', ['Luna']], ['proxy-essais', ['Kit']], ['gone', ['Old']], ['Rig dev-omp', ['Mia']]];
+      const [ledge, site, proxy, gone, rig] = [['Ledge', ['Nova', 'Otto']], ['Website', ['Luna']], ['Sans projet', ['Kit']], ['gone', ['Old']], ['Rig dev-omp', ['Mia']]];
       // Two columns on a tablet, read one after the other.
       expect(drawn).toEqual(o.wide ? [ledge, proxy, rig, site, gone] : [ledge, site, proxy, gone, rig]);
       t.unmount();
@@ -138,7 +138,7 @@ describe('the map', () => {
     open();
     expect(link('Nova', 'Otto')).toHaveAccessibleName('Échange entre Nova et Otto : 3 messages aujourd’hui, 1 tâche ouverte');
     expect(link('Nova', 'Otto')).toHaveTextContent('31');
-    expect(within(project('ledge')).getByRole('list', { name: 'Échanges dans ledge' })).toContainElement(link('Nova', 'Otto'));
+    expect(within(project('Ledge')).getByRole('list', { name: 'Échanges dans Ledge' })).toContainElement(link('Nova', 'Otto'));
   });
 
   it('a name that says a role takes two lines, its end with it', () => {

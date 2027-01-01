@@ -2,6 +2,7 @@ import { CONTEXT_NEAR, type PhoneSession } from '@ledge/protocol';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { parseReply } from '@ledge/ui/reply/parse';
 import { copy } from '../copy';
+import { projectName } from '../model/sessions';
 import { headline } from '../model/requests';
 import { composerState, messagesOf, shellCommand, TAKEN_WINDOW, threadItems, type ThreadItem } from '../model/thread';
 import { cardMode } from '../model/cards';
@@ -346,7 +347,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
       <AdoptToast store={store} />
       </>}
       {more && <SessionMore store={store} session={session} closable={closable && !omp} closing={shut} onClose={() => setMore(false)}
-        who="" facts={factsOf(session, { now, threshold, usage: state.usage, usageAlert: state.usageAlert, fresh })}
+        who="" facts={factsOf(session, { now, threshold, usage: state.usage, usageAlert: state.usageAlert, fresh, projects: state.projects })}
         lead={[
           ...(spared > 0 ? [{ icon: 'external' as const, label: copy.atelier.fullScreen, onClick: () => { scroll.keep(); location.hash = href({ name: 'thread', sessionId }); } }] : []),
           ...(spared > 1 && desk ? [{ icon: 'mockup' as const, label: `${copy.mockups.title}, ${mockups.length}`, onClick: () => { setMore(false); desk.layers.open({ kind: 'library', sessionId }); } }] : []),
@@ -377,7 +378,7 @@ export function ViewToggle({ sessionId, current, onLeave }: { sessionId: string;
  * amber past « Contexte max », its branch, or its folder without Git. What is not known is not there.
  */
 export function SessionFoot({ store, session, wide, threshold, onModel }: { store: MobileStore; session: PhoneSession; wide: boolean; threshold: number; onModel: () => void }) {
-  const { daemon, fresh, usage, usageAlert } = useMobile(store);
+  const { daemon, fresh, usage, usageAlert, projects } = useMobile(store);
   const now = useNow();
   const i = indicators(session, now, threshold);
   const S = copy.sessions;
@@ -400,7 +401,7 @@ export function SessionFoot({ store, session, wide, threshold, onModel }: { stor
       {session.branch
         ? <span className={`min-w-0 truncate font-mono text-meta ${wide ? '' : 'flex-1'}`}>{session.branch}</span>
         : <span aria-label={S.folder(session.project)} className={`inline-flex min-w-0 items-center gap-1 ${wide ? '' : 'flex-1'}`}><Icon name="folder" className="size-3.5" /><span className="truncate">{session.project}</span></span>}
-      {wide && session.branch && <span className="min-w-0 truncate">{session.project}</span>}
+      {wide && session.branch && <span className="min-w-0 truncate">{projectName(session, projects)}</span>}
       {wide && <span className="flex-1" />}
       {limit && (
         <span className="flex-none">

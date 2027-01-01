@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { copy } from '../copy';
+import { projectName } from '../model/sessions';
 import { useMobile } from '../state/store';
 import { iconButtonClass } from '../ui/Button';
 import { useDialog } from '../ui/Dialog';
@@ -12,7 +13,7 @@ import { Grid, ListFailed } from './Tiles';
 export function Library({ m, sessionId, top }: { m: MockupsValue; sessionId: string; top: boolean }) {
   const C = copy.mockups;
   const box = useRef<HTMLDivElement>(null);
-  const session = useMobile(m.store).sessions.get(sessionId);
+  const { sessions, projects } = useMobile(m.store), session = sessions.get(sessionId);
   const of = { session: sessionId };
   const l = useListing(of);
   useDialog(box, () => m.layers.back(), 1);
@@ -32,7 +33,7 @@ export function Library({ m, sessionId, top }: { m: MockupsValue; sessionId: str
     <div ref={box} role="dialog" aria-modal="true" aria-label={C.of(name)} tabIndex={-1} className="mk-over" inert={!top} onClickCapture={e => { last.current = (e.target as Element).closest<HTMLElement>('.mk-tile') ?? last.current; }}>
       <header className="mk-head">
         <button type="button" aria-label={C.close} title={C.close} onClick={() => m.layers.back()} className={iconButtonClass({})}><Icon name="close" /></button>
-        <div><b>{C.of(name)}</b>{session && <small>{session.project}</small>}</div>
+        <div><b>{C.of(name)}</b>{session && <small>{projectName(session, projects)}</small>}</div>
         <span className="w-11" />
       </header>
       <div className="mk-scroll">

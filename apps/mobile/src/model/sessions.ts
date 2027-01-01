@@ -1,3 +1,4 @@
+import { copy } from '../copy';
 import { liveHelpers, sortSessions, type PhoneProject, type PhoneSession, type PhoneSessionOrder } from '@ledge/protocol';
 import type { DotState } from '../ui/kit/marks';
 import { askedInWords } from '../agents/standing';
@@ -30,23 +31,30 @@ export interface SessionGroup {
   project?: string | null;
 }
 
+/** The project a session is in, as the person named it: `session.project` is only its folder's name, and a worktree has its own.
+ *  The folder stands in for it out of any project, and with a PC that does not send its projects. */
+export const projectName = (s: PhoneSession, projects: readonly PhoneProject[]): string => projects.find(p => p.id === s.projectId)?.name ?? s.project;
+
 /** Issue #16: the PC keeps an order (`daemon.sessionOrder`): its projects in their order, and each one's sessions as the person put them. */
 export interface KeptOrder { projects: readonly PhoneProject[]; order: PhoneSessionOrder }
 
 /**
  * The sessions by project, then OpenRig's seats by rig, as Desktop's side bar groups them. The groups keep the
- * order the PC lists their first session in; inside a group, `rank` then the PC's order.
+ * order the PC lists their first session in; inside a group, `rank` then the PC's order. `known`: the PC's projects, which
+ * gather their worktrees; what is in none of them is under « Sans projet ».
  */
-export function sessionGroups(sessions: readonly PhoneSession[], kept?: KeptOrder | null): SessionGroup[] {
+export function sessionGroups(sessions: readonly PhoneSession[], kept?: KeptOrder | null, known: readonly PhoneProject[] = kept?.projects ?? []): SessionGroup[] {
   // Issue #16 (card 7, design-ux d49d1c6e): with a kept order, a project group is in the person's order, not by state; the
   // projects in theirs; rigs as before.
   if (kept) sessions = sortSessions(sessions, { projectIds: kept.projects.map(p => p.id), order: kept.order, projectOf: s => s.projectId ?? null, keyOf: s => s.id });
   const projects = new Map<string, SessionGroup>();
   const rigs = new Map<string, SessionGroup>();
   for (const s of sessions) {
-    const [map, kind, name] = s.rig ? [rigs, 'rig' as const, s.rig.name] : [projects, 'project' as const, s.project];
-    let g = map.get(name);
-    if (!g) map.set(name, g = { id: `${kind}:${name}`, kind, name, sessions: [], ...(kind === 'project' ? { project: s.projectId ?? null } : {}) });
+    const inNone = !s.projectId && known.length > 0;
+    const [map, kind, name] = s.rig ? [rigs, 'rig' as const, s.rig.name] : [projects, 'project' as const, inNone ? copy.pairs.unassigned : projectName(s, known)];
+    const key = s.rig ? name : inNone ? '' : s.projectId ?? name;
+    let g = map.get(key);
+    if (!g) map.set(key, g = { id: `${kind}:${name}`, kind, name, sessions: [], ...(kind === 'project' ? { project: s.projectId ?? null } : {}) });
     g.sessions.push(s);
   }
   const sorted = (g: SessionGroup): SessionGroup => ({ ...g, sessions: g.sessions.map((s, i) => [s, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s) });
