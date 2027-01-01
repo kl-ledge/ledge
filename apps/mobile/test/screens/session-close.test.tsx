@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { PhoneServerMessage, PhoneSession } from '@ledge/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAssertion, platformAvailable } from '../../src/link/webauthn';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { Thread } from '../../src/screens/Thread';
 import { pending, session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
@@ -143,7 +143,7 @@ describe('the close sheet', () => {
     fireEvent.click(closeButton());
     expect(within(dialog()).getByText('Vérification impossible')).toBeInTheDocument();
     expect(within(dialog()).getByText('Protège d’abord tes accords depuis Réglages. Tu peux aussi fermer Nova sur le PC.')).toBeInTheDocument();
-    expect(within(dialog()).getByRole('link', { name: 'Ouvrir Réglages' })).toHaveAttribute('href', '#/connection');
+    expect(within(dialog()).getByRole('link', { name: 'Ouvrir Réglages' })).toHaveAttribute('href', '#/connection/link');
     expect(t.of('confirm.prepare')).toEqual([]);
   });
 });
@@ -278,13 +278,13 @@ describe('the list while a session closes and once it ended', () => {
   it('says « Fermeture… » over the session’s state, then « terminée » with when', () => {
     const t = setup();
     t.deliver(snap(nova({ state: 'working' })));
-    render(<Sessions store={t.store} />);
-    expect(screen.getByText('au travail')).toBeInTheDocument();
+    render(<Home store={t.store} />);
+    expect(screen.getByText('Réfléchit')).toBeInTheDocument();
     act(() => { t.store.sessionClose('a', assertion); });
     expect(screen.getByText('Fermeture…')).toBeInTheDocument();
-    expect(screen.queryByText('au travail')).not.toBeInTheDocument();
+    expect(screen.queryByText('Réfléchit')).not.toBeInTheDocument();
     act(() => t.deliver({ type: 'session.updated', session: nova({ state: 'exited', exitedAt: new Date().toISOString() }) }));
-    expect(screen.getByText(/^terminée à \d\d:\d\d$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Terminée à \d\d:\d\d$/)).toBeInTheDocument();
     // Resuming is done from the session's page: the row is a link and nothing else.
     expect(screen.queryByRole('button', { name: /Reprendre/ })).not.toBeInTheDocument();
   });

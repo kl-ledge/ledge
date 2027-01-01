@@ -1,0 +1,134 @@
+/* The chat of a phone and a tablet (rework of 2027-01-01). Sizes are in rem: they follow the text size the person chose. */
+.chat-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 6px 10px 8px 6px; }
+.chat-logo { display: grid; place-items: center; flex: none; min-width: 26px; }
+.chat-state { position: relative; overflow: hidden; font-size: .875rem; line-height: 1.1875rem; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+.chat-state em { font-style: normal; font-weight: 600; }
+/* Drawn from attributes: these words are measured, never read. */
+.chat-state > [data-longest] { position: absolute; top: 0; left: 0; display: grid; width: max-content; visibility: hidden; white-space: pre; }
+[data-said] { font-style: normal; }
+[data-said]::before { content: attr(data-said); }
+
+.talk { display: flex; flex-direction: column; gap: 20px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; padding: 20px var(--bleed-r, 20px) 24px var(--bleed-l, 20px); }
+.talk > * { flex: none; width: 100%; max-width: 730px; margin-inline: auto; min-width: 0; }
+.talk-item { display: flex; flex-direction: column; }
+
+/* The agent's words: no bubble. */
+.say { font-size: 1.0625rem; line-height: 1.6875rem; min-width: 0; overflow-wrap: anywhere; }
+.say > * { margin: 0; }
+.say > * + *, .say section > * + * { margin-top: 12px; }
+.say h3, .say .say-title { display: block; margin: 0; font-size: 1.1875rem; line-height: 1.625rem; font-weight: 650; }
+.say h3 + * { margin-top: 7px; }
+.say ul, .say ol { gap: 8px; margin-block: 0; padding-left: 21px; color: inherit; }
+.say section > ul:not(:first-child), .say section > ol:not(:first-child) { margin-top: 11px; }
+.say li::marker { color: var(--muted-foreground); }
+.say :not(pre) > code { padding: 2px 6px; border-radius: 6px; background: var(--card); font-size: .9375rem; }
+.say pre { padding: 13px 38px 13px 15px; border-radius: 13px; background: var(--card); font-size: .8125rem; line-height: 1.1875rem; }
+.link { color: var(--info); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+
+/* What the person said. */
+.me-bubble { max-width: 86%; padding: 11px 16px; border-radius: 20px 20px 5px 20px; background: var(--muted); font-size: 1.0625rem; line-height: 1.5625rem; overflow-wrap: anywhere; }
+.command { align-self: flex-end; max-width: 86%; }
+.command code { display: block; padding: 6px 13px; border-radius: 11px; background: var(--muted); font: .875rem/1.375rem var(--font-mono); overflow-wrap: anywhere; }
+
+/* A bubble: someone else talks. */
+.bubble { display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; gap: 4px; max-width: 86%; font-size: 1rem; line-height: 1.5rem; }
+.bubble[data-side="me"] { align-items: flex-end; align-self: flex-end; }
+.bubble-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+.bubble-who b { font-weight: 600; color: var(--foreground); }
+.bubble-logo { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--muted); }
+.bubble-logo > svg { width: 13px; height: 13px; }
+.bubble-text { max-width: 100%; padding: 9px 14px; border-radius: 5px 16px 16px 16px; background: var(--muted); }
+.bubble[data-side="me"] .bubble-text { border-radius: 16px 16px 5px 16px; }
+.bubble-foot { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: .75rem; line-height: 1.125rem; color: var(--muted-foreground); }
+.card-time { font-size: .75rem; line-height: 1.125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card-cut { font-size: .8125rem; line-height: 1.125rem; color: var(--muted-foreground); }
+
+/* A long text: its first 8 lines, then the rest in place. */
+.long-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.long-text[data-folded] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
+.long-text[data-folded] .long-end[data-last] { font-size: 0; }
+.fold-more { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-bottom: -8px; padding-right: 12px; font-size: .9375rem; color: var(--muted-foreground); text-align: left; }
+.fold-more > svg, .acts > svg, .event-chevron { flex: none; transition: transform .15s; }
+.fold-more[aria-expanded="true"] > svg, .acts[aria-expanded="true"] > svg, .event-head[aria-expanded="true"] > .event-chevron { transform: rotate(90deg); }
+
+/* The tone of a card or a line, on its icon and the word that says what happened. */
+.chat-card, .event { --tone: var(--muted-foreground); }
+[data-tone="ok"] { --tone: var(--success); } [data-tone="info"] { --tone: var(--info); } [data-tone="warn"] { --tone: var(--warning); }
+[data-tone="bad"] { --tone: var(--danger-text); } [data-tone="task"] { --tone: var(--task); } [data-tone="accent"] { --tone: var(--primary); } [data-tone="muted"] { --tone: var(--muted-foreground); }
+
+/* A card: a decision, or some work handed over. */
+.chat-card { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 13px 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); font-size: 1rem; line-height: 1.5rem; }
+.chat-card-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: color-mix(in srgb, var(--tone) 15%, transparent); color: var(--tone); }
+.chat-card-icon > svg { width: 16px; height: 16px; }
+.chat-card-head { font-size: .875rem; line-height: 1.1875rem; color: var(--muted-foreground); }
+.chat-card-head b { font-weight: 600; color: var(--tone); }
+.chat-card-title { margin-top: 1px; font-weight: 600; line-height: 1.375rem; overflow-wrap: anywhere; }
+.chat-card-rest { grid-column: 2 / -1; min-width: 0; }
+.chat-card-body { margin-top: 6px; }
+.chat-card-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.chat-card-chips > li { padding: 1px 8px; border-radius: 7px; background: var(--muted); font-size: .8125rem; line-height: 1.375rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chat-card .card-cut { margin-top: 6px; }
+.chat-card-end { display: flex; align-items: center; gap: 4px; color: var(--muted-foreground); }
+/* The whole card opens what it is about; what folds in it stays above. */
+.chat-card-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.chat-card:has(.chat-card-open:active) { background: var(--muted); }
+.chat-card .fold-more { position: relative; z-index: 1; }
+
+/* A line: an automatic event. */
+.event { font-size: .9375rem; line-height: 1.4375rem; color: var(--muted-foreground); }
+.event-head { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 4px 0; color: inherit; text-align: left; text-decoration: none; }
+button.event-head, a.event-head { min-height: 44px; padding-block: 10px; margin-block: -6px; border-radius: 9px; }
+.event-icon { flex: none; margin-top: 3px; color: var(--tone); }
+.event-icon > svg { width: 17px; height: 17px; }
+.event-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.event-words b { font-weight: 500; color: var(--foreground); }
+.event-second { display: block; }
+.event-head > .card-time { padding-top: 2px; }
+.event-chevron { margin-top: 3px; }
+.event-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin: 6px 0 4px 8px; padding-left: 15px; border-left: 2px solid var(--input); overflow-wrap: anywhere; }
+.event-detail > * { max-width: 100%; }
+.event-detail > code { font: .8125rem/1.25rem var(--font-mono); overflow-wrap: anywhere; }
+.event-open { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--foreground); }
+
+/* What the agent did, folded; and what it does now. */
+.acts { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-block: -4px; padding-right: 14px; font-size: .9375rem; color: var(--muted-foreground); }
+.acts-list { margin: 2px 0 0; padding: 0 0 0 27px; list-style: none; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+.acts-list > li { padding-block: 3px; overflow-wrap: anywhere; }
+.acts-list em { margin-right: 4px; font-style: normal; color: var(--foreground); }
+.acts-list [data-glyph]::before { content: attr(data-glyph); }
+.live { display: flex; align-items: center; gap: 11px; min-width: 0; font-size: .9375rem; line-height: 1.375rem; color: var(--muted-foreground); }
+.live > i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--info); animation: live-pulse 1.6s ease-in-out infinite; }
+.live em { font-style: normal; font-weight: 600; color: var(--info); }
+@keyframes live-pulse { 50% { opacity: .3; } }
+
+/* A small control a finger still finds: 44 px around its middle, whatever its drawing. */
+.tap { position: relative; }
+.tap.absolute { position: absolute; }
+.tap::after { content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+
+/* The field's line runs from one edge to the other. */
+.composer { padding-inline: var(--bleed-l, 20px) var(--bleed-r, 20px); }
+
+/* The request still open, at the thread's foot. */
+.talk [data-card] { padding: 15px; border-width: 1.5px; border-radius: 18px; }
+.talk [data-card="ask"] { border-color: color-mix(in srgb, var(--warning) 55%, transparent); }
+.talk [data-card="perm"] { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+.ask-kind { display: inline-block; }
+.ask-kind::first-letter { text-transform: uppercase; }
+.ask-text { font-size: 1.0625rem; line-height: 1.5625rem; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.opt { display: flex; align-items: flex-start; gap: 11px; width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid var(--input); border-radius: 13px; background: var(--background); font-size: 1rem; line-height: 1.375rem; text-align: left; overflow-wrap: anywhere; }
+.opt:active { background: var(--muted); }
+.opt:disabled { opacity: .6; }
+.opt-n { display: grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: 7px; background: var(--muted); font-size: .8125rem; font-weight: 650; }
+.opt-words { flex: 1; min-width: 0; }
+.opt-words > b { font-weight: 600; }
+.opt-words > small { display: block; margin-top: 2px; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+.opt-tag { flex: none; font-size: .875rem; color: var(--muted-foreground); }
+
+@media (min-width: 700px) {
+  /* Its logo over the text's own edge, wherever the chat sits: full screen, beside the list, in the Atelier's panel. */
+  .chat-head { padding: 14px var(--bleed-r, 20px) 10px var(--bleed-l, 20px); }
+  .talk { padding-top: 26px; padding-bottom: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .live > i { animation: none; } .fold-more > svg, .acts > svg, .event-chevron { transition: none; } }

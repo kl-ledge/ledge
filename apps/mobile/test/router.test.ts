@@ -3,12 +3,14 @@ import { href, parseRoute, type Route } from '../src/router';
 
 const routes: Route[] = [
   { name: 'sessions' },
-  { name: 'sessions', filter: 'working' },
-  { name: 'sessions', filter: 'waiting' },
   { name: 'routines' },
   { name: 'routines', routine: 'r81c0d4' },
-  { name: 'prs' },
   { name: 'rigs' },
+  { name: 'teams' },
+  { name: 'teams', sessionId: 's/1' },
+  { name: 'mission', id: 'card 1/a' },
+  { name: 'mission', id: 'c1', tab: 'tasks' },
+  { name: 'mission', id: 'c1', tab: 'agents', sessionId: 's1' },
   { name: 'ask', id: 'qitem-1' },
   { name: 'thread', sessionId: 's1' },
   { name: 'terminal', sessionId: 's1' },
@@ -21,6 +23,7 @@ const routes: Route[] = [
   { name: 'max' },
   { name: 'max', goalId: 'g-12345678' }
 ];
+
 
 describe('router', () => {
   it.each(routes)('round-trips %j', (r) => {
@@ -38,6 +41,10 @@ describe('router', () => {
 
   it('reads #/agents, the old address of Sessions', () => {
     expect(parseRoute('#/agents')).toEqual({ name: 'sessions' });
+  });
+
+  it('lands on Agents from the old addresses of the MR and PR, which an older notification still carries', () => {
+    for (const old of ['#/prs', '#/prs/github.com%2Facme%2Fshop%2312', '#/pr/12', '#/prs/a/b']) expect(parseRoute(old)).toEqual({ name: 'sessions' });
   });
 
   it('decodes an encoded sid or key once', () => {

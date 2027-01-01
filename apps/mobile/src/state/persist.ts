@@ -6,11 +6,18 @@ import { localStore } from './storage';
 export const LAST_STATE_KEY = 'ledge.mobile.lastState';
 export const READS_KEY = 'ledge.mobile.reads';
 
+/** What removed screens kept here (MR/PR, the sessions' filter and their list or Atelier switch). */
+const LEFT_OVER = ['forge', 'sessions.filter', 'sessions.mode'].map(k => `ledge.mobile.${k}`);
+
+export function dropLeftOvers(storage?: Storage): void {
+  try { for (const k of LEFT_OVER) localStore(storage)?.removeItem(k); } catch { /* storage blocked: nothing reads them */ }
+}
+
 export interface LastState {
   sessions: PhoneSession[];
   previews: Record<string, string[]>;
-  /** `atelier`: the PC had the Atelier, so an offline iPad still shows its last rooms. */
-  daemon: { version: string; name: string; atelier?: true } | null;
+  /** `atelier`: the PC had the Atelier, so an offline iPad still shows its last rooms; `missions`, its missions, so the last board too. */
+  daemon: { version: string; name: string; atelier?: true; missions?: true } | null;
   syncedAt: string | null;
   /** The user's projects as the PC last sent them (the Atelier's rooms); absent from an older cache. */
   projects?: PhoneProject[];
@@ -31,7 +38,7 @@ export function loadLastState(storage?: Storage): LastState | null {
     const previews: Record<string, string[]> = {};
     if (isRecord(v.previews)) for (const [id, lines] of Object.entries(v.previews)) if (Array.isArray(lines) && lines.every(l => typeof l === 'string')) previews[id] = lines;
     const d = v.daemon;
-    const daemon = isRecord(d) && typeof d.version === 'string' && typeof d.name === 'string' ? { version: d.version, name: d.name, ...(d.atelier === true ? { atelier: true as const } : {}) } : null;
+    const daemon = isRecord(d) && typeof d.version === 'string' && typeof d.name === 'string' ? { version: d.version, name: d.name, ...(d.atelier === true ? { atelier: true as const } : {}), ...(d.missions === true ? { missions: true as const } : {}) } : null;
     const syncedAt = typeof v.syncedAt === 'string' ? v.syncedAt : null;
     const projects = Array.isArray(v.projects) ? v.projects.flatMap(x => { const p = PhoneProjectSchema.safeParse(x); return p.success ? [p.data] : []; }) : [];
     const order = PhoneSessionOrderSchema.safeParse(v.sessionOrder);

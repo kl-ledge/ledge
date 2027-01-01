@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   DevicePollResponseSchema, DeviceStartResponseSchema, PHONE_PROTOCOL,
-  type PhoneClientMessage, type PhoneRoutine, type PhoneRoleProposal, type PhoneRoutineDetail, type PhoneTask, type PhoneForgeState, type PrDetail, type PhoneProject, type PhoneServerMessage, type PhoneSession, type PushSubscription, type ThreadItem, type PhoneHarnessUsage, type HumanAsk
+  type PhoneClientMessage, type PhoneRoutine, type PhoneRoleProposal, type PhoneRoutineDetail, type PhoneTask, type PhoneProject, type PhoneServerMessage, type PhoneSession, type PushSubscription, type ThreadItem, type PhoneHarnessUsage, type HumanAsk
 } from '@ledge/protocol';
 import { startAccountsRelay } from '../../relay/src/app';
 import type { AccountsConfig } from '../../relay/src/config';
@@ -17,6 +17,8 @@ import type { RelayLogEvent } from '../../relay/src/log';
 import { fakeGitHub } from '../../relay/test/fakeGithub';
 import type { TestRelay } from '../../../packages/ledge/test/mobile-relay-harness';
 import { startFakePc, type DeviceCheck, type FakePc } from '../test/fakePc';
+import { fakeMockups, isMockupRequest, type FakeMockups } from '../test/fakeMockups';
+import { answerWork, type FakeWork } from '../test/fakeWork';
 
 /** The GitHub account of the PC and of the phone. */
 export const USER = { id: '4242', login: 'desan' };
@@ -47,14 +49,6 @@ export interface FakeOpenRig {
   snapshots: Record<string, Extract<PhoneServerMessage, { type: 'rigs.snapshots' }>['snapshots']>;
   routing: Extract<PhoneServerMessage, { type: 'rigs.routing' }>['entries'];
   goals: Extract<PhoneServerMessage, { type: 'rigs.goals' }>['goals'];
-}
-
-/** The PC's pull and merge requests (m5-mr-pr.html): the list, each request's detail, the jobs' logs. */
-export interface FakeForge {
-  state: PhoneForgeState;
-  details: Record<string, PrDetail>;
-  /** A job's last lines, by job id: sent with the detail when the phone asks that job's log. */
-  logs: Record<string, string>;
 }
 
 export interface FakeDaemon {
@@ -104,10 +98,6 @@ export interface FakeDaemon {
   openrig: FakeOpenRig | null;
   /** The OpenRig actions the phone sent (`rigs.act`, `rigs.seats`, `rigs.goal.*`), in order. */
   rigActs: PhoneClientMessage[];
-  /** Set: the snapshot says `daemon.forge`, and the PC answers the MR/PR tab from it; null: an older PC. */
-  forge: FakeForge | null;
-  /** The forge actions the PC took (`forge.act`, the device's check passed), in order. */
-  forgeActs: Extract<PhoneClientMessage, { type: 'forge.act' }>[];
   /** Set: the PC answers `routine.list` and `routine.show` from these (docs/mockups/ledge-routines.html); null: an older PC, which
    *  never answers them. `prompts`: each routine's prompt, by id, as its detail carries it. */
   routines: { list: PhoneRoutine[]; prompts: Record<string, string>; proposals?: Record<string, NonNullable<PhoneRoutineDetail['proposal']>> } | null;
@@ -121,8 +111,15 @@ export interface FakeDaemon {
   taskAnswer: boolean;
   /** Set: the snapshot says `daemon.roleAnswer`, and the PC answers `role.show` from these, by task; `role.answer` closes the task. */
   roles: Record<string, PhoneRoleProposal> | null;
+  /** Set (`fakeWork()`, with its `WORK_SESSIONS`): the snapshot says `daemon.pairs` and `daemon.missions`, and the PC answers their
+   *  messages from it; null: an older PC, which has neither. */
+  work: FakeWork | null;
+  /** What Réglages needs besides: added to the snapshot's `daemon` and `device` (`settings`, `restart`, `prefs`, `id`…). */
+  settings: { daemon?: object; device?: object } | null;
   /** The routine commands the phone sent (`routine.cmd`), in order; each is applied. */
   routineCmds: Extract<PhoneClientMessage, { type: 'routine.cmd' }>[];
+  /** Set (`h.daemon.mockups = h.fakeMockups()`): the snapshot says `daemon.mockups`, and the PC lists and sends these made-up mockups; null: an older PC. */
+  mockups: FakeMockups | null;
   /** Replaces a session (or adds it) and tells the phone. */
   update(s: PhoneSession): Promise<void>;
   stop(): void;
@@ -133,16 +130,20 @@ function runDaemon(pc: FakePc): FakeDaemon {
   let seen = 0;
   let busy = false;
   const d: FakeDaemon = {
-    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], forge: null, forgeActs: [], routines: null, tasks: [], asks: null, images: {}, taskAnswer: false, roles: null, routineCmds: [],
+    sessions: [waiting()], typed: [], answer: true, device: null, push: null, subscription: null, chat: false, settings: null, sessionClose: false, ended: [], resumed: [], terminal: false, termTyped: [], projects: null, projectFolders: null, sessionOrder: null, broadcast: false, launch: false, broadcasts: [], threads: {}, cuts: {}, usage: null, openrig: null, rigActs: [], routines: null, tasks: [], asks: null, images: {}, taskAnswer: false, roles: null, work: null, routineCmds: [], mockups: null,
     async update(s) {
       d.sessions = [...d.sessions.filter((x) => x.id !== s.id), s];
       await pc.send({ type: 'session.updated', session: s });
     },
-    stop: () => clearInterval(timer)
+    stop: () => { clearInterval(timer); d.mockups?.stop(); }
   };
-  const snapshot = (): PhoneServerMessage => ({
+  const snapshot = (): PhoneServerMessage => {
+    const s = base();
+    return d.settings && s.type === 'snapshot' ? { ...s, daemon: { ...s.daemon, ...d.settings.daemon }, device: { confirm: true, ...s.device, ...d.settings.device } } : s;
+  };
+  const base = (): PhoneServerMessage => ({
     type: 'snapshot', protocol: PHONE_PROTOCOL, sessions: d.sessions,
-    capabilities: { claude: CAPS, codex: CAPS, cursor: CAPS, agy: CAPS, omp: { freeTextAnswer: false } }, daemon: { version: '0.0.0-e2e', name: PC_NAME, boot, ...(d.sessionClose ? { sessionClose: true as const } : {}), ...(d.terminal ? { terminal: true as const, terminalInput: true as const } : {}), ...(d.projects ? { atelier: true as const } : {}), ...(d.projectFolders ? { projectEdit: true as const, projectFolders: true as const } : {}), ...(d.broadcast ? { broadcast: true as const } : {}), ...(d.launch ? { launch: true as const } : {}), ...(d.usage ? { usage: true as const } : {}), ...(d.openrig ? { rigs: true as const } : {}), ...(d.forge ? { forge: true as const } : {}), ...(d.sessionOrder ? { sessionOrder: true as const, projectEdit: true as const } : {}), ...(d.asks ? { openrig: true as const } : {}), ...(d.taskAnswer ? { taskAnswer: true as const } : {}), ...(d.roles ? { roleAnswer: true as const } : {}) },
+    capabilities: { claude: CAPS, codex: CAPS, cursor: CAPS, agy: CAPS, omp: { freeTextAnswer: false } }, daemon: { version: '0.0.0-e2e', name: PC_NAME, boot, ...(d.sessionClose ? { sessionClose: true as const } : {}), ...(d.terminal ? { terminal: true as const, terminalInput: true as const } : {}), ...(d.projects ? { atelier: true as const } : {}), ...(d.projectFolders ? { projectEdit: true as const, projectFolders: true as const } : {}), ...(d.broadcast ? { broadcast: true as const } : {}), ...(d.launch ? { launch: true as const } : {}), ...(d.usage ? { usage: true as const } : {}), ...(d.openrig ? { rigs: true as const } : {}), ...(d.mockups ? { mockups: true as const } : {}), ...(d.sessionOrder ? { sessionOrder: true as const, projectEdit: true as const } : {}), ...(d.asks ? { openrig: true as const } : {}), ...(d.taskAnswer ? { taskAnswer: true as const } : {}), ...(d.roles ? { roleAnswer: true as const } : {}), ...(d.work ? { pairs: true as const, missions: true as const } : {}) },
     ...(d.projects ? { projects: d.projects } : {}),
     ...(d.sessionOrder ? { sessionOrder: d.sessionOrder } : {}),
     ...(d.device || d.push || d.chat ? { device: { confirm: d.device ? d.device.registered : true, ...(d.push ? { push: d.push } : {}), ...(d.chat ? { chat: true as const } : {}) } } : {})
@@ -194,27 +195,8 @@ function runDaemon(pc: FakePc): FakeDaemon {
       default: d.rigActs.push(m);
     }
   };
-  /** The MR/PR tab's reads, answered from `d.forge`; an action taken once the device's check passes, its command as the PC's. */
-  const forgeMessage = async (f: FakeForge, m: PhoneClientMessage) => {
-    if (m.type === 'forge.state') return pc.send({ type: 'forge.state', ...f.state });
-    if (m.type === 'forge.detail') {
-      const detail = f.details[m.prId];
-      if (!detail) return pc.send({ type: 'forge.detail', prId: m.prId, error: 'unavailable' });
-      const log = m.log && f.logs[m.log] !== undefined ? { log: { jobId: m.log, text: f.logs[m.log]! } } : {};
-      return pc.send({ type: 'forge.detail', prId: m.prId, detail: { ...detail, ...log } });
-    }
-    if (m.type !== 'forge.act') return;
-    const refused = d.device ? d.device.assertForge(m) : 'confirm_required';
-    if (refused) {
-      await pc.send({ type: 'operation.result', op: m.op, status: 'rejected', reason: refused });
-      return pc.send({ type: 'forge.done', op: m.op, ok: false, rejected: refused });
-    }
-    d.forgeActs.push(m);
-    await pc.send({ type: 'operation.result', op: m.op, status: 'received' });
-    const command = m.action.kind === 'merge' ? f.details[m.prId]?.mergeCommand : undefined;
-    return pc.send({ type: 'forge.done', op: m.op, ok: true, ...(command ? { command } : {}) });
-  };
   const handle = async (m: PhoneClientMessage) => {
+    if (d.mockups && isMockupRequest(m)) return d.mockups.receive(m);
     const pf = d.projectFolders;
     if (pf && m.type === 'folder.recents') return pc.send({ type: 'folder.recents', paths: pf.recents });
     if (pf && m.type === 'folder.list') {
@@ -236,7 +218,7 @@ function runDaemon(pc: FakePc): FakeDaemon {
     if (m.type === 'snapshot.request') {
       await pc.send(snapshot());
       if (d.usage) await pc.send({ type: 'usage.state', harnesses: d.usage, prefs: { alert: 0.8 } });
-      if (d.tasks.length) await pc.send({ type: 'tasks', tasks: d.tasks });
+      if (d.tasks.length || d.taskAnswer) await pc.send({ type: 'tasks', tasks: d.tasks });
       return;
     }
     if (m.type === 'attachment.get') {
@@ -244,6 +226,20 @@ function runDaemon(pc: FakePc): FakeDaemon {
       return pc.send(data ? { type: 'attachment.data', requestId: m.requestId, attachment: m.attachment, mime: 'image/png', data } : { type: 'attachment.error', requestId: m.requestId, reason: 'not_found' });
     }
     if (d.asks && m.type === 'openrig.asks') return pc.send({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: d.asks });
+    // An answer OpenRig takes: its question is then answered; the last one closes the ask.
+    if (d.asks && m.type === 'openrig.answer') {
+      await pc.send({ type: 'operation.result', op: m.op, status: 'received' });
+      const refused = m.answer.kind === 'seen' ? undefined : d.device?.assertRig(m);
+      if (refused) return pc.send({ type: 'openrig.answered', op: m.op, qitemId: m.qitemId, ok: false, rejected: refused === 'assertion_expired' ? refused : 'assertion_invalid' });
+      const a = m.answer;
+      const said = a.kind === 'choice' ? { kind: 'option' as const, id: a.optionId } : { kind: 'words' as const, text: a.kind === 'seen' ? '' : a.text };
+      const list: HumanAsk[] = d.asks.map(x => (x.id !== m.qitemId ? x : { ...x, questions: x.questions.map(q => (a.kind === 'choice' && q.id !== a.questionId ? q : { ...q, answer: said })) }));
+      const left = list.find(x => x.id === m.qitemId)?.questions.filter(q => q.answer === null).map(q => q.id) ?? [];
+      d.asks = left.length ? list : list.filter(x => x.id !== m.qitemId);
+      await pc.send({ type: 'openrig.answered', op: m.op, qitemId: m.qitemId, ok: true, outcome: left.length ? 'recorded' : 'answered', ...(left.length ? { remaining: left } : {}) });
+      await pc.send({ type: 'operation.result', op: m.op, status: 'applied' });
+      return pc.send({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: d.asks });
+    }
     if (d.routines && m.type === 'routine.list') return pc.send({ type: 'routines', routines: d.routines.list });
     if (d.routines && m.type === 'routine.show') {
       const r = d.routines.list.find(x => x.id === m.routine);
@@ -261,9 +257,10 @@ function runDaemon(pc: FakePc): FakeDaemon {
       await pc.send({ type: 'tasks', tasks: d.tasks });
       return pc.send({ type: 'operation.result', op: m.op, status: 'applied' });
     }
+    const work = d.work && answerWork(d.work, m);
+    if (work) { for (const said of work) await pc.send(said); return; }
     if (d.terminal && m.type.startsWith('term.')) return terminalMessage(m);
     if (d.openrig && m.type.startsWith('rigs.')) return rigsMessage(d.openrig, m);
-    if (d.forge && m.type.startsWith('forge.')) return forgeMessage(d.forge, m);
     if (m.type === 'session.thread') return pc.send({ type: 'session.thread', id: m.id, items: d.threads[m.id] ?? [], cut: d.cuts[m.id] ?? [], more: false });
     if (m.type === 'session.broadcast' && d.broadcast) {
       d.broadcasts.push({ sessions: m.sessions, text: m.text });
@@ -371,6 +368,8 @@ export interface Harness {
   url: string;
   pc: FakePc;
   daemon: FakeDaemon;
+  /** Made-up mockups (test/fakeMockups.ts) whose answers go to the phone. */
+  fakeMockups(files?: Parameters<typeof fakeMockups>[1], written?: readonly string[], givers?: readonly string[]): FakeMockups;
   /** Every event the relay logged. */
   events: RelayLogEvent[];
   /** Stops the relay: every socket drops without a close frame (1006). */
@@ -463,6 +462,7 @@ export async function startHarness(opts: { webDir?: string } = {}): Promise<Harn
 
     return {
       url, pc: thePc, daemon, events, stopRelay,
+      fakeMockups: (files, written, givers) => fakeMockups(m => { void thePc.send(m).catch(() => {}); }, files, written, givers),
       async startRelay() {
         await startRelay();
         await thePc.reconnect();

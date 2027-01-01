@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { PhoneSession } from '@ledge/protocol';
 import { copy } from '../copy';
-import { effortLabel } from '../model/modelChoice';
+import { effortLabel, modelLabel } from '../model/modelChoice';
 import { indicators } from '../model/usage';
+import type { Fact } from '../chat/facts';
 import type { Op } from '../state/operations';
 import { isLive } from '../state/operations';
 import { useMobile, type MobileStore } from '../state/store';
@@ -10,7 +11,6 @@ import { Sheet } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/icons';
 import { RuntimeTag } from '../ui/kit/marks';
 import { useNow } from '../useNow';
-import { Checklist } from './Checklist';
 import { isApple } from './device';
 import { GroupWrite } from './GroupWrite';
 import { available as modelSwitchable } from './SessionModel';
@@ -43,26 +43,26 @@ function Item({ icon, label, why, right, onClick, danger = false }: {
   return (
     <button
       type="button" disabled={off} onClick={onClick}
-      className={`flex min-h-12 w-full items-center gap-3 border-b border-line px-3.5 py-2 text-left text-[15px] last:border-b-0 disabled:opacity-60 ${danger ? 'text-danger-fg' : 'text-fg'}`}
+      className={`flex min-h-12 w-full items-center gap-3 border-b border-line px-3.5 py-2 text-left text-body last:border-b-0 disabled:opacity-60 ${danger ? 'text-danger-fg' : 'text-fg'}`}
     >
       <Icon name={icon} className={`size-5 ${danger ? 'text-danger-fg' : 'text-muted'}`} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{label}</span>
         {why && <small className="text-small text-muted">{why}</small>}
       </span>
-      {right !== undefined && right !== null && <span className="ml-auto flex-none text-[12.5px] text-muted">{right}</span>}
+      {right !== undefined && right !== null && <span className="ml-auto flex-none text-meta text-muted">{right}</span>}
     </button>
   );
 }
 
-const Menu = ({ children }: { children: ReactNode }) => <div className="flex flex-col overflow-hidden rounded-[10px] border border-line">{children}</div>;
+const Menu = ({ children }: { children: ReactNode }) => <div className="flex flex-col overflow-hidden rounded-card border border-line">{children}</div>;
 
 /**
  * « Plus d'actions » (docs/mockups/ledge-mobile-refonte/m2-sessions.html §5; m2-vides.html §2, Q71): what the phone can do on a
  * session, in one sheet. Modèle et effort, Plan de travail, Interrompre, Écrire au groupe, then Fermer in red. A line that is
  * off keeps its place and says why. « Redémarrer le siège » is not in M2.
  */
-export function SessionMore({ store, session, closable, closing, onClose, onModel, onCloseSession, display, lead, who, order }: {
+export function SessionMore({ store, session, closable, closing, onClose, onModel, onCloseSession, display, lead, who, order, facts }: {
   store: MobileStore; session: PhoneSession;
   /** The PC can close this session from a phone (`daemon.sessionClose`, launched by Ledge). */ closable: boolean;
   /** A close is under way: « Fermer » says so and does nothing. */ closing: boolean;
@@ -73,13 +73,15 @@ export function SessionMore({ store, session, closable, closing, onClose, onMode
   lead?: readonly { icon: IconName; label: string; onClick: () => void }[] | undefined;
   /** What the head says after the name, in place of the project and the branch (« siège dev.front · ledge-dev », §8). */
   who?: string | undefined;
+  /** What the chat does not show: its context, its branch, its limit. */
+  facts?: readonly Fact[] | undefined;
   /** Issue #16 (card 6): Monter, Descendre in the session's project; no `onClick`, greyed (it would not move). */
   order?: readonly { icon: IconName; label: string; onClick?: (() => void) | undefined }[] | undefined;
 }) {
   const state = useMobile(store);
   const now = useNow();
   const titleId = useId();
-  const [pane, setPane] = useState<'menu' | 'plan' | 'group'>('menu');
+  const [pane, setPane] = useState<'menu' | 'group'>('menu');
   const [refused, setRefused] = useState(false);
   const S = copy.sessions;
   const name = session.name;
@@ -87,9 +89,10 @@ export function SessionMore({ store, session, closable, closing, onClose, onMode
 
   const i = indicators(session, now, 1);
   const model = [i.model, session.effort ? effortLabel(session.effort) : null].filter(Boolean).join(' · ');
+  // A change that waits for the end of the turn shows in the place of what runs.
+  const next = session.modelNext;
+  const nextModel = next && [modelLabel(session.tool, next.model ?? undefined, state.models[session.tool]?.models ?? []), next.effort ? effortLabel(next.effort) : null].filter(Boolean).join(' · ');
   const off = modelOff(state.daemon, session);
-
-  const checklist = state.daemon?.checklist ? state.checklists.get(session.id) : undefined;
 
   // Interrompre, as the terminal does it: only while the agent works, nothing waits on the person, and none is on its way.
   const waiting = !!session.pending || session.state === 'waiting_permission' || session.state === 'waiting_input';
@@ -117,21 +120,15 @@ export function SessionMore({ store, session, closable, closing, onClose, onMode
         <b className="font-semibold whitespace-nowrap">{name}</b>
         {where && <span className="min-w-0 truncate text-small font-normal text-muted">{where}</span>}
       </h2>
-      {pane === 'plan' && checklist ? (
-        <>
-          <Checklist checklist={checklist} {...(session.checklist?.current ? { current: session.checklist.current } : {})} />
-          <button type="button" onClick={() => setPane('menu')} className="h-11 rounded-lg border border-input text-body">{copy.nav.back}</button>
-        </>
-      ) : pane === 'group' ? (
+      {pane === 'group' ? (
         <GroupWrite store={store} label={group.name} ids={group.ids} offline={!fresh} startOpen onCancel={() => setPane('menu')} />
       ) : (
         <>
           {lead && lead.length > 0 && <Menu>{lead.map(l => <Item key={l.label} icon={l.icon} label={l.label} onClick={l.onClick} />)}</Menu>}
           {order && order.length > 0 && <Menu>{order.map(l => <Item key={l.label} icon={l.icon} label={l.label} onClick={l.onClick} />)}</Menu>}
           <Menu>
-            <Item icon="cpu" label={copy.model.title} why={off} right={model || null} onClick={off || !fresh ? undefined : onModel} />
+            <Item icon="cpu" label={copy.model.title} why={off} right={nextModel ? <>{nextModel} <span className="text-attention">{copy.model.nextTurn}</span></> : model || (off ? null : copy.model.byDefault)} onClick={off || !fresh ? undefined : onModel} />
             {display && <Item icon="terminal" label={copy.terminal.live2.view} right={display.value} onClick={display.onToggle} />}
-            {checklist && <Item icon="list" label={copy.checklist.title} right={S.sheet.planCount(checklist.done, checklist.total)} onClick={() => setPane('plan')} />}
             <Item icon="stop" label={interruptLabel} why={interruptProblem ?? interruptWhy} onClick={canInterrupt ? () => setRefused(!store.interrupt(session.id)) : undefined} />
             {canGroup && <Item icon="send" label={S.sheet.writeGroup(group.name)} onClick={fresh ? () => setPane('group') : undefined} />}
           </Menu>
@@ -143,6 +140,16 @@ export function SessionMore({ store, session, closable, closing, onClose, onMode
                 right={isApple() && !closing ? <span aria-hidden="true">{S.sheet.faceId}</span> : null} onClick={closing ? undefined : onCloseSession}
               />
             </Menu>
+          )}
+          {facts && facts.length > 0 && (
+            <dl aria-label={copy.chat.facts.label} className="flex flex-col overflow-hidden rounded-card border border-line">
+              {facts.map(f => (
+                <div key={f.label} className="flex min-h-11 items-center gap-3 border-b border-line px-3.5 py-2 text-body last:border-b-0">
+                  <dt className="flex-none text-muted">{f.label}</dt>
+                  <dd className={`ml-auto min-w-0 text-right [overflow-wrap:anywhere] ${f.tone === 'red' ? 'text-approval' : f.tone === 'amber' ? 'text-attention' : ''}`}>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
           )}
           <p className="text-meta text-muted">{S.sheet.interruptNote}</p>
         </>

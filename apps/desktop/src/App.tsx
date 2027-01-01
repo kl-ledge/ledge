@@ -124,6 +124,8 @@ import { asPreview, clickIntent, openAs } from './workspace/intent';
 import { tabTitle, type TabBody } from './ide/tabs';
 import { IdeAtelierBar, IdeBottom, IdeDock, IdeOutput, IdePaletteHost, IdePlace, IdeOpenRig, IdeDelegate, IdePr, IdePrs, IdePrsStatus, IdePrTabLabel, IdeRigLaunch, IdeRigs, IdeRigView, IdeRoutine, IdeRoutines } from './ide/lazy';
 import { useRoutines } from './routines/useRoutines';
+import { OpenCardContext, type OpenCard } from './session/ChatCards';
+import { cardTab } from './session/cardTab';
 import { useRoutineActions } from './routines/useRoutineActions';
 import { RoutineTabLabel } from './routines/icons';
 import type { PageDirt } from './routines/RoutinePage';
@@ -1018,6 +1020,11 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const routineSession = (r: FleetRoutine) => sessionOfRoutine(r, known, homeOf(r.machineId));
   const routineTab = (ref: string): Tab => ({ kind: 'routine', ref });
   const openRoutineRef = (ref: string, where?: 'right') => wsStore.update(w => openAs(w, routineTab(ref), where));
+  // What a card of a thread opens: a routine's page, a request's.
+  const openCard = useCallback<OpenCard>((target, session) => {
+    const tab = cardTab(target, session, routines, forge.listed);
+    return tab && (() => wsStore.update(w => openAs(w, tab)));
+  }, [routines, forge.listed, wsStore]);
   const showRoutinesView = () => { if (!(layout.sideOpen && layout.sideView === 'routines')) onLayout({ type: 'view', view: 'routines' }); };
   const routineActions = useRoutineActions(fleet, t.routines, notify, ref => { showRoutinesView(); openRoutineRef(ref); }, routines, (r, path) => homeLabel(path, homeOf(r.machineId)));
   const runRoutine = (r: FleetRoutine) => { const s = routineSession(r); routineActions.run(r, r.target.name, !!s && !s.offline && s.state !== 'exited'); };
@@ -1339,7 +1346,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     );
   })();
   return (
-    <ScreenKeysContext.Provider value={screenKeys}><MockupsContext.Provider value={mockupsEnv}><TermStoreContext.Provider value={termStore}><TabExtrasContext.Provider value={tabExtras}><MachineNames.Provider value={names}><ProjectMachines.Provider value={projectMachine}>
+    <ScreenKeysContext.Provider value={screenKeys}><MockupsContext.Provider value={mockupsEnv}><TermStoreContext.Provider value={termStore}><TabExtrasContext.Provider value={tabExtras}><MachineNames.Provider value={names}><ProjectMachines.Provider value={projectMachine}><OpenCardContext.Provider value={openCard}>
       {ideShell}
       <VoiceSync sessions={sessions} projects={projects} />
       {tabMenu && (() => {
@@ -1500,7 +1507,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         );
       })()}
       <Toast notice={notice} action={noticeAction} mark={noticeMark} onAction={toastAct} />
-    </ProjectMachines.Provider></MachineNames.Provider></TabExtrasContext.Provider></TermStoreContext.Provider></MockupsContext.Provider></ScreenKeysContext.Provider>
+    </OpenCardContext.Provider></ProjectMachines.Provider></MachineNames.Provider></TabExtrasContext.Provider></TermStoreContext.Provider></MockupsContext.Provider></ScreenKeysContext.Provider>
   );
 }
 

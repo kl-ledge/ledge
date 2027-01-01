@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ModelRefusal, PhoneSession } from '@ledge/protocol';
 import { copy } from '../copy';
-import { effortLabel, isBusy, modelLabel, running, samePick, type Pick } from '../model/modelChoice';
+import { isBusy, running, samePick, type Pick } from '../model/modelChoice';
 import { useMobile, type MobileStore } from '../state/store';
-import { Button, chipClass } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Dialog';
 import { MODEL_TITLE_ID, ModelSheet } from '../ui/ModelSheet';
 
@@ -15,29 +15,6 @@ const upNext = (s: PhoneSession): Pick => s.modelNext ? { model: s.modelNext.mod
 /** Whether the phone can change this session's model: the PC knows how, and the session was launched by Ledge. */
 export const available = (daemon: { models?: true } | null, s: PhoneSession): boolean => !!daemon?.models && s.canSwitch === true;
 
-/** The chip at the head of the quick row: the session's model and effort, and the sheet that changes them. */
-export function SessionModelChip({ store, session }: { store: MobileStore; session: PhoneSession }) {
-  const { daemon, models, fresh } = useMobile(store);
-  const [open, setOpen] = useState(false);
-  const can = available(daemon, session);
-  useEffect(() => { if (can) store.requestModels(session.tool); }, [can, store, session.tool]);
-  if (!can) return null;
-  const listing = models[session.tool] ?? NONE;
-  const next = session.modelNext ? upNext(session) : null;
-  const shown = next ?? running(session);
-  const text = [modelLabel(session.tool, shown.model ?? undefined, listing.models), shown.effort ? effortLabel(shown.effort) : null].filter(Boolean).join(' · ');
-  return (
-    <>
-      <button type="button" disabled={!fresh} aria-haspopup="dialog" aria-label={copy.model.chip(next ? `${text}, ${copy.model.nextTurn}` : text)}
-        onClick={() => { store.requestModels(session.tool); setOpen(true); }} className={`${chipClass()} gap-2 whitespace-nowrap`}>
-        <span>{text}</span>
-        {next && <span className="text-meta font-normal text-attention">{copy.model.nextTurn}</span>}
-      </button>
-      {open && <ChangeSheet store={store} session={session} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 /** A late failure of the last change, in one line under the row; nothing without one. */
 export function SessionModelNote({ store, session }: { store: MobileStore; session: PhoneSession }) {
   const { daemon, modelFailures } = useMobile(store);
@@ -46,11 +23,13 @@ export function SessionModelNote({ store, session }: { store: MobileStore; sessi
   return <p role="status" className="pb-2 text-meta text-attention">{copy.model.failedLine(copy.model.failed[reason])}</p>;
 }
 
-/** « Modèle et effort »: from the chip, the thread's foot or « Plus d'actions ». */
+/** « Modèle et effort »: from a terminal's foot or « Plus d'actions ». */
 export function ChangeSheet({ store, session, onClose }: { store: MobileStore; session: PhoneSession; onClose: () => void }) {
   const { models } = useMobile(store);
   const listing = models[session.tool] ?? NONE;
   const now = running(session);
+  // The PC's list, asked when it is about to be read.
+  useEffect(() => { store.requestModels(session.tool); }, [store, session.tool]);
   const [pick, setPick] = useState<Pick>(upNext(session));
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);

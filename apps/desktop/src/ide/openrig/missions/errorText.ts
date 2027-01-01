@@ -8,6 +8,14 @@ export function useErrorText(): (code: string | undefined) => string {
   return code => (code ? e[code === 'stopped' ? 'openrig_stopped' : code] ?? code : '');
 }
 
+/** How a gesture that did not end well is said: « Pas envoyé » and why; or, when its answer was lost (`uncertain`), that it may have gone,
+ *  which « Pas envoyé » would contradict. `done`: a gesture that is no message (a wake, a reassignment, a mission joined). */
+export function useFailure(): (code: string | undefined, kind: 'sent' | 'done') => string {
+  const { t } = useI18n();
+  const m = t.ide.openrigPage.missions, errorText = useErrorText();
+  return (code, kind) => (code === 'uncertain' ? m.unsure[kind] : m.failed(errorText(code)));
+}
+
 /** Why the board or its archive could not be read, in place of it: the machine or its Ledge first, then OpenRig stopped by its owner, as
  *  the sidebar's menu and Topologie say it; anything else is an OpenRig that does not answer. */
 export function useReadError(): (code: string) => string {

@@ -7,12 +7,23 @@ import { memoryKeys, type PinnedPc } from '../../src/link/keys';
 import { LAST_STATE_KEY } from '../../src/state/persist';
 import { pending, session } from '../model/fixtures';
 import { MemoryStorage, snapshot } from '../state/helpers';
+import { copy } from '../../src/copy';
 import { app, fakeUpdates } from './app-setup';
 
 vi.mock('../../src/link/webauthn', () => ({ platformAvailable: vi.fn(async () => false), createCredential: vi.fn(), getAssertion: vi.fn() }));
 
 const pc: PinnedPc = { publicKey: 'K', fingerprint: 'abcdEFGHijklMNOPqrstuv', name: 'PC-Desan', pinnedAt: '2026-10-16T08:00:00.000Z' };
 const hashChange = () => act(() => { globalThis.dispatchEvent(new HashChangeEvent('hashchange')); });
+
+/** Opens « Détails techniques ». */
+const details = () => fireEvent.click(screen.getByRole('button', { name: 'Détails techniques' }));
+/** The value beside each of these names, in « Connexion et sécurité ». */
+const rows = (names: string[]) => Object.fromEntries(names.map(n => [n, screen.getByText(n).parentElement!.nextElementSibling?.textContent]));
+/** « Se déconnecter », then the same in the sheet that asks. */
+const leave = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Se déconnecter ?' })).getByRole('button', { name: 'Se déconnecter' }));
+};
 
 describe('the app', () => {
   it('PC offline → the inbox says « PC-Desan ne répond plus », and « Réessayer » retries the link', () => {
@@ -37,7 +48,7 @@ describe('the app', () => {
 
   it('every other screen reconnects through the same retry', () => {
     const t = app('pc_offline', { hash: '#/agents' });
-    expect(screen.getByRole('heading', { name: 'Sessions' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Réessayer' }));
     expect(t.calls).toEqual(['retry']);
   });
@@ -45,10 +56,10 @@ describe('the app', () => {
   it('routes to the agents, a thread, a terminal and a request', () => {
     const t = app('ready', { hash: '#/agents' });
     act(() => t.deliver(snapshot([session('a', { name: 'Kai', topic: 'Inbox mobile', state: 'waiting_permission', pending: pending({ key: 'ka', text: 'pnpm build' }) })], 'PC-Desan')));
-    expect(screen.getByRole('heading', { name: 'Sessions' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
     act(() => { globalThis.location.hash = '#/thread/a'; });
     hashChange();
-    expect(screen.getByRole('navigation', { name: 'Vue de la session' })).toBeInTheDocument();
+    expect(screen.getByRole('main', { name: 'Échanges avec Kai' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Autoriser une commande/ })).toHaveAttribute('href', '#/request/a/ka');
     act(() => { globalThis.location.hash = '#/terminal/a'; });
     hashChange();
@@ -73,25 +84,21 @@ describe('the app', () => {
   });
 
   it('the connection screen: account, relay, PC and its fingerprint, the app’s version and fingerprint, and sign out', async () => {
-    const t = app('ready', { hash: '#/connection', updates: fakeUpdates({ version: '0.9.1', fingerprint: '0123456789abcdef0123456789abcdef' }).watch });
+    const t = app('ready', { hash: '#/connection/link', updates: fakeUpdates({ version: '0.9.1', fingerprint: '0123456789abcdef0123456789abcdef' }).watch });
     act(() => t.setPinned(pc));
-    expect(screen.getByRole('banner')).toHaveTextContent('Réglages');
-    expect(screen.getByRole('heading', { level: 2, name: 'Connexion' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Connexion et sécurité');
+    details();
     expect(await screen.findByText('@paradow')).toBeInTheDocument();
     expect(t.fetchImpl.mock.calls.map(([u]) => String(u))).toContain('/auth/me');
-    const rows = Object.fromEntries([...document.querySelectorAll('dl dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]));
-    expect(rows).toEqual({
+    expect(screen.getByText('Connecté')).toBeInTheDocument();
+    expect(rows(['Compte', 'Serveur', 'Empreinte du PC', 'Version de l’app', 'Empreinte de l’app'])).toEqual({
       'Compte': '@paradow',
       'Serveur': globalThis.location.host,
-      'PC': 'PC-Desan',
       'Empreinte du PC': 'abcd EFGH ijkl MNOP qrst uv',
-      'État': 'Connecté',
       'Version de l’app': '0.9.1',
-      'Empreinte de l’app': '0123 4567 89ab cdef 0123 4567',
-      // No snapshot yet: the PC's version is not known.
-      'Version du PC': '—'
+      'Empreinte de l’app': '0123 4567 89ab cdef 0123 4567'
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    leave();
     // The PC is asked to remove this phone first; the phone signs out once it said applied.
     const forget = t.of('device.forget')[0]!;
     expect(t.calls).toEqual([]);
@@ -103,20 +110,26 @@ describe('the app', () => {
   });
 
   it('« Se déconnecter » tapped twice: one device.forget, one sign-out on applied, no note', async () => {
-    const t = app('ready', { hash: '#/connection' });
-    const button = screen.getByRole('button', { name: 'Se déconnecter' });
+    const t = app('ready', { hash: '#/connection/link' });
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    // Nothing leaves before the sheet's own button.
+    expect(t.of('device.forget')).toEqual([]);
+    const button = within(screen.getByRole('dialog', { name: 'Se déconnecter ?' })).getByRole('button', { name: 'Se déconnecter' });
     fireEvent.click(button);
     fireEvent.click(button);
+    // The sheet waits for the PC's answer with the person.
+    expect(button).toHaveTextContent('Déconnexion…');
     expect(t.of('device.forget')).toHaveLength(1);
     await act(async () => { t.deliver({ type: 'operation.result', op: t.of('device.forget')[0]!.op, status: 'applied' }); });
     expect(t.calls).toEqual(['signOut']);
     act(() => t.set('signed_out'));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText(/Le PC n’a pas confirmé/)).toBeNull();
   });
 
   it('« Se déconnecter » offline: signs out at once, and the screen the user lands on says the PC did not confirm', () => {
-    const t = app('pc_offline', { hash: '#/connection' });
-    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    const t = app('pc_offline', { hash: '#/connection/link' });
+    leave();
     expect(t.of('device.forget')).toEqual([]);
     expect(t.calls).toEqual(['signOut']);
     act(() => t.set('signed_out'));
@@ -126,8 +139,8 @@ describe('the app', () => {
   it('« Se déconnecter » without an answer from the PC: erased after 5 s, with the note', async () => {
     vi.useFakeTimers();
     try {
-      const t = app('ready', { hash: '#/connection' });
-      fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+      const t = app('ready', { hash: '#/connection/link' });
+      leave();
       expect(t.of('device.forget')).toHaveLength(1);
       await act(async () => { await vi.advanceTimersByTimeAsync(4_900); });
       expect(t.calls).toEqual([]);
@@ -139,12 +152,9 @@ describe('the app', () => {
   });
 
   it('the connection screen without a service worker: « — » for the build', () => {
-    app('pc_offline', { hash: '#/connection', me: null });
-    const rows = Object.fromEntries([...document.querySelectorAll('dl dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]));
-    expect(rows['Version de l’app']).toBe('—');
-    expect(rows['Empreinte de l’app']).toBe('—');
-    expect(rows['PC']).toBe('Inconnu');
-    expect(rows['État']).toBe('Déconnecté');
+    app('pc_offline', { hash: '#/connection/link', me: null });
+    details();
+    expect(rows(['Version de l’app', 'Empreinte de l’app', 'Empreinte du PC', 'État'])).toEqual({ 'Version de l’app': '—', 'Empreinte de l’app': '—', 'Empreinte du PC': 'Inconnu', 'État': 'Déconnecté' });
   });
 
   it('a build waiting for consent → the Update sheet over the screen, as the board shows it', () => {
@@ -193,8 +203,9 @@ describe('the app', () => {
 
   it('the build on the connection screen follows the service worker', () => {
     const u = fakeUpdates();
-    app('ready', { hash: '#/connection', updates: u.watch });
-    const row = () => Object.fromEntries([...document.querySelectorAll('dl dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]))['Version de l’app'];
+    app('ready', { hash: '#/connection/link', updates: u.watch });
+    details();
+    const row = () => rows(['Version de l’app'])['Version de l’app'];
     expect(row()).toBe('—');
     act(() => u.set({ current: { version: '0.11.0', fingerprint: 'abcd' } }));
     expect(row()).toBe('0.11.0');
@@ -246,11 +257,11 @@ describe('the app', () => {
 
     it('Connection without a credential offers « Protéger les accords », and a tap creates the passkey and registers it', async () => {
       vi.mocked(createCredential).mockResolvedValue(credential);
-      const t = app('ready', { hash: '#/connection' });
+      const t = app('ready', { hash: '#/connection/link' });
       act(() => t.setPinned(realPc));
       act(() => t.deliver(withDevice(false)));
       await waitFor(() => expect(t.of('confirm.prepare')).toMatchObject([{ purpose: 'register' }]));
-      expect(screen.getByText('Accords à impact élevé')).toBeInTheDocument();
+      expect(screen.getByText('Face ID ou le code est demandé avant une commande à impact élevé.')).toBeInTheDocument();
       act(() => t.deliver(challenge));
       fireEvent.click(await screen.findByRole('button', { name: 'Protéger les accords' }));
       expect(createCredential).toHaveBeenCalledWith({ challenge: 'Y2hhbGw', rpId: 'relay.example' }, { label: expect.any(String), id: expect.any(Uint8Array) });
@@ -260,19 +271,19 @@ describe('the app', () => {
       await waitFor(() => expect(t.of('credential.register')).toMatchObject([{ credential, userId: b64u(id) }]));
       act(() => t.deliver({ type: 'operation.result', op: t.of('credential.register')[0]!.op, status: 'applied' }));
       act(() => t.deliver(withDevice(true)));
-      expect(await screen.findByText('Protégés par cet appareil')).toBeInTheDocument();
+      expect(await screen.findByText('Protégés')).toBeInTheDocument();
     });
 
-    it('Connection with a credential says « Protégés par cet appareil »', async () => {
-      const t = app('ready', { hash: '#/connection' });
+    it('Connection with a credential says « Protégés »', async () => {
+      const t = app('ready', { hash: '#/connection/link' });
       act(() => t.deliver(withDevice(true)));
-      expect(await screen.findByText('Protégés par cet appareil')).toBeInTheDocument();
+      expect(await screen.findByText('Protégés')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Protéger les accords' })).not.toBeInTheDocument();
     });
 
     it('a cancelled passkey says nothing was sent, and registers nothing', async () => {
       vi.mocked(createCredential).mockResolvedValue('cancelled');
-      const t = app('ready', { hash: '#/connection' });
+      const t = app('ready', { hash: '#/connection/link' });
       act(() => t.setPinned(realPc));
       act(() => t.deliver(withDevice(false)));
       await waitFor(() => expect(t.of('confirm.prepare')).toHaveLength(1));
@@ -283,9 +294,9 @@ describe('the app', () => {
     });
 
     it('a PC of lot 5 (no device) shows no row', async () => {
-      const t = app('ready', { hash: '#/connection' });
+      const t = app('ready', { hash: '#/connection/link' });
       act(() => t.deliver(snapshot([], 'PC-Desan')));
-      expect(screen.queryByText('Accords à impact élevé')).not.toBeInTheDocument();
+      expect(screen.queryByText('Protéger les accords')).not.toBeInTheDocument();
     });
 
     it('after the pairing, the step offers the protection, and « Plus tard » leads to Sessions', async () => {
@@ -304,7 +315,7 @@ describe('the app', () => {
       act(() => { t.setPairing({ step: 'linked', pc }); t.setPinned(pc); t.set('ready'); });
       act(() => t.deliver(snapshot([], 'PC-Desan')));
       expect(screen.queryByRole('heading', { name: 'Protéger les accords' })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Voir les sessions' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voir les agents' })).toBeInTheDocument();
     });
   });
 
@@ -320,7 +331,7 @@ describe('the app', () => {
       const t = app('pairing');
       act(() => { t.setPairing({ step: 'linked', pc }); t.setPinned(pc); t.set('ready'); });
       act(() => t.deliver(linked('off')));
-      fireEvent.click(screen.getByRole('link', { name: 'Voir les sessions' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Voir les agents' }));
       expect(await screen.findByRole('heading', { name: 'Être prévenu quand un agent attend' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Activer les notifications' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('link', { name: 'Plus tard' }));
@@ -331,7 +342,7 @@ describe('the app', () => {
       const t = app('pairing');
       act(() => { t.setPairing({ step: 'linked', pc }); t.setPinned(pc); t.set('ready'); });
       act(() => t.deliver(linked('off')));
-      fireEvent.click(screen.getByRole('link', { name: 'Voir les sessions' }));
+      fireEvent.click(screen.getByRole('link', { name: 'Voir les agents' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Activer les notifications' }));
       expect(await screen.findByText(/Notifications refusées/)).toBeInTheDocument();
       expect(t.of('push.subscribe')).toEqual([]);
@@ -342,7 +353,7 @@ describe('the app', () => {
         const t = app('pairing');
         act(() => { t.setPairing({ step: 'linked', pc }); t.setPinned(pc); t.set('ready'); });
         act(() => t.deliver(linked(push)));
-        fireEvent.click(screen.getByRole('link', { name: 'Voir les sessions' }));
+        fireEvent.click(screen.getByRole('link', { name: 'Voir les agents' }));
         expect(screen.queryByRole('heading', { name: 'Être prévenu quand un agent attend' })).not.toBeInTheDocument();
         cleanup();
       }
@@ -373,4 +384,9 @@ describe('the app', () => {
       expect(globalThis.location.hash).toBe('#/');
     });
   });
+});
+
+it('the three tabs stay under the Atelier on a phone', () => {
+  app('ready', { hash: '#/atelier' });
+  for (const name of [copy.nav.sessions, copy.nav.atelier, copy.nav.rigs]) expect(screen.getByRole('link', { name })).toBeInTheDocument();
 });

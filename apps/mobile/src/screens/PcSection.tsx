@@ -6,9 +6,14 @@ import { olderThan, pcRunning, type PcRun } from '../state/pc';
 import { useMobile, type MobileStore } from '../state/store';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Dialog';
+import { Icon } from '../ui/icons';
+import type { LinkState } from '../link/link';
+import { ROW_BUTTON, SettingsBox, SettingsTitle, ValueRow } from '../settings/kit';
+import { linkWords } from '../settings/values';
 
-const P = copy.connection.pcUpdate;
-const CARD = 'flex flex-col gap-3 rounded-card border bg-surface p-3.5';
+const N = copy.connection;
+const P = N.pcUpdate;
+const CARD = 'flex flex-col gap-3 rounded-card border bg-surface p-4';
 
 /** « Mettre à jour le PC ? » or « Redémarrer le daemon ? »: the versions, the passkey, then the confirmed operation. */
 function ConfirmSheet({ store, action, pc, from, to, onClose }: { store: MobileStore; action: PcAction; pc: string; from: string; to: string; onClose: () => void }) {
@@ -29,7 +34,7 @@ function ConfirmSheet({ store, action, pc, from, to, onClose }: { store: MobileS
       <p className="text-body text-muted">{action === 'update' ? P.confirmUpdateBody(pc, from, to) : P.confirmRestartBody(pc)}</p>
       <p className={`rounded-control border border-dashed border-input px-3 py-2 text-small ${canConfirm ? 'text-muted' : 'text-attention'}`}>{canConfirm ? P.passkey : P.noPasskey}</p>
       {note && <p role="status" className={`text-body ${note.quiet ? 'text-muted' : 'text-danger-fg'}`}>{note.text}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose}>{P.cancel}</Button>
         <Button variant="primary" className="flex-[2]" disabled={busy || !canConfirm} onClick={go}>{P.confirm}</Button>
       </div>
@@ -95,24 +100,22 @@ function RunCard({ store, run, fresh, from, onRetry }: { store: MobileStore; run
 }
 
 /**
- * « Le PC » of the Connexion screen: offered when the PC's daemon is older than this app (`appVersion`), or can restart.
- * The update asks for the app's own version; a PC that cannot install it says so, without a command (it holds the PC's paths).
+ * « Le PC » of Réglages › Connexion et sécurité: whether it answers, its version, and the daemon's restart; over them, its update
+ * when its daemon is older than this app (`appVersion`). The update asks for the app's own version; a PC that cannot install it
+ * says so, without a command (it holds the PC's paths).
  */
-export function PcSection({ store, appVersion }: { store: MobileStore; appVersion: string | null }) {
+export function PcSection({ store, appVersion, linkState, pc }: { store: MobileStore; appVersion: string | null; linkState: LinkState; pc: string | null }) {
   const state = useMobile(store);
   const [asking, setAsking] = useState<PcAction | null>(null);
   const daemon = state.daemon;
   const run = state.pc;
-  if (!daemon) return null;
-  const behind = appVersion !== null && olderThan(daemon.version, appVersion);
-  if (!behind && !daemon.restart && !run) return null;
-  const pc = daemon.name;
+  const behind = !!daemon && appVersion !== null && olderThan(daemon.version, appVersion);
   // An update is asked again for this app's version; without one known, the card is only cleared.
   const retry = () => { store.dismissPc(); if (run?.action === 'restart' || appVersion) setAsking(run?.action ?? 'restart'); };
   return (
-    <section aria-labelledby="pc-title" className="flex flex-col gap-2.5">
-      <h2 id="pc-title" className="text-small font-medium text-muted">{P.title}</h2>
-      {run ? <RunCard store={store} run={run} fresh={state.fresh} from={daemon.version} onRetry={retry} /> : behind && (daemon.update ? (
+    <section aria-labelledby="pc-title" className="flex flex-col gap-3.5">
+      <SettingsTitle id="pc-title">{P.title}</SettingsTitle>
+      {run && daemon ? <RunCard store={store} run={run} fresh={state.fresh} from={daemon.version} onRetry={retry} /> : behind && (daemon.update ? (
         <div className={`${CARD} border-input`}>
           <div className="flex flex-col"><strong className="text-body">{P.behind}</strong><span className="font-mono text-small text-muted">{P.versions(daemon.version, appVersion)}</span></div>
           <p className="text-small text-muted">{P.why}</p>
@@ -125,13 +128,17 @@ export function PcSection({ store, appVersion }: { store: MobileStore; appVersio
           <p className="text-small text-muted">{daemon.restart ? P.clone : P.byHand}</p>
         </div>
       ))}
-      {daemon.restart && (
-        <div className="flex items-center gap-3 rounded-control border border-line px-3.5 py-3">
-          <span className="flex min-w-0 flex-1 flex-col"><span className="text-body">{P.restart}</span><span className="text-small text-muted">{P.restartHint}</span></span>
-          <Button size="sm" disabled={!state.fresh || pcRunning(run)} onClick={() => setAsking('restart')}>{P.restartGo}</Button>
-        </div>
-      )}
-      {asking && <ConfirmSheet store={store} action={asking} pc={pc} from={daemon.version} to={asking === 'update' && appVersion ? appVersion : daemon.version} onClose={() => setAsking(null)} />}
+      <SettingsBox>
+        <ValueRow label={N.status} hint={pc ?? undefined} value={linkWords(linkState)} tone={linkState === 'ready' ? 'text-ok' : linkState === 'handshaking' ? '' : 'text-attention'} />
+        {daemon && <ValueRow label={N.pcVersion} value={appVersion !== null && !behind ? copy.settings.pcVersionOk(daemon.version) : daemon.version} tone={behind ? 'text-attention' : ''} />}
+        {daemon?.restart && (
+          <button type="button" disabled={!state.fresh || pcRunning(run)} onClick={() => setAsking('restart')} className={ROW_BUTTON}>
+            <span className="min-w-0 flex-1"><b className="block text-base leading-6 font-semibold">{P.restart}</b><span className="mt-0.5 block text-small text-muted">{P.restartHint}</span></span>
+            <Icon name="chevron" className="size-[18px] flex-none text-muted" />
+          </button>
+        )}
+      </SettingsBox>
+      {asking && daemon && <ConfirmSheet store={store} action={asking} pc={daemon.name} from={daemon.version} to={asking === 'update' && appVersion ? appVersion : daemon.version} onClose={() => setAsking(null)} />}
     </section>
   );
 }

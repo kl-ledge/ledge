@@ -1,0 +1,94 @@
+/* The Atelier (rework of 2027-01-01): the board, a project on it, its agents and their links, and what opens beside it on a tablet. */
+.map-page { flex: 1; min-height: 0; display: flex; }
+.map-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* The whole width, where the other screens keep a column of 720 px. */
+.app[data-route="atelier"]:has(> .rail) > .map-page { width: auto; max-width: none; margin-inline: 24px calc(-1 * max(20px, env(safe-area-inset-right))); }
+.app[data-route="atelier"]:has(> .rail) > .map-page > .map-main > :not(.map-board) { margin-right: 24px; }
+.map-page [data-testid="atelier-counts"] b { margin-right: 1px; font-size: 1.1875rem; font-weight: 650; }
+.app:has(> .rail) .map-board { margin-left: -24px; border-top: 1px solid var(--border); }
+.map-board {
+  position: relative; flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 12px; scrollbar-gutter: stable;
+  background: radial-gradient(color-mix(in srgb, var(--foreground) 11%, transparent) 1.2px, transparent 1.3px) 0 0 / 26px 26px local, var(--sidebar);
+}
+.map-columns { display: flex; gap: 16px; align-items: flex-start; }
+.map-columns > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.map-zone { --c: var(--input); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); border-radius: 18px; --ground: color-mix(in srgb, var(--c) 7%, var(--background)); background: var(--ground); padding-bottom: 12px; }
+.map-zone h2 { display: flex; align-items: center; gap: 8px; padding: 12px 15px 14px; font-size: 1rem; line-height: 1.375rem; }
+.map-zone h2 i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--c); }
+.map-zone h2 b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.map-zone h2 small { flex: none; font-size: .875rem; color: var(--muted-foreground); }
+.map-field { position: relative; }
+.map-field > svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.map-field > svg path { fill: none; stroke: var(--muted-foreground); stroke-width: 1.5; opacity: .45; }
+
+/* The box of place.ts: 140 × 146 of the map's unit (`--u`, a pixel at the usual size of text), its centre on the agent's place. */
+.map-node { position: absolute; width: calc(140 * var(--u)); height: calc(146 * var(--u)); margin: calc(-73 * var(--u)) 0 0 calc(-70 * var(--u)); }
+.map-node > a { display: flex; height: 100%; flex-direction: column; align-items: center; padding-top: calc(2 * var(--u)); border-radius: 18px; color: inherit; text-align: center; text-decoration: none; -webkit-touch-callout: none; user-select: none; }
+.map-node > a:active { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.map-node > a:focus-visible { outline-offset: -2px; }
+.map-node .avatar { border-width: 2.5px; --glow: transparent; box-shadow: 0 0 24px var(--glow); }
+.map-node .avatar > * { opacity: 1; }
+.map-node [data-standing="working"] > .avatar { --glow: color-mix(in srgb, var(--info) 22%, transparent); }
+.map-node [data-standing="waiting"] > .avatar { --glow: color-mix(in srgb, var(--warning) 25%, transparent); }
+.map-node [data-standing="waiting"][data-tone="permission"] > .avatar, .map-node [data-standing="error"] > .avatar { --glow: color-mix(in srgb, var(--primary) 25%, transparent); }
+.map-node [data-standing="ended"] > .avatar { opacity: .6; }
+.map-node [aria-current] > .avatar { box-shadow: 0 0 0 4px var(--foreground); }
+.map-name { display: flex; max-width: 100%; flex-direction: column; align-items: center; margin-top: calc(6 * var(--u)); line-height: calc(21 * var(--u)); }
+.map-name > * { min-width: 0; max-width: 100%; }
+.map-name > span { display: flex; align-items: baseline; gap: 5px; }
+.map-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(16 * var(--u)); font-weight: 600; }
+.map-name small { flex: none; font-size: calc(14 * var(--u)); color: var(--muted-foreground); }
+.map-state { display: -webkit-box; max-width: 100%; flex: none; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; font-size: calc(14 * var(--u)); line-height: calc(19 * var(--u)); color: var(--muted-foreground); overflow-wrap: anywhere; }
+.map-node [data-standing="error"] .map-state { color: var(--danger-text); }
+/* Its colour is darkened (lightened, in dark) a little: on its own tint it would fall under 4.5 to 1. */
+.map-badge { --k: var(--warning); color: color-mix(in srgb, var(--k) 78%, var(--foreground)); font-weight: 600; margin-top: calc(2 * var(--u)); padding: calc(2 * var(--u)) calc(9 * var(--u)); border-radius: 8px; background: color-mix(in srgb, var(--k) 18%, var(--ground)); font-size: calc(14 * var(--u)); line-height: calc(19 * var(--u)); white-space: nowrap; }
+.map-node [data-tone="permission"] .map-badge { --k: var(--danger-text); }
+
+/* A line that passes under a name stops around it. */
+.map-name, .map-state { padding-inline: 4px; border-radius: 6px; background: var(--ground); }
+.map-node > a:active :is(.map-name, .map-state) { background: none; }
+
+/* The button is as high as a finger; what is drawn of it is the pill inside. */
+.map-chip { position: absolute; display: flex; height: calc(44 * var(--u)); align-items: center; transform: translate(-50%, -50%); }
+.map-chip > span { display: flex; height: calc(34 * var(--u)); align-items: center; gap: calc(6 * var(--u)); padding: 0 calc(11 * var(--u)); border: 1px solid var(--input); border-radius: 999px; background: var(--background); }
+.map-chip:active > span { background: var(--muted); }
+.map-chip:focus-visible { outline: none; }
+.map-chip:focus-visible > span { outline: 2px solid var(--info); outline-offset: 2px; }
+.map-chip .map-count { font-size: calc(14 * var(--u)); }
+.map-chip .map-count svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+.map-count { display: inline-flex; flex: none; align-items: center; gap: 5px; font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.map-across { margin-top: 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--background); overflow: hidden; }
+.map-across h2 { padding: 12px 15px 6px; font-size: 1rem; font-weight: 600; }
+.map-across li + li { border-top: 1px solid var(--border); }
+.map-across button { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 8px 15px; text-align: left; }
+.map-across button:active { background: var(--muted); }
+.map-across button:focus-visible { outline-offset: -2px; }
+.map-across b { min-width: 0; flex: 1; overflow-wrap: anywhere; font-weight: 600; }
+
+.map-side {
+  --bleed-l: 18px; --bleed-r: max(18px, env(safe-area-inset-right)); --foot-inset: 0px;
+  box-sizing: border-box; width: clamp(360px, 50%, 452px); flex: none; display: flex; min-height: 0; flex-direction: column;
+  padding: 0 var(--bleed-r) 0 18px; border-left: 1px solid var(--border); background: var(--background); outline: none;
+}
+.map-pair { display: flex; min-height: 0; flex-direction: column; }
+.map-side > .map-pair { flex: 1; margin-inline: -18px calc(-1 * var(--bleed-r)); }
+[role="dialog"] > .map-pair { max-height: calc(78dvh - 60px); margin: -8px -20px -34px; }
+
+/* The choice keeps its width; its track runs across. */
+.pair-tabs fieldset > div { display: flex; }
+
+.pair-message { display: grid; gap: 3px; padding: 12px 15px; border-radius: 15px; background: var(--card); font-size: 1rem; line-height: 23px; }
+.pair-message [data-folded] { max-height: 92px; overflow: hidden; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+.pair-more { min-height: 44px; margin-bottom: -10px; justify-self: start; font-size: .875rem; font-weight: 600; color: var(--muted-foreground); }
+.pair-task { display: block; width: 100%; padding: 12px 20px; border-bottom: 1px solid var(--border); text-align: left; }
+.pair-task:active { background: var(--muted); }
+.pair-task:focus-visible { outline-offset: -2px; }
+.pair-task em, .pair-state em { flex: none; font-style: normal; font-weight: 600; color: var(--muted-foreground); }
+[data-state="taken"] > em, [data-state="taken"] > span > em { color: var(--info); }
+[data-state="done"] > em, [data-state="done"] > span > em { color: var(--success); }
+[data-state="refused"] > em, [data-state="refused"] > span > em { color: var(--danger-text); }
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .map-name[data-lines="1"] + .map-state { -webkit-line-clamp: 2; }
+}

@@ -174,6 +174,8 @@ describe('session replies with images', () => {
     const c = await connect({ port: srv.port }); await c.next('snapshot');
     c.send({ type: 'session.reply', id: 'a', text: 'regarde', attachments: [id] });
     await vi.waitFor(() => expect(typedText()).toContain(withImages('regarde', [atts.path(id)!])), { timeout: 3000 });
+    // Its « Enter » comes after the text: left behind, it would land in the next test's list.
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual(['keys', 'ledge-a', 'Enter']), { timeout: 3000 });
     await c.close();
   });
 

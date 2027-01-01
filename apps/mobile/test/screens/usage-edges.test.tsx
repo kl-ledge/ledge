@@ -15,7 +15,7 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 describe('usage edges', () => {
   it('a first read that failed says it, without an age (a state the mockup did not draw)', () => {
     const { container } = render(<Limits usage={[{ harness: 'claude', status: 'unreachable', readAt: null, windows: [] }]} now={Date.now()} alert={0.8} />);
-    expect(container.textContent).toBe(`LIMITESClaude Code${copy.limits.unreachNever}`);
+    expect(container.textContent).toBe(`Claude Code${copy.limits.unreachNever}`);
   });
 
   it('values over an hour old: no window drawn, no alert (M9)', () => {
@@ -33,7 +33,7 @@ describe('usage edges', () => {
     t.deliver({ ...snap, daemon: { ...snap.daemon, usage: true } } as PhoneServerMessage);
     t.deliver({ type: 'usage.state', harnesses: usage, prefs: { alert: 0.8 } });
     t.set('pc_offline');
-    const { getByRole } = render(<Usage store={t.store} />);
+    const { getByRole } = render(<main><Usage store={t.store} /></main>);
     const region = getByRole('main');
     const limits = within(region).getByRole('group', { name: copy.limits.limitsLabel });
     expect(limits.textContent).toContain(copy.limits.stale('12 min'));
@@ -62,7 +62,7 @@ describe('usage edges', () => {
 
   it('Antigravity CLI first read failed says so without an age, and old windows (> 1 h) do not read as PAYG', () => {
     const { container: c1 } = render(<Limits usage={[{ harness: 'agy', status: 'unreachable', readAt: null, windows: [] }]} now={Date.now()} alert={0.8} />);
-    expect(c1.textContent).toBe(`LIMITESAntigravity CLI${copy.limits.unreachNever}`);
+    expect(c1.textContent).toBe(`Antigravity CLI${copy.limits.unreachNever}`);
 
     const old: PhoneHarnessUsage[] = [{ harness: 'agy', status: 'ok', readAt: ago(120), windows: [{ kind: 'five_hour', pct: 95, resetsAt: null }] }];
     expect(overWindows(old, 0.8)).toHaveLength(0);

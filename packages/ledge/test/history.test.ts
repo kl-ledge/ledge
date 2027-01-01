@@ -67,7 +67,7 @@ describe('History', () => {
 
   it('builds the turn: prompt, running action, its result on the same row, the reply', () => {
     const h = new History(); const seen: string[] = []; h.onItem((id, it) => seen.push(`${id}:${it.kind}:${it.id}`));
-    h.record('s', ev('UserPromptSubmit', { text: 'Lance les tests' }));
+    h.record('s', ev('UserPromptSubmit', { text: 'Compte les photos' }));
     h.record('s', ev('PreToolUse', { tool: 'Bash', text: 'Bash · pnpm test', toolUseId: 'toolu_1', toolInput: { command: 'pnpm test' } }, 1));
     expect(h.items('s')[1]).toMatchObject({ kind: 'tool', id: 'toolu_1', status: 'running', label: 'Bash · pnpm test', input: 'pnpm test', turn: 1 });
     h.record('s', ev('PostToolUse', { tool: 'Bash', toolUseId: 'toolu_1', output: '12 passed', durationMs: 812 }, 3));
@@ -76,7 +76,7 @@ describe('History', () => {
     h.record('s', ev('Stop', { text: 'Tout passe.' }, 4));
     expect(h.items('s').map(i => i.kind)).toEqual(['prompt', 'tool', 'reply']);
     expect(seen).toEqual(['s:prompt:prompt-1', 's:tool:toolu_1', 's:tool:toolu_1', 's:reply:reply-1']);
-    expect(h.items('s')[0]).toMatchObject({ kind: 'prompt', text: 'Lance les tests', turn: 1 });
+    expect(h.items('s')[0]).toMatchObject({ kind: 'prompt', text: 'Compte les photos', turn: 1 });
   });
 
   it('keeps a result whose call was never seen, and matches a result without id to the last running call of that tool', () => {
@@ -569,7 +569,7 @@ describe('messages between agents', () => {
     ]);
     expect(crossSession('<cross-session-message from-mode="prompting" from="uds:x">\nSans nom</cross-session-message>')).toEqual([{ from: 'uds:x', text: 'Sans nom' }]);
     expect(crossSession(tag('a-bf', 'Je cite <cross-session-message from="x"> dans ma phrase'))).toEqual([{ from: 'uds:/run/user/1000/cc-socks/1.sock', name: 'a-bf', text: 'Je cite <cross-session-message from="x"> dans ma phrase' }]);
-    expect(crossSession('Lance les tests')).toBeUndefined();
+    expect(crossSession('Compte les photos')).toBeUndefined();
     expect(crossSession('<agent-message from="a">\nrapport')).toBeUndefined();
   });
 
@@ -577,7 +577,7 @@ describe('messages between agents', () => {
     const idle = '[Cross-session idle notice] "a-bf", which you asked to be notified about, is idle now — it finished a turn at 09:17. Its harness reports: «Fini.». This is an automated notice.';
     const held = '[Cross-session delivery notice] Your message to another session was held by that session (1 recipient: a-2d; msg_id: m1). NOT delivered.';
     const h = new History({ peerOf });
-    h.record('s', ev('UserPromptSubmit', { text: 'Lance les tests' }));
+    h.record('s', ev('UserPromptSubmit', { text: 'Compte les photos' }));
     h.record('s', ev('UserPromptSubmit', { text: `${idle}\n${held}` }, 5));
     const items = h.items('s');
     expect(items.map(i => i.kind)).toEqual(['prompt', 'notice', 'notice']);
@@ -646,7 +646,7 @@ describe('messages between agents', () => {
     const h = new History({ peerOf });
     h.record('fce8', ev('PreToolUse', { tool: 'SendMessage', toolUseId: 'toolu_1', toolInput: { to: 'a-bf', message: 'Un' } }));
     h.record('fce8', ev('PreToolUse', { tool: 'SendMessage', toolUseId: 'toolu_2', toolInput: { to: 'a-bf', message: 'Deux' } }, 1));
-    h.record('bc8e', ev('UserPromptSubmit', { text: 'Lance les tests' }, 2));
+    h.record('bc8e', ev('UserPromptSubmit', { text: 'Compte les photos' }, 2));
     h.record('bc8e', ev('UserPromptSubmit', { text: `${tag('a-2d', 'Un')}\n${tag('a-2d', 'Deux')}` }, 3));
     const recv = h.items('bc8e').filter(i => i.kind === 'received');
     expect(recv.map(i => [i.id, i.turn, i.kind === 'received' && i.sent])).toEqual([['recv-2-0', 2, 'toolu_1'], ['recv-2-1', 2, 'toolu_2']]);
@@ -795,6 +795,21 @@ describe('messages through the Ledge mailbox', () => {
     expect(h.items('c0de').map(i => i.kind === 'sent' && `${i.id}:${i.status}`)).toEqual(['rid-1:read', 'rid-2:sending']);
   });
 
+  it('a message, a notice and a task wrapped as a paste are read the same; beside typed words they are the person\'s', () => {
+    const h = new History({ peerOf });
+    const wrap = (text: string) => `<pasted_content id="1">\n${text}\n</pasted_content id="1">`;
+    const long = Array.from({ length: 20 }, (_, i) => `ligne ${i}`).join('\n');
+    h.recordSent('c0de', { ...msg, to: 'Otto', peer: 'fce8', text: long });
+    const typed = formatLedgeMessage({ from: 'Pim', tool: 'codex', text: long, to: 'claude', id: mailId('rid-1') });
+    h.record('fce8', ev('UserPromptSubmit', { text: wrap(typed) }, 1));
+    expect(h.items('fce8')[0]).toMatchObject({ kind: 'received', from: 'Pim', sent: 'rid-1', text: long });
+    expect(h.items('c0de')[0]).toMatchObject({ status: 'read', received: 'recv-1-0' });
+    h.record('fce8', ev('UserPromptSubmit', { text: wrap(formatLedgeTask({ id: 't1a2b3c', from: 'Pim', text: 'x' })) }, 2));
+    h.record('fce8', ev('UserPromptSubmit', { text: wrap(formatLedgeNotice({ to: 'Pim', text: 'x', reason: 'y' })) }, 3));
+    h.record('fce8', ev('UserPromptSubmit', { text: `Regarde :\n${wrap(typed)}` }, 4));
+    expect(h.items('fce8').slice(1).map(i => i.kind)).toEqual(['notice', 'notice', 'prompt']);
+  });
+
   it('a task pointer is a notice naming the session it comes from, never a prompt', () => {
     const h = new History({ peerOf });
     h.record('fce8', ev('UserPromptSubmit', { text: formatLedgeTask({ id: 't1a2b3c', from: 'Pim', text: 'Tâche de Pim : « Lance les tests ».' }) }, 1));
@@ -919,5 +934,41 @@ describe('History.attachmentIds', () => {
     writeFileSync(join(paths().history, 't.jsonl'), JSON.stringify({ kind: 'prompt', id: 'prompt-1', at: T0, turn: 1, text: 'Autre', images: [ref(other)] }) + '\n');
     const h = new History();
     expect(await h.attachmentIds()).toEqual(new Set([id, other]));
+  });
+});
+
+describe('what the daemon knows of a prompt (chat cards)', () => {
+  const given = formatLedgeTask({ id: 't0000a1', from: 'Otto', text: 'Tâche de Otto : « Trier ». Lis-la : ledge task show t0000a1' });
+  const one = (h: History, text: string) => h.record('s', ev('UserPromptSubmit', { text }));
+  it('a frame the person quoted from a screen of Ledge stays their prompt, marked once', () => {
+    const h = new History();
+    h.expect('s', given, { typed: 'person' });
+    expect(one(h, given)).toMatchObject({ kind: 'prompt', text: given, typed: 'person' });
+    expect(one(h, given)).toMatchObject({ kind: 'notice', task: 't0000a1' });
+  });
+  it('a paste, other blanks, a text the hook cut: the same words', () => {
+    const h = new History();
+    h.expect('s', 'Un\n\ndeux', { typed: 'person' });
+    expect(one(h, '<pasted_content id="1">\nUn\ndeux\n</pasted_content id="1">')).toMatchObject({ typed: 'person' });
+    h.expect('s', 'mot '.repeat(8000), { typed: 'person' });
+    expect(one(h, 'mot '.repeat(8000).slice(0, 20000))).toMatchObject({ typed: 'person' });
+  });
+  it('nothing is marked without being sent, on another thread, or once taken back', () => {
+    const h = new History();
+    h.expect('other', 'Salut', { typed: 'person' });
+    h.expect('s', 'Salut', { typed: 'person' })();
+    expect(one(h, 'Salut')).not.toHaveProperty('typed');
+  });
+  it('the first instruction of a session launched with a role carries it', () => {
+    const h = new History();
+    h.expect('s', 'Trie.', { brief: { role: 'relecteur', label: 'Relecteur' } });
+    expect(one(h, 'Trie.')).toMatchObject({ kind: 'prompt', text: 'Trie.', brief: { role: 'relecteur', label: 'Relecteur' } });
+    expect(one(h, 'Trie.')).not.toHaveProperty('brief');
+  });
+  it('a frame with words after it is a person quoting it', () => {
+    const h = new History();
+    for (const f of [given, formatLedgeNotice({ to: 'Pim', text: 'x', reason: 'y' }), formatLedgeMessage({ from: 'Pim', tool: 'codex', text: 'x', to: 'claude' })]) {
+      expect(one(h, `${f} Pourquoi ?`)).toMatchObject({ kind: 'prompt', text: `${f} Pourquoi ?` });
+    }
   });
 });

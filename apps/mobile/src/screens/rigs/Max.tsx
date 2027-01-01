@@ -83,7 +83,7 @@ function GoalRuns({ runs, rigs, pc, bubble }: { runs: readonly Run[]; rigs: Rigs
         if (s.kind !== 'goal' && s.kind !== 'reply') return null;
         if (isRunning(r)) {
           // The half-opaque bubble with its wheel (M4 §9); « Envoi à Max… » is its accessible name (m4-complement.html, §4).
-          return <div key={r.id} role="status" aria-label={M.sending} className="max-w-[85%] self-end rounded-[14px] rounded-br-[5px] bg-secondary px-3 py-2 text-[14px] leading-5 opacity-60">{s.text} <Spinner className="ml-1 align-[-1px] text-muted" /></div>;
+          return <div key={r.id} role="status" aria-label={M.sending} className="max-w-[85%] self-end rounded-[14px] rounded-br-[5px] bg-secondary px-3 py-2 text-small leading-5 opacity-60">{s.text} <Spinner className="ml-1 align-[-1px] text-muted" /></div>;
         }
         const again = () => {
           rigs.dismiss(r.id);
@@ -122,24 +122,24 @@ export function GoalThread({ goal, runs, rigs, pc, compact = false, asks = null 
   const mine = runs.filter(r => r.subject.kind === 'reply' && r.subject.goalId === goal.goalId);
   return (
     <div className="flex flex-col gap-3">
-      <div className="max-w-[85%] self-end rounded-[14px] rounded-br-[5px] bg-secondary px-3 py-2 text-[14px] leading-5 [overflow-wrap:anywhere]">{goal.text}</div>
+      <div className="max-w-[85%] self-end rounded-[14px] rounded-br-[5px] bg-secondary px-3 py-2 text-small leading-5 [overflow-wrap:anywhere]">{goal.text}</div>
       {!compact && goal.trail.some(t => t.kind !== 'sent') && (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-muted">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-meta text-muted">
           {goal.trail.filter(t => t.kind !== 'sent').map((t, i) => (
-            <li key={`${t.at}-${i}`} className="flex gap-2"><span className="font-mono text-[11.5px]">{clock(iso(t.at))}</span><span className="min-w-0 [overflow-wrap:anywhere]">{trailWords(t, M)}</span></li>
+            <li key={`${t.at}-${i}`} className="flex gap-2"><span className="font-mono text-meta">{clock(iso(t.at))}</span><span className="min-w-0 [overflow-wrap:anywhere]">{trailWords(t, M)}</span></li>
           ))}
         </ul>
       )}
       {word && (
-        <div className="flex flex-col gap-1 text-[13.5px] leading-[19px]">
-          <span className="flex items-center gap-1.5 text-[12px] text-muted"><Dot state="idle" />{said ? `${M.title} · ${clock(iso(said))}` : M.title}</span>
+        <div className="flex flex-col gap-1 text-small">
+          <span className="flex items-center gap-1.5 text-meta text-muted"><Dot state="idle" />{said ? `${M.title} · ${clock(iso(said))}` : M.title}</span>
           <span className="[overflow-wrap:anywhere]">{word}</span>
         </div>
       )}
       {open && (
-        <div className="flex flex-col gap-2 rounded-[10px] border border-attention/45 bg-surface px-3 py-2.5">
-          <span className="flex items-center gap-2"><Dot state="ask" /><b className="text-[14px] font-semibold">{goal.question ? M.question : M.proposal}</b>{said && <span className="ml-auto font-mono text-[11.5px] text-muted">{clock(iso(said))}</span>}</span>
-          {!compact && <p className="text-[13px] text-muted">{goal.question ? M.questionBody : M.proposalBody}</p>}
+        <div className="flex flex-col gap-2 rounded-card border border-attention/45 bg-surface px-3 py-2.5">
+          <span className="flex items-center gap-2"><Dot state="ask" /><b className="text-small font-semibold">{goal.question ? M.question : M.proposal}</b>{said && <span className="ml-auto font-mono text-meta text-muted">{clock(iso(said))}</span>}</span>
+          {!compact && <p className="text-small text-muted">{goal.question ? M.questionBody : M.proposalBody}</p>}
           <a href={asks?.some(a => a.id === open.askId) ? href({ name: 'ask', id: open.askId }) : href({ name: 'rigs' })} className={rigButtonClass({ size: 'sm', className: 'self-start' })}>{M.seeAsk}</a>
         </div>
       )}
@@ -180,7 +180,7 @@ export function Max({ goalId, rigs, store }: { goalId?: string | undefined; rigs
   const field = 'bleed flex-none border-t border-line bg-bg px-3.5 pt-2.5 pb-3';
   const status = (() => {
     if (r.goals?.error && !r.goals.data) return <Frame><ReadFail retry={() => rigs.followGoals()} retryLabel={C.unavailable.retry}>{M.goalsUnavailable}</ReadFail></Frame>;
-    if (!r.goals?.data) return <p role="status" className="text-[13px] text-muted">{C.loading}</p>;
+    if (!r.goals?.data) return <p role="status" className="text-small text-muted">{C.loading}</p>;
     return null;
   })();
 
@@ -194,7 +194,7 @@ export function Max({ goalId, rigs, store }: { goalId?: string | undefined; rigs
         </header>
         <main data-tab-scroll="" className={`${scroll} justify-end`}>
           <LinkStrip body={C.offlineBody} />
-          {goal ? <div className={offline ? 'opacity-50' : ''}><GoalThread goal={goal} runs={r.runs} rigs={rigs} pc={name} asks={m.asks} /></div> : status ?? <p role="alert" className="text-[13px] text-attention">{M.goalsUnavailable}</p>}
+          {goal ? <div className={offline ? 'opacity-50' : ''}><GoalThread goal={goal} runs={r.runs} rigs={rigs} pc={name} asks={m.asks} /></div> : status ?? <p role="alert" className="text-small text-attention">{M.goalsUnavailable}</p>}
         </main>
         {goal && <div className={field}><ReplyField goalId={goal.goalId} rigs={rigs} live={live} /></div>}
       </>
@@ -210,7 +210,7 @@ export function Max({ goalId, rigs, store }: { goalId?: string | undefined; rigs
       <header className={headClass}>
         <BackLink fallback={{ name: 'kernel' }} label={coord ? C.coordination.back : C.backKernel} />
         <h1 className="flex-none text-base font-semibold">{M.title}</h1>
-        <span className="min-w-0 truncate text-[12.5px] text-muted">{M.role}</span>
+        <span className="min-w-0 truncate text-meta text-muted">{M.role}</span>
         <span className="flex-1" />
         <button type="button" disabled={!live} onClick={focusField} className={rigButtonClass({ tone: 'primary', size: 'sm' })}><IconLabel icon="plus">{M.newGoal}</IconLabel></button>
       </header>
@@ -225,16 +225,16 @@ export function Max({ goalId, rigs, store }: { goalId?: string | undefined; rigs
                   <a key={g.goalId} href={href({ name: 'max', goalId: g.goalId })} className="flex items-start gap-2.5 border-b border-line px-3 py-2.5 last:border-b-0">
                     <span className="mt-1.5"><Dot state={GOAL_DOT[g.state]} pulse={g.state === 'running'} /></span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="line-clamp-2 text-[14px] leading-5 [overflow-wrap:anywhere]">{g.text}</span>
-                      <small className={`text-[12px] ${g.state === 'asking' ? 'text-attention' : 'text-muted'}`}>{goalSub(g, M)}</small>
+                      <span className="line-clamp-2 text-small leading-5 [overflow-wrap:anywhere]">{g.text}</span>
+                      <small className={`text-meta ${g.state === 'asking' ? 'text-attention' : 'text-muted'}`}>{goalSub(g, M)}</small>
                     </span>
                   </a>
                 ))}
               </Frame>
             ))}
-          {r.goals?.data?.partial && <p className="text-[12px] leading-4 text-muted">{M.partial}</p>}
+          {r.goals?.data?.partial && <p className="text-meta text-muted">{M.partial}</p>}
           <GoalRuns runs={goalRuns} rigs={rigs} pc={name} bubble={false} />
-          <p className="text-[12px] leading-4 text-muted">{M.requestsNote}</p>
+          <p className="text-meta text-muted">{M.requestsNote}</p>
         </div>
       </main>
       <div data-goal-field="" className={field}>

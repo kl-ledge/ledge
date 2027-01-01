@@ -89,6 +89,6 @@ test('in landscape the app spans the whole width with its tabs on the left', asy
   await page.goBack();
   // A desktop window is a wide screen: the list keeps its rail and a pane beside it (tablet.spec.ts).
   await page.setViewportSize({ width: 1280, height: 800 });
-  expect.soft(await width()).toBe(1280);
-  expect.soft((await nav.boundingBox())!.x).toBe(0);
+  // The size changes before the page draws its new layout.
+  await expect.poll(async () => [await width(), (await nav.boundingBox())?.x]).toEqual([1280, 0]);
 });

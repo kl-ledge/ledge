@@ -73,13 +73,11 @@ describe('the thread (issues #34, #41)', () => {
     expect(prompt.querySelector('img, .av, .n')).toBeNull();
   });
 
-  it('a <task-notification> opens its exchange as a task card, its notification folded', async () => {
+  it('a <task-notification> opens its exchange as a line, never its tags', async () => {
     const text = '<task-notification>\n<task-id>b7x</task-id>\n<status>killed</status>\n<summary>Agent "Explore" was stopped</summary>\n</task-notification>';
     await open('Nova', 'nova', [{ kind: 'prompt', id: 'p', at: ago(60), turn: 1, text }]);
-    const card = document.querySelector<HTMLElement>('.task-card')!;
-    expect(card.querySelector('[data-badge]')).toHaveTextContent('Stopped');
-    expect(card.querySelector('.task-text')).toHaveTextContent('The agent Explore was stopped. It can resume if you write to it.');
-    expect(card.querySelector('details.raw')).not.toHaveAttribute('open');
+    expect(document.querySelector('.cc-line')).toHaveTextContent('Subagent Explore: stopped');
+    expect(thread().queryByText(/task-notification/)).toBeNull();
     expect(thread().queryByText('You')).toBeNull();
   });
 

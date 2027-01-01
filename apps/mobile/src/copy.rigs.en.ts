@@ -18,15 +18,15 @@ const maxCopy = {
   state: { sent: 'sent', taken: 'taken', asking: 'question', proposed: 'team proposed', running: 'running', done: 'done', closed: 'closed' },
   statePill: { sent: 'sent', taken: 'taken', asking: 'question', proposed: 'proposed', running: 'running', done: 'done', closed: 'closed' },
   since: (t: string) => `since ${t}`,
-  requestsNote: 'Max\'s proposals and questions also wait in the Requests, at the top of Rigs, where they are answered.',
+  requestsNote: 'Max\'s proposals and questions also wait in OpenRig, where they are answered.',
   trail: {
     sent: 'You gave it', taken: 'Max took it', note: (text: string) => `You wrote: “${text}”`, handed: (to: string) => `handed off to ${to}`, closed: 'closed'
   },
   taken: 'taken',
   proposal: 'Team proposed',
-  proposalBody: 'Answer in the Requests, at the top of Rigs: the same card, the same buttons.',
+  proposalBody: 'Answer in OpenRig: the same card, the same buttons.',
   question: 'Max asks you a question',
-  questionBody: 'Answer in the Requests, at the top of Rigs.',
+  questionBody: 'Answer in OpenRig.',
   seeAsk: 'See the request',
   partial: 'Older goals are not shown.',
   errors: {
@@ -99,7 +99,7 @@ export const rigsEn: RigsCopy = {
     truncated: 'Older open rows are not shown.',
     prompt: 'a prompt waits on the seat',
     from: 'From → to', blockedOn: 'Blocked on', created: 'Created', claimed: (t: string) => `claimed ${t}`,
-    readOnly: 'The phone shows the queue; it does not move its rows. A row that waits on you is answered in the Requests, at the top of Rigs.',
+    readOnly: 'The phone shows the queue; it does not move its rows. A row that waits on you is answered in OpenRig.',
     seeAsk: 'See the request',
     unavailable: 'The queue could not be read.'
   },
@@ -303,7 +303,7 @@ export const rigsEn: RigsCopy = {
       send: 'Send to Ledge',
       goalsLabel: 'Goals given to Ledge',
       asks: 'Ledge asks you a question',
-      requestsNote: 'Ledge\'s proposals and questions also wait in the Requests, at the top of Rigs, where they are answered.',
+      requestsNote: 'Ledge\'s proposals and questions also wait in OpenRig, where they are answered.',
       trail: { ...maxCopy.trail, taken: 'Ledge took it' },
       question: 'Ledge asks you a question',
       errors: {

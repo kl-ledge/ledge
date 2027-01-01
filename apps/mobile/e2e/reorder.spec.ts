@@ -22,9 +22,9 @@ test.beforeEach(async () => {
   h.daemon.projects = [{ id: 'ledge', name: 'ledge', color: 'blue' }, { id: 'skyline', name: 'skyline', color: 'green' }];
   h.daemon.sessionOrder = {};
   h.daemon.sessions = [
-    s('pim', 'Pim', 'ledge', { startedAt: T(1), state: 'waiting_input' }),
+    s('pim', 'Pim', 'ledge', { startedAt: T(1) }),
     s('ida', 'Ida', 'ledge', { startedAt: T(2) }),
-    s('nova', 'Nova', 'ledge', { startedAt: T(3), state: 'working' }),
+    s('nova', 'Nova', 'ledge', { startedAt: T(3) }),
     s('echo', 'Echo', 'skyline', { startedAt: T(4) })
   ];
 });
@@ -80,7 +80,7 @@ for (const lang of ['fr', 'en'] as const) for (const theme of ['dark', 'light'] 
       expect(h.daemon.sessionOrder).toEqual({ ledge: ['nova', 'pim', 'ida'] });
       await expect(page.locator('[data-reorder-said]')).toHaveText(lang === 'fr' ? 'Nova est maintenant 1re sur 3 dans ledge.' : 'Nova is now 1 of 3 in ledge.');
       // The project's heading, dragged below skyline.
-      const heading = ledge.locator('> div').first();
+      const heading = ledge.getByRole('heading');
       await liftAndDrag(page, heading, async () => { const b = await box(page.getByRole('region', { name: 'skyline' })); return b.y + b.height - 4; });
       await expect.poll(() => page.getByRole('region').evaluateAll(rs => rs.map(r => r.getAttribute('aria-label')))).toEqual(['skyline', 'ledge']);
       expect(h.daemon.projects!.map(p => p.id)).toEqual(['skyline', 'ledge']);

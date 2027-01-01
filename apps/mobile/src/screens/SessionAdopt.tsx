@@ -88,7 +88,7 @@ export function AdoptToast({ store }: { store: MobileStore }) {
   if (!adoptNotice || shown !== adoptNotice.seq) return null;
   const n = sessions.get(adoptNotice.id)?.name ?? adoptNotice.id;
   const text = adoptNotice.kind === 'done' ? A.done(n) : adoptNotice.kind === 'cancelled' ? A.cancelled(n) : adoptNotice.kind === 'busy' ? A.busy(n) : A.unsupported;
-  return <span role="status" className="fixed inset-x-3.5 top-14 z-[7] rounded-[12px] border border-line bg-raised px-3 py-2 text-[12px] leading-[17px] text-fg shadow-[0_8px_24px_#0004]">{text}</span>;
+  return <span role="status" className="fixed inset-x-3.5 top-14 z-[7] rounded-[12px] border border-line bg-raised px-3 py-2 text-meta text-fg shadow-[0_8px_24px_#0004]">{text}</span>;
 }
 
 /** A click the PC never answered (complément §11): an amber line under the sentence, the button still there. */
@@ -100,7 +100,7 @@ function Box({ tone, title, body, extra, action }: { tone?: 'wait' | 'fail' | 'a
   const border = tone === 'wait' ? 'border-[color-mix(in_srgb,var(--primary)_45%,var(--border))]' : tone === 'fail' ? 'border-[color-mix(in_srgb,var(--destructive)_55%,var(--border))]'
     : tone === 'amber' ? 'border-[color-mix(in_srgb,var(--warning)_55%,var(--border))]' : 'border-line';
   return (
-    <section className={`flex flex-col gap-1.5 rounded-card border ${border} bg-surface p-3 text-[12.5px] leading-[18px] text-muted`}>
+    <section className={`flex flex-col gap-1.5 rounded-card border ${border} bg-surface p-3 text-meta leading-[18px] text-muted`}>
       <strong className="text-body font-semibold text-fg">{title}</strong>
       <span>{body}</span>
       {extra}
@@ -112,7 +112,7 @@ function Box({ tone, title, body, extra, action }: { tone?: 'wait' | 'fail' | 'a
 /** The resume's three steps: those done in green, the one under way, those to come. */
 function Steps({ at }: { at: number }) {
   return (
-    <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+    <div className="mt-1.5 flex items-center gap-1.5 text-meta text-muted">
       {A.steps.map((label, i) => (
         <span key={label} className="contents">
           {i > 0 && <span aria-hidden="true" className="h-px w-3.5 bg-line" />}

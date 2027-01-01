@@ -38,8 +38,8 @@ export function CheckedButton({ verb, confirm, disabled, onClick }: { verb: stri
   if (!confirm) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-[12.5px] text-muted">{C.protectFirst}</p>
-        <a href={href({ name: 'connection' })} className={rigButtonClass({ className: 'w-full' })}>{C.openSettings}</a>
+        <p className="text-meta text-muted">{C.protectFirst}</p>
+        <a href={href({ name: 'connection', section: 'link' })} className={rigButtonClass({ className: 'w-full' })}>{C.openSettings}</a>
       </div>
     );
   }
@@ -59,7 +59,7 @@ export function ConfirmSheet({ title, conseq, note, verb, confirm, live, onConfi
   return (
     <RigSheet title={title} onClose={onClose}>
       {conseq && <Conseq title={conseq.title} {...(conseq.body ? { body: conseq.body } : {})} />}
-      {note && <p className="text-[12.5px] leading-[18px] text-muted">{note}</p>}
+      {note && <p className="text-meta leading-[18px] text-muted">{note}</p>}
       <CheckedButton verb={verb} confirm={confirm} disabled={!live} onClick={() => { onClose(); onConfirm(); }} />
       <Cancel onClose={onClose} />
     </RigSheet>
@@ -69,9 +69,9 @@ export function ConfirmSheet({ title, conseq, note, verb, confirm, live, onConfi
 /** A line of a menu sheet: its glyph, its words, what it holds on the right. */
 function MenuItem({ icon, label, aside, onClick, disabled = false, danger = false }: { icon: 'camera' | 'list' | 'shield' | 'refresh' | 'power'; label: string; aside?: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return (
-    <button type="button" role="menuitem" disabled={disabled} onClick={onClick} className={`flex min-h-12 items-center gap-3 border-b border-line px-3.5 text-left text-[15px] last:border-b-0 disabled:opacity-45 ${danger ? 'text-approval' : ''}`}>
+    <button type="button" role="menuitem" disabled={disabled} onClick={onClick} className={`flex min-h-12 items-center gap-3 border-b border-line px-3.5 text-left text-body last:border-b-0 disabled:opacity-45 ${danger ? 'text-approval' : ''}`}>
       <Icon name={icon} className={`size-[18px] ${danger ? '' : 'text-muted'}`} /><span className="min-w-0 flex-1">{label}</span>
-      {aside && <span className="text-[13px] text-muted">{aside}</span>}
+      {aside && <span className="text-small text-muted">{aside}</span>}
     </button>
   );
 }
@@ -83,7 +83,7 @@ export function MoreSheet({ rig, live, running, snapshots, level, onSnapshot, on
 }) {
   return (
     <RigSheet title={rig} onClose={onClose}>
-      <div role="menu" aria-label={C.more} className="flex flex-col overflow-hidden rounded-[10px] border border-line">
+      <div role="menu" aria-label={C.more} className="flex flex-col overflow-hidden rounded-card border border-line">
         <MenuItem icon="camera" label={C.actions.snapshot} disabled={!live || running} onClick={onSnapshot} />
         <MenuItem icon="list" label={C.actions.snapshots} {...(snapshots !== null ? { aside: String(snapshots) } : {})} onClick={onSnapshots} />
         <MenuItem icon="shield" label={C.actions.permissions} {...(level ? { aside: level } : {})} onClick={onPermissions} />
@@ -100,7 +100,7 @@ export function KernelMenuSheet({ live, up, coordination = false, onRefresh, onR
   const menu = coordination ? C.coordination.view.menu : C.kernelView.menu;
   return (
     <RigSheet title={coordination ? C.coordination.title : C.kernel} onClose={onClose}>
-      <div role="menu" aria-label={C.more} className="flex flex-col overflow-hidden rounded-[10px] border border-line">
+      <div role="menu" aria-label={C.more} className="flex flex-col overflow-hidden rounded-card border border-line">
         <MenuItem icon="refresh" label={menu.refresh} disabled={!live} onClick={onRefresh} />
         <MenuItem icon="refresh" label={menu.restart} disabled={!live || !up} onClick={onRestart} />
         <MenuItem icon="power" label={menu.stop} danger disabled={!live || !up} onClick={onStop} />
@@ -125,7 +125,7 @@ export function StopSheet({ rig, pc, verb, confirm, live, onAct, onClose }: {
     <RigSheet title={stop ? C.confirm.stop(rig.name, pc) : C.confirm.restart(rig.name, pc)} onClose={onClose}>
       <Conseq title={conseq} body={stop ? (working.length ? working.join(', ') : undefined) : C.confirm.restartNote} />
       {stop && (
-        <div className="overflow-hidden rounded-[10px] border border-line">
+        <div className="overflow-hidden rounded-card border border-line">
           <CheckRow on={snapshot} label={C.confirm.snapshot} onChange={setSnapshot} />
           <CheckRow on={force} label={C.confirm.force} onChange={setForce} />
         </div>
@@ -157,7 +157,7 @@ export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
   const inline = context !== undefined;
   return (
     <>
-      <table className="w-full border-collapse text-[13px]">
+      <table className="w-full border-collapse text-small">
         <tbody>
           {roles.map(r => {
             const n = want[r.role] ?? r.count;
@@ -168,11 +168,11 @@ export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
             const sub = inline ? [...adds, ...removes].join(' · ') : [names, ...adds, ...removes].join(removes.length ? ' → ' : ' · ');
             return (
               <tr key={r.role} className="border-b border-line last:border-b-0">
-                <td className="px-1 py-[7px] font-mono text-[12.5px]">
+                <td className="px-1 py-[7px] font-mono text-meta">
                   {r.role}
-                  {sub && <small className="block font-sans text-[11.5px] text-muted">{sub}</small>}
+                  {sub && <small className="block font-sans text-meta text-muted">{sub}</small>}
                 </td>
-                {inline && <td className="px-1 py-[7px] text-[12px] text-muted">{ctx}</td>}
+                {inline && <td className="px-1 py-[7px] text-meta text-muted">{ctx}</td>}
                 <td className="px-1 py-[7px] text-right">
                   <Stepper value={n} changed={n !== r.count} disabled={!live} fewer={C.reseat.fewer(r.role)} more={C.reseat.more(r.role)} onChange={v => setWant({ ...want, [r.role]: v })} />
                 </td>
@@ -183,7 +183,7 @@ export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
       </table>
       {add > 0 && (
         <div className="flex items-center gap-2.5">
-          <span className="flex-1 text-[12.5px] text-muted">{C.reseat.delegation}</span>
+          <span className="flex-1 text-meta text-muted">{C.reseat.delegation}</span>
           <Seg label={C.reseat.delegation} value={delegation} onChange={setDelegation} options={[{ value: 'pairs', label: C.reseat.pairs }, { value: 'all', label: C.reseat.all }]} />
         </div>
       )}
@@ -201,7 +201,7 @@ export function ReseatSheet({ rig, pc, confirm, live, onReseat, onClose }: {
 }) {
   return (
     <RigSheet title={C.reseat.title(rig.name, pc)} onClose={onClose}>
-      <p className="text-[12px] leading-4 text-muted">{C.reseat.today(roleCounts(rig).map(r => C.reseat.part(r.count, r.role)).join(', '))}</p>
+      <p className="text-meta text-muted">{C.reseat.today(roleCounts(rig).map(r => C.reseat.part(r.count, r.role)).join(', '))}</p>
       <ReseatForm rig={rig} confirm={confirm} live={live} onReseat={onReseat} onDone={onClose} />
       <Cancel onClose={onClose} />
     </RigSheet>
@@ -222,8 +222,8 @@ export function PermissionsSheet({ rig, read, level, confirm, live, onAct, onClo
   const disabled = !live || !action || chosen === level;
   return (
     <RigSheet title={C.permissions.title(rig.name)} onClose={onClose}>
-      <p className="text-[12px] leading-4 text-muted">{[C.permissions.sub, spec ? C.permissions.spec(C.level[spec]) : ''].filter(Boolean).join(' ')}</p>
-      {read?.error && !read.data && <p role="alert" className="text-[12.5px] text-attention">{C.permissions.unavailable}</p>}
+      <p className="text-meta text-muted">{[C.permissions.sub, spec ? C.permissions.spec(C.level[spec]) : ''].filter(Boolean).join(' ')}</p>
+      {read?.error && !read.data && <p role="alert" className="text-meta text-attention">{C.permissions.unavailable}</p>}
       <div className="flex flex-col gap-1.5">
         {PERM_LEVELS.map(l => (
           <Opt
@@ -270,9 +270,9 @@ export function SeatSheet({ rig, seat, graph, node, session, status, near, onSet
     <RigSheet title={name} onClose={onClose}>
       <div className="-mt-2 flex items-center gap-2">
         <Dot state={SEAT_DOT[state]} />{tool && <RuntimeTag tool={tool} />}
-        <span className="flex-1" /><span className="text-[12.5px] text-muted">{C.seat.of(seat.logicalId, rig)}</span>
+        <span className="flex-1" /><span className="text-meta text-muted">{C.seat.of(seat.logicalId, rig)}</span>
       </div>
-      <dl className="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+      <dl className="m-0 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-small">
         {kv.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0 [overflow-wrap:anywhere]">{v}</dd></div>)}
       </dl>
       {session
@@ -281,7 +281,7 @@ export function SeatSheet({ rig, seat, graph, node, session, status, near, onSet
           // A disabled line keeps its place and says why (m4-complement.html, §1).
           <>
             <button type="button" disabled className={rigButtonClass({ tone: 'primary', className: 'w-full' })}>{C.seat.openSession}</button>
-            <p className="-mt-1 text-[12px] text-muted">{C.seat.noSession}</p>
+            <p className="-mt-1 text-meta text-muted">{C.seat.noSession}</p>
           </>
         )}
       <button type="button" onClick={onSettings} className={rigButtonClass({ className: 'w-full' })}><IconLabel icon="gear">{C.seat.settings}</IconLabel></button>
@@ -324,21 +324,21 @@ export function SeatSettingsSheet({ rig, seat, node, selection, confirm, live, o
   const disabled = !live || !changes || !modelOk;
   const send = () => { onClose(); onAct(action); };
   const row = (label: string, when: string, control: ReactNode) => (
-    <div className="flex flex-col gap-1.5"><span className="text-[12.5px] text-muted">{`${label} · ${when}`}</span>{control}</div>
+    <div className="flex flex-col gap-1.5"><span className="text-meta text-muted">{`${label} · ${when}`}</span>{control}</div>
   );
   return (
     <RigSheet title={S.title(name, rig)} onClose={onClose}>
-      <p className="text-[12px] leading-4 text-muted">{S.today(today)}</p>
+      <p className="text-meta text-muted">{S.today(today)}</p>
       {row(S.harness, S.whenNow, <Seg label={S.harness} value={harness} disabled={!live} onChange={setHarness} options={[{ value: 'claude-code', label: copy.tools.claude }, { value: 'codex', label: copy.tools.codex }]} />)}
       {row(S.model, S.whenResume, (
         <input
           aria-label={S.modelLabel} value={model} disabled={!live} onChange={e => setModel(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false}
-          className={`h-11 rounded-[10px] border bg-surface px-3 text-base outline-none focus:border-ring ${modelOk ? 'border-input' : 'border-approval/60'}`}
+          className={`h-11 rounded-card border bg-surface px-3 text-base outline-none focus:border-ring ${modelOk ? 'border-input' : 'border-approval/60'}`}
         />
       ))}
       {row(S.effort, S.whenResume, <Seg label={S.effort} value={effort} disabled={!live} onChange={setEffort} options={(['medium', 'high', 'xhigh'] as const).map(v => ({ value: v, label: S.effortLevel[v] }))} />)}
       {row(S.permissions, S.whenLaunch, <Seg label={S.permissions} value={perm} disabled={!live} onChange={setPerm} options={(['inherit', 'auto', 'full_bypass'] as const).map(v => ({ value: v, label: S.perm[v] }))} />)}
-      {moved && <p className="text-[12.5px] text-attention">{S.moveNote}</p>}
+      {moved && <p className="text-meta text-attention">{S.moveNote}</p>}
       {check
         ? <CheckedButton verb={S.save} confirm={confirm} disabled={disabled} onClick={send} />
         : <button type="button" disabled={disabled} onClick={send} className={rigButtonClass({ tone: 'primary', className: 'w-full' })}>{S.save}</button>}
@@ -349,18 +349,18 @@ export function SeatSettingsSheet({ rig, seat, node, selection, confirm, live, o
 /** The snapshots, newest first: when, what kind, how it went. */
 export function SnapshotList({ read, kindOnly = false, retry }: { read: Read<RigSnapshot[]> | undefined; kindOnly?: boolean; retry?: () => void }) {
   const list = newestFirst(read?.data ?? []);
-  const box = 'overflow-hidden rounded-[10px] border border-line bg-surface dark:bg-transparent';
+  const box = 'overflow-hidden rounded-card border border-line bg-surface';
   if (read?.error && !read.data) return <div className={box}><ReadFail retry={retry} retryLabel={C.unavailable.retry}>{C.snapshots.unavailable}</ReadFail></div>;
   if (read?.data && list.length === 0) return <div className={box}><ReadFail>{C.snapshots.none}</ReadFail></div>;
-  if (!list.length) return <p role="status" className="text-[13px] text-muted">{C.loading}</p>;
+  if (!list.length) return <p role="status" className="text-small text-muted">{C.loading}</p>;
   return (
-    <div className="flex max-h-[45dvh] flex-col overflow-y-auto rounded-[10px] border border-line bg-surface dark:bg-transparent">
+    <div className="flex max-h-[45dvh] flex-col overflow-y-auto rounded-card border border-line bg-surface">
       {list.map(s => (
-        <div key={s.id} className="flex min-h-[46px] items-center gap-2.5 border-b border-line px-3 py-1.5 text-[13px] last:border-b-0">
+        <div key={s.id} className="flex min-h-[46px] items-center gap-2.5 border-b border-line px-3 py-1.5 text-small last:border-b-0">
           <Icon name="camera" className="size-4 text-muted" />
           <div className="flex min-w-0 flex-1 flex-col">
             <span>{snapWhen(s.createdAt).long}</span>
-            <small className="text-[11.5px] text-muted">{kindOnly ? C.snapshots.kind[s.kind] ?? s.kind : [C.snapshots.kind[s.kind] ?? s.kind, C.snapshots.status[s.status] ?? s.status].join(' · ')}</small>
+            <small className="text-meta text-muted">{kindOnly ? C.snapshots.kind[s.kind] ?? s.kind : [C.snapshots.kind[s.kind] ?? s.kind, C.snapshots.status[s.status] ?? s.status].join(' · ')}</small>
           </div>
         </div>
       ))}
@@ -378,7 +378,7 @@ export function SnapshotsSheet({ rig, read, live, running, onSnapshot, onRetry, 
       <button type="button" disabled={!live || running} onClick={() => { onClose(); onSnapshot(); }} className={rigButtonClass({ className: 'w-full' })}>
         <IconLabel icon="camera">{C.snapshots.take}</IconLabel>
       </button>
-      <p className="text-[12px] leading-4 text-muted">{C.snapshots.utc}</p>
+      <p className="text-meta text-muted">{C.snapshots.utc}</p>
     </RigSheet>
   );
 }

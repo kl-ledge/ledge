@@ -1516,13 +1516,6 @@ export const en: Messages = {
       objective: 'Session objective', notedBy: (n) => `· noted by ${n}`,
       tags: { story: 'Story', objectif: 'Objective' },
       tagValues: { 'hors-story': 'No story', analyse: 'Analysis', correction: 'Fix', implementation: 'Implementation' },
-      task: {
-        kicker: 'Task', statuses: { killed: 'Stopped', completed: 'Done', failed: 'Failed', other: 'Notified' },
-        agent: 'The agent', command: 'The command',
-        agentDid: { killed: 'was stopped. It can resume if you write to it.', completed: 'finished in the background.', failed: 'failed in the background.', other: 'stopped.' },
-        commandDid: { killed: 'was stopped.', completed: 'finished in the background.', failed: 'failed in the background.', other: 'stopped.' },
-        code: (c) => `exit ${c}`, raw: 'Raw notification'
-      },
       loading: 'Loading the thread…', empty: 'Nothing in the thread yet.', notLoaded: 'The thread was not loaded before the connection was lost.'
     },
     rig: {
@@ -1548,7 +1541,7 @@ export const en: Messages = {
       held: (m: string) => `Waiting: ${m} cannot be reached`,
       heldTip: (m: string) => `Kept by Ledge, sent as soon as ${m} answers. Dropped after 7 days.`,
       conversation: (n, k) => `Conversation with ${n} · ${k} messages`, fold: 'Fold', unfold: 'Unfold',
-      readAll: 'Read the whole message', showLess: 'Show less', seeIn: (n) => `See it in ${n}'s thread`,
+      readAll: 'Read more', showLess: 'Show less', seeIn: (n) => `See it in ${n}'s thread`,
       address: (a) => `Address: ${a}`,
       to: 'To', from: 'From', seeTheirs: 'see their thread', seen: 'read'
     },
@@ -1633,33 +1626,7 @@ export const en: Messages = {
       state: { open: 'to take', taken: 'taken' }, seeTasks: 'See the tasks', pinned: 'Current task'
     },
     notice: {
-      task: 'TASK', taskFrom: (name: string) => `Task from ${name}`, seeTask: 'See the task',
-      dropped: {
-        // How long it waited is the daemon's: 7 days towards a declared machine, 30 towards a declaring one.
-        expired: (to: string, m: string, days: number) => `Message to ${to} dropped: ${m} unreachable for ${days} days`,
-        identity: (to: string, m: string) => `Message to ${to} dropped: ${m}’s new identity was accepted without sending it`,
-        removed: (to: string, m: string) => `Message to ${to} dropped: ${m} was removed from your machines`
-      },
-      taskExpired: (id: string, m: string) => `Task ${id} expired on ${m} before its result reached you`,
-      taskOut: {
-        give: n => `Task given to ${n}`, pass: n => `Task passed to ${n}`, done: n => `Task handed back to ${n} (done)`,
-        refuse: n => `Task refused, handed back to ${n}`, cancel: n => `Task cancelled for ${n}`
-      },
-      kicker: 'Automated notice', other: 'Automated notice between sessions', anotherSession: 'another session',
-      idle: (n, time) => `${n} finished${time ? ` · ${time}` : ''}`,
-      exited: (n, time) => `Session ${n} closed${time ? ` · ${time}` : ''}`,
-      unavailable: (n) => `No idle notice to expect from ${n}`,
-      expired: (n) => `No longer waiting for ${n}: the subscription expired`,
-      messages: (count, to) => (count > 1 ? `${count} messages to ${to}` : `Message to ${to}`),
-      status: {
-        held: (many) => `held: ${many ? 'they wait' : 'it waits'} for approval`,
-        denied: () => 'not delivered: denied by its user',
-        expired: () => 'not delivered: never approved',
-        refused: (many) => `not delivered: the session refuses ${many ? 'them' : 'it'}`,
-        dropped: () => 'not delivered: dropped by its inbox',
-        delivered: () => 'delivered after approval',
-        unknown: () => ': delivery notice'
-      },
+      task: 'TASK',
       open: (n) => `Open ${n}`
     },
     plan: {
@@ -2476,6 +2443,7 @@ export const en: Messages = {
         doActs: { resume: 'Lift the wait', reassign: 'Reassign', cancel: 'Cancel the task' },
         recipient: 'Recipient', writeTo: 'Write to the agent', writeToPlaceholder: 'Write to the agent…', toldTo: (who: string) => `Sent to ${who}.`,
         send: 'Send', sent: 'Sent.', failed: (why: string) => `Not sent: ${why}`,
+        unsure: { sent: 'May have been sent: check before sending again.', done: 'May have been done: check before trying again.' },
         relaunch: 'Relaunch', relaunchPlaceholder: 'A new request linked to this one…', relaunchFoot: 'new row linked to this one',
         errors: {
           offline: 'this machine is offline', outdated: 'this machine’s Ledge is too old', uncertain: 'it may have gone, unconfirmed: check the card before sending again',

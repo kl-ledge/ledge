@@ -29,10 +29,10 @@ describe('theme', () => {
     const p = phone(false);
     initTheme(new MemoryStorage());
     expect(root().dataset.theme).toBe('light');
-    expect(meta()).toHaveAttribute('content', '#ffffff');
+    expect(meta()).toHaveAttribute('content', '#fffdfa');
     p.flip(true);
     expect(root().dataset.theme).toBe('dark');
-    expect(meta()).toHaveAttribute('content', '#0a0a0a');
+    expect(meta()).toHaveAttribute('content', '#1d1b17');
   });
 
   it('a chosen theme holds over the phone\'s setting, and is kept for the next start', () => {
@@ -57,7 +57,7 @@ describe('theme', () => {
   it('Connection offers Système, Clair and Sombre; a tap changes the theme at once', () => {
     phone(true);
     initTheme(new MemoryStorage());
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/appearance' });
     act(() => t.deliver(snapshot([], 'PC-Desan')));
     // Its row is titled « Thème », the language's row follows (m0-langue.html, §1).
     const group = screen.getByRole('group', { name: 'Thème' });

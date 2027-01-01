@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ATTACHMENTS_MAX, ATTACHMENT_MAX, AttachmentDataSchema, AttachmentErrorSchema, AttachmentGetSchema, AttachmentIdSchema, AttachmentPutSchema, AttachmentStoredSchema, ImageUploadSchema, b64Max } from './attachments.js';
 import { ContextPrefsSchema, HandoverStateSchema } from './handover.js';
 import { HarnessUsageSchema, UsagePrefsSchema, dropUnknownHarnesses } from './usage.js';
-import { AdoptFailureSchema, AdoptPathSchema, AdoptStepSchema, DOING_LABEL_MAX, DOING_TOOL_MAX, OmpApprovalSchema, PendingSchema, SessionSchema, ToolSchema, type Tool } from './session.js';
+import { AdoptFailureSchema, AdoptPathSchema, AdoptStepSchema, DOING_LABEL_MAX, DOING_TOOL_MAX, OmpApprovalSchema, PendingSchema, ReplySchema, SessionSchema, ToolSchema, type Tool } from './session.js';
 import type { CloseHow } from './chat.js';
 import { DecisionSchema, NOTE_MAX } from './decisions.js';
 import { ThreadItemSchema } from './thread.js';
@@ -19,7 +19,9 @@ import { QitemIdSchema, RigRowSchema } from './rigMessages.js';
 import { FolderPathSchema, ProjectColorSchema, ProjectIdSchema, ProjectNameSchema, projectNameKey, SESSION_ORDER_MAX } from './projects.js';
 import { MachineIdSchema } from './machines.js';
 import { PhoneForgeActionSchema } from './forge.js';
+import { PHONE_ASKS_MAX, PHONE_WORK_CLIENT, PHONE_WORK_SERVER } from './phoneWork.js';
 import { PHONE_FORGE_MESSAGE_MAX, PhoneForgeActErrorSchema, PhoneForgeErrorSchema, PhoneForgeRejectedSchema, PhoneForgeStateSchema, PhonePrDetailSchema } from './phoneForge.js';
+import { PhoneMockupClientSchemas, PhoneMockupServerSchemas } from './phoneMockups.js';
 import { BrainChoiceSchema, TASK_TEXT_MAX } from './tasks.js';
 import { BrainProposalSchema } from './tasks.js';
 import { RoleTargetSchema, ROLE_SOURCE_MAX, ROLE_WHY_MAX } from './roleTypes.js';
@@ -58,6 +60,8 @@ export const THREAD_ITEMS_MAX = 200;
 export const THREAD_BUDGET = 524_288;
 export const THREAD_TEXT_MAX = 8_192;
 export const TOOL_TEXT_MAX = 2_048;
+/** The end of a reply cut for the phone. */
+export const PHONE_TAIL_MAX = 600;
 /** The agent's checklist as the phone gets it: the most tasks, and the longest text of a task or of the current one. */
 export const CHECKLIST_TASKS_MAX = 50;
 export const CHECKLIST_TEXT_MAX = 200;
@@ -155,7 +159,7 @@ export const PHONE_RIG_NAME_MAX = 100;
 /** A session as the phone sees it: no folder, no tmux name, no machine, no message to another agent. */
 export const PhoneSessionSchema = SwitchableSessionSchema.pick({
   id: true, name: true, label: true, tool: true, project: true, title: true, topic: true, repo: true, branch: true, worktree: true,
-  state: true, helpers: true, lastReply: true, startedAt: true, lastActivityAt: true,
+  state: true, helpers: true, startedAt: true, lastActivityAt: true,
   /** The commands its agent left running in the background (issue #1): with its helpers at work, `backgroundOf`. */
   background: true,
   /** Who answered its last request, so « Déjà traitée » can say where. */
@@ -177,7 +181,12 @@ export const PhoneSessionSchema = SwitchableSessionSchema.pick({
   /** Its room in the Atelier (`daemon.atelier`): the user's project it belongs to, placed by the PC as the desktop places it; absent: none (« Sans projet »). */
   projectId: ProjectIdSchema.optional(),
   /** The OpenRig seat it is (`daemon.atelier`): its rig and its role once OpenRig named it. Never the seat's folder. */
-  rig: z.object({ name: z.string().max(PHONE_RIG_NAME_MAX), role: z.string().max(PHONE_RIG_NAME_MAX).optional() }).optional() });
+  rig: z.object({ name: z.string().max(PHONE_RIG_NAME_MAX), role: z.string().max(PHONE_RIG_NAME_MAX).optional() }).optional(),
+  /** The question its last reply ends with, still unanswered (`Session.asks` on the PC). Neither a push nor a badge. Absent from an older PC. */
+  asks: z.object({ text: z.string().max(PHONE_ASKS_MAX) }).optional(),
+  /** Its last reply, cut at `TOOL_TEXT_MAX`. `tail`: how the whole of it ends, from a line or a sentence when there is one; only when it was cut,
+   *  and left out of a snapshot that has no room for it. Older phones drop it. */
+  lastReply: ReplySchema.extend({ tail: z.string().max(PHONE_TAIL_MAX).optional() }).optional() });
 export type PhoneSession = z.infer<typeof PhoneSessionSchema>;
 
 /** Base64url without padding: what WebAuthn fields look like once the phone encodes them. */
@@ -573,7 +582,11 @@ export const PhoneClientMessageSchema = z.discriminatedUnion('type', [
   /** A goal to the operator (the Desktop's `openrig.goal.send`); `goalId` is the phone's, the same for a retry. */
   z.object({ type: z.literal('rigs.goal.send'), op: OperationIdSchema, goalId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/), text: z.string().trim().min(1).max(8000), folder: z.string().min(1).max(4096).optional() }).strict(),
   /** The person's words to the operator about a goal (the Desktop's `openrig.goal.reply`); `replyId` the phone's, the same for a retry. */
-  z.object({ type: z.literal('rigs.goal.reply'), op: OperationIdSchema, goalId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/), replyId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/), text: z.string().trim().min(1).max(8000) }).strict()
+  z.object({ type: z.literal('rigs.goal.reply'), op: OperationIdSchema, goalId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/), replyId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/), text: z.string().trim().min(1).max(8000) }).strict(),
+  // ── Mockups (`daemon.mockups`, docs/contracts/mobile-rework-contract.md §2) ──
+  ...PhoneMockupClientSchemas,
+  /** Between agents and missions (`daemon.pairs`, `daemon.missions`). */
+  ...PHONE_WORK_CLIENT
 ]);
 export type PhoneClientMessage = z.infer<typeof PhoneClientMessageSchema>;
 
@@ -620,6 +633,7 @@ export const PhoneServerMessageSchema = z.discriminatedUnion('type', [
     projectEdit: z.literal(true).optional(),
     /** Issue #16: the snapshot and `projects` carry `sessionOrder`, and the daemon takes `session.order`. */
     sessionOrder: z.literal(true).optional(),
+    /** The daemon answers `mockups.list` and `mockup.open`. */ mockups: z.literal(true).optional(),
     /** The daemon takes `task.answer` (#40): a decision answered from the phone, outside the chat. */
     taskAnswer: z.literal(true).optional(),
     /** The daemon takes `role.watch`, `role.show` and `role.answer`. */ roleAnswer: z.literal(true).optional(),
@@ -636,7 +650,9 @@ export const PhoneServerMessageSchema = z.discriminatedUnion('type', [
     forge: z.literal(true).optional(),
     /** The device's conversations are kept 7 days (M3 Q33): the daemon answers `chat.conversations` and `chat.conversation`, and
      *  `chat.reset` puts the conversation away. Absent (an older PC): « Nouvelle conversation » forgets it. */
-    conversations: z.literal(true).optional() }),
+    conversations: z.literal(true).optional(),
+    /** The daemon answers `pairs.watch` and `pair.show`. */ pairs: z.literal(true).optional(),
+    /** The daemon answers `missions.watch` and `mission.show`, and takes `mission.request` and `mission.note`. */ missions: z.literal(true).optional() }),
   /** The user's projects (`daemon.atelier`), whole, in their order: absent from an older PC's snapshot. */
   projects: z.array(PhoneProjectSchema).max(PHONE_PROJECTS_MAX).optional(), sessionOrder: PhoneSessionOrderSchema.optional(), device: z.object({ confirm: z.boolean(), /** Its passkey can bring it back after a reinstall: without it, « Mettre à jour la passkey ». */ recover: z.literal(true).optional(), push: z.enum(['on', 'off', 'stale', 'unavailable']).optional(), chat: z.literal(true).optional(), contextNear: ContextPrefsSchema.shape.near.optional(),
     /** This device's id (its fingerprint, as decisions name it in `by`), its kind, and the name the user gave it (absent: none given). */
@@ -753,6 +769,8 @@ export const PhoneServerMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('rigs.goal.sent'), op: OperationIdSchema, goalId: z.string(), ok: z.boolean(), qitemId: z.string().optional(), error: GoalErrorSchema.optional(),
     message: z.string().max(PHONE_RIG_TEXT_MAX).optional(), rejected: PhoneRigRejectedSchema.optional() }).strict(),
   z.object({ type: z.literal('rigs.goal.replied'), op: OperationIdSchema, goalId: z.string(), replyId: z.string(), ok: z.boolean(), qitemId: z.string().optional(), error: GoalErrorSchema.optional(),
-    message: z.string().max(PHONE_RIG_TEXT_MAX).optional(), rejected: PhoneRigRejectedSchema.optional() }).strict()
+    message: z.string().max(PHONE_RIG_TEXT_MAX).optional(), rejected: PhoneRigRejectedSchema.optional() }).strict(),
+  ...PhoneMockupServerSchemas,
+  ...PHONE_WORK_SERVER
 ]);
 export type PhoneServerMessage = z.infer<typeof PhoneServerMessageSchema>;

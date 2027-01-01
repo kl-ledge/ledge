@@ -68,7 +68,7 @@ export const setupFr: {
     phone: {
       title: 'Un téléphone ou une tablette',
       card: 'Répondre à vos agents de n’importe où.',
-      gives: 'Vos sessions, vos demandes et vos PR dans la poche, chiffrées de bout en bout.',
+      gives: 'Vos agents, leurs questions et leurs maquettes dans la poche, chiffrés de bout en bout.',
       needs: ['Ledge Desktop sur votre PC.', 'Un compte GitHub, le même des deux côtés.', 'Un relais. Celui de Ledge, `app.kl-ledge.dev`, est sur invitation : sans invitation, [hébergez le vôtre](#relay).'],
       steps: [
         { title: 'Activez l’accès sur le PC', blocks: ['Dans Réglages › Accès mobile, activez l’accès, saisissez l’adresse du serveur relais, puis « Se connecter avec GitHub ».'] },
@@ -76,7 +76,7 @@ export const setupFr: {
         { title: 'Comparez le code', blocks: ['Le même code à six chiffres doit s’afficher sur les deux écrans. S’il est identique, « Approuver » sur le PC, puis confirmez sur le téléphone. S’il diffère, refusez.', { shot: 'phone', alt: 'Réglages › Accès mobile, avec le code à comparer' }] },
         { title: 'Posez Ledge sur l’écran d’accueil', blocks: ['Depuis le menu de partage ou le menu du navigateur. Activez ensuite les notifications dans les Réglages de l’application.'] }
       ],
-      check: ['Le nom de votre PC s’affiche en haut de l’application avec une pastille verte.'],
+      check: ['L’application liste vos agents, et Réglages › Connexion et sécurité indique « Connecté ».'],
       note: 'Le téléphone agit sur le PC auquel il est lié, pas sur vos autres machines. Un compte GitHub relie un seul PC. Un appareil lié peut tout faire : s’il est perdu, révoquez-le dans Réglages › Accès mobile.'
     },
     server: {

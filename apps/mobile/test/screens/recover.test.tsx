@@ -174,7 +174,8 @@ describe('a paired device with an old passkey (4)', () => {
     expect(await screen.findByRole('link', { name: 'Réglages' })).toContainElement(document.querySelector('[data-settings-dot]') as HTMLElement);
     act(() => { globalThis.location.hash = '#/connection'; });
     expect(await screen.findByRole('heading', { name: 'Mettre à jour ta passkey' })).toBeInTheDocument();
-    expect(document.querySelector('main')!.firstElementChild).toContainElement(screen.getByRole('heading', { name: 'Mettre à jour ta passkey' }));
+    // Over the sections, not among them.
+    expect(screen.getByRole('heading', { name: 'Mettre à jour ta passkey' }).compareDocumentPosition(screen.getByRole('navigation', { name: 'Réglages' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Avec une passkey à jour, cet iPhone pourra revenir sans code après une réinstallation. Face ID sera demandé une fois.')).toBeInTheDocument();
     await waitFor(() => expect(t.of('confirm.prepare')).toHaveLength(1));
     act(() => t.deliver(challenge));
@@ -207,14 +208,15 @@ describe('a paired device with an old passkey (4)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Plus tard' }));
     expect(screen.queryByRole('heading', { name: 'Mettre à jour ta passkey' })).not.toBeInTheDocument();
     expect(localStorage.getItem('ledge.mobile.passkeyUpdateLater')).toBe('dev1');
-    expect(screen.getByText('Ta passkey doit être mise à jour une fois')).toBeInTheDocument();
+    act(() => { globalThis.location.hash = '#/connection/link'; });
+    expect(await screen.findByText('Ta passkey doit être mise à jour une fois')).toBeInTheDocument();
     act(() => { globalThis.location.hash = '#/sessions'; });
     await waitFor(() => expect(document.querySelector('[data-route]')).toHaveAttribute('data-route', 'sessions'));
     expect(document.querySelector('[data-settings-dot]')).toBeNull();
   });
 
   it('Connection: « Reconnexion sans code » to update, then « Prête »; no card for a passkey that is up to date', async () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/link' });
     act(() => t.setPinned(real));
     act(() => t.deliver(withDevice({ confirm: true })));
     expect(await screen.findByText('Ta passkey doit être mise à jour une fois')).toBeInTheDocument();
@@ -225,7 +227,7 @@ describe('a paired device with an old passkey (4)', () => {
 
   it('Connection: after a challenge that never came, or a passkey the PC refused, « Mettre à jour » asks for a new challenge', async () => {
     vi.mocked(createCredential).mockResolvedValue(credential);
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/link' });
     act(() => t.setPinned(real));
     act(() => t.deliver(withDevice({ confirm: true })));
     const update = () => screen.getByRole('button', { name: 'Mettre à jour' });

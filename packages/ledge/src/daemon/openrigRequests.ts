@@ -52,7 +52,8 @@ type Result<T> = Omit<T, 'type' | 'requestId' | 'machineId'>;
 export interface RequestsService {
   request(m: OpenRigRequest): Promise<Result<OpenRigRequested>>;
   unblock(m: OpenRigUnblock): Promise<Result<OpenRigUnblocked>>;
-  note(m: OpenRigNote): Promise<Result<OpenRigNoted>>;
+  /** `seats`: the only ones it may go to, its row's holder included; absent, any. */
+  note(m: OpenRigNote, seats?: readonly string[]): Promise<Result<OpenRigNoted>>;
   attach(m: OpenRigAttach): Promise<Result<OpenRigAttached>>;
 }
 
@@ -178,6 +179,8 @@ export function createRequests(deps: RequestsDeps): RequestsService {
   const ran = async (args: string[], what: string, run: RigRun = deps.run): Promise<{ ok: boolean; error?: string }> => {
     const r = await run(args, RIG_MS);
     if (r.code === 0) return { ok: true };
+    // Ledge stopped waiting: `rig` may have done it. Killed in silence, its error is its command line, the person's words included.
+    if (r.timedOut) { log(`openrig ${what}: no answer in time`); return { ok: false, error: 'uncertain' }; }
     const said = failure(r);
     log(`openrig ${what}: refused (${said})`);
     if (r.code === null) return { ok: false, error: 'openrig_stopped' };
@@ -267,7 +270,7 @@ export function createRequests(deps: RequestsDeps): RequestsService {
     }
   };
 
-  const note: RequestsService['note'] = async m => {
+  const note: RequestsService['note'] = async (m, seats) => {
     const row = m.row ?? deps.lastRow?.(m.qitemId) ?? m.qitemId;
     if (!ROW_ID.test(row)) return { ok: false, error: 'invalid' };
     // A recipient only « say now » can honor is refused elsewhere rather than silently replaced by the holder.
@@ -293,7 +296,7 @@ export function createRequests(deps: RequestsDeps): RequestsService {
     }
     const holder = m.to ?? await holderOf(at.url, row);
     if (holder === 'unreachable') return { ok: false, error: 'unreachable' };
-    if (!holder) return { ok: false, error: 'not_found' };
+    if (!holder || (seats && !seats.includes(holder))) return { ok: false, error: 'not_found' };
     if (m.mode === 'say_now') {
       const r = await ran(['send', '--', holder, sayText(m.text, row)], `say_now ${row}`, deps.say ?? deps.run);
       if (!r.ok) return r;

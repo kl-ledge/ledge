@@ -1,0 +1,34 @@
+/* The phone's and the tablet's own colours: @ledge/ui's tokens (tokens.css), given the values of the rework's mockup. Ledge Desktop
+   and the island keep theirs. Unlayered, so these win over the shared ones, which sit in the `ledge-ui` layer. */
+:root, :root[data-theme="light"] {
+  --background: #fffdfa; --foreground: #25211b;
+  --card: #f6f2ec; --card-foreground: #25211b; --popover: #fffdfa; --popover-foreground: #25211b;
+  --primary: #b93c2a; --primary-foreground: #ffffff; --primary-hover: #9d3022;
+  --secondary: #ebe5dc; --secondary-foreground: #25211b; --muted: #ebe5dc; --muted-foreground: #6d665b;
+  --accent: #ebe5dc; --accent-foreground: #25211b;
+  --destructive: #b93c2a; --destructive-foreground: #ffffff; --danger-text: #b93c2a;
+  --border: #e4ddd2; --input: #cdc4b6; --ring: #6d665b; --well: #f4f1ec;
+  --sidebar: #f4f1ec; --sidebar-foreground: #25211b; --sidebar-primary: #b93c2a; --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebe5dc; --sidebar-accent-foreground: #25211b; --sidebar-border: #e4ddd2; --sidebar-ring: #6d665b;
+  --success: #0b7a53; --warning: #8f6100; --info: #1f62c9;
+}
+:root[data-theme="dark"] {
+  --background: #1d1b17; --foreground: #f3f0ea;
+  --card: #272420; --card-foreground: #f3f0ea; --popover: #1d1b17; --popover-foreground: #f3f0ea;
+  --primary: #f58170; --primary-foreground: #2a0c07; --primary-hover: #e06b5a;
+  --secondary: #332f29; --secondary-foreground: #f3f0ea; --muted: #332f29; --muted-foreground: #aaa49a;
+  --accent: #332f29; --accent-foreground: #f3f0ea;
+  --destructive: #f58170; --destructive-foreground: #2a0c07; --danger-text: #f58170;
+  --border: #35312b; --input: #4a453d; --ring: #aaa49a; --well: #12110e;
+  --sidebar: #12110e; --sidebar-foreground: #f3f0ea; --sidebar-primary: #f58170; --sidebar-primary-foreground: #2a0c07;
+  --sidebar-accent: #332f29; --sidebar-accent-foreground: #f3f0ea; --sidebar-border: #35312b; --sidebar-ring: #aaa49a;
+  --success: #3ecf97; --warning: #fbc02d; --info: #6aa9ff;
+}
+:root:not([data-theme="dark"]) .agent-row:is(:active, [aria-current="page"]) {
+  /* On the darker background of the row opened beside its list, the light theme's texts go darker too: 4.8 to 1 at least. */
+  --muted-foreground: #645d53; --primary: #ab3525; --danger-text: #ab3525; --success: #096a48; --warning: #825700; --info: #1b58b6;
+}
+:root {
+  --status-success-soft: color-mix(in srgb, var(--success) 12%, var(--background)); --status-warning-soft: color-mix(in srgb, var(--warning) 12%, var(--background));
+  --status-info-soft: color-mix(in srgb, var(--info) 12%, var(--background)); --status-danger-soft: color-mix(in srgb, var(--danger-text) 12%, var(--background));
+}

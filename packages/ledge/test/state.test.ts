@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { Session, SessionEvent, SessionState } from '@ledge/protocol';
 import { backgroundOf, doingOf, pendingKey, RUNNING_MAX } from '@ledge/protocol';
-import { reduce, answeredBy, doingLabel, HOOK_PRIORITY_MS, taskNotifications } from '../src/daemon/state.js';
+import { reduce, answeredBy, doingLabel, HOOK_PRIORITY_MS, taskNotifications, withCleanTopic } from '../src/daemon/state.js';
+import { formatLedgeMessage, formatLedgeRoutine } from '../src/daemon/crossSession.js';
 import { INPUT_MAX, mapClaudeHook } from '../src/cli/hook.js';
 import { riskOf } from '../src/mobile/risk.js';
 
@@ -880,6 +881,94 @@ describe('topics', () => {
     expect(s.topic).toBeUndefined(); expect(s.state).toBe('working');
     const replied = reduce(mk('a'), { name: 'Stop', at, source: 'hook', text: 'Fini, à toi.' });
     expect(reduce(replied, { name: 'UserPromptSubmit', at, source: 'hook', text: idle }).lastReply?.text).toBe('Fini, à toi.');
+  });
+  it('Ledge\'s notice or task is neither the topic nor the answer to the last reply, wrapped as a paste or not', () => {
+    const paste = (t: string) => `<pasted_content id="p1">\n\n${t}\n</pasted_content id="p1">`;
+    const replied = reduce(mk('a'), { name: 'Stop', at, source: 'hook', text: 'Quelle couleur veux-tu ?' });
+    const sent = (s: Session, text: string) => reduce(s, { name: 'UserPromptSubmit', at, source: 'hook', text });
+    for (const frame of ['<ledge-notice to="Nova">Ledge n\'a pas pu remettre ton message</ledge-notice>', '<ledge-task id="t1" from="Otto">Ranger les recettes</ledge-task>']) {
+      for (const text of [frame, paste(frame)]) {
+        expect(sent(mk('a'), text).topic, text).toBeUndefined();
+        expect(sent(replied, text), text).toMatchObject({ state: 'working', asks: true, lastReply: { text: 'Quelle couleur veux-tu ?' } });
+      }
+      // Quoted beside the person's words, it is theirs.
+      const quoted = sent(replied, `Pourquoi je vois ça ?\n${paste(frame)}`);
+      expect(quoted.lastReply).toBeUndefined(); expect(quoted.topic).toBe('Pourquoi je vois ça ?');
+    }
+  });
+  describe('what Ledge types is never shown with its tags', () => {
+    const sent = (s: Session, text: string) => reduce(s, { name: 'UserPromptSubmit', at, source: 'hook', text });
+    const paste = (t: string) => `<pasted_content id="p1">\n\n${t}\n</pasted_content id="p1">`;
+    const routine = formatLedgeRoutine({ name: 'menu-cantine', slot: '2027-01-01T11:15', late: false, text: 'Recopie le menu de la semaine,\npuis affiche-le.' });
+    const message = (text: string) => formatLedgeMessage({ from: 'Nova', tool: 'claude', to: 'claude', id: 'm12ab34', text });
+    it.each([
+      ['a routine', routine, 'Recopie le menu de la semaine,'],
+      ['a routine without its closing tag', routine.replace('</ledge-routine>', ''), 'Recopie le menu de la semaine,'],
+      ['a message', message('La salle verte ferme à 19 h.\nPréviens Kai.'), 'La salle verte ferme à 19 h.'],
+      ['a group message', message('(à tout le projet Atlas) Pas de visite demain.'), 'Pas de visite demain.'],
+      ['a message to a project with parentheses', message('(à tout le projet Atlas (essais)) Pas de visite demain.'), 'Pas de visite demain.'],
+      ['a message that opens on brackets of its own', message('(à revoir) La page des horaires'), '(à revoir) La page des horaires'],
+      ['a long message', message(`Liste des photos\n${'x'.repeat(900)}`), 'Liste des photos']
+    ])('%s gives its words, until the person\'s own come', (_n, frame, words) => {
+      for (const text of [frame, paste(frame)]) {
+        const s = sent(mk('a'), text);
+        expect(s.topic, text).toBe(words); expect(s.title).toBe(`Otto · ${words}`);
+        expect(sent(s, routine.replace('Recopie', 'Relis')).topic).toBe(words);
+        const mine = sent(s, 'Ajoute un README');
+        expect(mine.topic).toBe('Ajoute un README'); expect(mine.topicSource).toBe('prompt');
+        expect(sent(mine, text).topic).toBe('Ajoute un README');
+      }
+    });
+    it('anything else typed for the agent gives no topic', () => {
+      for (const t of [formatLedgeRoutine({ name: 'menu-cantine', answer: 'approved', text: 'L\'utilisateur a activé ta routine' }), '<ledge-handover>Ton contexte est presque plein</ledge-handover>',
+        '<ledge-alerte niveau=haut>Disque plein.</ledge-alerte>', '<task-notification>\n<task-id>b1</task-id>\n</task-notification>', '<agent-message from="a1">\n  Fini.\n</agent-message>']) {
+        expect(sent(mk('a'), t).topic, t).toBeUndefined();
+      }
+    });
+    it('a person quoting a frame keeps their words alone', () => {
+      expect(sent(mk('a'), `${routine} Pourquoi je vois ça ?`).topic).toBe('Pourquoi je vois ça ?');
+      expect(sent(mk('a'), 'La balise <ledge-task id="t1" from="Otto"> reste à l\'écran').topic).toBe('La balise reste à l\'écran');
+      expect(sent(mk('a'), 'Le <div> déborde').topic).toBe('Le <div> déborde');
+    });
+    it('the words typed around a very long paste are still the topic', () => {
+      const log = paste('ligne de journal\n'.repeat(1200));
+      expect(log.length).toBeGreaterThan(20_000);
+      for (const t of [`${log}\nCorrige ça`, `Corrige ça\n${log}`, `${log}\nCorrige ça\n${log}`, `<system-reminder>\n${log}\nnote</system-reminder>\nCorrige ça`]) {
+        expect(sent(mk('a'), t).topic, t.slice(0, 40)).toBe('Corrige ça');
+      }
+      expect(sent(mk('a'), log).topic).toBe('ligne de journal');
+      // A paste inside Ledge's own frame is the agent's text, before, in and after it.
+      expect(sent(mk('a'), `<system-reminder>\n${log}\nnote</system-reminder>`).topic).toBeUndefined();
+    });
+    it('a hostile prompt is read in a time that follows its length', () => {
+      const n = 600_000;
+      const fill = (t: string) => t.repeat(Math.ceil(n / t.length));
+      for (const t of [fill('<ledge-task>'), fill('<ledge-task id="x"'), `x ${fill('<ledge-a>')}`, `x <ledge-${fill('a-')}<`, `x ${fill('</ledge-task>')}`,
+        `x ${fill('<ledge-task></ledge-notice>')}`, `x${fill(' ')}<ledge-task`, `x ${fill('<')}`]) {
+        const from = performance.now(); sent(mk('a'), t);
+        expect(performance.now() - from, t.slice(0, 40)).toBeLessThan(1000);
+      }
+    });
+    it('a pane title made of a frame leaves the topic', () => {
+      const s = sent(mk('a'), 'Ajoute un README');
+      expect(reduce(s, { name: 'PaneTitle', at, source: 'pane', text: `Otto - ${message('Bonjour').slice(0, 60)}` })).toBe(s);
+    });
+    it('a topic kept with its tags by an earlier version', () => {
+      const old = (topic: string, topicSource: Session['topicSource'] = 'prompt') => withCleanTopic({ ...mk('a'), topic, topicSource, title: `Otto · ${topic}` });
+      const cut = (t: string) => `${t.slice(0, 79).trimEnd()}…`;
+      expect(old(cut(routine))).toMatchObject({ topic: 'menu-cantine', title: 'Otto · menu-cantine' });
+      const long = old(cut(routine.replace('menu-cantine', 'menu-de-la-cantine-du-centre')));
+      expect(long.topic).toBe('menu-de-la-cantine-du-centre');
+      expect(sent(long, 'Ajoute un README').topic).toBe('Ajoute un README');
+      for (const t of [cut(message('Bonjour')), cut('<ledge-task id="t1" from="Otto">Nouvelle tâche « Ranger les recettes », prends-la avec ledge task take t1')]) {
+        const s = old(t); expect(s.topic, t).toBeUndefined(); expect(s.title).toBe('Otto · harness-assistant');
+      }
+      expect(old('La balise <ledge-task id="t1" from="Otto"> reste')).toMatchObject({ topic: 'La balise reste', topicSource: 'prompt' });
+      const mine = { ...mk('a'), topic: 'Le <ledge-task> brut', topicSource: 'user' as const };
+      expect(withCleanTopic(mine)).toBe(mine);
+      const plain = { ...mk('a'), topic: 'Ajoute un README', topicSource: 'prompt' as const };
+      expect(withCleanTopic(plain)).toBe(plain);
+    });
   });
   it('a pane title replaces a prompt topic, not a user one', () => {
     let s = reduce(mk('a'), { name: 'UserPromptSubmit', at, source: 'hook', text: 'premier prompt' });

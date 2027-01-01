@@ -3,7 +3,7 @@ import type { PhoneProject, PhoneServerMessage } from '@ledge/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionGroups } from '../../src/model/sessions';
 import { LONG_PRESS_MS } from '../../src/screens/longPress';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { pending, session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
 import { setup } from './setup';
@@ -15,6 +15,11 @@ afterEach(() => { localStorage.clear(); vi.useRealTimers(); });
 
 const PROJECTS: PhoneProject[] = [{ id: 'ledge', name: 'ledge', color: 'blue' }, { id: 'skyline', name: 'skyline', color: 'green' }];
 const at = (min: number) => new Date(Date.UTC(2026, 10, 26, 9, min)).toISOString();
+/** The same, nobody waiting nor at work: one state, so the kept order alone ranks them. */
+const calm = (order: Record<string, string[]> = {}): PhoneServerMessage => {
+  const f = fleet(order) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
+  return { ...f, sessions: f.sessions.map(({ pending: _, ...s }) => ({ ...s, state: 'idle' as const })) };
+};
 const fleet = (order: Record<string, string[]> = {}, caps = true): PhoneServerMessage => {
   const base = snapshot([
     session('pim', { name: 'Pim', project: 'ledge', projectId: 'ledge', state: 'waiting_permission', pending: pending({ key: 'kp' }), startedAt: at(1) }),
@@ -37,20 +42,20 @@ describe('the kept order (card 7)', () => {
   it('a project group follows the PC\'s order, not the state; a session never listed comes last; rigs as before', () => {
     const kept = { projects: PROJECTS, order: { ledge: ['nova', 'ida'] } };
     const s = (fleet() as unknown as { sessions: Parameters<typeof sessionGroups>[0] }).sessions;
-    expect(sessionGroups(s, 'all', kept).map(g => [g.name, g.sessions.map(x => x.id)])).toEqual([['ledge', ['nova', 'ida', 'pim']], ['skyline', ['echo']]]);
+    expect(sessionGroups(s, kept).map(g => [g.name, g.sessions.map(x => x.id)])).toEqual([['ledge', ['nova', 'ida', 'pim']], ['skyline', ['echo']]]);
     // Without a kept order (an older PC), those waiting first, as before.
-    expect(sessionGroups(s, 'all').find(g => g.name === 'ledge')!.sessions.map(x => x.id)).toEqual(['pim', 'nova', 'ida']);
+    expect(sessionGroups(s).find(g => g.name === 'ledge')!.sessions.map(x => x.id)).toEqual(['pim', 'nova', 'ida']);
   });
 
-  it('the list shows that order; a PC without it keeps the order by state', () => {
+  it('the home shows that order inside a state; a PC without it keeps the order by state', () => {
     const t = setup();
-    t.deliver(fleet({ ledge: ['ida', 'nova', 'pim'] }));
-    const view = render(<Sessions store={t.store} />);
+    t.deliver(calm({ ledge: ['ida', 'nova', 'pim'] }));
+    const view = render(<Home store={t.store} />);
     expect(rows('ledge')).toEqual(['ida', 'nova', 'pim']);
     view.unmount();
     const old = setup();
     old.deliver(fleet({ ledge: ['ida', 'nova', 'pim'] }, false));
-    render(<Sessions store={old.store} />);
+    render(<Home store={old.store} />);
     expect(rows('ledge')).toEqual(['pim', 'nova', 'ida']);
   });
 });
@@ -59,8 +64,8 @@ describe('Monter / Descendre (card 6)', () => {
   it('a long press without moving opens the actions, which gain Monter and Descendre; Descendre sends the project\'s new order', () => {
     vi.useFakeTimers();
     const t = setup();
-    t.deliver(fleet());
-    render(<Sessions store={t.store} />);
+    t.deliver(calm());
+    render(<Home store={t.store} />);
     expect(rows('ledge')).toEqual(['pim', 'ida', 'nova']);
     const first = within(screen.getByRole('region', { name: 'ledge' })).getAllByRole('link')[0]!;
     longPress(first);
@@ -71,11 +76,31 @@ describe('Monter / Descendre (card 6)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('stays among the sessions in the same state; what is sent keeps every other place', () => {
+    vi.useFakeTimers();
+    const t = setup();
+    const at = (n: number) => `2026-10-14T08:0${n}:00.000Z`;
+    const p = { project: 'ledge', projectId: 'ledge' };
+    const snap = fleet({ ledge: ['f1', 'w', 'f2'] }) as unknown as { sessions: unknown[] };
+    t.deliver({ ...snap, sessions: [session('f1', { ...p, name: 'Flo', startedAt: at(0) }), session('w', { ...p, name: 'Wim', state: 'working', startedAt: at(1) }), session('f2', { ...p, name: 'Fay', startedAt: at(2) })] } as never);
+    render(<Home store={t.store} />);
+    expect(rows('ledge')).toEqual(['w', 'f1', 'f2']);
+    const links = () => within(screen.getByRole('region', { name: 'ledge' })).getAllByRole('link');
+    longPress(links()[0]!);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Monter' })).toBeDisabled();
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Descendre' })).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    longPress(links()[1]!);
+    const sheets = screen.getAllByRole('dialog');
+    fireEvent.click(within(sheets[sheets.length - 1]!).getByRole('button', { name: 'Descendre' }));
+    expect(t.of('session.order').map(m => m.ids)).toEqual([['f2', 'w', 'f1']]);
+  });
+
   it('once the PC applied it, the move is said for screen readers; refused as stale, it is said on screen', async () => {
     vi.useFakeTimers();
     const t = setup();
-    t.deliver(fleet());
-    render(<Sessions store={t.store} />);
+    t.deliver(calm());
+    render(<Home store={t.store} />);
     const settle = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
     longPress(within(screen.getByRole('region', { name: 'ledge' })).getAllByRole('link')[0]!);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Descendre' }));
@@ -93,7 +118,7 @@ describe('Monter / Descendre (card 6)', () => {
     vi.useFakeTimers();
     const t = setup();
     t.deliver(fleet());
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     const heading = screen.getByRole('region', { name: 'ledge' }).firstElementChild!;
     longPress(heading);
     const sheet = screen.getByRole('dialog');
@@ -107,7 +132,7 @@ describe('Monter / Descendre (card 6)', () => {
     vi.useFakeTimers();
     const t = setup();
     t.deliver(fleet({}, false));
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     longPress(within(screen.getByRole('region', { name: 'ledge' })).getAllByRole('link')[0]!);
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Monter' })).toBeNull();
   });

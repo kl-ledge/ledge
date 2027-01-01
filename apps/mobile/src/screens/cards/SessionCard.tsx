@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { PhoneSession } from '@ledge/protocol';
 import { copy } from '../../copy';
 import { alwaysLabel, alwaysScope, type CardMode } from '../../model/cards';
@@ -12,6 +12,7 @@ import type { MobileStore } from '../../state/store';
 import { Icon } from '../../ui/icons';
 import { Card } from '../../ui/kit/Box';
 import { kitButtonClass, RequestCode } from '../../ui/kit/Controls';
+import { useKeptFocus } from '../../ui/remount';
 import { Dot, Pill, RuntimeTag } from '../../ui/kit/marks';
 import { isApple } from '../device';
 import { useDeviceCheck, type CheckProblem } from './check';
@@ -24,9 +25,46 @@ type Sent = { kind: 'decide'; decision: 'accept' | 'deny' | 'always' } | { kind:
 
 /** Longer than this, or on more lines, a command or a question is clamped to three lines with « Tout lire » (§11). */
 const LONG = 150;
+/** How an agent marks the option it would pick, at the end of its label. */
+const ADVISED = /\s*\((?:recommended|recommandée?)\)\s*$/i;
 const isLong = (t: string) => t.length > LONG || t.split('\n').length > 3;
 
 export const Spin = () => <svg className="size-4 flex-none motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56" /></svg>;
+
+const ReadAll = ({ href: to }: { href: string }) => <a href={to} className="tap -mt-1 self-start text-small font-medium underline-offset-2 hover:underline">{copy.cards.readAll}</a>;
+
+/** What is asked, at most three lines of it; « Tout lire » only when some of it is out of sight, which the screen's width decides. */
+function AskText({ href: to, text, long, className }: { href: string; text: string; long: boolean; className: string }) {
+  const box = useRef<HTMLAnchorElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, long]);
+  return (
+    <>
+      <a ref={box} href={to} className={`block [overflow-wrap:anywhere] ${className} ${long ? 'line-clamp-3' : ''}`}>{text}</a>
+      {long && cut && <ReadAll href={to} />}
+    </>
+  );
+}
+
+/** The free answer begun under each session's request, of the last request only. */
+interface Typed { key: string; open: boolean; text: string }
+const begun = new WeakMap<MobileStore, Map<string, Typed>>();
+function typedUnder(store: MobileStore, item: InboxItem): Typed {
+  let of = begun.get(store);
+  if (!of) begun.set(store, of = new Map());
+  let it = of.get(item.sessionId);
+  if (it?.key !== item.key) of.set(item.sessionId, it = { key: item.key, open: false, text: '' });
+  return it;
+}
 
 export interface SessionCardProps {
   store: MobileStore;
@@ -63,8 +101,13 @@ export function SessionCard(p: SessionCardProps) {
   const { store, item, mode, outcome, fresh, ghost, changed, canConfirm, enroll, onGone, selected = false, inThread = false, keys = false } = p;
   const [sent, setSent] = useState<Sent | null>(null);
   const [refused, setRefused] = useState(false);
-  const [otherOpen, setOtherOpen] = useState(mode.kind === 'question' && mode.options.length === 0 && mode.other);
-  const [draft, setDraft] = useState('');
+  // What is typed under this request outlives its card, built anew when the layout changes.
+  const typed = typedUnder(store, item);
+  const [otherOpen, setOtherOpen] = useState(typed.open || (mode.kind === 'question' && mode.options.length === 0 && mode.other));
+  const [draft, setDraft] = useState(typed.text);
+  typed.open = otherOpen; typed.text = draft;
+  const freeField = useRef<HTMLInputElement>(null);
+  useKeptFocus(freeField, `free ${item.sessionId} ${item.key} ${otherOpen}`);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<CheckProblem | null>(null);
   const check = useDeviceCheck(store);
@@ -91,6 +134,7 @@ export function SessionCard(p: SessionCardProps) {
       : outcome.decision === 'deny'
         ? <Receipt tone="denied" title={R.denied(bot)} body={R.deniedBody} action={thread} />
         : <Receipt tone="ok" title={R.allowed(bot)} body={R.allowedBody} action={thread} />;
+    typed.open = false; typed.text = '';
     return <Leaving onGone={onGone}>{r}</Leaving>;
   }
   if (outcome.kind === 'uncertain') {
@@ -160,12 +204,12 @@ export function SessionCard(p: SessionCardProps) {
   const consequence = high ? consequenceFor(item) : null;
   const text = item.kind === 'permission' ? (item.body ?? item.text) : headline(item);
   const where = [item.repo, item.branch].filter(Boolean).join(' · ');
-  const btn = (variant: 'primary' | 'outline' = 'outline', extra = '') => kitButtonClass({ variant, className: `min-w-0 ${extra}` });
+  const btn = (variant: 'primary' | 'outline' = 'outline', extra = '') => kitButtonClass({ variant, className: `min-w-0 ${inThread ? 'h-auto min-h-12 rounded-[13px] py-2 whitespace-normal' : ''} ${extra}` });
 
   const head = inThread ? (
     <a href={open} className="-m-1 flex min-w-0 items-center gap-[7px] rounded-md p-1 active:bg-raised">
       <Dot state={item.kind === 'question' ? 'ask' : item.kind === 'permission' ? 'perm' : 'work'} />
-      <b className="min-w-0 truncate font-semibold">{item.kind === 'permission' ? copy.cards.line.permission : kindWord}</b>
+      <b className="ask-kind min-w-0 font-semibold">{item.kind === 'permission' ? copy.cards.line.permission : kindWord}</b>
       <span className="flex-1" />
       <span className="font-mono text-small whitespace-nowrap text-muted">{keyed ? copy.cards.keys : ageLabel(item.since, Date.now())}</span>
       {high && <Pill tone="risk">{copy.risk.badge}</Pill>}
@@ -183,7 +227,7 @@ export function SessionCard(p: SessionCardProps) {
   const long = isLong(text);
   const body = item.kind === 'permission'
     ? <a href={open} className="block"><RequestCode>{long ? text.split('\n').slice(0, 3).join('\n').slice(0, LONG) + '…' : text}</RequestCode></a>
-    : <a href={open} className={`block text-body [overflow-wrap:anywhere] ${item.kind === 'question' ? '' : 'font-semibold'} ${long ? 'line-clamp-3' : ''}`}>{text}</a>;
+    : <AskText href={open} text={text} long={long} className={`${inThread ? 'ask-text' : 'text-body'} ${item.kind === 'question' ? '' : 'font-semibold'}`} />;
 
   const hint = (t: string, err = false) => <p className={`text-small [overflow-wrap:anywhere] ${err ? 'text-destructive' : 'text-muted'}`} role={err ? 'alert' : undefined}>{t}</p>;
   const problemText = problem === 'cancelled' ? copy.confirm.cancelled : problem === 'prepareFailed' ? copy.confirm.prepareFailed : problem === 'failed' ? copy.confirm.failed : null;
@@ -239,7 +283,23 @@ export function SessionCard(p: SessionCardProps) {
         const showProblem = free.problem !== null && free.problem !== 'empty';
         return (
           <>
-            {mode.options.length > 0 && (
+            {mode.options.length > 0 && inThread && (
+              <div className="opts">
+                {mode.options.map((o, i) => {
+                  if (isFreeRow(o)) return null;
+                  const s: Sent = { kind: 'reply', text: String(i + 1), label: o };
+                  const label = o.replace(ADVISED, '');
+                  return (
+                    <button key={`${i}:${o}`} type="button" disabled={!live} onClick={() => send(s)} className="opt">
+                      <span className="opt-n" aria-hidden="true">{turning(s) ? <Spin /> : i + 1}</span>
+                      <span className="opt-words"><b>{label}</b>{item.optionDetails?.[i] && <small>{item.optionDetails[i]}</small>}</span>
+                      {label !== o && <span className="opt-tag">{copy.chat.advised}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {mode.options.length > 0 && !inThread && (
               <div className="flex flex-wrap gap-2">
                 {mode.options.map((o, i) => {
                   if (isFreeRow(o)) return null;
@@ -249,19 +309,19 @@ export function SessionCard(p: SessionCardProps) {
               </div>
             )}
             {mode.other && !otherOpen && mode.options.length > 0 && (
-              <button type="button" disabled={!live} onClick={() => setOtherOpen(true)} className="self-start text-[13px] font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{copy.cards.other}</button>
+              <button type="button" disabled={!live} onClick={() => setOtherOpen(true)} className="tap self-start text-small font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{copy.cards.other}</button>
             )}
             {mode.other && otherOpen && (
               <div className="flex flex-col gap-1.5">
-                <div className={`flex items-center gap-2 rounded-[10px] border bg-surface py-[5px] pr-[5px] pl-3 focus-within:border-ring ${showProblem ? 'border-destructive' : 'border-input'}`}>
+                <div className={`flex items-center gap-2 rounded-card border bg-surface pr-[5px] pl-3 focus-within:border-ring ${showProblem ? 'border-destructive' : 'border-input'}`}>
                   <label htmlFor={fieldId} className="sr-only">{copy.question.fieldLabel(bot)}</label>
                   <input
-                    id={fieldId} value={draft} onChange={e => setDraft(e.target.value)} placeholder={copy.question.placeholder} autoComplete="off" enterKeyHint="send"
+                    id={fieldId} ref={freeField} value={draft} onChange={e => setDraft(e.target.value)} placeholder={copy.question.placeholder} autoComplete="off" enterKeyHint="send"
                     aria-invalid={showProblem} disabled={!fresh || changed}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); sendFree(); } }}
-                    className="h-[34px] min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-muted"
+                    className="h-11 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-muted"
                   />
-                  <button type="button" aria-label={copy.decide.send} title={copy.decide.send} disabled={!live || free.problem !== null} onClick={sendFree} className="grid size-9 flex-none place-items-center rounded-lg bg-primary text-primary-fg disabled:opacity-40">
+                  <button type="button" aria-label={copy.decide.send} title={copy.decide.send} disabled={!live || free.problem !== null} onClick={sendFree} className="tap grid size-9 flex-none place-items-center rounded-lg bg-primary text-primary-fg disabled:opacity-40">
                     {sent?.kind === 'reply' && sending && sent.text === free.text ? <Spin /> : <Icon name="send" className="size-[18px]" />}
                   </button>
                 </div>
@@ -288,7 +348,7 @@ export function SessionCard(p: SessionCardProps) {
         </div>
       )}
       {body}
-      {long && <a href={open} className="-mt-1 self-start text-[13px] font-medium underline-offset-2 hover:underline">{copy.cards.readAll}</a>}
+      {long && item.kind === 'permission' && <ReadAll href={open} />}
       {consequence && (
         <div className="flex items-start gap-2 rounded-md bg-destructive/10 px-2.5 py-2 text-small">
           <Icon name="alert" className="mt-px size-4 text-destructive" />

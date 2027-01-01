@@ -34,12 +34,19 @@ export const ICONS = {
   resume: ['M4 12a8 8 0 1 0 2.3-5.6', 'M4 4v4h4', 'M10 9l5 3-5 3z'],
   monitor: ['M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M8 20h8', 'M12 16v4'],
   warning: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
+  /** What two agents wrote and gave each other, on the Atelier's links. */
+  mail: [rect(3, 5, 18, 14, 2), 'm4 7.5 8 5.5 8-5.5'],
   edit: ['M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.38 2.62a2.12 2.12 0 1 1 3 3L12.36 14.64a2 2 0 0 1-.85.51l-2.87.84.84-2.87a2 2 0 0 1 .5-.85z'],
   spinner: ['M21 12a9 9 0 1 1-6.22-8.56'],
-  /** The five tabs and the rail (docs/mockups/ledge-mobile-refonte/m0-socle.html, §1 and §2). */
+  /** The three tabs and Réglages, as the rework's mockup draws them (2027-01-01). */
+  tabAgents: ['M4 6h16M4 12h16M4 18h10'],
+  tabAtelier: ['M7 7a3 3 0 100-.01M17 17a3 3 0 100-.01M9 9l6 6M17 7a2 2 0 100-.01'],
+  tabRigs: ['M12 4a2 2 0 100 4 2 2 0 000-4zM5 16a2 2 0 100 4 2 2 0 000-4zM19 16a2 2 0 100 4 2 2 0 000-4zM12 8v4M5 16v-4h14v4'],
+  sliders: ['M4 7h9M17 7h3M13 7a2 2 0 104 0 2 2 0 10-4 0M4 17h3M11 17h9M7 17a2 2 0 104 0 2 2 0 10-4 0'],
+  /** A mockup: a page in its window (rework of 2027-01-01). */
+  mockup: ['M4 5h16v14H4zM4 9h16'],
   inbox: ['M4 13l3-8h10l3 8v6H4z', 'M4 13h5l1 2h4l1-2h5'],
   sessions: [rect(3, 4, 18, 16, 2), 'M7 9h10M7 13h6'],
-  pr: [circle(6, 5, 2.2), circle(6, 19, 2.2), circle(18, 19, 2.2), 'M6 7.2v9.6M18 16.8V10a3 3 0 0 0-3-3h-4', 'M13 5l-2 2 2 2'],
   rigs: [circle(6, 6, 2.5), circle(18, 6, 2.5), circle(12, 18, 2.5), 'M8 7.5l3 8M16 7.5l-3 8M8.5 6h7'],
   ledge: [rect(4, 8, 16, 12, 3), 'M12 8V4.5', circle(9, 14, 1), circle(15, 14, 1)],
   search: [circle(11, 11, 7), 'M20 20l-4-4'],
@@ -51,8 +58,6 @@ export const ICONS = {
   refresh: ['M3 12a9 9 0 0 1 15.7-6L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.7 6L3 16M3 21v-5h5'],
   /** The Atelier's entry in the rail (m0-socle.html, §2): a table and its two seats. */
   atelier: [rect(3, 10, 18, 5, 1), circle(7, 6, 2), circle(17, 6, 2), 'M6 15v4M18 15v4'],
-  /** A clipboard with a check: an agent's checklist. */
-  plan: ['M9 4h6v3H9z', 'M7 5H5v16h14V5h-2', 'm9 12 1.5 1.5L14 10', 'M9 17h6'],
   keyboard: ['M3 7h18v10H3z', 'M7 11h.01', 'M11 11h.01', 'M15 11h.01', 'M8 14h8'],
   /** OpenRig's messages (docs/mockups/openrig-messages): a queue row's card, and « Répondre ». */
   task: ['M6.9 3.75h10.2a2.4 2.4 0 0 1 2.4 2.4v11.7a2.4 2.4 0 0 1-2.4 2.4H6.9a2.4 2.4 0 0 1-2.4-2.4V6.15a2.4 2.4 0 0 1 2.4-2.4z', 'M8.25 9h7.5', 'M8.25 13.5h5.25'],
@@ -78,14 +83,12 @@ export const ICONS = {
   cpu: [rect(6, 6, 12, 12, 2), 'M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'],
   camera: ['M4 8h3l2-3h6l2 3h3v11H4z', circle(12, 13, 3.5)],
   folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+  /** The open tasks on a link of the Atelier's map. */
+  tasks: ['M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7'],
   list: ['M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18h2'],
   down: ['M6 9l6 6 6-6'],
   /** A git branch: a project folder on its branch (m2-lancement.html §1). */
-  branch: [circle(6, 5, 2), circle(6, 19, 2), circle(18, 8, 2), 'M6 7v10M18 10c0 4-6 3-12 7'],
-  // M5's merge, file and commit (m5-mr-pr.html, refonte.js).
-  merge: [circle(6, 5, 2.2), circle(6, 19, 2.2), circle(18, 12, 2.2), 'M6 7.2v9.6M6 7.2c0 3 4 4.8 9.8 4.8'],
-  file: ['M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z', 'M14 3v5h5'],
-  commit: [circle(12, 12, 3.5), 'M3 12h5.5M15.5 12H21']
+  branch: [circle(6, 5, 2), circle(6, 19, 2), circle(18, 8, 2), 'M6 7v10M18 10c0 4-6 3-12 7']
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

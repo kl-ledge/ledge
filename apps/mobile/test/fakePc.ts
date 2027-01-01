@@ -11,7 +11,6 @@ import {
 import { startTestRelay, type TestRelay } from '../../../packages/ledge/test/mobile-relay-harness';
 // The daemon's own verification, not a copy: both modules import only node:crypto.
 import { createChallengeStore, CHALLENGE_TTL_MS } from '../../../packages/ledge/src/mobile/challenges';
-import { forgeSubject } from '../../../packages/ledge/src/mobile/forge';
 import { roleSubject } from '../../../packages/ledge/src/mobile/gateway';
 import {
   challengeOf, rpOf, verifyAssertion, verifyRegistration, type DeviceCredential
@@ -355,12 +354,6 @@ export function createDeviceCheck(publicUrl: string) {
         if (!credential || credential.rpId !== rp.rpId) return 'invalid';
         return { type: 'confirm.challenge', purpose: 'terminal', challenge: challenges.issue({ deviceId, purpose: 'terminal', subject: m.id }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
       }
-      // An action on a pull or merge request: bound to the request and the action, its text included (M5, contract §4).
-      if (m.purpose === 'forge') {
-        if (!m.forge) return 'invalid';
-        if (!credential || credential.rpId !== rp.rpId) return 'invalid';
-        return { type: 'confirm.challenge', purpose: 'forge', challenge: challenges.issue({ deviceId, purpose: 'forge', subject: forgeSubject(m.forge.prId, m.forge.action) }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
-      }
       // A role's proposal: bound to it, to the version shown and to the text written (the harness always sends that text).
       if (m.purpose === 'role') {
         if (!m.task || m.base === undefined || !m.roleChoice || !credential || credential.rpId !== rp.rpId) return 'invalid';
@@ -371,6 +364,11 @@ export function createDeviceCheck(publicUrl: string) {
         if (!live) return 'unknown_session';
         if (!credential || credential.rpId !== rp.rpId) return 'invalid';
         return { type: 'confirm.challenge', purpose: m.purpose, challenge: challenges.issue({ deviceId, purpose: m.purpose, subject: `session:${m.id}` }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
+      }
+      // An answer to what OpenRig asks: bound to the ask and to that exact answer.
+      if (m.purpose === 'rig' && m.qitem && m.answer) {
+        if (!credential || credential.rpId !== rp.rpId) return 'invalid';
+        return { type: 'confirm.challenge', purpose: 'rig', challenge: challenges.issue({ deviceId, purpose: 'rig', subject: JSON.stringify([m.qitem, m.answer]) }), rpId: rp.rpId, credentialId: credential.id, expiresInMs: CHALLENGE_TTL_MS };
       }
       if (!m.id || !m.expect) return 'invalid';
       if (!live) return 'unknown_session';
@@ -403,12 +401,12 @@ export function createDeviceCheck(publicUrl: string) {
       credential = { ...credential, counter: verified.counter };
       return undefined;
     },
-    /** The assertion of a session's close (purpose `close`) or resume (`act`); undefined lets it through. The challenge is spent first. */
-    assertSession(m: Extract<PhoneClientMessage, { type: 'session.close' | 'session.resume' }>): Reason | undefined {
+    /** The assertion of an answer to OpenRig (purpose `rig`); undefined lets it through. The challenge is spent first. */
+    assertRig(m: Extract<PhoneClientMessage, { type: 'openrig.answer' }>): Reason | undefined {
       if (!credential || !rp || !m.assertion) return 'confirm_required';
       const challenge = challengeOf(m.assertion.clientDataJSON);
       if (challenge === null) return 'assertion_invalid';
-      const verdict = challenges.consume(challenge, { deviceId, purpose: m.type === 'session.close' ? 'close' : 'act', subject: `session:${m.id}` });
+      const verdict = challenges.consume(challenge, { deviceId, purpose: 'rig', subject: JSON.stringify([m.qitemId, m.answer]) });
       if (verdict === 'expired') return 'assertion_expired';
       if (verdict !== 'ok') return 'assertion_invalid';
       const verified = verifyAssertion(m.assertion, credential, rp, challenge);
@@ -416,12 +414,12 @@ export function createDeviceCheck(publicUrl: string) {
       credential = { ...credential, counter: verified.counter };
       return undefined;
     },
-    /** The assertion of an action on a pull or merge request (purpose `forge`); undefined lets it through. The challenge is spent first. */
-    assertForge(m: Extract<PhoneClientMessage, { type: 'forge.act' }>): Reason | undefined {
+    /** The assertion of a session's close (purpose `close`) or resume (`act`); undefined lets it through. The challenge is spent first. */
+    assertSession(m: Extract<PhoneClientMessage, { type: 'session.close' | 'session.resume' }>): Reason | undefined {
       if (!credential || !rp || !m.assertion) return 'confirm_required';
       const challenge = challengeOf(m.assertion.clientDataJSON);
       if (challenge === null) return 'assertion_invalid';
-      const verdict = challenges.consume(challenge, { deviceId, purpose: 'forge', subject: forgeSubject(m.prId, m.action) });
+      const verdict = challenges.consume(challenge, { deviceId, purpose: m.type === 'session.close' ? 'close' : 'act', subject: `session:${m.id}` });
       if (verdict === 'expired') return 'assertion_expired';
       if (verdict !== 'ok') return 'assertion_invalid';
       const verified = verifyAssertion(m.assertion, credential, rp, challenge);

@@ -585,6 +585,27 @@ describe('phone gateway: sizes', () => {
   });
 });
 
+describe('phone gateway: the ends of long replies in a snapshot', () => {
+  it('the least recent sessions go without theirs when there is no room, so that the snapshot still goes', async () => {
+    const g = setup();
+    g.sessions.clear();
+    const end = `\n${'e'.repeat(600)}`, count = 240;
+    // A session's place in the list says nothing of its age.
+    for (let i = 0; i < count; i++) g.sessions.set(`s${i}`, mk(`s${i}`, { lastActivityAt: new Date(Date.parse(T1) + ((i * 7) % count) * 1000).toISOString(), lastReply: { text: 'r'.repeat(24_000) + end, at: T1 } }));
+    g.send('dev1', { type: 'snapshot.request' });
+    await flush();
+    const snap = g.got('dev1').find(m => m.type === 'snapshot');
+    if (snap?.type !== 'snapshot') throw new Error('no snapshot');
+    expect(Buffer.byteLength(JSON.stringify(snap), 'utf8')).toBeLessThanOrEqual(PLAIN_MAX);
+    const byAge = [...snap.sessions].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt)).map(s => s.lastReply!.tail !== undefined);
+    const kept = byAge.filter(Boolean).length;
+    expect(byAge).toEqual([...Array<boolean>(kept).fill(true), ...Array<boolean>(count - kept).fill(false)]);
+    // No more than needed is left out.
+    expect(kept).toBeGreaterThan(0); expect(kept).toBeLessThan(count);
+    expect(Buffer.byteLength(JSON.stringify(snap), 'utf8')).toBeGreaterThan(PLAIN_MAX - 700);
+  });
+});
+
 describe('phone gateway: request bodies on demand', () => {
   const BIG = 'x'.repeat(65_536);
   const withPlans = (g: ReturnType<typeof setup>, n = 12) => {

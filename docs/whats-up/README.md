@@ -90,7 +90,7 @@ later release than planned, the folder is renamed with it.
 The marketing site's capture pipeline is reused as is: `apps/site/capture/zz-rec.ts` provides `installCursor`, `Pointer` and
 `record(page, name)`, a CDP screencast that ffmpeg turns into `<name>.mp4` (H.264, 30 fps, no audio) and `<name>-poster.png`, written
 into `ZZ_OUT` (default `$SITE_CAPTURE_OUT/video/`). `apps/site/capture/run-day.sh` and `zz-day-video.spec.ts` are the closest
-example of a Desktop story; `run-phone.sh` and `zz-phone-video.spec.ts` for the phone.
+example of a Desktop story; `run-phone.sh`, `zz-phone.ts` and `zz-phone-video.spec.ts` for the phone.
 
 The story is a temporary Playwright spec. Its master copy is committed in the release folder (`docs/whats-up/<version>/<id>.spec.ts`,
 outside every app so no test run picks it up; `docs/` is outside Biome too). It imports `./fixtures`, `./daemon`, `./zz-rec`, as the
@@ -145,7 +145,9 @@ branch's folder: the story was written against that release's screens, which lat
 and 0.82.0 this way after 0.83.0 replaced the Rigs view).
 
 Never commit the `zz-*` copies in `apps/*/e2e/`. `record` needs an ffmpeg with libx264 at `/usr/bin/ffmpeg`, or `ZZ_FFMPEG`
-pointing at one. For the phone, build the PWA and run `@ledge/mobile`'s Playwright with `--project=chromium`, as `run-phone.sh` does.
+pointing at one. For the phone, `CLIP=docs/whats-up/$V/$ID.spec.ts apps/site/capture/run-phone.sh` does it all: it
+builds the PWA, copies the story with `zz-rec.ts` and `zz-phone.ts` (a made-up world, the finger, the film) into `apps/mobile/e2e/`, runs
+it and removes the copies. `0.99.0/mobile-rework.spec.ts` is the example: the phone on the right, its captions beside it.
 
 Watch the clip before committing it: no flicker, no frozen stretch (the run prints frames per 2 s), no frame showing a test
 artefact, the pointer never jumping or leaving the frame, every caption readable and in front of nothing it explains. Then look at it

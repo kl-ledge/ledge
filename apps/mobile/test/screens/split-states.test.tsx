@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PhoneServerMessage } from '@ledge/protocol';
 import { copy } from '../../src/copy';
 import { pending, session } from '../model/fixtures';
-import { forgeState } from '../model/forge-fixtures';
 import { openrig } from '../model/openrig-fixtures';
 import { snapshot } from '../state/helpers';
 import { app } from './app-setup';
@@ -18,7 +17,7 @@ function open(hash: string, sessions: Parameters<typeof snapshot>[0] = []) {
   wide(true);
   const t = app('ready', { hash });
   const snap = snapshot(sessions, 'WSL') as Extract<PhoneServerMessage, { type: 'snapshot' }>;
-  const ready = () => act(() => t.deliver({ ...snap, daemon: { ...snap.daemon, rigs: true, forge: true } }));
+  const ready = () => act(() => t.deliver({ ...snap, daemon: { ...snap.daemon, rigs: true } }));
   return { ...t, ready };
 }
 const listState = () => document.querySelector('.split-list [data-list-state]');
@@ -29,12 +28,10 @@ describe('a list with nothing to choose, in two panes (Q94 B)', () => {
   it('says it is connecting in the list\'s head and marks its skeleton, until the PC\'s first state', () => {
     const t = open('#/sessions');
     expect(within(head()).getByText(copy.link.connecting(copy.host.unknown))).toBeTruthy();
-    expect(head().querySelector('[data-host]')).toBeNull();
     expect(listState()).toBeTruthy();
     expect(emptyDetail()).toBeTruthy();
     t.ready();
     expect(within(head()).queryByText(copy.link.connecting(copy.host.unknown))).toBeNull();
-    expect(head().querySelector('[data-host]')).toBeTruthy();
   });
 
   it('marks an empty list of sessions, not one that has sessions', () => {
@@ -43,18 +40,6 @@ describe('a list with nothing to choose, in two panes (Q94 B)', () => {
     const t = open('#/sessions', [session('s1', { name: 'Front' })]);
     t.ready();
     expect(document.querySelectorAll('.split-list [data-list-state]')).toHaveLength(1);
-  });
-
-  it('marks the MR/PR list while it reads, then empty, and not once it lists a request', () => {
-    const t = open('#/prs');
-    t.ready();
-    expect(listState()?.getAttribute('role')).toBe('status');
-    act(() => t.deliver({ type: 'forge.state', ...forgeState({ prs: [] }) }));
-    expect(screen.getByText(copy.prs.emptyTitle)).toBeTruthy();
-    expect(listState()).toBeTruthy();
-    act(() => t.deliver({ type: 'forge.state', ...forgeState() }));
-    expect(listState()).toBeNull();
-    expect(emptyDetail()).toBeTruthy();
   });
 
   it('marks the Rigs list while OpenRig is read and when it is stopped, not when it has no rig but its kernel row', () => {
@@ -72,7 +57,7 @@ describe('a list with nothing to choose, in two panes (Q94 B)', () => {
     act(() => t.deliver({ type: 'rigs.state', state: { ...openrig(), rigs: [], daemon: { state: 'stopped' }, kernel: { state: 'stopped' } } }));
     expect(screen.getByText(copy.rigs.stopped.title)).toBeTruthy();
     // Its daemon row under « OpenRig », as M4 §2 draws it (t-tablette.html §5, af22c520).
-    expect(screen.getByText(copy.rigs.openrig, { exact: true })).toBeTruthy();
+    expect(screen.getAllByText(copy.rigs.openrig, { exact: true })[1]).toBeTruthy();
     expect(listState()).toBeTruthy();
   });
 
@@ -89,7 +74,6 @@ describe('a PC that does not answer, in two panes (Q95 A)', () => {
     expect(strips[0]!.parentElement?.className).toBe('split-banner');
     expect(within(strips[0] as HTMLElement).getByText(copy.offline.title('WSL'))).toBeTruthy();
     expect(within(head()).getByText(/^Dernier état connu · \d\d:\d\d$/)).toBeTruthy();
-    expect(head().querySelector('[data-host="offline"]')).toBeTruthy();
   });
 
   it('a request beside the Sessions list (#40 D6): one banner, the request without a lost-link card (§6)', () => {

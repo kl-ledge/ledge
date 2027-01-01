@@ -56,16 +56,16 @@ export function DaemonChoices({ disabled, next = false }: { disabled: boolean; n
 function Empty({ glyph, title, body, list = true, children }: { glyph?: ReactNode; title: string; body: string; list?: boolean; children?: ReactNode }) {
   return (
     <div data-list-state={list ? '' : undefined} className="flex flex-col items-center gap-1.5 px-4 pt-[26px] pb-[22px] text-center">
-      {glyph && <div aria-hidden="true" className="grid size-12 place-items-center rounded-[10px] border border-line text-muted">{glyph}</div>}
+      {glyph && <div aria-hidden="true" className="grid size-12 place-items-center rounded-card border border-line text-muted">{glyph}</div>}
       <h2 className="mt-1.5 text-[17px] leading-6 font-semibold">{title}</h2>
-      <p className="max-w-[300px] text-[13.5px] text-muted">{body}</p>
+      <p className="max-w-[300px] text-small text-muted">{body}</p>
       {children}
     </div>
   );
 }
 
 /** OpenRig stopped: start it, with its two choices (no Face ID to start). */
-function Stopped({ state, rigs, store, pc }: { state: PhoneOpenRigState | null; rigs: RigsStore; store: MobileStore; pc: string }) {
+export function Stopped({ state, rigs, store, pc }: { state: PhoneOpenRigState | null; rigs: RigsStore; store: MobileStore; pc: string }) {
   const fresh = useMobile(store).fresh;
   const [prefs] = useDaemonPrefs();
   const r = useRigs(rigs);
@@ -83,7 +83,7 @@ function Stopped({ state, rigs, store, pc }: { state: PhoneOpenRigState | null; 
         </div>
       </Frame>
       {run && <RunNote run={run} rigs={rigs} pc={pc} />}
-      <p className="text-[12px] leading-4 text-muted">{C.stopped.note}</p>
+      <p className="text-meta text-muted">{C.stopped.note}</p>
     </>
   );
 }
@@ -95,7 +95,7 @@ function Reading() {
     <div role="status" data-list-state="" className="flex flex-col gap-3">
       <Frame><div aria-hidden="true" className="flex flex-col gap-2.5 p-2.5"><span className={`${sk} h-3.5 w-[60%]`} /><span className={`${sk} h-3 w-[40%]`} /></div></Frame>
       <Frame><div aria-hidden="true" className="flex flex-col gap-2.5 p-2.5"><span className={`${sk} h-3.5 w-1/2`} /><span className={`${sk} h-3 w-[70%]`} /><span className={`${sk} h-3.5 w-[45%]`} /><span className={`${sk} h-3 w-[65%]`} /></div></Frame>
-      <span className="text-[12px] text-muted">{C.loading}</span>
+      <span className="text-meta text-muted">{C.loading}</span>
     </div>
   );
 }
@@ -160,7 +160,7 @@ function Listing({ state, at, store, offline }: { state: PhoneOpenRigState; at: 
           </Frame>
         </>
       )}
-      {!offline && daemonUp && <p className="text-[12px] leading-4 text-muted">{C.launchNote}</p>}
+      {!offline && daemonUp && <p className="text-meta text-muted">{C.launchNote}</p>}
     </div>
   );
 }
@@ -205,5 +205,5 @@ export function RigsList({ rigs, store }: { rigs: RigsStore; store: MobileStore 
     );
   })();
   // OpenRig's requests head the tab, above the rigs, whatever the rigs' read says (#40 D1, card 3).
-  return <TabPage title={C.title} offlineBody={C.offlineBody} heading={false}><RigsRequests store={store} />{body}</TabPage>;
+  return <TabPage title={copy.nav.rigs} offlineBody={C.offlineBody}><RigsRequests store={store} />{body}</TabPage>;
 }

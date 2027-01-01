@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttachmentRef, PhoneSession, ThreadItem } from '@ledge/protocol';
-import { composerState, threadItems, toolNames } from '../../src/model/thread';
+import { composerState, threadItems } from '../../src/model/thread';
 import type { Op } from '../../src/state/operations';
 import { pending, session } from './fixtures';
 
@@ -200,7 +200,7 @@ describe('threadItems with images', () => {
       { id: 'a', name: 'Read', label: 'App.tsx', status: 'success' }, { id: 'b', name: 'Edit', label: 'App.tsx', status: 'success' },
       { id: 'c', name: 'Read', label: 'Shell.tsx', status: 'success' }, { id: 'd', name: 'Bash', label: 'pnpm typecheck', status: 'failed' }
     ] });
-    expect(out[1]!.kind === 'tools' && toolNames(out[1].tools)).toEqual(['Read', 'Edit', 'Bash']);
+    expect(out[1]!.kind === 'tools' && out[1].tools.map(x => x.name)).toEqual(['Read', 'Edit', 'Read', 'Bash']);
     expect(out[3]).toMatchObject({ tools: [{ id: 'e', status: 'running' }] });
   });
 
@@ -219,10 +219,10 @@ describe('threadItems with images', () => {
 describe('threadItems with a <task-notification>', () => {
   const note = '<task-notification>\n<task-id>b7x</task-id>\n<status>failed</status>\n<summary>Background command "pnpm test" failed (exit code 1)</summary>\n<output-file>/tmp/b7x.out</output-file>\n</task-notification>';
 
-  it('reads a prompt that is one as a task card, not as an instruction from the person', () => {
+  it('reads a prompt that is one as an event line, not as an instruction from the person', () => {
     const items = threadItems([prompt('t1', 0, 'Lance les tests'), prompt('t2', 1, note), reply('t3', 2, 'Je regarde.')], s(), {}, Date.now(), ['t2']);
-    expect(items.map(i => i.kind)).toEqual(['me', 'task', 'agent']);
-    expect(items[1]).toMatchObject({ key: 't2', kind: 'task', at: T(1), cut: true, task: { status: 'failed', output: '/tmp/b7x.out', about: { kind: 'command', command: 'pnpm test', code: '1' } } });
+    expect(items.map(i => i.kind)).toEqual(['me', 'card', 'agent']);
+    expect(items[1]).toMatchObject({ key: 't2', kind: 'card', at: T(1), cut: true, card: { type: 'job', state: 'failed', about: 'command', name: 'pnpm test', code: '1', output: '/tmp/b7x.out' } });
   });
 
   it('a prompt that only mentions one stays the person’s', () => {

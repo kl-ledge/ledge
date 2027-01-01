@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ServerResponse } from 'node:http';
+import { MOCKUP_FRAME_HEADERS, MOCKUP_FRAME_PATH } from '@ledge/protocol';
 import type { RelayLog } from './log.js';
 import type { HttpHandler } from './server.js';
 
@@ -74,6 +75,8 @@ export function staticRoutes(opts: { root: string; publicUrl?: string; log: Rela
     }
     const immutable = rel.startsWith('/assets/');
     reply(res, 200, {
+      // The page mockups are shown in has its own policy, in place of the app's: a sandbox where inline code runs and reaches nothing.
+      ...(rel === MOCKUP_FRAME_PATH ? MOCKUP_FRAME_HEADERS : {}),
       'Content-Type': type,
       'Content-Length': data.length,
       'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache'

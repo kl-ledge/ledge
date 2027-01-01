@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PhoneServerMessage } from '@ledge/protocol';
+import type { HumanAsk, PhoneServerMessage } from '@ledge/protocol';
 import { askEndOf } from '../../src/model/cards';
 import { UNCERTAIN_MS } from '../../src/state/operations';
 import { createStore, type MobileStore } from '../../src/state/store';
+import { pending, session } from '../model/fixtures';
 import { fakeLink, MemoryStorage, snapshot } from './helpers';
 
 const stores: MobileStore[] = [];
@@ -81,5 +82,25 @@ describe('an answer of unknown outcome (store.resendAsk)', () => {
     t.deliver({ type: 'openrig.answered', op, qitemId: 'r1', ok: false, error: 'uncertain', message: 'lost' } as PhoneServerMessage);
     expect(askEndOf('r1', t.store.getState().ops)).toEqual({ kind: 'uncertain', answer: choice });
     expect(t.store.resendAsk('r1')).toBe(false);
+  });
+
+  it('does not go again, by hand nor by itself on a new link, once it is no longer offered', () => {
+    vi.useFakeTimers();
+    const body = '**The exact action:**\n```\npnpm build\n```';
+    const permit: HumanAsk = { id: 'r1', kind: 'decision', alert: false, priority: 'routine', from: { seat: 'dev-front@boutique', rig: 'boutique', role: null }, summary: 'Une commande', body, bodyTruncated: false, detail: null, evidenceRef: null, createdAt: '2026-10-20T07:50:00Z', updatedAt: '2026-10-20T07:50:00Z',
+      questions: [{ id: 'permission', question: 'Autoriser ?', options: [{ id: 'once', label: 'Once', recommended: false }, { id: 'deny', label: 'Deny', recommended: false }], answer: null }] };
+    const seat = (whole: boolean) => session('s1', { state: 'waiting_permission', rig: { name: 'boutique', role: 'dev.front' }, pending: pending({ text: 'pnpm build', tool: 'Bash', source: 'hook', ...(whole ? { whole: true as const } : {}) }) });
+    const snap = (whole: boolean) => { const m = snapshot([seat(whole)]) as Extract<PhoneServerMessage, { type: 'snapshot' }>; return { ...m, daemon: { ...m.daemon, openrig: true } } as PhoneServerMessage; };
+    const t = setup();
+    t.deliver(snap(true));
+    t.deliver({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: [permit] } as PhoneServerMessage);
+    expect(t.store.answerAsk('r1', { kind: 'choice', questionId: 'permission', optionId: 'once' }, { assertion })).not.toBeNull();
+    vi.advanceTimersByTime(UNCERTAIN_MS);
+    t.deliver(snap(false));
+    expect(t.of('openrig.answer')).toHaveLength(1);
+    expect(t.store.resendAsk('r1')).toBe(false);
+    expect(t.of('openrig.answer')).toHaveLength(1);
+    t.deliver(snap(true));
+    expect(t.of('openrig.answer')).toHaveLength(2);
   });
 });

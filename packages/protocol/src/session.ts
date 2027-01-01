@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QUESTION_MAX } from './asks.js';
 import { ContextSchema, HandoverSchema, RelievesSchema } from './handover.js';
 import { DecidedBySchema, DecisionSchema } from './decisions.js';
 
@@ -212,8 +213,11 @@ export const SessionSchema =z.object({
   queue: z.array(z.object({ text: z.string(), mode: z.enum(['steer', 'follow_up']) })).optional(),
   lastReply: ReplySchema.optional(),
   /** Its main agent ended a reply with a question to the user (`asksUser`, an estimate), not answered yet: it goes with the
-   *  user's next prompt or the session's end, never with another agent's message. Never sent to the phone. */
+   *  user's next prompt or the session's end, never with another agent's message. */
   asks: z.literal(true).optional(),
+  /** What it asked, kept with `asks` and gone with it: `lastReply` is another one once an agent wrote to it. `questionPart`'s, as the agent
+   *  wrote it; absent from an older daemon. */
+  question: z.string().max(QUESTION_MAX).optional(),
   /** The last request answered from Ledge (a decision, or a reply to a question): its key (pendingKey), who answered it
    *  (the PC or a device, its name then), when, and the decision when it was one. Absent until one is, and from an older daemon. */
   lastAnswer: z.object({ key: z.string().max(64), by: DecidedBySchema, at: z.string().datetime(), decision: DecisionSchema.optional() }).optional(),

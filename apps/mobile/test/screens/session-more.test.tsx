@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { BROADCAST_SESSIONS_MAX, type PhoneServerMessage, type PhoneSession, type ThreadItem } from '@ledge/protocol';
-import { afterEach, describe, expect, it } from 'vitest';
+import { BROADCAST_SESSIONS_MAX, type PhoneServerMessage, type PhoneSession } from '@ledge/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../src/copy';
-import { Thread } from '../../src/screens/Thread';
+import { SessionFoot, Thread } from '../../src/screens/Thread';
 import { pending, session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
 import { setup } from './setup';
 
-type Daemon = { models?: true; broadcast?: true; checklist?: true; sessionClose?: true };
+type Daemon = { models?: true; broadcast?: true; sessionClose?: true };
 const ctx = (pct: number) => ({ used: pct * 1000, window: 100_000, at: '2026-10-14T10:00:00.000Z' });
 const pim = (extra: Partial<PhoneSession> = {}) => session('a', { name: 'Pim', project: 'ledge', branch: 'feat/ide-shell', model: 'opus', effort: 'high', canSwitch: true, context: ctx(62), ...extra });
 
@@ -19,36 +19,36 @@ function opened(sessions: PhoneSession[] = [pim()], daemon: Daemon = { models: t
   act(() => t.deliver({ type: 'session.thread', id: 'a', items: [], cut: [], more: false }));
   return { ...t, view };
 }
+/** The foot alone, as the terminal draws it; gives what its model calls. */
+function footOf(s: PhoneSession, wide = false, then?: PhoneServerMessage) {
+  const t = setup();
+  const m = snapshot([s]) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
+  t.deliver({ ...m, daemon: { ...m.daemon!, models: true } });
+  if (then) t.deliver(then);
+  const onModel = vi.fn();
+  render(<SessionFoot store={t.store} session={s} wide={wide} threshold={0.8} onModel={onModel} />);
+  return onModel;
+}
 const more = () => { fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions pour Pim' })); return within(screen.getByRole('dialog', { name: 'Actions pour Pim' })); };
 
 describe('a session’s head and foot (m2-sessions.html §3, §4)', () => {
-  it('the head: back, runtime, name, the dot of its state, « Fil · Terminal », « Plus d’actions »', () => {
+  it('the head: back, the tool’s logo, the name, how it stands, « Plus d’actions »; no « Fil · Terminal »', () => {
     opened([pim({ state: 'waiting_permission', pending: pending({ key: 'k' }) })]);
-    const head = screen.getByRole('banner');
-    expect(within(head).getByText('CC')).toBeInTheDocument();
-    expect(within(head).getByText('Pim')).toBeInTheDocument();
-    expect(head.querySelector('[data-dot]')).toHaveAttribute('data-dot', 'perm');
-    const views = within(head).getByRole('navigation', { name: 'Vue de la session' });
-    expect(within(views).getByRole('link', { name: 'Fil' })).toHaveAttribute('aria-current', 'page');
-    expect(within(views).getByRole('link', { name: 'Terminal' })).toHaveAttribute('href', '#/terminal/a');
+    const head = within(screen.getByRole('banner'));
+    expect(head.getByRole('link', { name: 'Retour aux agents' })).toBeInTheDocument();
+    expect(head.getByRole('img', { name: 'Claude Code' })).toBeInTheDocument();
+    expect(head.getByText('Pim')).toBeInTheDocument();
+    expect(head.getByText('T’attend')).toHaveClass('text-primary');
+    expect(head.getByRole('button', { name: 'Plus d’actions pour Pim' })).toBeInTheDocument();
+    expect(head.queryByRole('navigation')).toBeNull();
   });
 
-  it('an ended session says when in its head', () => {
-    opened([pim({ state: 'exited', exitedAt: new Date().toISOString() })]);
-    expect(within(screen.getByRole('banner')).getByText(/^terminée à \d\d:\d\d$/)).toBeInTheDocument();
-  });
-
-  describe('its end time on a phone, under the name where it fits (review-qa f3d4bee6, design-ux e39f7cba)', () => {
-    const wide = (on: boolean) => { globalThis.matchMedia = ((q: string) => ({ matches: on, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia; };
-    afterEach(() => { wide(false); setLang('fr'); });
-    // The name's line and the end time's share one column: the end time is under the name, not after it.
-    const column = (end: RegExp) => { const p = within(screen.getByRole('banner')).getByText(end).parentElement!; return p.tagName !== 'HEADER' && p.contains(within(screen.getByRole('banner')).getByText('Pim')) ? p : null; };
-
-    it.each([['fr', /^terminée à \d\d:\d\d$/], ['en', /^ended at \d\d:\d\d$/]] as const)('in %s', (lang, end) => {
+  describe('an ended session says when, under its name', () => {
+    afterEach(() => setLang('fr'));
+    it.each([['fr', /^Terminée à \d\d:\d\d$/], ['en', /^Ended at \d\d:\d\d$/]] as const)('in %s', (lang, end) => {
       setLang(lang);
       opened([pim({ state: 'exited', exitedAt: new Date().toISOString() })]);
-      expect(column(end)).toHaveClass('flex-col');
-      expect(within(screen.getByRole('banner')).getByText('Pim')).toHaveClass('truncate');
+      expect(within(screen.getByRole('banner')).getByText(end)).toBeInTheDocument();
     });
 
     // At 390 px the end time only fits with the 36 px of the app's margins: the head reaches the screen's edges, as `.dhead`
@@ -58,64 +58,46 @@ describe('a session’s head and foot (m2-sessions.html §3, §4)', () => {
       expect(screen.getByRole('banner')).toHaveClass('bleed');
     });
 
-    // « Thread » is wider than « Fil »: at 14 px a side, « ended on 28 Sept » lost 4 px; 12 on a phone, 14 kept on a tablet (Q84 A).
-    it('« Fil · Terminal » takes 12 px a side on a phone, so the English date fits too', () => {
-      opened([pim({ state: 'exited', exitedAt: new Date().toISOString() })]);
-      const tabs = within(screen.getByRole('navigation', { name: 'Vue de la session' })).getAllByRole('link');
-      expect(tabs).toHaveLength(2);
-      for (const t of tabs) { expect(t).toHaveClass('px-3', 'tablet:px-3.5'); expect(t).not.toHaveClass('px-3.5'); }
-    });
-
-    it('a live session has no second line', () => {
-      opened([pim()]);
-      expect(screen.getByRole('banner').querySelector('.flex-col')).toBeNull();
-    });
-
-    it('on a tablet the end time stays beside the name', () => {
-      wide(true);
-      opened([pim({ state: 'exited', exitedAt: new Date().toISOString() })]);
-      expect(column(/^terminée à \d\d:\d\d$/)).toBeNull();
-    });
   });
 
+});
+
+describe('the foot under a terminal (§4)', () => {
   it('the foot: the model that opens « Modèle et effort », the context (amber past « Contexte max »), the branch', () => {
-    opened([pim({ context: ctx(84) })]);
+    const onModel = footOf(pim({ context: ctx(84) }));
     const foot = screen.getByRole('contentinfo', { name: 'État de Pim' });
     expect(foot).toHaveTextContent('Opus');
     expect(within(foot).getByRole('img', { name: 'Contexte utilisé : 84 %' })).toHaveClass('text-attention');
     expect(foot).toHaveTextContent('feat/ide-shell');
     fireEvent.click(within(foot).getByRole('button', { name: /Modèle et effort :/ }));
-    expect(screen.getByRole('dialog', { name: 'Modèle et effort' })).toBeInTheDocument();
+    expect(onModel).toHaveBeenCalledOnce();
   });
 
   it('a folder without Git shows the folder; a model the phone cannot change is not a button; no MR/PR', () => {
-    opened([pim({ branch: undefined, canSwitch: undefined, context: ctx(21) })]);
+    footOf(pim({ branch: undefined, canSwitch: undefined, context: ctx(21) }));
     const foot = screen.getByRole('contentinfo', { name: 'État de Pim' });
     expect(within(foot).getByLabelText('Dossier ledge')).toBeInTheDocument();
     expect(within(foot).queryByRole('button')).toBeNull();
     expect(within(foot).getByRole('img', { name: 'Contexte utilisé : 21 %' })).not.toHaveClass('text-attention');
   });
 
-  it('folds the tools in a row: their count and names, opened one per line with its state', () => {
-    const t = opened();
-    const tool = (id: string, name: string, label: string, status: 'success' | 'running'): ThreadItem =>
-      ({ kind: 'tool', id, at: '2026-10-14T10:00:00.000Z', turn: 1, tool: name, label, status, files: [] });
-    act(() => t.deliver({ type: 'session.thread', id: 'a', items: [tool('t1', 'Bash', 'pnpm e2e', 'success'), tool('t2', 'Read', 'spec.ts', 'success'), tool('t3', 'Edit', 'Shell.tsx', 'running')], cut: [], more: false }));
-    const fold = screen.getByRole('button', { name: '3 outils · Bash, Read, Edit' });
-    expect(fold).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(fold);
-    expect(screen.getByRole('button', { name: '3 outils' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Shell.tsx').closest('li')).toContainElement(screen.getByRole('img', { name: 'en cours' }));
-    expect(screen.getAllByRole('img', { name: 'fait' })).toHaveLength(2);
+  it('a tablet on its side adds the tokens, the project and the tool’s limit', () => {
+    const now = Date.now();
+    footOf(pim({ context: { at: new Date(now).toISOString(), used: 620_000, window: 1_000_000 } }), true, { type: 'usage.state', harnesses: [{ harness: 'claude', status: 'ok', readAt: new Date(now).toISOString(), windows: [{ kind: 'five_hour', pct: 84, resetsAt: new Date(now + 3_600_000).toISOString() }] }], prefs: { alert: 0.8 } });
+    const foot = screen.getByRole('contentinfo', { name: 'État de Pim' });
+    expect(foot).toHaveTextContent('· 620k / 1M');
+    expect(foot).toHaveTextContent('feat/ide-shellledge');
+    expect(foot).toHaveTextContent('Claude 5 h 84 %');
+    expect(screen.getByText('84 %', { selector: 'b' })).toHaveClass('text-attention');
   });
 });
 
 describe('« Plus d’actions » (m2-sessions.html §5)', () => {
-  it('a working session: Modèle et effort, Interrompre, Écrire au groupe, then Fermer; no Redémarrer', () => {
+  it('a working session: its terminal, Modèle et effort, Interrompre, Écrire au groupe, then Fermer; no Redémarrer', () => {
     opened([pim({ state: 'working' }), session('b', { name: 'Ida', project: 'ledge' })]);
     const sheet = more();
     expect(sheet.getAllByRole('button').map(b => b.textContent)).toEqual([
-      'Modèle et effortOpus · Élevé', 'Interrompre Pim', 'Écrire au groupe ledge', 'Fermer Pim'
+      'Ouvrir le terminal de Pim', 'Modèle et effortOpus · Élevé', 'Interrompre Pim', 'Écrire au groupe ledge', 'Fermer Pim'
     ]);
     expect(sheet.getByText('Interrompre n’annule pas les actions déjà effectuées.')).toBeInTheDocument();
     expect(sheet.queryByText(/Redémarrer/)).toBeNull();
@@ -147,17 +129,6 @@ describe('« Plus d’actions » (m2-sessions.html §5)', () => {
       expect(row).toHaveTextContent(why);
       t.view.unmount();
     }
-  });
-
-  it('Plan de travail when the agent has one: its count, then the plan in the sheet', () => {
-    const t = setup();
-    const m = snapshot([pim()]) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
-    t.deliver({ ...m, daemon: { ...m.daemon!, checklist: true } });
-    t.deliver({ type: 'session.checklist', id: 'a', checklist: { tasks: [{ text: 'Poser la coque', status: 'completed' }, { text: 'Migrer', status: 'in_progress' }], done: 1, total: 2 } } as PhoneServerMessage);
-    render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
-    const sheet = more();
-    fireEvent.click(sheet.getByRole('button', { name: /Plan de travail/ }));
-    expect(sheet.getAllByText('Migrer').length).toBeGreaterThan(0);
   });
 
   it('Fermer is not there for an ended session nor from an older PC', () => {

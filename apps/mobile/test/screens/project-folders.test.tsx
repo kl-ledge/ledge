@@ -28,7 +28,7 @@ function opened(o: Parameters<typeof snap>[0] = {}) {
   return t;
 }
 const openFolders = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Modifier Ledge' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Modifier Ledge,/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Dossiers…' }));
   return screen.getByRole('dialog', { name: 'Dossiers de Ledge' });
 };
@@ -37,10 +37,31 @@ const result = (t: ReturnType<typeof opened>, type: string, status: 'applied' | 
 
 beforeEach(() => { vi.mocked(getAssertion).mockReset(); });
 
+describe('a sheet of two steps', () => {
+  it.each(['Nouveau projet', 'Dossiers de Ledge'])('« %s » opens its second step at the top with the focus in it, and comes back the same way', title => {
+    const t = opened();
+    if (title === 'Nouveau projet') fireEvent.click(screen.getByRole('button', { name: title }));
+    else { openFolders(); act(() => t.deliver({ type: 'project.folders', id: 'ledge', folders: [{ machine: 'local', path: `${HOME}/code/ledge` }] })); }
+    const box = screen.getByRole('dialog', { name: title });
+    const on = within(box).getByRole('button', { name: title === 'Nouveau projet' ? /^Parcourir/ : 'Ajouter un dossier' });
+    on.focus();
+    box.scrollTop = 300;
+    fireEvent.click(on);
+    expect(box).not.toHaveAccessibleName(title);
+    expect(box.scrollTop).toBe(0);
+    expect(box).toHaveFocus();
+    box.scrollTop = 300;
+    fireEvent.click(within(box).getByRole('button', { name: 'Retour' }));
+    expect(box).toHaveAccessibleName(title);
+    expect(box.scrollTop).toBe(0);
+    expect(box).toHaveFocus();
+  });
+});
+
 describe('« Dossiers… »: the list', () => {
   it('no « Dossiers… » from a PC that does not offer them', () => {
     opened({ folders: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Ledge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Modifier Ledge,/ }));
     expect(screen.queryByRole('button', { name: 'Dossiers…' })).not.toBeInTheDocument();
   });
 

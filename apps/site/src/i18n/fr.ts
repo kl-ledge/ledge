@@ -29,7 +29,7 @@ export const fr = {
     agentsLabel: 'Agents pris en charge',
     notchLabel: 'L\'île de Ledge : elle sort quand Otto attend votre accord et montre sa demande, puis une carte annonce qu\'une session a fini',
     desktopVideoLabel: 'L\'atelier de Ledge Desktop en vidéo : les agents travaillent, Otto demande un accord et passe au rouge, il écrit à Nova, Bix termine, puis Otto repart',
-    phoneVideoLabel: 'Ledge sur le téléphone, en vidéo : une question reçoit sa réponse, une commande est autorisée, puis la demande d\'un rig se règle dans l\'onglet Rigs'
+    phoneVideoLabel: 'Ledge sur le téléphone, en vidéo : la question d\'un agent reçoit sa réponse depuis sa maquette ouverte, puis une mission reçoit les siennes'
   },
   states: {
     label: 'Les états d\'un agent',
@@ -73,7 +73,7 @@ export const fr = {
     title: 'Une équipe entière, avec OpenRig.',
     lead: 'OpenRig fait travailler plusieurs agents comme une équipe. Dites ce que vous voulez : Ledge confie la demande à la bonne équipe, et une seule carte la suit jusqu\'au résultat. Quand un agent a besoin de vous, vous répondez depuis la carte.',
     videoLabel: 'Missions en vidéo : une demande devient une carte, plusieurs agents y travaillent, l\'un d\'eux pose une question, la réponse part depuis la carte, puis la carte passe dans Livré',
-    phoneAlt: 'Le même rig sur le téléphone : ses cinq sièges, ses permissions, sa topologie et sa file',
+    phoneAlt: 'Une mission sur le téléphone : sa question, la maquette dont elle parle et les réponses à choisir',
     missions: { term: 'Missions', text: 'Une demande, une carte, de « À toi » à « Livré ». Questions, autorisations et compte rendu s’y trouvent.' },
     topology: { term: 'Topologie', text: 'Qui dirige qui, et les tâches en vol. Un clic sur un agent pour le réveiller, lui écrire ou changer son modèle.' },
     specs: { term: 'Spécifications', text: 'Les recettes de vos équipes. Lancez-en une, copiez-la, ou ramenez une équipe à sa recette.' },
@@ -176,10 +176,10 @@ export const fr = {
     },
     phone: {
       title: 'Dans la poche',
-      text: 'Une application à poser sur l\'écran d\'accueil, chiffrée de bout en bout. Décidez, suivez une session, lancez-en une, fusionnez une PR, menez vos rigs. Ce qui engage demande Face ID ou votre empreinte.',
-      sessionsAlt: 'L\'onglet Sessions : la liste par projet, les filtres et le bouton Nouvelle',
-      videoLabel: 'L\'application en vidéo : Sessions, une question répondue dans son fil, une commande autorisée, le fil de Bix, puis la demande d\'un rig réglée dans Rigs',
-      forgeAlt: 'L\'onglet MR et PR : trois demandes ouvertes avec l\'état de leur pipeline'
+      text: 'Une application à poser sur l\'écran d\'accueil, chiffrée de bout en bout. Voyez qui vous attend, répondez, ouvrez la maquette d\'un agent, suivez vos missions. Ce qui engage demande Face ID ou votre empreinte.',
+      sessionsAlt: 'L\'onglet Agents : les agents par projet, ceux qui attendent une réponse en premier',
+      videoLabel: 'L\'application en vidéo : la question d\'Ada, sa maquette ouverte et essayée, la réponse envoyée sans la quitter, les messages de deux agents dans l\'Atelier, puis les deux questions d\'une mission',
+      mockupAlt: 'La maquette d\'un agent ouverte dans l\'application, avec le champ pour lui répondre'
     }
   },
   security: {

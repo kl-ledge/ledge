@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { PhoneServerMessage } from '@ledge/protocol';
+import { PHONE_MOCKUP_PAGE_MAX, PHONE_MOCKUP_PART_BYTES, type PhoneServerMessage } from '@ledge/protocol';
 import { createOutbox } from '../src/mobile/outbox.js';
 
 const removed = (id: string): PhoneServerMessage => ({ type: 'session.removed', id });
@@ -215,5 +215,54 @@ describe('outbox priority lane', () => {
     const types = sent.map(([, t]) => (JSON.parse(t) as { type: string }).type);
     expect(types.slice(0, 5)).toEqual(['session.removed', 'operation.result', 'error', 'operation.result', 'session.updated']);
     expect(sent).toHaveLength(54);
+  });
+
+  describe('beside an 8 MiB mockup', () => {
+    const PARTS = Math.ceil(PHONE_MOCKUP_PAGE_MAX / PHONE_MOCKUP_PART_BYTES);
+    const piece = (rid: string, n: number): PhoneServerMessage => ({ type: 'mockup.data', rid, n, data: 'A'.repeat(PHONE_MOCKUP_PART_BYTES / 3 * 4) });
+    const result = (op: string): PhoneServerMessage => ({ type: 'operation.result', op, status: 'applied' } as PhoneServerMessage);
+    /** A phone that asks for the next piece once it has one, as the app does. */
+    function reading(device = 'd1') {
+      const at: Array<[string, string, number]> = [];
+      let n = 0;
+      const m = make({ send: async (d, t) => {
+        const x = JSON.parse(t) as { type: string; op?: string; id?: string };
+        at.push([d, x.type === 'mockup.data' ? 'piece' : x.op ?? x.id ?? x.type, Date.now() - start]);
+        if (x.type === 'mockup.data' && ++n < PARTS) setTimeout(() => m.outbox.push(device, piece('r', n), 'mockup.data:r'), 1);
+        return true;
+      } });
+      const start = Date.now();
+      m.outbox.push(device, piece('r', 0), 'mockup.data:r');
+      return { ...m, at, pieces: () => at.filter(a => a[1] === 'piece') };
+    }
+
+    it('an answer goes at once, to that phone and to another, at any moment of it', async () => {
+      const r = reading();
+      for (let t = 0; t < 50; t++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        const before = Date.now();
+        r.outbox.push('d1', result(`a${t}`)); r.outbox.push('d2', result(`b${t}`)); r.outbox.push('d1', preview(`p${t}`, 'x'.repeat(40_000)));
+        await flush();
+        for (const id of [`a${t}`, `b${t}`, `p${t}`]) expect(r.at.some(a => a[1] === id), `${id} at ${before}`).toBe(true);
+      }
+      expect(r.overflow).toEqual([]);
+    });
+
+    it('the whole page arrives in under a minute, never more than its share at once', async () => {
+      const r = reading();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(r.pieces()).toHaveLength(PARTS);
+      for (const [, , t] of r.pieces()) expect(r.pieces().filter(p => p[2] >= t && p[2] < t + 10_000).length).toBeLessThanOrEqual(3);
+    });
+
+    it('the other messages keep their order, and a large one that waits is not passed', async () => {
+      const r = reading();
+      await flush(); await vi.advanceTimersByTimeAsync(100);
+      const ids = Array.from({ length: 30 }, (_, i) => `m${i}`);
+      for (const [i, id] of ids.entries()) r.outbox.push('d1', preview(id, 'x'.repeat(i % 7 === 3 ? 600_000 : 10)));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(r.at.map(a => a[1]).filter(x => x !== 'piece')).toEqual(ids);
+      expect(r.pieces()).toHaveLength(PARTS);
+    });
   });
 });

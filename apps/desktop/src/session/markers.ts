@@ -1,6 +1,5 @@
 /* Markers the agents leave in the thread's text (the mockup's B5): an observability line `[synapse-obs] story=… objectif=…`,
-   read as the Story / Objectif tags. Claude Code's `<task-notification>`, read as a task card, is parsed in @ledge/ui (thread/task),
-   shared with the phone. */
+   read as the Story / Objectif tags. */
 import type { Exchange } from './exchanges';
 
 export interface ObsTags { story?: string; objectif?: string }
@@ -27,8 +26,6 @@ export function tagLabel(value: string, known: Readonly<Record<string, string>>)
   const words = value.replace(/[-_]+/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-
-export { taskOf, type TaskNotice, type TaskStatus } from '@ledge/ui/thread/task';
 
 /** A prompt or an agent's text that carried `[synapse-obs]` lines: what is left to show, and what it noted. */
 export interface Marked {

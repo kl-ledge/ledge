@@ -7,14 +7,15 @@
 @import '@ledge/ui/styles/tokens.css' layer(ledge-ui);
 @import '@ledge/ui/bots/bots.css' layer(ledge-ui);
 @import '@ledge/ui/bots/resident.css' layer(ledge-ui);
-/* The Atelier on iPad: Ledge Desktop's drawing in a layer above Tailwind's (its preflight would reset the seats' buttons), the
-   iPad's own rules after it (atelier/ipad.css). */
-@import '@ledge/ui/atelier/atelier.css' layer(atelier);
-@import '@ledge/ui/atelier/rig-rooms.css' layer(atelier);
-@import './atelier/ipad.css';
+@import './palette.css';
+@import './agents/agents.css';
+@import './mockups/mockups.css';
+@import './atelier/atelier.css';
+@import './chat/chat.css';
+@import './missions/missions.css';
 
-/* The mobile UI's colours are the shared tokens of @ledge/ui (tokens.css), light or dark after `data-theme` (src/theme.ts):
-   the same meaning as on the desktop. `inline`, so each utility reads the variable of the theme shown. */
+/* The mobile UI's colours are the tokens of @ledge/ui with the phone's own values (palette.css), light or dark after
+   `data-theme` (src/theme.ts). `inline`, so each utility reads the variable of the theme shown. */
 @theme inline {
   --color-bg: var(--background);
   --color-surface: var(--card);
@@ -58,23 +59,26 @@
 @custom-variant tablet (@media (min-width: 768px) and (min-height: 501px));
 @theme {
   --radius-card: 16px;
-  --radius-control: 12px;
+  --radius-control: 13px;
+  --radius-lg: 12px;
+  --radius-md: 10px;
   --font-sans: 'Geist Variable', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-  /* The type scale, in rem so the browser's text size scales it; 11 px is the floor. A field keeps text-base (16 px),
-     below which iOS zooms on focus. */
-  --text-meta: 0.6875rem; --text-meta--line-height: 1rem;          /* 11: times, badges, hints */
-  --text-small: 0.75rem; --text-small--line-height: 1.125rem;      /* 12: secondary lines */
-  --text-body: 0.875rem; --text-body--line-height: 1.375rem;       /* 14: body, buttons (the desktop's) */
-  /* text-base, 16: a card's title, a field, a board's button */
+  /* The type scale, in rem so the browser's text size scales it; 13 px is the floor, 12.5 for a tab's label alone. A field
+     keeps text-base (16 px) or more, below which iOS zooms on focus. */
+  --text-meta: 0.8125rem; --text-meta--line-height: 1.125rem;      /* 13: badges, hints */
+  --text-small: 0.875rem; --text-small--line-height: 1.25rem;      /* 14: times, secondary lines */
+  --text-body: 0.9375rem; --text-body--line-height: 1.3125rem;     /* 15: a row's text, a section's name */
+  /* text-base, 16: a field, a button, a setting */
+  --text-lead: 1.0625rem; --text-lead--line-height: 1.5625rem;     /* 17: an agent's name, its words, a question */
   --text-title: 1.125rem; --text-title--line-height: 1.5rem;       /* 18: a thread's or a section's title */
   --text-heading: 1.3125rem; --text-heading--line-height: 1.75rem; /* 21: an empty state, a sheet */
-  --text-display: 1.625rem; --text-display--line-height: 2rem;     /* 26: a screen's title */
+  --text-display: 1.75rem; --text-display--line-height: 2.25rem;   /* 28: a screen's title */
 }
 
 * { -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--color-bg); }
-body { font: 0.875rem/1.5 var(--font-sans); color: var(--color-fg); }
+body { font: 0.9375rem/1.5 var(--font-sans); color: var(--color-fg); }
 button, input, textarea, select { font: inherit; }
 button, a, summary { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--color-info); outline-offset: 4px; }
@@ -82,13 +86,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* The app column: 480 px at most, one dynamic viewport tall, clear of the notch and the home indicator. */
 .app {
   /* How far a `.bleed` band (the header, the tab bar) reaches past the padding, to the screen's edges. */
-  --bleed-l: max(18px, env(safe-area-inset-left));
-  --bleed-r: max(18px, env(safe-area-inset-right));
+  --bleed-l: max(20px, env(safe-area-inset-left));
+  --bleed-r: max(20px, env(safe-area-inset-right));
   max-width: 480px;
   height: 100vh;
   height: 100dvh;
   margin: 0 auto;
-  padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(18px, env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(20px, env(safe-area-inset-left));
   box-sizing: border-box;
 }
 .bleed { margin-left: calc(-1 * var(--bleed-l)); margin-right: calc(-1 * var(--bleed-r)); }
@@ -96,16 +100,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .app { --foot-inset: env(safe-area-inset-bottom); }
 .app:has(> .tabbar) { --foot-inset: 0px; }
 
-/* The phone's five tabs (m0-socle.html, §1): 58 px, then the home indicator's inset, on the sidebar's colour to the bottom edge. */
+/* The phone's three tabs: an icon over its name, then the home indicator's inset, on the side's colour to the bottom edge. */
 .app:has(> .tabbar) { padding-bottom: 0; }
-.tabbar { height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
-/* The keyboard's focus: the neutral ring around the tab's pad, never the brand's red or the info blue. */
-.tabbar .tab:focus-visible { outline: none; }
-.tabbar .tab:focus-visible .pad { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--ring); }
+.tabbar { padding: 8px 10px max(10px, env(safe-area-inset-bottom)); }
+.tabbar .tab { min-height: 46px; border-radius: 13px; }
+/* The keyboard's focus: the neutral ring around the tab, never the brand's colour or the info blue. */
+.tabbar .tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+/* What a tab scrolls: its rows run from edge to edge (`.edge`, agents.css). */
+.tab-main.bleed { padding-inline: 20px; }
 
 /* The banner of a PC or a relay that does not answer (§4), as Desktop's view banner. */
 .strip { background: var(--card); }
-:root[data-theme="dark"] .strip { background: oklch(0.18 0 0); }
 
 /* The installed app on iOS (`black-translucent`, index.html) draws the status bar over the page in white text, whatever the
    theme: in the light theme a dark band behind it keeps the clock and battery readable. The inset is 0 elsewhere. */
@@ -121,17 +126,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .app { max-width: none; }
 }
 
-/* A phone on its side: the five tabs become a narrow rail on the left, the whole height, so the short height goes to the
-   content (design-ux, 2026-11-10: the phone's tabs and badges, labels under the icon, no logo, Atelier or Réglages). */
+/* A phone on its side: the three tabs become a narrow rail on the left, the whole height, so the short height goes to the
+   content. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .app:has(> .tabbar) { --bleed-l: 18px; padding-left: calc(env(safe-area-inset-left) + 76px + 18px); padding-bottom: env(safe-area-inset-bottom); }
+  .app:has(> .tabbar) { --bleed-l: 20px; padding-left: calc(env(safe-area-inset-left) + 76px + 20px); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar {
     position: fixed; inset: 0 auto 0 0; z-index: 20; margin: 0; width: calc(env(safe-area-inset-left) + 76px); height: auto;
     display: flex; flex-direction: column; justify-content: center; gap: 4px;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
     border-top: 0; border-right: 1px solid var(--color-line);
   }
-  .tabbar .tab { min-height: 54px; font-size: 10px; line-height: 12px; }
+  .tabbar .tab { min-height: 54px; justify-content: center; }
 }
 
 /* Two panes (t-tablette.html §5, §6). Above them, the band of a PC that does not answer, across both (Q95 A). A list with nothing
@@ -148,70 +153,44 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .split:has(> .split-list [data-list-state]):has(> .split-detail > [data-split-empty]) > .split-list .tab-main > * { width: 100%; max-width: 420px; margin-inline: auto; }
 }
 
-/* A wide screen (m0-socle.html, §2): the rail of 76 px on the left, then the list (380 px, 330 upright) and, beside it, what
+/* A wide screen: the rail of 84 px on the left, then the list (372 px, 330 upright) and, beside it, what
    it opened, its content 720 px at most. A screen with no list (the chat, Réglages) keeps one column of that width, centred. */
 @media (min-width: 768px) and (min-height: 501px) {
-  .app:has(> .rail) { --bleed-l: 0px; --bleed-r: 0px; padding-left: calc(env(safe-area-inset-left) + 76px); }
+  .app:has(> .rail) { --bleed-l: 0px; --bleed-r: 0px; padding-left: calc(env(safe-area-inset-left) + 84px); }
   .rail {
-    position: fixed; inset: 0 auto 0 0; z-index: 20; box-sizing: border-box; width: calc(env(safe-area-inset-left) + 76px);
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    padding: calc(env(safe-area-inset-top) + 14px) 0 calc(env(safe-area-inset-bottom) + 18px) env(safe-area-inset-left);
+    position: fixed; inset: 0 auto 0 0; z-index: 20; box-sizing: border-box; width: calc(env(safe-area-inset-left) + 84px);
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+    padding: calc(env(safe-area-inset-top) + 22px) 8px calc(env(safe-area-inset-bottom) + 18px) calc(env(safe-area-inset-left) + 8px);
     background: var(--sidebar); border-right: 1px solid var(--color-line);
   }
   .rail .rb {
-    position: relative; width: 60px; height: 54px; flex: none; border-radius: 8px;
+    position: relative; min-height: 62px; flex: none; border-radius: 13px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    font-size: 10.5px; line-height: 13px; color: var(--muted-foreground);
+    font-size: 12.5px; line-height: 16px; color: var(--muted-foreground);
   }
-  .rail .rb[aria-current="page"] { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .rail .rb[aria-current="page"] { background: var(--muted); color: var(--foreground); font-weight: 600; }
   .rail .rb:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--ring); }
-  /* Ledge's button while its pane is open (m3-chat.html §7): outlined, the current tab still lit. */
-  .rail .rb[aria-pressed="true"] { color: var(--foreground); box-shadow: inset 0 0 0 1px var(--ring); }
-  .split { display: grid; grid-template-columns: 380px minmax(0, 1fr); flex: 1; min-height: 0; margin-right: calc(-1 * max(18px, env(safe-area-inset-right))); }
-  .split-list { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--color-line); }
-  .split-list .tab-main { padding-inline: 12px; }
+  .split { display: grid; grid-template-columns: 372px minmax(0, 1fr); flex: 1; min-height: 0; margin-right: calc(-1 * max(20px, env(safe-area-inset-right))); }
+  .split-list { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--color-line); background: var(--sidebar); }
+  .split-list .pane-head { padding-inline: 20px 14px; }
   .split-detail { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 max(28px, env(safe-area-inset-right)) 0 28px; }
   .split-detail > * { width: 100%; max-width: 720px; margin-inline: auto; }
   /* « Retour » to the list beside it says nothing on a wide screen; back to the thread from its terminal stays. */
-  .split-detail [data-back="atoi"], .split-detail [data-back="sessions"] { display: none; }
+  .split-detail [data-back="sessions"] { display: none; }
   /* A rig and the kernel open beside the Rigs list: their « Retour » has nowhere to go. */
   .split-detail [data-back="rigs"] { display: none; }
-  .app:not(:has(.split)) > :not(.rail, .lpane) { width: 100%; max-width: 720px; margin-inline: auto; }
-  /* The MR/PR tab (m5-mr-pr.html, §10): its list is 320 px (290 upright) and a request fills the rest, edge to edge, its
-     Discussion in a column on its right; each of its bands keeps its own padding. */
-  .split[data-split="prs"] { grid-template-columns: 320px minmax(0, 1fr); }
-  .split[data-split="prs"] > .split-detail { padding: 0 env(safe-area-inset-right) 0 0; }
-  .split[data-split="prs"] > .split-detail > * { max-width: none; }
-  /* The Ledge pane (m3-chat.html §7, Q36): 400 px on the right, over any tab. On its side, the tablet makes room for it, the
-     list keeping its width and the detail giving way; upright, it goes over the detail, with a shadow. */
-  .lpane {
-    position: fixed; inset: 0 0 0 auto; z-index: 15; box-sizing: border-box; width: 400px;
-    display: flex; flex-direction: column; min-height: 0;
-    --bleed-l: 14px; --bleed-r: calc(14px + env(safe-area-inset-right));
-    padding: env(safe-area-inset-top) calc(14px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) 14px;
-    background: var(--color-bg); border-left: 1px solid var(--color-line);
-  }
-  .lpane[hidden] { display: none; }
-}
-@media (min-width: 768px) and (min-height: 501px) and (orientation: landscape) {
-  .app:has(> .lpane:not([hidden])) { padding-right: calc(400px + max(18px, env(safe-area-inset-right))); }
-  /* The Atelier's session panel moves beside the pane (review-qa e0065182). */
-  .app:has(> .lpane:not([hidden])) > .atelier-panel { right: calc(400px + 10px); }
+  .app:not(:has(.split)) > :not(.rail) { width: 100%; max-width: 720px; margin-inline: auto; }
 }
 @media (min-width: 768px) and (min-height: 501px) and (orientation: portrait) {
   .split { grid-template-columns: 330px minmax(0, 1fr); }
-  .split[data-split="prs"] { grid-template-columns: 290px minmax(0, 1fr); }
   /* Sessions upright (t-tablette.html §2): the detail, 414 px wide, keeps 18 px on each side, as the phone does. */
-  .split[data-split="sessions"] > .split-detail { padding: 0 max(18px, env(safe-area-inset-right)) 0 18px; }
-  .lpane { box-shadow: -12px 0 32px #0006; }
-  /* Upright, the pane goes over the Atelier's session panel too, as over any tab (§7). */
-  .app:has(> .lpane:not([hidden])) > .atelier-panel { z-index: 14; }
-  /* The terminal upright (t-tablette.html §3, Q93): the list folds, the terminal takes the whole width, and its « Retour »
-     comes back to reopen the list. */
+  .split[data-split="sessions"] > .split-detail { padding: 0 max(20px, env(safe-area-inset-right)) 0 20px; }
+  /* The terminal upright (t-tablette.html §3, Q93), and a rig: the list folds, what is open takes the whole width, and its
+     « Retour » comes back to reopen the list. */
   .split[data-fold] { grid-template-columns: minmax(0, 1fr); }
   .split[data-fold] > .split-list { display: none; }
   .split[data-fold] > .split-detail > * { max-width: none; }
-  .split[data-fold] .split-detail [data-back="sessions"] { display: inline-flex; }
+  .split[data-fold] .split-detail [data-back] { display: inline-flex; }
 }
 
 /* « Réduire les animations » in Réglages (src/motion.ts): unlayered and important, it wins over every layer's animation. */
@@ -222,8 +201,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 /* The harnesses' logos and gauges (docs/mockups/ledge-harness-usage.html): the providers' real logos carry their own colour. */
-:root { --u-gauge: color-mix(in srgb, var(--foreground) 42%, transparent); --u-track: color-mix(in srgb, var(--foreground) 9%, transparent); }
-:root[data-theme="dark"] { --u-gauge: color-mix(in srgb, var(--foreground) 48%, transparent); --u-track: color-mix(in srgb, var(--foreground) 11%, transparent); }
+:root { --u-gauge: var(--muted-foreground); --u-track: var(--input); }
 
 /* The agent's shell mode « ! » (docs/mockups/ledge-shell-mode-phone-tui.md §1): a command's card on the person's side, read as
    a terminal; the field while it holds « !… », its frame blue and its text mono, the note under it. */
@@ -234,7 +212,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .sh-tag { flex: none; display: inline-flex; align-items: center; height: 19px; margin-top: 1px; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--color-info) 16%, transparent); color: var(--color-info); font: 500 11.5px/19px var(--font-mono); }
 .sh-cmd code { min-width: 0; font: 13px/21px var(--font-mono); color: var(--color-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sh-dollar { color: var(--color-info); font-weight: 600; }
-.sh-more { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-top: 1px solid var(--color-line); font-size: 12.5px; color: var(--color-muted); text-align: left; }
+.sh-more { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-top: 1px solid var(--color-line); font-size: 12.5px; color: var(--color-muted); text-align: left; }
 .sh-more svg { width: 13px; height: 13px; transition: transform .15s; }
 .sh-more[aria-expanded=true] svg { transform: rotate(90deg); }
 .sh-out { margin: 0; padding: 8px 12px 10px; border-top: 1px solid var(--color-line); font: 12px/17px var(--font-mono); color: var(--color-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -259,7 +237,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .pa-label svg { flex: none; width: 13px; height: 13px; }
 .pa-text { margin: 0; padding: 4px 10px 8px; font: 12px/17px 'Geist Mono', ui-monospace, monospace; color: var(--color-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pa-text.folded { max-height: calc(5 * 17px + 4px); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
-.pa-more { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border-top: 1px solid var(--color-line); font-size: 12.5px; color: var(--color-muted); text-align: left; }
+.pa-more { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border-top: 1px solid var(--color-line); font-size: 12.5px; color: var(--color-muted); text-align: left; }
 .pa-more svg { width: 13px; height: 13px; transition: transform .15s; }
 .pa-more[aria-expanded=true] svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .pa-more svg { transition: none; } }

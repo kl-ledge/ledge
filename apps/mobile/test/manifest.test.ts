@@ -14,8 +14,8 @@ describe('manifest', () => {
     expect(manifest.display).toBe('standalone');
     expect(manifest.start_url).toBe('/');
     expect(manifest.scope).toBe('/');
-    expect(manifest.background_color).toBe('#0c0d0e');
-    expect(manifest.theme_color).toBe('#0c0d0e');
+    expect(manifest.background_color).toBe('#1d1b17');
+    expect(manifest.theme_color).toBe('#1d1b17');
   });
 
   it('declares any 192 and 512 icons and a maskable 512', () => {

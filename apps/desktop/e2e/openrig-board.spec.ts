@@ -424,6 +424,16 @@ for (const theme of ['dark', 'light'] as const) for (const width of [1920, 820])
     expect(daemon.received.filter(m => m.type === 'openrig.unblock')).toEqual([expect.objectContaining({ qitemId: 'l6', gesture: 'wake' })]);
   });
 
+  test(`${theme}, ${width} px: a wake and words that may have gone`, async ({ page }) => {
+    const { p, need } = await ready(page, 'Doc d’installation à jour', { fails: { unblock: 'uncertain', note: 'uncertain' } });
+    await need.getByRole('button', { name: 'Réveiller dev-2' }).click();
+    await expect(need.getByRole('alert')).toHaveText('Peut-être fait : vérifie avant de recommencer.');
+    await p.locator('.orb-write').getByRole('textbox').fill('Où en es-tu ?');
+    await p.locator('.orb-write').getByRole('button', { name: 'Envoyer' }).click();
+    await expect(p.locator('.orb-told')).toHaveText('Peut-être envoyé : vérifie avant de renvoyer.');
+    await at(page, p, 'peut-etre-envoye');
+  });
+
   test(`${theme}, ${width} px: errors of a wake and of the write bar`, async ({ page }) => {
     const { p, need } = await ready(page, 'Doc d’installation à jour', { fails: { unblock: 'refused', note: 'openrig_stopped' } });
     await need.getByRole('button', { name: 'Réveiller dev-2' }).click();

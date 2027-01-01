@@ -198,11 +198,11 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
   const offline = !state.fresh;
   const missing: { label: string; body?: ReactNode } | null =
     offline ? { label: L.missing.machine }
-    : !state.daemon?.launch ? { label: L.missing.pcOld(machine), body: <span className="text-center text-[12px] leading-4 text-muted">{L.pcOldBody}</span> }
+    : !state.daemon?.launch ? { label: L.missing.pcOld(machine), body: <span className="text-center text-meta text-muted">{L.pcOldBody}</span> }
     : !state.device?.confirm ? {
       label: L.missing.setup,
       body: <>
-        <span className="text-[12px] leading-4 text-muted">{L.setupBody}</span>
+        <span className="text-meta text-muted">{L.setupBody}</span>
         <a href="#/connection/link" className={kitButtonClass({ size: 'sm', className: 'self-start' })}><Icon name="gear" className="size-4" />{L.openSettings}</a>
       </>
     }
@@ -225,12 +225,12 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
         back={<button type="button" aria-label={L.close} title={L.close} onClick={() => goBack({ name: 'sessions' })} className={iconButtonClass({ className: 'text-muted' })}><Icon name="close" /></button>}
         name={L.title}
       />
-      <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain pt-3.5 pb-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain pt-4 pb-4">
         <Field label={L.project} aside={projects.length > 0 ? (
           <button type="button" role="switch" aria-checked={named} onClick={() => change(() => { switched.current = true; setNamed(v => !v); })}
-            className="-my-1 inline-flex items-center gap-2 rounded-lg px-1.5 py-1 text-[13px] text-fg">
-            <span aria-hidden="true" className={`relative inline-block h-[17px] w-[30px] flex-none rounded-full border ${named ? 'border-transparent bg-primary' : 'border-input bg-raised'}`}>
-              <span className={`absolute top-[2px] size-[11px] rounded-full transition-all ${named ? 'left-[15px] bg-white' : 'left-[2px] bg-muted'}`} />
+            className="-my-2 inline-flex min-h-11 items-center gap-2.5 rounded-control px-1.5 text-left text-small text-fg">
+            <span aria-hidden="true" className={`relative inline-block h-[1.375rem] w-[2.375rem] flex-none rounded-full border ${named ? 'border-transparent bg-primary' : 'border-input bg-raised'}`}>
+              <span className={`absolute top-[.125rem] size-4 rounded-full transition-all ${named ? 'left-[1.125rem] bg-white' : 'left-[.125rem] bg-muted'}`} />
             </span>
             {L.nameToggle}
           </button>
@@ -248,10 +248,10 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
             <input id={nameId} ref={nameField} type="text" value={name} placeholder={L.namePlaceholder(pickName(namesInUse(live)))}
               spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={nameRefused || undefined} aria-describedby={`${nameId}-say`}
               onChange={e => { const v = e.target.value; change(() => setName(v)); }}
-              className={`h-12 rounded-lg border bg-surface px-3 text-[15px] outline-none placeholder:text-muted focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)] ${nameRefused ? 'border-danger-fg' : 'border-input'}`} />
+              className={`h-12 rounded-control border bg-surface px-3.5 text-base outline-none placeholder:text-muted focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)] ${nameRefused ? 'border-danger-fg' : 'border-input'}`} />
             {nameError
-              ? <span id={`${nameId}-say`} role="alert" className="text-[12px] leading-4 text-danger-fg">{nameError}</span>
-              : <span id={`${nameId}-say`} className={`text-[12px] leading-4 ${clean && clean !== typed ? 'text-fg' : 'text-muted'}`}>{clean && clean !== typed ? L.nameCleaned(clean) : L.nameHint}</span>}
+              ? <span id={`${nameId}-say`} role="alert" className="text-meta text-danger-fg">{nameError}</span>
+              : <span id={`${nameId}-say`} className={`text-meta ${clean && clean !== typed ? 'text-fg' : 'text-muted'}`}>{clean && clean !== typed ? L.nameCleaned(clean) : L.nameHint}</span>}
           </Field>
         )}
         {project && (
@@ -264,11 +264,11 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
           </Field>
         )}
         <Field label={L.agent}>
-          <div role="group" aria-label={L.agent} className="grid grid-cols-2 gap-2">
+          <div role="group" aria-label={L.agent} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,calc(50%-.25rem))),1fr))] gap-2">
             {TOOLS.filter(t => t !== 'agy' || !!state.capabilities?.agy).map(t => (
               <button key={t} type="button" aria-pressed={t === tool} onClick={() => chooseTool(t)}
-                className="flex flex-col items-start gap-0.5 rounded-lg border border-input px-[11px] py-[9px] text-left text-[13.5px] font-medium aria-pressed:border-ring aria-pressed:bg-raised aria-pressed:shadow-[inset_0_0_0_1px_var(--color-ring)]">
-                <span className="flex items-center gap-2"><ProviderLogo provider={providerOf(t)} />{copy.tools[t]}</span><small className="text-[11.5px] font-normal text-muted">{L.tools[t]}</small>
+                className="flex flex-col items-start gap-0.5 rounded-control border border-input bg-surface px-3.5 py-2.5 text-left text-body font-medium aria-pressed:border-ring aria-pressed:bg-raised aria-pressed:shadow-[inset_0_0_0_1px_var(--color-ring)]">
+                <span className="flex items-center gap-2"><ProviderLogo provider={providerOf(t)} />{copy.tools[t]}</span><small className="text-meta font-normal text-muted">{L.tools[t]}</small>
               </button>
             ))}
           </div>
@@ -280,14 +280,14 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
           <Field label={L.permissions}>
             <Segmented name="launch-approval" legend={L.permissions} value={approval} onChange={v => change(() => setApproval(v))}
               options={APPROVALS.map(a => ({ value: a, label: L.approvals[a][0] }))} />
-            <span className="text-[12px] leading-4 text-muted">{L.approvals[approval][1]}</span>
+            <span className="text-meta text-muted">{L.approvals[approval][1]}</span>
           </Field>
         )}
         <Field label={L.message} htmlFor={promptId}>
           <textarea id={promptId} value={prompt} onChange={e => type(e.target.value)} placeholder={L.placeholder} rows={4}
-            className="min-h-[92px] resize-none rounded-lg border border-input bg-surface px-3 py-2.5 text-[15px] leading-[22px] outline-none placeholder:text-muted focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)]" />
-          <div className="flex flex-wrap gap-1.5">
-            {L.ideas.map(i => <button key={i} type="button" onClick={() => type(i)} className="h-8 rounded-lg border border-dashed border-input px-2.5 text-[12.5px] text-muted">{i}</button>)}
+            className="min-h-[104px] resize-none rounded-control border border-input bg-surface px-3.5 py-3 text-base leading-6 outline-none placeholder:text-muted focus:border-ring focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)]" />
+          <div className="flex flex-wrap gap-2">
+            {L.ideas.map(i => <button key={i} type="button" onClick={() => type(i)} className="min-h-11 rounded-full border border-input px-4 text-small text-muted active:bg-raised">{i}</button>)}
           </div>
         </Field>
       </main>
@@ -295,23 +295,23 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
         {shown && <OutcomeReceipt outcome={shown} agent={agent} machine={machine} taken={nameError ?? L.missing.name} onRetry={stuck(shown) ? null : () => again(shown)} />}
         {missing ? (
           <>
-            <button type="button" disabled className={kitButtonClass({ variant: 'primary', className: 'w-full' })}>{missing.label}</button>
+            <button type="button" disabled className={kitButtonClass({ variant: 'primary', className: WHOLE })}>{missing.label}</button>
             {missing.body}
           </>
         ) : (
-          <button type="button" disabled={busy} onClick={() => void launch()} className={kitButtonClass({ variant: 'primary', className: 'w-full' })}>
+          <button type="button" disabled={busy} onClick={() => void launch()} className={kitButtonClass({ variant: 'primary', className: WHOLE })}>
             {busy
               ? <><Icon name="spinner" className="size-4 motion-safe:animate-spin" />{L.launching}</>
               : <>{isApple() && <Icon name="face" className="size-[18px]" />}{isApple() ? L.launchCheck : L.launchDevice}</>}
           </button>
         )}
-        {cancelled && <span role="status" className="text-center text-[12px] leading-4 text-destructive">{L.cancelled}</span>}
-        {!missing && project && <span className="text-center text-[12px] leading-4 text-muted">{L.summary(agent, modelName, machine, project.name)}</span>}
+        {cancelled && <span role="status" className="text-center text-meta text-destructive">{L.cancelled}</span>}
+        {!missing && project && <span className="text-center text-meta text-muted">{L.summary(agent, modelName, machine, project.name)}</span>}
       </div>
 
       {sheet === 'project' && (
         <Sheet labelledBy="launch-project" onClose={() => setSheet(null)}>
-          <h2 id="launch-project" className="text-base font-semibold">{L.project}</h2>
+          <h2 id="launch-project" className="text-heading font-semibold">{L.project}</h2>
           <Menu>
             {projects.map(p => (
               <MenuRow key={p.id} on={p.id === project?.id} onClick={() => chooseProject(p)} lead={<Dot state={offline ? 'off' : 'idle'} />}
@@ -323,20 +323,20 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
       {sheet === 'where' && project && (
         <Sheet labelledBy="launch-where" onClose={() => setSheet(null)}>
           <div>
-            <h2 id="launch-where" className="text-base font-semibold">{L.where}</h2>
-            <span className="text-[12px] leading-4 text-muted">{L.folders(project.name)}</span>
+            <h2 id="launch-where" className="text-heading font-semibold">{L.where}</h2>
+            <span className="text-meta text-muted">{L.folders(project.name)}</span>
           </div>
           <Menu>
             {folders.map((f, i) => {
               const why = !local(f) ? L.folder.elsewhere(f.label ?? f.machine, machine) : f.exists === false ? L.folder.missing(machine) : null;
               return (
                 <MenuRow key={`${f.machine}:${f.path}`} on={where.includes(f.path)} disabled={why !== null} onClick={() => toggleFolder(f.path)}
-                  lead={<Icon name={why === null && f.branch ? 'branch' : 'folder'} className="size-5 text-muted" />}
+                  lead={<Icon name={why === null && f.branch ? 'branch' : 'folder'} className="size-5 flex-none text-muted" />}
                   text={i === 0 ? L.projectFolder : base(f.path)} sub={why ?? f.branch ?? undefined} />
               );
             })}
           </Menu>
-          <span className="text-[12px] leading-4 text-muted">{L.folder.single}</span>
+          <span className="text-meta text-muted">{L.folder.single}</span>
         </Sheet>
       )}
       {sheet === 'model' && (
@@ -349,12 +349,15 @@ export function NewSession({ store, storage }: { store: MobileStore; storage?: S
   );
 }
 
+/** The foot's button: its words whole, on two lines when the text is large. */
+const WHOLE = 'w-full h-auto! min-h-12 py-2 whitespace-normal!';
+
 function Field({ label, htmlFor, aside, children }: { label: string; htmlFor?: string; aside?: ReactNode; children: ReactNode }) {
   const Tag = htmlFor ? 'label' : 'span';
-  const head = <Tag {...(htmlFor ? { htmlFor } : {})} className="text-[12px] font-medium text-muted">{label}</Tag>;
+  const head = <Tag {...(htmlFor ? { htmlFor } : {})} className="text-body font-semibold text-muted">{label}</Tag>;
   return (
     <div className="flex flex-col gap-1.5">
-      {aside ? <div className="flex items-center justify-between gap-2">{head}{aside}</div> : head}
+      {aside ? <div className="flex flex-wrap items-center justify-between gap-x-2">{head}{aside}</div> : head}
       {children}
     </div>
   );
@@ -364,28 +367,28 @@ function Field({ label, htmlFor, aside, children }: { label: string; htmlFor?: s
 function PickRow({ onClick, lead, text, sub, dim = false }: { onClick: () => void; lead: ReactNode; label: string; text: ReactNode; sub?: string | undefined; dim?: boolean }) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={onClick}
-      className={`flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-input bg-surface px-3 py-1.5 text-left ${dim ? 'opacity-60' : ''}`}>
+      className={`flex min-h-14 w-full items-center gap-3 rounded-control border border-input bg-surface px-3.5 py-2 active:bg-raised text-left ${dim ? 'opacity-60' : ''}`}>
       {lead}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body">{text}</span>
-        {sub && <small className="truncate text-[12px] text-muted">{sub}</small>}
+        <span className="line-clamp-3 text-base break-words">{text}</span>
+        {sub && <small className="line-clamp-3 text-meta break-words text-muted">{sub}</small>}
       </span>
-      <Icon name="down" className="size-4 text-muted" />
+      <Icon name="down" className="size-4 flex-none text-muted" />
     </button>
   );
 }
 
 function Menu({ children }: { children: ReactNode }) {
-  return <div className="flex max-h-[50vh] flex-col overflow-y-auto rounded-[10px] border border-line">{children}</div>;
+  return <div className="flex max-h-[50vh] flex-col overflow-y-auto rounded-card border border-line">{children}</div>;
 }
 
 function MenuRow({ on, disabled = false, onClick, lead, text, sub }: { on: boolean; disabled?: boolean; onClick: () => void; lead: ReactNode; text: string; sub?: string | undefined }) {
   return (
     <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick}
-      className="flex min-h-12 items-center gap-3 border-b border-line px-3.5 py-1.5 text-left text-[15px] last:border-b-0 aria-pressed:bg-raised disabled:opacity-45">
+      className="flex min-h-14 flex-none items-center gap-3 border-b border-line px-3.5 py-2 text-left text-base last:border-b-0 aria-pressed:bg-raised disabled:opacity-45">
       {lead}
-      <span className="flex min-w-0 flex-1 flex-col"><span className="truncate">{text}</span>{sub && <small className="truncate text-[12px] text-muted">{sub}</small>}</span>
-      {on && <Icon name="check" className="size-4" />}
+      <span className="flex min-w-0 flex-1 flex-col"><span className="[overflow-wrap:anywhere]">{text}</span>{sub && <small className="text-meta [overflow-wrap:anywhere] text-muted">{sub}</small>}</span>
+      {on && <Icon name="check" className="size-4 flex-none" />}
     </button>
   );
 }

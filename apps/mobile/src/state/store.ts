@@ -3,17 +3,18 @@
 import { useSyncExternalStore } from 'react';
 import {
   AdoptFailureSchema, PhoneClientMessageSchema, withOlderPhonePrefs, type PhoneSessionOrder, type Assertion, type DeviceKind, type DevicePrefs, type PcAction, type PhoneFolder, type PhoneLaunch, type OperationReason, type ProjectColor, type AttachmentRef, type CapabilitiesByTool, type Credential, type ImageUpload, type PhoneClientMessage, type PhonePending, type PhoneServerMessage,
-  type ModelRefusal, type PhoneChecklist, type PhoneModelChoice, type PhoneProject, type PhoneRigRow, type PhoneSlashCommand, type PhoneSession, type PhoneTask, type PushSubscription, type ThreadItem, type BrainChoice, type PhoneRoleProposal, type RoleChoice, type PhoneHarnessUsage, type HumanAsk, type HumanAnswer, type HumanChannel, type PhoneRigAction, type PhoneForgeAction, type PhoneRoutine, type PhoneRoutineDetail
+  type ModelRefusal, type PhoneModelChoice, type PhoneProject, type PhoneRigRow, type PhoneSlashCommand, type PhoneSession, type PhoneTask, type PushSubscription, type ThreadItem, type BrainChoice, type PhoneRoleProposal, type RoleChoice, type PhoneHarnessUsage, type HumanAsk, type HumanAnswer, type HumanChannel, type PhoneRigAction, type PhoneRoutine, type PhoneRoutineDetail
 } from '@ledge/protocol';
 import type { PhoneLink } from '../link/link';
 import { getAssertion } from '../link/webauthn';
 import { adoptRuns } from '../model/sessionEnd';
 import { currentFailure, type AdoptFailed } from '../model/adopt';
+import { partialOf, sessionOfAddress, stillOffered } from '../missions/model';
 import { createImages } from './images';
 import type { ActionResult } from './actionResult';
 import { PC_STALL_MS, pcFailed, pcProgress, pcRunning, pcSnapshot, type PcRun } from './pc';
 import { clearOps, expectKey, isLive, isNew, loadOps, newOperationId, pruneOps, resendable, saveOps, UNCERTAIN_MS, type Op, type OpMessage } from './operations';
-import { clearLastState, loadLastState, loadReads, saveLastState, saveReads } from './persist';
+import { clearLastState, dropLeftOvers, loadLastState, loadReads, saveLastState, saveReads } from './persist';
 
 /** `loading`: asked, not answered yet. `gone`: the PC no longer knows the session. */
 export interface ThreadState {
@@ -37,7 +38,7 @@ export interface MobileState {
   /** `id`, `kind`, `name`: this device as the PC knows it (absent from an older PC; `name` absent: none given yet). */
   device: { confirm: boolean; /** Its passkey can bring it back after a reinstall: without it, « Mettre à jour la passkey ». */ recover?: true; push?: 'on' | 'off' | 'stale' | 'unavailable'; chat?: true; contextNear?: number; id?: string; kind?: DeviceKind; name?: string; /** This device's own settings (`daemon.settings`). */ prefs?: DevicePrefs } | null;
   /** `update`: the PC can install a version and restart; `restart`: it can restart (both absent from daemons before 0.27.0). */
-  daemon: { version: string; name: string; boot?: string; models?: true; update?: true; restart?: true; checklist?: true; sessionClose?: true; /** Takes `session.adopt` (« Rattacher à Ledge »). */ adopt?: true; terminal?: true; terminalInput?: true; commands?: true; /** Takes `session.broadcast` (« Écrire au groupe »). */ broadcast?: true; /** Answers `openrig.row`. */ rigRows?: true; /** Sends `projects` and places sessions in them: the iPad's Atelier. */ atelier?: true; /** Takes `device.prefs` and `context.set` (Réglages). */ settings?: true; /** Takes `project.*` (Réglages › Projets). */ projectEdit?: true; /** Browses its folders and adds them to projects. */ projectFolders?: true; /** Sends `usage.state`. */ usage?: true; /** Answers `openrig.asks` (« À toi »). */ openrig?: true; /** Answers the `rigs.*` reads and takes their actions (M4, the Rigs tab). */ rigs?: true; /** Takes `session.launch` (« Nouvelle session »). */ launch?: true; /** Keeps the device's conversations 7 days (M3 Q33). */ conversations?: true; /** Answers `forge.state` and `forge.detail`, takes `forge.act` (M5, the MR/PR tab). */ forge?: true; /** Issue #16: sends `sessionOrder`, takes `session.order`. */ sessionOrder?: true; /** #40 D2: takes `task.answer` (a decision answered in its thread). */ taskAnswer?: true } | null;
+  daemon: { version: string; name: string; boot?: string; models?: true; update?: true; restart?: true; sessionClose?: true; /** Takes `session.adopt` (« Rattacher à Ledge »). */ adopt?: true; terminal?: true; terminalInput?: true; commands?: true; /** Takes `session.broadcast` (« Écrire au groupe »). */ broadcast?: true; /** Answers `openrig.row`. */ rigRows?: true; /** Sends `projects` and places sessions in them: the iPad's Atelier. */ atelier?: true; /** Takes `device.prefs` and `context.set` (Réglages). */ settings?: true; /** Takes `project.*` (Réglages › Projets). */ projectEdit?: true; /** Browses its folders and adds them to projects. */ projectFolders?: true; /** Sends `usage.state`. */ usage?: true; /** Answers `openrig.asks` (« À toi »). */ openrig?: true; /** Answers `mockups.list` and `mockup.open` (src/mockups/client.ts). */ mockups?: true; /** Answers the `rigs.*` reads and takes their actions (M4, the Rigs tab). */ rigs?: true; /** Takes `session.launch` (« Nouvelle session »). */ launch?: true; /** Keeps the device's conversations 7 days (M3 Q33). */ conversations?: true; /** Issue #16: sends `sessionOrder`, takes `session.order`. */ sessionOrder?: true; /** #40 D2: takes `task.answer` (a decision answered in its thread). */ taskAnswer?: true; /** Answers `pairs.watch` and `pair.show` (the Atelier's links). */ pairs?: true; missions?: true } | null;
   /** The user's projects, in their order (`daemon.atelier`): the Atelier's rooms. Kept for an offline start; empty from an older PC. */
   projects: PhoneProject[];
   /** Issue #16: this PC's sessions in the order the person chose, by project id ('' for « Sans projet »); null from an older PC. */
@@ -70,8 +71,6 @@ export interface MobileState {
   ops: Record<string, Op>;
   /** The tasks Ledge gave, by id: the open ones and those closed lately, not put away. Never cached. */
   tasks: Map<string, PhoneTask>;
-  /** Each session's full checklist, as `session.checklist` sent it (null: it has none now). Never cached. */
-  checklists: Map<string, PhoneChecklist | null>;
   /** The PC's daemon updating or restarting, as this phone follows it; null when nothing runs nor just ended. Never cached. */
   pc: PcRun | null;
   /** This PC's harness limits (`usage.state`, `daemon.usage`): null until it sends them. Never cached. */
@@ -124,8 +123,6 @@ export type ConfirmRequest = { purpose: 'register' } | { purpose: 'decide'; id: 
   | { purpose: 'rig'; qitem: string; answer: HumanAnswer }
   /** An OpenRig action that stops something or drops the prompts (`rigs.act`), or a change of seats that removes one (`rigs.seats`), bound to it. */
   | { purpose: 'rigs'; rigAct: PhoneRigAction } | { purpose: 'rigs'; rigSeats: { rig: string; seats: Record<string, number> } }
-  /** An action on a pull or merge request (`forge.act`), bound to that request and that exact action, text included (Q54). */
-  | { purpose: 'forge'; forge: { prId: string; action: PhoneForgeAction } }
   /** « Activer » on a routine a session asked for (`routine.cmd` `approve`), bound to it and to the key of what the phone showed. */
   | { purpose: 'routine'; routine: string; routineKey: string; routineOthers?: RoutineRef[] };
 
@@ -191,9 +188,12 @@ export interface MobileStore {
    * but « Vu » carries the device's assertion over that exact answer. The op's id, or null when nothing was sent (not ready, a PC without
    * `daemon.openrig`, an answer to that ask still on its way). Its end lands on the op (`rig`).
    */
-  answerAsk(qitemId: string, answer: HumanAnswer, opts?: { assertion?: Assertion }): string | null;
+  answerAsk(qitemId: string, answer: HumanAnswer, opts?: { assertion?: Assertion; partial?: () => boolean }): string | null;
+  /** Whether the ask still offers this answer (`stillOffered`), checked again before each send. `partial`: what a screen knows of the seat's
+   *  session beyond its address. */
+  mayAnswer(qitemId: string, answer: HumanAnswer, partial?: () => boolean): boolean;
   /** Sends again, as itself, this phone's answer to the ask `qitemId` whose outcome is unknown: the PC applies it once. False when there is none. */
-  resendAsk(qitemId: string): boolean;
+  resendAsk(qitemId: string, partial?: () => boolean): boolean;
   /** Asks the PC for a routine whole (`routine.show`), once until it changes; it lands in `getState().routineDetails`. */
   showRoutine(id: string): void;
   /** Forgets what was shown of a routine and asks it again: an approval refused as `stale` (card 32) reads the new version. */
@@ -319,6 +319,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     if (s) set({ adoptLost: { ...state.adoptLost, [id]: { kind, state: s.state, adopting: !!s.adopting, ...(cancel ? { cancel: true as const } : {}) } } });
   };
   const adoptEnded = (id: string) => { if (id in state.adoptFailures) { const { [id]: _drop, ...rest } = state.adoptFailures; set({ adoptFailures: rest }); } };
+  dropLeftOvers(storage);
   const last = loadLastState(storage);
   let state: MobileState = {
     sessions: new Map((last?.sessions ?? []).map(s => [s.id, s])),
@@ -350,7 +351,6 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     routines: null,
     routineDetails: {},
     roleProposals: {},
-    checklists: new Map(),
     pc: null
   };
   let reads = loadReads(storage);
@@ -388,6 +388,8 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
   let previewsDirty = false;
   let closed = false;
   const expirers = new Set<() => void>();
+  /** Each ask as it was last given, those that left the list too: an answer is checked against it before it goes. */
+  const askSeen = new Map<string, HumanAsk>();
   /** An operation under way, by what it is about: a second tap shares the first. */
   const pendingActions = new Map<string, Promise<ActionResult>>();
   /** The `prepareConfirm` waiting for its challenge. */
@@ -465,10 +467,15 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     if (t) threads.set(id, { ...t, status: 'gone' });
   };
 
+  function mayAnswer(qitemId: string, answer: HumanAnswer, partial?: () => boolean): boolean {
+    const ask = askSeen.get(qitemId);
+    return stillOffered(ask, answer, !!partial?.() || (!!ask && partialOf(sessionOfAddress(state.sessions.values(), ask.from.seat))));
+  }
+
   /** Sends again the uncertain operations `pick` keeps and `resendable` allows, oldest first, each as itself. */
   function resend(pick: (o: Op) => boolean) {
     const now = Date.now();
-    const live = Object.values(state.ops).filter(o => pick(o) && resendable(o, boot, now)).sort((a, b) => a.at.localeCompare(b.at));
+    const live = Object.values(state.ops).filter(o => pick(o) && resendable(o, boot, now) && (o.message.type !== 'openrig.answer' || mayAnswer(o.message.qitemId, o.message.answer))).sort((a, b) => a.at.localeCompare(b.at));
     if (!live.length) return;
     const ops = { ...state.ops };
     for (const o of live) ops[o.op] = { ...o, phase: 'sending' };
@@ -525,12 +532,11 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         if (bootChanged) { modelAsks.clear(); commandAsks.clear(); rigAsks.clear(); }
         const pc = pcSnapshot(state.pc, m.daemon);
         if (!pcRunning(pc)) stopPcWatch();
-        const checklists = new Map([...state.checklists].filter(([id]) => sessions.has(id)));
         // An adoption's state against the PC's now (review-qa, 2026-12-01): a failure goes once its session moved on or is gone,
         // an unanswered click's line goes, and the claim to an adoption's toast holds only while the PC shows it under way.
         const adoptFailures = Object.fromEntries(Object.entries(state.adoptFailures).filter(([id, f]) => { const s = sessions.get(id); return !!s && !!currentFailure(f, s.state); }));
         for (const id of [...adoptAsked]) if (!sessions.get(id)?.adopting && !adoptLive(id)) adoptAsked.delete(id);
-        set({ sessions, previews, threads, checklists, capabilities: m.capabilities, device: m.device ?? null, daemon: m.daemon, projects: m.projects ?? [], sessionOrder: m.sessionOrder ?? null, fresh: true, syncedAt: now, pc, modelFailures: failuresKept(state.modelFailures, state.sessions, sessions), adoptFailures, adoptLost: {}, ...(bootChanged ? { models: {}, commands: {} } : {}) });
+        set({ sessions, previews, threads, capabilities: m.capabilities, device: m.device ?? null, daemon: m.daemon, projects: m.projects ?? [], sessionOrder: m.sessionOrder ?? null, fresh: true, syncedAt: now, pc, modelFailures: failuresKept(state.modelFailures, state.sessions, sessions), adoptFailures, adoptLost: {}, ...(bootChanged ? { models: {}, commands: {} } : {}) });
         persist();
         // OpenRig's asks, once per link: the PC then pushes them whole at each change (the Rigs tab's « Demandes » and its amber badge).
         if (m.daemon.openrig && !asksAsked && ready()) { asksAsked = true; send({ type: 'openrig.asks' }); }
@@ -597,6 +603,7 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         set({ tasks: new Map(m.tasks.map(x => [x.id, x])) });
         return;
       case 'openrig.asks':
+        for (const a of m.asks) askSeen.set(a.id, a);
         set({ asks: m.asks, asksChannel: { channel: m.channel, partial: m.partial === true, truncated: m.truncated === true } });
         break;
       case 'openrig.answered': {
@@ -649,15 +656,10 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         const threads = new Map(state.threads);
         gone(threads, m.id);
         if (m.id in reads) { const { [m.id]: _drop, ...rest } = reads; reads = rest; saveReads(reads, storage); }
-        const checklists = new Map(state.checklists);
-        checklists.delete(m.id);
-        set({ sessions, previews, threads, checklists, syncedAt: now });
+        set({ sessions, previews, threads, syncedAt: now });
         persist();
         return;
       }
-      case 'session.checklist':
-        set({ checklists: new Map(state.checklists).set(m.id, m.checklist) });
-        return;
       case 'session.pending': {
         const s = state.sessions.get(m.id);
         if (!s) return;
@@ -819,7 +821,8 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
     previewsDirty = false;
     clearLastState(storage);
     clearOps(storage);
-    set({ sessions: new Map(), threads: new Map(), previews: new Map(), capabilities: null, device: null, daemon: null, projects: [], sessionOrder: null, fresh: false, syncedAt: null, ops: {}, tasks: new Map(), checklists: new Map(), pc: null, models: {}, commands: {}, rigRows: {}, modelFailures: {}, adoptFailures: {}, adoptLost: {}, adoptNotice: null, folderListing: null, recentFolders: null, projectFolders: {}, usage: null, usageAlert: null, asks: null, asksChannel: null, routines: null, routineDetails: {} });
+    askSeen.clear();
+    set({ sessions: new Map(), threads: new Map(), previews: new Map(), capabilities: null, device: null, daemon: null, projects: [], sessionOrder: null, fresh: false, syncedAt: null, ops: {}, tasks: new Map(), pc: null, models: {}, commands: {}, rigRows: {}, modelFailures: {}, adoptFailures: {}, adoptLost: {}, adoptNotice: null, folderListing: null, recentFolders: null, projectFolders: {}, usage: null, usageAlert: null, asks: null, asksChannel: null, routines: null, routineDetails: {} });
     modelAsks.clear(); commandAsks.clear(); rigAsks.clear();
     stopPcWatch();
   }
@@ -860,15 +863,17 @@ export function createStore(link: PhoneLink, storage?: Storage): MobileStore {
         s.state === 'working' ? { midTurn: true } : {});
     },
 
+    mayAnswer,
+
     answerAsk(qitemId, answer, opts = {}) {
-      if (!state.daemon?.openrig) return null;
-      // One answer to an ask at a time: a second tap while the first goes (or may have gone) sends nothing.
-      if (Object.values(state.ops).some(o => o.message.type === 'openrig.answer' && o.message.qitemId === qitemId && isLive(o.phase))) return null;
+      if (!state.daemon?.openrig || !mayAnswer(qitemId, answer, opts.partial)) return null;
+      // One answer to an ask at a time: a second tap while the first goes (or may have gone) sends nothing. One OpenRig took leaves the way to the next question.
+      if (Object.values(state.ops).some(o => o.message.type === 'openrig.answer' && o.message.qitemId === qitemId && isLive(o.phase) && !o.rig?.ok)) return null;
       return write(op => ({ type: 'openrig.answer', op, qitemId, answer, ...(opts.assertion ? { assertion: opts.assertion } : {}) }));
     },
 
-    resendAsk(qitemId) {
-      const mine = (o: Op) => o.phase === 'uncertain' && o.message.type === 'openrig.answer' && o.message.qitemId === qitemId;
+    resendAsk(qitemId, partial) {
+      const mine = (o: Op) => o.phase === 'uncertain' && o.message.type === 'openrig.answer' && o.message.qitemId === qitemId && mayAnswer(qitemId, o.message.answer, partial);
       if (!ready() || !Object.values(state.ops).some(mine)) return false;
       resend(mine);
       return true;
@@ -1246,6 +1251,9 @@ function detailsKept(details: MobileState['routineDetails'], routines: readonly 
   const kept = Object.entries(details).filter(([id, d]) => d !== 'gone' && keys.get(id) === d.key);
   return kept.length === Object.keys(details).length ? details : Object.fromEntries(kept);
 }
+
+/** Whether OpenRig's list of asks holds them all: one missing from it is then settled. */
+export const wholeAsks = (s: Pick<MobileState, 'asksChannel'>): boolean => s.asksChannel?.channel.state === 'ready' && !s.asksChannel.partial && !s.asksChannel.truncated;
 
 /** The store's state in a component, re-rendered on every change. */
 export function useMobile(store: MobileStore): MobileState {

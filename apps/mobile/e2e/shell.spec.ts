@@ -1,5 +1,5 @@
-// The app's shell (docs/mockups/ledge-mobile-refonte/m0-socle.html): on a phone, the header and the five tabs, the tabs whose
-// data the PC does not send yet, Réglages over the tab it was opened from, the banner of a relay out of reach; on an iPad,
+// The app's shell (docs/mockups/ledge-mobile-refonte/m0-socle.html): on a phone, the home's head and the three tabs, the tab whose
+// data the PC does not send yet, Réglages over the home, the banner of a relay out of reach; on an iPad,
 // the rail and the two panes. Light and dark.
 // SHOTS=<dir> saves a capture of each screen there; compare with captures/ledge-mobile-refonte-m0-s*.png.
 import { devices, expect, test, type Page } from '@playwright/test';
@@ -34,17 +34,18 @@ async function pair(page: Page, theme: 'dark' | 'light') {
   await page.getByRole('link', { name: copy.compare.seePending }).click();
 }
 const nav = (page: Page, label: string = copy.nav.label) => page.getByRole('navigation', { name: label });
-// A tab's name is its label, then its badge's count when it has one.
-const tab = (page: Page, name: string, label?: string) => nav(page, label).getByRole('link', { name: new RegExp(`^${name}( \\d+\\+?)?$`) });
+// A tab's name is its label, then what waits there when it has a badge.
+const tab = (page: Page, name: string, label?: string) => nav(page, label).getByRole('link', { name: new RegExp(`^${name}(,.*)?$`) });
 
 test.describe('« Retour » on a phone', () => {
   test.use(iPhone13);
-  test('stays in the tab: a thread found again after Rigs goes back to the Sessions list', async ({ page }) => {
+  test('stays in the tab: a thread found again after OpenRig goes back to Agents', async ({ page }) => {
     await pair(page, 'dark');
     const screen = page.locator('[data-route]');
     await page.locator('a[href^="#/thread/"]').first().click();
     await expect(screen).toHaveAttribute('data-route', 'thread');
-    await tab(page, copy.nav.rigs).click();
+    await expect(nav(page)).toHaveCount(0);
+    await page.evaluate(() => { location.hash = '#/rigs'; });
     await expect(screen).toHaveAttribute('data-route', 'rigs');
     await tab(page, copy.nav.sessions).click();
     await expect(screen).toHaveAttribute('data-route', 'thread');
@@ -57,40 +58,36 @@ test.describe('« Retour » on a phone', () => {
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`on a phone, ${theme}`, () => {
     test.use(iPhone13);
-    test('three tabs, the tabs without data, Réglages over the tab, a relay out of reach', async ({ page }) => {
+    test('three tabs, the tabs without data, Réglages over the home, a relay out of reach', async ({ page }) => {
       await pair(page, theme);
-      // Sessions first (#40 D6), its badge in red for the permission waiting; the host pill says the PC answers.
+      // Agents first, its badge counting the agent who waits.
       await expect(page.locator('[data-route]')).toHaveAttribute('data-route', 'sessions');
-      await expect(nav(page).getByRole('link')).toHaveText([/^Sessions/, 'MR/PR', 'Rigs']);
+      await expect(nav(page).getByRole('link')).toHaveText([/^Agents/, 'Atelier', 'OpenRig']);
       await expect(tab(page, copy.nav.sessions)).toHaveAttribute('aria-current', 'page');
-      await expect(tab(page, copy.nav.sessions).locator('[data-badge="red"]')).toHaveText('1');
-      await expect(page.locator('[data-host="online"]')).toHaveText(PC_NAME);
+      await expect(tab(page, copy.nav.sessions).locator('[data-badge]')).toHaveText('1');
       const bar = (await nav(page).boundingBox())!;
       expect.soft(bar.y + bar.height).toBeCloseTo(page.viewportSize()!.height, 0);
       await shot(page, `phone-sessions-${theme}`);
 
-      // §3 · MR/PR and Rigs before the PC sends them.
-      await tab(page, copy.nav.prs).click();
-      await expect(page.getByRole('heading', { name: copy.prs.notSent(PC_NAME) })).toBeVisible();
-      await shot(page, `phone-prs-${theme}`);
+      // §3 · Rigs before the PC sends them.
       await tab(page, copy.nav.rigs).click();
       await expect(page.getByRole('heading', { name: copy.rigs.notSent(PC_NAME) })).toBeVisible();
       await shot(page, `phone-rigs-${theme}`);
 
-      // §5 · Réglages from the gear, over Rigs: back, the tabs stay, Rigs lit.
-      await tab(page, copy.nav.rigs).click();
+      // Réglages from the home: its own way back, no tabs.
+      await tab(page, copy.nav.sessions).click();
       await page.getByRole('link', { name: copy.nav.settings, exact: true }).click();
       await expect(page.getByRole('heading', { name: copy.nav.settings, level: 1 })).toBeVisible();
-      await expect(tab(page, copy.nav.rigs)).toHaveAttribute('aria-current', 'page');
+      await expect(nav(page)).toHaveCount(0);
       await shot(page, `phone-settings-${theme}`);
+      await page.locator('a[data-back]').click();
 
-      // §4 · The relay out of reach: the pill turns amber, the banner opens the tab, the last known state stays.
-      await tab(page, copy.nav.sessions).click();
+      // §4 · The relay out of reach: the banner opens the tab, the last known state stays and is dated.
       await h.stopRelay();
       const strip = page.locator('[data-strip="relay"]');
       await expect(strip).toBeVisible({ timeout: 20_000 });
       await expect(strip).toContainText(copy.compare.relayTitle);
-      await expect(page.locator('[data-host="offline"]')).toHaveText(copy.host.offline(PC_NAME));
+      await expect(page.locator('.pane-head')).toContainText(copy.link.lastKnownAt('').trim());
       await shot(page, `phone-relay-${theme}`);
       await h.startRelay();
       await expect(strip).toBeHidden({ timeout: 20_000 });
@@ -103,11 +100,11 @@ for (const theme of ['dark', 'light'] as const) {
       await pair(page, theme);
       const rail = nav(page);
       // No Ledge in the rail any more (#40 D6, card 10).
-      await expect(rail.getByRole('link')).toHaveText([/^Sessions/, 'MR/PR', 'Rigs', 'Réglages']);
+      await expect(rail.getByRole('link')).toHaveText([/^Agents/, 'Atelier', 'OpenRig', 'Réglages']);
       await expect(rail.getByRole('button', { name: 'Ledge' })).toHaveCount(0);
       const box = (await rail.boundingBox())!;
       expect.soft(box.x).toBe(0);
-      expect.soft(box.width).toBe(76);
+      expect.soft(box.width).toBe(84);
       expect.soft(box.height).toBe(page.viewportSize()!.height);
       await expect(page.getByRole('heading', { name: copy.split.agent.title })).toBeVisible();
       await shot(page, `tablet-sessions-${theme}`);
@@ -117,11 +114,11 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.getByRole('heading', { name: copy.rigs.notSent(PC_NAME) })).toBeVisible();
       await expect(page.getByRole('heading', { name: copy.rigs.pane.title })).toBeVisible();
       const list = (await page.locator('.split-list').boundingBox())!;
-      expect.soft(list.x).toBe(76);
-      expect.soft(list.width).toBe(380);
+      expect.soft(list.x).toBe(84);
+      expect.soft(list.width).toBe(372);
       await shot(page, `tablet-rigs-${theme}`);
 
-      // Réglages at the bottom of the rail: one column, centred.
+      // Réglages at the bottom of the rail: its list, and its first page beside it.
       await rail.getByRole('link', { name: copy.nav.settings, exact: true }).click();
       await expect(rail.getByRole('link', { name: copy.nav.settings, exact: true })).toHaveAttribute('aria-current', 'page');
       await shot(page, `tablet-settings-${theme}`);
@@ -136,22 +133,18 @@ test.describe('in English, on a phone', () => {
     const en = copyFor('en');
     await pair(page, 'light');
     await page.getByRole('link', { name: copy.nav.settings, exact: true }).click();
+    await page.getByRole('link', { name: new RegExp(`^${copy.settings.sections.appearance}`) }).click();
     await page.getByRole('group', { name: copy.settings.lang }).getByText('English').click();
-    await expect(page.getByRole('heading', { name: en.nav.settings, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: en.settings.sections.appearance, level: 1 })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(nav(page, en.nav.label).getByRole('link')).toHaveText([/^Sessions/, 'MR/PR', 'Rigs']);
-    // Theme and language sit at their natural width, on the left of the section (m0-langue.html, §1).
-    const section = await page.getByRole('heading', { name: en.settings.appearance, level: 2 }).locator('..').boundingBox();
-    for (const name of [en.settings.theme, en.settings.lang]) {
-      const box = await page.getByRole('group', { name }).boundingBox();
-      expect(box!.x).toBe(section!.x);
-      expect(box!.width).toBeLessThan(section!.width * 0.8);
-    }
     await shot(page, 'phone-settings-en');
     await page.reload();
+    await expect(page.getByRole('heading', { name: en.settings.sections.appearance, level: 1 })).toBeVisible();
+    await page.locator('a[data-back]').click();
     await expect(page.getByRole('heading', { name: en.nav.settings, level: 1 })).toBeVisible();
-    await tab(page, en.nav.sessions, en.nav.label).click();
+    await page.locator('a[data-back]').click();
     await expect(page.locator('[data-route]')).toHaveAttribute('data-route', 'sessions');
+    await expect(nav(page, en.nav.label).getByRole('link')).toHaveText([/^Agents/, 'Atelier', 'OpenRig']);
     await shot(page, 'phone-sessions-en');
     await tab(page, en.nav.rigs, en.nav.label).click();
     await expect(page.getByRole('heading', { name: en.rigs.notSent(PC_NAME) })).toBeVisible();

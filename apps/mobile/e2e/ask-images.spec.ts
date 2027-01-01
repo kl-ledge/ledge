@@ -45,8 +45,8 @@ async function opened(page: Page, theme: string) {
   await h.pc.code();
   await page.getByRole('button', { name: c.compare.same }).click();
   h.pc.ok();
-  await page.getByRole('link', { name: 'Voir les sessions' }).click();
-  await page.getByRole('navigation', { name: c.nav.label }).getByRole('link', { name: /^Rigs/ }).click();
+  await page.getByRole('link', { name: 'Voir les agents' }).click();
+  await page.getByRole('navigation', { name: c.nav.label }).getByRole('link', { name: /^OpenRig/ }).click();
   await page.getByRole('link', { name: 'Maquette de l’export CSV' }).click();
 }
 

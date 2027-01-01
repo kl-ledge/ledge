@@ -109,6 +109,28 @@ describe('staticRoutes', () => {
     expect(r.headers['content-type']).toBe('text/javascript; charset=utf-8');
   });
 
+  it('serves the mockup frame, and it alone, with its own sandboxed policy', async () => {
+    fs.writeFileSync(path.join(dir, 'root', 'mockup-frame.html'), '<!doctype html><title>frame</title>');
+    const port = await start();
+    const csp = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline' data: blob:; img-src data: blob:; " +
+      "font-src data: blob:; media-src data: blob:; connect-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
+    for (const p of ['/mockup-frame.html', '/mockup-frame.html?v=1', '/mockup%2Dframe.html']) {
+      const r = await get(port, p);
+      expect(r.body, p).toContain('<title>frame</title>');
+      expect(r.headers['content-security-policy'], p).toBe(csp);
+      expect(r.headers['connection-allowlist'], p).toBe('()');
+      expect(r.headers['x-dns-prefetch-control'], p).toBe('off');
+      expect(r.headers['referrer-policy'], p).toBe('no-referrer');
+      expect(r.headers['cache-control'], p).toBe('no-cache');
+    }
+    for (const p of ['/', '/index.html', '/mockup-frame', '/assets/mockup-frame.html', '/LICENSE.txt']) {
+      const r = await get(port, p);
+      expect(r.headers['content-security-policy'], p).toContain("script-src 'self';");
+      expect(r.headers['content-security-policy'], p).not.toContain('unsafe-inline');
+      expect(r.headers['connection-allowlist'], p).toBeUndefined();
+    }
+  });
+
   it('puts the CSP and hardening headers on every response', async () => {
     const port = await start();
     const csp =

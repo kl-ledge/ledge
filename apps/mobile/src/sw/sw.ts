@@ -7,6 +7,7 @@
 // marker in `ledge-meta` names, and moves it only on { type: 'accept' }.
 import { fingerprintOf, hexOf, type FileHash } from './fingerprint';
 import type { PushPayload } from '@ledge/protocol';
+import { MOCKUP_FRAME_HEADERS, MOCKUP_FRAME_PATH } from '@ledge/protocol/mockup-frame';
 import { NOTIFY, notifyLang, notifyText, type NotifyLang } from './notify';
 import type { BuildAnswer, BuildInfo } from './types';
 
@@ -144,6 +145,8 @@ async function activate(): Promise<void> {
 async function answer(request: Request, path: string): Promise<Response> {
   const name = await accepted();
   const hit = (await caches.has(name)) ? await (await caches.open(name)).match(path) : undefined;
+  // The hash covers a file's bytes, not its headers, and the mockup frame's sandbox is one: it is this worker's, whatever the relay sent.
+  if (hit && path === MOCKUP_FRAME_PATH) return new Response(await hit.arrayBuffer(), { headers: { ...MOCKUP_FRAME_HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
   return hit ?? fetch(request);
 }
 

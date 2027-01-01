@@ -1,7 +1,12 @@
 import { MESSAGE_MAX } from '@ledge/protocol';
-import { prsEn } from './copy.prs.en';
+import { agentsEn } from './copy.agents.en';
+import { mockupsEn } from './copy.mockups.en';
+import { pairsEn } from './copy.pairs.en';
+import { chatEn } from './copy.chat.en';
+import { missionsEn } from './copy.missions.en';
 import { rigsEn } from './copy.rigs.en';
 import { routinesEn } from './copy.routines.en';
+import { settingsEn } from './copy.settings.en';
 
 import type { Copy, Model } from './copy';
 
@@ -82,7 +87,7 @@ export const en: Copy = {
       answeredAt: (who: string, time: string, draft: boolean) => `${who} · Answered at ${time}. ${draft ? 'Your draft was not sent.' : 'No new answer was sent.'}`,
       gone: (who: string, draft: boolean) => `${who}.${draft ? ' Your draft was not sent.' : ''}`
     },
-    seeSessions: 'See the sessions',
+    seeSessions: 'See the agents',
     keys: 'Y / N on the keyboard',
     line: { permission: 'Allow a command' },
     openThread: 'Open the thread',
@@ -121,13 +126,18 @@ export const en: Copy = {
       not_installed: { title: (machine: string) => `OpenRig is not installed on ${machine}.`, body: 'Your projects’ sessions still come here.' }
     }
   },
+  home: agentsEn,
+  mockups: mockupsEn,
+  pairs: pairsEn,
+  chat: chatEn,
+  missions: missionsEn,
   nav: {
     label: 'Main navigation',
     /** The three tabs (#40 D6), the rail's Atelier and Settings (m0-socle.html, §1 and §2). */
-    sessions: 'Sessions', prs: 'MR/PR', rigs: 'Rigs', atelier: 'Atelier', settings: 'Settings',
+    sessions: 'Agents', rigs: 'OpenRig', atelier: 'Atelier', settings: 'Settings',
     /** « Back », named after the screen it leads to; plain when that screen is not known (after a reload). */
     back: 'Back',
-    backTo: { sessions: 'Back to sessions', prs: 'Back to MR and PR', rigs: 'Back to rigs', atelier: 'Back to the atelier', thread: 'Back to the thread', terminal: 'Back to the terminal', request: 'Back to the request', connection: 'Back to settings', rig: 'Back to the rig', kernel: 'Back to the kernel', max: 'Back to Max' } as Partial<Record<string, string>>
+    backTo: { teams: 'Back to teams', mission: 'Back to the mission', sessions: 'Back to agents', rigs: 'Back to OpenRig', atelier: 'Back to the atelier', thread: 'Back to the thread', terminal: 'Back to the terminal', request: 'Back to the request', connection: 'Back to settings', rig: 'Back to the rig', kernel: 'Back to the kernel', max: 'Back to Max' } as Partial<Record<string, string>>
   },
   images: {
     attach: 'Attach an image', remove: 'Remove image', tooLarge: 'Image too large, even reduced', notImage: 'This file is not an image', max: '5 images per message at most',
@@ -147,37 +157,13 @@ export const en: Copy = {
       stale: (n) => `${n} was not moved: the list changed meanwhile. Try again.`,
       ordinal: (i) => String(i)
     },
-    filter: { label: 'Filter the sessions', all: 'All', waiting: 'Waiting', working: 'Working' },
     rigGroup: (name: string) => `Rig ${name}`,
-    line: {
-      permission: 'permission requested', working: 'working', idle: 'available', error: 'error',
-      ended: (when: string) => `ended ${when}`, endedPlain: 'ended',
-      thinking: 'Thinking…'
-    },
     kids: (n: number) => `+${n}`,
     kidsLabel: (n: number) => (n === 1 ? '1 sub-agent at work' : `${n} sub-agents at work`),
-    filterEmpty: 'Nothing is waiting for you.',
-    filterEmptyBody: (working: number) => `No session asks for your decision. ${working} ${working === 1 ? 'is' : 'are'} working.`,
-    seeAll: 'See all',
-    emptyWorking: {
-      title: 'No session is working.',
-      waiting: (n: number) => (n === 1 ? '1 is waiting for your decision.' : `${n} are waiting for your decision.`),
-      idle: 'They are all available or ended.'
-    },
-    seeWaiting: 'See waiting',
-    mode: { label: 'Sessions view', list: 'List', atelier: 'Atelier' },
-    groupBy: { label: 'Group by', projects: 'Projects', rigs: 'Rigs' },
-    helpersHide: 'Hide sub-agents', helpersShow: 'Show sub-agents',
-    outsideRig: 'Outside a rig', rigTag: 'rig', kernelTag: 'OpenRig',
-    seats: (n: number) => (n === 1 ? '1 seat' : `${n} seats`),
-    deskTitle: 'Ledge’s desk',
     seatOf: (role: string, rig: string) => `seat ${role} · ${rig}`,
-    new: 'New', newSession: 'New session',
     view: { label: 'Session view', thread: 'Thread', terminal: 'Terminal' },
     more: 'More actions',
     moreOf: (bot: string) => `More actions for ${bot}`,
-    tools: (n: number) => (n === 1 ? '1 tool' : `${n} tools`),
-    toolsNamed: (n: number, names: string) => `${n === 1 ? '1 tool' : `${n} tools`} · ${names}`,
     toolStatus: { running: 'running', success: 'done', failed: 'failed', unknown: 'state unknown' },
     foot: (bot: string) => `${bot}'s state`,
     requestBelow: 'Request below',
@@ -187,7 +173,6 @@ export const en: Copy = {
     sheet: {
       label: (bot: string) => `Actions for ${bot}`,
       writeGroup: (group: string) => `Write to the group ${group}`,
-      planCount: (done: number, total: number) => `${done} / ${total}`,
       interruptNote: 'Interrupting does not undo actions already done.',
       faceId: 'Face ID'
     },
@@ -263,7 +248,7 @@ export const en: Copy = {
     chip: (what: string) => `Model and effort: ${what}`,
   },
   detail: {
-    back: 'Back to the sessions',
+    back: 'Back to the agents',
     heading: { permission: 'A permission', question: 'A question', plan: 'A plan', diff: 'Changes' },
     commandTitle: 'Command to allow',
     mcp: {
@@ -308,7 +293,7 @@ export const en: Copy = {
     body: 'The terminal received your decision. It now shows in this session’s thread.',
     thread: (bot: string) => `See ${bot}’s thread`,
     final: 'A decision once sent cannot be cancelled.',
-    back: 'Back to the sessions'
+    back: 'Back to the agents'
   },
   autoMode: {
     button: 'Allow and switch to auto mode',
@@ -387,7 +372,7 @@ export const en: Copy = {
     exitedOnStart: (bin, code) => `${bin} exited on start (code ${code})`
   },
   thread: {
-    back: 'Back to sessions', title: 'Conversation with an agent',
+    back: 'Back to agents', title: 'Conversation with an agent',
     terminal: (bot: string) => `Open ${bot}’s terminal`,
     log: (bot: string) => `Exchanges with ${bot}`,
     cut: 'Message shortened', more: 'Older messages on the PC',
@@ -398,7 +383,7 @@ export const en: Copy = {
       showAll: 'Show all', fold: 'Fold'
     },
     loading: 'Loading the thread…', unavailable: 'Thread unavailable offline', empty: 'No exchange yet.',
-    unknown: 'This session no longer exists on the PC.', unknownBack: 'Back to sessions',
+    unknown: 'This session no longer exists on the PC.', unknownBack: 'Back to agents',
     suggestion: 'Suggestion for what’s next',
     capture: 'Capture',
     agentLabel: 'Agent’s answer',
@@ -460,7 +445,7 @@ export const en: Copy = {
     },
     composer: {
       label: (bot: string) => `Message for ${bot}`, send: (bot: string) => `Send to ${bot}`,
-      quickLabel: 'Quick instructions',
+      quickLabel: 'Quick instructions', quick: ['Show the diff', 'Run the tests', 'Explain the changes'],
       placeholder: { idle: (bot: string) => `Write to ${bot}…`, starting: 'The agent is working…', awaiting: 'Handle the request above', offline: 'Reconnect to write', connecting: 'Connecting…', ended: 'Session ended', readOnly: 'Answer in the terminal' },
       status: { idle: 'Available for your instruction', starting: 'Working · see the terminal', working: 'Working · your message will be read next', awaiting: 'Waiting for a decision', offline: 'Connection lost · last known state', connecting: 'Connecting…', sending: 'Sending to the PC…', taken: 'Instruction received · the agent resumes', ended: 'Session ended', readOnly: 'Session started outside Ledge' },
       reconnect: 'Reconnect', tooLong: (max: number) => `The message is too long: ${max} characters at most.`,
@@ -565,7 +550,7 @@ export const en: Copy = {
     agent: { title: 'Choose an agent', body: 'Its thread and terminal open here.' }
   },
   gone: {
-    header: 'Request', title: 'Already handled on the PC', body: 'This request was settled elsewhere. No new decision was sent.', back: 'Back to the sessions',
+    header: 'Request', title: 'Already handled on the PC', body: 'This request was settled elsewhere. No new decision was sent.', back: 'Back to the agents',
     /** Who answered, when the thread says it (docs/mockups/mobile-multi-device.html, part 1). */
     titleOn: (where: string) => `Already handled on ${where}`, titleElsewhere: 'Already handled elsewhere',
     decided: (what: 'accept' | 'deny' | 'always', time: string) => `${what === 'deny' ? 'Denied' : 'Accepted'} at ${time}. No new decision was sent.`,
@@ -581,7 +566,7 @@ export const en: Copy = {
       save: 'Save', cancel: 'Cancel', failed: 'The PC did not take the name. Try again.',
       others: 'The other linked devices are managed on the PC, in Ledge › Settings › Mobile access.'
     },
-    title: 'Settings', section: 'Connection', back: 'Back to the sessions', pc: 'PC', status: 'State', unknown: 'Unknown',
+    title: 'Settings', back: 'Back to the agents', status: 'State', unknown: 'Unknown',
     states: { online: 'Connected', offline: 'Disconnected', connecting: 'Connecting…' },
     account: 'Account', relay: 'Server', pcFingerprint: 'PC fingerprint', version: 'App version', appFingerprint: 'App fingerprint',
     /** A value not known yet (the build, before the service worker gives it). */
@@ -630,23 +615,21 @@ export const en: Copy = {
   },
   /** Settings: what this device chooses for itself, the PC's shared threshold, and what stays on the PC. */
   settings: {
-    appearance: 'Appearance',
+    ...settingsEn,
     /** The two rows of Appearance, and the languages written in their own language (m0-langue.html, its handoff sheet). */
     theme: 'Theme', lang: 'Language', langs: { fr: 'Français', en: 'English' },
     motion: 'Reduce motion', motionHint: 'When off, the device’s setting applies.',
     notifications: 'Notifications on this device',
-    usage: 'Usage',
     notify: {
       decision: 'Decision to make', decisionHint: 'When a session asks you to decide.',
-      always: 'Approval requests and the agents’ questions always notify, except during a pause.'
+      always: 'Questions and approval requests always notify, except during a pause.'
     },
     pause: 'Pause', pauseHint: 'No notification on this device during that time.',
-    pauseFor: { hour: '1 h', four: '4 h', morning: 'Until 8 am tomorrow' },
+    pauseFor: { hour: '1 h', four: '4 h', morning: '8 am tomorrow' },
     pauseLabel: { hour: 'One-hour pause', four: 'Four-hour pause', morning: 'Pause until 8 am tomorrow' },
     pausedUntil: (when: string) => `Paused until ${when}`,
     tomorrow: (time: string) => `tomorrow ${time}`,
     resume: 'Resume',
-    ledge: 'Ledge',
     context: 'Context max', contextHint: 'Above it, a session is flagged as near its limit. Shared with the PC.',
     failed: 'The PC did not take this setting. Try again.',
     offline: 'Reconnect to the PC to change these settings.',
@@ -670,7 +653,7 @@ export const en: Copy = {
       deleteTitle: (name: string) => `Delete ${name}?`,
       deleteAgents: (n: number) => (n === 0 ? 'No agent works in it.' : n === 1 ? '1 agent works in it.' : `${n} agents work in it.`),
       deleteWhere: 'Its agents, folders and rules:', noProject: 'No project', moveTo: 'To another project', target: 'Target project',
-      passkey: 'This device’s passkey confirms the deletion.', noPasskey: 'Protect your accepts first, in the Connection section.',
+      passkey: 'This device’s passkey confirms the deletion.', noPasskey: 'Protect your accepts first, in “Connection and security”.',
       confirmDelete: 'Delete',
       folders: 'Folders…', foldersTitle: (name: string) => `Folders of ${name}`,
       foldersNone: 'No folder: this project’s agents are filed in it by hand.', foldersLoading: 'Reading the folders…',
@@ -686,7 +669,7 @@ export const en: Copy = {
         folder_taken: 'Another project already has this folder.', not_found: 'This folder no longer exists on the PC.',
         folder_required: 'Add at least one folder to the project: without one, Ledge cannot file its sessions.',
         last_folder: 'A project keeps at least one folder. Add another before removing this one, or delete the project.',
-        confirm_required: 'Protect your accepts first, in the Connection section.', cancelled: 'Check cancelled. Nothing changed.',
+        confirm_required: 'Protect your accepts first, in “Connection and security”.', cancelled: 'Check cancelled. Nothing changed.',
         expired: 'The check expired. Start again.', failed: 'The PC did not take this change. Try again.'
       } as Record<string, string>
     },
@@ -758,13 +741,12 @@ export const en: Copy = {
     go: 'Protect the accepts', later: 'Later',
     /** From a card that cannot be accepted here (m1-a-toi.html §4). */
     link: 'Protect the accepts with this device',
-    done: 'Protected by this device', row: 'High-impact accepts',
+    done: 'Protected by this device',
     unsupported: 'This device cannot protect the accepts.'
   },
   notifications: {
     title: 'Be told when an agent is waiting', body: 'Turn on notifications to open a request straight from your lock screen.',
     enable: 'Turn on notifications', later: 'Later', working: 'Turning on…', waiting: 'Connecting to the PC…',
-    row: 'Notifications', on: 'On', off: 'Off',
     denied: 'Notifications refused. You can allow them in the device’s settings.',
     unsupported: 'This browser does not offer notifications. On iPhone, open Ledge from its icon on the home screen.',
     failed: 'Turning on did not go through: the PC did not receive the subscription. Check the connection, then try again.',
@@ -884,7 +866,7 @@ export const en: Copy = {
     /** `model`: the device's kind as the pairing label names it (iPad, iPhone, Android); else « Device ». */
     doneTitle: (pc: string, model: string) => `${model} linked to ${pc}`,
     doneBody: 'You can read, approve and write. Remove this device at any time from Ledge on the PC.',
-    seePending: 'See the sessions',
+    seePending: 'See the agents',
     cancelledTitle: 'Pairing cancelled',
     cancelledBody: 'Different codes mean that this device and the PC do not see the same keys. Someone may be trying to get in between. Deny on the PC too.',
     expiredTitle: 'Code expired',
@@ -950,14 +932,6 @@ export const en: Copy = {
     later: 'Later',
     apply: 'Update'
   },
-  checklist: {
-    title: 'Work plan',
-    allDone: 'All done',
-    paused: 'Paused',
-    progress: (done: number, total: number) => `${done} of ${total} tasks done`,
-    box: { completed: 'Done', in_progress: 'In progress', pending: 'To do' },
-    cut: 'List shortened: the rest is on the PC'
-  },
   offline: {
     lastKnown: (t: string) => `Last known state · ${t}`,
     title: (pc: string | null) => pc ? `${pc} is not responding` : 'Your PC is not responding',
@@ -981,16 +955,7 @@ export const en: Copy = {
     unknown: 'PC',
     offline: (pc: string) => `${pc} · offline`,
     label: (pc: string, look: 'online' | 'reconnecting' | 'offline' | 'loading') =>
-      `${pc}: ${look === 'online' ? 'connected' : look === 'offline' ? 'offline' : 'connecting…'}. Open Settings › Connection`
-  },
-  /** MR/PR before the PC sends them (m0-socle.html, §3, answer A of question Q3). */
-  prs: {
-    title: 'MRs and PRs', subtitle: 'GitHub · GitLab',
-    notSent: (pc: string) => `${pc} does not send its MRs and PRs to this device yet`,
-    notSentBody: 'Ledge follows the branches of the sessions and seats. Their MRs, PRs and pipelines will show here once Ledge is updated on the PC.',
-    tracked: 'The MRs and PRs you created, are assigned or must review, on every connected forge (gh, glab).',
-    pane: { title: 'Nothing to show', body: 'An MR or PR and its pipeline open here.' },
-    ...prsEn
+      `${pc}: ${look === 'online' ? 'connected' : look === 'offline' ? 'offline' : 'connecting…'}. Open Settings › Connection and security`
   },
   /** Rigs before the PC sends them (m0-socle.html, §2 and §3). */
   rigs: {
@@ -1001,44 +966,15 @@ export const en: Copy = {
     pane: { title: 'Nothing to show', body: 'A rig\'s seats and topology open here.' },
     ...rigsEn
   },
-  /** The Atelier on iPad (docs/mockups/ledge-ipad-atelier.html): the PC's rooms, tables and agents, as Ledge Desktop draws them. */
+  /** What opens beside the Atelier's map: a session's chat, its request. The map's own words are in `pairs`. */
   atelier: {
-    title: 'Atelier',
-    subtitle: (agents: number, waiting: number, working: number) =>
-      `${agents} ${plural(agents, 'agent', 'agents')}${waiting ? ` · ${waiting} ${waiting > 1 ? 'wait' : 'waits'} for you` : ''}${working ? ` · ${working} working` : ''}`,
-    region: 'Atelier',
     fullScreen: 'Full screen', closePanel: 'Close the panel', closeTitle: 'Close',
     session: (name: string) => `${name}’s session`,
-    room: (name: string) => `${name} room`,
-    roomAgents: (n: number) => `${n} ${plural(n, 'agent', 'agents')}`,
     ompNoThread: 'No thread for this seat.',
     ompBody: 'Ledge does not read the conversation of an OMP seat launched by OpenRig. Its terminal shows its screen.',
     ompTerminal: 'Open its terminal',
     /** The thread's card in the panel: the request opens there, not in « À traiter » (design-ux 12:17Z). */
     awaiting: 'Decision expected',
-    /** Ledge Desktop's words for the same drawing (apps/desktop/src/i18n/en.ts: atelier, rooms, zoom). */
-    table: (name: string) => `${name} table`,
-    conversations: (name: string) => `Agents of the ${name} room`,
-    seat: (name: string, task: string) => `${name}, ${task}`,
-    helperSeat: (kind: string, parent: string, task: string) => `${kind}, sub-agent of ${parent}: ${task}`,
-    desk: 'Talk to Ledge',
-    watching: (n: number) => `I watch over ${n} ${plural(n, 'agent', 'agents')}.`,
-    ledgeRequests: (n: number) => `${n} ${plural(n, 'request', 'requests')}`,
-    assistant: 'Your assistant',
-    unassigned: 'No project',
-    unassignedHint: 'Ledge links these sessions to no project. They are filed from the PC.',
-    legend: { working: 'Working', approval: 'Your approval', question: 'A question', done: 'Done or offline', helper: 'A small bot is a sub-agent.' },
-    plaqueCounts: (n: number) => `${n} ${plural(n, 'session', 'sessions')}`,
-    waiting: (n: number) => `${n} waiting`,
-    working: (n: number) => `${n} working`,
-    roomMenu: (name: string) => `Agents of the ${name} room`,
-    rigRoom: (kind: 'rig' | 'kernel', name: string) => (kind === 'kernel' ? 'The OpenRig kernel’s room' : `The rig ${name}’s room`),
-    kernel: 'Kernel', kernelWhere: 'OpenRig · operator, advisor, queue',
-    /** docs/mockups/ledge-ipad-atelier.html (cd66c403): the folder's name, the phone has no path. */
-    rigWhere: (folder: string, project: string | null) => ['rig', folder, project ? `project ${project}` : ''].filter(Boolean).join(' · '),
-    entrance: 'ENTRANCE',
-    more: (n: number) => `+${n} at this table`,
-    zoom: { bar: 'Atelier zoom', out: 'Zoom out', in: 'Zoom in', reset: 'Back to 100 %', fit: 'Fit', fitTitle: 'Back to the readable view' }
   },
   launch: {
     title: 'New session', close: 'Close',
@@ -1095,7 +1031,7 @@ export const en: Copy = {
     failed: (agent: string) => `The PC could not start ${agent}`,
     failedBody: (agent: string) => `Nothing was launched. Check ${agent} and tmux on the PC, then try again.`,
     timeout: 'The start did not answer.', timeoutBody: 'Check the machine, then try again.',
-    lostBody: 'The session may have started: check Sessions before launching again.',
+    lostBody: 'The session may have started: check Agents before launching again.',
     retry: 'Retry', settings: 'Settings',
     started: (name: string, table: string) => `${name} is starting at the ${table} table.`
   },

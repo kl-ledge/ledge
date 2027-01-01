@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PeerDroppedSchema, type PeerDropped, type Tool } from '@ledge/protocol';
+import { pastedParts, PeerDroppedSchema, type PeerDropped, type Tool } from '@ledge/protocol';
 
 /** Claude Code delivers another session's SendMessage as a prompt: one `<cross-session-message from="<address>"
  *  from-name="<name>" …>` block per message queued, the transcript prefixing a line « Another Claude session sent a
@@ -86,7 +86,15 @@ export function ledgeMessages(text: string): { from: string; tool?: string; id?:
     out.push({ from, ...(tool ? { tool } : {}), ...(id ? { id } : {}), text: stripNote(m[2]!).text.trim() });
     rest = rest.slice(m[0].length).trimStart();
   }
-  return out.length ? out : undefined;
+  // Words after the last block are somebody quoting it: the whole prompt stays theirs.
+  return out.length && !rest ? out : undefined;
+}
+
+/** A prompt that is one paste and nothing else, without its tags; any other as it is. Claude Code wraps
+ *  as a paste what Ledge types at once when it is long: a frame is read without it. */
+export function onlyPaste(prompt: string): string {
+  const parts = pastedParts(prompt);
+  return parts.length === 1 && parts[0]!.kind === 'pasted' ? parts[0]!.text : prompt;
 }
 
 /** What Ledge types into a sender's prompt when it gives up on one of its messages: one line, never the user's words. */
@@ -112,8 +120,8 @@ export function formatLedgeTask(t: { id: string; from: string; text: string; dro
   return `<ledge-task id="${attr(t.id)}" from="${attr(t.from)}"${why}>${ledgeBody(t.text)}</ledge-task>`;
 }
 export function ledgeTask(text: string): { id: string; from?: string; text: string; dropped?: PeerDropped } | undefined {
-  const m = TASK_BLOCK.exec(text.trimStart());
-  if (!m) return undefined;
+  const m = TASK_BLOCK.exec(text.trim());
+  if (!m || m[0].length < text.trim().length) return undefined; // words after it: a person quoting one
   const attrs = new Map([...m[1]!.matchAll(ATTR)].map(a => [a[1]!, a[2]!] as const));
   const id = attrs.get('id'); const from = attrs.get('from');
   const dropped = PeerDroppedSchema.safeParse({ code: attrs.get('code'), address: attrs.get('address'), machine: attrs.get('machine'), ...daysOf(attrs) });
@@ -121,8 +129,8 @@ export function ledgeTask(text: string): { id: string; from?: string; text: stri
 }
 /** A prompt that is a Ledge notice: the target it names, the reason that ends it, and its text. */
 export function ledgeNotice(text: string): { to: string; reason?: string; text: string; dropped?: PeerDropped } | undefined {
-  const m = NOTICE_BLOCK.exec(text.trimStart());
-  if (!m) return undefined;
+  const m = NOTICE_BLOCK.exec(text.trim());
+  if (!m || m[0].length < text.trim().length) return undefined; // words after it: a person quoting one
   const attrs = new Map([...m[1]!.matchAll(ATTR)].map(a => [a[1]!, a[2]!] as const));
   const to = attrs.get('to');
   if (!to) return undefined;

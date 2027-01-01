@@ -3,6 +3,7 @@ import { helperThread, turns } from '@ledge/ui/thread/turns';
 import { elapsedMs, liveTool } from '@ledge/ui/thread/tools';
 import { findDocumentReferences } from '@ledge/ui/documents/references';
 import type { Lang } from '../i18n/lang';
+import { messagesIn } from './arrivals';
 
 export type ToolKind = 'read' | 'search' | 'command' | 'edit';
 const EDIT = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch']);
@@ -38,7 +39,7 @@ export type Segment =
 export interface Exchange {
   key: string;
   at: string;
-  prompt: { id: string; text: string; from: 'you' | 'parent'; images?: AttachmentRef[] } | null;
+  prompt: { id: string; text: string; from: 'you' | 'parent'; images?: AttachmentRef[]; typed?: string; brief?: { role: string; label?: string; mission?: string } } | null;
   /** The turn's received messages, in order: they open it like a prompt, so they are no segment. */
   received: ReceivedItem[];
   /** The harness's cross-session notices that open it (an idle or delivery notice): system events, no segment. */
@@ -140,12 +141,16 @@ function exchangesOf(items: readonly ThreadItem[], helperId?: string): Exchange[
       received: [], notices: [], openers: [], segments: segmentsOf(rest)
     }];
   }
-  return notesJoined(turns([...items]).map(t => {
+  const known = new Map(items.flatMap(i => (i.kind === 'received' && i.peer !== undefined ? [[i.from, i.peer] as const] : [])));
+  return notesJoined(turns([...items]).map(turn => {
+    const messages = turn.prompt && turn.prompt.noteOf === undefined && !turn.prompt.images?.length ? messagesIn(turn.prompt, name => known.get(name)) : null;
+    const t = messages ? { ...turn, prompt: undefined, items: turn.items.flatMap(i => (i.kind === 'prompt' ? messages : [i])) } : turn;
     const rest = t.items.filter(i => i.kind !== 'prompt');
     return {
       note: t.prompt?.noteOf !== undefined,
-      key: t.prompt?.id ?? `turn-${t.n}`, at: t.prompt?.at ?? t.items[0]!.at,
-      prompt: t.prompt ? { id: t.prompt.id, text: t.prompt.text, from: 'you' as const, ...(t.prompt.images?.length ? { images: t.prompt.images } : {}) } : null,
+      key: turn.prompt?.id ?? `turn-${t.n}`, at: turn.prompt?.at ?? t.items[0]!.at,
+      prompt: t.prompt ? { id: t.prompt.id, text: t.prompt.text, from: 'you' as const, ...(t.prompt.images?.length ? { images: t.prompt.images } : {}),
+        ...(t.prompt.typed !== undefined ? { typed: t.prompt.typed } : {}), ...(t.prompt.brief ? { brief: t.prompt.brief } : {}) } : null,
       received: t.items.filter((i): i is ReceivedItem => i.kind === 'received'),
       notices: t.items.filter((i): i is NoticeItem => i.kind === 'notice' && !(i.rig && i.outgoing) && !i.adopted && !i.mode),
       openers: t.items.filter((i): i is ReceivedItem | NoticeItem => i.kind === 'received' || (i.kind === 'notice' && !(i.rig && i.outgoing) && !i.adopted && !i.mode)),

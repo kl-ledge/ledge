@@ -1,12 +1,14 @@
-/** An on/off switch as the phone draws them (Réglages): a button with `role="switch"`, green when on. */
+/** An on/off switch as the phone draws them (Réglages): a button with `role="switch"`, coral when on, 44 px tall to the touch. Measured in rem
+ *  throughout, so it keeps its shape as the text grows. */
 export function Switch({ on, label, disabled, onChange, describedBy }: { on: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => void; describedBy?: string }) {
   return (
     <button
       type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} aria-describedby={describedBy}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-10 flex-none rounded-full border border-line transition-colors disabled:opacity-45 ${on ? 'border-transparent bg-ok' : 'bg-raised'}`}
+      className={`group relative h-11 w-[3.375rem] flex-none disabled:opacity-45`}
     >
-      <span className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} aria-hidden="true" />
+      <span className={`absolute inset-x-0 inset-y-1.5 rounded-full transition-colors ${on ? 'bg-primary' : 'bg-input'}`} aria-hidden="true" />
+      <span className={`absolute top-[.5625rem] left-[.1875rem] size-[1.625rem] rounded-full bg-white transition-transform ${on ? 'translate-x-[1.375rem]' : ''}`} aria-hidden="true" />
     </button>
   );
 }

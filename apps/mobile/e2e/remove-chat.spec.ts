@@ -65,7 +65,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${process.env.SHOTS}/remove-chat-${name}.png` });
 }
 
-/** Paired, then « Voir les sessions »: the end of pairing leads to Sessions (card 9). `passkey`: Chromium's virtual authenticator
+/** Paired, then « Voir les agents »: the end of pairing leads to Sessions (card 9). `passkey`: Chromium's virtual authenticator
  *  stands for Face ID, and the accepts are protected at pairing (as confirm.spec.ts does): the decision foot can then sign. */
 async function paired(page: Page, theme: 'dark' | 'light', passkey = false) {
   if (passkey) {
@@ -85,7 +85,7 @@ async function paired(page: Page, theme: 'dark' | 'light', passkey = false) {
     await page.getByRole('button', { name: c.enroll.go }).click();
     await expect(page.getByText(c.enroll.done)).toBeVisible();
   }
-  await page.getByRole('link', { name: 'Voir les sessions' }).click();
+  await page.getByRole('link', { name: 'Voir les agents' }).click();
 }
 const tabs = (page: Page) => page.getByRole('navigation', { name: c.nav.label });
 
@@ -93,18 +93,18 @@ for (const theme of ['dark', 'light'] as const) {
   test.describe(`on a phone, ${theme}`, () => {
     test.use(iPhone13);
 
-    test('Sessions is home under three tabs, Sessions in red, Rigs in amber (card 7)', async ({ page }) => {
+    test('Agents is home under three tabs, each with its count', async ({ page }) => {
       await paired(page, theme);
       await expect(page.locator('[data-route]')).toHaveAttribute('data-route', 'sessions');
       await expect(tabs(page).getByRole('link')).toHaveCount(3);
-      await expect(tabs(page).getByRole('link', { name: /^Sessions/ }).locator('[data-badge]')).toHaveAttribute('data-badge', 'red');
-      await expect(tabs(page).getByRole('link', { name: /^Rigs/ }).locator('[data-badge]')).toHaveText('2');
+      await expect(tabs(page).getByRole('link', { name: /^Agents/ }).locator('[data-badge]')).toHaveText(/^[1-9]/);
+      await expect(tabs(page).getByRole('link', { name: /^OpenRig/ }).locator('[data-badge]')).toHaveText('2');
       await shot(page, `home-${theme}`);
     });
 
-    test('the Rigs tab: « Demandes » at its top, the urgent first (card 3)', async ({ page }) => {
+    test('the OpenRig tab: « Demandes » at its top, the urgent first (card 3)', async ({ page }) => {
       await paired(page, theme);
-      await tabs(page).getByRole('link', { name: /^Rigs/ }).click();
+      await tabs(page).getByRole('link', { name: /^OpenRig/ }).click();
       const block = page.getByRole('region', { name: c.rigs.requests });
       await expect(block.getByRole('article')).toHaveCount(2);
       await expect(block.getByRole('article').first()).toContainText('Fusionner #36 avant #37 ?');

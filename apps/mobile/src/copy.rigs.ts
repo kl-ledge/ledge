@@ -18,15 +18,15 @@ const maxCopy = {
   state: { sent: 'envoyé', taken: 'pris', asking: 'question', proposed: 'équipe proposée', running: 'en cours', done: 'fini', closed: 'clos' },
   statePill: { sent: 'envoyé', taken: 'pris', asking: 'question', proposed: 'proposée', running: 'en cours', done: 'fini', closed: 'clos' },
   since: (t: string) => `depuis ${t}`,
-  requestsNote: 'Les propositions et questions de Max attendent aussi dans les Demandes, en tête de Rigs, où elles se répondent.',
+  requestsNote: 'Les propositions et questions de Max attendent aussi dans OpenRig, où elles se répondent.',
   trail: {
     sent: 'Tu l\'as donné', taken: 'Max l\'a pris', note: (text: string) => `Tu as écrit : « ${text} »`, handed: (to: string) => `passé à ${to}`, closed: 'clos'
   },
   taken: 'pris',
   proposal: 'Équipe proposée',
-  proposalBody: 'Réponds dans les Demandes, en tête de Rigs : la même carte, les mêmes boutons.',
+  proposalBody: 'Réponds dans OpenRig : la même carte, les mêmes boutons.',
   question: 'Max te pose une question',
-  questionBody: 'Réponds dans les Demandes, en tête de Rigs.',
+  questionBody: 'Réponds dans OpenRig.',
   seeAsk: 'Voir la demande',
   partial: 'Les plus anciens ne sont pas montrés.',
   errors: {
@@ -102,7 +102,7 @@ export const rigsFr = {
     truncated: 'Les plus anciennes ne sont pas montrées.',
     prompt: 'une invite attend sur le siège',
     from: 'De → à', blockedOn: 'Bloquée sur', created: 'Créée', claimed: (t: string) => `prise ${t}`,
-    readOnly: 'Le téléphone montre la file ; il n\'en déplace pas les lignes. Une ligne qui t\'attend se répond dans les Demandes, en tête de Rigs.',
+    readOnly: 'Le téléphone montre la file ; il n\'en déplace pas les lignes. Une ligne qui t\'attend se répond dans OpenRig.',
     seeAsk: 'Voir la demande',
     unavailable: 'La file n\'a pas pu être lue.'
   },
@@ -322,7 +322,7 @@ export const rigsFr = {
       send: 'Envoyer à Ledge',
       goalsLabel: 'Objectifs donnés à Ledge',
       asks: 'Ledge te pose une question',
-      requestsNote: 'Les propositions et questions de Ledge attendent aussi dans les Demandes, en tête de Rigs, où elles se répondent.',
+      requestsNote: 'Les propositions et questions de Ledge attendent aussi dans OpenRig, où elles se répondent.',
       trail: { ...maxCopy.trail, taken: 'Ledge l\'a pris' },
       question: 'Ledge te pose une question',
       errors: {

@@ -68,7 +68,7 @@ export function ImageViewer({ store, refs, names, index, onIndex, onClose }: { s
   };
 
   const box = useRef<HTMLDivElement>(null);
-  useDialog(box, onClose);
+  useDialog(box, onClose, 2);
 
   const share = () => { if (file) void navigator.share({ files: [file] }).catch(() => undefined); };
   // The gesture container captures the pointer: the buttons must not start a gesture of its own.

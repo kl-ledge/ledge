@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhoneRoleProposal, PhoneServerMessage, PhoneTask } from '@ledge/protocol';
 import { copy } from '../../src/copy';
 import { getAssertion, platformAvailable } from '../../src/link/webauthn';
-import { answerable } from '../../src/model/tasks';
+import { decisionsOf, orphansOf } from '../../src/agents/groups';
 import { lineDiff, roleLines, shownLines } from '../../src/model/roleDiff';
 import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
@@ -113,8 +113,8 @@ describe('a role\'s proposal on the phone', () => {
     fireEvent.click(button('Annuler')); again.unmount(); render(<Thread store={t.store} sessionId="nova" />);
     expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
   });
-  it('is not counted on the Sessions tab when its session is not on the phone', () => {
-    expect(answerable([task], new Map([['nova', session('nova')]]))).toHaveLength(1); expect(answerable([task], new Map())).toEqual([]);
+  it('still waits on the home, in a row of its own, when its session is not on the phone', () => {
+    expect(orphansOf(decisionsOf([task]), new Map([['nova', session('nova')]]))).toEqual([]); expect(orphansOf(decisionsOf([task]), new Map())).toEqual([task]);
   });
 });
 

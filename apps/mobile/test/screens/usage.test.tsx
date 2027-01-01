@@ -23,7 +23,7 @@ function point(usage: PhoneHarnessUsage[], alert = 0.8) {
   const snap = snapshot([session('a', { name: 'Bix', repo: 'ledge' })], 'Atelier', undefined, { confirm: true }) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
   t.deliver({ ...snap, daemon: { ...snap.daemon, usage: true } } as PhoneServerMessage);
   t.deliver({ type: 'usage.state', harnesses: usage, prefs: { alert } });
-  render(<Usage store={t.store} />);
+  render(<main><Usage store={t.store} /></main>);
   return screen.getByRole('main');
 }
 
@@ -109,10 +109,9 @@ describe('Cursor Agent in Réglages › Usage', () => {
     expect(c.querySelector('svg.harness-cursor')).not.toBeNull();
     expect(c.textContent).toContain('Mois');
     expect(c.textContent).toContain('81 %');
-    expect(c.textContent).toContain('Cursor41 %');
+    expect(c.textContent).toContain('41 %');
     expect(c.textContent).toContain('Autres');
-    expect(c.textContent).toContain(copy.limits.resumesOn(date));
-    expect(c.textContent).toContain(`reprend le ${date}`);
+    expect(c.textContent).toContain(`reprend le ${date.replace(/ (?=\d\d:)/, ' à ')}`);
     expect(within(region).getByRole('status')).toHaveTextContent(/^Cursor Agent · Autres atteinte/);
   });
 
@@ -194,7 +193,7 @@ describe('Antigravity CLI in Réglages › Usage', () => {
     expect(within(region).queryByText(copy.limits.unread)).toBeNull();
   });
 
-  it('over threshold on Gemini: amber gauge and alert banner', () => {
+  it('over threshold on Gemini: an amber percent, said on its own row alone', () => {
     const region = point([agy({
       windows: [
         { kind: 'five_hour', pct: 86, resetsAt: at(60) },
@@ -203,7 +202,7 @@ describe('Antigravity CLI in Réglages › Usage', () => {
         { kind: 'pool', pool: 'third_party_week', pct: 11, resetsAt: weekReset }
       ]
     })]);
-    expect(within(region).getByRole('status')).toHaveTextContent(/^Antigravity CLI · 5 h à 86 %/);
+    expect(within(region).queryByRole('status')).toBeNull();
     const a = within(region).getByRole('group', { name: copy.limits.limitsLabel }).querySelector('[data-harness="agy"]')!;
     expect([...a.querySelectorAll('b')].find(b => b.textContent === '86 %')?.className).toContain('text-attention');
   });
@@ -223,14 +222,15 @@ describe('Antigravity CLI in Réglages › Usage', () => {
     expect([...a.querySelectorAll('b')].find(b => b.textContent === '85 %')?.className).toContain('text-attention');
   });
 
-  it('over threshold on third_party_week alone: alert banner names Claude/GPT sem.', () => {
+  it('over threshold on third_party_week alone: its row is amber, under its group', () => {
     const region = point([agy({
       windows: [
         { kind: 'five_hour', pct: 10, resetsAt: at(60) },
         { kind: 'pool', pool: 'third_party_week', pct: 85, resetsAt: weekReset }
       ]
     })]);
-    expect(within(region).getByRole('status')).toHaveTextContent(/^Antigravity CLI · Claude\/GPT sem\. à 85 %/);
+    expect(within(region).queryByRole('status')).toBeNull();
+    expect([...region.querySelectorAll('b')].find(b => b.textContent === '85 %')?.className).toContain('text-attention');
   });
 
   it('expired says Antigravity CLI', () => {

@@ -6,7 +6,7 @@ import { getAssertion, platformAvailable } from '../../src/link/webauthn';
 import { LAUNCH_TIMEOUT_MS, NewSession } from '../../src/screens/NewSession';
 import { href } from '../../src/router';
 import { RESEND_MAX_MS } from '../../src/state/operations';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
@@ -319,18 +319,18 @@ describe('« Nouvelle session » (m2-sessions.html §9)', () => {
       expect(screen.queryByText(/Démarrage refusé/)).not.toBeInTheDocument();
     });
 
-    it('its receipt (Q88): check Sessions before launching again, « Voir les sessions » opens Sessions, the form stays filled', async () => {
+    it('its receipt (Q88): check Agents before launching again, « Voir les agents » opens Sessions, the form stays filled', async () => {
       await lostAfterReceipt('b2');
-      expect(screen.getByText('La session a peut-être démarré : vérifie dans Sessions avant de relancer.')).toBeInTheDocument();
+      expect(screen.getByText('La session a peut-être démarré : vérifie dans Agents avant de relancer.')).toBeInTheDocument();
       expect(screen.queryByText('Vérifie la machine puis réessaie.')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Voir les sessions' })).toHaveAttribute('href', href({ name: 'sessions' }));
+      expect(screen.getByRole('link', { name: 'Voir les agents' })).toHaveAttribute('href', href({ name: 'sessions' }));
       expect(screen.getByLabelText('Premier message')).toHaveValue('Corrige les tests');
     });
 
     it('its receipt in English', () => {
       setLang('en');
-      expect(copy.launch.lostBody).toBe('The session may have started: check Sessions before launching again.');
-      expect(copy.cards.seeSessions).toBe('See the sessions');
+      expect(copy.launch.lostBody).toBe('The session may have started: check Agents before launching again.');
+      expect(copy.cards.seeSessions).toBe('See the agents');
     });
 
     it('the PC restarted and its « received » was lost too: not sent again, by itself or by Réessayer', async () => {
@@ -462,12 +462,12 @@ describe('« Nouvelle session » with a name (#15)', () => {
   });
 });
 
-describe('« Nouvelle » in Sessions (m2-sessions.html §1)', () => {
+describe('« Nouvelle session » in Agents', () => {
   it('in the head, and in an empty list', () => {
     const t = setup();
     t.deliver(snap());
-    render(<Sessions store={t.store} storage={t.storage} />);
-    expect(screen.getByRole('link', { name: 'Nouvelle' })).toHaveAttribute('href', '#/new');
-    expect(screen.getByRole('link', { name: 'Nouvelle session' })).toHaveAttribute('href', '#/new');
+    render(<Home store={t.store} />);
+    const links = screen.getAllByRole('link', { name: 'Nouvelle session' });
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['#/new', '#/new']);
   });
 });

@@ -52,11 +52,6 @@ describe('the languages (m0-langue.html: Français · English, French by default
     expect(copy.percent(84)).toBe('84 %');
   });
 
-  it('says the MR/PR pane as the owner validated it', () => {
-    expect(copyFor('fr').prs.pane).toEqual({ title: 'Rien à afficher', body: 'Une MR ou une PR et son pipeline s’ouvrent ici.' });
-    expect(copyFor('en').prs.pane).toEqual({ title: 'Nothing to show', body: 'An MR or PR and its pipeline open here.' });
-  });
-
   it('says Rigs\' start choices are kept on this device, a tablet too (Q98 A)', () => {
     expect(copyFor('fr').rigs.stopped.note).toBe('Ces deux choix sont gardés sur cet appareil, comme Desktop garde les siens.');
     expect(copyFor('fr').rigs.kernelView.daemonNote).toBe('Arrêter le daemon arrête tous les rigs et le kernel. Ces deux choix vivent sur cet appareil ; Desktop garde les siens.');
@@ -70,15 +65,15 @@ describe('the languages (m0-langue.html: Français · English, French by default
   });
 
   it('Réglages › Apparence: Thème then Langue, each language in its own; a tap turns the app to English, still on Réglages', () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/appearance' });
     act(() => t.deliver(snapshot([], 'PC-Desan')));
     const group = screen.getByRole('group', { name: 'Langue' });
     expect(within(group).getByLabelText('Français')).toBeChecked();
     expect(within(group).getByText('English').closest('label')).toHaveAttribute('lang', 'en');
     expect(screen.getByRole('group', { name: 'Thème' })).toBeInTheDocument();
     act(() => { fireEvent.click(within(group).getByLabelText('English')); });
-    expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Appearance', level: 1 })).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Language' })).getByLabelText('English')).toBeChecked();
-    expect(location.hash).toBe('#/connection');
+    expect(location.hash).toBe('#/connection/appearance');
   });
 });

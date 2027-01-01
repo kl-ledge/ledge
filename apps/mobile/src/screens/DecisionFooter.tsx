@@ -90,7 +90,7 @@ export function DecisionFooter(p: DecisionFooterProps) {
   const scope = alwaysScope(item);
   // The full request says what « Toujours » grants under the buttons: a phone has no hover (Q67). On its side the line takes the
   // hint's place at 12 px, whole, never cut: it says what the button grants beyond this request (design-ux, c8cef0d4).
-  const grants = always && <p className="text-small text-muted phone-side:text-[12px] phone-side:leading-4">{copy.cards.scope[scope]}</p>;
+  const grants = always && <p className="text-small text-muted phone-side:text-meta phone-side:leading-4">{copy.cards.scope[scope]}</p>;
   // Y / N only while the buttons they stand for are shown and enabled.
   const shown = outcome.kind !== 'sending' && outcome.kind !== 'uncertain'
     && !((outcome.kind === 'rejected' || outcome.kind === 'failed') && (outcome.reason === 'no_prompt' || outcome.reason === 'nothing_to_decide' || outcome.reason === 'stale'));

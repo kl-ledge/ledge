@@ -9,11 +9,13 @@ import { PHONE_ROUTINE_CWD_MAX, type PhoneRoutine, type PhoneRoutineDetail, type
 import { adapterFor } from '../adapters/index.js';
 import { routineKey } from '../routineKey.js';
 import { riskOf } from './risk.js';
+import { withoutPlaces } from './places.js';
+import { lastQuestion, PHONE_ASKS_MAX, PHONE_TAIL_MAX } from '@ledge/protocol';
 
 // Every object below is built field by field: a field added to a daemon type never reaches the phone unless it is named here.
 
 /** The keys of `o` that are set, copied: a key left out of the list is never copied, one that is unset stays absent. */
-function pickSet<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Partial<Pick<T, K>> {
+export function pickSet<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Partial<Pick<T, K>> {
   const out: Partial<Pick<T, K>> = {};
   for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
   return out;
@@ -41,7 +43,7 @@ function toPhonePending(p: Pending, key: string, risk: PhonePending['risk'], ris
   return {
     kind: p.kind, text: p.text, source: p.source,
     ...(body ? { body: body.text } : {}),
-    ...pickSet(p, ['tool', 'helperId', 'parentState', 'noAlways', 'noNote', 'autoMode']),
+    ...pickSet(p, ['whole', 'tool', 'helperId', 'parentState', 'noAlways', 'noNote', 'autoMode']),
     ...(p.options ? { options: [...p.options] } : {}),
     ...(p.optionDetails ? { optionDetails: [...p.optionDetails] } : {}),
     // A form (OMP's ask, Claude Code's AskUserQuestion) is answered whole, on its request id; an MCP server's form or link is shown.
@@ -120,10 +122,42 @@ export function atelierOf(s: Session, projects: Projects): Pick<PhoneSession, 'p
   };
 }
 
+/** Where a line or a sentence starts. A number's dot ends none (« 1. »). */
+const STARTS = /(?<=\n[ \t]{0,20})\S|(?<=[^\d\s][.!?]['"»)*_`]{0,4}\s{1,20})\S/g;
+/** How a reply too long for its preview ends. Its places are masked in the whole text first: cut before, a path would no longer look like one. */
+function tailOf(text: string): string | undefined {
+  if (text.length <= TOOL_TEXT_MAX) return undefined;
+  const plain = withoutPlaces(text).trimEnd(), end = clipEnd(plain, PHONE_TAIL_MAX);
+  if (!end.cut) return end.text || undefined;
+  STARTS.lastIndex = plain.length - end.text.length;
+  return plain.slice(STARTS.exec(plain)?.index ?? plain.length - end.text.length);
+}
+
+/** The sessions without the `tail` of the least recent ones, until `over` bytes are gone: a snapshot too large would not go at all. */
+export function withoutTails(sessions: readonly PhoneSession[], over: number): PhoneSession[] {
+  const out = [...sessions];
+  for (const i of out.map((_s, i) => i).sort((a, b) => out[a]!.lastActivityAt.localeCompare(out[b]!.lastActivityAt))) {
+    if (over <= 0) break;
+    const s = out[i]!;
+    if (s.lastReply?.tail === undefined) continue;
+    const { tail, ...lastReply } = s.lastReply;
+    out[i] = { ...s, lastReply };
+    over -= Buffer.byteLength(`,"tail":${JSON.stringify(tail)}`, 'utf8');
+  }
+  return out;
+}
+
+/** The question the daemon kept, while it is not answered; its last reply's when an older one kept the flag alone. */
+const asksOf = (s: Session): PhoneSession['asks'] => {
+  const said = s.question ?? s.lastReply?.text;
+  const text = s.asks && said ? lastQuestion(withoutPlaces(said), PHONE_ASKS_MAX) : null;
+  return text === null ? undefined : { text };
+};
 /** `projects`: the daemon feeds the Atelier (`daemon.atelier`): the session gets its project and its rig. */
 export function toPhoneSession(s: Session, readAt: string, checklist?: PhoneChecklistSummary, projects?: Projects): PhoneSession {
   const pending = toPhoneRequest(s, SNAPSHOT_BODY_MAX);
   const doing = doingOf(s);
+  const tail = s.lastReply && tailOf(s.lastReply.text);
   return {
     id: s.id, name: s.name, tool: s.tool, project: s.project, title: s.title, state: s.state,
     startedAt: s.startedAt, lastActivityAt: s.lastActivityAt,
@@ -154,10 +188,11 @@ export function toPhoneSession(s: Session, readAt: string, checklist?: PhoneChec
     ...(s.background?.length ? { background: s.background.slice(-BACKGROUND_MAX).map(c => ({ id: clip(c.id, 100).text, label: clip(c.label, DOING_LABEL_MAX).text, since: c.since })) } : {}),
     // A preview only: the whole reply is in the thread.
     ...(s.lastAnswer ? { lastAnswer: { ...s.lastAnswer, by: s.lastAnswer.by.kind === 'device' ? { ...s.lastAnswer.by, name: clip(s.lastAnswer.by.name, 60).text } : s.lastAnswer.by } } : {}),
-    ...(s.lastReply ? { lastReply: { text: clip(s.lastReply.text, TOOL_TEXT_MAX).text, at: s.lastReply.at, ...pickSet(s.lastReply, ['plan']) } } : {}),
+    ...(s.lastReply ? { lastReply: { text: clip(s.lastReply.text, TOOL_TEXT_MAX).text, at: s.lastReply.at, ...pickSet(s.lastReply, ['plan']), ...(tail !== undefined ? { tail } : {}) } } : {}),
     ...(pending ? { pending } : {}),
     ...(checklist ? { checklist } : {}),
     ...(projects ? atelierOf(s, projects) : {}),
+    ...(asksOf(s) ? { asks: asksOf(s)! } : {}),
     unread: !!s.lastReply && s.lastReply.at > readAt
   };
 }
@@ -183,7 +218,8 @@ export function toPhoneItem(item: ThreadItem): { item: ThreadItem; cut: boolean 
   let out: ThreadItem;
   switch (item.kind) {
     case 'prompt':
-      out = { kind: 'prompt', ...base, text: text(item.text), ...(item.images?.length ? { images: item.images } : {}) };
+      out = { kind: 'prompt', ...base, text: text(item.text), ...(item.images?.length ? { images: item.images } : {}), ...pickSet(item, ['typed']),
+        ...(item.brief ? { brief: { ...item.brief, ...(item.brief.mission !== undefined ? { mission: text(item.brief.mission) } : {}) } } : {}) };
       break;
     case 'message': case 'reply':
       out = { kind: item.kind, ...base, text: text(item.text) };
@@ -219,7 +255,7 @@ export function toPhoneItem(item: ThreadItem): { item: ThreadItem; cut: boolean 
       out = {
         kind: 'sent', ...base, to: item.to, text: text(item.text), status: item.status,
         ...(summary.v !== undefined ? { summary: summary.v } : {}),
-        ...pickSet(item, ['peer', 'received', 'via']),
+        ...pickSet(item, ['peer', 'received', 'via', 'held']),
         ...rigOf(item)
       };
       break;
@@ -231,7 +267,7 @@ export function toPhoneItem(item: ThreadItem): { item: ThreadItem; cut: boolean 
       const summary = optText(item.summary), reason = optText(item.reason);
       out = {
         kind: 'notice', ...base, notice: item.notice, text: text(item.text),
-        ...pickSet(item, ['name', 'peer', 'time', 'status', 'count', 'task', 'taskOp', 'outgoing', 'adopted']),
+        ...pickSet(item, ['name', 'peer', 'time', 'status', 'count', 'task', 'taskOp', 'outgoing', 'adopted', 'mode', 'dropped']),
         ...(item.recipients ? { recipients: [...item.recipients] } : {}),
         ...(summary.v !== undefined ? { summary: summary.v } : {}),
         ...(reason.v !== undefined ? { reason: reason.v } : {}),

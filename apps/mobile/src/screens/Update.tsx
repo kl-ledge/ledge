@@ -20,9 +20,9 @@ export function Update({ next, current, onLater, onApply }: { next: BuildInfo; c
         <p className="text-muted">{U.body}</p>
       </div>
       <div className="flex flex-col gap-2 rounded-control border border-line bg-bg p-3.5">
-        <span className="text-small leading-4 text-muted">{U.fingerprint}</span>
+        <span className="text-small text-muted">{U.fingerprint}</span>
         <code className="font-mono text-base leading-[22px] tracking-[.02em] [word-spacing:4px]">{formatFingerprint(next.fingerprint)}</code>
-        <span className="text-small leading-4 text-muted">
+        <span className="text-small text-muted">
           {U.current}
           <span className="font-mono">{current ? U.currentBuild(current.version, shortFingerprint(current.fingerprint)) : copy.connection.none}</span>
         </span>

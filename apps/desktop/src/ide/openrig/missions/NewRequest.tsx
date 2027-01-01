@@ -3,7 +3,7 @@ import type { DaemonClient } from '@ledge/fleet';
 import { sendRequest } from '@ledge/fleet/openrigBoard';
 import type { OpenRigRequest } from '@ledge/protocol';
 import { useI18n } from '../../../i18n/lang';
-import { useErrorText } from './errorText';
+import { useFailure } from './errorText';
 import { newId } from './model';
 
 /** The person whose requests these are: never the coordinator agent (`coord-agent@ledge`), which only receives them. */
@@ -23,7 +23,7 @@ export function NewRequest({ client, machine, machineLabel, coordinator, mission
 }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions, d = m.dialog;
-  const errorText = useErrorText();
+  const failure = useFailure();
   const id = useRef(newId());
   const [text, setText] = useState(''), [doneWhen, setDoneWhen] = useState('');
   const [mission, setMission] = useState(''), [picked, setPicked] = useState<To>('coordinator'), [seatPicked, setSeat] = useState('');
@@ -49,7 +49,7 @@ export function NewRequest({ client, machine, machineLabel, coordinator, mission
       ...(doneWhen.trim() ? { doneWhen: doneWhen.trim() } : {})
     });
     setBusy(false);
-    if (r.ok) onClose(); else setError(m.failed(errorText(r.error)));
+    if (r.ok) onClose(); else setError(failure(r.error, 'sent'));
   };
   const seg = (on: boolean, label: string, pick: () => void) => (
     <button type="button" role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={pick}>{label}</button>

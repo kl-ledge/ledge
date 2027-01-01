@@ -8,7 +8,8 @@ import { SHELL_ICONS } from '../shell/icons';
 import { SessionBot } from '../shell/SessionBot';
 import type { Bubble } from './conversation';
 import { atEnd, clock } from './exchanges';
-import { isLong, STATUS_MARK } from './MessageCard';
+import { STATUS_MARK } from './MessageCard';
+import { useClamp } from './useClamp';
 import type { ConversationView } from './useConversations';
 import { remoteOf, sayWho, Who, whoText } from './remote';
 
@@ -153,7 +154,7 @@ const BubbleRow = memo(function BubbleRow({ b, first, name, to, who, peerKnown, 
   const tm = t.session.message;
   const tc = t.session.conversation;
   const [more, setMore] = useState(false);
-  const long = isLong(b.text);
+  const { ref, long } = useClamp(b.text);
   const body = useMemo(() => <ThreadMarkdown text={b.text} />, [b.text]);
   const mine = b.from === 'a';
   // « lu » does not cross machines (#81): what this side sent to another machine's session stops at « Remis ».
@@ -171,7 +172,7 @@ const BubbleRow = memo(function BubbleRow({ b, first, name, to, who, peerKnown, 
         <span className="visually-hidden">{tc.kicker(whoText(name), whoText(to))}</span>
         {first && <span className="who conv-who" aria-hidden="true">{who && picture(who)}<Who name={name} /></span>}
         {b.summary && <p className="message-summary">{b.summary}</p>}
-        <div className={cls('message-body', long && !more && 'clamped')}>{body}</div>
+        <div className={cls('message-body', long && !more && 'clamped')}><div ref={ref}>{body}</div></div>
         {long && <button type="button" className="lnk message-link" aria-expanded={more} onClick={() => setMore(m => !m)}>{more ? tm.showLess : tm.readAll}<Icon d={ICONS.chevronRight.d} size={12} /></button>}
         <span className="who conv-meta">
           <time dateTime={b.at}>{clock(b.at)}</time>

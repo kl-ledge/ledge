@@ -12,15 +12,15 @@ export type ButtonSize = 'lg' | 'md' | 'sm';
 const BASE = 'inline-flex items-center justify-center gap-2 rounded-control border text-center transition-[background-color,opacity] duration-100 disabled:opacity-45';
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-transparent bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-hover',
-  outline: 'border-input bg-transparent text-fg hover:bg-raised/60 active:bg-raised',
+  outline: 'border-input bg-bg text-fg hover:bg-raised/60 active:bg-raised',
   ghost: 'border-transparent bg-transparent text-muted hover:bg-raised/60 active:bg-raised'
 };
 /** An icon alone is the control's whole name: drawn in the text colour, not muted. */
 const ICON_GHOST = 'border-transparent bg-transparent text-fg hover:bg-raised/60 active:bg-raised';
 const SIZE: Record<ButtonSize, string> = {
   lg: 'min-h-14 px-4 text-base font-semibold',
-  md: 'min-h-12 px-4 py-2.5 text-body leading-[1.4] font-medium',
-  sm: 'min-h-11 px-3.5 text-body font-medium'
+  md: 'min-h-12 px-4 py-2.5 text-base leading-[1.4] font-semibold',
+  sm: 'min-h-11 px-3.5 text-body font-semibold'
 };
 
 export interface ButtonStyle { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string | undefined }

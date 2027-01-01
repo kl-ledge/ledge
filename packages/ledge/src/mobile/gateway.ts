@@ -4,7 +4,7 @@
 import { hostname } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  ATTACHMENT_MAX, OperationIdSchema, PHONE_PROTOCOL, PhoneClientMessageSchema, pushEndpointAllowed, RefusalCodeSchema, UNTYPABLE, backendOf, isArchived, pendingKey,
+  ATTACHMENT_MAX, OperationIdSchema, PHONE_PROTOCOL, PLAIN_MAX, PhoneClientMessageSchema, pushEndpointAllowed, RefusalCodeSchema, UNTYPABLE, backendOf, isArchived, pendingKey,
   LEDGE_GIVER, SEMVER, pcSubject, PHONE_PROJECTS_MAX, type CloseHow, type ClientMessage, type PhoneTask, type Task, type OperationReason, type OperationStatus, type PhoneClientMessage, type PhoneServerMessage, type ServerMessage, type Session, type ThreadItem, type HarnessUsage, type UsagePrefs } from '@ledge/protocol';
 import { AdoptFailureSchema, adoptPlan, ModelRefusalSchema, type HumanAnswer, type ModelRefusal, type OpenRigAnswered, type OpenRigAsksChanged, type Tool } from '@ledge/protocol';
 import { itemsFor, PHONE_LAUNCH_MULTI, type OmpApproval, type PhoneLaunch, type RepoInfo } from '@ledge/protocol';
@@ -35,7 +35,7 @@ import { createOutbox } from './outbox.js';
 import { createTerminalHost, type SpawnControl, type TerminalHost } from './terminal.js';
 import { fingerprint, OperationRegistry, type Outcome, type PhoneOperation, type Report } from './operations.js';
 import { proposalView } from '../roles/propose.js';
-import { capabilities, clip, forPhone, phoneTasks, toPhoneFullRequest, toPhoneItem, toPhoneSession, toPhoneTask, toPhoneThread } from './project.js';
+import { capabilities, clip, forPhone, phoneTasks, toPhoneFullRequest, toPhoneItem, toPhoneSession, toPhoneTask, toPhoneThread, withoutTails } from './project.js';
 import { atelierOf, toPhoneProjects, toPhoneSessionOrder } from './project.js';
 import { canSwitch, toPhoneCommands, toPhoneModels } from './project.js';
 import { checklistSummary, toPhoneChecklist } from './project.js';
@@ -44,6 +44,9 @@ import { riskOf } from './risk.js';
 import { CHALLENGE_TTL_MS, type ChallengeStore } from './challenges.js';
 import { challengeOf, verifyAssertion, verifyRegistration, type DeviceCredential, type Rp } from './webauthn.js';
 import { userHandleMatches } from '@ledge/seal';
+import { createPhoneMockups, evidenceKey, type PhoneMockupLists } from './mockups.js';
+import { knowPlaces } from './places.js';
+import { createPhoneWork, type WorkDeps, type WorkFollower } from './work.js';
 
 export interface PhoneGateway {
   /** Passes a message the daemon broadcast to the local fronts on to the devices concerned; anything else is ignored. */
@@ -60,7 +63,7 @@ export interface PhoneGateway {
 }
 
 /** What one device follows; forgotten whole when the device goes. */
-interface Follower {
+interface Follower extends WorkFollower {
   /** The late thread item kinds its app reads (`client.hello`). */
   knows?: ReadonlySet<string>;
   /** Asked for a snapshot: gets every session's update and removal. */
@@ -243,7 +246,9 @@ export function createPhoneGateway(deps: {
    * list is the daemon's own; the detail and the actions go through `dispatch`, as the Desktop's `forge.detail` and `forge.act`.
    */
   forge?: { state(): ForgeStateMessage };
-}): PhoneGateway {
+  /** The mockups of a session or a card (docs/contracts/mobile-rework-contract.md §2): given, the phone gets `daemon.mockups`. */
+  mockups?: PhoneMockupLists;
+} & WorkDeps): PhoneGateway {
   const { mobile, log } = deps;
   /** The read mark of a session no device marked: what was replied before the gateway started counts as read. */
   const startedAt = new Date(deps.now ? deps.now() : Date.now()).toISOString();
@@ -264,6 +269,7 @@ export function createPhoneGateway(deps: {
   const phoneItems = (deviceId: string, items: readonly ThreadItem[]): ThreadItem[] => itemsFor(items, followers.get(deviceId)?.knows ?? KNOWS_NONE);
   const forget = (deviceId: string) => {
     terminals?.deviceGone(deviceId);
+    mockups?.deviceGone(deviceId);
     followers.delete(deviceId);
     outbox.drop(deviceId);
   };
@@ -287,6 +293,8 @@ export function createPhoneGateway(deps: {
   };
   /** The projects the phones were last given (`daemon.atelier`): a change re-places the sessions against them. */
   let projects: Projects | undefined = deps.projects?.();
+  const knowFolders = () => knowPlaces((projects?.projects ?? []).flatMap(p => p.repos.map(r => r.path)));
+  knowFolders();
   const projected = (deviceId: string, s: Session) => toPhoneSession(s, followers.get(deviceId)?.reads.get(s.id) ?? startedAt, checklistOf(s.id).summary, projects);
   const pushStatus = (deviceId: string): PushStatus => {
     const key = mobile.relayPushKey();
@@ -322,13 +330,14 @@ export function createPhoneGateway(deps: {
     if (f) f.pushStatus = push;
     const message: Extract<PhoneServerMessage, { type: 'snapshot' }> = {
     type: 'snapshot', protocol: PHONE_PROTOCOL, sessions: deps.sessions().filter(s => !isArchived(s)).map(s => projected(deviceId, s)), capabilities: capabilities(), daemon: { version: deps.version, boot: deps.boot, name: clip(hostname(), 40).text, ...(deps.pc?.canUpdate ? { update: true as const } : {}), ...(deps.pc?.canRestart ? { restart: true as const } : {}), checklist: true as const, commands: true as const, rigRows: true as const, ...(deps.closeSession ? { sessionClose: true as const } : {}), adopt: true as const,
-      ...(deps.terminal ? { terminal: true as const, helperTerminal: true as const } : {}), ...(deps.terminal?.inputAllowed() ? { terminalInput: true as const } : {}), ...(deps.openrig ? { openrig: true as const } : {}), ...(deps.usage ? { usage: true as const } : {}), broadcast: true as const, ...(projects ? { atelier: true as const } : {}), ...(settings ? { settings: true as const } : {}), ...(projects ? { projectEdit: true as const, sessionOrder: true as const } : {}), ...(deps.tasks ? { taskAnswer: true as const, roleAnswer: true as const } : {}), ...(projects && deps.folders ? { projectFolders: true as const } : {}), ...(deps.rigs ? { rigs: true as const } : {}), ...(projects && deps.launch ? { launch: true as const } : {}), ...(deps.forge ? { forge: true as const } : {}) },
+      ...(deps.terminal ? { terminal: true as const, helperTerminal: true as const } : {}), ...(deps.terminal?.inputAllowed() ? { terminalInput: true as const } : {}), ...(deps.openrig ? { openrig: true as const } : {}), ...(deps.mockups ? { mockups: true as const } : {}), ...(deps.usage ? { usage: true as const } : {}), broadcast: true as const, ...(projects ? { atelier: true as const } : {}), ...(settings ? { settings: true as const } : {}), ...(projects ? { projectEdit: true as const, sessionOrder: true as const } : {}), ...(deps.tasks ? { taskAnswer: true as const, roleAnswer: true as const } : {}), ...(projects && deps.folders ? { projectFolders: true as const } : {}), ...(deps.rigs ? { rigs: true as const } : {}), ...(projects && deps.launch ? { launch: true as const } : {}), ...(deps.forge ? { forge: true as const } : {}) },
     ...(projects ? { projects: toPhoneProjects(projects) } : {}),
     ...(projects && toPhoneSessionOrder(projects) ? { sessionOrder: toPhoneSessionOrder(projects)! } : {}),
     device: { confirm: deps.credential(deviceId) !== null, ...(deps.credential(deviceId)?.recover ? { recover: true as const } : {}), push, ...(deps.contextNear ? { contextNear: deps.contextNear() } : {}), id: deviceId, ...ownInfo(deviceId), ...(settings ? { prefs: withOlderPhonePrefs(mobile.prefsOf!(deviceId)) } : {}) }
     };
     // The daemon takes `session.model` and lists an agent's models (#58).
-    return deps.models ? { ...message, daemon: { ...message.daemon, models: true } } : message;
+    const whole = { ...message, daemon: { ...message.daemon, ...(deps.models ? { models: true as const } : {}), ...work.flags } };
+    return { ...whole, sessions: withoutTails(whole.sessions, Buffer.byteLength(JSON.stringify(whole), 'utf8') - PLAIN_MAX) };
   };
 
   /** A task for that phone: its routine item or its role only for a phone that knows them. */
@@ -348,6 +357,7 @@ export function createPhoneGateway(deps: {
     onGone: deviceId => {
       log(`phone: device ${deviceId} gone`);
       terminals?.deviceGone(deviceId);
+      mockups?.deviceGone(deviceId);
       followers.delete(deviceId);
     },
     onOverflow: deviceId => {
@@ -358,6 +368,7 @@ export function createPhoneGateway(deps: {
         const watching = followers.get(deviceId)?.watching;
         if (watching) outbox.push(deviceId, { type: 'session.checklist', id: watching, checklist: checklistOf(watching).list }, `session.checklist:${watching}`);
       }
+      work.again(deviceId);
     },
     log,
     ...deps.outbox
@@ -371,6 +382,7 @@ export function createPhoneGateway(deps: {
     exitWhy: id => { const s = live(id); return !s || s.state === 'exited' ? 'ended' : 'gone'; },
     log
   }) : null;
+  const mockups = deps.mockups ? createPhoneMockups({ lists: deps.mockups, send: push, log }) : null;
   /** After a snapshot: the kept model failures of the sessions still there. */
   const replayModelFailures = (deviceId: string) => {
     for (const [id, f] of modelFailures) if (live(id)) push(deviceId, { type: 'session.model.failed', id, reason: f.reason });
@@ -395,7 +407,7 @@ export function createPhoneGateway(deps: {
   };
 
   /** The operations that act on a tracked session: the registry's own, the credential's, the device's and the chat's are handled before it. */
-  type SessionOperation = Exclude<PhoneOperation, { type: 'credential.register' | 'device.forget' | 'device.rename' | 'device.prefs' | 'context.set' | 'project.edit' | 'project.order' | 'session.order' | 'project.create' | 'project.delete' | 'project.folder.add' | 'project.folder.remove' | 'push.subscribe' | 'push.unsubscribe' | 'chat.relay' | 'chat.relay.cancel' | 'chat.launch' | 'session.launch' | 'chat.close' | 'chat.act' | 'chat.ignore' | 'chat.task' | 'task.seen' | 'task.answer' | 'daemon.update' | 'daemon.restart' | 'session.close' | 'session.resume' | 'session.broadcast' | 'term.open' | 'term.hold' | 'openrig.answer' | 'brain.answer' | 'role.answer' | 'rigs.act' | 'rigs.seats' | 'rigs.goal.send' | 'rigs.goal.reply' | 'forge.act' | 'point.act' | 'point.later' | 'operator.read' | 'routine.cmd' }>;
+  type SessionOperation = Exclude<PhoneOperation, { type: 'credential.register' | 'device.forget' | 'device.rename' | 'device.prefs' | 'context.set' | 'project.edit' | 'project.order' | 'session.order' | 'project.create' | 'project.delete' | 'project.folder.add' | 'project.folder.remove' | 'push.subscribe' | 'push.unsubscribe' | 'chat.relay' | 'chat.relay.cancel' | 'chat.launch' | 'session.launch' | 'chat.close' | 'chat.act' | 'chat.ignore' | 'chat.task' | 'task.seen' | 'task.answer' | 'daemon.update' | 'daemon.restart' | 'session.close' | 'session.resume' | 'session.broadcast' | 'term.open' | 'term.hold' | 'openrig.answer' | 'brain.answer' | 'role.answer' | 'rigs.act' | 'rigs.seats' | 'rigs.goal.send' | 'rigs.goal.reply' | 'forge.act' | 'point.act' | 'point.later' | 'operator.read' | 'routine.cmd' | 'mission.request' | 'mission.note' }>;
   /** Whether the operation needs the device's own check: an accept of a request that is not low, or a reply to an OMP (rpc) dialog, which is never low.
    *  Switching to auto mode always does, whatever the request: Claude Code then decides every later one without asking. */
   const needsAssertion = (msg: SessionOperation, s: Session): boolean => {
@@ -764,7 +776,7 @@ export function createPhoneGateway(deps: {
    */
   const rigList = (l: { channel: Extract<PhoneServerMessage, { type: 'openrig.asks' }>['channel']; asks: Extract<PhoneServerMessage, { type: 'openrig.asks' }>['asks']; partial?: boolean; truncated?: boolean }): Extract<PhoneServerMessage, { type: 'openrig.asks' }> => {
     const cut = (t: string, max: number) => (t.length > max ? t.slice(0, max) : t);
-    const asks = l.asks.slice(0, RIG_PHONE_ASKS).map(a => ({ ...a, body: cut(a.body, RIG_PHONE_BODY), bodyTruncated: a.bodyTruncated || a.body.length > RIG_PHONE_BODY,
+    const asks = l.asks.slice(0, RIG_PHONE_ASKS).map(a => ({ ...a, body: cut(a.body, RIG_PHONE_BODY), bodyTruncated: a.bodyTruncated || a.body.length > RIG_PHONE_BODY, ...(a.evidenceRef ? { evidenceKey: evidenceKey(a.evidenceRef) } : {}),
       ...(a.detail !== null ? { detail: cut(a.detail, RIG_PHONE_DETAIL) } : {}),
       // A cut detail says so, as the body does: what decides may be at its end.
       ...(a.detailTruncated || (a.detail?.length ?? 0) > RIG_PHONE_DETAIL ? { detailTruncated: true as const } : {}) }));
@@ -868,6 +880,12 @@ export function createPhoneGateway(deps: {
     finally { clearTimeout(timer); }
     return answer;
   };
+
+  /** Between agents and missions (`daemon.pairs`, `daemon.missions`, docs/contracts/mobile-rework-contract.md §3, §4). */
+  const work = createPhoneWork({
+    ...(deps.pairs ? { pairs: deps.pairs } : {}), ...(deps.missions ? { missions: deps.missions } : {}), followers, follower, live, push, localAnswer, log,
+    sessions: deps.sessions, tasks: () => deps.tasks?.() ?? [], thread: deps.thread, dispatch: deps.dispatch
+  });
 
   /** OpenRig's state as a phone may hold it: no spec file path, no daemon pid nor message (which may hold a path), within the phone's bounds. */
   const phoneRigState = (st: OpenRigState): PhoneOpenRigState => ({
@@ -1276,6 +1294,7 @@ export function createPhoneGateway(deps: {
     if (msg.type === 'routine.cmd') return routineCmd(deviceId, msg);
     if (msg.type === 'rigs.seats') return rigsSeats(deviceId, msg);
     if (msg.type === 'rigs.goal.send' || msg.type === 'rigs.goal.reply') return rigsGoal(deviceId, msg);
+    if (msg.type === 'mission.request' || msg.type === 'mission.note') return work.run(deviceId, msg);
     const refused = precheck(deviceId, msg);
     if (refused) return refused;
     const out = local(deviceId, msg);
@@ -1372,6 +1391,12 @@ export function createPhoneGateway(deps: {
         if (!deps.forge) return push(deviceId, { type: 'error', code: 'invalid', request: msg.type });
         void forgeDetail(deviceId, msg).catch((e: unknown) => log(`phone forge.detail failed (${e instanceof Error ? e.name : 'error'})`));
         return;
+      case 'mockups.list': case 'mockup.open': case 'mockup.part': case 'mockup.close':
+        if (!mockups) return push(deviceId, { type: 'error', code: 'invalid', request: msg.type });
+        // A follower, so that the keys it gets go when its channel does.
+        follower(deviceId);
+        return mockups.receive(deviceId, msg);
+      case 'pairs.watch': case 'pair.show': case 'missions.watch': case 'mission.show': return work.read(deviceId, msg);
       case 'presence':
         follower(deviceId).visible = msg.visible;
         if (!msg.visible) terminals?.deviceHidden(deviceId);
@@ -1637,7 +1662,7 @@ export function createPhoneGateway(deps: {
       const op = OperationIdSchema.safeParse((raw as { op?: unknown } | null | undefined)?.op);
       // A model change the schema refuses (#58) is answered the same way.
       if (request === 'session.model' && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
-      if ((request === 'push.subscribe' || request === 'chat.launch' || request === 'session.launch' || request === 'chat.close' || request === 'chat.act' || request === 'chat.ignore' || request === 'chat.task' || request === 'task.seen' || request === 'task.answer' || request === 'session.close' || request === 'session.resume' || request === 'session.adopt' || request === 'session.broadcast' || request === 'term.open' || request === 'term.hold' || request === 'brain.answer' || request === 'role.answer' || request === 'rigs.act' || request === 'rigs.seats' || request === 'rigs.goal.send' || request === 'rigs.goal.reply' || request === 'forge.act') && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
+      if ((request === 'push.subscribe' || request === 'chat.launch' || request === 'session.launch' || request === 'chat.close' || request === 'chat.act' || request === 'chat.ignore' || request === 'chat.task' || request === 'task.seen' || request === 'task.answer' || request === 'session.close' || request === 'mission.request' || request === 'mission.note' || request === 'session.resume' || request === 'session.adopt' || request === 'session.broadcast' || request === 'term.open' || request === 'term.hold' || request === 'brain.answer' || request === 'role.answer' || request === 'rigs.act' || request === 'rigs.seats' || request === 'rigs.goal.send' || request === 'rigs.goal.reply' || request === 'forge.act') && op.success && approved(deviceId)) return push(deviceId, { type: 'operation.result', op: op.data, status: 'rejected', reason: 'invalid' });
       return push(deviceId, { type: 'error', code: 'invalid', ...(request !== undefined ? { request } : {}) });
     }
     const msg = parsed.data;
@@ -1655,7 +1680,7 @@ export function createPhoneGateway(deps: {
     for (const [deviceId, f] of [...followers]) {
       const d = devices.get(deviceId);
       if (!d) { forget(deviceId); continue; }
-      if (!d.online) { f.visible = false; terminals?.deviceGone(deviceId); }
+      if (!d.online) { f.visible = false; terminals?.deviceGone(deviceId); mockups?.deviceGone(deviceId); }
       if (f.subscribed && f.pushStatus !== undefined && f.pushStatus !== pushStatus(deviceId)) push(deviceId, snapshot(deviceId), 'snapshot');
     }
   };
@@ -1695,6 +1720,7 @@ export function createPhoneGateway(deps: {
   const reproject = (next: Projects) => {
     const before = projects!;
     projects = next;
+    knowFolders();
     if (followers.size === 0) return;
     const list = toPhoneProjects(next);
     const order = toPhoneSessionOrder(next);
@@ -1724,6 +1750,7 @@ export function createPhoneGateway(deps: {
       if (m.type === 'session.updated' && (isArchived(m.session) || m.session.state === 'exited')) terminals?.sessionEnded(m.session.id);
       // Nothing is kept for nobody: a device that comes back gets the checklists computed afresh.
       if (followers.size === 0) { checklists.clear(); return; }
+      work.forward(m);
       try {
         switch (m.type) {
           case 'session.updated':
@@ -1842,6 +1869,8 @@ export function createPhoneGateway(deps: {
       if (stopped) return;
       stopped = true;
       terminals?.stop();
+      mockups?.stop();
+      work.stop();
       unsubscribeMessage();
       unsubscribeChange();
       outbox.close();

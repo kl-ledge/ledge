@@ -3,9 +3,10 @@ import type { HumanAsk } from '@ledge/protocol';
 import { copy } from '../../copy';
 import { askEndOf } from '../../model/cards';
 import { goBack } from '../../router';
-import { useMobile, type MobileStore } from '../../state/store';
+import { useMobile, wholeAsks, type MobileStore } from '../../state/store';
 import { BackHeader, linkView } from '../../ui/Header';
 import { usePlatform } from '../device';
+import { partialOf, sessionOfAddress } from '../../missions/model';
 import { AskCard } from './AskCard';
 import { Receipt } from './Receipt';
 
@@ -28,10 +29,10 @@ export function AskDetail({ store, id, onDone }: { store: MobileStore; id: strin
 
   const body = (() => {
     if (shown) {
-      return <AskCard store={store} ask={shown} end={askEndOf(id, state.ops)} fresh={state.fresh} ghost={!ask} canConfirm={canConfirm} enroll={enroll} onGone={done} full />;
+      return <AskCard store={store} ask={shown} end={askEndOf(id, state.ops)} fresh={state.fresh} ghost={!ask && wholeAsks(state)} canConfirm={canConfirm} enroll={enroll} partial={partialOf(sessionOfAddress(state.sessions.values(), shown.from.seat))} onGone={done} full />;
     }
     // Never say « settled » before OpenRig's list was heard from, nor from a state that is not the PC's now.
-    if (state.asks === null || !state.fresh) return <p role="status" className="text-body text-muted">{copy.loading}</p>;
+    if (state.asks === null || !state.fresh || !wholeAsks(state)) return <p role="status" className="text-body text-muted">{copy.loading}</p>;
     return <Receipt tone="gone" title={copy.asks.already} />;
   })();
 

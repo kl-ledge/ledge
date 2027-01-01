@@ -3,6 +3,8 @@ import { copy } from '../copy';
 import { disablePush, enablePush, pushSupport, type EnableResult } from '../push/subscribe';
 import { href, navigate } from '../router';
 import { useMobile, type MobileStore } from '../state/store';
+import { SettingRow } from '../settings/kit';
+import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { OUTLINE, PRIMARY } from '../ui/Board';
 import { Switch } from '../ui/Switch';
@@ -37,32 +39,20 @@ function useNotifications(store: MobileStore, fetchImpl?: typeof fetch) {
   return { push, busy, problem, enable, disable };
 }
 
-/** The row of Connection: « Notifications », « Activées » or « Désactivées », with a switch. */
+/** The first row of Réglages › Notifications: this device's own switch, and what stands in its way. */
 export function NotificationsRow({ store, fetchImpl }: { store: MobileStore; fetchImpl?: typeof fetch }) {
   const n = useNotifications(store, fetchImpl);
   if (!n.push) return null;
+  const S = copy.settings;
   const on = n.push === 'on';
+  const hint = n.push === 'unavailable' ? N.noPush : n.push === 'stale' ? N.stale : on ? S.notify.always : undefined;
   return (
-    <div className="flex flex-col gap-2 border-b border-line px-4 py-3 text-body last:border-b-0">
-      <div className="flex items-center justify-between gap-4">
-        <dt className="flex-none text-muted">{N.row}</dt>
-        <dd className="flex min-w-0 items-center gap-3 text-right">
-          {n.push === 'unavailable' ? <span>{N.noPush}</span> : (
-            <>
-              <span>{on ? N.on : N.off}</span>
-              <Switch on={on} label={N.row} disabled={n.busy} onChange={next => { void (next ? n.enable() : n.disable()); }} />
-            </>
-          )}
-        </dd>
-      </div>
-      {n.push === 'stale' && (
-        <div className="flex flex-col items-end gap-2">
-          <p className="text-muted">{N.stale}</p>
-          <button type="button" disabled={n.busy} onClick={() => { void n.enable(); }} className="inline-flex min-h-10 items-center justify-center rounded-control border border-line px-3 font-medium disabled:opacity-45">{N.enable}</button>
-        </div>
-      )}
+    <SettingRow label={S.notifications} hint={hint} below={<>
+      {n.push === 'stale' && <Button size="sm" className="self-start" disabled={n.busy} onClick={() => { void n.enable(); }}>{N.enable}</Button>}
       {n.problem && <Notice title={n.problem} tone="warning" role="alert" />}
-    </div>
+    </>}>
+      {d => n.push !== 'unavailable' && <Switch on={on} label={S.notifications} describedBy={d} disabled={n.busy} onChange={next => { void (next ? n.enable() : n.disable()); }} />}
+    </SettingRow>
   );
 }
 
@@ -79,7 +69,7 @@ export function NotifyStep({ store, onDone, fetchImpl, body = N.body }: { store:
   };
   return (
     <>
-      <section aria-labelledby="notify-title" className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4">
+      <section aria-labelledby="notify-title" className="flex flex-col gap-3 rounded-card bg-surface p-4">
         <h2 id="notify-title" className="text-title leading-[1.35] font-semibold">{N.title}</h2>
         <p className="text-body leading-[1.6] text-muted">{body}</p>
         {n.problem && <Notice title={n.problem} tone="warning" role="alert" />}

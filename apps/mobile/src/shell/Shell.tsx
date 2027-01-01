@@ -2,16 +2,17 @@ import { createContext, useContext, type MouseEvent, type ReactNode } from 'reac
 import { createPortal } from 'react-dom';
 import { copy } from '../copy';
 import type { Reach } from '../link/link';
-import { href, navigate, type Route } from '../router';
+import { href, navigate, openTab, type Route } from '../router';
 import { useBusy } from '../useBusy';
 import { Icon, type IconName } from '../ui/icons';
 import { useBannerSlot, useWide } from '../ui/layout';
+import { iconButtonClass } from '../ui/Button';
 import { kitButtonClass } from '../ui/kit/Controls';
-import { PHONE_TABS, isRoot, rootOf, tabHref, type Tab } from './tabs';
+import { TABS, isRoot, rootOf, tabHref, tabUp, type Tab } from './tabs';
 
 /*
- * The app's shell (docs/mockups/ledge-mobile-refonte/m0-socle.html): on a phone, the header of the five tabs and the tab bar;
- * on a wide screen, the rail and each list's head; everywhere, the banner of a PC that does not answer and the loading state.
+ * The app's shell (rework of 2027-01-01): the three tabs, in a bar on a phone and a rail on a wide screen, each tab's head;
+ * everywhere, the banner of a PC that does not answer and the loading state.
  */
 
 /** How the PC looks from here: `online`, the state shown is the PC's now; `reconnecting`, the last known one while the link
@@ -26,8 +27,8 @@ export interface ShellLink {
   /** When the state shown was received (« 14:02 »), '' when never. */
   since: string;
   retry: () => void;
-  /** A coral dot on Réglages' ⚙ while the passkey waits to be updated (#40 D8, docs/mockups/ledge-remove-chat-p2.html, card 7). */
-  settingsDot?: boolean;
+  /** Why Réglages carries a coral dot: a passkey to update (#40 D8), a routine that waits or failed. Empty: none. */
+  settingsWhy?: readonly string[];
 }
 
 /** The coral dot on Réglages (D8): not counted, only seen; its label is the button's. */
@@ -63,56 +64,34 @@ export function LedgeMark({ size = 24 }: { size?: number }) {
   );
 }
 
-/** The host pill: the PC's name and how it answers. A tap opens Réglages › Connexion; it is not a host picker (Q6). */
-export function HostPill() {
-  const { pc, look } = useShell();
-  const name = hostName(pc);
-  const off = look === 'offline';
+/** The name of Réglages' button, its dot's reasons included: the dot alone says nothing to a screen reader. */
+const settingsName = (why: readonly string[] = []): string => (why.length ? copy.home.settings.label(copy.nav.settings, why) : copy.nav.settings);
+
+/** Réglages, in the phone's Agents head; the tablet's rail has its own. */
+export function SettingsLink() {
+  const { settingsWhy } = useShell();
+  const name = settingsName(settingsWhy);
   return (
-    <a
-      href={href({ name: 'connection', section: 'link' })} data-host={look} aria-label={copy.host.label(pc ?? copy.host.unknown, look)}
-      className={`inline-flex h-[26px] flex-none items-center gap-1.5 rounded-full border px-2.5 text-small whitespace-nowrap ${off ? 'border-attention/45 text-attention' : 'border-input text-muted'}`}
-    >
-      {look === 'loading'
-        ? <span aria-hidden="true" className="inline-block size-2.5 animate-spin rounded-full border-[1.5px] border-current border-r-transparent" />
-        : <span aria-hidden="true" className={`inline-block size-2 flex-none rounded-full ${look === 'online' ? 'bg-ok' : off ? 'bg-attention' : 'bg-muted'}`} />}
-      {off ? copy.host.offline(name) : name}
+    <a href={href({ name: 'connection' })} aria-label={name} title={name} className={iconButtonClass({ round: true, className: 'relative' })}>
+      <Icon name="sliders" className="size-6" stroke={1.8} />
+      {!!settingsWhy?.length && <SettingsDot className="top-2 right-2" />}
     </a>
   );
 }
 
-/** The header of the five tabs on a phone: the mark, the host pill, Réglages. */
-export function TopBar({ title }: { title?: string } = {}) {
-  const { settingsDot } = useShell();
-  return (
-    <header className="bleed flex h-14 flex-none items-center gap-1.5 border-b border-line pr-1.5 pl-4">
-      {/* A tab with its own validated header names itself (M4 « Rigs »); the others carry Ledge's mark. */}
-      {title
-        ? <h1 className="mr-1 text-[20px] font-semibold">{title}</h1>
-        : <span className="mr-1 flex items-center gap-2 text-[17px] font-semibold"><LedgeMark />{copy.brand}</span>}
-      <HostPill />
-      <span className="flex-1" />
-      <a href={href({ name: 'connection' })} aria-label={copy.nav.settings} title={copy.nav.settings} className="relative grid size-11 flex-none place-items-center rounded-lg text-muted active:bg-raised">
-        <Icon name="gear" />
-        {settingsDot && <SettingsDot className="top-2.5 right-2.5" />}
-      </a>
-    </header>
-  );
+/** The badges, by tab. */
+export type TabBadges = Partial<Record<Tab, string | null>>;
+
+/** How many wait on the person in a tab; the tab's link says it in words (`tabName`). */
+function Badge({ text, className }: { text: string | null | undefined; className: string }) {
+  if (!text) return null;
+  return <span data-badge="" className={`absolute h-[19px] min-w-[19px] rounded-full bg-primary px-[5px] text-center text-[12px] leading-[19px] font-bold text-primary-fg ${className}`}>{text}</span>;
 }
+/** A tab's name for a screen reader, its badge in words; undefined without one: the label says it. */
+const tabName = (t: Tab, badge: string | null | undefined): string | undefined =>
+  badge && t !== 'atelier' ? `${copy.nav[t]}, ${copy.home.badge[t === 'sessions' ? 'agents' : 'rigs'](badge)}` : undefined;
 
-/** A tab's badge: red, or amber for questions only. */
-export type TabBadge = { text: string; tone: 'red' | 'amber' } | null;
-
-function Badge({ badge, className }: { badge: TabBadge; className: string }) {
-  if (!badge) return null;
-  return (
-    <span data-badge={badge.tone} className={`absolute h-4 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold ${badge.tone === 'red' ? 'bg-primary text-primary-fg' : 'bg-attention text-[#1c1100]'} ${className}`}>
-      {badge.text}
-    </span>
-  );
-}
-
-const ICON: Record<Tab, IconName> = { sessions: 'sessions', prs: 'pr', rigs: 'rigs', atelier: 'atelier' };
+const ICON: Record<Tab, IconName> = { sessions: 'tabAgents', atelier: 'tabAtelier', rigs: 'tabRigs' };
 
 /**
  * A tap on a tab: to the screen it was left on. On the tab already shown, its list back to the top, then, a second time, the
@@ -120,59 +99,50 @@ const ICON: Record<Tab, IconName> = { sessions: 'sessions', prs: 'pr', rigs: 'ri
  */
 function useTabTap(route: Route) {
   return (t: Tab, lit: boolean) => (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!lit || route.name === 'connection') return;
+    // A new window or tab of the browser is the browser's.
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
+    if (!lit) { openTab(tabHref(t), tabUp(t)); return; }
     const list = document.querySelector<HTMLElement>('[data-tab-scroll]');
     if (list && list.scrollTop > 0) list.scrollTo({ top: 0, behavior: 'smooth' });
     else if (!isRoot(route)) navigate(rootOf(t));
   };
 }
 
-/**
- * The phone's three tabs (#40 D6), fixed, in this order. `active`: the tab lit (under Réglages, the one it was opened from). A phone on
- * its side shows them as a narrow rail on the left (styles.css, `.tabbar`).
- */
-export function TabBar({ route, active, badges }: { route: Route; active: Tab | null; badges: Partial<Record<Tab, TabBadge>> }) {
+/** The phone's three tabs, under their own first screens only. A phone on its side shows them as a narrow rail (styles.css, `.tabbar`). */
+export function TabBar({ route, active, badges }: { route: Route; active: Tab | null; badges: TabBadges }) {
   const tap = useTabTap(route);
   return (
     <nav aria-label={copy.nav.label} className="tabbar bleed grid flex-none grid-cols-3 border-t border-line bg-sidebar">
-      {PHONE_TABS.map(t => (
-        <a key={t} href={tabHref(t)} onClick={tap(t, active === t)} aria-current={active === t ? 'page' : undefined} className="tab group relative flex flex-col items-center justify-center gap-[3px] text-[11px] leading-[13px] text-muted aria-[current=page]:font-medium aria-[current=page]:text-fg">
-          <span className="pad grid h-7 w-[52px] place-items-center rounded-full group-aria-[current=page]:bg-raised"><Icon name={ICON[t]} /></span>
+      {TABS.map(t => (
+        <a key={t} href={tabHref(t)} onClick={tap(t, active === t)} aria-current={active === t ? 'page' : undefined} aria-label={tabName(t, badges[t])} className="tab relative flex flex-col items-center justify-start gap-[3px] text-[12.5px] leading-4 text-muted aria-[current=page]:font-semibold aria-[current=page]:text-fg">
+          <Icon name={ICON[t]} className="size-6" stroke={1.8} />
           {copy.nav[t]}
-          <Badge badge={badges[t] ?? null} className="top-[3px] left-1/2 ml-[7px]" />
+          <Badge text={badges[t]} className="top-0 left-1/2 ml-[7px]" />
         </a>
       ))}
     </nav>
   );
 }
 
-/**
- * The tablet's rail, 76 px on the left: the mark, Sessions, MR/PR, Rigs and the Atelier (when the PC sends its projects), then,
- * apart at the bottom, Réglages, with the passkey's dot (#40 D6 and D8, docs/mockups/ledge-remove-chat-d1-d3-d6.html, card 10).
- */
-export function Rail({ route, active, badges, atelier }: {
-  route: Route; active: Tab | 'settings' | null; badges: Partial<Record<Tab, TabBadge>>; atelier: boolean;
-}) {
+/** The tablet's rail: the same three tabs, then, apart at the bottom, Réglages with its dot. */
+export function Rail({ route, active, badges }: { route: Route; active: Tab | 'settings' | null; badges: TabBadges }) {
   const tap = useTabTap(route);
-  const { settingsDot } = useShell();
-  const item = (t: Tab) => (
-    <a key={t} href={tabHref(t)} onClick={tap(t, active === t)} aria-current={active === t ? 'page' : undefined} className="rb">
-      <Icon name={ICON[t]} />
-      {copy.nav[t]}
-      <Badge badge={badges[t] ?? null} className="top-[3px] right-[7px]" />
-    </a>
-  );
+  const { settingsWhy } = useShell();
   return (
     <nav aria-label={copy.nav.label} className="rail">
-      <span className="mb-2"><LedgeMark size={30} /></span>
-      {(['sessions', 'prs', 'rigs'] as const).map(item)}
-      {atelier && item('atelier')}
+      {TABS.map(t => (
+        <a key={t} href={tabHref(t)} onClick={tap(t, active === t)} aria-current={active === t ? 'page' : undefined} aria-label={tabName(t, badges[t])} className="rb">
+          <Icon name={ICON[t]} className="size-6" stroke={1.8} />
+          {copy.nav[t]}
+          <Badge text={badges[t]} className="top-1 left-1/2 ml-[7px]" />
+        </a>
+      ))}
       <span className="flex-1" />
-      <a href={href({ name: 'connection' })} aria-current={active === 'settings' ? 'page' : undefined} className="rb">
-        <Icon name="gear" />
+      <a href={href({ name: 'connection' })} aria-current={active === 'settings' ? 'page' : undefined} aria-label={settingsWhy?.length ? settingsName(settingsWhy) : undefined} className="rb">
+        <Icon name="sliders" className="size-6" stroke={1.8} />
         {copy.nav.settings}
-        {settingsDot && <SettingsDot className="top-[5px] right-[15px]" />}
+        {!!settingsWhy?.length && <SettingsDot className="top-2 left-1/2 ml-3" />}
       </a>
     </nav>
   );
@@ -200,7 +170,7 @@ export function LinkStrip({ body, across = false }: { body?: ((since: string) =>
   if (slot !== undefined) {
     if (!across || !slot) return null;
     return createPortal(
-      <section role="status" data-strip={relay ? 'relay' : 'pc'} className="strip flex items-center gap-[9px] rounded-lg border border-attention/40 px-3 py-2.5 text-[13px] leading-[18px]">
+      <section role="status" data-strip={relay ? 'relay' : 'pc'} className="strip flex items-center gap-[9px] rounded-lg border border-attention/40 px-3 py-2.5 text-small">
         {icon}
         <span className="min-w-0 flex-1"><b className="font-semibold">{title}</b> · <span className="text-muted">{text}</span></span>
         {button('flex-none')}
@@ -209,7 +179,7 @@ export function LinkStrip({ body, across = false }: { body?: ((since: string) =>
     );
   }
   return (
-    <section role="status" data-strip={relay ? 'relay' : 'pc'} className="strip flex flex-none items-start gap-[9px] rounded-lg border border-attention/40 px-3 py-2.5 text-[13px] leading-[18px]">
+    <section role="status" data-strip={relay ? 'relay' : 'pc'} className="strip flex flex-none items-start gap-[9px] rounded-lg border border-attention/40 px-3 py-2.5 text-small">
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <b className="font-semibold">{title}</b>
@@ -221,7 +191,7 @@ export function LinkStrip({ body, across = false }: { body?: ((since: string) =>
 }
 
 /** Two cards in outline while the PC's first state comes (§4, « Chargement »). */
-function Loading() {
+export function Loading() {
   const sk = 'block animate-[ledge-pulse_1.6s_ease-in-out_infinite] rounded-[5px] bg-raised';
   return (
     <div aria-hidden="true" data-loading="" data-list-state="" className="flex flex-col gap-3">
@@ -238,53 +208,48 @@ function Loading() {
   );
 }
 
-/**
- * A tab's page. On a phone: the banner, then the tab's title and what it says, then its content. On a wide screen, the list's
- * head carries the title, the host pill beside it. Before the PC's first state, its outline instead of the content.
- */
-export function TabPage({ title, subtitle, wideSubtitle, actions, wideActions, children, bodyClassName = 'flex flex-col gap-3', offlineBody, heading = true, offlinePill = true }: {
-  title: string; subtitle?: string | undefined;
-  /** On a phone, what the title's line carries on its right (Sessions: Liste · Atelier, m2-sessions.html §1, §7). */
-  actions?: ReactNode;
-  /** What the list's head carries on its right on a wide screen (Sessions: « Nouvelle », m2-sessions.html §10). */
-  wideActions?: ReactNode;
-  /** What the list's head says beside the title on a wide screen (« 3 demandes »); only the tabs whose mockup shows it give one. */
-  wideSubtitle?: string | undefined;
-  children: ReactNode; bodyClassName?: string;
+/** What a tab or Réglages' own screens scroll: the banner of a PC that does not answer, then the content, or its outline before the first state. */
+export function PageBody({ children, className = 'flex flex-col gap-3', offlineBody, root = false }: {
+  children: ReactNode; className?: string; offlineBody?: ((since: string) => string) | undefined;
+  /** A tab's first screen: a tap on its tab brings it back to the top. */ root?: boolean;
+}) {
+  const { look } = useShell();
+  return (
+    <main {...(root ? { 'data-tab-scroll': '' } : {})} className="tab-main bleed flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain pt-0.5 pb-6">
+      <LinkStrip body={offlineBody} across />
+      {look === 'loading' ? <Loading /> : <div className={`flex-none ${className}`}>{children}</div>}
+    </main>
+  );
+}
+
+/** A screen's head, one for every tab on a phone and a tablet: its title, a few words about it, its buttons on the right. */
+export function PageHead({ title, words, actions }: { title: string; words?: string | undefined; actions?: ReactNode }) {
+  return (
+    <header className="pane-head flex min-h-[66px] flex-none items-center gap-3 pt-2.5 pb-3">
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-display font-[650] tracking-[-.02em]">{title}</h1>
+        {words && <p className="truncate text-small text-muted">{words}</p>}
+      </div>
+      {actions && <span className="flex flex-none items-center gap-1.5">{actions}</span>}
+    </header>
+  );
+}
+
+/** A tab's page: its head, then its content. */
+export function TabPage({ title, subtitle, actions, children, bodyClassName, offlineBody }: {
+  title: string; subtitle?: string | undefined; actions?: ReactNode; children: ReactNode; bodyClassName?: string;
   /** The offline strip's words for this tab (M4: « Dernier état connu · … »). */
   offlineBody?: (since: string) => string;
-  /** False: on a phone the title is already in the top bar (M4 « Rigs »). */
-  heading?: boolean;
-  /** False: offline, the list's head on a wide screen says its last known state without the host pill (t-tablette.html §6). */
-  offlinePill?: boolean;
 }) {
   const wide = useWide();
   const { pc, look, since } = useShell();
-  const loading = look === 'loading';
-  // Beside the list's title on a wide screen: « Connexion à WSL… » before the first state, « Dernier état connu · 14:02 »
-  // offline (t-tablette.html §5, §6), else the tab's own words.
-  const headWords = loading ? copy.link.connecting(hostName(pc)) : look === 'offline' ? (since ? copy.link.lastKnownAt(since) : copy.cards.lastKnown) : wideSubtitle;
+  // « Connexion à WSL… » before the first state; beside another pane, where the banner runs over both, « Dernier état connu · 14:02 »
+  // offline (t-tablette.html §5, §6); else the tab's own words.
+  const words = look === 'loading' ? copy.link.connecting(hostName(pc)) : wide && look === 'offline' ? (since ? copy.link.lastKnownAt(since) : copy.cards.lastKnown) : subtitle;
   return (
     <>
-      {wide && (
-        <div className="pane-head flex h-[58px] flex-none items-center gap-2 border-b border-line pr-1.5 pl-4">
-          <h1 className="flex-none text-lg font-semibold whitespace-nowrap">{title}</h1>
-          {headWords && <span className="min-w-0 truncate text-small text-muted">{headWords}</span>}
-          {!loading && (offlinePill || look !== 'offline') && <HostPill />}
-          {wideActions && <span className="ml-auto flex flex-none items-center gap-2">{wideActions}</span>}
-        </div>
-      )}
-      <main data-tab-scroll="" className="tab-main flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pt-3.5 pb-[18px]">
-        <LinkStrip body={offlineBody} across />
-        {!wide && heading && (
-          <div className="flex flex-none items-baseline gap-2">
-            <h1 className="text-[22px] leading-7 font-semibold tracking-[-.02em]">{title}</h1>
-            {(loading || subtitle) && <span className="min-w-0 truncate text-[12.5px] text-muted">{loading ? copy.link.connecting(hostName(pc)) : subtitle}</span>}
-            {actions && <span className="ml-auto flex flex-none items-center gap-2 self-center">{actions}</span>}
-          </div>
-        )}
-        {loading ? <Loading /> : <div className={`flex-none ${bodyClassName}`}>{children}</div>}
-      </main>
+      <PageHead title={title} words={words} actions={actions} />
+      <PageBody root offlineBody={offlineBody} {...(bodyClassName ? { className: bodyClassName } : {})}>{children}</PageBody>
     </>
   );
 }

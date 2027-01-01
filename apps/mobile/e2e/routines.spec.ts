@@ -1,5 +1,5 @@
-// The phone's Routines (docs/mockups/ledge-routines.html, cards 17 and 25) on a PC that sends its routines: the entry at the top of
-// Sessions and the small clock, the Routines screen, and the routines' items of « À toi » (a request with its prompt, a failure,
+// The phone's Routines (docs/mockups/ledge-routines.html, cards 17 and 25) on a PC that sends its routines: the entry in
+// Réglages and the small clock, the Routines screen, and the routines' items of « À toi » (a request with its prompt, a failure,
 // several one-shots proposed together); dark in French and light in English, as the mockup's captures.
 // SHOTS=<dir> saves a capture of each screen there; compare with docs/mockups/ledge-routines-telephone-*.png and -ajout-telephone-tui-*.png.
 import { devices, expect, test, type Page } from '@playwright/test';
@@ -85,13 +85,14 @@ for (const [lang, theme] of [['fr', 'dark'], ['en', 'light']] as const) {
   const R = copyFor(lang).routines;
   test.describe(`on a phone, ${theme}, ${lang}`, () => {
     test.use(iPhone13);
-    test('the entry in Sessions, the Routines screen, « Lancer maintenant », and its requests at its top', async ({ page }) => {
+    test('the entry in Réglages, the Routines screen, « Lancer maintenant », and its requests at its top', async ({ page }) => {
       const tag = `${theme}-${lang}`;
       await pair(page, theme, lang);
-      await go(page, '#/sessions');
-      const entry = page.getByRole('link', { name: new RegExp(R.entry) });
-      await expect(entry).toContainText(R.entrySub(5, '13:30'));
-      await shot(page, `sessions-${tag}`);
+      await go(page, '#/connection');
+      const entry = page.getByRole('link', { name: new RegExp(`^${R.entry}`) });
+      await entry.scrollIntoViewIfNeeded();
+      await expect(entry).toContainText('5');
+      await shot(page, `settings-${tag}`);
 
       await entry.click();
       await expect(page.getByRole('article', { name: 'briefing' })).toBeVisible();

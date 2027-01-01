@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import type { PhoneServerMessage, PhoneTask } from '@ledge/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { pending, session } from '../model/fixtures';
-import { MemoryStorage, snapshot } from '../state/helpers';
+import { snapshot } from '../state/helpers';
+import { app } from './app-setup';
 import { setup } from './setup';
 
 afterEach(() => { localStorage.clear(); });
@@ -19,14 +21,12 @@ const fleet = () => snapshot([
 ]);
 const rows = (region: string) => within(screen.getByRole('region', { name: region })).getAllByRole('link');
 
-/** The sessions' rows, without « Nouvelle » in the head (§1). */
-const rowLinks = () => screen.getAllByRole('link').filter(a => a.getAttribute('href') !== '#/new');
 
 describe('Sessions (m2-sessions.html §1)', () => {
   it('a session with a nickname reads « KB Projet 1 (Ida) », the name muted (docs/mockups/ledge-sidebar-names.html, card 2)', () => {
     const t = setup();
     t.deliver(snapshot([session('ida', { name: 'Ida', label: 'KB Projet 1', project: 'ledge' })]));
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     const [ida] = rows('ledge');
     expect(ida).toHaveTextContent('KB Projet 1 (Ida)');
     expect(within(ida!).getByText('(Ida)', { exact: false })).toHaveClass('text-muted');
@@ -34,80 +34,106 @@ describe('Sessions (m2-sessions.html §1)', () => {
   it('groups by project then by rig, those waiting first and the ended last, each row opening its thread', () => {
     const t = setup();
     t.deliver(fleet());
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     expect(screen.getAllByRole('region').map(r => r.getAttribute('aria-label'))).toEqual(['ledge', 'skyline', 'Rig ledge-dev']);
     expect(rows('ledge').map(a => a.getAttribute('href'))).toEqual(['#/thread/pim', '#/thread/nova', '#/thread/ida']);
     expect(rows('skyline').map(a => a.getAttribute('href'))).toEqual(['#/thread/tom', '#/thread/lou']);
     expect(rows('Rig ledge-dev')).toHaveLength(1);
   });
 
-  it('a row says the state and the context, the branch\'s last part or the seat\'s role, and the sub-agents at work', () => {
+  it('a row: its words, in its state\'s colour, what it does, and the sub-agents at work', () => {
     const t = setup();
     t.deliver(fleet());
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     const [pim, nova, ida] = rows('ledge');
-    expect(pim).toHaveTextContent('Pim+2autorisation demandéeide-shell');
-    expect(within(pim!).getByLabelText('2 sous-agents au travail')).toBeInTheDocument();
-    expect(nova).toHaveTextContent('au travail · 38 %term-webgl');
-    expect(ida).toHaveTextContent('disponible · 21 %mockup');
-    expect(rows('skyline')[1]).toHaveTextContent(/terminée à \d\d:\d\d/);
-    expect(rows('Rig ledge-dev')[0]).toHaveTextContent('au travail · 44 %orchestrateur');
+    expect(pim).toHaveAttribute('data-standing', 'waiting');
+    expect(within(pim!).getByText(/^Autorisation demandée/)).toHaveClass('text-primary');
+    expect(within(pim!).getByLabelText('2 sous-agents au travail')).toHaveTextContent('+2');
+    expect(within(nova!).getByText('Commande')).toHaveClass('text-info');
+    expect(nova).not.toHaveTextContent('pnpm');
+    // Every tool has its logo, OMP too.
+    expect(screen.getAllByRole('region').flatMap(r => [...r.querySelectorAll('.avatar')]).every(x => x.querySelector('svg'))).toBe(true);
+    expect(ida).toHaveTextContent('Disponible');
+    expect(rows('skyline')[1]).toHaveTextContent(/Terminée à \d\d:\d\d/);
+    // Neither the context's percentage nor the branch.
+    expect(document.body).not.toHaveTextContent(/%|term-webgl/);
   });
 
-  it('filters: « En attente », « Au travail » with what it does and its context; the counts on each', () => {
+  it('the head: « Agents », Réglages and « Nouvelle session » on a phone; no filter', () => {
     const t = setup();
     t.deliver(fleet());
-    render(<Sessions store={t.store} />);
-    const bar = screen.getByRole('group', { name: 'Filtrer les sessions' });
-    expect(within(bar).getAllByRole('button').map(b => b.textContent)).toEqual(['Toutes6', 'En attente1', 'Au travail2']);
-    fireEvent.click(within(bar).getByRole('button', { name: /En attente/ }));
-    expect(rowLinks().map(a => a.getAttribute('href'))).toEqual(['#/thread/pim']);
-    fireEvent.click(within(bar).getByRole('button', { name: /Au travail/ }));
-    expect(rows('ledge')[0]).toHaveTextContent('pnpm --filter desktop test term38 %');
-    expect(screen.queryByText(/Lou|Tom/)).toBeNull();
+    render(<Home store={t.store} />);
+    const head = within(document.querySelector('.pane-head') as HTMLElement);
+    expect(head.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument();
+    expect(head.getAllByRole('link').map(a => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([['Réglages', '#/connection'], ['Nouvelle session', '#/new']]);
+    expect(screen.queryByRole('group')).toBeNull();
   });
 
-  it('keeps the filter on the device; « Voir les N autres » opens it on « Au travail »', () => {
-    const storage = new MemoryStorage();
+  it('the banner counts the agents who wait, a rig\'s seat too, and opens the first; none when nobody waits', () => {
     const t = setup();
-    t.deliver(fleet());
-    const { unmount } = render(<Sessions store={t.store} storage={storage} />);
-    fireEvent.click(screen.getByRole('button', { name: /En attente/ }));
-    unmount();
-    render(<Sessions store={t.store} storage={storage} />);
-    expect(screen.getByRole('button', { name: /En attente/ })).toHaveAttribute('aria-pressed', 'true');
-    document.body.innerHTML = '';
-    render(<Sessions store={t.store} storage={storage} filter="working" />);
-    expect(screen.getByRole('button', { name: /Au travail/ })).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('an empty filter says so and leads on (§1, Q70)', () => {
-    const t = setup();
-    t.deliver(snapshot([session('w', { name: 'W', state: 'working' }), session('i', { name: 'I' })]));
-    render(<Sessions store={t.store} />);
-    fireEvent.click(screen.getByRole('button', { name: /En attente/ }));
-    expect(screen.getByText('Rien ne t’attend.')).toBeInTheDocument();
-    expect(screen.getByText('Aucune session ne demande ta décision. 1 est au travail.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Voir toutes' }));
-    expect(rowLinks()).toHaveLength(2);
-
-    act(() => t.deliver(snapshot([session('p', { name: 'P', state: 'waiting_permission', pending: pending() }), session('i', { name: 'I' })])));
-    fireEvent.click(screen.getByRole('button', { name: /Au travail/ }));
-    expect(screen.getByText('Aucune session n’est au travail.')).toBeInTheDocument();
-    expect(screen.getByText('1 attend ta décision.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Voir en attente' }));
-    expect(screen.getByRole('button', { name: /En attente/ })).toHaveAttribute('aria-pressed', 'true');
-
-    act(() => t.deliver(snapshot([session('i', { name: 'I' })])));
-    fireEvent.click(screen.getByRole('button', { name: /Au travail/ }));
-    expect(screen.getByText('Elles sont toutes disponibles ou terminées.')).toBeInTheDocument();
+    t.deliver(snapshot([
+      session('a', { name: 'Ada', project: 'shop' }),
+      session('b', { name: 'Bo', project: 'shop', asks: { text: 'Je garde les deux colonnes ?' } }),
+      session('c', { name: 'Cleo', project: 'shop', state: 'waiting_input', rig: { name: 'shop-dev', role: 'dev' } })
+    ]));
+    render(<Home store={t.store} />);
+    expect(screen.getByRole('link', { name: '2 agents t’attendent' })).toHaveAttribute('href', '#/thread/b');
+    expect(screen.getByText('Je garde les deux colonnes ?')).toHaveClass('text-attention');
+    act(() => t.deliver(snapshot([session('a', { name: 'Ada' })])));
+    expect(document.querySelector('[data-banner]')).toBeNull();
   });
 
   it('no session at all: the empty tab', () => {
     const t = setup();
     t.deliver(snapshot([]));
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     expect(screen.getByRole('heading', { name: 'Aucune session sur ce PC' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Filtrer les sessions' })).toBeNull();
+  });
+});
+
+describe('a decision whose session is no longer listed', () => {
+  const task = (id: string, giver: string, over: Partial<PhoneTask> = {}): PhoneTask => ({ id, title: `Quelle base pour ${id} ?`, giver, giverName: 'Mona', owner: 'ledge', ownerName: 'Ledge', state: 'open', at: '2026-10-14T10:00:00.000Z', updatedAt: '2026-10-14T10:00:00.000Z', ...over } as PhoneTask);
+  const open = (hash: string, tasks: PhoneTask[], sessions = [session('a', { name: 'Ada' })]) => {
+    const t = app('ready', { hash });
+    const snap = snapshot(sessions, 'PC-Atelier', undefined, { confirm: true }) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
+    act(() => { t.deliver({ ...snap, daemon: { ...snap.daemon, taskAnswer: true } }); t.deliver({ type: 'tasks', tasks }); });
+    return t;
+  };
+
+  it('stays first on the home, out of any project, counted in the banner and the badge; it opens where it is answered', () => {
+    open('#/sessions', [task('le panier', 'gone')]);
+    const row = screen.getByRole('link', { name: /Mona/ });
+    expect(row).toHaveAttribute('href', '#/thread/gone');
+    expect(row).toHaveAttribute('data-standing', 'waiting');
+    expect(row.closest('section')).toBeNull();
+    expect(within(row).getByText('Quelle base pour le panier ?')).toHaveClass('text-attention');
+    expect(screen.getByRole('link', { name: '1 agent t’attend' })).toHaveAttribute('href', '#/thread/gone');
+    expect(screen.getByRole('link', { name: 'Agents, 1 en attente de toi' })).toBeInTheDocument();
+  });
+
+  it('a role\'s proposal and one about the notes too; several from one session make one row; no agent at all still shows it', () => {
+    open('#/sessions', [
+      task('un', 'gone'), task('deux', 'gone', { at: '2026-10-14T11:00:00.000Z' }),
+      task('role', 'left', { giverName: 'Rita', role: { target: { kind: 'role', id: 'dev' }, why: 'x' } as never })
+    ], []);
+    expect(document.querySelectorAll('.agent-row')).toHaveLength(2);
+    expect(screen.getByText('Quelle base pour un ?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 agents t’attendent' })).toBeInTheDocument();
+  });
+
+  it('its screen says whose it is and takes the answer, though the session is gone', () => {
+    open('#/thread/gone', [task('le panier', 'gone')]);
+    expect(screen.getByText('Cette session n’existe plus sur le PC.')).toBeInTheDocument();
+    const foot = screen.getByRole('contentinfo', { name: 'Décision' });
+    expect(within(foot).getByText('Mona')).toBeInTheDocument();
+    expect(within(foot).getByText('Quelle base pour le panier ?')).toBeInTheDocument();
+  });
+
+  it('once answered, it leaves the home and its count', () => {
+    const t = open('#/sessions', [task('le panier', 'gone')]);
+    act(() => t.deliver({ type: 'task.updated', task: task('le panier', 'gone', { state: 'done' }) }));
+    expect(screen.queryByText(/Mona/)).toBeNull();
+    expect(document.querySelector('[data-banner]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Agents' })).toBeInTheDocument();
   });
 });

@@ -78,14 +78,14 @@ function Routing({ rigs }: { rigs: RigsStore }) {
       <Lbl aside={K.allRigs}>{K.routing}</Lbl>
       <Frame>
         {!entries
-          ? read?.error ? <ReadFail retry={() => rigs.readRouting()} retryLabel={C.unavailable.retry}>{C.readError[read.error]}</ReadFail> : <p role="status" className="p-3 text-[13px] text-muted">{C.loading}</p>
+          ? read?.error ? <ReadFail retry={() => rigs.readRouting()} retryLabel={C.unavailable.retry}>{C.readError[read.error]}</ReadFail> : <p role="status" className="p-3 text-small text-muted">{C.loading}</p>
           : entries.length === 0
             ? <ReadFail>{K.noRouting}</ReadFail>
             : entries.map((e, i) => (
-              <div key={`${e.qitem}-${e.at}-${i}`} className="grid grid-cols-[44px_1fr] gap-x-2 border-b border-line px-3 py-2 text-[13px] leading-[18px] last:border-b-0">
-                <span className="font-mono text-[11.5px] text-muted">{clock(iso(e.at))}</span>
+              <div key={`${e.qitem}-${e.at}-${i}`} className="grid grid-cols-[44px_1fr] gap-x-2 border-b border-line px-3 py-2 text-small last:border-b-0">
+                <span className="font-mono text-meta text-muted">{clock(iso(e.at))}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]"><b className="font-semibold">{K.actor(e.seat.split('@')[0] ?? e.seat)}</b> {words(e.change)}</span>
-                <small className="col-start-2 truncate text-[11.5px] text-muted">{[e.rig, e.summary ?? ''].filter(Boolean).join(' · ')}</small>
+                <small className="col-start-2 truncate text-meta text-muted">{[e.rig, e.summary ?? ''].filter(Boolean).join(' · ')}</small>
               </div>
             ))}
       </Frame>
@@ -146,7 +146,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
           <LinkStrip body={C.offlineBody} />
           {why
             ? <Strip warn role="alert" lead={<Icon name="warning" className="mt-px size-4 text-attention" />}><b className="font-semibold">{why}</b></Strip>
-            : <p role="status" className="text-[13px] text-muted">{C.loading}</p>}
+            : <p role="status" className="text-small text-muted">{C.loading}</p>}
         </main>
       </>
     );
@@ -207,8 +207,8 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
     : (
       <Frame>
         <div className="flex flex-col gap-2 p-3">
-          {said && <span className="text-[12px] text-muted">{K.lastMessage(saidAt ? clock(iso(saidAt)) : null)}</span>}
-          {said && <span className="text-[13.5px] leading-[19px] [overflow-wrap:anywhere]">{maxWord(said)}</span>}
+          {said && <span className="text-meta text-muted">{K.lastMessage(saidAt ? clock(iso(saidAt)) : null)}</span>}
+          {said && <span className="text-small [overflow-wrap:anywhere]">{maxWord(said)}</span>}
           {talk}
         </div>
       </Frame>
@@ -224,10 +224,10 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
           const s = rigStatus(x);
           const dot: DotState = rigDot(x, attentionOf(x.name, sessions, m.asks));
           return (
-            <a key={x.id} href={href({ name: 'rig', rig: x.name })} className="flex min-h-[46px] items-center gap-2.5 border-b border-line px-3 py-1.5 text-[13.5px] last:border-b-0">
+            <a key={x.id} href={href({ name: 'rig', rig: x.name })} className="flex min-h-[46px] items-center gap-2.5 border-b border-line px-3 py-1.5 text-small last:border-b-0">
               <Dot state={dot} />
               <span className={`min-w-0 flex-1 truncate ${s === 'stopped' ? 'text-muted' : ''}`}>{x.name}</span>
-              <span className="text-[12px] text-muted">{s === 'stopped' ? C.seatState.off : [C.seatCount(x.seats), levelOf(x.name)].filter(Boolean).join(' · ')}</span>
+              <span className="text-meta text-muted">{s === 'stopped' ? C.seatState.off : [C.seatCount(x.seats), levelOf(x.name)].filter(Boolean).join(' · ')}</span>
               <Icon name="chevron" className="size-4 text-muted" />
             </a>
           );
@@ -248,7 +248,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
       <Lbl>{coord ? C.coordination.title : C.kernel}</Lbl>
       <Frame>
         <div className="flex flex-col gap-2 p-3">
-          <span className="text-[12.5px] leading-[18px] text-muted">{note}</span>
+          <span className="text-meta leading-[18px] text-muted">{note}</span>
           {pair(() => setSheet('kernel.restart'), () => setSheet('kernel.stop'))}
         </div>
       </Frame>
@@ -262,7 +262,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
         <DaemonChoices disabled={!live} next />
         {daemonUp && <div className="px-3 pt-2.5 pb-3">{pair(() => setSheet('daemon.restart'), () => setSheet('daemon.stop'))}</div>}
       </Frame>
-      <p className="text-[12px] leading-4 text-muted">{K.daemonNote}</p>
+      <p className="text-meta text-muted">{K.daemonNote}</p>
     </>
   );
 
@@ -279,10 +279,10 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
         {run && <RunNote run={run} rigs={rigs} pc={name} />}
         <div className={`flex flex-col gap-3 ${wide ? 'max-w-[720px]' : ''} ${offline ? 'opacity-50' : ''}`}>
           {strip}
-          <p className="text-[12.5px] leading-[18px] text-muted">{K.role}</p>
+          <p className="text-meta leading-[18px] text-muted">{K.role}</p>
           {kernelUp && (graph?.data
             ? <KernelTopology graph={graph.data} status={status} near={near} operator={operatorName(state)} />
-            : <Frame><p role={graph?.error ? 'alert' : 'status'} className="p-3 text-[13px] text-muted">{graph?.error ? C.readError[graph.error] : C.loading}</p></Frame>)}
+            : <Frame><p role={graph?.error ? 'alert' : 'status'} className="p-3 text-small text-muted">{graph?.error ? C.readError[graph.error] : C.loading}</p></Frame>)}
           {kernelUp && maxBox}
           {driven}
           <Routing rigs={rigs} />

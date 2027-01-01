@@ -39,7 +39,7 @@ const TONE_CLASS: Record<RowTone, string> = {
 };
 
 const RowChip = ({ tone }: { tone: RowTone }) =>
-  <span data-row={tone} className={`flex-none rounded-[5px] border px-1.5 text-[11px] leading-[18px] whitespace-nowrap ${TONE_CLASS[tone]}`}>{C.queue.tone[tone]}</span>;
+  <span data-row={tone} className={`flex-none rounded-[5px] border px-1.5 text-meta leading-[18px] whitespace-nowrap ${TONE_CLASS[tone]}`}>{C.queue.tone[tone]}</span>;
 
 const who = (address: string): string => address.split('@')[0] ?? address;
 
@@ -63,10 +63,10 @@ export function Node({ seat, state, pod, tag, near, isNew, pulse, onOpen, onMore
     <>
       <span className="flex min-w-0 items-center gap-1.5">
         <Dot state={SEAT_DOT[state]} pulse={pulse} />
-        <b className={`truncate text-[13px] font-semibold ${state === 'off' ? 'text-muted' : ''}`}>{name}</b>
+        <b className={`truncate text-small font-semibold ${state === 'off' ? 'text-muted' : ''}`}>{name}</b>
         {isNew ? <span className="ml-auto"><Pill tone="ok">{C.reseat.new}</Pill></span> : tag && tool && <span className="ml-auto"><RuntimeTag tool={tool} /></span>}
       </span>
-      <small className={`truncate text-[11.5px] ${state === 'ask' ? 'text-attention' : 'text-muted'}`}>
+      <small className={`truncate text-meta ${state === 'ask' ? 'text-attention' : 'text-muted'}`}>
         {words}{ctx !== null && <>{words ? ' · ' : ''}<span className={`font-mono ${ctx >= near ? 'text-attention' : ''}`}>{`${ctx} %`}</span></>}
       </small>
     </>
@@ -106,8 +106,8 @@ function Topology({ graph, rig, status, sessions, near, added, onSeat, wide = fa
       {top && <>{node(top, true)}<span aria-hidden="true" className="h-3 w-[1.5px] bg-input" /></>}
       <div className={`grid w-full gap-2 ${pods.length >= 3 ? 'grid-cols-3' : pods.length === 1 && !top ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {pods.map(p => (
-          <div key={p.id} className="flex min-w-0 flex-col gap-1.5 rounded-[10px] border border-dashed border-input p-1.5">
-            <small className="px-0.5 font-mono text-[10.5px] text-muted">{p.label}</small>
+          <div key={p.id} className="flex min-w-0 flex-col gap-1.5 rounded-card border border-dashed border-input p-1.5">
+            <small className="px-0.5 font-mono text-meta text-muted">{p.label}</small>
             {p.seats.map(s => node(s))}
           </div>
         ))}
@@ -125,12 +125,12 @@ function RowDetail({ row, mine }: { row: QueueData['rows'][number]; mine: boolea
   ];
   return (
     <div className="flex flex-col gap-2 border-b border-line bg-raised/40 px-3 py-2.5 last:border-b-0">
-      <span className="font-mono text-[12px] text-muted">{row.id}</span>
-      {row.summary && <b className="text-[14px] font-semibold">{row.summary}</b>}
-      <dl className="m-0 grid grid-cols-[90px_1fr] gap-x-3 gap-y-1 text-[13px]">
+      <span className="font-mono text-meta text-muted">{row.id}</span>
+      {row.summary && <b className="text-small font-semibold">{row.summary}</b>}
+      <dl className="m-0 grid grid-cols-[90px_1fr] gap-x-3 gap-y-1 text-small">
         {kv.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0 [overflow-wrap:anywhere]">{v}</dd></div>)}
       </dl>
-      <span className="text-[12px] leading-4 text-muted">{C.queue.readOnly}</span>
+      <span className="text-meta text-muted">{C.queue.readOnly}</span>
       {/* A row that waits on the person is one of the Rigs tab's « Demandes » (#40 D1): « Voir la demande » opens it. */}
       {mine && <a href={href({ name: 'ask', id: row.id })} className={rigButtonClass({ size: 'sm', className: 'self-start' })}>{C.queue.seeAsk}</a>}
     </div>
@@ -144,7 +144,7 @@ function Queue({ read, asks, now, retry }: { read: Read<QueueData> | undefined; 
   const data = read?.data;
   if (!data) {
     return (
-      <Frame>{read?.error ? <ReadFail retry={retry} retryLabel={C.unavailable.retry}>{C.queue.unavailable}</ReadFail> : <p role="status" className="p-3 text-[13px] text-muted">{C.loading}</p>}</Frame>
+      <Frame>{read?.error ? <ReadFail retry={retry} retryLabel={C.unavailable.retry}>{C.queue.unavailable}</ReadFail> : <p role="status" className="p-3 text-small text-muted">{C.loading}</p>}</Frame>
     );
   }
   const MARK = { done: <span className="text-ok">✓</span>, handed: <span className="text-muted">↪</span>, stopped: <span className="text-approval">✕</span> };
@@ -152,44 +152,44 @@ function Queue({ read, asks, now, retry }: { read: Read<QueueData> | undefined; 
     <>
       <Lbl>{C.queue.title(data.rows.length)}</Lbl>
       <Frame>
-        {data.rows.length === 0 && <p className="p-3 text-[13px] text-muted">{C.queue.none}</p>}
+        {data.rows.length === 0 && <p className="p-3 text-small text-muted">{C.queue.none}</p>}
         {data.rows.map(row => {
           const tone = rowTone(row, asks);
           const unfolded = open === row.id;
           return (
             <div key={row.id} className="contents">
-              <button type="button" aria-expanded={unfolded} onClick={() => setOpen(unfolded ? null : row.id)} className="flex min-h-[46px] w-full items-center gap-[9px] border-b border-line px-3 py-1.5 text-left text-[13px] last:border-b-0">
+              <button type="button" aria-expanded={unfolded} onClick={() => setOpen(unfolded ? null : row.id)} className="flex min-h-[46px] w-full items-center gap-[9px] border-b border-line px-3 py-1.5 text-left text-small last:border-b-0">
                 <RowChip tone={tone} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{row.summary ?? row.id}</span>
-                  <small className="truncate text-[11.5px] text-muted">{[`${who(row.from)} → ${who(row.to)}`, row.needsInput ? C.queue.prompt : ''].filter(Boolean).join(' · ')}</small>
+                  <small className="truncate text-meta text-muted">{[`${who(row.from)} → ${who(row.to)}`, row.needsInput ? C.queue.prompt : ''].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className="font-mono text-[11px] whitespace-nowrap text-muted">{ageLabel(iso(row.updatedAt), now)}</span>
+                <span className="font-mono text-meta whitespace-nowrap text-muted">{ageLabel(iso(row.updatedAt), now)}</span>
               </button>
               {unfolded && <RowDetail row={row} mine={tone === 'mine'} />}
             </div>
           );
         })}
         {data.closed.length > 0 && (
-          <button type="button" aria-expanded={closed} onClick={() => setClosed(!closed)} className="flex min-h-[46px] w-full items-center gap-[9px] border-t border-line px-3 text-left text-[13px] text-muted first:border-t-0">
+          <button type="button" aria-expanded={closed} onClick={() => setClosed(!closed)} className="flex min-h-[46px] w-full items-center gap-[9px] border-t border-line px-3 text-left text-small text-muted first:border-t-0">
             <Icon name="chevron" className={`size-3.5 transition-transform ${closed ? 'rotate-90' : ''}`} /><span>{C.queue.closed(data.closed.length)}</span>
           </button>
         )}
         {closed && data.closed.map(row => {
           const t = closedTone(row.state);
           return (
-            <div key={row.id} className="flex min-h-[46px] items-center gap-[9px] border-t border-line px-3 py-1.5 text-[13px] text-muted">
+            <div key={row.id} className="flex min-h-[46px] items-center gap-[9px] border-t border-line px-3 py-1.5 text-small text-muted">
               <span aria-hidden="true">{MARK[t]}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-fg">{row.summary ?? row.id}</span>
-                <small className="truncate text-[11.5px]">{`${who(row.from)} → ${who(row.to)} · ${C.queue.closedTone[t]}`}</small>
+                <small className="truncate text-meta">{`${who(row.from)} → ${who(row.to)} · ${C.queue.closedTone[t]}`}</small>
               </span>
-              <span className="font-mono text-[11px]">{clock(iso(row.updatedAt))}</span>
+              <span className="font-mono text-meta">{clock(iso(row.updatedAt))}</span>
             </div>
           );
         })}
       </Frame>
-      {data.truncated && <p className="text-[12px] leading-4 text-muted">{C.queue.truncated}</p>}
+      {data.truncated && <p className="text-meta text-muted">{C.queue.truncated}</p>}
     </>
   );
 }
@@ -254,11 +254,12 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
 
   const header = (chip: ReactNode, sub?: string, actions?: ReactNode) => wide
     ? (
-      <header className="pane-head flex h-[58px] flex-none items-center gap-2 border-b border-line pr-1.5">
+      <header className="pane-head flex min-h-[58px] flex-none items-center gap-2 border-b border-line pr-1.5">
         <BackLink fallback={{ name: 'rigs' }} label={C.back} />
-        <h1 className="min-w-0 truncate text-[17px] font-semibold">{rig}</h1>
+        <h1 className="line-clamp-2 max-w-1/2 flex-none text-[17px] leading-[22px] font-semibold [overflow-wrap:anywhere]">{rig}</h1>
         {chip}
-        {sub && <span className="min-w-0 truncate text-[12.5px] text-muted">{sub}</span>}
+        {/* What is short of room first is what the page repeats, never the name. */}
+        {sub && <span className="min-w-0 shrink-[99] truncate text-meta text-muted">{sub}</span>}
         <span className="flex-1" />
         {actions}
         {it && more}
@@ -299,7 +300,7 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
           <LinkStrip body={C.offlineBody} />
           {why
             ? <Strip warn role="alert" lead={<Icon name="warning" className="mt-px size-4 text-attention" />}><b className="font-semibold">{why}</b></Strip>
-            : <p role="status" className="text-[13px] text-muted">{C.loading}</p>}
+            : <p role="status" className="text-small text-muted">{C.loading}</p>}
         </main>
       </>
     );
@@ -322,7 +323,7 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
 
   // The rig's actions: at the bottom on a phone (start alone when it is stopped), in the pane's head on a wide screen.
   const btn = wide ? 'sm' as const : 'md' as const;
-  const barClass = wide ? '' : '!h-[42px] !px-2 !text-[13.5px]';
+  const barClass = wide ? '' : '!h-[42px] !px-2 !text-small';
   const startBtn = <button type="button" disabled={!can} onClick={start} className={rigButtonClass({ tone: 'primary', size: btn, className: wide ? '' : '!h-[42px]' })}><IconLabel icon="power">{C.actions.start}</IconLabel></button>;
   const restartBtn = <button type="button" disabled={!can} onClick={() => setSheet({ kind: 'restart' })} className={rigButtonClass({ size: btn, className: barClass })}><IconLabel icon="refresh">{C.actions.restart}</IconLabel></button>;
   const stopBtn = <button type="button" disabled={!can} onClick={() => setSheet({ kind: 'stop' })} className={rigButtonClass({ tone: 'danger', size: btn, className: barClass })}><IconLabel icon="power">{C.actions.stop}</IconLabel></button>;
@@ -346,7 +347,7 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
       <Lbl aside={stopped ? C.topologyStopped : graph?.data ? C.topologyHint : undefined}>{C.topology}</Lbl>
       {graph?.data
         ? <Topology graph={graph.data} rig={it} status={status} sessions={sessions} near={near} added={added} onSeat={id => setSheet({ kind: 'seat', id })} wide={wide} />
-        : <Frame>{graph?.error ? <ReadFail retry={reopen} retryLabel={C.unavailable.retry}>{C.readError[graph.error]}</ReadFail> : <p role="status" className="p-3 text-[13px] text-muted">{C.loading}</p>}</Frame>}
+        : <Frame>{graph?.error ? <ReadFail retry={reopen} retryLabel={C.unavailable.retry}>{C.readError[graph.error]}</ReadFail> : <p role="status" className="p-3 text-small text-muted">{C.loading}</p>}</Frame>}
     </>
   );
   const resumeOpts = stopped && it.snapshot && (

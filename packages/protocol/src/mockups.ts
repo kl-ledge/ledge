@@ -11,6 +11,8 @@ export const MOCKUPS_RECENT = 8;
 export const MOCKUPS_MAX = 500;
 /** The most screenshots one mockup carries. */
 export const MOCKUP_SHOTS_MAX = 200;
+/** The most rows one mockup of a card says it is the evidence of. */
+export const MOCKUP_GIVERS_MAX = 50;
 
 const path = z.string().min(1).max(4096);
 const name = z.string().min(1).max(512);
@@ -29,6 +31,8 @@ export const MockupSchema = z.object({
   source: z.enum(['session', 'project', 'evidence']).catch('project'),
   /** `evidence`: the seat holding the row that gives it (« preuve de {siège} »). */ seat: z.string().optional(),
   /** `evidence`: the row's `evidenceRef` as given, equal to its proof's `ref`. */ ref: z.string().optional(),
+  /** `evidence`: every row that gives this same file, `seat` and `ref` above first, when there are several. Absent otherwise, and from an older daemon. */
+  givers: z.array(z.object({ seat: z.string(), ref: z.string() })).max(MOCKUP_GIVERS_MAX).optional().catch(undefined),
   /** The date shown: a tracked file's last commit, else when it was modified. Absent when unknown. */ at: z.string().datetime().optional().catch(undefined),
   /** Not on disk (moved, deleted, on a branch not checked out): struck through, only « Copier le chemin » (card 6). */
   missing: z.literal(true).optional().catch(undefined),

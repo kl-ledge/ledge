@@ -56,7 +56,8 @@ export function useLiftDrag(o: { onLong(): void; onLift?(y: number): void; onDra
   const detach = useRef<(() => void) | null>(null);
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
   const end = () => { clear(); detach.current?.(); detach.current = null; phase.current = 'idle'; };
-  useEffect(() => () => end(), []);
+  // Taken off the screen while held (it changed project, or went): nothing will be dropped.
+  useEffect(() => () => { const held = phase.current === 'lifted' || phase.current === 'dragging'; end(); if (held) latest.current.onCancel?.(); }, []);
   // Lifted, the finger is the row's: its moves drag, the page does not scroll, its lift drops or opens the actions.
   const hold = () => {
     const block = (e: TouchEvent) => { if (phase.current === 'lifted' || phase.current === 'dragging') e.preventDefault(); };

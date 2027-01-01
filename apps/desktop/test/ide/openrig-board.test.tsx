@@ -301,7 +301,7 @@ describe('a task without a mission (#217)', () => {
   it('a refusal says why, and the choice stays', async () => {
     const m = await opened();
     await userEvent.selectOptions(select(), 'hold-lot-1');
-    for (const [error, text] of [['already', 'Cette tâche a déjà une mission.'], ['unreachable', 'Pas envoyé : OpenRig ne répond pas'], ['invalid', 'Pas envoyé : identifiant de mission invalide']]) {
+    for (const [error, text] of [['already', 'Cette tâche a déjà une mission.'], ['unreachable', 'Pas envoyé : OpenRig ne répond pas'], ['uncertain', 'Peut-être fait : vérifie avant de recommencer.'], ['invalid', 'Pas envoyé : identifiant de mission invalide']]) {
       await userEvent.click(submit());
       await answered(m, { ok: false, error });
       expect(screen.getByRole('alert').textContent).toBe(text);
@@ -953,6 +953,12 @@ describe('the new request (#194; docs/mockups/ledge-openrig-new-request.html §1
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Résultat attendu' }), 'Les tests passent');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Envoyer' }));
     expect(m.f.of('openrig.request')).toEqual([expect.objectContaining({ target: { kind: 'mission', id: 'hold-lot-1' }, mission: 'hold-lot-1', askBeforeTeam: false, doneWhen: 'Les tests passent' })]);
+    // OpenRig's answer was lost: the request may have gone, and sent again it keeps its id.
+    m.f.emit({ type: 'openrig.requested', requestId: m.f.last('openrig.request')!.requestId, machineId: 'local', ok: false, error: 'uncertain' } as ServerMessage);
+    await act(async () => {});
+    expect(within(dialog).getByRole('alert').textContent).toBe('Peut-être envoyé : vérifie avant de renvoyer.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Envoyer' }));
+    expect(new Set(m.f.of('openrig.request').map(r => r.id)).size).toBe(1);
   });
   it('back to « Ledge choisit »: the team option is off again and the request goes to Ledge', async () => {
     mount().f.board([]);
@@ -1547,6 +1553,12 @@ describe('answer and act on a mission from its panel (#217; docs/mockups/ledge-m
       expect(within(need()!).getByRole('alert')).toHaveTextContent('Pas envoyé : ce siège n’existe pas ou est arrêté');
       expect(button('Réveiller dev-2')).not.toHaveAttribute('aria-disabled', 'true');
     });
+    it('a wake that may have gone does not say it was not sent', async () => {
+      const m = await open(CARD);
+      await userEvent.click(button('Réveiller dev-2'));
+      await settle(m, 'openrig.unblocked', 'uncertain');
+      expect(within(need()!).getByRole('alert').textContent).toBe('Peut-être fait : vérifie avant de recommencer.');
+    });
   });
 
   describe('the ⋯ menu of a task', () => {
@@ -1633,6 +1645,14 @@ describe('answer and act on a mission from its panel (#217; docs/mockups/ledge-m
       expect(inPanel().getByRole('combobox', { name: 'Nouvel agent' })).toHaveTextContent('Aucun agent démarré');
       expect(button('Réassigner')).toHaveAttribute('aria-disabled', 'true');
     });
+    it('a gesture that may have been done does not say it was not', async () => {
+      const m = await open(CARD, { tasks: TASKS, state: STATE });
+      await show('qitem-held'); await userEvent.click(more());
+      await userEvent.click(inPanel().getByRole('menuitem', { name: 'Annuler la tâche…' }));
+      await userEvent.click(button('Annuler la tâche'));
+      await settle(m, 'openrig.unblocked', 'uncertain');
+      expect(inPanel().getByRole('alert').textContent).toBe('Peut-être fait : vérifie avant de recommencer.');
+    });
     it('a refusal keeps the form with its reason; a push that moves the task keeps it and the focus; another task has its own', async () => {
       const m = await open(CARD, { tasks: TASKS, state: STATE });
       await show('qitem-held'); await userEvent.click(more());
@@ -1685,6 +1705,14 @@ describe('answer and act on a mission from its panel (#217; docs/mockups/ledge-m
       m.r.unmount();
       await open({ ...QUESTION, asks: ['ask-p'], lead: seat('pilot-lead') }, { tasks: [], asks: [ask('ask-p', { questions: [{ id: 'permission', question: 'Allow?', options: [{ id: 'allow', label: 'Allow once', recommended: false }, { id: 'deny', label: 'Deny', recommended: false }], answer: null }] })] });
       expect(names()).toEqual(['pilot-lead']);
+    });
+    it('words that may have gone are kept, and it does not say they were not sent', async () => {
+      const m = await open(CARD, { tasks: TASKS });
+      await userEvent.type(field(), 'Pense aux dates');
+      await userEvent.click(button('Envoyer'));
+      await settle(m, 'openrig.noted', 'uncertain');
+      expect(inPanel().getByRole('alert').textContent).toBe('Peut-être envoyé : vérifie avant de renvoyer.');
+      expect(field()).toHaveValue('Pense aux dates');
     });
     it('a send that failed keeps the words; a push and a tab change too; each agent has its own', async () => {
       const m = await open(CARD, { tasks: TASKS });
@@ -2100,6 +2128,7 @@ describe('answer and act on a mission from its panel (#217; docs/mockups/ledge-m
       const ids = () => m.f.of('openrig.note').map(n => n.relaunchId);
       await userEvent.type(field(), 'Reprends{Enter}');
       await settle(m, 'openrig.noted', 'uncertain');
+      expect(inPanel().getByRole('alert').textContent).toBe('Peut-être envoyé : vérifie avant de renvoyer.');
       expect(field()).toHaveValue('Reprends');
       // The panel closed meanwhile: the words typed again are still the same relaunch.
       await userEvent.click(button('Fermer'));

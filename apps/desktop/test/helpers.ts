@@ -223,3 +223,12 @@ export const savedNotices = (all: readonly string[]): string[] => all.filter(x =
 export function seedAtelier(): void {
   if (localStorage.getItem(WORKSPACE_KEY) === null) localStorage.setItem(WORKSPACE_KEY, JSON.stringify(serialize(open(empty(), ATELIER_TAB))));
 }
+
+/** jsdom lays nothing out: each message's text gets the height of its lines at 30 characters, so a long one folds. */
+export function layOutMessages(): () => void {
+  const was = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')!;
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get(this: HTMLElement) {
+    return this.parentElement?.classList.contains('message-body') ? Math.ceil((this.textContent ?? '').length / 30) * 21 : (was.get!.call(this) as number);
+  } });
+  return () => { delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight; };
+}
