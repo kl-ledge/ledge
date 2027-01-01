@@ -49,7 +49,7 @@ async function open(page: Page) {
   await expect(dialog(page)).toBeVisible();
 }
 
-test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch, the modal closes, its tab in front, Starting then Working on the board', async ({ page }) => {
+test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch, the modal closes, the Atelier stays in front, Starting then Working on the board', async ({ page }) => {
   // The test answers the launch and says when the agent is at work: Starting holds as long as it needs, whatever the load.
   const daemon = await fakeDaemon(page, fleet, { projects, launches: 'manual' });
   await open(page);
@@ -72,14 +72,28 @@ test('N, a message, Claude Code, the second folder, Ctrl Enter twice: one launch
   const started = session('launched-1', { name, tool: 'claude', cwd: '/w/ledge-docs', project: 'ledge', title: `${name} · ledge`, state: 'starting' });
   daemon.launched(started);
   await expect(form).toBeHidden();
-  await expect(tabOf(page, name)).toHaveClass(/dv-active-tab/);
-  // The Atelier shows it in its project: Starting, then Working once at work.
-  await page.locator('.ide-dockview .dv-tab').filter({ hasText: 'Atelier' }).click();
+  // The Atelier, still in front, shows it in its project: Starting, then Working once at work.
   const agentOnBoard = page.getByRole('region', { name: 'Ledge', exact: true }).getByRole('button', { name: new RegExp(`^${name},`) });
   await expect(agentOnBoard.locator('.board-line')).toHaveText('Starting');
   daemon.upsert({ ...started, state: 'working' });
   await expect(agentOnBoard.locator('.board-line')).toHaveText('Working');
+  await expect(page.locator('.ide-dockview .dv-tab')).toHaveCount(1);
   expect(launchesOf(daemon.received)).toHaveLength(1);
+});
+
+test('from the Atelier, the arrow beside « Launch » still opens a tab', async ({ page }, info) => {
+  const daemon = await fakeDaemon(page, fleet, { projects, launches: 'manual' });
+  await open(page);
+  const form = dialog(page);
+  await form.getByRole('button', { name: 'Where to open it' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Launch and stay in the Atelier' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('launch-where-atelier.png'), animations: 'disabled' });
+  await page.getByRole('menuitem', { name: 'Launch in the active group' }).click();
+  await message(form).press('Control+Enter');
+  await expect.poll(() => launchesOf(daemon.received).length).toBe(1);
+  const { cwd, tool } = launchesOf(daemon.received)[0]!;
+  daemon.launched(session('launched-1', { name: 'Lu', tool, cwd, project: 'ledge', title: 'Lu · ledge', state: 'starting' }));
+  await expect(tabOf(page, 'Lu')).toHaveClass(/dv-active-tab/);
 });
 
 test('a 900 px window: the modal fits without a side scroll; Escape closes it', async ({ page }) => {

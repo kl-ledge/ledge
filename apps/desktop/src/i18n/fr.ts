@@ -1872,7 +1872,7 @@ export const fr = {
       limitHead: 'limite 5 h', limitOver: { month: 'mois', seven_day: 'semaine' }, unread: 'non lue', limitTag: (pct: number) => `limite ${pct} %`,
       limitNames: { five_hour: 'Limite 5 h', month: 'Limite du mois', seven_day: 'Limite de la semaine' },
       limitNear: (limit: string, agent: string, reached: boolean, reset: string | null) => `${limit} de ${agent} ${reached ? 'atteinte' : 'presque atteinte'}${reset ? ` · réinit. ${reset}` : ''}`,
-      offline: 'hors ligne', launch: 'Lancer', launchActive: 'Lancer dans le groupe actif', launchRight: 'Lancer à droite', whereToOpen: 'Où l’ouvrir', launchKeys: 'Ctrl Entrée',
+      offline: 'hors ligne', launch: 'Lancer', launchStay: 'Lancer et rester dans l’Atelier', launchActive: 'Lancer dans le groupe actif', launchRight: 'Lancer à droite', whereToOpen: 'Où l’ouvrir', launchKeys: 'Ctrl Entrée',
       // docs/mockups/ledge-sidebar-names.html, card 4: the name stands in the title and is edited there (it replaced #15's switch).
       name: 'Nom', renameTip: 'Renommer', editHint: (n: string) => `Entrée valide le nom · Échap revient à ${n}`,
       cleaned: (n: string) => `La session s’appellera ${n} : espaces et ponctuation sont retirés.`,

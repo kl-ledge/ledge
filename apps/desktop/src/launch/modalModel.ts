@@ -3,6 +3,7 @@ import type { MachineState } from '@ledge/fleet';
 import type { Project, UsageHarness } from '@ledge/protocol';
 import { isUnread, usageTone, type UsageGroup } from '../usage/model';
 import type { OpenSession } from '../workspace/openPrefs';
+import type { LaunchWhere } from './LaunchButton';
 import { isUp, type Tool } from './model';
 
 /** One row of the Project field: a project's folder on a machine. */
@@ -38,7 +39,8 @@ export function agentLimit(groups: readonly UsageGroup[], tool: Tool, machine: s
   return null;
 }
 
-/** The starting value of « Open »: « + » opens in the active pane, the other doors follow the setting. */
-export function openWhere(setting: OpenSession, from: 'plus' | 'other'): 'active' | 'right' {
-  return from === 'plus' ? 'active' : setting;
+/** The starting value of « Open »: with the Atelier in front it stays there, the new agent shows on it; else « + » opens in the
+ *  active pane, and the other doors follow the setting. */
+export function openWhere(setting: OpenSession, from: 'plus' | 'other', atelier: boolean): LaunchWhere {
+  return atelier ? 'stay' : from === 'plus' ? 'active' : setting;
 }

@@ -11,8 +11,9 @@ import { loadIde } from '../../src/ide/lazy';
 import { loadComposer } from '../../src/launch/lazy';
 import { saveOpenSession } from '../../src/workspace/openPrefs';
 import { PROJECTS } from '../helpers';
+import { messagesFor } from '../../src/i18n/lang';
 import { empty, focusGroup, open, serialize, type Workspace } from '../../src/workspace/model';
-import { WORKSPACE_KEY } from '../../src/workspace/store';
+import { ATELIER_TAB, WORKSPACE_KEY } from '../../src/workspace/store';
 
 /** Lot 4, task 3: the IDE opens « Nouvelle session » as its modal, and the launched session where « Ouvrir » said. */
 type Daemon = Awaited<ReturnType<typeof createMockDaemon>>;
@@ -95,6 +96,61 @@ describe('the IDE’s New session', () => {
     expect(groups()).toHaveLength(2);
     expect(tabsIn(groups()[0]!)).toEqual(['Otto']);
     expect(allTabs().filter(x => x === name)).toHaveLength(1);
+  });
+
+  const inFront = () => document.querySelector('.ide-dock .dv-active-group [role="tab"].dv-active-tab')?.getAttribute('aria-label');
+
+  it('launched from the Atelier: no tab opens, the Atelier stays in front and shows the agent, even with « À droite » set', async () => {
+    saveOpenSession('right');
+    const { d, user } = await mount({ layout: open(empty(), ATELIER_TAB) });
+    await waitFor(() => expect(inFront()).toBe('Atelier'));
+    await user.keyboard('n');
+    const form = within(await screen.findByRole('dialog', { name: 'Nouvelle session' }));
+    expect(form.getByRole('button', { name: /^Lancer Ctrl/ })).toBeVisible();
+    const name = await fillAndLaunch(d, user);
+    expect(await screen.findByText(new RegExp(`^${name} démarre`))).toBeVisible();
+    await waitFor(() => expect(document.querySelector('.ide-atelier')).toHaveTextContent(name));
+    expect(allTabs()).toEqual(['Atelier']);
+    expect(inFront()).toBe('Atelier');
+  });
+
+  it('from the Atelier, the arrow still opens a tab', async () => {
+    const { d, user } = await mount({ layout: open(empty(), ATELIER_TAB) });
+    await waitFor(() => expect(inFront()).toBe('Atelier'));
+    await user.keyboard('n');
+    await screen.findByRole('dialog', { name: 'Nouvelle session' });
+    await user.click(screen.getByRole('button', { name: 'Où l’ouvrir' }));
+    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Lancer et rester dans l’Atelier', 'Lancer dans le groupe actif', 'Lancer à droite']);
+    await user.click(screen.getByRole('menuitem', { name: 'Lancer dans le groupe actif' }));
+    const name = await fillAndLaunch(d, user);
+    await waitFor(() => expect(inFront()).toBe(name));
+  });
+
+  it('the Atelier on one project, a launch in another: the filter is let go, so that the agent shows', async () => {
+    const { d, user } = await mount({ layout: open(empty(), ATELIER_TAB) });
+    await waitFor(() => expect(inFront()).toBe('Atelier'));
+    const board = () => document.querySelector<HTMLElement>('.ide-atelier')!;
+    d.upsert(fakeSession('mila', { name: 'Mila', cwd: '/w/docs', state: 'working' })); d.thread('mila', []);
+    await user.click(await within(board()).findByRole('button', { name: messagesFor('fr').atelier.actions('Docs') }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Isoler ce projet' }));
+    await waitFor(() => expect(board()).not.toHaveTextContent('Otto'));
+    await user.keyboard('n');
+    const form = within(await screen.findByRole('dialog', { name: 'Nouvelle session' }));
+    await user.click(form.getByRole('button', { name: /^Projet :/ }));
+    await user.click(within(screen.getByRole('menu')).getAllByRole('menuitem', { name: /^Ledge/ })[0]!);
+    const name = await fillAndLaunch(d, user);
+    await waitFor(() => expect(board()).toHaveTextContent(name));
+    expect(allTabs()).toEqual(['Atelier']);
+  });
+
+  it('the + of a session’s group, the Atelier in front in another: the tab opens in that group', async () => {
+    const { d, user } = await mount({ layout: focusGroup(open(open(empty(), ATELIER_TAB), { kind: 'session', ref: 'local:nova' }, 'right'), 'g1') });
+    await waitFor(() => expect(groups()).toHaveLength(2));
+    await waitFor(() => expect(inFront()).toBe('Atelier'));
+    await user.click(plusOf(groups()[1]!));
+    await screen.findByRole('dialog', { name: 'Nouvelle session' });
+    const name = await fillAndLaunch(d, user);
+    await waitFor(() => expect(tabsIn(groups()[1]!)).toEqual(['Nova', name]));
   });
 
   it('Escape closes the modal, nothing sent', async () => {

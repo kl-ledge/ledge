@@ -927,7 +927,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
     dispatch({ type: 'modal', modal: null });
     // In the IDE the session opens where the modal's « Ouvrir » said, and the overview's filter stays. No `where` in the preview
     // (`?? openSession`): a launch sent from the old form, answered after the IDE switch was turned on.
-    dispatch({ type: 'open', id, where: preview?.where ?? ideNow.current.openSession });
+    // 'stay' (launched from the Atelier): no tab, the agent is brought into sight there; a filter that would hide it is let go.
+    const where = preview?.where ?? ideNow.current.openSession;
+    if (where !== 'stay') dispatch({ type: 'open', id, where });
+    else if (base.project !== 'all' && base.project !== into?.id) dispatch({ type: 'filter', project: 'all' });
     filing.markSeated(id);
     const name = s?.name ?? preview?.name ?? '';
     if (into) notify(into.name !== null ? t.launch.started(name, into.name) : t.launch.startedNoTable(name));
@@ -1428,7 +1431,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         <Modal title={t.modalTitles.launch} onClose={close}>
           <LaunchModalPlace client={fleetClient} projects={projects?.projects ?? NO_PROJECTS} machines={machines} sessions={sessions} projectIdOf={projectIdOf}
             wanted={{ ...(nav.modal.project !== undefined && { project: nav.modal.project }), ...(filter && { filter }) }}
-            usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }} where={openWhere(openSession, nav.modal.from === 'plus' ? 'plus' : 'other')}
+            usage={{ groups: usage.groups, threshold: usage.threshold, now: usage.now }} where={openWhere(openSession, nav.modal.from === 'plus' ? 'plus' : 'other', front?.kind === 'atelier')}
             onNewProject={() => dispatch({ type: 'modal', modal: { kind: 'project' } })} onDictationSettings={() => dispatch({ type: 'settings', section: 'dictation' })} onAgentsSettings={() => dispatch({ type: 'settings', section: 'general' })}
             launch={launcher.state} onLaunch={(msg, preview, where) => { launched.current = { ...preview, where }; launcher.launch(msg); }} />
         </Modal>
