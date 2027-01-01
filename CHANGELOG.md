@@ -4,6 +4,29 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.99.0 - 2027-01-01
+
+### Nouveautés
+
+- **Ledge sur téléphone et tablette est refait.** Tes agents sont rangés par projet, ceux qui t'attendent en premier. Trois onglets suffisent : Agents, Atelier et OpenRig. Sur tablette, le chat s'ouvre à côté de la liste ou de la carte.
+- **Le chat du téléphone se lit en entier.** La réponse de l'agent est complète, son travail est replié, et tu réponds à sa question d'un appui ou avec tes mots.
+- **Ouvre les maquettes de tes agents sur ton téléphone.** Depuis le chat ou une mission, essaie la page, puis réponds sans la quitter. Elle arrive chiffrée de ton PC et n'a pas accès à Internet.
+- **L'Atelier du téléphone montre qui parle à qui.** Touche un agent pour ouvrir son chat, ou un lien pour lire leurs messages et leurs tâches.
+- **OpenRig commence par tes missions sur le téléphone.** Tu y vois ce qui t'attend, les tâches, les agents et les livrables, et tu réponds sur place.
+- **Dans le chat, ce qui arrive devient lisible, sur l'ordinateur comme sur le téléphone.** Messages entre agents, tâches, décisions et commandes de fond s'affichent en bulles, en cartes ou en une ligne. Plus de texte brut avec des balises, même dans le nom d'une session.
+
+### Corrections
+
+- **Autorisations sur le téléphone :** pour une demande d'OpenRig, c'est la même règle que sur l'ordinateur, une fois ou refuser. Si Ledge ne connaît pas toute la commande, il faut répondre sur le PC.
+- **« Oui » envoyé plusieurs fois** ne s'affiche plus en double sur le téléphone.
+- **Ledge sollicite moins le processeur quand OpenRig tourne.**
+- **Une machine distante prend moins de mémoire.** Chaque liaison occupe environ 15 Mo au lieu de 55 à 70.
+
+### Autres
+
+- Les MR et PR quittent le téléphone : elles se lisent dans Ledge Desktop. Leurs notifications arrivent encore et ouvrent l'accueil.
+- Mets aussi le démon à jour : sans lui, le téléphone garde l'ancien onglet OpenRig et n'ouvre pas les maquettes.
+
 ## 0.98.4 - 2027-01-01
 
 ### Corrections
