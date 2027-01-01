@@ -4,6 +4,19 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.99.2 - 2027-01-01
+
+### Nouveautés
+
+- **Le champ du message dit le modèle de l'agent et le contexte qui lui reste**, sur téléphone et tablette. Touche le modèle pour le changer, le contexte pour en voir le détail. Les suggestions au-dessus du champ sont retirées.
+
+### Corrections
+
+- Le terminal du téléphone a le même en-tête que le chat, et « Fil » y ramène.
+- Dans une équipe OpenRig, les noms des agents ne sont plus coupés sur téléphone, et leur contexte ne passe en orange qu'au-delà du seuil.
+- Une mission qui pose une question laisse plus de place à son contenu.
+- Écrire dans un chat ne fait plus zoomer la page sur iPhone.
+
 ## 0.99.1 - 2027-01-01
 
 ### Corrections
