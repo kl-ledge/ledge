@@ -153,9 +153,9 @@ describe('OpenRig in the phone thread', () => {
     expect(kinds([rigReceived('r1', at(19, 1), 'a'), rigReceived('r2', at(19, 1), 'b')])).toEqual(['time', 'rig-message', 'rig-message']);
   });
 
-  it('leaves messages between agents without rig to the terminal, as before', () => {
+  it('shows a message between agents without rig as the bubble every screen has', () => {
     const plain: ThreadItem = { kind: 'received', id: 'x', at: at(19, 0), turn: 1, from: 'Bix', text: 'hors OpenRig' };
-    expect(of([plain])).toEqual([]);
+    expect(of([plain])).toMatchObject([{ key: 'x', kind: 'card', card: { shape: 'bubble', from: 'Bix', text: 'hors OpenRig' } }]);
   });
 
   it('marks an OpenRig element the PC shortened', () => {

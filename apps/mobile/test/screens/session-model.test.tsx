@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { PhoneServerMessage } from '@ledge/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { SessionModelChip, SessionModelNote } from '../../src/screens/SessionModel';
+import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
 import { setup } from './setup';
@@ -20,41 +20,31 @@ function opened(extra: Partial<ReturnType<typeof session>> = {}, listing: { tool
   const s = session('a', { name: 'Cleo', model: 'opus', effort: 'high', canSwitch: true, ...extra });
   t.deliver(withModels([s]));
   t.deliver({ type: 'models.listing', ...listing } as PhoneServerMessage);
-  const view = render(<><SessionModelChip store={t.store} session={s} /><SessionModelNote store={t.store} session={s} /></>);
+  const view = render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
   return { t, s, view };
 }
-const openSheet = () => { fireEvent.click(screen.getByRole('button', { name: /Modèle et effort :/ })); return within(screen.getByRole('dialog')); };
+/** « Plus d'actions », then its first line: where the chat changes the model. */
+const row = () => { fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions pour Cleo' })); return screen.getByRole('button', { name: /^Modèle et effort/ }); };
+const openSheet = () => { fireEvent.click(row()); return within(screen.getByRole('dialog')); };
 
-describe('the model chip', () => {
-  it('no chip without daemon.models', () => {
-    const t = setup();
-    const s = session('a', { canSwitch: true });
-    t.deliver(withModels([s], false));
-    render(<SessionModelChip store={t.store} session={s} />);
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('no chip when canSwitch is absent', () => {
-    opened({ canSwitch: undefined });
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('chip shows Opus · Élevé', () => {
+describe('the model, from « Plus d’actions » in the chat', () => {
+  it('the row says what runs, and the quick row no more', () => {
     opened();
-    expect(screen.getByRole('button', { name: 'Modèle et effort : Opus · Élevé' })).toHaveTextContent('Opus · Élevé');
+    expect(screen.queryByRole('button', { name: /Modèle et effort/ })).toBeNull();
+    expect(row()).toHaveTextContent('Opus · Élevé');
   });
 
-  it('chip shows the next pick and au prochain tour', () => {
+  it('the row says the next pick and au prochain tour', () => {
     opened({ state: 'working', modelNext: { model: 'sonnet', effort: 'medium' } });
-    const chip = screen.getByRole('button', { name: /Modèle et effort/ });
-    expect(chip).toHaveTextContent('Sonnet · Moyen');
-    expect(chip).toHaveTextContent('au prochain tour');
+    const r = row();
+    expect(r).toHaveTextContent('Sonnet · Moyen');
+    expect(r).toHaveTextContent('au prochain tour');
   });
 
   it('opening the sheet asks the models of the tool', () => {
     const { t } = opened();
     openSheet();
-    expect(t.of('models.list')).toEqual([{ type: 'models.list', tool: 'claude' }]);
+    expect(t.of('models.list')).toContainEqual({ type: 'models.list', tool: 'claude' });
   });
 
   it('Appliquer is disabled while the pick equals what runs', () => {
@@ -154,10 +144,10 @@ describe('the model chip', () => {
     expect(openSheet().getByText('Cleo redémarre sur la même conversation et garde son contexte.')).toBeInTheDocument();
   });
 
-  it('the chip cannot be used while the link is not fresh', () => {
+  it('the row cannot be used while the link is not fresh', () => {
     const { t } = opened();
     act(() => t.set('pc_offline'));
-    expect(screen.getByRole('button', { name: /Modèle et effort :/ })).toBeDisabled();
+    expect(row()).toBeDisabled();
   });
 
   it('an uncertain change says it was sent, not that it was not applied', async () => {

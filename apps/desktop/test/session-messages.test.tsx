@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WebSocket from 'ws';
@@ -9,9 +9,12 @@ import { App } from '../src/App';
 import { loadIde } from '../src/ide/lazy';
 import { createDesktopFleet } from '../src/fleet/useFleet';
 import { loadWorkspace } from '../src/session/lazy';
-import { listSessions, PROJECTS, seedAtelier, type MockDaemon, unfoldPast } from './helpers';
+import { layOutMessages, listSessions, PROJECTS, seedAtelier, type MockDaemon, unfoldPast } from './helpers';
 
 const daemons: MockDaemon[] = [];
+let laid: () => void;
+beforeEach(() => { laid = layOutMessages(); });
+afterEach(() => laid());
 afterEach(async () => { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; cleanup(); localStorage.clear(); for (const d of daemons.splice(0)) await d.close(); });
 
 const thread = () => within(screen.getByRole('tabpanel', { name: 'Fil de la session' }));
@@ -51,7 +54,7 @@ describe('messages between agents in the thread', () => {
     expect(card).not.toBeNull();
     expect(document.querySelector('.session-thread .prompt-block')).toBeNull();
     expect(card).toHaveTextContent('Message reçu');
-    expect(card).toHaveTextContent(/^Message reçuDe Nova · voir son fil · suivre la conversation/);
+    expect(card).toHaveTextContent(/^Message reçuNova · voir son fil · suivre la conversation/);
     expect(within(card).getByText('Nova', { selector: 'strong' })).toBeVisible();
     // Its sender by name alone: no mascot in the thread (#41, the owner, 2026-11-27).
     expect(card.querySelector('.bot')).toBeNull();
@@ -107,12 +110,12 @@ describe('messages between agents in the thread', () => {
     expect(document.querySelectorAll('.session-thread .message-line')).toHaveLength(0);
   });
 
-  it('a long message is clamped until « Lire tout le message »', async () => {
+  it('a long message is clamped until « Lire la suite »', async () => {
     const { user } = await openOtto([received('r1', 0, 1, { text: 'Long. '.repeat(50) })]);
     const card = await screen.findByRole('article');
     const body = card.querySelector('.message-body')!;
     expect(body).toHaveClass('clamped');
-    await user.click(within(card).getByRole('button', { name: 'Lire tout le message' }));
+    await user.click(within(card).getByRole('button', { name: 'Lire la suite' }));
     expect(body).not.toHaveClass('clamped');
     await user.click(within(card).getByRole('button', { name: 'Réduire' }));
     expect(body).toHaveClass('clamped');
@@ -122,7 +125,7 @@ describe('messages between agents in the thread', () => {
     await openOtto([received('r1', 0, 1, { text: 'Court.' })]);
     const card = await screen.findByRole('article');
     expect(card.querySelector('.message-body')).not.toHaveClass('clamped');
-    expect(within(card).queryByRole('button', { name: 'Lire tout le message' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Lire la suite' })).toBeNull();
   });
 
   it('a session on another machine (#81): « Nova (PC) », the machine muted, the address as the tooltip; a reply « À VM-test (VM) »', async () => {
@@ -138,7 +141,7 @@ describe('messages between agents in the thread', () => {
     expect(within(card).queryByRole('button', { name: 'voir son fil' })).toBeNull();
     const reply = document.querySelector<HTMLElement>('[data-message="s1"]')!;
     expect(within(reply).getByTitle('Adresse : VM:VM-test')).toHaveTextContent('VM-test (VM)');
-    expect(document.querySelector('[data-notice="n1"] .notice-title')).toHaveTextContent('Tâche de Nova (PC)');
+    expect(document.querySelector('[data-notice="n1"]')).toHaveTextContent('Ledge : Vérifier les migrations');
   });
 
   it('a sender on a machine this daemon declares, whose session Desktop knows, has « voir son fil »; another has none (scenario 2)', async () => {
@@ -210,39 +213,31 @@ describe('messages between agents in the thread', () => {
         dropped: { code: 'task_expired', address: 'VM:VM-test', machine: 'VM' } }]);
     await waitFor(() => expect(document.querySelector('[data-notice="n4"]')).not.toBeNull());
     const line = (id: string) => document.querySelector<HTMLElement>(`[data-notice="${id}"]`)!;
-    expect(line('n1').querySelector('.notice-title')).toHaveTextContent('Message à VM-test (VM) jeté : VM injoignable depuis 7 jours');
+    expect(line('n1')).toHaveTextContent('Message à VM-test (VM) jeté : VM injoignable depuis 7 jours');
     // Towards a machine that declared this one, the daemon waited 30 days, and says so.
-    expect(line('n5').querySelector('.notice-title')).toHaveTextContent('Message à VM-test (VM) jeté : VM injoignable depuis 30 jours');
-    expect(line('n2').querySelector('.notice-title')).toHaveTextContent('Message à VM-test (VM) jeté : la nouvelle identité de VM a été acceptée sans l’envoyer');
-    expect(line('n3').querySelector('.notice-title')).toHaveTextContent('Message à VM-test (VM) jeté : VM a été retirée de vos machines');
-    expect(line('n4').querySelector('.notice-title')).toHaveTextContent('Tâche t-38 expirée sur VM avant que son résultat te parvienne');
-    for (const id of ['n1', 'n2', 'n3', 'n4']) { expect(line(id)).toHaveClass('warn'); expect(line(id).querySelector('.notice-summary')).toBeNull(); }
-    expect(line('n1').querySelector('.notice-kicker')).toHaveTextContent('Avis automatique');
-    expect(line('n4').querySelector('.notice-kicker')).toHaveTextContent('TÂCHE');
-    expect(within(line('n4')).getByRole('button', { name: 'Voir la tâche' })).toBeInTheDocument();
+    expect(line('n5')).toHaveTextContent('Message à VM-test (VM) jeté : VM injoignable depuis 30 jours');
+    expect(line('n2')).toHaveTextContent('Message à VM-test (VM) jeté : la nouvelle identité de VM a été acceptée sans l’envoyer');
+    expect(line('n3')).toHaveTextContent('Message à VM-test (VM) jeté : VM a été retirée de tes machines');
+    expect(line('n4')).toHaveTextContent('Résultat perdu : la tâche confiée à VM-test (VM) a expiré sur VM');
+    for (const id of ['n1', 'n2', 'n3', 'n4']) { expect(line(id).querySelector('.cc-line')).toHaveClass('cc-warn'); expect(line(id)).not.toHaveTextContent('jeté.'); }
+    expect(within(line('n4')).getByText('Ouvrir la tâche').closest('.cc-detail')).toHaveAttribute('hidden');
   });
 
-  it('an expired send from an older daemon, which did not say how long it waited, keeps today’s notice and its reason (#81)', async () => {
+  it('an expired send from an older daemon, which did not say how long it waited, says its reason, never a made-up number (#81)', async () => {
     await openOtto([prompt('p1', 0, 1, 'Préviens'),
       { kind: 'notice', id: 'n1', at: at(1), turn: 1, notice: 'other', status: 'dropped', name: 'PC:Nova', text: '<ledge-notice>…</ledge-notice>',
         reason: 'PC n’a pas été joignable pendant 30 jours', dropped: { code: 'expired', address: 'PC:Nova', machine: 'PC' } }]);
     await waitFor(() => expect(document.querySelector('[data-notice="n1"]')).not.toBeNull());
-    const line = document.querySelector<HTMLElement>('[data-notice="n1"]')!;
-    expect(line).not.toHaveTextContent('depuis 7 jours');
-    expect(line).not.toHaveClass('warn');
-    expect(line.querySelector('.notice-title')).toHaveTextContent('Avis automatique entre sessions');
-    expect(line.querySelector('.notice-summary')).toHaveTextContent(/^PC n’a pas été joignable pendant 30 jours$/);
+    expect(document.querySelector('[data-notice="n1"]')).toHaveTextContent('Message à Nova (PC) non remis : PC n’a pas été joignable pendant 30 jours');
   });
 
-  it('a task copy given up with a message’s cause keeps today’s task notice: the mockup draws only the expired one (#81)', async () => {
+  it('a task copy given up with a message’s cause says what Ledge wrote, as a task (#81)', async () => {
     await openOtto([prompt('p1', 0, 1, 'Préviens'),
       { kind: 'notice', id: 'n1', at: at(1), turn: 1, notice: 'other', task: 't-39', name: 'Ledge', summary: 'abandonnée : VM injoignable depuis 7 jours', text: '<ledge-task id="t-39" from="Ledge">…</ledge-task>',
         dropped: { code: 'expired', address: 'VM:VM-test', machine: 'VM' } }]);
     await waitFor(() => expect(document.querySelector('[data-notice="n1"]')).not.toBeNull());
-    const line = document.querySelector<HTMLElement>('[data-notice="n1"]')!;
-    expect(line).not.toHaveClass('warn');
-    expect(line.querySelector('.notice-title')).not.toHaveTextContent('Message à');
-    expect(line.querySelector('.notice-summary')).toHaveTextContent('abandonnée : VM injoignable depuis 7 jours');
+    expect(document.querySelector('[data-notice="n1"]')).not.toHaveTextContent('Message à');
+    expect(document.querySelector('[data-notice="n1"]')).toHaveTextContent('abandonnée : VM injoignable depuis 7 jours');
   });
 
   it('a local sender keeps its bare name, with no machine', async () => {
@@ -323,14 +318,17 @@ describe('messages between agents in the thread', () => {
       { kind: 'notice', id: 'notice-1-1', at: at(0), turn: 1, notice: 'delivery', status: 'held', count: 1, recipients: ['kit'], text: '[Cross-session delivery notice] …' },
       { kind: 'notice', id: 'notice-1-2', at: at(0), turn: 1, notice: 'delivery', status: 'refused', count: 2, recipients: [], text: '[Cross-session delivery notice] …' }
     ]);
-    const idle = (await thread().findByText('Le schéma est prêt…')).closest<HTMLElement>('[data-notice="notice-1-0"]')!;
-    expect(idle).toHaveTextContent('Nova a terminé · 09:17');
-    expect(idle).toHaveAttribute('role', 'note');
+    const idle = await waitFor(() => { const el = document.querySelector<HTMLElement>('[data-notice="notice-1-0"]'); expect(el).not.toBeNull(); return el!; });
+    expect(idle).toHaveTextContent('Nova a terminé son tour');
+    expect(within(idle).getByRole('note')).toBeVisible();
     expect(document.querySelector('[data-notice="notice-1-1"]')).toHaveTextContent('Message à kit retenu : en attente d\u2019approbation');
-    expect(document.querySelector('[data-notice="notice-1-1"]')).toHaveClass('warn');
+    expect(document.querySelector('[data-notice="notice-1-1"] .cc-line')).toHaveClass('cc-warn');
     expect(document.querySelector('[data-notice="notice-1-2"]')).toHaveTextContent('2 messages à une autre session non remis : la session les refuse');
     expect(document.querySelector('.session-thread .prompt-block')).toBeNull();
     expect(thread().queryByText('Vous')).toBeNull();
+    // What its harness said, and the way to that session, are under the line.
+    await user.click(within(idle).getByRole('button', { name: /Nova a terminé son tour/ }));
+    expect(within(idle).getByText('Le schéma est prêt…')).toBeVisible();
     await user.click(within(idle).getByRole('button', { name: 'Ouvrir Nova' }));
     await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:nova'));
   });
@@ -338,15 +336,12 @@ describe('messages between agents in the thread', () => {
   it('a task card, either side, says who handed it to whom and opens the task (#92)', async () => {
     const { user } = await openOtto([
       { kind: 'notice', id: 'task-t1-0', at: at(0), turn: 1, notice: 'other', task: 't1', taskOp: 'give', outgoing: true, name: 'nova', peer: 'nova', summary: 'Relire le reducer', text: 'Tâche « Relire le reducer » confiée à nova' },
-      { kind: 'notice', id: 'notice-2-0', at: at(1), turn: 1, notice: 'other', task: 't2', name: 'Max', summary: 'Lance les tests', text: 'Tâche de Max : « Lance les tests »' }
+      { kind: 'notice', id: 'notice-2-0', at: at(1), turn: 1, notice: 'other', task: 't2', name: 'Max', summary: 'Lance les tests', text: 'Tâche de Max : « Lance les tests ». Lis-la : ledge task show t2 ; prends-la : ledge task take t2 ; à la fin : ledge task done t2 "résultat" (ou ledge task refuse t2 "raison").' }
     ]);
     const out = (await thread().findByText('Relire le reducer')).closest<HTMLElement>('[data-notice="task-t1-0"]')!;
-    expect(out).toHaveTextContent('TÂCHE');
     expect(out).toHaveTextContent('Tâche confiée à Nova');
-    const incoming = document.querySelector<HTMLElement>('[data-notice="notice-2-0"]')!;
-    expect(incoming).toHaveTextContent('Tâche de Max');
-    expect(within(incoming).getByRole('button', { name: 'Voir la tâche' })).toBeVisible();
-    await user.click(within(out).getByRole('button', { name: 'Voir la tâche' }));
+    expect(document.querySelector('[data-notice="notice-2-0"]')).toHaveTextContent(/Tâche confiée par Max\s*Lance les tests/);
+    await user.click(within(out).getByRole('button', { name: 'Tâche confiée à Nova Relire le reducer. Ouvrir la tâche' }));
     // #40 D3: the Tasks view, on that task's detail.
     expect(await screen.findByRole('complementary', { name: 'Tâches' })).toBeVisible();
   });

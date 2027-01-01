@@ -28,7 +28,7 @@ export function TaskCard({ task, cut }: { task: TaskNotice; cut?: true | undefin
   const meta = [code !== undefined ? K.code(code) : null, task.output ?? null].filter(Boolean).join(' · ');
   return (
     <div className="flex flex-col gap-1">
-      <section aria-label={K.label(status)} data-status={task.status} className="flex w-full flex-col gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
+      <section aria-label={K.label(status)} data-status={task.status} className="flex w-full flex-col gap-1.5 rounded-card border border-line bg-surface px-3.5 py-2.5">
         <div className="flex items-center gap-1.5">
           <Icon name={tone.icon} className={`size-3.5 ${tone.text}`} />
           <span className="text-meta font-medium tracking-[.04em] text-muted uppercase">{K.kicker}</span>

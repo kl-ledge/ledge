@@ -1,0 +1,94 @@
+/* OpenRig's missions and teams (rework of 2027-01-01): the board, a mission, what it needs, the write bar. */
+.or-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; padding: 10px 0 12px; }
+.or-head h1 { flex: 1 0 auto; }
+.or-head label { min-height: 44px; padding-inline: 12px; }
+/* Beside a rig's page the list is narrower: « + » stays on the title's line. */
+.split-list .or-head label { padding-inline: 8px; }
+
+/* The phone's four columns, each a count over its name; two by two when a larger text leaves no room for the names. */
+.or-cols-box { flex: none; container-type: inline-size; }
+.or-cols { display: flex; flex: none; gap: 6px; margin-inline: -8px; padding-bottom: 12px; }
+.or-cols button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 2px 9px; border: 1.5px solid transparent; border-radius: 14px; background: var(--card); font-size: .875rem; line-height: 1.125rem; text-align: center; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.or-cols button[aria-selected="true"] { border-color: var(--muted-foreground); color: var(--foreground); font-weight: 600; }
+.or-cols b { display: block; font-size: 1.3125rem; line-height: 1.625rem; font-weight: 650; color: var(--foreground); }
+.or-cols [data-column="mine"] b { color: var(--primary); }
+.or-cols [data-column="running"] b { color: var(--success); }
+@container (max-width: 17rem) { .or-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.or-list { display: flex; flex-direction: column; gap: 11px; }
+
+/* A mission's card: its left edge says what it is, and « À toi » is tinted whole. */
+.or-card { --e: var(--muted-foreground); display: flex; flex-direction: column; gap: 5px; width: 100%; box-sizing: border-box; padding: 13px 15px 14px; border: 1px solid var(--border); border-left: 4px solid var(--e); border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; }
+.or-card:active { background: var(--muted); }
+[data-tone="mine"] { --e: var(--primary); }
+[data-tone="running"] { --e: var(--success); }
+[data-tone="stuck"] { --e: var(--warning); }
+.or-card[data-tone="mine"] { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); border-left-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+.or-card[data-tone="delivered"] { border-left: 1px solid var(--border); background: none; }
+.or-card[aria-current="true"] { box-shadow: 0 0 0 2px var(--muted-foreground); }
+.or-state { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+.or-state b { font-weight: 600; color: var(--e, var(--muted-foreground)); }
+/* On the light theme's tinted card the coral of a small text goes darker: 5.1 to 1. */
+:root:not([data-theme="dark"]) [data-tone="mine"] .or-state b { color: #ab3525; }
+
+/* A mission: what it needs, its tabs, their content. */
+/* Too short for its content and the write bar, as with a text twice as large: both scroll together. */
+.or-mission { flex: 1; min-height: 0; container-type: size; }
+.or-mission > div { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding-inline: var(--bleed-l) var(--bleed-r); }
+@container (max-height: 18rem) {
+  .or-mission > div { display: block; overflow: hidden auto; overscroll-behavior: contain; }
+  .or-mission > div > main { overflow: visible; }
+}
+.or-need { --e: var(--muted-foreground); padding: 14px 15px; border-radius: 16px; background: var(--card); }
+.or-need[data-tone="mine"] { --e: var(--primary); border: 1.5px solid color-mix(in srgb, var(--primary) 50%, transparent); }
+.or-need[data-tone="running"] { --e: var(--success); }
+.or-need[data-tone="stuck"] { --e: var(--warning); }
+.or-opt { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid var(--input); border-radius: 13px; background: var(--background); font-size: 1rem; line-height: 1.375rem; text-align: left; overflow-wrap: anywhere; }
+.or-opt:active { background: var(--muted); }
+.or-opt:disabled { opacity: .55; }
+.or-opt i { display: grid; place-items: center; flex: none; min-width: 24px; height: 24px; border-radius: 7px; background: var(--muted); font-size: .8125rem; font-style: normal; font-weight: 650; }
+.or-opt em { flex: none; margin-left: auto; font-size: .875rem; font-style: normal; color: var(--muted-foreground); }
+.or-tabs { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.or-tabs button { flex: none; min-height: 44px; padding: 10px 9px; font-size: .9375rem; white-space: nowrap; color: var(--muted-foreground); }
+.or-tabs button[aria-selected="true"] { box-shadow: inset 0 -2px var(--primary); font-weight: 600; color: var(--foreground); }
+.or-tabs button:focus-visible { outline-offset: -3px; }
+.or-body h3 { font-size: .9375rem; line-height: 1.3125rem; font-weight: 600; color: var(--muted-foreground); }
+.or-event { padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 1rem; line-height: 1.5rem; overflow-wrap: anywhere; }
+.or-event:last-child { border-bottom: 0; }
+.or-write textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 140px; field-sizing: content; resize: none; padding: 11px 17px; border: 1px solid var(--input); border-radius: 24px; background: var(--card); color: inherit; font-size: 1.0625rem; line-height: 1.5rem; }
+.or-write textarea::placeholder, .or-field::placeholder { color: var(--muted-foreground); opacity: 1; }
+.or-field { width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid var(--input); border-radius: 14px; background: var(--background); color: inherit; font-size: 1.0625rem; line-height: 1.5rem; resize: none; }
+
+/* A team's upkeep, folded under its agents. */
+.or-upkeep { margin: 16px 0 10px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.or-upkeep :is(a, button).or-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 16px; box-sizing: border-box; font-size: 1rem; text-align: left; text-decoration: none; }
+.or-upkeep .or-line:focus-visible { outline-offset: -3px; }
+.or-upkeep .or-line:disabled { opacity: .5; }
+.or-upkeep .or-line + .or-line, .or-upkeep li + li { border-top: 1px solid var(--border); }
+.or-upkeep small { margin-left: auto; font-size: .875rem; color: var(--muted-foreground); }
+
+/* A tablet: the whole width beside the rail; the board's columns scroll apart, and what is open floats on the right. */
+.or-wide { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.app:not(:has(.split)) > .or-wide { width: auto !important; max-width: none !important; margin: 0 calc(-1 * max(20px, env(safe-area-inset-right))) 0 0 !important; }
+.or-wide > .or-head { padding-inline: 20px; }
+.or-wide > .or-notes { padding-inline: 16px; }
+.or-board { display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; min-height: 0; padding: 2px 16px calc(16px + env(safe-area-inset-bottom)); }
+.or-board > section { min-width: 0; min-height: 0; padding-bottom: 12px; overflow-y: auto; scrollbar-width: none; border: 1px solid var(--border); border-radius: 16px; background: var(--sidebar); }
+.or-board h2 { display: flex; align-items: center; gap: 8px; padding: 13px 14px 11px; font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+.or-board h2 i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--e, var(--muted-foreground)); }
+.or-board h2 small { margin-left: auto; font-size: .9375rem; font-weight: 400; color: var(--muted-foreground); }
+.or-board .or-list { gap: 9px; padding-inline: 9px; }
+.or-side { position: absolute; z-index: 8; inset: 0 0 0 auto; display: flex; flex-direction: column; box-sizing: border-box; width: 452px; max-width: 100%; min-height: 0; padding: 0 18px calc(6px + env(safe-area-inset-bottom)); border-left: 1px solid var(--border); background: var(--background); box-shadow: -18px 0 40px #0002; --bleed-l: 18px; --bleed-r: 18px; --foot-inset: 0px; }
+.or-teams { flex: 1; min-height: 0; padding: 0 20px 24px; overflow-y: auto; }
+.or-teams-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0 40px; }
+.or-wide:not([data-open]) .or-teams-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-theme="dark"] .or-side { box-shadow: -18px 0 40px #0006; }
+/* A panel open beside it: what it covers stays within reach of a scroll. */
+.or-wide[data-open] > .or-board { grid-template-columns: repeat(4, 262px); margin-right: 452px; overflow-x: auto; scrollbar-width: none; }
+.or-wide[data-open] > .or-teams { margin-right: 452px; }
+@media (orientation: portrait) {
+  /* Upright, four columns side by side would be too narrow to read: two by two. */
+  .or-wide:not([data-open]) > .or-board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .or-wide[data-open] > .or-teams, .or-wide[data-open] > .or-board { margin-right: 0; padding-right: 468px; }
+}
+.split-detail [data-back="teams"] { display: none; }

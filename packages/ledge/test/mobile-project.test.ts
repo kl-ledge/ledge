@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pastedParts } from '@ledge/protocol';
-import { CapabilitiesByToolSchema, PhoneSessionSchema, PhoneSessionSchema as S, pendingKey, THREAD_BUDGET, THREAD_ITEMS_MAX, ThreadItemSchema, TOOL_TEXT_MAX, type Session, type ThreadItem } from '@ledge/protocol';
+import { CapabilitiesByToolSchema, PhoneSessionSchema, PhoneSessionSchema as S, pendingKey, ReplySchema, THREAD_BUDGET, THREAD_ITEMS_MAX, ThreadItemSchema, TOOL_TEXT_MAX, type Session, type ThreadItem } from '@ledge/protocol';
 import { adapterFor } from '../src/adapters/index.js';
 import { capabilities, clipEnd, toPhoneFullRequest, toPhoneItem, toPhoneSession, toPhoneThread } from '../src/mobile/project.js';
 import { checklistSummary, toPhoneChecklist } from '../src/mobile/project.js';
@@ -17,6 +17,29 @@ describe('a task card on the phone (issue #92)', () => {
   it('keeps task, taskOp and outgoing on a notice', () => {
     const item: ThreadItem = { kind: 'notice', id: 'task-t1-0', at: T, turn: 0, notice: 'other', task: 't1', taskOp: 'pass', outgoing: true, name: 'Nova', summary: 'Relire', text: 'Tâche « Relire » passée à Nova' };
     expect(toPhoneItem(item).item).toMatchObject({ task: 't1', taskOp: 'pass', outgoing: true, name: 'Nova' });
+  });
+});
+
+describe('what a chat card reads, on the phone', () => {
+  it('keeps who typed a prompt, the role of a first instruction with its mission cut, and why a task was lost', () => {
+    const long = 'x'.repeat(9000);
+    const { item, cut } = toPhoneItem({ kind: 'prompt', id: 'p', at: T, turn: 1, text: 'x', typed: 'person', brief: { role: 'r', label: 'R', mission: long } });
+    expect(item).toMatchObject({ typed: 'person', brief: { role: 'r', label: 'R', mission: long.slice(0, 8192) } }); expect(cut).toBe(true);
+    const dropped = { code: 'task_expired' as const, address: 'PC:Kai', machine: 'PC' };
+    expect(toPhoneItem({ kind: 'notice', id: 'n', at: T, turn: 1, notice: 'other', task: 't1', text: 'x', dropped }).item).toMatchObject({ dropped });
+    expect(ThreadItemSchema.parse(item)).toEqual(item);
+  });
+
+  it('keeps why a message waits for its machine', () => {
+    const held = { machine: 'PC', why: 'down' as const };
+    expect(toPhoneItem({ kind: 'sent', id: 's', at: T, turn: 1, to: 'PC:Nova', text: 'x', status: 'sending', held }).item).toMatchObject({ held });
+  });
+
+  it('keeps a change of mode, and who asked it', () => {
+    const mode = { to: 'auto', by: { kind: 'device' as const, id: 'd1', name: 'Tablette' } };
+    const { item } = toPhoneItem({ kind: 'notice', id: 'mode-x', at: T, turn: 1, notice: 'other', text: 'Mode passé à Auto', mode });
+    expect(item).toMatchObject({ mode });
+    expect(ThreadItemSchema.parse(item)).toEqual(item);
   });
 });
 
@@ -46,6 +69,13 @@ describe('toPhoneSession', () => {
     expect(p.pending?.key).toBe(pendingKey(pending));
     expect(p.pending).toMatchObject({ risk: 'high', riskReason: 'pushes' });
     expect(p.pending).not.toHaveProperty('cut');
+  });
+
+  it('says that a request is whole only when the daemon does', () => {
+    const pending = { kind: 'permission', text: 'pnpm build', tool: 'Bash', source: 'hook' } as const;
+    expect(toPhoneSession(session({ pending: { ...pending, whole: true } }), T).pending?.whole).toBe(true);
+    expect(toPhoneFullRequest(session({ pending: { ...pending, whole: true } }))?.whole).toBe(true);
+    expect(toPhoneSession(session({ pending: { ...pending } }), T).pending).not.toHaveProperty('whole');
   });
 
   it('cuts a body to SNAPSHOT_BODY_MAX in the projection, and to PENDING_BODY_MAX on demand, and says so', () => {
@@ -282,6 +312,41 @@ describe('background work on the phone (issue #1)', () => {
     expect(p.background![0]!.label.length).toBeLessThanOrEqual(120);
     expect(S.safeParse(p).success).toBe(true);
     expect(toPhoneSession({ ...s, background: undefined }, T)).not.toHaveProperty('background');
+  });
+});
+
+describe('the end of a reply cut for the phone', () => {
+  const T0 = '2026-10-20T09:00:00.000Z';
+  const tail = (text: string) => S.parse(toPhoneSession(session({ lastReply: { text, at: T0 } }), T0)).lastReply!.tail;
+  const long = 'x'.repeat(TOOL_TEXT_MAX);
+  it('is there only when the reply is cut', () => {
+    expect(tail('Done. All is green.')).toBeUndefined();
+    expect(tail(long)).toBeUndefined();
+    expect(tail(`${long}\nAll is green.\n\n`)).toBe('All is green.');
+  });
+  it('starts at the first line or sentence of its last 600 characters, else where they start', () => {
+    expect(tail(`${long}. The export works. Shall I go on?`)).toBe('The export works. Shall I go on?');
+    expect(tail(`${long}\n1. First\n2. Second`)).toBe('1. First\n2. Second');
+    expect(tail(`${long} 1. First`)).toBe(`${long} 1. First`.slice(-600));
+    expect(tail(`${long}\n${'a'.repeat(600)}`)).toBe('a'.repeat(600));
+    expect(tail(`${long}${'b'.repeat(700)}`)).toBe('b'.repeat(600));
+    expect(tail(`${long}😀${'b'.repeat(599)}`)).toBe('b'.repeat(599));
+    for (const text of ['word '.repeat(2000), 'One. Two! Three? '.repeat(900)]) expect(tail(text)!.length).toBeLessThanOrEqual(600);
+  });
+  it('is taken from the text already rid of its places: none is cut in two', () => {
+    const path = `/home/zoe/${'deep/'.repeat(150)}report.md`;
+    expect(tail(`${long}\nSaved in ${path}`)).toBe('Saved in …/report.md');
+  });
+  it('is dropped by a phone that does not know it, and the session is read', () => {
+    const sent = toPhoneSession(session({ lastReply: { text: `${long}\nEnd.`, at: T0 } }), T0);
+    expect(sent.lastReply!.tail).toBe('End.');
+    const older = PhoneSessionSchema.extend({ lastReply: ReplySchema.optional() }).parse(JSON.parse(JSON.stringify(sent)));
+    expect(older.lastReply).toEqual({ text: long, at: T0 });
+  });
+  it('is quick on a very long reply', () => {
+    const text = 'See /home/zoe/a.ts, then go on.   '.repeat(6000), from = performance.now();
+    tail(text); tail(' '.repeat(200_000) + 'x'); tail('. '.repeat(100_000));
+    expect(performance.now() - from).toBeLessThan(1500);
   });
 });
 

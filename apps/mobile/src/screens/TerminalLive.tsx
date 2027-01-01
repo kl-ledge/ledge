@@ -6,7 +6,6 @@ import { copy } from '../copy';
 import type { PhoneLink } from '../link/link';
 import { href } from '../router';
 import { localStore } from '../state/storage';
-import type { ForgeStore } from '../state/forge';
 import { useMobile, type MobileStore } from '../state/store';
 import { TermController, type TermView, type TermWire } from '../term/controller';
 import { contextKeys, HOLD_IDLE_MS, keyBytes, READABLE_PX, withModifiers, type Mod, type SpecialKey } from '../term/keys';
@@ -43,9 +42,8 @@ const left = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 /** xterm is loaded with the first terminal opened: the rest of the app never pays for it. */
 const loadXterm = (host: HTMLElement): Promise<XtermScreen> => import('../term/xterm').then(m => m.createXterm(host));
 
-export function TerminalLive({ store, link, session, storage, makeScreen, forge }: {
+export function TerminalLive({ store, link, session, storage, makeScreen }: {
   store: MobileStore; link: PhoneLink; session: PhoneSession; storage?: Storage;
-  /** The PC's requests, for the foot's MR/PR chip (M5 §9). */ forge?: ForgeStore | null;
   /** The xterm; a fake in tests, where there is no canvas to measure. */ makeScreen?: (host: HTMLElement) => XtermScreen;
 }) {
   const state = useMobile(store);
@@ -214,14 +212,14 @@ export function TerminalLive({ store, link, session, storage, makeScreen, forge 
         display={phase === 'live' || offline ? { value: mode === 'readable' ? L.readable : L.fit, onToggle: () => pick(mode === 'readable' ? 'fit' : 'readable') } : undefined} />
       <main className="flex min-h-0 flex-1 flex-col pt-2">
         {/* The banner (§6): the project, the state in the app's words, the size; « Rendre la main » while at the keyboard. Dark in both themes. */}
-        <div className={`flex h-9 flex-none items-center gap-2 rounded-t-card bg-term-bg px-3 text-[12px] text-term-fg ${held ? 'border-2 border-b-0 border-info' : 'border border-b-0 border-line'}`}>
+        <div className={`flex min-h-11 flex-none items-center gap-2 rounded-t-card bg-term-bg px-3 text-meta text-term-fg ${held ? 'border-2 border-b-0 border-info' : 'border border-b-0 border-line'}`}>
           {!lastMinute && <span className="min-w-0 truncate font-mono">{session.project}</span>}
           <span role="status" className={`flex-none rounded-[6px] px-2 py-0.5 font-medium ${held ? 'bg-info text-white' : offline ? 'text-attention' : phase === 'live' ? 'text-ok' : 'text-muted'}`}>
             {lastMinute ? L.heldLeft(left(heldLeft)) : status}
           </span>
           <span className="flex-1" />
           {held
-            ? <button type="button" onClick={() => ctl?.release()} className="flex-none underline">{L.release}</button>
+            ? <button type="button" onClick={() => ctl?.release()} className="min-h-11 flex-none px-1 underline">{L.release}</button>
             : view && !ended && phase !== 'refused' && <span className="flex-none font-mono">{view.cols} × {view.rows}</span>}
         </div>
         <div ref={box} onScroll={onScroll} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
@@ -241,7 +239,7 @@ export function TerminalLive({ store, link, session, storage, makeScreen, forge 
           <div role="toolbar" aria-label={L.keys} className="flex gap-1.5 overflow-x-auto py-1.5">
             {choice.map(c => (
               <button key={c.digit} type="button" onPointerDown={e => e.preventDefault()} onClick={() => { following.current = true; ctl?.type(c.digit); }}
-                className="inline-grid h-10 min-w-10 flex-none place-items-center rounded-control border border-attention/50 bg-attention/10 px-2.5 font-mono text-[13px] font-medium text-attention">
+                className="inline-grid h-11 min-w-11 flex-none place-items-center rounded-control border border-attention/50 bg-attention/10 px-2.5 font-mono text-small font-medium text-attention">
                 {c.word ? `${c.digit} ${L.contextKeys[c.word]}` : c.digit}
               </button>
             ))}
@@ -254,12 +252,12 @@ export function TerminalLive({ store, link, session, storage, makeScreen, forge 
                 <button key={k} type="button" aria-pressed={pressed} aria-label={`${L.keyLabel[k]}${state2}`}
                   // The focus stays in the terminal: the phone's keyboard does not close at each tap.
                   onPointerDown={e => e.preventDefault()} onClick={() => key(k)}
-                  className={`inline-grid h-10 min-w-10 flex-none place-items-center rounded-control border px-2.5 font-mono text-[13px] font-medium ${on ? 'border-transparent bg-fg text-bg' : 'border-input bg-surface text-fg'}`}>
+                  className={`inline-grid h-11 min-w-11 flex-none place-items-center rounded-control border px-2.5 font-mono text-small font-medium ${on ? 'border-transparent bg-fg text-bg' : 'border-input bg-surface text-fg'}`}>
                   {L.key[k]}
                 </button>
               );
             })}
-            {wide && <span className="ml-auto flex-none self-center pl-2 text-[12px] text-muted">{L.hardware}</span>}
+            {wide && <span className="ml-auto flex-none self-center pl-2 text-meta text-muted">{L.hardware}</span>}
           </div>
           {lineMode && !wide && (
             <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); sendLine(); }}>
@@ -288,7 +286,7 @@ export function TerminalLive({ store, link, session, storage, makeScreen, forge 
             ) : !offline && state.daemon?.terminal && !view?.readOnly && session.readOnly !== true && <p className="text-center text-meta text-muted">{L.inputOff}</p>}
             {offline && <p className="text-center text-meta text-muted">{L.offlineHint}</p>}
           </footer>
-          <SessionFoot store={store} forge={forge} session={session} wide={side} threshold={state.device?.contextNear ?? CONTEXT_NEAR} onModel={() => setModel(true)} />
+          <SessionFoot store={store} session={session} wide={side} threshold={state.device?.contextNear ?? CONTEXT_NEAR} onModel={() => setModel(true)} />
         </>
       )}
       {sheet && ctl && <HoldSheet store={store} session={session} onClose={() => setSheet(false)} hold={a => { setSheet(false); void ctl.hold(a); return 'sent'; }} />}
@@ -309,7 +307,7 @@ function HoldSheet({ store, session, onClose, hold }: { store: MobileStore; sess
       {!protectedDevice ? (
         <>
           <Notice title={L.unprotectedTitle} tone="warning" role="status"><p>{L.unprotectedBody}</p></Notice>
-          <a href={href({ name: 'connection' })} className={full('primary')}>{L.openConnection}</a>
+          <a href={href({ name: 'connection', section: 'link' })} className={full('primary')}>{L.openConnection}</a>
         </>
       ) : (
         <>

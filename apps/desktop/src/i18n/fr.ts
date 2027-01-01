@@ -1636,13 +1636,6 @@ export const fr = {
       objective: 'Objectif de la session', notedBy: (n: string) => `· noté par ${n}`,
       tags: { story: 'Story', objectif: 'Objectif' },
       tagValues: { 'hors-story': 'Hors story', analyse: 'Analyse', correction: 'Correction', implementation: 'Implémentation' } as Record<string, string>,
-      task: {
-        kicker: 'Tâche', statuses: { killed: 'Arrêtée', completed: 'Terminée', failed: 'En échec', other: 'Notifiée' } as Record<'killed' | 'completed' | 'failed' | 'other', string>,
-        agent: 'L’agent', command: 'La commande',
-        agentDid: { killed: 'a été arrêté. Il peut reprendre si vous lui écrivez.', completed: 'a terminé en arrière-plan.', failed: 'a échoué en arrière-plan.', other: 's’est arrêté.' } as Record<'killed' | 'completed' | 'failed' | 'other', string>,
-        commandDid: { killed: 'a été arrêtée.', completed: 's’est terminée en arrière-plan.', failed: 'a échoué en arrière-plan.', other: 's’est arrêtée.' } as Record<'killed' | 'completed' | 'failed' | 'other', string>,
-        code: (c: string) => `code ${c}`, raw: 'Notification brute'
-      },
       loading: 'Chargement du fil…', empty: 'Rien dans le fil pour l’instant.', notLoaded: 'Le fil n’a pas été chargé avant la perte de connexion.'
     },
     /** OpenRig's messages in a seat's thread (docs/mockups/ledge-openrig-messages.html, validated 2026-11-02). */
@@ -1671,7 +1664,7 @@ export const fr = {
       held: (m: string) => `En attente : ${m} n’est pas joignable`,
       heldTip: (m: string) => `Gardé par Ledge, envoyé dès que ${m} répond. Jeté au bout de 7 jours.`,
       conversation: (n: string, k: number) => `Échange avec ${n} · ${k} messages`, fold: 'Replier', unfold: 'Déplier',
-      readAll: 'Lire tout le message', showLess: 'Réduire', seeIn: (n: string) => `Voir dans le fil de ${n}`,
+      readAll: 'Lire la suite', showLess: 'Réduire', seeIn: (n: string) => `Voir dans le fil de ${n}`,
       /** A session on another machine (#81): the address to type, as the tooltip of « Nova (PC) ». */
       address: (a: string) => `Adresse : ${a}`,
       to: 'À', from: 'De', seeTheirs: 'voir son fil', seen: 'lu'
@@ -1763,36 +1756,7 @@ export const fr = {
       state: { open: 'à prendre', taken: 'prise' }, seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
     },
     notice: {
-      task: 'TÂCHE', taskFrom: (name: string) => `Tâche de ${name}`, seeTask: 'Voir la tâche',
-      /** A send to another machine given up before it arrived (#81): to whom, and why, by the daemon's code. */
-      dropped: {
-        // How long it waited is the daemon's: 7 days towards a declared machine, 30 towards a declaring one.
-        expired: (to: string, m: string, days: number) => `Message à ${to} jeté : ${m} injoignable depuis ${days} jours`,
-        identity: (to: string, m: string) => `Message à ${to} jeté : la nouvelle identité de ${m} a été acceptée sans l’envoyer`,
-        removed: (to: string, m: string) => `Message à ${to} jeté : ${m} a été retirée de vos machines`
-      },
-      /** A task given to another machine whose result expired there before it came back (#81). */
-      taskExpired: (id: string, m: string) => `Tâche ${id} expirée sur ${m} avant que son résultat te parvienne`,
-      /** The sender's card of a task it handed over (issue #92), by what it did. */
-      taskOut: {
-        give: (n: string) => `Tâche confiée à ${n}`, pass: (n: string) => `Tâche passée à ${n}`, done: (n: string) => `Tâche rendue à ${n} (terminée)`,
-        refuse: (n: string) => `Tâche refusée, rendue à ${n}`, cancel: (n: string) => `Tâche annulée pour ${n}`
-      },
-      kicker: 'Avis automatique', other: 'Avis automatique entre sessions', anotherSession: 'une autre session',
-      idle: (n: string, time?: string) => `${n} a terminé${time ? ` · ${time}` : ''}`,
-      exited: (n: string, time?: string) => `Session ${n} fermée${time ? ` · ${time}` : ''}`,
-      unavailable: (n: string) => `Aucun avis de fin à attendre de ${n}`,
-      expired: (n: string) => `Plus d’avis de fin attendu de ${n} : délai dépassé`,
-      messages: (count: number, to: string) => (count > 1 ? `${count} messages à ${to}` : `Message à ${to}`),
-      status: {
-        held: (many: boolean) => `retenu${many ? 's' : ''} : en attente d’approbation`,
-        denied: (many: boolean) => `non remis : refusé${many ? 's' : ''} par son utilisateur`,
-        expired: (many: boolean) => `non remis : jamais approuvé${many ? 's' : ''}`,
-        refused: (many: boolean) => `non remis : la session ${many ? 'les' : 'le'} refuse`,
-        dropped: (many: boolean) => `non remis : rejeté${many ? 's' : ''} par sa boîte de réception`,
-        delivered: (_many: boolean) => 'remis après approbation',
-        unknown: (_many: boolean) => ': avis de remise'
-      },
+      task: 'TÂCHE',
       open: (n: string) => `Ouvrir ${n}`
     },
     plan: {
@@ -2667,6 +2631,7 @@ export const fr = {
         /** The write bar. */
         recipient: 'Destinataire', writeTo: 'Écrire à l’agent', writeToPlaceholder: 'Écrire à l’agent…', toldTo: (who: string) => `Envoyé à ${who}.`,
         send: 'Envoyer', sent: 'Envoyé.', failed: (why: string) => `Pas envoyé : ${why}`,
+        unsure: { sent: 'Peut-être envoyé : vérifie avant de renvoyer.', done: 'Peut-être fait : vérifie avant de recommencer.' },
         relaunch: 'Relancer', relaunchPlaceholder: 'Une nouvelle demande liée à celle-ci…', relaunchFoot: 'nouvelle ligne liée à celle-ci',
         errors: {
           offline: 'cette machine est hors ligne', outdated: 'le Ledge de cette machine est trop ancien', uncertain: 'peut-être parti, sans confirmation : regarde la carte avant de renvoyer',

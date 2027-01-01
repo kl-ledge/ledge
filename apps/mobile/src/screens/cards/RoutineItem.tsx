@@ -16,7 +16,7 @@ function Head({ at }: { at: string }) {
   return (
     <div className="flex items-center gap-2">
       <Pill tone="ask">{A.ask}</Pill>
-      <span className="text-[13px] text-muted">{A.kind} · <time dateTime={at}>{timeOf(at)}</time></span>
+      <span className="text-small text-muted">{A.kind} · <time dateTime={at}>{timeOf(at)}</time></span>
     </div>
   );
 }
@@ -86,13 +86,13 @@ function AskItem({ store, task, state, canConfirm }: RoutineItemProps) {
             {spec ? <><b className="font-semibold">{who}</b> {change ? A.editAsks(spec.name, scheduleView(spec.schedule).ask) : A.asks(spec.name, scheduleView(spec.schedule).ask, spec.target.cwd)}</> : A.fallbackAsk(task.routine.name)}
           </Said>
         : <p className="text-body [overflow-wrap:anywhere]">{A.fallbackAsk(task.routine.name)}</p>}
-      {detail && <pre data-prompt="" className="m-0 rounded-md border border-line bg-raised px-[9px] py-1.5 font-mono text-small leading-[17px] whitespace-pre-wrap [overflow-wrap:anywhere]">{asked(detail).prompt}</pre>}
+      {detail && <pre data-prompt="" className="m-0 rounded-md border border-line bg-raised px-[9px] py-1.5 font-mono text-small whitespace-pre-wrap [overflow-wrap:anywhere]">{asked(detail).prompt}</pre>}
       {stale && <p role="status" className="text-small text-attention [overflow-wrap:anywhere]">{A.stale((spec ?? routine)?.name ?? task.routine.name)}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" disabled={off || !detail} onClick={() => { void go('approve'); }} className={routineButton(true)}>{busy === 'approve' && <Spin />}{A.activate}</button>
         <button type="button" disabled={off} onClick={() => { void go('refuse'); }} className={routineButton()}>{busy === 'refuse' && <Spin />}{A.refuse}</button>
       </div>
-      {error ? <p role="alert" className="text-small text-destructive">{error}</p> : <p className="text-[12px] text-muted">{canConfirm ? A.verify : copy.confirm.refused.confirm_required}</p>}
+      {error ? <p role="alert" className="text-small text-destructive">{error}</p> : <p className="text-meta text-muted">{canConfirm ? A.verify : copy.confirm.refused.confirm_required}</p>}
     </Card>
   );
 }
@@ -152,8 +152,8 @@ function GroupItem({ store, task, state, canConfirm }: RoutineItemProps) {
             if (spec) seen.add(spec.prompt);
             return (
               <li key={r.id} className="flex flex-col gap-1">
-                <span className="text-[13px]"><b className="font-semibold">{(spec ?? r).name}</b> <span className="text-muted">· {v.moments[0] ?? v.card}{spec && !oneDir ? ` · ${A.inDir(spec.target.cwd)}` : ''}</span></span>
-                {prompt && <pre data-prompt="" className="m-0 rounded-md border border-line bg-raised px-[9px] py-1.5 font-mono text-[11.5px] leading-[17px] whitespace-pre-wrap [overflow-wrap:anywhere]">{prompt}</pre>}
+                <span className="text-small"><b className="font-semibold">{(spec ?? r).name}</b> <span className="text-muted">· {v.moments[0] ?? v.card}{spec && !oneDir ? ` · ${A.inDir(spec.target.cwd)}` : ''}</span></span>
+                {prompt && <pre data-prompt="" className="m-0 rounded-md border border-line bg-raised px-[9px] py-1.5 font-mono text-meta whitespace-pre-wrap [overflow-wrap:anywhere]">{prompt}</pre>}
               </li>
             );
           })}
@@ -161,11 +161,11 @@ function GroupItem({ store, task, state, canConfirm }: RoutineItemProps) {
       )}
       {/* The gateway does not say which routine of the group changed: the request is named by its first. */}
       {stale && <p role="status" className="text-small text-attention [overflow-wrap:anywhere]">{A.stale(task.routine.name)}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" disabled={off || !allRead} onClick={() => { void go('approve'); }} className={routineButton(true)}>{busy === 'approve' && <Spin />}{A.activateAll(n)}</button>
         <button type="button" disabled={off} onClick={() => { void go('refuse'); }} className={routineButton()}>{busy === 'refuse' && <Spin />}{A.refuseAll(n)}</button>
       </div>
-      {error ? <p role="alert" className="text-small text-destructive">{error}</p> : <p className="text-[12px] text-muted">{canConfirm ? A.verify : copy.confirm.refused.confirm_required}</p>}
+      {error ? <p role="alert" className="text-small text-destructive">{error}</p> : <p className="text-meta text-muted">{canConfirm ? A.verify : copy.confirm.refused.confirm_required}</p>}
     </Card>
   );
 }

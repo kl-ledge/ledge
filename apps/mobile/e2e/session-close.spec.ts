@@ -61,7 +61,7 @@ test('a session closed from its page with the passkey, read as ended in the list
     await expect(page.getByText(copy.enroll.done)).toBeVisible();
     expect(h.daemon.device?.registered).toBe(true);
     await page.getByRole('link', { name: copy.compare.seePending }).click();
-    await page.getByRole('link', { name: copy.nav.sessions, exact: true }).click();
+    await page.getByRole('link', { name: new RegExp(`^${copy.nav.sessions}`) }).click();
     await page.getByRole('link', { name: /Otto/ }).click();
   });
 
@@ -89,8 +89,8 @@ test('a session closed from its page with the passkey, read as ended in the list
   });
 
   await test.step('the list reads « Terminée » with the time it ended, and offers no resume of its own', async () => {
-    await page.getByRole('link', { name: copy.thread.back }).click();
-    await expect(page.getByText(/^terminée à \d\d:\d\d$/)).toBeVisible();
+    await page.locator('a[data-back]').click();
+    await expect(page.getByText(/^Terminée à \d\d:\d\d$/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Reprendre/ })).toHaveCount(0);
   });
 

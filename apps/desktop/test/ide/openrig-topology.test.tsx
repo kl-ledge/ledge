@@ -249,6 +249,9 @@ describe('the panels', () => {
     /* The seat's activity, then its task's state. */ expect(p.getAllByText('Sans activité')).toHaveLength(2); expect(p.getByText('mission #164')).toBeTruthy();
     await click('Réveiller');
     expect(f.sent.find(m => m.type === 'openrig.unblock')).toMatchObject({ gesture: 'wake', machineId: 'local', qitemId: 'x-proto', seat: BACK });
+    await f.emit({ type: 'openrig.unblocked', requestId: f.last('openrig.unblock')!.requestId, machineId: 'local', ok: false, error: 'uncertain' });
+    expect(p.getByText('Peut-être fait : vérifie avant de recommencer.')).toBeTruthy();
+    await click('Réveiller');
     const maps = f.maps();
     await f.emit({ type: 'openrig.unblocked', requestId: f.last('openrig.unblock')!.requestId, machineId: 'local', ok: true });
     expect(f.maps()).toBe(maps + 1);

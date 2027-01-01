@@ -1,0 +1,71 @@
+/* The mockups (rework of 2027-01-01): their cards, an agent's list, and the reader. Sizes are in rem: they follow the text size chosen. */
+:root { --desk: #ddd7cd; }
+:root[data-theme="dark"] { --desk: #0b0a08; }
+
+.mk-button { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 44px; padding: 0 13px; border: 1px solid var(--input); border-radius: 22px; background: var(--card); color: var(--foreground); font-size: .9375rem; font-weight: 600; }
+.mk-button:active { background: var(--muted); }
+
+.mk-tile { display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.mk-tile:disabled { color: var(--muted-foreground); }
+.mk-tile > b { display: -webkit-box; margin-top: 8px; overflow: hidden; font-size: 1rem; font-weight: 600; line-height: 1.3125rem; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mk-tile > small { display: block; margin-top: 1px; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.mk-thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid var(--input); border-radius: 13px; background: var(--card); color: var(--muted-foreground); }
+.mk-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+.mk-strip { display: flex; align-items: flex-start; gap: 11px; margin-inline: calc(-1 * var(--bleed-l, 20px)) calc(-1 * var(--bleed-r, 20px)); padding: 4px var(--bleed-r, 20px) 4px var(--bleed-l, 20px); overflow-x: auto; scrollbar-width: none; }
+.mk-strip > .mk-tile { flex: none; width: 158px; }
+.mk-strip > .mk-tile > b { margin-top: 7px; font-size: .9375rem; font-weight: 400; }
+/* In a question, it runs to the edges of its card. */
+.mk-strip[data-wide] { --edge: 15px; margin-inline: calc(-1 * var(--edge)); padding-inline: var(--edge); }
+[data-card] .mk-strip[data-wide] { --edge: 12px; }
+.mk-strip[data-wide] > .mk-tile { width: 190px; }
+.mk-strip[data-wide] .mk-thumb { aspect-ratio: 3 / 2; }
+.mk-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 18px 14px; }
+.mk-over .mk-grid { padding: 8px 20px 30px; }
+@media (min-width: 768px) { .mk-over .mk-grid { grid-template-columns: repeat(4, 1fr); padding: 10px 28px 30px; } }
+
+.mk-over { container: mk-over / inline-size; position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--sidebar); color: var(--foreground); outline: none; }
+.mk-head { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 8px 10px; }
+.mk-head > div { flex: 1; min-width: 0; text-align: center; }
+.mk-head b { display: block; overflow: hidden; font-size: 1rem; line-height: 1.5rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mk-head small { display: block; overflow: hidden; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+/* Large text leaves the title few letters between the buttons: it goes below them, on two lines, where the height allows it. */
+@media (min-height: 501px) { @container mk-over (max-width: 16rem) {
+  .mk-head { flex-wrap: wrap; }
+  .mk-head > :first-child { margin-right: auto; }
+  .mk-head > div { flex: 1 0 100%; order: 1; }
+  .mk-head b { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+} }
+.mk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+.mk-section { display: flex; align-items: baseline; gap: 8px; padding: 20px 20px 8px; font-size: .9375rem; line-height: 1.5rem; font-weight: 600; }
+.mk-section > span { font-weight: 400; color: var(--muted-foreground); }
+.mk-note { max-width: 640px; padding: 0 20px 30px; font-size: .875rem; line-height: 1.25rem; color: var(--muted-foreground); }
+@media (min-width: 768px) { .mk-section, .mk-note { padding-inline: 28px; } }
+.mk-retry { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--input); border-radius: 13px; background: var(--background); color: var(--foreground); font-size: 1rem; font-weight: 600; }
+.mk-retry:disabled { opacity: .45; }
+
+.mk-width { display: flex; justify-content: center; flex: none; padding-bottom: 10px; }
+.mk-body { position: relative; flex: 1; min-height: 0; background: var(--desk); }
+.mk-live { position: absolute; inset: 0; overflow: hidden; }
+.mk-live > iframe { display: block; border: 0; background: #fff; transform-origin: 0 0; }
+.mk-picture { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: auto; overscroll-behavior: contain; }
+.mk-picture > img { width: 100%; max-height: 100%; border-radius: 8px; object-fit: contain; }
+.mk-picture[data-large] { display: block; }
+.mk-picture[data-large] > img { width: 230%; max-width: none; max-height: none; }
+@media (min-width: 768px) { .mk-picture[data-large] > img { width: 130%; } }
+.mk-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; font-size: 1rem; line-height: 1.5rem; }
+.mk-state > b { font-size: 1.125rem; font-weight: 600; }
+.mk-state > p { max-width: 340px; color: var(--muted-foreground); }
+.mk-state > small { font-size: .875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.mk-progress { width: 200px; height: 5px; overflow: hidden; border: 0; border-radius: 3px; background: var(--input); accent-color: var(--info); appearance: none; }
+.mk-progress::-webkit-progress-bar { background: var(--input); }
+.mk-progress::-webkit-progress-value, .mk-progress::-moz-progress-bar { background: var(--info); }
+
+.mk-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 9px; flex: none; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--sidebar); }
+.mk-foot > p { flex: 1 0 100%; font-size: .875rem; line-height: 1.25rem; color: var(--warning); }
+.mk-foot > textarea { flex: 1; min-width: 0; height: 48px; padding: 11px 17px; resize: none; border: 1px solid var(--input); border-radius: 24px; background: var(--card); color: var(--foreground); font-size: 1.0625rem; line-height: 1.5rem; }
+.mk-foot > textarea::placeholder { color: var(--muted-foreground); opacity: 1; }
+.mk-foot-button { flex: 1; }
+@media (min-width: 768px) { .mk-foot { padding: 13px 26px max(20px, env(safe-area-inset-bottom)); justify-content: flex-end; } .mk-foot-button { flex: none; min-width: 190px; } }
+/* A phone on its side: the mockup keeps the height. */
+@media (orientation: landscape) and (max-height: 500px) { .mk-head { padding-block: 2px; } .mk-width { padding-bottom: 4px; } .mk-foot { padding-top: 6px; } }

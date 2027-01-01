@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ThreadItem } from '@ledge/protocol';
+import { MOCKUP_GIVERS_MAX } from '@ledge/protocol';
 import { CARD_MOCKUPS_BYTES, cardMockups, citedMockups, createMockupDates, createMockupKeys, evidenceCount, evidencePath, mockupsRoot, sessionMockups, writtenMockups, type CardRow, type MockupDates, type MockupKeys } from '../src/daemon/mockups.js';
 
 const ORIGINS = new Set(['http://tauri.localhost']);
@@ -522,6 +523,31 @@ describe('git, in a repository whose configuration names programs', () => {
     utimesSync(r.file, new Date('2026-12-02T10:00:00Z'), new Date('2026-12-02T10:00:00Z'));
     const [m] = await cardMockups([{ seat: 'a@b', text: r.file }], () => [join(r.top, 'docs')], { keys, dates: createMockupDates(), home: dir });
     expect(m!.at).toBe(new Date(Number(git(r.top, ['log', '-1', '--format=%ct'])) * 1000).toISOString());
+  });
+});
+
+describe('a mockup several rows give', () => {
+  const given = (rows: { seat: string; ref: string }[]) => cardMockups(rows, () => [repo], { keys, dates: noGit, home: dir });
+  const ref = 'docs/mockups/ledge-x.html';
+
+  it('is listed once, with every seat that gives it, each with its own words', async () => {
+    const list = await given([{ seat: 'design@shop', ref }, { seat: 'lead@shop', ref: join(repo, ref) }, { seat: 'lead@shop', ref: join(repo, ref) }]);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ seat: 'design@shop', ref, givers: [{ seat: 'design@shop', ref }, { seat: 'lead@shop', ref: join(repo, ref) }] });
+  });
+
+  it('says nothing more when one row gives it, and keeps both for a missing one', async () => {
+    expect((await given([{ seat: 'design@shop', ref }, { seat: 'design@shop', ref }]))[0]!.givers).toBeUndefined();
+    const gone = 'docs/mockups/never-written.html';
+    expect((await given([{ seat: 'design@shop', ref: gone }, { seat: 'lead@shop', ref: gone }]))[0]).toMatchObject({ missing: true, givers: [{ seat: 'design@shop' }, { seat: 'lead@shop' }] });
+  });
+
+  it('stops at its limit, and its rows count in the bytes of the card', async () => {
+    const many = await given(Array.from({ length: 80 }, (_, i) => ({ seat: `s${i}@shop`, ref })));
+    expect(many[0]!.givers).toHaveLength(MOCKUP_GIVERS_MAX);
+    const long = await given(Array.from({ length: 50 }, (_, i) => ({ seat: `s${i}@shop`, ref: `${ref}#${'x'.repeat(8000)}` })));
+    expect(long[0]!.givers!.length).toBeGreaterThan(1);
+    expect(Buffer.byteLength(JSON.stringify(long))).toBeLessThanOrEqual(CARD_MOCKUPS_BYTES);
   });
 });
 

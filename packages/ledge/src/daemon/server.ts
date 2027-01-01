@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { basename, join, sep } from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, type RoleTarget, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
+import { heirsOf, NO_PROJECT, isRemoteProjectKey, MachineIdSchema, ProjectIdSchema, SESSION_LABEL_MAX, sessionOrderFor, withFoundClones, type Projects, type Autonomy, type RoleTarget, cleanTopic, cleanName, folderProblems, nameHolder, nameRefusal, nameTaken, namesInUse, openName, actionById, isArchived, LEDGE_GIVER, taskClosed, type BrainChoice, openDecision, REPORT_REPO, type ReportItem, transmissions, type Task, projectOf, type ChatAction, parseBroadcastAddress, type HumanAsk, PEER_TEXT } from '@ledge/protocol';
 import { ATTACHMENT_LOCAL_MAX, ATTACHMENT_MAX, DEFAULT_RELAY_URL, NOTE_NOT_TYPED, PROTOCOL_PORT, SshAliasSchema, offers, offersAutoMode, parseClientMessage, pendingKey, type AttachmentRef, type ImageUpload, type ClientMessage, type DaemonInfo, type MobileState, type Decision, type DecidedBy, type Pending, type ServerMessage, type Session, type SessionEvent, type Tool, type OmpApproval, type CloseHow, type ModelRefusal, type RefusalCode, type AdoptFailure, backendOf, type ModeRefusal, CLAUDE_SWITCH_MODES } from '@ledge/protocol';
 import type { Store } from './store.js';
 import { handBack, type History } from './history.js';
@@ -151,7 +151,7 @@ export function forFront(msg: ServerMessage, knows: ReadonlySet<string>): Server
 }
 
 function withoutHarness(s: Session): Session {
-  const { pending: _p, lastReply: _r, asks: _k, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
+  const { pending: _p, lastReply: _r, asks: _k, question: _w, transcriptPath: _t, agentSessionId: _a, agentSessionFile: _f, model: _m, effort: _e, modelNext: _n, queue: _q, backend: _b, ...rest } = s;
   return { ...rest, helpers: [] };
 }
 
@@ -833,7 +833,8 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   // The day's links between sessions, told after every snapshot, then at most every LINKS_MS and only when they are others: a
   // message counted, or a session that starts, ends or is relieved and so moves a seat's count.
   const dayLinks = opts.dayLinks;
-  const linksMsg = (): ServerMessage | null => dayLinks?.message(store.all(), id => { const s = store.get(id); return s ? projectOf(s, projects) : null; }) ?? null;
+  const projectById = (id: string): string | null => { const s = store.get(id); return s ? projectOf(s, projects) : null; };
+  const linksMsg = () => dayLinks?.message(store.all(), projectById) ?? null;
   let lastLinks = JSON.stringify(linksMsg());
   let linksTimer: NodeJS.Timeout | undefined;
   const tellLinks = () => {
@@ -850,7 +851,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     history.onItem((id, item, added) => {
       dayLinks?.note(id, item);
       // The user's own words to the main agent answer its question; another agent's message is a `received` item.
-      if (added && item.kind === 'prompt' && !item.helperId && !isHarnessPrompt(item.text)) store.patch(id, { asks: undefined });
+      if (added && item.kind === 'prompt' && !item.helperId && !isHarnessPrompt(item.text)) store.patch(id, { asks: undefined, question: undefined });
       broadcast({ type: 'session.thread.item', id, item });
       // A late result of an older parallel call (same `at` as its call) never takes the last message back; a failed send never flies.
       const cur = store.get(id)?.lastMessage;
@@ -2073,6 +2074,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     log(`launched ${session.name} (omp) in ${session.cwd} as ${session.id}`);
     const prompt = req.prompt?.trim();
     // The session exists and is usable: a first instruction that fails is its error state, not a failed launch.
+    if (prompt) briefed(session.id, given, prompt);
     if (prompt) await omp.send(session.id, prompt).catch(e => log(`first prompt of ${session.id} failed: ${(e as Error).message}`));
     return store.get(session.id) ?? session;
   }
@@ -2092,6 +2094,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     const next = withSessionPlace(projects, { machine: 'local', session: id, project: g.place });
     try { writeProjects(next, projectsFile); projects = next; broadcast(projectsMsg()); } catch (e) { log(`${id} not filed with its predecessor: ${(e as Error).message}`); }
   };
+  /** The first prompt of a session launched with a role is its instruction: the thread says so. */
+  const briefed = (id: string, g: GivenRole | undefined, text: string, mission?: string) => {
+    if (g) history?.expect(id, text, { brief: { role: g.role, ...(g.roleLabel ? { label: g.roleLabel } : {}), ...(mission !== undefined ? { mission } : {}) } });
+  };
   const keepGiven = (id: string, text: string) => { try { keepText(id, text); } catch (e) { log(`role text of ${id} not kept: ${(e as Error).message}`); } };
   async function launchTmux(req: LaunchReq & { tool: TmuxTool }): Promise<Session> {
     if (req.dirs?.length && !MULTI_DIR_ARGS[req.tool]) throw new Error(`launch: ${req.tool} takes one folder`);
@@ -2107,7 +2113,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     let session: Session;
     try {
       const spawned = await spawnSession({ tool: req.tool, args: [...modeArgs({ tool: req.tool, autonomy: given?.autonomy, agyModeArgs: req.agyModeArgs }), ...launchArgs({ ...req, ...(prompt ? { prompt } : {}), dirs })], name, cwd, tmux, now, env,
-        prepare: id => { if (given) placeGiven(id, given); if (given?.text) keepGiven(id, given.text); else dropText(id); },
+        prepare: id => { if (prompt?.trim()) briefed(id, given, prompt, prompt === req.prompt ? undefined : mission ?? ''); if (given) placeGiven(id, given); if (given?.text) keepGiven(id, given.text); else dropText(id); },
         taken: { names, ids: store.all().map(s => s.id) } });
       session = { ...spawned, ...(req.model ? { model: req.model } : {}), ...(req.effort ? { effort: req.effort } : {}), ...recordOf(given),
         // Its first prompt opens with the role: what the session is about is its mission.
@@ -2753,8 +2759,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
         return;
       }
       case 'session.reply': {
-        const refused = await replyTo(msg.id, msg.text, { steer: msg.steer, attachments: msg.attachments, ...(msg.by ? { by: msg.by } : {}) });
-        if (refused) refuse(refused, msg.id);
+        // From one of Ledge's screens: what it quotes is never read as an agent's message or a task.
+        const takeBack = history?.expect(msg.id, msg.text, { typed: 'person' });
+        const refused = await replyTo(msg.id, msg.text, { steer: msg.steer, attachments: msg.attachments, ...(msg.by ? { by: msg.by } : {}) }).catch(e => { takeBack?.(); throw e; });
+        if (refused) { takeBack?.(); refuse(refused, msg.id); }
         return;
       }
       case 'session.answer': {
@@ -3180,6 +3188,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     openrig: { list: () => human.list(), answer: (qitemId, answer) => human.answer(qitemId, answer), follow: followAsks },
     // Rigs and the kernel on the phone (refonte mobile B4): the Desktop's reads and actions through `dispatch`, and these two reads it does not make.
     ...(openrig.closed && openrig.routing ? { rigs: { closed: openrig.closed.bind(openrig), routing: openrig.routing.bind(openrig) } } : {}),
+    // Between agents and missions on the phone (docs/contracts/mobile-rework-contract.md): Desktop's links and heirs, and its Missions board by `dispatch`.
+    ...(dayLinks ? { pairs: { links: () => linksMsg()!, heirs: () => heirsOf(store.all(), projectById) } } : {}),
+    // A card's detail read for itself, which marks nothing seen, and a note kept to the seats the gateway allows.
+    missions: { detail: id => board.detail(id), note: async (m, seats) => { const r = await requests.note(m, seats); pushBoard(); return r; } },
     sessions: () => store.all(),
     session: id => store.get(id),
     thread: id => history?.items(id),
@@ -3204,6 +3216,18 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
     // « Nouvelle session » on the phone (M2 §9): the PC's own launch, its folders checked first so a refusal says why.
     launch: phoneLaunch(launch, opts.home, tool => models.list(tool)),
     ...(forge ? { forge: { state: () => forge.state() } } : {}),
+    // Mockups on the phone: the desktop's lists, without the local server's addresses. A card's are read without marking its news seen.
+    mockups: {
+      async session(id, all) {
+        const s = store.get(id);
+        return s && !isArchived(s) ? sessionMockups(s, history?.items(id) ?? [], { keys: mockupKeys, dates: mockupDates, local: false }, all ? { all: true } : {}) : null;
+      },
+      async card(id) {
+        const d = await board.detail(id);
+        if (!d.mockups && d.error) throw new Error(d.error);
+        return { items: d.mockups ?? [], more: 0 };
+      }
+    },
     // The phone's model switch (#58): `session.model` answers with a code, and `models.list` asks this machine's agents.
     models: true,
     // A session's « Fermer » on the phone: the cards' close, so a close under way (a card's, another phone's) is shared.

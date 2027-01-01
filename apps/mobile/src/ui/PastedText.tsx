@@ -1,11 +1,12 @@
 // The person's bubble text, with what they pasted drawn as blocks of its own (docs/mockups/ledge-pasted-text.md §2): the typed
 // words stay plain text; a text with no paste is the plain bubble it always was.
-import { useState, type JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import { hasPaste, pastedParts, pasteFolds, type PromptPart } from '@ledge/protocol';
+import { useFold } from '../chat/LongText';
 import { copy } from '../copy';
 import { Icon } from './icons';
 
-const BUBBLE = 'max-w-[94%] rounded-2xl rounded-br-[4px] bg-raised p-3.5 text-body [overflow-wrap:anywhere]';
+const BUBBLE = 'me-bubble';
 
 const Clip = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -19,12 +20,13 @@ const Clip = () => (
 function Pasted({ p }: { p: Extract<PromptPart, { kind: 'pasted' }> }): JSX.Element {
   const w = copy.thread.pasted;
   const long = pasteFolds(p);
-  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  const [open, toggle] = useFold(box);
   return (
-    <section className="pa-block" aria-label={p.cut ? w.ariaCut : !p.lines ? w.ariaEmpty : w.aria(p.lines)}>
+    <section ref={box} className="pa-block" aria-label={p.cut ? w.ariaCut : !p.lines ? w.ariaEmpty : w.aria(p.lines)}>
       <span className={p.lines ? 'pa-label' : 'pa-label pa-empty'}><Clip />{p.cut ? w.labelCut : !p.lines ? w.empty : w.label(p.lines)}</span>
       {p.lines > 0 && <pre className={long && !open ? 'pa-text folded' : 'pa-text'}>{p.text}</pre>}
-      {long && <button type="button" className="pa-more" aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name="chevron" />{open ? w.fold : w.showAll}</button>}
+      {long && <button type="button" className="pa-more" aria-expanded={open} onClick={toggle}><Icon name="chevron" />{open ? w.fold : w.showAll}</button>}
     </section>
   );
 }
@@ -35,7 +37,7 @@ export function MeText({ text }: { text: string }): JSX.Element {
   const parts = pastedParts(text);
   return (
     // A bubble holding text in fixed pitch takes the full width; one holding only « Collé · vide » keeps its own.
-    <div className={`${BUBBLE} pa-me ${parts.some(p => p.kind === 'pasted' && p.lines > 0) ? 'w-[94%]' : ''}`}>
+    <div className={`${BUBBLE} pa-me ${parts.some(p => p.kind === 'pasted' && p.lines > 0) ? 'w-[86%]' : ''}`}>
       {parts.map((p, i) => p.kind === 'typed' ? <p key={i} className="pa-typed">{p.text}</p> : <Pasted key={i} p={p} />)}
     </div>
   );

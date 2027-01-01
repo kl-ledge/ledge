@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksUser } from '../src/asks.js';
+import { asksUser, lastQuestion, questionPart } from '../src/asks.js';
 
 describe('asksUser', () => {
   it.each(['Tout est prêt.\n\n**Tu approuves ce document ?**', 'Done.\n\nShall I merge it?', 'Quel style gardes-tu ?', 'Ça te va ?'])('asks: %s', t => expect(asksUser(t)).toBe(true));
@@ -19,4 +19,41 @@ describe('asksUser', () => {
     expect(performance.now() - from).toBeLessThan(50);
   });
   it('reads the end of a very long paragraph', () => expect(asksUser(`${'mot '.repeat(6_000)}tu valides ?`)).toBe(true));
+});
+
+describe('lastQuestion', () => {
+  it('is the last question of the reply, alone and without its markup', () => {
+    expect(lastQuestion('It works.\n\nThe tests pass. **Shall I** push `main`?', 400)).toBe('Shall I push main?');
+    expect(lastQuestion('- fait\n- testé\nJe lance la suite ?', 400)).toBe('Je lance la suite ?');
+  });
+  it('joins a sentence wrapped over two lines, and drops its emphasis', () => {
+    expect(lastQuestion('Both work. Which one do\nyou want?', 400)).toBe('Which one do you want?');
+    expect(lastQuestion('_(Is that what you want?)_', 400)).toBe('(Is that what you want?)');
+  });
+  it('goes back to the sentence that speaks to the reader', () => {
+    expect(lastQuestion('Done. Do you want the short one? Or the long one?', 400)).toBe('Do you want the short one? Or the long one?');
+  });
+  it('keeps the end of a question that is too long', () => {
+    const q = lastQuestion(`Do you want ${'x '.repeat(400)}now?`, 400)!;
+    expect(q.length).toBeLessThanOrEqual(400);
+    expect(q.startsWith('…') && q.endsWith('now?')).toBe(true);
+  });
+  it('is null for a reply that asks nothing', () => {
+    expect(lastQuestion('All done.', 400)).toBeNull();
+  });
+  it('keeps a name written with underscores, in code or not', () => {
+    expect(lastQuestion('Shall I call `__main__` from __init__ and _really_ drop `a*b`?', 400)).toBe('Shall I call __main__ from __init__ and really drop a*b?');
+  });
+  it('leaves out the table above it', () => {
+    expect(lastQuestion('| File | Tests |\n|---|---|\n| a.ts | 3 |\nTu gardes les deux ?', 400)).toBe('Tu gardes les deux ?');
+    expect(lastQuestion('File | Tests\n--- | ---\na.ts | 3\nLes deux ?\nTu valides ?', 400)).toBe('Tu valides ?');
+  });
+  it('reads the same in the part of the reply kept for it', () => {
+    for (const t of ['Fait.\n\n```sh\nls\n```\nTu veux `make` ?', 'Done.\n\nShall I merge it?', `${'mot '.repeat(6_000)}tu valides ?`]) {
+      const part = questionPart(t)!;
+      expect(part.length).toBeLessThanOrEqual(4000);
+      expect(lastQuestion(part, 400)).toBe(lastQuestion(t, 400));
+    }
+    expect(questionPart('All done.')).toBeNull();
+  });
 });

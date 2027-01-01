@@ -23,7 +23,7 @@ export function KeyChanged({ pcName, known, received, onRelink, onSignOut }: {
         <h1 className={H1}>{K.title(pcName ?? copy.yourPc)}</h1>
         <p className="text-muted">{K.body}</p>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 rounded-control border border-line bg-surface p-4 text-body">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 rounded-card bg-surface p-4 text-body">
         <dt className="text-muted">{K.known}</dt>
         <dd className="font-mono">{known ? K.knownDetail(groupFingerprint(known.fingerprint, 2), pinnedOn(known.pinnedAt)) : copy.connection.unknown}</dd>
         <dt className="text-muted">{K.received}</dt>

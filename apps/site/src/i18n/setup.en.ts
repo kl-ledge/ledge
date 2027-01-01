@@ -55,7 +55,7 @@ export const setupEn: SetupCatalogue = {
     phone: {
       title: 'A phone or a tablet',
       card: 'Answer your agents from anywhere.',
-      gives: 'Your sessions, your requests and your PRs in your pocket, end-to-end encrypted.',
+      gives: 'Your agents, their questions and their mockups in your pocket, end-to-end encrypted.',
       needs: ['Ledge Desktop on your PC.', 'A GitHub account, the same on both sides.', 'A relay. Ledge\'s own, `app.kl-ledge.dev`, is invitation-only: without an invitation, [host your own](#relay).'],
       steps: [
         { title: 'Turn on access on the PC', blocks: ['In Settings › Mobile access, turn access on, enter the address of the relay server, then "Sign in with GitHub".'] },
@@ -63,7 +63,7 @@ export const setupEn: SetupCatalogue = {
         { title: 'Compare the code', blocks: ['The same six-digit code must show on both screens. If it matches, "Approve" on the PC, then confirm on the phone. If it differs, deny.', { shot: 'phone', alt: 'Settings › Mobile access, with the code to compare' }] },
         { title: 'Add Ledge to the home screen', blocks: ['From the share menu or the browser\'s menu. Then turn on notifications in the app\'s Settings.'] }
       ],
-      check: ['Your PC\'s name shows at the top of the app with a green dot.'],
+      check: ['The app lists your agents, and Settings › Connection and security says "Connected".'],
       note: 'The phone acts on the PC it is linked to, not on your other machines. A GitHub account links a single PC. A linked device can do everything: if it is lost, revoke it in Settings › Mobile access.'
     },
     server: {

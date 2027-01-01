@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HumanAsk, PhoneServerMessage } from '@ledge/protocol';
 import { copy } from '../../src/copy';
 import { forgetTabs } from '../../src/shell/tabs';
+import { pending, session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
 import { app } from './app-setup';
 
@@ -33,6 +34,16 @@ describe('the Rigs tab\'s « Demandes » (#40 D1)', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Fusionner #36 ?');
     expect(within(cards[0]!).getByRole('button', { name: /Fusionner/ })).toBeInTheDocument();
+  });
+
+  it('allows a command only when its session says it is whole', () => {
+    const t = app('ready', { hash: '#/rigs' });
+    const seat = (whole: boolean) => session('s1', { state: 'waiting_permission', rig: { name: 'ledge-dev', role: 'pilot.lead' }, pending: pending({ text: 'pnpm build', tool: 'Bash', source: 'hook', ...(whole ? { whole: true as const } : {}) }) });
+    act(() => t.deliver(withOpenRig(snapshot([seat(false)], 'PC-Atelier'))));
+    act(() => t.deliver(asks([ask('#36', { body: '**The exact action:**\n```\npnpm build\n```', questions: [{ id: 'permission', question: 'Autoriser ?', options: [{ id: 'once', label: 'Once', recommended: false }, { id: 'deny', label: 'Deny', recommended: false }], answer: null }] })])));
+    expect(within(block()).queryByRole('button', { name: copy.missions.need.allowOnce })).toBeNull();
+    act(() => t.deliver({ type: 'session.updated', session: seat(true) } as PhoneServerMessage));
+    expect(within(block()).getByRole('button', { name: copy.missions.need.allowOnce })).toBeInTheDocument();
   });
 
   it('folds, and unfolds again when a new ask comes', () => {
@@ -76,12 +87,12 @@ describe('the Rigs tab\'s « Demandes » (#40 D1)', () => {
     expect(within(screen.getByRole('navigation', { name: copy.nav.label })).getByRole('link', { name: new RegExp(`^${copy.nav.rigs}`) })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('an ask opened from its push shows alone, the Rigs tab lit, and « Retour » leads to Rigs (card 3)', () => {
+  it('an ask opened from its push shows alone over OpenRig, and « Retour » leads there (card 3)', () => {
     const t = app('ready', { hash: '#/ask/%2336' });
     act(() => t.deliver(withOpenRig(snapshot([], 'PC-Desan'))));
     act(() => t.deliver(asks([ask('#36')])));
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    expect(within(screen.getByRole('navigation', { name: copy.nav.label })).getByRole('link', { name: new RegExp(`^${copy.nav.rigs}`) })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: copy.nav.label })).toBeNull();
     // « Retour »: the screen before it, else Rigs.
     expect(document.querySelector('a[data-back]')).toHaveAttribute('data-back', 'rigs');
   });

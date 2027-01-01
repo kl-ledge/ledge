@@ -42,21 +42,48 @@ describe('Réglages › Projets: the list', () => {
   it('the projects in their order, each with its agents, and the folders said to stay on the PC', () => {
     opened();
     const rows = screen.getAllByRole('listitem');
-    expect(rows.map(r => r.textContent)).toEqual([expect.stringContaining('Ledge2 agents'), expect.stringContaining('Bots1 agent'), expect.stringContaining('SiteAucun agent')]);
+    expect(rows.map(r => r.textContent)).toEqual([expect.stringContaining('Ledge 2 agents'), expect.stringContaining('Bots 1 agent'), expect.stringContaining('Site Aucun agent')]);
     expect(screen.getByText(/Les dossiers d’un projet .* se règlent sur le PC/)).toBeInTheDocument();
+    // The arrows show on demand, in place of each project's sheet.
+    expect(screen.queryByRole('button', { name: 'Monter Ledge' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer l’ordre' }));
+    expect(screen.queryByRole('button', { name: /^Modifier/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Monter Ledge' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Descendre Site' })).toBeDisabled();
   });
 
   it('« Descendre » sends the whole order with that project one place down', () => {
     const t = opened();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer l’ordre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Descendre Ledge' }));
     expect(t.of('project.order').map(m => m.ids)).toEqual([['bots', 'ledge', 'site']]);
     expect(screen.getByRole('button', { name: 'Descendre Bots' })).toBeDisabled();
   });
 
+  it('« Monter » sends the whole order with that project one place up', () => {
+    const t = opened();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer l’ordre' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Monter Site' }));
+    expect(t.of('project.order').map(m => m.ids)).toEqual([['ledge', 'site', 'bots']]);
+  });
+
+  it('the link lost: no order, no new project, and the arrows already shown are off; « Terminé » still puts them away', () => {
+    const t = opened();
+    const arrows = () => screen.queryAllByRole('button', { name: /^(Monter|Descendre) / });
+    fireEvent.click(screen.getByRole('button', { name: 'Changer l’ordre' }));
+    expect(arrows().some(b => !(b as HTMLButtonElement).disabled)).toBe(true);
+    act(() => t.set('pc_offline'));
+    expect(arrows()).toHaveLength(6);
+    for (const b of arrows()) expect(b).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nouveau projet' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
+    expect(arrows()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Changer l’ordre' })).toBeDisabled();
+  });
+
   it('an order the PC finds stale is said', async () => {
     const t = opened();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer l’ordre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Monter Site' }));
     result(t, 'project.order', 'rejected', 'stale');
     expect(await screen.findByText('Les projets ont changé sur le PC. Réessaie.')).toBeInTheDocument();
@@ -72,7 +99,7 @@ describe('Réglages › Projets: the list', () => {
 describe('Réglages › Projets: edit and create', () => {
   it('« Modifier » sends only what changed, trimmed, and closes once applied', async () => {
     const t = opened();
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Bots' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Modifier Bots,/ }));
     const sheet = screen.getByRole('dialog', { name: 'Modifier le projet' });
     fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: '  Robots ' } });
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Rose' }));
@@ -84,7 +111,7 @@ describe('Réglages › Projets: edit and create', () => {
 
   it('a name another project has (accents and case aside) is said there, and cannot be saved', () => {
     const t = opened();
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Bots' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Modifier Bots,/ }));
     const sheet = screen.getByRole('dialog', { name: 'Modifier le projet' });
     fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'lédge' } });
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Un autre projet porte déjà ce nom.');
@@ -102,6 +129,15 @@ describe('Réglages › Projets: edit and create', () => {
     expect(t.of('project.create')).toEqual([expect.objectContaining({ name: 'Budget', color: 'violet' })]);
   });
 
+  it.each([['Nouveau projet', 'Nouveau projet'], [/^Modifier Bots,/, 'Modifier le projet']])('the focus comes back to the button %s opened the sheet from', (button, title) => {
+    opened();
+    const from = screen.getByRole('button', { name: button });
+    from.focus();
+    fireEvent.click(from);
+    fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: 'Annuler' }));
+    expect(from).toHaveFocus();
+  });
+
   it('a name the PC refuses stays in the sheet with why', async () => {
     const t = opened();
     fireEvent.click(screen.getByRole('button', { name: 'Nouveau projet' }));
@@ -115,7 +151,7 @@ describe('Réglages › Projets: edit and create', () => {
 
 describe('Réglages › Projets: delete', () => {
   const openDelete = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier Ledge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Modifier Ledge,/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer le projet…' }));
     return screen.getByRole('dialog', { name: 'Supprimer Ledge ?' });
   };

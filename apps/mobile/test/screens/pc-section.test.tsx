@@ -14,7 +14,7 @@ const pcAt = (version: string, can: { update?: true; restart?: true } = {}, conf
 function open(version: string, can: { update?: true; restart?: true } = {}, { app = '0.10.0', confirm = true }: { app?: string | null; confirm?: boolean } = {}) {
   const t = setup();
   t.deliver(pcAt(version, can, confirm));
-  const view = render(<PcSection store={t.store} appVersion={app} />);
+  const view = render(<PcSection store={t.store} appVersion={app} linkState="ready" pc="Atelier" />);
   return { ...t, view };
 }
 
@@ -24,8 +24,11 @@ describe('« Le PC » on the Connexion screen', () => {
     expect(screen.getByRole('heading', { name: 'Le PC' })).toBeInTheDocument();
     expect(screen.getByText('Le PC a du retard sur l’app')).toBeInTheDocument();
     expect(screen.getByText('PC 0.9.0 · app 0.10.0')).toBeInTheDocument();
+    // Its version's row gives the number alone: it is not « à jour ».
+    expect(screen.getByText('0.9.0')).toBeInTheDocument();
+    expect(screen.queryByText(/à jour$/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Mettre à jour le PC' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Redémarrer' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Redémarrer le daemon/ })).toBeEnabled();
   });
 
   it('says a clone must be updated by hand, with no command, and still offers the restart', () => {
@@ -33,7 +36,7 @@ describe('« Le PC » on the Connexion screen', () => {
     expect(screen.getByText('Le PC ne peut pas se mettre à jour seul')).toBeInTheDocument();
     expect(screen.getByText(/clone git/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mettre à jour le PC' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Redémarrer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Redémarrer le daemon/ })).toBeInTheDocument();
     expect(view.container.textContent).not.toContain('/');
   });
 
@@ -43,13 +46,15 @@ describe('« Le PC » on the Connexion screen', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('shows only the restart for a PC up to date, and nothing for one that cannot restart', () => {
+  it('a PC up to date: its state, its version « à jour » and the restart; no button for one that cannot restart', () => {
     const { view } = open('0.10.0', { update: true, restart: true });
     expect(screen.queryByText('Le PC a du retard sur l’app')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Redémarrer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Redémarrer le daemon/ })).toBeInTheDocument();
     view.unmount();
     const { view: none } = open('0.10.0', { update: true });
-    expect(none.container).toBeEmptyDOMElement();
+    expect(none.container).toHaveTextContent('ÉtatAtelierConnecté');
+    expect(none.container).toHaveTextContent('0.10.0, à jour');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('the update sheet names both versions and the passkey; without a passkey it cannot confirm', () => {
@@ -66,7 +71,7 @@ describe('« Le PC » on the Connexion screen', () => {
     act(() => t.deliver({ type: 'daemon.progress', version: '0.10.0', step: 'installing' }));
     expect(screen.getByText('Mise à jour vers 0.10.0')).toBeInTheDocument();
     expect(screen.getByText('Installation par npm')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Redémarrer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Redémarrer le daemon/ })).toBeDisabled();
     act(() => t.deliver(pcAt('0.10.0', { update: true, restart: true })));
     expect(screen.getByText('Le PC est en 0.10.0')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));

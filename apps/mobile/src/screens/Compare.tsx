@@ -144,8 +144,8 @@ export function Compare({ step, login, pcName, lost, stalled = false, reach = 'p
           <h1 className={H1}>{C.title}</h1>
           <p className="text-muted">{before}<strong className="font-semibold text-fg">{pc}</strong>{after}</p>
         </div>
-        <div className="flex flex-col items-center gap-3 rounded-control border border-line bg-surface px-4 py-6">
-          <div aria-label={C.codeLabel(`${a} ${b}`)} className="flex justify-center gap-3.5 font-mono text-[2.5rem] leading-[48px] font-semibold tracking-[.06em]"><span>{a}</span><span>{b}</span></div>
+        <div className="flex flex-col items-center gap-3 rounded-card bg-surface px-4 py-6">
+          <div aria-label={C.codeLabel(`${a} ${b}`)} className="flex flex-wrap justify-center gap-x-3.5 font-mono text-[2.5rem] leading-[1.2] font-semibold tracking-[.06em]"><span>{a}</span><span>{b}</span></div>
           <span className="text-small text-muted">{C.basis}</span>
         </div>
         {lostNotice}

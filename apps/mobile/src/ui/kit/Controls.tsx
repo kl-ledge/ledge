@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { NameCut } from '../NameCut';
 import type { Tool } from '@ledge/protocol';
 import { Icon } from '../icons';
 import { Card } from './Box';
@@ -10,20 +11,20 @@ import { Dot, RuntimeTag, type DotState } from './marks';
  */
 
 export type KitButtonVariant = 'outline' | 'primary' | 'ghost';
-/** 44 px, 36 (`sm`), 32 (`xs`, a row's small action). */
+/** 48 px, 44 (`sm`), and 36 (`xs`, a row's small action), whose touch target is 44 all the same. */
 export type KitButtonSize = 'md' | 'sm' | 'xs';
 
 const VARIANT: Record<KitButtonVariant, string> = {
-  outline: 'border-input bg-surface dark:bg-transparent text-fg active:bg-raised',
+  outline: 'border-input bg-bg text-fg active:bg-raised',
   primary: 'border-transparent bg-primary text-primary-fg active:bg-primary-hover',
-  ghost: 'border-transparent bg-transparent text-muted text-[13px] active:bg-raised'
+  ghost: 'border-transparent bg-transparent text-muted active:bg-raised'
 };
-const SIZE: Record<KitButtonSize, string> = { md: 'h-11 px-3.5 text-body', sm: 'h-9 px-3 text-[13px]', xs: 'h-8 px-2.5 text-[12.5px]' };
+const SIZE: Record<KitButtonSize, string> = { md: 'h-12 px-4 text-base', sm: 'h-11 px-3.5 text-body', xs: "relative h-9 px-3 text-small after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']" };
 
-/** A button of the redesign, for a link that looks like one too. A ghost button is 36 px high, as the mockup draws it. */
+/** A button of the redesign, for a link that looks like one too. A ghost button is 44 px high. */
 export const kitButtonClass = ({ variant = 'outline', size = 'md', className }: { variant?: KitButtonVariant; size?: KitButtonSize; className?: string } = {}): string =>
-  ['inline-flex items-center justify-center gap-2 rounded-lg border font-medium whitespace-nowrap transition-colors duration-100 disabled:opacity-45',
-    VARIANT[variant], variant === 'ghost' ? 'h-9 px-3.5' : SIZE[size], className ?? ''].filter(Boolean).join(' ');
+  ['inline-flex items-center justify-center gap-2 rounded-control border font-semibold whitespace-nowrap transition-colors duration-100 disabled:opacity-45',
+    VARIANT[variant], variant === 'ghost' ? 'h-11 px-3.5 text-body' : SIZE[size], className ?? ''].filter(Boolean).join(' ');
 
 /** Filter chips: one on at a time, each with its count. */
 export function FilterChips<T extends string>({ label, options, value, onChange }: {
@@ -34,7 +35,7 @@ export function FilterChips<T extends string>({ label, options, value, onChange 
       {options.map(o => (
         <button
           key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-lg border border-input px-3 text-[13px] font-medium whitespace-nowrap text-muted aria-pressed:border-ring aria-pressed:bg-raised aria-pressed:text-fg"
+          className="inline-flex h-11 flex-none items-center gap-2 rounded-full border border-input px-4 text-base whitespace-nowrap text-fg aria-pressed:bg-raised aria-pressed:font-semibold"
         >
           {o.label}{o.count !== undefined && <span className="font-mono text-meta">{o.count}</span>}
         </button>
@@ -63,13 +64,14 @@ export function DetailHeader({ back, tool, name, dot, pulse = false, sub, under 
             <b className="min-w-0 truncate text-base leading-5 font-semibold">{name}</b>
             {dot && <Dot state={dot} pulse={pulse} />}
           </span>
-          <span className="truncate text-[12px] leading-4 text-muted">{sub}</span>
+          <span className="truncate text-meta text-muted">{sub}</span>
         </span>
       ) : (
         <>
-          <b className="text-base font-semibold whitespace-nowrap">{name}</b>
+          {/* Where it works gives way first; then the name, in its middle, not the buttons beside it. */}
+          <b className="min-w-0 truncate text-base font-semibold">{typeof name === 'string' ? <NameCut name={name} /> : name}</b>
           {dot && <Dot state={dot} pulse={pulse} />}
-          {sub && <span className="min-w-0 truncate text-small text-muted">{sub}</span>}
+          {sub && <span className="min-w-0 shrink-[9999] truncate text-small text-muted">{sub}</span>}
           <span className="flex-1" />
         </>
       )}
@@ -89,7 +91,7 @@ export function Composer({ label, sendLabel, placeholder, offlinePlaceholder, va
   const id = useId();
   const canSend = !offline && value.trim() !== '';
   return (
-    <div className={`flex items-end gap-2 rounded-[10px] border border-input bg-surface py-[5px] pr-[5px] pl-3 focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)] ${offline ? 'opacity-55' : ''}`}>
+    <div className={`flex items-end gap-2 rounded-card border border-input bg-surface py-[5px] pr-[5px] pl-3 focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_30%,transparent)] ${offline ? 'opacity-55' : ''}`}>
       <label htmlFor={id} className="sr-only">{label}</label>
       <textarea
         id={id} rows={1} value={offline ? '' : value} disabled={offline} placeholder={offline ? offlinePlaceholder : placeholder}
@@ -130,5 +132,5 @@ export function RequestCard({ tone, tool, name, where, age, pill, children, acti
 
 /** What a permission asks to run, in a code block. */
 export function RequestCode({ children }: { children: string }) {
-  return <code className="block rounded-[5px] bg-raised px-[9px] py-[7px] font-mono text-small leading-[18px] break-all whitespace-pre-wrap">{children}</code>;
+  return <code className="block rounded-[5px] bg-raised px-[9px] py-[7px] font-mono text-small break-all whitespace-pre-wrap">{children}</code>;
 }

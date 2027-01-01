@@ -4,6 +4,7 @@ import type { MeResponse } from '@ledge/protocol';
 import { App } from '../../src/App';
 import type { UpdateWatch } from '../../src/sw/register';
 import type { BuildInfo } from '../../src/sw/types';
+import type { MemoryStorage } from '../state/helpers';
 import { setup } from './setup';
 
 /** `/auth/me` answering `me`, or 401 when it is null; every call recorded. */
@@ -31,9 +32,9 @@ export function fakeUpdates(current: BuildInfo | null = null, waiting: BuildInfo
 }
 
 /** The whole app on a fake link and a real store, at `hash`. */
-export function app(state: Parameters<typeof setup>[0] = 'ready', opts: { hash?: string; signin?: string | null; lost?: boolean; updates?: UpdateWatch | null; me?: MeResponse | null } = {}) {
+export function app(state: Parameters<typeof setup>[0] = 'ready', opts: { hash?: string; signin?: string | null; lost?: boolean; updates?: UpdateWatch | null; me?: MeResponse | null; storage?: MemoryStorage } = {}) {
   globalThis.history.replaceState(null, '', `/${opts.hash ?? '#/'}`);
-  const t = setup(state);
+  const t = setup(state, opts.storage);
   const fetchImpl = meStub(opts.me);
   render(
     <App link={t.link} store={t.store} storage={t.storage} fetchImpl={fetchImpl as unknown as typeof fetch} signin={opts.signin ?? null} lost={opts.lost ?? false} updates={opts.updates ?? null} />

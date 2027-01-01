@@ -166,6 +166,7 @@ describe('passkey recovery through the service', () => {
     const id = await fingerprint(retry.publicKey);
     expect(readDevices().map(d => d.id)).toEqual([id]);
     expect(readDevices()[0]).toMatchObject({ peers: [NEW_PEER], recovering: { model: 'iPhone' } });
+    await until(() => t.revoked.length === 1, 'old peer revoked');
     // Its own peer is not revoked by the second restore.
     await new Promise(r => setTimeout(r, 50));
     expect(t.revoked).toEqual([OLD_PEER]);

@@ -1,19 +1,19 @@
-import { useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import type { ReceivedItem, SentItem, Session } from '@ledge/protocol';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
+import { ProviderLogo, providerOf } from '@ledge/ui/logos/ProviderLogo';
+import { faceOf } from '@ledge/ui/thread/cardFace';
+import { readCards } from '@ledge/ui/thread/cards';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
 import { cls } from '../shell/cls';
 import { SHELL_ICONS } from '../shell/icons';
 import { remoteOf, sayWho, Who, whoText } from './remote';
+import { useClamp } from './useClamp';
 
 /** A delivery's mark: on the card, its folded line, and the Conversation tab's bubbles. */
 export const STATUS_MARK: Record<SentItem['status'], string> = { delivered: '✓', read: '✓✓', sending: '…', failed: '✕' };
 
-/** Longer than this many characters or lines, a message's body is clamped until « Lire tout le message ». */
-const LONG_CHARS = 200;
-const LONG_LINES = 3;
-export const isLong = (text: string): boolean => text.length > LONG_CHARS || text.split('\n').length > LONG_LINES;
 /** A folded line's text: the first line, without Markdown's `*` and backticks. */
 export const firstLine = (text: string): string =>
   (text.split('\n').map(l => l.trim()).find(Boolean) ?? '').replace(/^(?:#+|>|-|\*)\s*/, '').replace(/[`*]/g, '');
@@ -44,7 +44,7 @@ export interface MessageCardProps {
  *  one, then the bubble — received on the left, « De Iris · voir son fil »; sent on the right, « À Nova · lu » — its body
  *  clamped when long; folded, one line. The direction's node sits on the rail: an envelope out, a reply in. */
 export function MessageCard({ item, self, peer, header, folded, lit, time, onFold, onOpenPeer, following, onFollow }: MessageCardProps): JSX.Element {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const tm = t.session.message;
   const tc = t.session.conversation;
   const [more, setMore] = useState(false);
@@ -55,7 +55,11 @@ export function MessageCard({ item, self, peer, header, folded, lit, time, onFol
   const me = { name: self.name, session: self }, them = { name: peerName, session: peer };
   const [from, to] = sent ? [me, them] : [them, me];
   const paired = sent ? item.received : item.sent;
-  const lineText = sent && item.summary ? item.summary : firstLine(item.text);
+  // A received one, without the names a group message opens with: they go beside its sender's.
+  const card = useMemo(() => (item.kind === 'sent' ? undefined : readCards(item)?.[0]), [item]), face = card && faceOf(card, lang, self.name);
+  const said = face?.shape === 'bubble' ? face : { text: item.text, to: undefined };
+  const { ref, long } = useClamp(said.text);
+  const lineText = sent && item.summary ? item.summary : firstLine(said.text);
   const node = <span className="n node" aria-hidden="true"><Icon d={sent ? SHELL_ICONS.mail : SHELL_ICONS.restore} size={12} /></span>;
 
   const head = header && (
@@ -87,21 +91,20 @@ export function MessageCard({ item, self, peer, header, folded, lit, time, onFol
     </li>
   </>;
 
-  const long = isLong(item.text);
   return <>{head}
     <li className={`r message-row ${item.kind}`}>
       {node}
       <div className={cls('message-card', item.kind, lit && 'lit')} data-message={item.id} role="article">
         <span className="visually-hidden message-kicker">{sent ? tm.sent : tm.received}</span>
         <span className="who message-route">
-          {sent ? tm.to : tm.from} <Who name={peerName} />
+          {sent ? `${tm.to} ` : peer && <i className="message-logo" aria-hidden="true"><ProviderLogo provider={providerOf(peer.tool)} size={13} /></i>}<Who name={peerName} />{said.to && ` ${said.to}`}
           {sent && <> · <Status item={item} peer={peerName} /></>}
           {peer && (!sent || paired) && <> · <button type="button" className="lnk message-link" title={tm.seeIn(whoText(peerName))} onClick={onOpenPeer}>{tm.seeTheirs}</button></>}
           {onFollow && <> · <button type="button" className="lnk message-link" title={tc.followTitle(whoText(peerName))} onClick={onFollow}>{tc.follow}</button></>}
         </span>
         {sent && item.summary && <p className="message-summary">{item.summary}</p>}
-        <div className={cls('message-body', long && !more && 'clamped')}><ThreadMarkdown text={item.text} /></div>
-        {long && <button type="button" className="lnk message-link" aria-expanded={more} onClick={() => setMore(m => !m)}>{more ? tm.showLess : tm.readAll}<Icon d={ICONS.chevronRight.d} size={12} /></button>}
+        <div id={`body-${item.id}`} className={cls('message-body', long && !more && 'clamped')}><div ref={ref}><ThreadMarkdown text={said.text} /></div></div>
+        {long && <button type="button" className="lnk message-link" aria-expanded={more} aria-controls={`body-${item.id}`} onClick={() => setMore(m => !m)}>{more ? tm.showLess : tm.readAll}<Icon d={ICONS.chevronRight.d} size={12} /></button>}
       </div>
       <span className="tm">{time}</span>
     </li>

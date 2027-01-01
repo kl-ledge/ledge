@@ -7,6 +7,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Sheet } from '../ui/Dialog';
 import { FIELD } from '../ui/field';
 import { Icon } from '../ui/icons';
+import { ROW_BUTTON, SettingsBox, SettingsNote } from '../settings/kit';
 
 const P = copy.settings.projects;
 const COLORS = Object.keys(PROJECT_COLORS) as ProjectColor[];
@@ -25,7 +26,7 @@ export function moved(ids: readonly string[], from: number, by: -1 | 1): string[
 }
 
 function Dot({ color }: { color: ProjectColor }) {
-  return <span className="size-3 flex-none rounded-full" style={{ background: PROJECT_COLORS[color] }} aria-hidden="true" />;
+  return <span className="size-2.5 flex-none rounded-full" style={{ background: PROJECT_COLORS[color] }} aria-hidden="true" />;
 }
 
 /** The eight colours, as radios drawn as discs. */
@@ -35,7 +36,7 @@ function ColorPicker({ value, onChange, name }: { value: ProjectColor; onChange:
       <legend className="mb-1.5 text-small text-muted">{P.color}</legend>
       <div className="flex flex-wrap gap-2">
         {COLORS.map(c => (
-          <label key={c} className="grid size-10 cursor-pointer place-items-center rounded-full border border-line has-[:checked]:border-fg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-info">
+          <label key={c} className="grid size-11 cursor-pointer place-items-center rounded-full border border-line has-[:checked]:border-fg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-info">
             <input type="radio" name={name} value={c} checked={value === c} onChange={() => onChange(c)} className="sr-only" aria-label={P.colors[c]} />
             <span className="size-6 rounded-full" style={{ background: PROJECT_COLORS[c] }} aria-hidden="true" />
           </label>
@@ -76,7 +77,7 @@ function EditSheet({ store, project, projects, onClose, onDelete, onFolders }: {
   };
   if (browsing) {
     return (
-      <Sheet labelledBy={`${id}-title`} onClose={() => setBrowsing(false)}>
+      <Sheet labelledBy={`${id}-title`} step="browse" onClose={() => setBrowsing(false)}>
         <h2 id={`${id}-title`} className="text-heading leading-[1.3] font-semibold tracking-[-.5px]">{P.firstFolder}</h2>
         <FolderBrowser store={store} busy={false} skip={() => false} rowLabel={P.choose} rowAria={P.chooseLabel} pickLabel={P.chooseThis} pickAria={P.chooseLabel} pickDisabled={false}
           error={null} onPick={p => { setPath(p); setBrowsing(false); }} onBack={() => setBrowsing(false)} />
@@ -105,7 +106,7 @@ function EditSheet({ store, project, projects, onClose, onDelete, onFolders }: {
                 {recents.map(r => (
                   <li key={r} className={ROW}>
                     <button type="button" aria-pressed={path === r} aria-label={P.chooseLabel(r)} disabled={busy} onClick={() => setPath(r)}
-                      className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left ${path === r ? 'font-medium text-fg' : ''}`}>
+                      className={`flex min-h-11 min-w-0 flex-[1_1_min(100%,9rem)] items-center gap-2 text-left ${path === r ? 'font-medium text-fg' : ''}`}>
                       <Icon name={path === r ? 'check' : 'folder'} className="size-4 flex-none" /><span className="font-mono text-small break-all">{r}</span>
                     </button>
                     {path === r && <span className="text-meta text-ok">{P.chosen}</span>}
@@ -119,7 +120,7 @@ function EditSheet({ store, project, projects, onClose, onDelete, onFolders }: {
           </section>
         )}
         {error && <p role="alert" className="text-small text-danger-fg">{error}</p>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose}>{P.cancel}</Button>
           <Button variant="primary" type="submit" className="flex-[2]" disabled={busy || !trimmed || taken || missing}>{project ? P.save : P.create}</Button>
         </div>
@@ -152,8 +153,8 @@ function DeleteSheet({ store, project, projects, agents, onClose }: { store: Mob
       <p className="text-body text-muted">{P.deleteAgents(agents)}</p>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="mb-1.5 text-small text-muted">{P.deleteWhere}</legend>
-        <label className="flex items-center gap-2"><input type="radio" name={`${id}-move`} checked={moveTo === null} onChange={() => setMoveTo(null)} />{P.noProject}</label>
-        <label className="flex items-center gap-2"><input type="radio" name={`${id}-move`} checked={moveTo !== null} disabled={others.length === 0} onChange={() => setMoveTo(others[0]?.id ?? null)} />{P.moveTo}</label>
+        <label className="flex min-h-11 items-center gap-2.5"><input type="radio" name={`${id}-move`} checked={moveTo === null} onChange={() => setMoveTo(null)} />{P.noProject}</label>
+        <label className="flex min-h-11 items-center gap-2.5"><input type="radio" name={`${id}-move`} checked={moveTo !== null} disabled={others.length === 0} onChange={() => setMoveTo(others[0]?.id ?? null)} />{P.moveTo}</label>
         {moveTo !== null && (
           <select className={FIELD} aria-label={P.target} value={moveTo} onChange={e => setMoveTo(e.target.value)}>
             {others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -162,7 +163,7 @@ function DeleteSheet({ store, project, projects, agents, onClose }: { store: Mob
       </fieldset>
       <p className={`rounded-control border border-dashed border-input px-3 py-2 text-small ${canConfirm ? 'text-muted' : 'text-attention'}`}>{canConfirm ? P.passkey : P.noPasskey}</p>
       {error && <p role="alert" className="text-small text-danger-fg">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose}>{P.cancel}</Button>
         <Button variant="primary" className="flex-[2]" disabled={busy || !canConfirm} onClick={go}>{P.confirmDelete}</Button>
       </div>
@@ -173,7 +174,8 @@ function DeleteSheet({ store, project, projects, agents, onClose }: { store: Mob
 /** Where a folder is: this PC, or the machine's label (its id without one). */
 const whereOf = (f: PhoneFolder) => (f.machine === 'local' ? P.thisPc : f.label ?? f.machine);
 const baseName = (path: string) => path.split('/').filter(Boolean).at(-1) ?? '/';
-const ROW = 'flex items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0';
+/** A folder's row: its path, then its button, which goes under it when the text is large. */
+const ROW = 'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2.5 last:border-b-0';
 
 /**
  * « Dossiers de … »: the project's folders, each removable, then « Ajouter un dossier », which browses this PC's folders (its recent
@@ -199,7 +201,7 @@ function FoldersSheet({ store, project, onClose }: { store: MobileStore; project
   if (picking) {
     const kept = Array.isArray(folders) ? folders : [];
     return (
-      <Sheet labelledBy={`${id}-title`} onClose={close}>
+      <Sheet labelledBy={`${id}-title`} step="pick" onClose={close}>
         <h2 id={`${id}-title`} className="text-heading leading-[1.3] font-semibold tracking-[-.5px]">{P.pickTitle}</h2>
         <FolderBrowser store={store} busy={busy} skip={p => kept.some(f => f.machine === 'local' && f.path === p)} rowLabel={P.addShort} rowAria={P.addThisLabel} onPick={add}
           note={<p className={`rounded-control border border-dashed border-input px-3 py-2 text-small ${canConfirm ? 'text-muted' : 'text-attention'}`}>{canConfirm ? P.folderPasskey : P.noPasskey}</p>}
@@ -217,8 +219,8 @@ function FoldersSheet({ store, project, onClose }: { store: MobileStore; project
           <ul className="flex max-h-[45dvh] flex-col overflow-y-auto rounded-control border border-line">
             {folders.map(f => (
               <li key={`${f.machine}\n${f.path}`} className={ROW}>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{baseName(f.path)}</span>
+                <span className="flex min-w-0 flex-[1_1_min(100%,9rem)] flex-col">
+                  <span className="font-medium [overflow-wrap:anywhere]">{baseName(f.path)}</span>
                   <span className="font-mono text-meta break-all text-muted">{f.path} · {whereOf(f)}</span>
                 </span>
                 <Button size="sm" variant="ghost" aria-label={P.removeFolderLabel(f.path)} disabled={busy || !state.fresh || folders.length === 1} onClick={() => remove(f)}>{P.removeFolder}</Button>
@@ -229,7 +231,7 @@ function FoldersSheet({ store, project, onClose }: { store: MobileStore; project
       {/* Issue #2: a project keeps at least one folder; its last one's « Retirer » is off, and this says what to do. */}
       {Array.isArray(folders) && folders.length === 1 && <p data-last-folder="" className="rounded-control border border-dashed border-input px-3 py-2 text-small text-muted">{P.lastFolder}</p>}
       {error && <p role="alert" className="text-small text-danger-fg">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="ghost" className="flex-1" disabled={busy} onClick={onClose}>{P.close}</Button>
         <Button variant="primary" className="flex-[2]" disabled={busy || !state.fresh || folders === 'gone'} onClick={() => { setError(null); setPicking(true); }}><Icon name="plus" className="size-4" />{P.addFolder}</Button>
       </div>
@@ -262,7 +264,7 @@ function FolderBrowser({ store, busy, skip, rowLabel, rowAria, onPick, note, err
             <ul className="flex flex-col rounded-control border border-line">
               {recents.map(p => (
                 <li key={p} className={ROW}>
-                  <span className="min-w-0 flex-1 font-mono text-small break-all">{p}</span>
+                  <span className="min-w-0 flex-[1_1_min(100%,9rem)] font-mono text-small break-all">{p}</span>
                   <Button size="sm" aria-label={rowAria(p)} disabled={busy || pickDisabled} onClick={() => onPick(p)}>{rowLabel}</Button>
                 </li>
               ))}
@@ -277,15 +279,15 @@ function FolderBrowser({ store, busy, skip, rowLabel, rowAria, onPick, note, err
               {shown.error && <p role="alert" className="text-small text-danger-fg">{P.folderErrors[shown.error]}</p>}
               <ul className="flex flex-col rounded-control border border-line">
                 {shown.parent && (
-                  <li className={ROW}><button type="button" className="flex min-h-10 flex-1 items-center gap-2 text-left" onClick={() => go(shown.parent!)}><Icon name="back" className="size-4" />{P.parent}</button></li>
+                  <li className={ROW}><button type="button" className="flex min-h-11 flex-1 items-center gap-2 text-left" onClick={() => go(shown.parent!)}><Icon name="back" className="size-4" />{P.parent}</button></li>
                 )}
                 {shown.entries.map(name => {
                   const repo = shown.repos.find(r => r.name === name);
                   return (
                     <li key={name} className={ROW}>
-                      <button type="button" aria-label={P.open(name)} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left" onClick={() => go(`${shown.path === '/' ? '' : shown.path}/${name}`)}>
-                        <span className="truncate">{name}</span>
-                        {repo && <span className="flex-none rounded-full bg-raised px-2 text-meta text-muted">⎇ {repo.branch}</span>}
+                      <button type="button" aria-label={P.open(name)} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-left" onClick={() => go(`${shown.path === '/' ? '' : shown.path}/${name}`)}>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+                        {repo && <span className="max-w-full min-w-0 rounded-full bg-raised px-2 text-meta [overflow-wrap:anywhere] text-muted">⎇ {repo.branch}</span>}
                       </button>
                     </li>
                   );
@@ -300,7 +302,7 @@ function FolderBrowser({ store, busy, skip, rowLabel, rowAria, onPick, note, err
       <p className="text-small text-muted">{P.onlyThisPc}</p>
       {note}
       {error && <p role="alert" className="text-small text-danger-fg">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="ghost" className="flex-1" disabled={busy} onClick={onBack}>{P.back}</Button>
         <Button variant="primary" className="flex-[2]" disabled={busy || pickDisabled || !shown || !!shown.error} aria-label={shown ? pickAria(shown.path) : pickLabel}
           onClick={() => { if (shown) onPick(shown.path); }}>{pickLabel}</Button>
@@ -318,11 +320,14 @@ export function ProjectsSection({ store }: { store: MobileStore }) {
   const [editing, setEditing] = useState<PhoneProject | 'new' | null>(null);
   const [deleting, setDeleting] = useState<PhoneProject | null>(null);
   const [foldersOf, setFoldersOf] = useState<PhoneProject | null>(null);
+  /** The arrows are shown, in place of each project's sheet. */
+  const [moving, setMoving] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!state.daemon?.projectEdit || !state.daemon.atelier) return null;
   const projects = state.projects;
   const agentsOf = (pid: string) => [...state.sessions.values()].filter(s => s.projectId === pid && s.state !== 'exited').length;
+  const many = projects.length > 1;
   const off = !state.fresh || ordering;
   const move = (i: number, by: -1 | 1) => {
     setOrdering(true); setError(null);
@@ -332,26 +337,49 @@ export function ProjectsSection({ store }: { store: MobileStore }) {
     });
   };
   return (
-    <section aria-labelledby="projects-title" className="flex flex-col gap-2.5">
-      <h2 id="projects-title" className="text-small font-medium text-muted">{P.title}</h2>
-      <ul className="flex flex-col rounded-[10px] border border-line bg-surface text-body">
-        {projects.length === 0 && <li className="px-4 py-3 text-muted">{P.none}</li>}
-        {projects.map((p, i) => (
-          <li key={p.id} className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
-            <Dot color={p.color} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium">{p.name}</span>
-              <span className="text-small text-muted">{P.agents(agentsOf(p.id))}</span>
-            </span>
-            <IconButton label={P.up(p.name)} disabled={off || i === 0} onClick={() => move(i, -1)}><Icon name="arrowUp" className="size-4" /></IconButton>
-            <IconButton label={P.down(p.name)} disabled={off || i === projects.length - 1} onClick={() => move(i, 1)}><Icon name="arrowUp" className="size-4 rotate-180" /></IconButton>
-            <Button size="sm" aria-label={P.editLabel(p.name)} disabled={!state.fresh} onClick={() => setEditing(p)}>{P.edit}</Button>
-          </li>
-        ))}
-      </ul>
-      <Button disabled={!state.fresh} onClick={() => setEditing('new')}><Icon name="plus" className="size-4" />{P.add}</Button>
-      {error && <p role="alert" className="text-small text-danger-fg">{error}</p>}
-      <p className="text-small text-muted">{state.daemon.projectFolders ? P.folders_note : P.folders_note_old}</p>
+    <>
+      <SettingsBox>
+        {projects.length === 0 && <p className="px-4 py-3.5 text-body text-muted">{P.none}</p>}
+        {projects.length > 0 && (
+          <ul className="flex flex-col [&>*+*]:border-t [&>*+*]:border-line">
+            {projects.map((p, i) => {
+              const agents = P.agents(agentsOf(p.id));
+              const words = <>
+                <Dot color={p.color} />
+                {/* Too large for one line, the agents go under the name. */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+                  <span className="min-w-0 flex-[1_1_min(100%,7rem)] text-base font-semibold [overflow-wrap:anywhere]">{p.name}</span>{' '}
+                  {!(moving && many) && <span className="flex-none text-small text-muted">{agents}</span>}
+                </span>
+              </>;
+              return (
+                <li key={p.id}>
+                  {moving && many ? (
+                    <div className="flex min-h-14 flex-wrap items-center gap-x-3 py-1 pr-2 pl-4">
+                      <span className="flex min-w-0 flex-[1_1_min(100%,8rem)] items-center gap-3">{words}</span>
+                      <span className="ml-auto flex flex-none gap-3">
+                        <IconButton label={P.up(p.name)} disabled={off || i === 0} onClick={() => move(i, -1)}><Icon name="arrowUp" className="size-4" /></IconButton>
+                        <IconButton label={P.down(p.name)} disabled={off || i === projects.length - 1} onClick={() => move(i, 1)}><Icon name="arrowUp" className="size-4 rotate-180" /></IconButton>
+                      </span>
+                    </div>
+                  ) : (
+                    <button type="button" aria-haspopup="dialog" aria-label={`${P.editLabel(p.name)}, ${agents}`} disabled={!state.fresh} onClick={() => setEditing(p)} className={ROW_BUTTON}>
+                      {words}
+                      <Icon name="chevron" className="size-[18px] flex-none text-muted" />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SettingsBox>
+      {error && <p role="alert" className="px-1 text-small text-danger-fg">{error}</p>}
+      <div className="flex flex-wrap gap-2.5">
+        <Button className="flex-1 whitespace-nowrap" disabled={!state.fresh} onClick={() => setEditing('new')}><Icon name="plus" className="size-4" />{P.add}</Button>
+        {many && <Button className="flex-1 whitespace-nowrap" aria-pressed={moving} disabled={!state.fresh && !moving} onClick={() => setMoving(v => !v)}>{moving ? copy.settings.projectOrderDone : copy.settings.projectOrder}</Button>}
+      </div>
+      <SettingsNote>{state.daemon.projectFolders ? P.folders_note : P.folders_note_old}</SettingsNote>
       {editing !== null && (
         <EditSheet store={store} project={editing === 'new' ? null : editing} projects={projects} onClose={() => setEditing(null)}
           onDelete={() => { if (editing !== 'new') { setDeleting(editing); setEditing(null); } }}
@@ -359,6 +387,6 @@ export function ProjectsSection({ store }: { store: MobileStore }) {
       )}
       {foldersOf && <FoldersSheet store={store} project={foldersOf} onClose={() => setFoldersOf(null)} />}
       {deleting && <DeleteSheet store={store} project={deleting} projects={projects} agents={agentsOf(deleting.id)} onClose={() => setDeleting(null)} />}
-    </section>
+    </>
   );
 }

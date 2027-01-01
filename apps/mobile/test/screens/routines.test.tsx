@@ -4,10 +4,11 @@ import type { PhoneRoutine, PhoneTask } from '@ledge/protocol';
 import { setLang } from '../../src/copy';
 import { getAssertion, platformAvailable } from '../../src/link/webauthn';
 import { Routines } from '../../src/screens/Routines';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { session } from '../model/fixtures';
 import { detail, NOW, oneShot, pointHebdo, routine, routineTask, veille } from '../model/routine-fixtures';
 import { snapshot } from '../state/helpers';
+import { app } from './app-setup';
 import { setup } from './setup';
 
 vi.mock('../../src/link/webauthn', () => ({ platformAvailable: vi.fn(async () => false), createCredential: vi.fn(), getAssertion: vi.fn() }));
@@ -49,25 +50,47 @@ describe('the phone’s routines, as the PC sends them', () => {
   });
 });
 
-describe('Sessions: the entry and the clock (card 17)', () => {
-  it('« Routines » at the top: how many, the next run, the red count of those waiting or failed; it opens the Routines screen', () => {
-    const t = pc([routine(), veille(), pointHebdo()]);
-    render(<Sessions store={t.store} />);
+describe('Réglages: the entry and its dot; Agents: the clock (card 17)', () => {
+  const at = (hash: string, routines: PhoneRoutine[] | null) => {
+    const t = app('ready', { hash });
+    act(() => { t.deliver(snapshot(sessions(), 'PC-Atelier', undefined, { confirm: true })); if (routines) t.deliver({ type: 'routines', routines }); });
+    return t;
+  };
+
+  it('« Routines » in Réglages: how many, the red count of those waiting or failed; it opens the Routines screen', () => {
+    at('#/connection', [routine(), veille(), pointHebdo()]);
     const entry = screen.getByRole('link', { name: /Routines/ });
     expect(entry).toHaveAttribute('href', '#/routines');
-    expect(within(entry).getByText('3 routines · prochain tir 13:30')).toBeInTheDocument();
+    expect(within(entry).getByText('3')).toBeInTheDocument();
     expect(within(entry).getByText('2')).toHaveAttribute('data-pill', 'perm');
+    expect(entry).toHaveAccessibleName(/2 routines demandent ton attention/);
+  });
+
+  it.each([
+    ['waits', () => [routine(), veille(), pointHebdo()], 'Réglages · une routine t’attend'],
+    ['failed', () => [routine(), veille()], 'Réglages · une routine a échoué'],
+    ['neither', () => [routine()], 'Réglages']
+  ])('Réglages\' button on the home says why it has a dot: %s', (_, list, name) => {
+    at('#/sessions', list());
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '#/connection');
+    expect(document.querySelector('[data-settings-dot]') !== null).toBe(name !== 'Réglages');
+  });
+
+  it('the Routines screen goes back to Réglages, without the tabs', () => {
+    at('#/routines', [routine()]);
+    expect(document.querySelector('a[data-back]')).toHaveAttribute('data-back', 'connection');
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).toBeNull();
   });
 
   it('the small clock on a session a routine wakes, none on the others; no entry from a PC that sends no routines', () => {
     const t = pc([routine()]);
-    const { unmount } = render(<Sessions store={t.store} />);
+    const { unmount } = render(<Home store={t.store} />);
     const iris = screen.getByRole('link', { name: /Iris/ });
     expect(iris.querySelector('[data-woken]')).not.toBeNull();
     expect(screen.getByRole('link', { name: /Lu/ }).querySelector('[data-woken]')).toBeNull();
     unmount();
     const older = pc(null);
-    render(<Sessions store={older.store} />);
+    render(<Home store={older.store} />);
     expect(screen.queryByRole('link', { name: /Routines/ })).toBeNull();
   });
 });

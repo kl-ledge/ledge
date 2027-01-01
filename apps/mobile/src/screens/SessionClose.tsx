@@ -105,7 +105,7 @@ export function EndSheet({ store, session, mode, onClose, onSent, onReconnect }:
       ) : !protectedDevice ? (
         <>
           <Notice title={C.unprotectedTitle} tone="warning" role="status"><p>{closing ? C.unprotectedClose(name) : C.unprotectedResume(name)}</p></Notice>
-          <a href={href({ name: 'connection' })} className={full('primary')}>{C.openConnection}</a>
+          <a href={href({ name: 'connection', section: 'link' })} className={full('primary')}>{C.openConnection}</a>
           {cancel}
         </>
       ) : (

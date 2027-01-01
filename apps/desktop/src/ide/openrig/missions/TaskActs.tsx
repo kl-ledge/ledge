@@ -3,7 +3,7 @@ import type { DaemonClient } from '@ledge/fleet';
 import { sendUnblock } from '@ledge/fleet/openrigBoard';
 import type { BoardCard, CardTask } from '@ledge/protocol';
 import { useI18n } from '../../../i18n/lang';
-import { useErrorText } from './errorText';
+import { useFailure } from './errorText';
 import { gesturesOf, othersThan, seatLabels, type Act } from './model';
 import { waits } from './Need';
 import { useLostFocus } from './useLostFocus';
@@ -26,7 +26,7 @@ export interface TaskForms {
 export function useTaskForms({ client, machine, card, perTask, onSent }: { client: DaemonClient; machine: string; card: BoardCard; perTask: boolean; onSent(): void }): TaskForms {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
-  const errorText = useErrorText();
+  const failure = useFailure();
   const [forms, setForms] = useState<ReadonlyMap<string, Form>>(new Map());
   // Two clicks in the same frame see the first send before React renders again.
   const flying = useRef(new Set<string>());
@@ -40,7 +40,7 @@ export function useTaskForms({ client, machine, card, perTask, onSent }: { clien
     const reason = f.reason.trim();
     const r = await sendUnblock(client, machine, { qitemId: card.id, gesture: f.act, ...(perTask ? { row: id } : {}), ...(f.act === 'reassign' ? { to: f.to } : {}), ...(reason ? { reason } : {}) });
     flying.current.delete(id);
-    if (!r.ok) { patch(id, { busy: false, said: { ok: false, text: m.failed(errorText(r.error)) } }); return; }
+    if (!r.ok) { patch(id, { busy: false, said: { ok: false, text: failure(r.error, 'done') } }); return; }
     patch(id, { ...CLOSED, said: { ok: true, text: m.sent } });
     onSent();
   };

@@ -21,24 +21,11 @@ function Frame({ label, children }: { label: string; children: ReactNode }) {
   return wide ? <section aria-label={label} className="pt-[34px]">{children}</section> : <Box label={label}>{children}</Box>;
 }
 
-/** « MR et PR » before B5. */
-export function Prs() {
-  const { pc } = useShell();
-  return (
-    <TabPage title={copy.prs.title} subtitle={copy.prs.subtitle}>
-      <Frame label={copy.prs.title}>
-        <EmptyState glyph={<Icon name="pr" className="size-[22px]" />} title={copy.prs.notSent(hostName(pc))} body={copy.prs.notSentBody} />
-      </Frame>
-      <p className="text-small text-muted">{copy.prs.tracked}</p>
-    </TabPage>
-  );
-}
-
 /** « Rigs » before B4: OpenRig's requests above it all the same, since they do not come with the rigs (#40 D1, design-ux 17:23Z). */
 export function Rigs({ store }: { store: MobileStore }) {
   const { pc } = useShell();
   return (
-    <TabPage title={copy.rigs.title} subtitle={copy.rigs.subtitle}>
+    <TabPage title={copy.nav.rigs}>
       <RigsRequests store={store} />
       <Frame label={copy.rigs.title}>
         <EmptyState glyph={<Icon name="rigs" className="size-[22px]" />} title={copy.rigs.notSent(hostName(pc))} body={copy.rigs.notSentBody} />
@@ -49,7 +36,7 @@ export function Rigs({ store }: { store: MobileStore }) {
 
 
 /** The right pane of a tab on a wide screen, before anything opens there (§2): its glyph, « Rien à afficher », what will open. */
-export function EmptyPane({ icon, title, body }: { icon: 'pr' | 'rigs'; title: string; body: string }) {
+export function EmptyPane({ icon, title, body }: { icon: 'rigs'; title: string; body: string }) {
   return (
     <div data-split-empty="" className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-muted">
       <Icon name={icon} className="size-[18px]" />

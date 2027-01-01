@@ -1,7 +1,12 @@
 import { MESSAGE_MAX } from '@ledge/protocol';
-import { prsFr } from './copy.prs';
+import { agentsFr } from './copy.agents';
+import { mockupsFr } from './copy.mockups';
+import { pairsFr } from './copy.pairs';
+import { chatFr } from './copy.chat';
+import { missionsFr } from './copy.missions';
 import { rigsFr } from './copy.rigs';
 import { routinesFr } from './copy.routines';
+import { settingsFr } from './copy.settings';
 
 import { useSyncExternalStore } from 'react';
 import { createI18n } from '@ledge/ui/i18n/lang';
@@ -84,7 +89,7 @@ const fr = {
       answeredAt: (who: string, time: string, draft: boolean) => `${who} · Répondue à ${time}. ${draft ? 'Ton brouillon n’a pas été envoyé.' : 'Aucune nouvelle réponse n’a été envoyée.'}`,
       gone: (who: string, draft: boolean) => `${who}.${draft ? ' Ton brouillon n’a pas été envoyé.' : ''}`
     },
-    seeSessions: 'Voir les sessions',
+    seeSessions: 'Voir les agents',
     keys: 'Y / N au clavier',
     /** A request's row on a wide screen (§12): « Pim Autoriser une commande »; a question keeps its pill's word. */
     line: { permission: 'Autoriser une commande' },
@@ -125,13 +130,18 @@ const fr = {
       not_installed: { title: (machine: string) => `OpenRig n’est pas installé sur ${machine}.`, body: 'Les sessions de tes projets passent toujours par ici.' }
     }
   },
+  home: agentsFr,
+  mockups: mockupsFr,
+  pairs: pairsFr,
+  chat: chatFr,
+  missions: missionsFr,
   nav: {
     label: 'Navigation principale',
-    /** The three tabs (#40 D6), the rail's Atelier and Réglages (docs/mockups/ledge-mobile-refonte/m0-socle.html, §1 and §2). */
-    sessions: 'Sessions', prs: 'MR/PR', rigs: 'Rigs', atelier: 'Atelier', settings: 'Réglages',
+    /** The three tabs and Réglages (rework of 2027-01-01). */
+    sessions: 'Agents', rigs: 'OpenRig', atelier: 'Atelier', settings: 'Réglages',
     /** « Retour », named after the screen it leads to; plain when that screen is not known (after a reload). */
     back: 'Retour',
-    backTo: { sessions: 'Retour aux sessions', prs: 'Retour aux MR et PR', rigs: 'Retour aux rigs', atelier: 'Retour à l’Atelier', thread: 'Retour au fil', terminal: 'Retour au terminal', request: 'Retour à la demande', connection: 'Retour aux réglages', rig: 'Retour au rig', kernel: 'Retour au kernel', max: 'Retour à Max' } as Partial<Record<string, string>>
+    backTo: { teams: 'Retour aux équipes', mission: 'Retour à la mission', sessions: 'Retour aux agents', rigs: 'Retour à OpenRig', atelier: 'Retour à l’Atelier', thread: 'Retour au fil', terminal: 'Retour au terminal', request: 'Retour à la demande', connection: 'Retour aux réglages', rig: 'Retour au rig', kernel: 'Retour au kernel', max: 'Retour à Max' } as Partial<Record<string, string>>
   },
   images: {
     attach: 'Joindre une image', remove: 'Retirer l\'image', tooLarge: 'Image trop lourde, même réduite', notImage: 'Ce fichier n\'est pas une image', max: '5 images au plus par message',
@@ -139,7 +149,7 @@ const fr = {
     noPreview: 'Image trop lourde pour cet appareil · ouvrir sur le PC', unavailable: 'Image indisponible',
     view: 'Image', share: 'Partager', save: 'Enregistrer', close: 'Fermer', prev: 'Image précédente', next: 'Image suivante'
   },
-  /** « Sessions » (docs/mockups/ledge-mobile-refonte/m2-sessions.html §1, Q24, Q25): the filters, the groups, a row's line. */
+  /** The sessions' own words: a close, the kept order, their kinds. */
   sessions: {
     /** A close this phone sent, over the row's state until the session ends. */
     closing: 'Fermeture…',
@@ -154,42 +164,14 @@ const fr = {
       stale: (n: string) => `${n} n'a pas été déplacé : la liste a changé entre-temps. Réessaie.`,
       ordinal: (i: number, feminine: boolean) => (i === 1 ? (feminine ? '1re' : '1er') : `${i}e`)
     },
-    filter: { label: 'Filtrer les sessions', all: 'Toutes', waiting: 'En attente', working: 'Au travail' } as Record<'label' | 'all' | 'waiting' | 'working', string>,
     rigGroup: (name: string) => `Rig ${name}`,
-    line: {
-      permission: 'autorisation demandée', working: 'au travail', idle: 'disponible', error: 'erreur',
-      ended: (when: string) => `terminée ${when}`, endedPlain: 'terminée',
-      /** What it does, when the PC does not say (Q68, M1 §8). */
-      thinking: 'Réfléchit…'
-    },
     kids: (n: number) => `+${n}`,
     kidsLabel: (n: number) => (n === 1 ? '1 sous-agent au travail' : `${n} sous-agents au travail`),
-    filterEmpty: 'Rien ne t’attend.',
-    filterEmptyBody: (working: number) => `Aucune session ne demande ta décision. ${working === 1 ? '1 est au travail' : `${working} sont au travail`}.`,
-    seeAll: 'Voir toutes',
-    /** « Au travail » with nobody at work (m2-vides.html, Q70, b2dfd693). */
-    emptyWorking: {
-      title: 'Aucune session n’est au travail.',
-      waiting: (n: number) => (n === 1 ? '1 attend ta décision.' : `${n} attendent ta décision.`),
-      idle: 'Elles sont toutes disponibles ou terminées.'
-    },
-    seeWaiting: 'Voir en attente',
-    /** The Atelier on a phone (§7, QUESTIONS.md « M2b · L'Atelier sur téléphone ») and a seat's long press (§8). */
-    mode: { label: 'Affichage des sessions', list: 'Liste', atelier: 'Atelier' },
-    groupBy: { label: 'Regrouper par', projects: 'Projets', rigs: 'Rigs' },
-    helpersHide: 'Masquer les sous-agents', helpersShow: 'Afficher les sous-agents',
-    outsideRig: 'Hors rig', rigTag: 'rig', kernelTag: 'OpenRig',
-    seats: (n: number) => (n === 1 ? '1 siège' : `${n} sièges`),
-    deskTitle: 'Bureau de Ledge',
     seatOf: (role: string, rig: string) => `siège ${role} · ${rig}`,
-    /** The header's and the empty list's way to « Nouvelle session » (m2-sessions.html §1). */
-    new: 'Nouvelle', newSession: 'Nouvelle session',
     /** A session's screen (m2-sessions.html §3 to §5): its head, its folded tools, its foot and « Plus d'actions ». */
     view: { label: 'Vue de la session', thread: 'Fil', terminal: 'Terminal' },
     more: 'Plus d’actions',
     moreOf: (bot: string) => `Plus d’actions pour ${bot}`,
-    tools: (n: number) => (n === 1 ? '1 outil' : `${n} outils`),
-    toolsNamed: (n: number, names: string) => `${n === 1 ? '1 outil' : `${n} outils`} · ${names}`,
     toolStatus: { running: 'en cours', success: 'fait', failed: 'en échec', unknown: 'état inconnu' },
     foot: (bot: string) => `État de ${bot}`,
     requestBelow: 'Demande en bas',
@@ -200,7 +182,6 @@ const fr = {
     sheet: {
       label: (bot: string) => `Actions pour ${bot}`,
       writeGroup: (group: string) => `Écrire au groupe ${group}`,
-      planCount: (done: number, total: number) => `${done} / ${total}`,
       interruptNote: 'Interrompre n’annule pas les actions déjà effectuées.',
       faceId: 'Face ID'
     },
@@ -277,7 +258,7 @@ const fr = {
     chip: (what: string) => `Modèle et effort : ${what}`,
   },
   detail: {
-    back: 'Retour aux sessions',
+    back: 'Retour aux agents',
     heading: { permission: 'Une autorisation', question: 'Une question', plan: 'Un plan', diff: 'Des modifications' },
     commandTitle: 'Commande à autoriser',
     // Le formulaire ou le lien d'un serveur MCP (docs/mockups/ledge-claude-mcp-forms.html, validée le 2026-12-20) : le terminal y répond.
@@ -324,7 +305,7 @@ const fr = {
     body: 'Le terminal a reçu ta décision. Elle apparaît maintenant dans le fil de cette session.',
     thread: (bot: string) => `Voir le fil de ${bot}`,
     final: 'Une décision transmise ne peut pas être annulée.',
-    back: 'Retour aux sessions'
+    back: 'Retour aux agents'
   },
   /** « Oui, et passer en mode auto » d'un dialogue de Claude (docs/mockups/ledge-claude-auto-mode.md §2.3, validée le 2026-12-21) :
    *  le bouton, la ligne sous les boutons, et ce que dit l'écran « Demande traitée » ensuite. */
@@ -407,7 +388,7 @@ const fr = {
     exitedOnStart: (bin: string, code: number) => `${bin} a quitté au démarrage (code ${code})`
   },
   thread: {
-    back: 'Retour aux sessions', title: 'Conversation avec un agent',
+    back: 'Retour aux agents', title: 'Conversation avec un agent',
     terminal: (bot: string) => `Ouvrir le terminal de ${bot}`,
     log: (bot: string) => `Échanges avec ${bot}`,
     cut: 'Message raccourci', more: 'Messages plus anciens sur le PC',
@@ -420,7 +401,7 @@ const fr = {
       showAll: 'Tout afficher', fold: 'Replier'
     },
     loading: 'Chargement du fil…', unavailable: 'Fil indisponible hors connexion', empty: 'Aucun échange pour le moment.',
-    unknown: 'Cette session n’existe plus sur le PC.', unknownBack: 'Retour aux sessions',
+    unknown: 'Cette session n’existe plus sur le PC.', unknownBack: 'Retour aux agents',
     suggestion: 'Suggestion pour la suite',
     capture: 'Capture',
     agentLabel: 'Réponse de l’agent',
@@ -484,7 +465,8 @@ const fr = {
     },
     composer: {
       label: (bot: string) => `Message pour ${bot}`, send: (bot: string) => `Envoyer à ${bot}`,
-      quickLabel: 'Consignes rapides',
+      // Each one is sent as it is written here.
+      quickLabel: 'Consignes rapides', quick: ['Montre le diff', 'Lance les tests', 'Explique les changements'],
       placeholder: { idle: (bot: string) => `Écrire à ${bot}…`, starting: 'L’agent travaille…', awaiting: 'Traite la demande ci-dessus', offline: 'Reconnecte-toi pour écrire', connecting: 'Connexion en cours…', ended: 'Session terminée', readOnly: 'Réponds dans le terminal' },
       status: { idle: 'Disponible pour ta consigne', starting: 'Au travail · consulte le terminal', working: 'Au travail · ton message sera lu à la suite', awaiting: 'En attente d’une décision', offline: 'Connexion perdue · dernier état connu', connecting: 'Connexion en cours…', sending: 'Envoi au PC…', taken: 'Consigne reçue · l’agent reprend', ended: 'Session terminée', readOnly: 'Session démarrée hors de Ledge' },
       reconnect: 'Reconnecter', tooLong: (max: number) => `Le message est trop long : ${max} caractères au plus.`,
@@ -590,7 +572,7 @@ const fr = {
     agent: { title: 'Choisis un agent', body: 'Son fil et son terminal s’ouvrent ici.' }
   },
   gone: {
-    header: 'Demande', title: 'Déjà traitée sur le PC', body: 'Cette demande a été résolue ailleurs. Aucune nouvelle décision n’a été envoyée.', back: 'Retour aux sessions',
+    header: 'Demande', title: 'Déjà traitée sur le PC', body: 'Cette demande a été résolue ailleurs. Aucune nouvelle décision n’a été envoyée.', back: 'Retour aux agents',
     /** Who answered, when the thread says it (docs/mockups/mobile-multi-device.html, part 1). */
     titleOn: (where: string) => `Déjà traitée sur ${where}`, titleElsewhere: 'Déjà traitée ailleurs',
     decided: (what: 'accept' | 'deny' | 'always', time: string) => `${what === 'deny' ? 'Refusée' : 'Acceptée'} à ${time}. Aucune nouvelle décision n’a été envoyée.`,
@@ -606,7 +588,7 @@ const fr = {
       save: 'Enregistrer', cancel: 'Annuler', failed: 'Le PC n’a pas pris le nom. Réessaie.',
       others: 'Les autres appareils liés se gèrent sur le PC, dans Ledge › Réglages › Accès mobile.'
     },
-    title: 'Réglages', section: 'Connexion', back: 'Retour aux sessions', pc: 'PC', status: 'État', unknown: 'Inconnu',
+    title: 'Réglages', back: 'Retour aux agents', status: 'État', unknown: 'Inconnu',
     states: { online: 'Connecté', offline: 'Déconnecté', connecting: 'Connexion en cours…' },
     account: 'Compte', relay: 'Serveur', pcFingerprint: 'Empreinte du PC', version: 'Version de l’app', appFingerprint: 'Empreinte de l’app',
     /** A value not known yet (the build, before the service worker gives it). */
@@ -655,24 +637,21 @@ const fr = {
   },
   /** Réglages: what this device chooses for itself, the PC's shared threshold, and what stays on the PC. */
   settings: {
-    appearance: 'Apparence',
+    ...settingsFr,
     /** The two rows of Apparence, and the languages written in their own language (m0-langue.html, its handoff sheet). */
     theme: 'Thème', lang: 'Langue', langs: { fr: 'Français', en: 'English' },
     motion: 'Réduire les animations', motionHint: 'Désactivé, le réglage de l’appareil s’applique.',
     notifications: 'Notifications sur cet appareil',
-    /** Réglages › Usage (#40 D9, docs/mockups/ledge-remove-chat-p2.html, card 10): the harnesses' limits, the point's « LIMITES » before. */
-    usage: 'Usage',
     notify: {
       decision: 'Décision à prendre', decisionHint: 'Quand une session te demande de trancher.',
-      always: 'Les demandes d’accord et les questions des agents préviennent toujours, sauf pendant une pause.'
+      always: 'Les questions et les demandes d’accord préviennent toujours, sauf pendant une pause.'
     },
     pause: 'Pause', pauseHint: 'Aucune notification sur cet appareil pendant ce temps.',
-    pauseFor: { hour: '1 h', four: '4 h', morning: 'Jusqu’à demain 8 h' },
+    pauseFor: { hour: '1 h', four: '4 h', morning: 'Demain 8 h' },
     pauseLabel: { hour: 'Pause d’une heure', four: 'Pause de quatre heures', morning: 'Pause jusqu’à demain 8 h' },
     pausedUntil: (when: string) => `En pause jusqu’à ${when}`,
     tomorrow: (time: string) => `demain ${time}`,
     resume: 'Reprendre',
-    ledge: 'Ledge',
     context: 'Contexte max', contextHint: 'Au-delà, une session est signalée près de sa limite. Partagé avec le PC.',
     failed: 'Le PC n’a pas pris ce réglage. Réessaie.',
     offline: 'Reconnecte-toi au PC pour changer ces réglages.',
@@ -697,7 +676,7 @@ const fr = {
       deleteTitle: (name: string) => `Supprimer ${name} ?`,
       deleteAgents: (n: number) => (n === 0 ? 'Aucun agent n’y travaille.' : n === 1 ? '1 agent y travaille.' : `${n} agents y travaillent.`),
       deleteWhere: 'Ses agents, ses dossiers et ses règles :', noProject: 'Sans projet', moveTo: 'Vers un autre projet', target: 'Projet de destination',
-      passkey: 'La passkey de cet appareil confirme la suppression.', noPasskey: 'Protège d’abord tes accords, dans la section Connexion.',
+      passkey: 'La passkey de cet appareil confirme la suppression.', noPasskey: 'Protège d’abord tes accords, dans « Connexion et sécurité ».',
       confirmDelete: 'Supprimer',
       folders: 'Dossiers…', foldersTitle: (name: string) => `Dossiers de ${name}`,
       foldersNone: 'Aucun dossier : les agents de ce projet y sont rangés à la main.', foldersLoading: 'Lecture des dossiers…',
@@ -713,11 +692,11 @@ const fr = {
         folder_taken: 'Un autre projet a déjà ce dossier.', not_found: 'Ce dossier n’existe plus sur le PC.',
         folder_required: 'Ajoute au moins un dossier au projet : sans dossier, Ledge ne peut pas y ranger les sessions.',
         last_folder: 'Un projet garde au moins un dossier. Ajoutes-en un autre avant de retirer celui-ci, ou supprime le projet.',
-        confirm_required: 'Protège d’abord tes accords, dans la section Connexion.', cancelled: 'Vérification annulée. Rien n’a changé.',
+        confirm_required: 'Protège d’abord tes accords, dans « Connexion et sécurité ».', cancelled: 'Vérification annulée. Rien n’a changé.',
         expired: 'La vérification a expiré. Recommence.', failed: 'Le PC n’a pas pris ce changement. Réessaie.'
       } as Record<string, string>
     },
-    managed: 'Réglés sur le PC',
+    managed: 'Réglé sur le PC',
     terminal: 'Taper dans les terminaux', allowed: 'Autorisé', notAllowed: 'Non autorisé',
     managedBody: 'L’accès mobile, les appareils liés, les machines et les règles de rangement se règlent sur le PC, dans Ledge › Réglages. Un appareil ne peut pas élargir ses propres droits.'
   },
@@ -785,13 +764,12 @@ const fr = {
     go: 'Protéger les accords', later: 'Plus tard',
     /** From a card that cannot be accepted here (m1-a-toi.html §4). */
     link: 'Protéger les accords avec cet appareil',
-    done: 'Protégés par cet appareil', row: 'Accords à impact élevé',
+    done: 'Protégés par cet appareil',
     unsupported: 'Cet appareil ne peut pas protéger les accords.'
   },
   notifications: {
     title: 'Être prévenu quand un agent attend', body: 'Active les notifications pour ouvrir une demande directement depuis ton écran verrouillé.',
     enable: 'Activer les notifications', later: 'Plus tard', working: 'Activation…', waiting: 'Connexion au PC…',
-    row: 'Notifications', on: 'Activées', off: 'Désactivées',
     denied: 'Notifications refusées. Tu pourras les autoriser dans les réglages de l’appareil.',
     unsupported: 'Ce navigateur ne propose pas les notifications. Sur iPhone, ouvre Ledge depuis son icône de l’écran d’accueil.',
     failed: 'L’activation n’a pas abouti : le PC n’a pas reçu l’abonnement. Vérifie la connexion, puis réessaie.',
@@ -903,7 +881,7 @@ const fr = {
     doneBody: (m: Model) => `${capFr(thisFr(m))} pourra se reconnecter sans code après une réinstallation.`,
     cancelled: 'Mise à jour annulée. Ton ancienne passkey protège toujours tes accords.',
     failed: (pc: string) => `La mise à jour n’a pas abouti : ${pc} n’a pas reçu la nouvelle passkey. L’ancienne marche toujours.`,
-    /** Réglages › Connexion. */
+    /** Réglages › Connexion et sécurité. */
     row: 'Reconnexion sans code', rowHint: 'Ta passkey doit être mise à jour une fois', update: 'Mettre à jour', ready: 'Prête',
     /** The step after a pairing by code, once an old passkey was seen (screen 2 c). */
     stepBody: (m: Model) => `Elle protégera tes accords à impact élevé, et permettra à ${thisFr(m)} de revenir sans code après une réinstallation.`
@@ -924,7 +902,7 @@ const fr = {
     /** `model`: the device's kind as the pairing label names it (iPad, iPhone, Android); else « Appareil ». */
     doneTitle: (pc: string, model: string) => `${model} lié à ${pc}`,
     doneBody: 'Tu peux lire, approuver et écrire. Retire cet appareil à tout moment depuis Ledge sur le PC.',
-    seePending: 'Voir les sessions',
+    seePending: 'Voir les agents',
     cancelledTitle: 'Liaison annulée',
     cancelledBody: 'Des codes différents signifient que cet appareil et le PC ne voient pas les mêmes clés. Quelqu’un tente peut-être de s’interposer. Refuse aussi sur le PC.',
     expiredTitle: 'Code expiré',
@@ -990,14 +968,6 @@ const fr = {
     later: 'Plus tard',
     apply: 'Mettre à jour'
   },
-  checklist: {
-    title: 'Plan de travail',
-    allDone: 'Tout est fait',
-    paused: 'En pause',
-    progress: (done: number, total: number) => `${done} sur ${total} tâches faites`,
-    box: { completed: 'Fait', in_progress: 'En cours', pending: 'À faire' },
-    cut: 'Liste raccourcie : la suite est sur le PC'
-  },
   offline: {
     lastKnown: (t: string) => `Dernier état connu · ${t}`,
     title: (pc: string | null) => pc ? `${pc} ne répond plus` : 'Ton PC ne répond plus',
@@ -1021,16 +991,7 @@ const fr = {
     unknown: 'PC',
     offline: (pc: string) => `${pc} · hors ligne`,
     label: (pc: string, look: 'online' | 'reconnecting' | 'offline' | 'loading') =>
-      `${pc} : ${look === 'online' ? 'connecté' : look === 'offline' ? 'hors ligne' : 'connexion…'}. Ouvrir Réglages › Connexion`
-  },
-  /** MR/PR before the PC sends them (m0-socle.html, §3, answer A of question Q3). */
-  prs: {
-    title: 'MR et PR', subtitle: 'GitHub · GitLab',
-    notSent: (pc: string) => `${pc} ne transmet pas encore ses MR et PR à cet appareil`,
-    notSentBody: 'Ledge suit les branches des sessions et des sièges. Leurs MR, PR et pipelines s’afficheront ici une fois Ledge mis à jour sur le PC.',
-    tracked: 'Les MR et PR que tu as créées, qui te sont assignées ou que tu dois relire, sur chaque forge connectée (gh, glab).',
-    pane: { title: 'Rien à afficher', body: 'Une MR ou une PR et son pipeline s’ouvrent ici.' },
-    ...prsFr
+      `${pc} : ${look === 'online' ? 'connecté' : look === 'offline' ? 'hors ligne' : 'connexion…'}. Ouvrir Réglages › Connexion et sécurité`
   },
   /** Rigs before the PC sends them (m0-socle.html, §2 and §3). */
   rigs: {
@@ -1042,46 +1003,15 @@ const fr = {
     pane: { title: 'Rien à afficher', body: 'Les sièges et la topologie d’un rig s’ouvrent ici.' },
     ...rigsFr
   },
-  /** The Atelier on iPad (docs/mockups/ledge-ipad-atelier.html): the PC's rooms, tables and agents, as Ledge Desktop draws them. */
+  /** What opens beside the Atelier's map: a session's chat, its request. The map's own words are in `pairs`. */
   atelier: {
-    title: 'Atelier',
-    /** The tablet's head (m2-sessions.html §10, design-ux 8dbda670): a count at 0 goes, the agents' stays. */
-    subtitle: (agents: number, waiting: number, working: number) =>
-      `${agents} ${agents > 1 ? 'agents' : 'agent'}${waiting ? ` · ${waiting} ${waiting > 1 ? 't’attendent' : 't’attend'}` : ''}${working ? ` · ${working} au travail` : ''}`,
-    region: 'Atelier',
     fullScreen: 'Plein écran', closePanel: 'Fermer le panneau', closeTitle: 'Fermer',
     session: (name: string) => `Session de ${name}`,
-    room: (name: string) => `Pièce ${name}`,
-    roomAgents: (n: number) => `${n} ${n > 1 ? 'agents' : 'agent'}`,
     ompNoThread: 'Pas de fil pour ce siège.',
     ompBody: 'Ledge ne lit pas la conversation d’un siège OMP lancé par OpenRig. Son terminal montre son écran.',
     ompTerminal: 'Ouvrir son terminal',
     /** The thread's card in the panel: the request opens there, not in « À traiter » (design-ux 12:17Z). */
     awaiting: 'Décision attendue',
-    /** Ledge Desktop's words for the same drawing (apps/desktop/src/i18n/fr.ts: atelier, rooms, zoom). */
-    table: (name: string) => `Table ${name}`,
-    conversations: (name: string) => `Agents de la pièce ${name}`,
-    seat: (name: string, task: string) => `${name}, ${task}`,
-    helperSeat: (kind: string, parent: string, task: string) => `${kind}, sous-agent de ${parent} : ${task}`,
-    desk: 'Parler à Ledge',
-    watching: (n: number) => `Je veille sur ${n} ${n > 1 ? 'agents' : 'agent'}.`,
-    /** The desk's bubble while OpenRig's requests wait (#40, docs/mockups/ledge-remove-chat-d1-d3-d6.html, card 11); a tap opens Rigs. */
-    ledgeRequests: (n: number) => `${n} ${n > 1 ? 'demandes' : 'demande'}`,
-    assistant: 'Ton assistant',
-    unassigned: 'Sans projet',
-    unassignedHint: 'Ledge ne relie ces sessions à aucun projet. On les range depuis le PC.',
-    legend: { working: 'En cours', approval: 'Ton accord', question: 'Une question', done: 'Terminé ou hors ligne', helper: 'Un petit bot est un sous-agent.' },
-    plaqueCounts: (n: number) => `${n} ${n > 1 ? 'sessions' : 'session'}`,
-    waiting: (n: number) => `${n} ${n > 1 ? 'attendent' : 'attend'}`,
-    working: (n: number) => `${n} au travail`,
-    roomMenu: (name: string) => `Agents de la pièce ${name}`,
-    rigRoom: (kind: 'rig' | 'kernel', name: string) => (kind === 'kernel' ? 'Salle du kernel OpenRig' : `Salle du rig ${name}`),
-    kernel: 'Kernel', kernelWhere: 'OpenRig · opérateur, advisor, file',
-    /** docs/mockups/ledge-ipad-atelier.html (cd66c403): the folder's name, the phone has no path. */
-    rigWhere: (folder: string, project: string | null) => ['rig', folder, project ? `projet ${project}` : ''].filter(Boolean).join(' · '),
-    entrance: 'ENTRÉE',
-    more: (n: number) => `+${n} à cette table`,
-    zoom: { bar: 'Zoom de l’atelier', out: 'Dézoomer', in: 'Zoomer', reset: 'Revenir à 100 %', fit: 'Ajuster', fitTitle: 'Revenir à la vue lisible' }
   },
   /** « Nouvelle session » (m2-sessions.html §9, Desktop's `launch.*` said with « tu »; its refusals: m2-lancement.html). */
   launch: {
@@ -1140,11 +1070,11 @@ const fr = {
     failed: (agent: string) => `Le PC n’a pas pu démarrer ${agent}`,
     failedBody: (agent: string) => `Rien n’a été lancé. Vérifie ${agent} et tmux sur le PC, puis réessaie.`,
     timeout: 'Le démarrage n’a pas répondu.', timeoutBody: 'Vérifie la machine puis réessaie.',
-    lostBody: 'La session a peut-être démarré : vérifie dans Sessions avant de relancer.',
+    lostBody: 'La session a peut-être démarré : vérifie dans Agents avant de relancer.',
     retry: 'Réessayer', settings: 'Réglages',
     started: (name: string, table: string) => `${name} démarre à la table ${table}.`
   },
-  /** Routines (docs/mockups/ledge-routines.html, cards 17 and 25): the entry in Sessions, its screen, the items of « À toi ». */
+  /** Routines (docs/mockups/ledge-routines.html, cards 17 and 25): the entry in Réglages, its screen, the items of « À toi ». */
   routines: routinesFr
 } as const;
 

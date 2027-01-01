@@ -22,16 +22,16 @@ export function Box({ title, dot, count, sub, tone, none, label, children }: {
   children?: ReactNode;
 }) {
   return (
-    <section aria-label={title ?? label} className={`flex-none overflow-hidden rounded-[10px] border bg-surface dark:bg-transparent ${tone === 'rigs' ? 'border-task/45' : 'border-line'}`}>
+    <section aria-label={title ?? label} className={`flex-none overflow-hidden rounded-card border bg-surface ${tone === 'rigs' ? 'border-task/45' : 'border-line'}`}>
       {title && (
         <div className="flex min-h-11 items-center gap-2 border-b border-line px-3">
           {dot && <Dot state={dot} />}
           <b className="text-body font-semibold whitespace-nowrap">{title}</b>
-          {count !== undefined && <span className="text-[12.5px] text-muted">{count}</span>}
+          {count !== undefined && <span className="text-meta text-muted">{count}</span>}
           {sub && <span className="min-w-0 flex-1 truncate text-small text-muted">{sub}</span>}
         </div>
       )}
-      {none !== undefined ? <p className="p-3 text-[13px] text-muted">{none}</p> : <div className="flex flex-col">{children}</div>}
+      {none !== undefined ? <p className="p-3 text-small text-muted">{none}</p> : <div className="flex flex-col">{children}</div>}
     </section>
   );
 }
@@ -46,13 +46,13 @@ export function Line({ lead, title, sub, subTone, meta, metaWarn = false, select
   /** A long press's handlers on the row's link (m2-sessions.html §8), and the ring while its actions are open. */
   press?: DOMAttributes<HTMLAnchorElement> & { style?: CSSProperties; 'data-reorder-row'?: string }; pressed?: boolean;
 }) {
-  const className = `flex min-h-[52px] items-center gap-2 border-b border-line px-3 py-1.5 text-[13.5px] last:border-b-0 ${stale ? 'opacity-60' : ''} ${selected ? 'bg-secondary shadow-[inset_2px_0_0_var(--color-primary)]' : ''} ${pressed ? 'shadow-[inset_0_0_0_2px_var(--color-ring)]' : ''}`;
+  const className = `flex min-h-[52px] items-center gap-2 border-b border-line px-3 py-1.5 text-small last:border-b-0 ${stale ? 'opacity-60' : ''} ${selected ? 'bg-secondary shadow-[inset_2px_0_0_var(--color-primary)]' : ''} ${pressed ? 'shadow-[inset_0_0_0_2px_var(--color-ring)]' : ''}`;
   const body = (
     <>
       {lead}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{title}</span>
-        {sub !== undefined && <span className={`truncate text-small leading-4 ${subTone === 'perm' ? 'text-approval' : 'text-muted'}`}>{sub}</span>}
+        {sub !== undefined && <span className={`truncate text-small ${subTone === 'perm' ? 'text-approval' : 'text-muted'}`}>{sub}</span>}
       </span>
       {meta !== undefined && <span className={`font-mono text-small whitespace-nowrap ${metaWarn ? 'text-attention' : 'text-muted'}`}>{meta}</span>}
       {children}
@@ -87,9 +87,9 @@ export function EmptyState({ glyph, title, body, action, framed = true, list = f
 }) {
   return (
     <div data-list-state={list ? '' : undefined} className="flex flex-col items-center gap-1.5 px-4 pt-[26px] pb-[22px] text-center">
-      {framed ? <div aria-hidden="true" className="grid size-12 place-items-center rounded-[10px] border border-line text-muted">{glyph}</div> : <div aria-hidden="true" className="text-muted">{glyph}</div>}
+      {framed ? <div aria-hidden="true" className="grid size-12 place-items-center rounded-card border border-line text-muted">{glyph}</div> : <div aria-hidden="true" className="text-muted">{glyph}</div>}
       <h2 className="mt-1.5 text-[17px] leading-6 font-semibold">{title}</h2>
-      <p className="max-w-[300px] text-[13.5px] text-muted">{body}</p>
+      <p className="max-w-[300px] text-small text-muted">{body}</p>
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

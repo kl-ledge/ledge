@@ -1,0 +1,27 @@
+{
+  "version": "0.99.0",
+  "items": [
+    {
+      "id": "chat-cards",
+      "title": "Un chat plus facile à lire",
+      "text": "Les décisions et les tâches deviennent des cartes qui s’ouvrent d’un clic. Ce qui se passe tout seul tient sur une ligne.",
+      "video": "chat-cards.mp4",
+      "poster": "chat-cards-poster.png",
+      "en": {
+        "title": "A chat that is easier to read",
+        "text": "Decisions and tasks become cards that open with a click. What happens by itself takes one line."
+      }
+    },
+    {
+      "id": "mobile-rework",
+      "title": "Ledge sur téléphone et tablette, refait",
+      "text": "Tes agents par projet, leurs questions en premier. Réponds dans leur chat, maquette ouverte, et suis tes missions.",
+      "video": "mobile-rework.mp4",
+      "poster": "mobile-rework-poster.png",
+      "en": {
+        "title": "Ledge on the phone and the tablet, redone",
+        "text": "Your agents by project, their questions first. Answer in their chat with the mockup open, and follow your missions."
+      }
+    }
+  ]
+}

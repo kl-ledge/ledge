@@ -10,7 +10,7 @@ import { Thumbs } from '../../../images/Thumbs';
 import { cls } from '../../../shell/cls';
 import { useAge, useTimeOfDay } from './Card';
 import { DeniedNeed, deniedOnCard } from './Denied';
-import { useErrorText } from './errorText';
+import { useErrorText, useFailure } from './errorText';
 import { decidable, isLate, isPermissionAsk, permissionOptions, QUIET_MS, seatName, seatShown, writtenOptions } from './model';
 import { useLostFocus } from './useLostFocus';
 import { answeredAsk, chooseAsk, chosenAsk, showAsk, useShownAsks } from './shownAsk';
@@ -374,7 +374,7 @@ function PromptNeed({ card, session, prompt, guard, openSeat, refocus }: { card:
 function useWake({ client, machine, card, perTask, onSent }: { client: DaemonClient; machine: string; card: BoardCard; perTask: boolean; onSent(): void }) {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
-  const errorText = useErrorText();
+  const failure = useFailure();
   const [state, setState] = useState<{ busy: boolean; sent: boolean; failed: string | null }>({ busy: false, sent: false, failed: null });
   const flying = useRef(false);
   useEffect(() => { if (!flying.current) setState({ busy: false, sent: false, failed: null }); }, [card.kind, card.since, card.sent?.at]);
@@ -384,7 +384,7 @@ function useWake({ client, machine, card, perTask, onSent }: { client: DaemonCli
     setState({ busy: true, sent: false, failed: null });
     const r = await sendUnblock(client, machine, { qitemId: card.id, gesture: 'wake', ...(perTask && card.row ? { row: card.row, ...(card.holder ? { seat: card.holder.seat } : {}) } : {}) });
     flying.current = false;
-    setState({ busy: false, sent: r.ok, failed: r.ok ? null : r.error === 'row_moved' ? t.ide.openrigPage.topology.rowMoved : m.failed(errorText(r.error)) });
+    setState({ busy: false, sent: r.ok, failed: r.ok ? null : r.error === 'row_moved' ? t.ide.openrigPage.topology.rowMoved : failure(r.error, 'done') });
     if (r.ok) onSent();
   };
   return { ...state, wake: () => void wake() };

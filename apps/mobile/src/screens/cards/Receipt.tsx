@@ -19,7 +19,7 @@ export function Receipt({ tone, title, body, action }: {
     <div role="status" data-receipt={tone} className={`flex min-h-[52px] items-center gap-2.5 rounded-lg border bg-surface px-3 py-2 ${frame}`}>
       <Icon name={icon} className={`size-[18px] ${iconTone}`} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <b className={`text-[13.5px] font-semibold [overflow-wrap:anywhere] ${tone === 'gone' ? 'text-fg' : ''}`}>{title}</b>
+        <b className={`text-small font-semibold [overflow-wrap:anywhere] ${tone === 'gone' ? 'text-fg' : ''}`}>{title}</b>
         {body && <small className="text-small [overflow-wrap:anywhere] text-muted">{body}</small>}
       </span>
       {action && ('href' in action

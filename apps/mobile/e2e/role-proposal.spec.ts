@@ -32,8 +32,8 @@ async function shot(page: Page, name: string) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${process.env.SHOTS}/role-${name}.png` });
 }
-/** The proposal takes the height left: the tabs below it are never pushed out. */
-const tabsInView = (page: Page) => expect(page.getByRole('navigation', { name: c.nav.label })).toBeInViewport({ ratio: 1 });
+/** The proposal takes the height left: its foot is never pushed out of the screen. */
+const footInView = async (page: Page) => expect(await page.evaluate(() => document.querySelector('.app')!.getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
 /** Paired with a passkey (Chromium's virtual authenticator), on the session's thread; its foot. */
 async function atFoot(page: Page, theme: 'dark' | 'light', added = 2) {
   h.daemon.device = createDeviceCheck(h.url);
@@ -49,7 +49,7 @@ async function atFoot(page: Page, theme: 'dark' | 'light', added = 2) {
   h.pc.ok();
   await page.getByRole('button', { name: c.enroll.go }).click();
   await expect(page.getByText(c.enroll.done)).toBeVisible();
-  await page.getByRole('link', { name: 'Voir les sessions' }).click();
+  await page.getByRole('link', { name: 'Voir les agents' }).click();
   await page.getByRole('link', { name: /Relecteur-2/ }).first().click();
   const foot = page.getByRole('contentinfo', { name: c.cards.decision });
   await expect(foot.locator('[data-line="add"]')).toHaveCount(added);
@@ -64,7 +64,7 @@ for (const theme of ['dark', 'light'] as const) {
       const foot = await atFoot(page, theme);
       await expect(foot.locator('[data-line="del"]')).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await tabsInView(page);
+      await footInView(page);
       await shot(page, `read-${theme}`);
       await foot.getByRole('button', { name: c.cards.role.yes }).click();
       await expect(page.getByText(c.cards.role.changed)).toBeVisible();
@@ -75,7 +75,7 @@ for (const theme of ['dark', 'light'] as const) {
       const foot = await atFoot(page, theme);
       await foot.getByRole('button', { name: c.cards.role.edit }).click();
       await expect(foot.getByRole('textbox')).toHaveValue(AFTER.join('\n'));
-      await tabsInView(page);
+      await footInView(page);
       await shot(page, `edit-${theme}`);
       await foot.getByRole('button', { name: c.cards.role.cancel }).click();
       await foot.getByRole('button', { name: c.cards.role.no }).click();
@@ -90,7 +90,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(foot.getByRole('button', { name: c.cards.role.yes })).toBeInViewport({ ratio: 1 });
       await expect(foot.getByRole('button', { name: c.cards.role.no })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await tabsInView(page);
+      await footInView(page);
       await shot(page, `long-${theme}`);
     });
   });

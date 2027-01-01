@@ -80,13 +80,15 @@ export { operatorOf };
 
 /** What `rig queue create` said: the row made (or found again on a retry), or why not. A failure after the request may have reached the
  *  daemon is `uncertain`: sending the same id again is safe. */
-export function createOutcome(r: { code: number | null; stdout: string; stderr: string }, qitemId: string): Sent {
+export function createOutcome(r: { code: number | null; stdout: string; stderr: string; timedOut?: true }, qitemId: string): Sent {
   const out = `${r.stdout}\n${r.stderr}`;
   const i = r.stdout.indexOf('{');
   let row: Json = {};
   try { row = obj(JSON.parse(r.stdout.slice(i))); } catch { /* not JSON */ }
   if (r.code === 0 && str(row.qitemId) === qitemId) return { ok: true, qitemId };
   if (r.code === null) return { ok: false, error: 'openrig_stopped', message: 'rig: command not found' };
+  // Killed in silence, its error is its command line: the request's own words say nothing of what became of it.
+  if (r.timedOut) return { ok: false, error: 'uncertain', message: 'rig did not answer in time' };
   const last = out.trim().split('\n').filter(Boolean).pop() ?? `rig exited ${r.code}`;
   if (/qitem_id_reuse|invalid_|_required|unknown_destination|not_admitted|reply_to/.test(out)) return { ok: false, error: 'refused', message: last };
   if (/ECONNREFUSED|daemon (is )?not running|Daemon not running/i.test(out)) return { ok: false, error: 'openrig_stopped', message: last };

@@ -28,7 +28,7 @@ function open(hash: string, pct: number | null, flag = true) {
   if (pct !== null) act(() => t.deliver({ type: 'usage.state', harnesses: usage(pct), prefs: { alert: 0.8 } }));
   return t;
 }
-const row = () => screen.getByRole('link', { name: new RegExp(`^${copy.settings.usage}`) });
+const row = () => screen.getByRole('link', { name: new RegExp(`^${copy.settings.sections.usage}`) });
 
 describe('Réglages › Usage (#40 D9)', () => {
   it('a row in Réglages leads to it; an amber dot on it while a limit is reached or past the alert, none on ⚙', () => {
@@ -45,12 +45,12 @@ describe('Réglages › Usage (#40 D9)', () => {
 
   it('no row for a PC that gives no usage', () => {
     open('#/connection', null, false);
-    expect(screen.queryByRole('link', { name: new RegExp(`^${copy.settings.usage}`) })).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(`^${copy.settings.sections.usage}`) })).toBeNull();
   });
 
   it('the screen: the alert at its head, then one block per harness with today\'s words', async () => {
     open('#/connection/usage', 100);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copy.settings.usage));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copy.settings.sections.usage));
     const main = screen.getByRole('main');
     const alert = within(main).getByRole('status');
     expect(alert).toHaveTextContent(/^Claude Code · 5 h atteinte · reprend à \d\d:\d\d$/);
@@ -84,7 +84,7 @@ describe('Réglages › Usage (#40 D9)', () => {
 
     window.location.hash = '#/connection/usage';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copy.settings.usage));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copy.settings.sections.usage));
     const main = screen.getByRole('main');
     expect(within(main).getByRole('status')).toHaveTextContent(/^Antigravity CLI · Claude\/GPT 5 h atteinte · reprend à \d\d:\d\d$/);
     expect(within(main).getByText('Antigravity CLI')).toBeInTheDocument();

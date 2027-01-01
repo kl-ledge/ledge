@@ -5,7 +5,7 @@ import type { MapTask } from '@ledge/protocol';
 import { useI18n } from '../../../i18n/lang';
 import { newestCommand, restingWithWork } from '../../../session/background';
 import { rigTab } from '../../../workspace/store';
-import { useErrorText } from '../missions/errorText';
+import { useFailure } from '../missions/errorText';
 import { runtimeName } from '../sections/Coordination';
 import { Dot } from './Map';
 import type { SceneSeat } from './mapModel';
@@ -31,7 +31,7 @@ const short = (model: string): string => model.replace(/^claude-/, '');
 export function SeatPanel({ p, seat, restarts, onWindow, onTerminal, onRequest }: SeatPanelProps): JSX.Element {
   const { t, lang } = useI18n();
   const page = t.ide.openrigPage, c = page.topology;
-  const names = useNames(p.scene), span = useSpan(), errorText = useErrorText();
+  const names = useNames(p.scene), span = useSpan(), failure = useFailure();
   const co = p.scene.coordinator?.seat.id === seat.id ? p.scene.coordinator : null;
   const name = names.seat(seat.id), { act, session } = seat;
   const off = act === 'off', plain = seat.runtime === 'terminal';
@@ -55,7 +55,7 @@ export function SeatPanel({ p, seat, restarts, onWindow, onTerminal, onRequest }
   const doWake = async (task: MapTask) => {
     setWake({ task, busy: true });
     const r = await sendUnblock(client, machine, { qitemId: task.id, gesture: 'wake', seat: seat.seat });
-    setWake({ task, busy: false, ok: r.ok, text: r.ok ? c.woken : r.error === 'row_moved' ? c.rowMoved : page.missions.failed(errorText(r.error)) });
+    setWake({ task, busy: false, ok: r.ok, text: r.ok ? c.woken : r.error === 'row_moved' ? c.rowMoved : failure(r.error, 'done') });
     p.reload();
   };
 

@@ -1,4 +1,5 @@
-import { isBrowserCapture, toolShortName, type AttachmentRef, type PhoneSession, type ThreadItem as PcItem } from '@ledge/protocol';
+import { isBrowserCapture, remoteAddress, toolShortName, type AttachmentRef, type PhoneSession, type ThreadItem as PcItem } from '@ledge/protocol';
+import { groupable, groupJobs, readCards, type ChatCard } from '@ledge/ui/thread/cards';
 import { taskOf, type TaskNotice } from '@ledge/ui/thread/task';
 import { copy } from '../copy';
 import type { LinkState } from '../link/link';
@@ -16,16 +17,23 @@ export type Delivery = 'sending' | 'taken' | 'uncertain';
 export type ThreadItem =
   | { key: string; kind: 'me'; text: string; at: string; delivery?: Delivery; fresh?: boolean; cut?: true;
     /** The images a prompt from the PC carried. */ images?: AttachmentRef[];
-    /** The ids of the images of this phone's own instruction not yet shown by the PC. */ attachments?: string[] }
+    /** The ids of the images of this phone's own instruction not yet shown by the PC. */ attachments?: string[];
+    /** A slash command: drawn as one, not as talk. */ command?: true }
   | { key: string; kind: 'agent'; text: string; at: string; cut?: true }
   /** A command run in the agent's shell mode (« ! », docs/mockups/ledge-shell-mode-phone-tui.md §1): the PC's, with how it
    *  ran; or this phone's own on its way, without a status until the PC lists it. */
   | { key: string; kind: 'shell'; command: string; at: string; status?: ShellStatus; output?: string; stderr?: string; exitCode?: number; durationMs?: number;
     cut?: true; delivery?: Delivery; fresh?: boolean }
-  /** A prompt that is Claude Code's `<task-notification>`: a background agent or command that stopped or ended. */
+  /** A message from another agent, a decision or some work handed over, an automatic event, as every screen reads it
+   *  (`@ledge/ui/thread/cards`): a bubble, a card or a line. */
+  | { key: string; kind: 'card'; card: ChatCard; at: string; cut?: true }
+  /** What this agent wrote to another one. */
+  | { key: string; kind: 'sent'; to: string; text: string; at: string; failed?: true; /** Not gone yet; kept by the PC while `machine` cannot be reached. */ waits?: { machine?: string }; cut?: true }
+  /** A `<task-notification>` that reading does not know: the card of its raw text. */
   | { key: string; kind: 'task'; task: TaskNotice; at: string; cut?: true }
   | { key: string; kind: 'event'; label: string; at: string }
-  | { key: string; kind: 'capture'; label: string; at: string; images: AttachmentRef[] }
+  /** Images with nobody's words: what a tool returned, by its name, or what came with a card. */
+  | { key: string; kind: 'capture'; label?: string; at: string; images: AttachmentRef[] }
   /** The tools the agent ran in a row, folded into one block (m2-sessions.html §3): « 4 outils · Read, Write, Edit, Bash ». */
   | { key: string; kind: 'tools'; at: string; tools: ToolLine[] }
   | { key: string; kind: 'awaiting'; item: InboxItem }
@@ -44,9 +52,6 @@ export function shellCommand(tool: string, text: string): string | null {
 
 /** One tool of a folded block: its short name, what it ran on, and whether it is done, running or failed. */
 export interface ToolLine { id: string; name: string; label: string; status: Extract<PcItem, { kind: 'tool' }>['status'] }
-
-/** The distinct names of a block's tools, in the order they first ran: what the folded block says after its count. */
-export const toolNames = (tools: readonly ToolLine[]): string[] => [...new Set(tools.map(t => t.name))];
 
 type Instruction = Op & { message: Extract<Op['message'], { type: 'session.reply' }> };
 
@@ -83,6 +88,41 @@ function eventLabel(item: Extract<PcItem, { kind: 'permission' }>, sessionId: st
   return item.decision === 'deny' ? E.deny(from) : E.accept(from);
 }
 
+/** What each item of the PC was read as. The thread renders at every age that moves and every row that comes; a text is read once. */
+const readBefore = new WeakMap<PcItem, Map<string, ReturnType<typeof readCards>>>();
+function cardsOf(item: PcItem, own: boolean, cut: boolean): ReturnType<typeof readCards> {
+  let known = readBefore.get(item);
+  if (!known) readBefore.set(item, known = new Map());
+  const key = `${own}:${cut}`;
+  if (!known.has(key)) known.set(key, readCards(own && item.kind === 'prompt' ? { ...item, typed: 'person' } : item, { cut }));
+  return known.get(key)!;
+}
+
+/** Who a message went to, as the cards name a session: « Nova (PC) » on another machine, else its Ledge name when the phone knows it. */
+function nameOf(to: string, peer: string | undefined, sessions: ReadonlyMap<string, PhoneSession>): string {
+  const remote = remoteAddress(to);
+  return remote ? `${remote.name} (${remote.machine})` : (peer && sessions.get(peer)?.name) || to;
+}
+
+/** Whether what the person typed is a slash command, by the rule the cards read it with. Such a command starts with its slash: no other text is read for it. */
+const slashCommand = (text: string): boolean => text.trimStart().startsWith('/') && readCards({ kind: 'prompt', id: '', at: '', turn: 0, text, typed: 'person' })?.[0]?.type === 'command';
+
+/** Commands that ended well, shown one right after the other, as one line that lists them. */
+function joinJobs(list: ThreadItem[]): ThreadItem[] {
+  const out: ThreadItem[] = [];
+  let run: Extract<ThreadItem, { kind: 'card' }>[] = [];
+  const flush = () => {
+    if (run.length) out.push({ ...run[0]!, card: groupJobs(run.map(i => i.card).filter(groupable)) });
+    run = [];
+  };
+  for (const i of list) {
+    if (i.kind === 'card' && groupable(i.card)) run.push(i);
+    else { flush(); out.push(i); }
+  }
+  flush();
+  return out;
+}
+
 /** How long a taken instruction is said to be taken « à l’instant », and keeps the composer closed. */
 export const TAKEN_WINDOW = 20_000;
 
@@ -101,8 +141,8 @@ const sameText = (prompt: string, sent: string, shortened: boolean) => {
  * request still waiting. A taken instruction the PC never lists (a command such as `/new`, or a prompt that fell off its
  * window) goes once the PC lists something `TAKEN_WINDOW` past it: the PC moved on without it. One sent while the agent
  * worked stays, since a long turn goes on before the agent reads it, until the PC's list starts after it. A tool that returned images
- * shows as a capture; the others are folded, those in a row in one block; a prompt that is Claude Code's `<task-notification>` shows as a task card; helpers and messages between agents are left to the terminal, but for OpenRig's (the items that carry `rig`:
- * a bubble, a task card, a notice line, each after its time); a permission shows once decided. `sessions`: the phone's,
+ * shows as a capture; the others are folded, those in a row in one block; messages between agents, decisions and automatic events are the cards every
+ * screen reads alike, those of OpenRig (the items that carry `rig`) keeping their own elements, each after its time; helpers are left to the terminal; a permission shows once decided. `sessions`: the phone's,
  * to name the seat an OpenRig block is from. `self`: this device's id, to tell its own decisions from another device's.
  */
 export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<string, Op>, now: number = Date.now(), cut: string[] = [], sessions: ReadonlyMap<string, PhoneSession> = new Map(), self: string | null = null): ThreadItem[] {
@@ -156,9 +196,19 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
       continue;
     }
     const before = out.length;
-    const task = i.kind === 'prompt' ? taskOf(i.text) : null;
-    if (task) out.push({ key: i.id, kind: 'task', task, at: i.at, ...mark(i.id) });
-    else if (i.kind === 'prompt') out.push({ key: i.id, kind: 'me', text: i.text, at: i.at, ...(i.images?.length ? { images: i.images } : {}), ...(claimed.has(i.id) ? { delivery: 'taken' as const } : {}), ...mark(i.id) });
+    // What this phone sent is the person's, even on a PC that does not say who typed it.
+    const cards = cardsOf(i, claimed.has(i.id), shortened.has(i.id));
+    const command = cards?.[0]?.type === 'command';
+    const task = i.kind === 'prompt' && i.typed !== 'person' && !claimed.has(i.id) ? taskOf(i.text) : null;
+    // An older PC keeps a change of mode's own field to itself: its row's id tells it from Ledge's other notices.
+    if (i.kind === 'notice' && (i.mode || i.id.startsWith('mode-'))) out.push({ key: i.id, kind: 'event', label: i.text, at: i.at });
+    else if (cards && !command) {
+      cards.forEach((card, n) => out.push({ key: n ? `${i.id}:${n}` : i.id, kind: 'card', card, at: i.at, ...mark(i.id) }));
+      if (i.kind === 'prompt' && i.images?.length) out.push({ key: `${i.id}:images`, kind: 'capture', at: i.at, images: i.images });
+    }
+    else if (i.kind === 'sent' && !i.helperId) out.push({ key: i.id, kind: 'sent', to: nameOf(i.to, i.peer, sessions), text: i.text, at: i.at, ...(i.status === 'failed' ? { failed: true as const } : {}), ...(i.status === 'sending' ? { waits: i.held?.why === 'down' ? { machine: i.held.machine } : {} } : {}), ...mark(i.id) });
+    else if (task) out.push({ key: i.id, kind: 'task', task, at: i.at, ...mark(i.id) });
+    else if (i.kind === 'prompt') out.push({ key: i.id, kind: 'me', text: i.text, at: i.at, ...(i.images?.length ? { images: i.images } : {}), ...(claimed.has(i.id) ? { delivery: 'taken' as const } : {}), ...(command ? { command: true as const } : {}), ...mark(i.id) });
     else if (i.kind === 'reply') out.push({ key: i.id, kind: 'agent', text: i.text, at: i.at, ...mark(i.id) });
     else if (i.kind === 'shell') {
       const { command, status, output, stderr, exitCode, durationMs } = i;
@@ -174,7 +224,7 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
     }
     if (out.length > before) { lastTime = null; lastPacket = null; }
   }
-  out = foldNotices(out) as ThreadItem[];
+  out = joinJobs(foldNotices(out) as ThreadItem[]);
   const newest = Math.max(...items.map(i => Date.parse(i.at)));
   const oldest = Math.min(...items.map(i => Date.parse(i.at)));
   for (const o of mine) {
@@ -182,7 +232,7 @@ export function threadItems(items: PcItem[], session: PhoneSession, ops: Record<
     const past = o.midTurn ? at < oldest : newest - at > TAKEN_WINDOW;
     const command = shellCommand(session.tool, o.message.text);
     const base: Extract<ThreadItem, { kind: 'me' | 'shell' }> = command !== null ? { key: o.op, kind: 'shell', command, at: o.at }
-      : { key: o.op, kind: 'me', text: o.message.text, at: o.at, ...(o.message.attachments?.length ? { attachments: o.message.attachments } : {}) };
+      : { key: o.op, kind: 'me', text: o.message.text, at: o.at, ...(o.message.attachments?.length ? { attachments: o.message.attachments } : {}), ...(slashCommand(o.message.text) ? { command: true as const } : {}) };
     if (o.phase === 'sending') out.push({ ...base, delivery: 'sending' });
     // One of unknown outcome keeps its place in time as well: at the foot it would hide the answers that came since.
     else if (o.phase === 'uncertain' ? items.length === 0 || at >= oldest : o.phase === 'applied' && !shown.has(o.op) && !past) {
@@ -227,5 +277,3 @@ export function composerState(session: PhoneSession, link: LinkState, sending: b
   const status = session.state === 'working' ? { tone: 'info' as const, label: C.status.working } : { tone: 'ok' as const, label: C.status.idle };
   return { enabled: true, placeholder: C.placeholder.idle(session.name), status };
 }
-
-export const QUICK_REPLIES = ['Montre le diff', 'Lance les tests', 'Explique les changements'] as const;

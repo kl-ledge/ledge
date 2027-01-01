@@ -20,12 +20,12 @@ const withOpenRig = (m: PhoneServerMessage) => ({ ...m, daemon: { ...(m as { dae
 const rigsTab = () => within(screen.getByRole('navigation', { name: copy.nav.label })).getByRole('link', { name: new RegExp(`^${copy.nav.rigs}`) });
 
 describe('M0 review (qitem-20261110200447-63090a55)', () => {
-  it('asks OpenRig\'s asks of a PC that answers them, and counts its decisions and parked rows in the Rigs tab\'s amber badge (#40 D7)', () => {
+  it('asks OpenRig\'s asks of a PC that answers them, and counts its decisions and parked rows in the OpenRig tab\'s badge (#40 D7)', () => {
     const t = app('ready', { hash: '#/' });
     act(() => t.deliver(withOpenRig(snapshot([], 'PC-Desan'))));
     expect(t.of('openrig.asks')).toHaveLength(1);
     act(() => t.deliver({ type: 'openrig.asks', channel: { state: 'ready', person: null, slack: false }, asks: [ask('q1', 'decision'), ask('q2', 'parked'), ask('q3', 'update')] }));
-    expect(within(rigsTab()).getByText('2')).toHaveAttribute('data-badge', 'amber');
+    expect(rigsTab()).toHaveAccessibleName('OpenRig, 2 en attente de toi');
   });
 
   it('does not ask a PC that does not answer them', () => {
@@ -34,12 +34,11 @@ describe('M0 review (qitem-20261110200447-63090a55)', () => {
     expect(t.of('openrig.asks')).toHaveLength(0);
   });
 
-  it('keeps the three tabs under a thread on a phone, Sessions lit', () => {
+  it('a thread on a phone takes the whole height: no tabs, its own way back to Agents', () => {
     const t = app('ready', { hash: '#/thread/s1' });
     act(() => t.deliver(snapshot([session('s1', { name: 'Pim' })], 'PC-Desan')));
-    const nav = screen.getByRole('navigation', { name: copy.nav.label });
-    expect(within(nav).getAllByRole('link')).toHaveLength(3);
-    expect(within(nav).getByRole('link', { name: copy.nav.sessions })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: copy.nav.label })).toBeNull();
+    expect(document.querySelector('a[data-back]')).toHaveAttribute('data-back', 'sessions');
   });
 
   it('says a request\'s headline and age in the language shown', () => {

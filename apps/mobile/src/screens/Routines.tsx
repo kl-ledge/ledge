@@ -2,24 +2,22 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PhoneRoutine, PhoneSession } from '@ledge/protocol';
 import { copy } from '../copy';
 import { coveredIds, failureWhy, nextLine, routineFailed, routineGroups, routineItems, scheduleView, sessionOf } from '../model/routines';
-import { goBack, href } from '../router';
-import { TabPage } from '../shell/Shell';
 import type { ActionResult } from '../state/actionResult';
 import { useMobile, type MobileStore } from '../state/store';
 import { Icon } from '../ui/icons';
 import { Card } from '../ui/kit/Box';
 import { Pill } from '../ui/kit/marks';
-import { useWide } from '../ui/layout';
+import { SettingsNote } from '../settings/kit';
 import { MobileBot } from '../ui/MobileBot';
 import { useNow } from '../useNow';
 import { Spin } from './cards/SessionCard';
 import { RoutineItem } from './cards/RoutineItem';
 import { usePlatform } from './device';
 
-/** A routine card's 40 px buttons, side by side (card 17), each as wide as its words plus an equal share of the rest, so « Lancer
- *  maintenant » never truncates on a 390 px phone; in the kit's outline and primary colours. */
-export const routineButton = (primary = false) => ['inline-flex h-10 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors duration-100 disabled:opacity-45',
-  primary ? 'border-transparent bg-primary text-primary-fg active:bg-primary-hover' : 'border-input bg-surface dark:bg-transparent text-fg active:bg-raised'].join(' ');
+/** A routine card's 44 px buttons, side by side (card 17), each as wide as its words plus an equal share of the rest, so « Lancer
+ *  maintenant » is whole on a 390 px phone, and with a large text goes on a line of its own; in the kit's outline and primary colours. */
+export const routineButton = (primary = false) => ['inline-flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-card border px-2.5 py-1 text-small font-medium transition-colors duration-100 disabled:opacity-45',
+  primary ? 'border-transparent bg-primary text-primary-fg active:bg-primary-hover' : 'border-input bg-surface text-fg active:bg-raised'].join(' ');
 
 /** What a routine command's end says when it did not go, with the words the phone already has for it; null when it went. */
 export function routineError(r: ActionResult): string | null {
@@ -41,7 +39,7 @@ export function RoutineBot({ routine, session, frozen }: { routine: Pick<PhoneRo
 
 /** « en retard », outlined in dashes (the mockup's `.pill.late`). */
 function Late() {
-  return <span className="inline-flex h-5 flex-none items-center rounded-lg border border-dashed border-attention/50 px-[7px] text-[11.5px] whitespace-nowrap text-attention">{copy.routines.late}</span>;
+  return <span className="inline-flex h-5 flex-none items-center rounded-lg border border-dashed border-attention/50 px-[7px] text-meta whitespace-nowrap text-attention">{copy.routines.late}</span>;
 }
 
 /** One routine (card 17): who it wakes, when, its next and last run, then « Lancer maintenant » and « Pause » / « Reprendre »; a
@@ -74,7 +72,7 @@ function RoutineCard({ store, routine: r, session, offline, now, focused }: { st
   let lastLine: ReactNode;
   if (pending) lastLine = <Pill tone="ask">{R.pending}</Pill>;
   else if (last) lastLine = <>
-    <span aria-hidden="true" className={`w-3.5 text-center text-[11px] ${last.outcome === 'failed' ? 'text-approval' : 'text-ok'}`}>{last.outcome === 'failed' ? '!' : '✓'}</span>
+    <span aria-hidden="true" className={`w-3.5 text-center text-meta ${last.outcome === 'failed' ? 'text-approval' : 'text-ok'}`}>{last.outcome === 'failed' ? '!' : '✓'}</span>
     <span>{R.lastAt(last.slot, R.outcome[last.outcome])}</span>
     {last.late && <Late />}
   </>;
@@ -85,21 +83,21 @@ function RoutineCard({ store, routine: r, session, offline, now, focused }: { st
       <div data-routine={r.id} className="flex min-w-0 items-center gap-[9px]">
         <RoutineBot routine={r} session={session} frozen={offline} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <b className="truncate text-[15px] font-semibold">{r.name}</b>
-          <span className="truncate text-[13px] text-muted">{r.target.name} · {scheduleView(r.schedule).card}</span>
+          <b className="truncate text-body font-semibold">{r.name}</b>
+          <span className="truncate text-small text-muted">{r.target.name} · {scheduleView(r.schedule).card}</span>
         </div>
       </div>
-      {paused ? <div><Pill>{R.paused}</Pill></div> : next && <p className="text-[13px] text-muted">{next}</p>}
-      <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">{lastLine}</div>
-      {failed && failureWhy(r) && <p className="text-[13px] [overflow-wrap:anywhere] text-muted">{failureWhy(r)}</p>}
-      <div className="flex gap-2">
+      {paused ? <div><Pill>{R.paused}</Pill></div> : next && <p className="text-small text-muted">{next}</p>}
+      <div className="flex flex-wrap items-center gap-1.5 text-small text-muted">{lastLine}</div>
+      {failed && failureWhy(r) && <p className="text-small [overflow-wrap:anywhere] text-muted">{failureWhy(r)}</p>}
+      <div className="flex flex-wrap gap-2">
         {pending ? null : (
           <>
             <button type="button" disabled={offline || busy !== null} onClick={() => { void go('run', 'run'); }} className={routineButton()}>
-              {spin('run') ?? <Icon name="play" className="size-3.5" />}<span className="truncate">{failed ? R.retry : R.runNow}</span>
+              {spin('run') ?? <Icon name="play" className="size-3.5" />}<span>{failed ? R.retry : R.runNow}</span>
             </button>
             <button type="button" disabled={offline || busy !== null} onClick={() => { void go('toggle', paused ? 'resume' : 'pause'); }} className={routineButton()}>
-              {spin('toggle')}<span className="truncate">{paused ? R.resume : R.pause}</span>
+              {spin('toggle')}<span>{paused ? R.resume : R.pause}</span>
             </button>
           </>
         )}
@@ -115,18 +113,17 @@ export const RING_MS = 1_500;
 
 /** A group's title over its cards (card 25): « RÉCURRENTES », « UNIQUES ». */
 function GroupTitle({ children }: { children: string }) {
-  return <h2 className="mx-1 -mb-1 text-[10.5px] font-medium tracking-[.06em] text-muted uppercase">{children}</h2>;
+  return <h2 className="mx-1 mt-2 -mb-1.5 text-body font-semibold text-muted">{children}</h2>;
 }
 
 /**
- * The Routines screen (docs/mockups/ledge-routines.html, cards 17 and 25), opened from the top of Sessions: the PC's routines,
+ * The Routines screen (docs/mockups/ledge-routines.html, cards 17 and 25), opened from Réglages: the PC's routines,
  * read-only, recurring ones then one-shots, each with « Lancer maintenant » and « Pause » / « Reprendre »; a sentence at the foot
  * says where to create or change one.
  */
 export function Routines({ store, focus }: { store: MobileStore; focus?: string | undefined }) {
   const state = useMobile(store);
   const now = useNow();
-  const wide = useWide();
   const R = copy.routines;
   const groups = routineGroups(state.routines ?? []);
   const offline = !state.fresh;
@@ -141,18 +138,11 @@ export function Routines({ store, focus }: { store: MobileStore; focus?: string 
   const listed = (list: PhoneRoutine[]) => list.filter(r => !asked.has(r.id));
   const cards = (list: PhoneRoutine[]) => listed(list).map(r => <RoutineCard key={r.id} store={store} routine={r} session={sessionOf(r, sessions)} offline={offline} now={now} focused={r.id === focus} />);
   return (
-    <TabPage title={R.title} heading={false} bodyClassName="flex flex-col gap-2.5">
-      {/* Beside the sessions on a wide screen, the pane's head already names it. */}
-      {!wide && <>
-        <a href={href({ name: 'sessions' })} onClick={e => { e.preventDefault(); goBack({ name: 'sessions' }); }} className="-mb-1 flex items-center gap-1 self-start text-body text-muted">
-          <Icon name="back" className="size-4" />{R.back}
-        </a>
-        <h1 className="text-[22px] leading-7 font-semibold tracking-[-.02em]">{R.title}</h1>
-      </>}
+    <>
       {requests}
       {listed(groups.recurring).length > 0 && <><GroupTitle>{R.groups.recurring}</GroupTitle>{cards(groups.recurring)}</>}
       {listed(groups.once).length > 0 && <><GroupTitle>{R.groups.once}</GroupTitle>{cards(groups.once)}</>}
-      <p className="px-2 text-center text-[12.5px] text-muted">{R.readonly}</p>
-    </TabPage>
+      <SettingsNote>{R.readonly}</SettingsNote>
+    </>
   );
 }

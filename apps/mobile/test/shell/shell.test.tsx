@@ -1,15 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { copy } from '../../src/copy';
-import type { InboxItem } from '../../src/model/requests';
 import { LinkStrip, Rail, ShellProvider, TabBar, TabPage, hostName, lookOf, type ShellLink } from '../../src/shell/Shell';
-import { forgetTabs, remember, rigsBadge, sessionsBadge, tabHref, tabOf } from '../../src/shell/tabs';
+import { forgetTabs, remember, badgeOf, rigsBadge, tabHref, tabOf } from '../../src/shell/tabs';
 
 const link = (over: Partial<ShellLink> = {}): ShellLink => ({ pc: 'WSL', look: 'online', reach: 'pc_online', since: '14:02', retry: () => {}, ...over });
-const items = (perm: number, ask: number) => [
-  ...Array.from({ length: perm }, () => ({ filter: 'permission' }) as InboxItem),
-  ...Array.from({ length: ask }, () => ({ filter: 'question' }) as InboxItem)
-];
 
 afterEach(() => forgetTabs());
 
@@ -29,24 +24,20 @@ describe('the shell (m0-socle.html)', () => {
     expect(hostName(null)).toBe(copy.host.unknown);
   });
 
-  it('badges Sessions with its permissions in red, else its questions and decisions in amber; Rigs with its open asks (#40 D7, card 6)', () => {
-    expect(sessionsBadge([])).toBeNull();
-    expect(sessionsBadge(items(2, 3), 4)).toEqual({ text: '2', tone: 'red' });
-    expect(sessionsBadge(items(0, 3), 2)).toEqual({ text: '5', tone: 'amber' });
-    expect(sessionsBadge([], 1)).toEqual({ text: '1', tone: 'amber' });
-    expect(sessionsBadge(items(120, 0))).toEqual({ text: '99+', tone: 'red' });
+  it('a badge: nothing at zero, « 99+ » past 99; OpenRig counts its open asks, not its news', () => {
+    expect([badgeOf(0), badgeOf(5), badgeOf(120)]).toEqual([null, '5', '99+']);
     expect(rigsBadge([])).toBeNull();
-    expect(rigsBadge([{ kind: 'decision' }, { kind: 'parked' }, { kind: 'update' }])).toEqual({ text: '2', tone: 'amber' });
+    expect(rigsBadge([{ kind: 'decision' }, { kind: 'parked' }, { kind: 'update' }])).toBe('2');
   });
 
   it('shows the three tabs in order, the one given lit, with its badge (#40 D6, card 7)', () => {
-    render(<TabBar route={{ name: 'sessions' }} active="sessions" badges={{ sessions: { text: '2', tone: 'red' }, rigs: { text: '1', tone: 'amber' } }} />);
+    render(<TabBar route={{ name: 'sessions' }} active="sessions" badges={{ sessions: '2', rigs: '1' }} />);
     const nav = screen.getByRole('navigation', { name: copy.nav.label });
     const tabs = within(nav).getAllByRole('link');
-    expect(tabs.map(t => t.textContent?.replace(/\d+$/, ''))).toEqual([copy.nav.sessions, copy.nav.prs, copy.nav.rigs]);
+    expect(tabs.map(t => t.textContent?.replace(/\d+$/, ''))).toEqual([copy.nav.sessions, copy.nav.atelier, copy.nav.rigs]);
     expect(tabs[0]).toHaveAttribute('aria-current', 'page');
-    expect(within(tabs[0]!).getByText('2')).toHaveAttribute('data-badge', 'red');
-    expect(within(tabs[2]!).getByText('1')).toHaveAttribute('data-badge', 'amber');
+    expect(tabs.map(t => t.querySelector('[data-badge]')?.textContent)).toEqual(['2', undefined, '1']);
+    expect(tabs[0]).toHaveAccessibleName('Agents, 2 en attente de toi');
     expect(tabs[1]).not.toHaveAttribute('aria-current');
   });
 
@@ -60,14 +51,15 @@ describe('the shell (m0-socle.html)', () => {
     expect(tabHref('rigs')).toBe('#/rigs');
   });
 
-  it('puts the Atelier in the rail only when the PC sends its projects, Réglages alone at the bottom (#40 D6, card 10)', () => {
-    const { rerender } = render(<Rail route={{ name: 'rigs' }} active="rigs" badges={{}} atelier={false} />);
+  it('the rail: the same three tabs, Réglages apart at the bottom; its dot says why in its name', () => {
+    const { rerender } = render(<Rail route={{ name: 'rigs' }} active="rigs" badges={{}} />);
     const names = () => within(screen.getByRole('navigation')).getAllByRole('link').map(a => a.textContent);
-    expect(names()).toEqual([copy.nav.sessions, copy.nav.prs, copy.nav.rigs, copy.nav.settings]);
-    rerender(<Rail route={{ name: 'rigs' }} active="rigs" badges={{}} atelier />);
-    expect(names()).toEqual([copy.nav.sessions, copy.nav.prs, copy.nav.rigs, copy.nav.atelier, copy.nav.settings]);
+    expect(names()).toEqual([copy.nav.sessions, copy.nav.atelier, copy.nav.rigs, copy.nav.settings]);
     expect(screen.getByRole('link', { name: copy.nav.rigs })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('button', { name: 'Ledge' })).toBeNull();
+    expect(document.querySelector('[data-settings-dot]')).toBeNull();
+    rerender(<ShellProvider value={link({ settingsWhy: ['une routine t’attend'] })}><Rail route={{ name: 'connection' }} active="settings" badges={{}} /></ShellProvider>);
+    expect(screen.getByRole('link', { name: 'Réglages · une routine t’attend' })).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('[data-settings-dot]')).not.toBeNull();
   });
 
 

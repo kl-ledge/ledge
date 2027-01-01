@@ -82,7 +82,7 @@ export function AutoButton({ auto, className }: { auto: AutoMode; className: str
 
 /** What the choice does to the whole session, always under the buttons (a phone has no hover). */
 export const AutoLine = ({ bot }: { bot: string }) => (
-  <p className="flex items-start gap-1.5 text-small text-muted phone-side:text-[12px] phone-side:leading-4"><Gauge className="mt-0.5 size-[13px]" />{copy.autoMode.line(bot)}</p>
+  <p className="flex items-start gap-1.5 text-small text-muted phone-side:text-meta phone-side:leading-4"><Gauge className="mt-0.5 size-[13px]" />{copy.autoMode.line(bot)}</p>
 );
 
 export const AutoNotice = ({ problem }: { problem: AutoProblem | null }) => (problem ? <Notice title={copy.confirm[problem]} tone="warning" role="alert" /> : null);

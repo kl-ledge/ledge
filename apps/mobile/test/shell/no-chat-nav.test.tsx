@@ -29,7 +29,7 @@ describe('without the chat (#40 D6)', () => {
   it.each(['#/', '#/chat', '#/atoi'])('on a phone, %s opens Sessions, under three tabs and no Ledge tab', (hash) => {
     open(hash, false);
     expect(document.querySelector('[data-route]')).toHaveAttribute('data-route', 'sessions');
-    expect(within(nav()).getAllByRole('link').map(a => a.textContent?.replace(/\d+$/, ''))).toEqual([copy.nav.sessions, copy.nav.prs, copy.nav.rigs]);
+    expect(within(nav()).getAllByRole('link').map(a => a.textContent?.replace(/\d+$/, ''))).toEqual([copy.nav.sessions, copy.nav.atelier, copy.nav.rigs]);
     expect(within(nav()).getByRole('link', { name: copy.nav.sessions })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByLabelText('Question pour Ledge')).toBeNull();
   });

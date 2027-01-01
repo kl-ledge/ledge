@@ -25,30 +25,32 @@ const result = (op: string, status: 'applied' | 'rejected' | 'failed', reason?: 
 afterEach(() => { vi.unstubAllGlobals(); setReducedMotion(false, new MemoryStorage()); });
 
 describe('Réglages: the screen', () => {
-  it('is titled Réglages, and says what only the PC sets', () => {
-    const t = app('ready', { hash: '#/connection' });
+  it('« Connexion et sécurité » says what only the PC sets', () => {
+    const t = app('ready', { hash: '#/connection/link' });
     act(() => t.deliver(snap({ daemon: { settings: true, terminal: true } })));
-    expect(screen.getByRole('banner')).toHaveTextContent('Réglages');
-    expect(screen.getByRole('heading', { name: 'Réglés sur le PC' })).toBeInTheDocument();
-    expect(screen.getByText('Taper dans les terminaux').nextElementSibling).toHaveTextContent('Non autorisé');
+    expect(screen.getByRole('banner')).toHaveTextContent('Connexion et sécurité');
+    expect(screen.getByRole('heading', { name: 'Réglé sur le PC' })).toBeInTheDocument();
+    expect(screen.getByText('Taper dans les terminaux').parentElement!.nextElementSibling).toHaveTextContent('Non autorisé');
     expect(screen.getByText(/Un appareil ne peut pas élargir ses propres droits/)).toBeInTheDocument();
     // Nothing here changes the PC's mobile access, its machines or its projects: no control for them.
     expect(screen.queryByRole('switch', { name: 'Taper dans les terminaux' })).not.toBeInTheDocument();
   });
 
-  it('a PC without the settings: no kinds, no pause, no « Ledge » section', () => {
-    const t = app('ready', { hash: '#/connection' });
+  it('a PC without the settings: no kinds, no pause, no « Contexte max »', () => {
+    const t = app('ready', { hash: '#/connection/notifications' });
     act(() => t.deliver(snap({ daemon: {}, prefs: null, chat: true })));
-    expect(screen.getByRole('switch', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Notifications sur cet appareil' })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Le point de Ledge' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Ledge' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Décision à prendre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause d’une heure' })).not.toBeInTheDocument();
+    act(() => { globalThis.location.hash = '#/connection/usage'; });
     expect(screen.queryByRole('combobox', { name: 'Contexte max' })).not.toBeInTheDocument();
   });
 });
 
 describe('Réglages: notifications of this device', () => {
   it('only once they are on: « Décision à prendre » alone, and requests always said to notify (#40, card 8)', () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/notifications' });
     act(() => t.deliver(snap({ push: 'off' })));
     expect(screen.queryByRole('switch', { name: 'Décision à prendre' })).not.toBeInTheDocument();
     act(() => t.deliver(snap()));
@@ -57,12 +59,12 @@ describe('Réglages: notifications of this device', () => {
     // The point and Ledge's answers left with the chat.
     expect(screen.queryByRole('switch', { name: 'Le point de Ledge' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Réponse de Ledge' })).toBeNull();
-    expect(screen.getByText(/Les demandes d’accord et les questions des agents préviennent toujours/)).toBeInTheDocument();
+    expect(screen.getByText(/Les questions et les demandes d’accord préviennent toujours/)).toBeInTheDocument();
     expect(screen.getByText('Aucune notification sur cet appareil pendant ce temps.')).toBeInTheDocument();
   });
 
   it('the switch sends the whole settings with that kind off, the chat\'s two at the values a 0.73 PC expects (#62)', async () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/notifications' });
     act(() => t.deliver(snap()));
     fireEvent.click(screen.getByRole('switch', { name: 'Décision à prendre' }));
     const sent = t.of('device.prefs');
@@ -80,7 +82,7 @@ describe('Réglages: notifications of this device', () => {
       quietUntil: z.string().datetime().nullable(),
       chatTool: z.enum(['claude', 'codex', 'cursor', 'omp']).nullable()
     }).strict() }).strict();
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/notifications' });
     act(() => t.deliver(snap()));
     fireEvent.click(screen.getByRole('switch', { name: 'Décision à prendre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause d’une heure' }));
@@ -90,7 +92,7 @@ describe('Réglages: notifications of this device', () => {
   });
 
   it('a change the PC refuses is said, and the switch shows the PC\'s value again', async () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/notifications' });
     act(() => t.deliver(snap()));
     fireEvent.click(screen.getByRole('switch', { name: 'Décision à prendre' }));
     act(() => t.deliver(result(t.of('device.prefs')[0]!.op, 'rejected', 'invalid')));
@@ -102,7 +104,7 @@ describe('Réglages: notifications of this device', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-05T10:00:00'));
     try {
-      const t = app('ready', { hash: '#/connection' });
+      const t = app('ready', { hash: '#/connection/notifications' });
       act(() => t.deliver(snap()));
       fireEvent.click(screen.getByRole('button', { name: 'Pause d’une heure' }));
       expect(t.of('device.prefs')[0]!.prefs.quietUntil).toBe(new Date('2026-11-05T11:00:00').toISOString());
@@ -111,6 +113,18 @@ describe('Réglages: notifications of this device', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }));
       expect(t.of('device.prefs').at(-1)!.prefs.quietUntil).toBeNull();
     } finally { vi.useRealTimers(); }
+  });
+
+  it('a pause that starts is announced: the same live line says it, then says it is over', () => {
+    const t = app('ready', { hash: '#/connection/notifications' });
+    act(() => t.deliver(snap()));
+    const line = screen.getByText('Aucune notification sur cet appareil pendant ce temps.');
+    expect(line).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause d’une heure' }));
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent(/^En pause jusqu’à/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }));
+    expect(line).toHaveTextContent('Aucune notification sur cet appareil pendant ce temps.');
   });
 
   it('pauseEnd and shownUntil: an hour, four, tomorrow at 8:00, read as a time or « demain »', () => {
@@ -125,7 +139,7 @@ describe('Réglages: notifications of this device', () => {
 
 describe('Réglages: Ledge', () => {
   it('« Contexte max » shows the PC\'s threshold and sends a new one as context.set', async () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/usage' });
     act(() => t.deliver(snap({ contextNear: 0.75 })));
     const select = screen.getByRole('combobox', { name: 'Contexte max' });
     expect(select).toHaveValue('75');
@@ -139,7 +153,7 @@ describe('Réglages: Ledge', () => {
   });
 
   it('no « Agent du chat » any more: the chat left the phone (#40 PR 4)', () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/usage' });
     act(() => t.deliver(snap()));
     expect(screen.queryByRole('radiogroup', { name: 'Agent du chat' })).toBeNull();
     expect(screen.queryByText('Agent du chat')).toBeNull();
@@ -147,7 +161,7 @@ describe('Réglages: Ledge', () => {
 
 
   it('no chat on this PC: no choice of agent', () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/usage' });
     act(() => t.deliver(snap()));
     expect(screen.queryByRole('radiogroup', { name: 'Agent du chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Codex' })).not.toBeInTheDocument();
@@ -168,7 +182,7 @@ describe('Réglages: reduced motion', () => {
   });
 
   it('the switch of the screen turns it on', () => {
-    const t = app('ready', { hash: '#/connection' });
+    const t = app('ready', { hash: '#/connection/appearance' });
     act(() => t.deliver(snap()));
     fireEvent.click(screen.getByRole('switch', { name: 'Réduire les animations' }));
     expect(document.documentElement.dataset.motion).toBe('reduced');

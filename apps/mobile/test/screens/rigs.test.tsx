@@ -375,3 +375,17 @@ describe('the coordinator in place of the kernel (#163)', () => {
     expect(screen.queryByText(C.coordination.title)).toBeNull();
   });
 });
+
+describe('a rig\'s address on a phone that has no rigs', () => {
+  it.each(['#/rigs/ledge-dev', '#/kernel', '#/max'])('%s becomes the OpenRig tab, its bar at hand', async hash => {
+    open(hash, { rigs: false });
+    await waitFor(() => expect(globalThis.location.hash).toBe('#/rigs'));
+    expect(await screen.findByRole('link', { name: copy.nav.sessions })).toBeInTheDocument();
+  });
+
+  it('is kept while the PC has not answered yet, and the bar is there meanwhile', () => {
+    app('ready', { hash: '#/rigs/ledge-dev' });
+    expect(screen.getByRole('link', { name: copy.nav.sessions })).toBeInTheDocument();
+    expect(globalThis.location.hash).toBe('#/rigs/ledge-dev');
+  });
+});

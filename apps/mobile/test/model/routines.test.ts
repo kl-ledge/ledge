@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../src/copy';
 import type { RoutineField } from '@ledge/protocol';
-import { coveredIds, failureWhy, nextLine, routineGroups, routineItems, routinesEntry, scheduleView, sessionOf, whenText, wokenSessions } from '../../src/model/routines';
+import { coveredIds, failureWhy, nextLine, routineAlert, routineGroups, routineItems, routinesEntry, scheduleView, sessionOf, whenText, wokenSessions } from '../../src/model/routines';
 import { openDecisions } from '../../src/model/tasks';
 import { session } from './fixtures';
 import { at, NOW, oneShot, pointHebdo, routine, routineTask, veille } from './routine-fixtures';
@@ -78,6 +78,16 @@ describe('the list', () => {
     expect(routinesEntry([routine(), veille(), pointHebdo(), oneShot('r000002', 'x', '2026-11-19T16:00', { state: 'done' })], NOW)).toEqual({ count: 3, next: '13:30', flagged: 2 });
     expect(routinesEntry([routine({ nextRun: at(24, 9, 0) })], NOW).next).toBe('demain 09:00');
     expect(routinesEntry([], NOW)).toEqual({ count: 0, next: null, flagged: 0 });
+  });
+
+  it('a change proposed on a routine already running or paused waits for the person too', () => {
+    for (const state of ['enabled', 'paused'] as const) {
+      const r = routine({ state, proposed: true });
+      expect(routineAlert([r])).toBe('waits');
+      expect(routinesEntry([r], NOW).flagged).toBe(1);
+      expect(routineGroups([pointHebdo({ state: 'enabled', name: 'a' }), r]).recurring[0]).toBe(r);
+    }
+    expect(routineAlert([routine({ state: 'done', proposed: true })])).toBeNull();
   });
 
   it('a routine’s session is found by its name, the live one first; the clock goes on every session a live routine wakes', () => {

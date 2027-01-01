@@ -32,14 +32,14 @@ export function SlashList({ listing, query, matches, tool, name, onPick }: {
             <li key={c.name} className="border-t border-line first:border-t-0">
               <button
                 type="button" disabled={blocked} onMouseDown={e => e.preventDefault()} onClick={() => onPick(c)}
-                className="flex min-h-[52px] w-full flex-col justify-center rounded-[10px] px-2.5 py-1.5 text-left enabled:active:bg-raised"
+                className="flex min-h-[52px] w-full flex-col justify-center rounded-card px-2.5 py-1.5 text-left enabled:active:bg-raised"
               >
-                <span className={`font-mono text-[14px] leading-5 ${blocked ? 'text-muted' : ''}`}>
+                <span className={`font-mono text-small leading-5 ${blocked ? 'text-muted' : ''}`}>
                   /{m.at >= 0 && q > 0 ? <>{m.shown.slice(0, m.at)}<mark className="bg-transparent font-semibold text-fg underline underline-offset-2">{m.shown.slice(m.at, m.at + q)}</mark>{m.shown.slice(m.at + q)}</> : m.shown}
-                  {c.argumentHint && <span className="text-[12px] text-muted"> {c.argumentHint}</span>}
-                  {tag && <span className={`ml-1.5 font-sans text-[10.5px] ${c.source === 'project' ? 'text-info' : 'text-muted'}`}>{tag}</span>}
+                  {c.argumentHint && <span className="text-meta text-muted"> {c.argumentHint}</span>}
+                  {tag && <span className={`ml-1.5 font-sans text-meta ${c.source === 'project' ? 'text-info' : 'text-muted'}`}>{tag}</span>}
                 </span>
-                <span className={`truncate text-[12px] leading-4 ${blocked ? 'text-attention' : 'text-muted'}`}>{blocked ? C.blocked[c.blocked!] : c.description}</span>
+                <span className={`truncate text-meta ${blocked ? 'text-attention' : 'text-muted'}`}>{blocked ? C.blocked[c.blocked!] : c.description}</span>
               </button>
             </li>
           );

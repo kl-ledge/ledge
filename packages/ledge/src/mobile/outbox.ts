@@ -7,6 +7,8 @@ import { pad } from './pad.js';
 /** One device's queue is cut, and its owner asked to resync, past either bound. */
 const QUEUE_MESSAGES_MAX = 300;
 const QUEUE_BYTES_MAX = 8 * 1_048_576;
+/** Of the window, what the pieces of mockups may take, all devices together: three of them. The rest stays for the conversation. */
+const BULK_BYTES = 2.75 * 1_048_576;
 
 export interface Outbox {
   /**
@@ -23,7 +25,7 @@ export interface Outbox {
   close(): void;
 }
 
-interface Item { key?: string; text: string; cost: number; priority?: true }
+interface Item { key?: string; text: string; cost: number; priority?: true; /** A piece of a mockup: it waits for its share of the window, and never holds another message back. */ bulk?: true }
 
 /** Base64 of the sealed text plus the frame envelope. */
 const costOf = (padded: string) => Math.ceil(Buffer.byteLength(padded, 'utf8') * 4 / 3) + 256;
@@ -36,11 +38,13 @@ export function createOutbox(opts: {
   now?: () => number;
   frames?: number;
   bytes?: number;
+  bulkBytes?: number;
   windowMs?: number;
 }): Outbox {
   const now = opts.now ?? (() => performance.now());
   const frames = opts.frames ?? 200;
   const bytes = opts.bytes ?? 4 * 1_048_576;
+  const bulkMax = opts.bulkBytes ?? BULK_BYTES;
   const windowMs = opts.windowMs ?? 10_000;
 
   const queues = new Map<string, Item[]>();
@@ -48,8 +52,9 @@ export function createOutbox(opts: {
   /** Devices with something queued, in turn order. */
   const turn: string[] = [];
   /** Sends started inside the window, oldest first. */
-  let window: Array<{ at: number; cost: number }> = [];
+  let window: Array<{ at: number; cost: number; bulk: boolean }> = [];
   let windowBytes = 0;
+  let windowBulk = 0;
   let running = false;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -72,32 +77,50 @@ export function createOutbox(opts: {
 
   const prune = () => {
     const limit = now() - windowMs;
-    while (window.length > 0 && window[0]!.at <= limit) windowBytes -= window.shift()!.cost;
+    while (window.length > 0 && window[0]!.at <= limit) {
+      const w = window.shift()!;
+      windowBytes -= w.cost;
+      if (w.bulk) windowBulk -= w.cost;
+    }
+  };
+
+  const fits = (item: Item): boolean => window.length < frames && (window.length === 0 || windowBytes + item.cost <= bytes)
+    && (!item.bulk || windowBulk === 0 || windowBulk + item.cost <= bulkMax);
+  /** What goes now: the next device's oldest message. Only a piece of a mockup that has to wait lets another go before it, behind it in
+   *  its queue or on the next device; null when everything waits. */
+  const next = (): { deviceId: string; item: Item } | null => {
+    for (const deviceId of turn) {
+      for (const item of queues.get(deviceId)!) {
+        if (fits(item)) return { deviceId, item };
+        if (!item.bulk) return null;
+      }
+    }
+    return null;
   };
 
   const pump = async () => {
-    if (running || closed || timer !== null) return;
+    if (running || closed) return;
     running = true;
     try {
       while (!closed && turn.length > 0) {
         prune();
-        const deviceId = turn[0]!;
-        const queue = queues.get(deviceId)!;
-        const item = queue[0]!;
-        const full = window.length >= frames || (window.length > 0 && windowBytes + item.cost > bytes);
-        if (full) {
+        const ready = next();
+        if (!ready) {
           const wait = Math.max(1, window[0]!.at + windowMs - now());
-          timer = setTimeout(() => { timer = null; void pump(); }, wait);
+          timer ??= setTimeout(() => { timer = null; void pump(); }, wait);
           return;
         }
-        queue.shift();
+        if (timer) { clearTimeout(timer); timer = null; }
+        const { deviceId, item } = ready, queue = queues.get(deviceId)!;
+        queue.splice(queue.indexOf(item), 1);
         queuedBytes.set(deviceId, (queuedBytes.get(deviceId) ?? 0) - item.cost);
         // Served in turn: this device goes to the back if it has more, and leaves if not.
-        turn.shift();
+        turn.splice(turn.indexOf(deviceId), 1);
         if (queue.length > 0) turn.push(deviceId);
         else clear(deviceId);
-        window.push({ at: now(), cost: item.cost });
+        window.push({ at: now(), cost: item.cost, bulk: item.bulk === true });
         windowBytes += item.cost;
+        if (item.bulk) windowBulk += item.cost;
         let ok = false;
         sending = deviceId;
         try { ok = await opts.send(deviceId, item.text); } catch { ok = false; }
@@ -115,7 +138,7 @@ export function createOutbox(opts: {
     }
   };
 
-  const enqueue = (deviceId: string, text: string, key: string | undefined, priority = false, last = false) => {
+  const enqueue = (deviceId: string, text: string, key: string | undefined, priority = false, last = false, bulk = false) => {
     const cost = costOf(text);
     let queue = queues.get(deviceId);
     let at = key === undefined ? -1 : (queue?.findIndex((q) => q.key === key) ?? -1);
@@ -126,7 +149,7 @@ export function createOutbox(opts: {
     }
     if (queue && at >= 0) {
       queuedBytes.set(deviceId, (queuedBytes.get(deviceId) ?? 0) - queue[at]!.cost + cost);
-      queue[at] = { key, text, cost, ...(queue[at]!.priority ? { priority: true as const } : {}) };
+      queue[at] = { key, text, cost, ...(queue[at]!.priority ? { priority: true as const } : {}), ...(bulk ? { bulk: true as const } : {}) };
     } else {
       queue ??= [];
       // An answer to the phone goes ahead of the updates, behind the answers already waiting.
@@ -134,7 +157,7 @@ export function createOutbox(opts: {
         let i = 0;
         while (queue[i]?.priority) i++;
         queue.splice(i, 0, { key, text, cost, priority: true });
-      } else queue.push({ key, text, cost });
+      } else queue.push({ key, text, cost, ...(bulk ? { bulk: true as const } : {}) });
       queues.set(deviceId, queue);
       queuedBytes.set(deviceId, (queuedBytes.get(deviceId) ?? 0) + cost);
       if (!turn.includes(deviceId)) turn.push(deviceId);
@@ -159,7 +182,7 @@ export function createOutbox(opts: {
         enqueue(deviceId, err, `too_large:${msg.type}`, true);
         return;
       }
-      enqueue(deviceId, padded, key, msg.type === 'operation.result' || msg.type === 'error', o?.last === true);
+      enqueue(deviceId, padded, key, msg.type === 'operation.result' || msg.type === 'error', o?.last === true, msg.type === 'mockup.data');
     },
     queued: (deviceId, key) => queues.get(deviceId)?.some(q => q.key === key) ?? false,
     drop(deviceId) { clear(deviceId); settle(); },

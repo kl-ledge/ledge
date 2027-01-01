@@ -1,26 +1,32 @@
 import { CONTEXT_NEAR, type PhoneSession } from '@ledge/protocol';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { parseReply } from '@ledge/ui/reply/parse';
 import { copy } from '../copy';
 import { headline } from '../model/requests';
-import { composerState, messagesOf, shellCommand, TAKEN_WINDOW, threadItems, toolNames, type ThreadItem, type ToolLine } from '../model/thread';
+import { composerState, messagesOf, shellCommand, TAKEN_WINDOW, threadItems, type ThreadItem } from '../model/thread';
 import { cardMode } from '../model/cards';
 import { outcomeFor } from '../model/requestOutcome';
 import type { InboxItem } from '../model/requests';
-import { dotOf } from '../model/sessions';
-import { DetailHeader } from '../ui/kit/Controls';
+import { useMockups, useSessionMockups } from '../mockups/context';
+import { useHeadRoom } from '../chat/headRoom';
+import { MockupsButton, SessionMockupCards } from '../mockups/Tiles';
 import { MeText } from '../ui/PastedText';
+import { askedInWords, waitsForYou } from '../agents/standing';
+import { Actions, Live } from '../chat/Actions';
+import { ChatHead } from '../chat/ChatHead';
+import { factsOf } from '../chat/facts';
+import { useThreadScroll } from '../chat/useThreadScroll';
+import { ChatCardView, CommandChip, MessageBubble } from '../chat/Cards';
 import { SessionCard } from './cards/SessionCard';
 import { usePlatform } from './device';
 import { modelOff, SessionMore } from './SessionMore';
-import { href } from '../router';
-import { loadDraft, markCleared, saveDraft, takeFocus, wasCleared } from '../state/drafts';
+import { href, type Route } from '../router';
+import { loadDraft, onDraft, markCleared, saveDraft, takeFocus, wasCleared } from '../state/drafts';
 import { isLive, lostForGood } from '../state/operations';
-import type { ForgeStore } from '../state/forge';
 import { useMobile, type MobileStore } from '../state/store';
 import { useNow } from '../useNow';
 import { footLimit, indicators, tokenCount } from '../model/usage';
-import { useWide, useWideSide } from '../ui/layout';
+import { useWide } from '../ui/layout';
 import { physicalKeyboard } from '../ui/MessageField';
 import { windowLabel } from '../ui/Limits';
 import { BackLink, LinkStatus, linkView } from '../ui/Header';
@@ -31,19 +37,15 @@ import { RigItem } from '../ui/RigThread';
 import { TaskCard } from '../ui/TaskCard';
 import { PhoneThumbs } from '../ui/PhoneThumbs';
 import { useAttachments } from '../ui/useAttachments';
-import { Checklist } from './Checklist';
 import { startedHere } from './launchStarted';
 import { Reply, replyFailure, replyProblem } from './Reply';
 import { AdoptFoot, AdoptToast, adoptShown } from './SessionAdopt';
-import { ChangeSheet, SessionModelChip, SessionModelNote, available as modelSwitchable } from './SessionModel';
+import { ChangeSheet, SessionModelNote, available as modelSwitchable } from './SessionModel';
 import { EndErrorNotice, EndFooter, EndSheet } from './SessionClose';
-import { closeHeld, endedAtLabel, endingOf, lastEndOp, resumeHeld } from '../model/sessionEnd';
+import { closeHeld, endingOf, lastEndOp, resumeHeld } from '../model/sessionEnd';
 import { buttonClass, iconButtonClass } from '../ui/Button';
 import { Icon } from '../ui/icons';
 import { ShellCard } from '../ui/ShellCard';
-import { PrChip } from './prs/forgeMarks';
-import { SessionName } from '@ledge/ui/ui/SessionName';
-
 
 function AgentReply({ text }: { text: string }) {
   const doc = useMemo(() => parseReply(text), [text]);
@@ -51,34 +53,6 @@ function AgentReply({ text }: { text: string }) {
 }
 
 const Cut = ({ align }: { align: 'start' | 'end' }) => <div className={`text-meta text-muted ${align === 'end' ? 'text-right' : ''}`}>{copy.thread.cut}</div>;
-
-const MARK: Record<ToolLine['status'], { glyph: string; tone: string }> = {
-  success: { glyph: '✓', tone: 'text-ok' }, running: { glyph: '●', tone: 'text-info' }, failed: { glyph: '✕', tone: 'text-danger-fg' }, unknown: { glyph: '·', tone: 'text-muted' }
-};
-
-/** The tools run in a row, folded (m2-sessions.html §3): « 4 outils · Read, Write, Edit, Bash »; open, one line each, the one running in blue. */
-function Tools({ tools }: { tools: ToolLine[] }) {
-  const [open, setOpen] = useState(false);
-  const S = copy.sessions;
-  return (
-    <div className="rounded-lg border border-line font-mono text-small leading-4 text-muted">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex h-[34px] w-full items-center gap-1.5 px-2.5 text-left font-sans text-[12.5px]">
-        <Icon name="chevron" className={`size-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
-        <span className="min-w-0 truncate">{open ? S.tools(tools.length) : S.toolsNamed(tools.length, toolNames(tools).join(', '))}</span>
-      </button>
-      {open && (
-        <ul className="pb-2">
-          {tools.map(t => (
-            <li key={t.id} className="flex gap-1.5 px-2.5 py-[3px]">
-              <span aria-label={S.toolStatus[t.status]} role="img" className={MARK[t.status].tone}>{MARK[t.status].glyph}</span>
-              <span className="min-w-0 [overflow-wrap:anywhere]"><b className="font-medium text-fg">{t.name}</b> {t.label}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** The request waiting, as its card at the thread's foot (§3, Q19): decided here, « Toujours » where the agent offers it. */
 function ThreadRequest({ store, item, onReconnect, keys }: { store: MobileStore; item: InboxItem; onReconnect?: (() => void) | undefined; keys: boolean }) {
@@ -97,9 +71,9 @@ function ThreadRequest({ store, item, onReconnect, keys }: { store: MobileStore;
 }
 
 /** `inPanel`: in the Atelier's panel, a request opens there, to be decided without leaving the Atelier. */
-function Bubble({ item, store, storage, inPanel = false, onReconnect, keys = false }: { item: ThreadItem; store: MobileStore; storage?: Storage | undefined; inPanel?: boolean; onReconnect?: (() => void) | undefined; /** A wide screen: Y / N decide the request at the foot. */ keys?: boolean }) {
+function Bubble({ item, store, storage, inPanel = false, onReconnect, keys = false, of, sessions }: { item: ThreadItem; /** The session whose thread this is. */ of: PhoneSession; sessions: ReadonlyMap<string, PhoneSession>; store: MobileStore; storage?: Storage | undefined; inPanel?: boolean; onReconnect?: (() => void) | undefined; /** A wide screen: Y / N decide the request at the foot. */ keys?: boolean }) {
   switch (item.kind) {
-    case 'tools': return <Tools tools={item.tools} />;
+    case 'tools': return <Actions tools={item.tools} />;
     case 'time': return <div className="text-center font-mono text-meta text-muted">{item.label}</div>;
     case 'rig-message': case 'rig-task': case 'rig-notice': case 'rig-fold': case 'rig-unreadable': case 'rig-raw': return <RigItem e={item} storage={storage} store={store} />;
     case 'me': {
@@ -107,7 +81,7 @@ function Bubble({ item, store, storage, inPanel = false, onReconnect, keys = fal
       const refs = item.images ?? (item.attachments ?? []).flatMap(id => store.knownImage(id) ?? []);
       return (
       <div className="flex flex-col items-end gap-1">
-        {item.text && <MeText text={item.text} />}
+        {item.text && (item.command ? <CommandChip text={item.text.trim()} /> : <MeText text={item.text} />)}
         <PhoneThumbs store={store} refs={refs} align="end" />
         {item.cut && <Cut align="end" />}
         {item.delivery && (
@@ -119,20 +93,22 @@ function Bubble({ item, store, storage, inPanel = false, onReconnect, keys = fal
       );
     }
     case 'agent': return (
-      <div className="flex flex-col items-start gap-1">
-        <article aria-label={copy.thread.agentLabel} className="max-w-[94%] rounded-2xl rounded-bl-[4px] border border-line bg-surface p-3.5 text-body [overflow-wrap:anywhere]">
+      <div className="flex flex-col gap-1">
+        <article aria-label={copy.thread.agentLabel} className="say">
           <AgentReply text={item.text} />
         </article>
         {item.cut && <Cut align="start" />}
       </div>
     );
+    case 'card': return <ChatCardView card={item.card} at={item.at} cut={item.cut} of={of} store={store} />;
+    case 'sent': return <MessageBubble face={{ from: of.name, to: copy.chat.to(item.to), text: item.text }} at={item.at} cut={item.cut} note={item.failed ? copy.chat.notDelivered : item.waits ? (item.waits.machine ? copy.chat.held(item.waits.machine) : copy.chat.sending) : undefined} noteTone={item.failed || item.waits?.machine ? 'attention' : 'muted'} sessions={sessions} />;
     case 'task': return <TaskCard task={item.task} cut={item.cut} />;
     case 'shell': return <ShellCard item={item} />;
     case 'capture': {
       const first = item.images[0];
       return (
         <div className="flex flex-col items-start gap-1">
-          <div className="text-meta text-muted"><span aria-hidden>✓</span> <span>{item.label}</span>{first && <> <span className="font-mono">{first.width}×{first.height}</span></>}</div>
+          {item.label && <div className="text-meta text-muted"><span aria-hidden>✓</span> <span>{item.label}</span>{first && <> <span className="font-mono">{first.width}×{first.height}</span></>}</div>}
           <PhoneThumbs store={store} refs={item.images} align="start" />
         </div>
       );
@@ -155,28 +131,31 @@ function Bubble({ item, store, storage, inPanel = false, onReconnect, keys = fal
  * Open, the session is watched (the PC pushes its new items) and marked read up to the last item shown.
  */
 /** A thread opened in the Atelier's panel (docs/mockups/ledge-ipad-atelier.html, choice A): no « Retour », but « Plein écran » and ×. */
-export interface ThreadPanel { onClose(): void }
+export interface ThreadPanel {
+  onClose(): void;
+  /** The screen the panel showed before this thread (a mission): « Retour » leads there. */ back?: Route;
+  /** A request is decided in the thread, as on its own screen, not on the Atelier's. */ inline?: boolean;
+}
 
 /** The panel's own buttons: « Plein écran » leads to the thread's screen, × closes the panel. */
-function PanelButtons({ sessionId, panel }: { sessionId: string; panel: ThreadPanel }) {
+function PanelButtons({ sessionId, panel, full = true }: { sessionId: string; panel: ThreadPanel; /** False: « Plein écran » is in « Plus d'actions ». */ full?: boolean }) {
   return (
     <>
-      <a href={href({ name: 'thread', sessionId })} aria-label={copy.atelier.fullScreen} title={copy.atelier.fullScreen} className={iconButtonClass({ variant: 'outline' })}><Icon name="external" /></a>
+      {full && <a data-spare="0" href={href({ name: 'thread', sessionId })} aria-label={copy.atelier.fullScreen} title={copy.atelier.fullScreen} className={iconButtonClass({ variant: 'outline' })}><Icon name="external" /></a>}
       <button type="button" onClick={panel.onClose} aria-label={copy.atelier.closePanel} title={copy.atelier.closeTitle} className={iconButtonClass({})}><Icon name="close" /></button>
     </>
   );
 }
 
-export function Thread({ store, sessionId, storage, onReconnect, panel, forge }: { store: MobileStore; sessionId: string; storage?: Storage; onReconnect?: () => void; panel?: ThreadPanel; forge?: ForgeStore | null }) {
+export function Thread({ store, sessionId, storage, onReconnect, panel }: { store: MobileStore; sessionId: string; storage?: Storage; onReconnect?: () => void; panel?: ThreadPanel }) {
   const state = useMobile(store);
   const now = useNow();
   const wide = useWide();
-  // Upright, the thread takes the phone's head and foot (t-tablette.html §2, Q92); the keys and the composer's hint stay.
-  const side = useWideSide();
   const session = state.sessions.get(sessionId);
   const thread = state.threads.get(sessionId);
   const { fresh, ops } = state;
   const [draft, setDraft] = useState(() => loadDraft(sessionId, storage));
+  useEffect(() => onDraft((id, t) => { if (id === sessionId) setDraft(t); }), [sessionId]);
   // « Répondre » on an OpenRig message brought the person here: the composer takes the focus, after its prefix.
   const [focusOnOpen] = useState(() => takeFocus(sessionId));
   const [refused, setRefused] = useState(false);
@@ -236,36 +215,22 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
   const sessionState = session?.state;
   useEffect(() => { if (last?.phase === 'applied' && sessionState && sessionState !== 'idle') setReacted(last.op); }, [sessionState, last?.phase, last?.op]);
 
-  const scroller = useRef<HTMLElement>(null);
   const gone = thread?.status === 'gone';
   const items = session && !gone ? threadItems(thread?.items ?? [], session, ops, now, thread?.cut ?? [], state.sessions, state.device?.id ?? null) : [];
-  const end = items.at(-1)?.key;
-  // The thread opens at its foot, or where « Terminal » left it (Comportements). It follows what comes while the person reads
-  // the foot; scrolled up, nothing moves, and a request arriving is told by « Demande en bas ».
-  const atFoot = useRef(true);
-  const [below, setBelow] = useState(false);
-  const toFoot = () => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; atFoot.current = true; setBelow(false); };
-  const shown = useRef(false);
+  const live = !!session && fresh && session.state === 'working' && !session.pending;
+  const mockups = useSessionMockups(session), desk = useMockups();
+  // In a tablet's narrow panel, what does not fit beside the agent's state is in « Plus d'actions ».
+  const head = useRef<HTMLElement>(null), spared = useHeadRoom(head, !!panel && wide, mockups.length > 0 ? 2 : 1);
+  // The mockups it wrote show under its last words while it waits for an answer, above its question.
+  const showAt = session && mockups.length > 0 && waitsForYou(session, asked[0]) ? items.filter(i => i.kind === 'agent').at(-1)?.key : undefined;
+  const scroll = useThreadScroll({ sessionId, items, ready: thread?.status === 'ready', version: thread?.items, live, extra: showAt ? 'mockups' : '' });
+  // Written from a mockup over the chat, a message shows here too.
+  const lastOp = useRef(last?.op);
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el || items.length === 0) return;
-    if (!shown.current) {
-      shown.current = true;
-      const kept = keptScroll.get(sessionId);
-      keptScroll.delete(sessionId);
-      if (kept !== undefined) { el.scrollTop = kept; atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOOT_SLACK; return; }
-    }
-    if (atFoot.current) toFoot();
-    else if (items.at(-1)?.kind === 'awaiting') setBelow(true);
-  // The thread's items too: a reply that grows in place, or a tool joining its folded group, keeps its key and the count.
+    if (last && last.op !== lastOp.current) scroll.toFoot();
+    lastOp.current = last?.op;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [end, items.length, thread?.items]);
-  const onScroll = () => {
-    const el = scroller.current;
-    if (!el) return;
-    atFoot.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOOT_SLACK;
-    if (atFoot.current) setBelow(false);
-  };
+  }, [last?.op]);
 
   if (!session || gone) {
     const waiting = !gone && !fresh && state.syncedAt === null;
@@ -273,13 +238,15 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
       <>
         <header className="flex-none border-b border-line pt-2 pb-3">
           <div className="flex items-center gap-2.5">
-            {!panel && <BackLink fallback={{ name: 'sessions' }} label={copy.thread.back} />}
+            {(!panel || panel.back) && <BackLink fallback={panel?.back ?? { name: 'sessions' }} label={panel ? copy.nav.back : copy.thread.back} />}
             <span className="min-w-0 flex-1 truncate">{copy.thread.title}</span>
             <LinkStatus link={linkView(state)} />
             {panel && <button type="button" onClick={panel.onClose} aria-label={copy.atelier.closePanel} title={copy.atelier.closeTitle} className={iconButtonClass({})}><Icon name="close" /></button>}
           </div>
         </header>
         <main className="min-h-0 flex-1 pt-7 text-body text-muted" role="status">{waiting ? copy.thread.loading : copy.thread.unknown}</main>
+        {/* What it put to the person outlives it: it is answered here all the same. */}
+        {(asked.length > 0 || answered !== null) && <TaskFoot store={store} asker={asked[0]?.giverName ?? copy.thread.title} tasks={asked} sent={answered} onSent={setAnswered} />}
       </>
     );
   }
@@ -289,6 +256,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
   const open = last !== undefined && isLive(last.phase) && !lost;
   const takenNow = last?.phase === 'applied' && reacted !== last.op && session.state === 'idle' && !session.pending && now - Date.parse(last.at) < TAKEN_WINDOW;
   const composer = composerState(session, fresh ? 'ready' : 'pc_offline', open || takenNow);
+  const placeholder = composer.enabled && askedInWords(session) ? copy.chat.answerTo(session.name) : composer.placeholder;
   const failed = last && (last.phase === 'rejected' || last.phase === 'failed' || last.phase === 'uncertain')
     && (last.phase === 'uncertain' || draft.trim() === last.message.text) ? replyFailure(last) : null;
   const error = refused && !failed ? { title: copy.thread.composer.failTitle, body: copy.thread.composer.lost } : failed;
@@ -303,6 +271,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
     setCleared(endOp);
     const ids = command ? [] : images.ids();
     const taken = command ? [] : images.clear();
+    scroll.follow();
     const sent = store.reply(sessionId, text, ids.length ? { attachments: ids } : {});
     if (!sent && taken.length) images.putBack(taken);
     else if (sent && taken.length) takenAtSend.current.set(sent, taken);
@@ -321,20 +290,19 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
   const openSheet = (mode: 'close' | 'resume') => { setCleared(endOp); setSent(false); setSheet(mode); };
   // An OMP seat launched by OpenRig has no thread Ledge reads: in the panel, its terminal instead (as on Desktop).
   const omp = !!panel && session.tool === 'omp';
-  const dot = dotOf(session);
+  const threshold = state.device?.contextNear ?? CONTEXT_NEAR;
+  const { context } = indicators(session, now, threshold);
   const startedIn = startedHere(sessionId, storage);
-  const endedAt = session.state === 'exited' && session.exitedAt ? copy.sessions.line.ended(endedAtLabel(session.exitedAt, now)) : undefined;
-  // A wide screen's head on its side also says where the session works (§10): its project and its branch.
-  const where = side ? [session.project, session.branch].filter(Boolean).join(' · ') || undefined : undefined;
 
   return (
     <>
-      <DetailHeader
-        back={panel ? <span className="w-2.5" /> : <BackLink fallback={{ name: 'sessions' }} label={copy.thread.back} />}
-        tool={session.tool} name={<SessionName session={session} nameClassName="font-normal text-muted" />} dot={dot} pulse={dot === 'work' && fresh} sub={endedAt ?? where} under={!side && !!endedAt}
-        more={<>
-          {panel ? <PanelButtons sessionId={sessionId} panel={panel} /> : <ViewToggle sessionId={sessionId} current="thread" onLeave={() => { if (scroller.current) keptScroll.set(sessionId, scroller.current.scrollTop); }} />}
-          <button type="button" aria-haspopup="dialog" aria-label={copy.sessions.moreOf(session.name)} title={copy.sessions.more} onClick={() => setMore(true)} className={iconButtonClass({ className: more ? 'bg-raised text-fg' : 'text-muted' })}>
+      <ChatHead
+        ref={head} session={session} decision={asked[0]} now={now} fresh={fresh}
+        back={panel?.back ? <BackLink fallback={panel.back} label={copy.nav.back} /> : panel ? <span className="w-2.5 tablet:hidden" /> : <BackLink fallback={{ name: 'sessions' }} label={copy.thread.back} />}
+        actions={<>
+          {spared < 2 && <MockupsButton session={session} items={mockups} />}
+          {panel && <PanelButtons sessionId={sessionId} panel={panel} full={spared < 1} />}
+          <button type="button" data-more="" aria-haspopup="dialog" aria-label={copy.sessions.moreOf(session.name)} title={copy.sessions.more} onClick={() => setMore(true)} className={iconButtonClass({ className: more ? 'bg-raised text-fg' : 'text-muted' })}>
             <Icon name="more" />
           </button>
         </>}
@@ -346,38 +314,44 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
           <a href={href({ name: 'terminal', sessionId })} className={buttonClass({ variant: 'primary' })}><Icon name="terminal" />{copy.atelier.ompTerminal}</a>
         </main>
       ) : <>
-      <main ref={scroller} onScroll={onScroll} aria-label={copy.thread.log(session.name)} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain pt-5 pb-4 phone-side:pt-3 phone-side:pb-3">
-        {state.daemon?.checklist && state.checklists.get(sessionId) && <Checklist checklist={state.checklists.get(sessionId)!} current={session?.checklist?.current} />}
+      <main ref={scroll.main} onScroll={scroll.onScroll} onClickCapture={scroll.onClick} onFocusCapture={scroll.onFocus} aria-label={copy.thread.log(session.name)} className="talk bleed">
         {thread?.more && <p className="text-center text-meta text-muted">{copy.thread.more}</p>}
         {/* A session this phone launched starts with where it sits (m2-sessions.html §9, design-ux Q77). */}
-        {!thread?.more && startedIn !== null && <p className="flex items-center gap-2 text-[12px] text-muted before:h-px before:flex-1 before:bg-line before:content-[''] after:h-px after:flex-1 after:bg-line after:content-['']">{copy.launch.started(session.name, startedIn)}</p>}
+        {!thread?.more && startedIn !== null && <p className="flex items-center gap-2 text-meta text-muted before:h-px before:flex-1 before:bg-line before:content-[''] after:h-px after:flex-1 after:bg-line after:content-['']">{copy.launch.started(session.name, startedIn)}</p>}
         {!ready && items.length === 0 && <p className="text-center text-meta text-muted" role="status">{fresh ? copy.thread.loading : copy.thread.unavailable}</p>}
         {ready && items.length === 0 && <p className="text-center text-meta text-muted">{copy.thread.empty}</p>}
-        {items.map(it => <Bubble key={it.key} item={it} store={store} storage={storage} inPanel={!!panel} onReconnect={onReconnect} keys={wide && !panel} />)}
+        {items.map(it => <Fragment key={it.key}><div data-item={it.key} className="talk-item"><Bubble item={it} store={store} storage={storage} inPanel={!!panel && !panel.inline} onReconnect={onReconnect} keys={wide && !panel} of={session} sessions={state.sessions} /></div>{it.key === showAt && <div data-item="mockups" className="talk-item"><SessionMockupCards session={session} items={mockups} /></div>}</Fragment>)}
+        {live && <Live session={session} />}
       </main>
-      {below && (
+      {scroll.below && (
         <div className="relative h-0">
-          <button type="button" onClick={toFoot} className="absolute bottom-3 left-1/2 inline-flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-fg shadow-sm">
+          <button type="button" onClick={scroll.toFoot} className="tap absolute bottom-3 left-1/2 inline-flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-small font-medium text-fg shadow-sm">
             <Icon name="down" className="size-4" />{copy.sessions.requestBelow}
           </button>
         </div>
       )}
+      {context?.near && ending.kind === 'open' && <p role="status" className="flex-none pb-1.5 text-center text-meta text-attention">{copy.chat.full(context.pct)}</p>}
       {/* A decision still waits once the session ended: its foot stays, above « Session terminée » (design-ux, 19:43Z). */}
-      {ending.kind !== 'open' && (asked.length > 0 || answered !== null) && <TaskFoot store={store} session={session} tasks={asked} sent={answered} onSent={setAnswered} />}
+      {ending.kind !== 'open' && (asked.length > 0 || answered !== null) && <TaskFoot store={store} asker={session.name} tasks={asked} sent={answered} onSent={setAnswered} />}
       {adoptFoot
         ? <AdoptFoot store={store} session={session} onResume={() => openSheet('resume')} />
         : ending.kind === 'open' && (asked.length > 0 || answered !== null)
-        ? <TaskFoot store={store} session={session} tasks={asked} sent={answered} onSent={setAnswered} />
+        ? <TaskFoot store={store} asker={session.name} tasks={asked} sent={answered} onSent={setAnswered} />
         : ending.kind === 'open'
-        ? <Reply name={session.name} tool={session.tool} focusAtEnd={focusOnOpen} composer={wide && physicalKeyboard() ? { ...composer, placeholder: `${composer.placeholder} · ${copy.sessions.keysHint}` } : composer} draft={draft} onDraft={changeDraft} onSend={send} fresh={fresh} taken={takenNow} checking={last?.phase === 'uncertain' && fresh && !lost} error={error} onReconnect={onReconnect} images={images} dialog={dialog}
+        ? <Reply name={session.name} tool={session.tool} focusAtEnd={focusOnOpen} composer={wide && physicalKeyboard() ? { ...composer, placeholder: `${placeholder} · ${copy.sessions.keysHint}` } : { ...composer, placeholder }} draft={draft} onDraft={changeDraft} onSend={send} fresh={fresh} taken={takenNow} checking={last?.phase === 'uncertain' && fresh && !lost} error={error} onReconnect={onReconnect} images={images} dialog={dialog}
           {...(state.daemon?.commands && session.tool === 'claude' && !session.readOnly ? { slash: { tool: copy.tools[session.tool], listing: state.commands[sessionId], ask: () => store.requestCommands(sessionId) } } : {})}
           alert={endError && <EndErrorNotice error={endError} fresh={fresh} onRetry={() => openSheet('close')} onReconnect={onReconnect} />}
-          {...(modelSwitchable(state.daemon, session) ? { lead: <SessionModelChip store={store} session={session} />, leadNote: <SessionModelNote store={store} session={session} /> } : {})} />
+          note={<SessionModelNote store={store} session={session} />} />
         : <EndFooter key={ending.kind} ending={ending.kind === 'ended' && ending.error?.op === cleared ? { ...ending, error: null } : ending} name={session.name} canResume={closable} resumeHeld={resumeHeld(session, ops, boot, now)} readOnly={!!session.readOnly} fresh={fresh} focus={sent} onResume={() => openSheet('resume')} onReconnect={onReconnect} />}
       <AdoptToast store={store} />
-      <SessionFoot store={store} forge={forge} session={session} wide={side} threshold={state.device?.contextNear ?? CONTEXT_NEAR} onModel={() => setModel(true)} />
       </>}
       {more && <SessionMore store={store} session={session} closable={closable && !omp} closing={shut} onClose={() => setMore(false)}
+        who="" facts={factsOf(session, { now, threshold, usage: state.usage, usageAlert: state.usageAlert, fresh })}
+        lead={[
+          ...(spared > 0 ? [{ icon: 'external' as const, label: copy.atelier.fullScreen, onClick: () => { scroll.keep(); location.hash = href({ name: 'thread', sessionId }); } }] : []),
+          ...(spared > 1 && desk ? [{ icon: 'mockup' as const, label: `${copy.mockups.title}, ${mockups.length}`, onClick: () => { setMore(false); desk.layers.open({ kind: 'library', sessionId }); } }] : []),
+          ...(omp ? [] : [{ icon: 'terminal' as const, label: copy.thread.terminal(session.name), onClick: () => { scroll.keep(); location.hash = href({ name: 'terminal', sessionId }); } }])
+        ]}
         onModel={() => { setMore(false); setModel(true); }} onCloseSession={() => { setMore(false); openSheet('close'); }} />}
       {model && modelSwitchable(state.daemon, session) && <ChangeSheet store={store} session={session} onClose={() => setModel(false)} />}
       {sheet && <EndSheet store={store} session={session} mode={sheet} onClose={() => setSheet(null)} onSent={() => { setSent(true); setSheet(null); }} onReconnect={onReconnect} />}
@@ -385,16 +359,11 @@ export function Thread({ store, sessionId, storage, onReconnect, panel, forge }:
   );
 }
 
-/** Where the thread was left for its terminal, by session: the toggle back finds it there (Comportements). */
-const keptScroll = new Map<string, number>();
-/** How close to its foot the thread counts as read to the end. */
-const FOOT_SLACK = 48;
-
 /** « Fil · Terminal » in a session's head (§3): the two views of one session, each its own screen. */
 export function ViewToggle({ sessionId, current, onLeave }: { sessionId: string; current: 'thread' | 'terminal'; /** Before going to the other view: it keeps this one's place. */ onLeave?: () => void }) {
   const V = copy.sessions.view;
   // 12 px on a phone (Q84 A): with « Thread », wider than « Fil », 14 left an ended session's English date 4 px short.
-  const tab = 'grid h-9 place-items-center px-3 tablet:px-3.5 text-[13px] font-medium text-muted aria-[current=page]:bg-raised aria-[current=page]:text-fg';
+  const tab = 'grid h-11 place-items-center px-3 tablet:px-3.5 text-small font-medium text-muted aria-[current=page]:bg-raised aria-[current=page]:text-fg';
   return (
     <nav aria-label={V.label} className="flex flex-none overflow-hidden rounded-lg border border-input">
       <a href={href({ name: 'thread', sessionId })} onClick={current === 'thread' ? undefined : onLeave} aria-current={current === 'thread' ? 'page' : undefined} className={tab}>{V.thread}</a>
@@ -405,11 +374,10 @@ export function ViewToggle({ sessionId, current, onLeave }: { sessionId: string;
 
 /**
  * The session's foot (§3, §4): its model (a tap opens « Modèle et effort » when the phone can change it), its context in percent,
- * amber past « Contexte max », its branch, or its folder without Git, then its request's chip (M5 §9). What is not known is not there.
+ * amber past « Contexte max », its branch, or its folder without Git. What is not known is not there.
  */
-export function SessionFoot({ store, forge, session, wide, threshold, onModel }: { store: MobileStore; forge?: ForgeStore | null | undefined; session: PhoneSession; wide: boolean; threshold: number; onModel: () => void }) {
-  const mobile = useMobile(store);
-  const { daemon, fresh, usage, usageAlert } = mobile;
+export function SessionFoot({ store, session, wide, threshold, onModel }: { store: MobileStore; session: PhoneSession; wide: boolean; threshold: number; onModel: () => void }) {
+  const { daemon, fresh, usage, usageAlert } = useMobile(store);
   const now = useNow();
   const i = indicators(session, now, threshold);
   const S = copy.sessions;
@@ -430,9 +398,8 @@ export function SessionFoot({ store, forge, session, wide, threshold, onModel }:
       {wide && session.context && <span>· {tokenCount(session.context.used)} / {tokenCount(session.context.window)}</span>}
       {(i.model || i.context) && <span className="h-3 w-px flex-none bg-line" />}
       {session.branch
-        ? <span className={`min-w-0 truncate font-mono text-[11px] ${wide ? '' : 'flex-1'}`}>{session.branch}</span>
+        ? <span className={`min-w-0 truncate font-mono text-meta ${wide ? '' : 'flex-1'}`}>{session.branch}</span>
         : <span aria-label={S.folder(session.project)} className={`inline-flex min-w-0 items-center gap-1 ${wide ? '' : 'flex-1'}`}><Icon name="folder" className="size-3.5" /><span className="truncate">{session.project}</span></span>}
-      {session.branch && <PrChip forge={forge} mobile={mobile} session={session} />}
       {wide && session.branch && <span className="min-w-0 truncate">{session.project}</span>}
       {wide && <span className="flex-1" />}
       {limit && (

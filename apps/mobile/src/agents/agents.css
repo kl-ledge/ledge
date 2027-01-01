@@ -1,0 +1,27 @@
+/* The agents' marks (rework of 2027-01-01): the round of an agent, its ring saying how it stands, and the home's rows. */
+.avatar { position: relative; display: grid; place-items: center; flex: none; box-sizing: border-box; border: 2px solid var(--input); border-radius: 50%; background: var(--sidebar); color: var(--foreground); }
+.avatar[data-standing="waiting"] { border-color: var(--warning); }
+.avatar[data-standing="waiting"][data-tone="permission"], .avatar[data-standing="error"] { border-color: var(--primary); }
+.avatar[data-standing="working"] { border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+.avatar[data-standing="working"]::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  background: conic-gradient(var(--info) 0 26%, transparent 30%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: avatar-turn 2.6s linear infinite;
+}
+/* The last known state, offline: nothing turns. */
+.avatar[data-frozen]::after { animation: none; }
+.avatar[data-standing="free"] > *, .avatar[data-standing="ended"] > * { opacity: .55; }
+@keyframes avatar-turn { to { transform: rotate(1turn); } }
+/* As precise as the rule that turns it, or it would not win. */
+@media (prefers-reduced-motion: reduce) { .avatar[data-standing]::after { animation: none; } }
+
+/* The two parts of a name cut in its middle (ui/NameCut.tsx), drawn apart from its text. */
+[data-cut]::before { content: attr(data-cut); }
+
+/* A list's row runs from one edge of its list to the other. */
+.edge { margin-inline: -20px; }
+.agent-row { display: flex; align-items: flex-start; gap: 13px; padding: 12px 20px; color: inherit; text-decoration: none; -webkit-touch-callout: none; user-select: none; }
+.agent-row:active, .agent-row[aria-current="page"] { background: var(--muted); }
+.agent-row:focus-visible { outline-offset: -2px; }

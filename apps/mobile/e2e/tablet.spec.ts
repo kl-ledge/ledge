@@ -95,16 +95,17 @@ test('upright, the thread keeps the list beside it and the terminal folds it', a
     const list = page.locator('.split-list');
     await expect(list).toBeVisible();
     expect.soft((await list.boundingBox())!.width).toBe(330);
-    // The thread's pane keeps 18 px on each side, as §2 draws it (review-qa 6873dfab).
+    // The thread's pane keeps 20 px on each side, as the app's other columns.
     const pad = await page.locator('.split-detail').evaluate(e => [getComputedStyle(e).paddingLeft, getComputedStyle(e).paddingRight]);
-    expect.soft(pad).toEqual(['18px', '18px']);
+    expect.soft(pad).toEqual(['20px', '20px']);
     await shot(page, 'thread-portrait', browserName);
 
-    await page.locator('.split-detail').getByRole('link', { name: copy.sessions.view.terminal }).click();
+    await page.locator('.split-detail').getByRole('button', { name: new RegExp(`^${copy.sessions.more}`) }).click();
+    await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${copy.thread.terminal('')}`) }).click();
     await expect(list).toBeHidden();
     const detail = (await page.locator('.split-detail').boundingBox())!;
-    expect.soft(detail.x).toBe(76);
-    expect.soft(detail.width).toBe(834 - 76);
+    expect.soft(detail.x).toBe(84);
+    expect.soft(detail.width).toBe(834 - 84);
     await shot(page, 'terminal-portrait', browserName);
 
     await page.locator('.split-detail [data-back]').first().click();

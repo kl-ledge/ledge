@@ -30,7 +30,7 @@ export const en: Catalogue = {
     agentsLabel: 'Supported agents',
     notchLabel: 'The Ledge island: it comes out when Otto is waiting for your approval and shows the request, then a card says that a session has finished',
     desktopVideoLabel: 'The Ledge Desktop workshop on video: the agents work, Otto asks for approval and turns red, it writes to Nova, Bix finishes, then Otto goes back to work',
-    phoneVideoLabel: 'Ledge on the phone, on video: a question gets its answer, a command is allowed, then a rig\'s request is settled in the Rigs tab'
+    phoneVideoLabel: 'Ledge on the phone, on video: an agent\'s question gets its answer from its open mockup, then a mission gets its own'
   },
   states: {
     label: 'The states of an agent',
@@ -74,7 +74,7 @@ export const en: Catalogue = {
     title: 'A whole team, with OpenRig.',
     lead: 'OpenRig makes several agents work as a team. Say what you want: Ledge hands the request to the right team, and a single card follows it to the result. When an agent needs you, you answer from the card.',
     videoLabel: 'Missions on video: a request becomes a card, several agents work on it, one of them asks a question, the answer is sent from the card, then the card moves to Delivered',
-    phoneAlt: 'The same rig on the phone: its five seats, its permissions, its topology and its queue',
+    phoneAlt: 'A mission on the phone: its question, the mockup it is about and the answers to choose from',
     missions: { term: 'Missions', text: 'One request, one card, from "Yours" to "Delivered". Questions, approvals and the final report are all there.' },
     topology: { term: 'Topology', text: 'Who leads whom, and the tasks in flight. One click on an agent to wake it, write to it or change its model.' },
     specs: { term: 'Specs', text: 'Your teams\' recipes. Launch one, copy it, or bring a team back to its recipe.' },
@@ -177,10 +177,10 @@ export const en: Catalogue = {
     },
     phone: {
       title: 'In your pocket',
-      text: 'An app to add to your home screen, end-to-end encrypted. Decide, follow a session, launch one, merge a PR, run your rigs. Anything that commits you asks for Face ID or your fingerprint.',
-      sessionsAlt: 'The Sessions tab: the list by project, the filters and the "New" button',
-      videoLabel: 'The app on video: Sessions, a question answered in its thread, a command allowed, Bix\'s thread, then a rig\'s request settled in Rigs',
-      forgeAlt: 'The MRs and PRs tab: three open requests with the state of their pipeline'
+      text: 'An app to add to your home screen, end-to-end encrypted. See who is waiting for you, answer, open an agent\'s mockup, follow your missions. Anything that commits you asks for Face ID or your fingerprint.',
+      sessionsAlt: 'The Agents tab: the agents by project, those waiting for an answer first',
+      videoLabel: 'The app on video: Ada\'s question, its mockup opened and tried, the answer sent without leaving it, the messages of two agents in the Atelier, then a mission\'s two questions',
+      mockupAlt: 'An agent\'s mockup open in the app, with the field to answer it'
     }
   },
   security: {

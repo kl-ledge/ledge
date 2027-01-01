@@ -3,7 +3,6 @@
 // reach puts one banner over both panes, the list saying its last known state (Q95 A). SHOTS=<dir> saves a capture of each screen.
 import { expect, test, type Page } from '@playwright/test';
 import { copy } from '../src/copy';
-import { forgeState } from '../test/model/forge-fixtures';
 import { openrig } from '../test/model/openrig-fixtures';
 import { openRequest, startHarness, type FakeOpenRig, type Harness } from './harness';
 import { hasWebkit } from './webkit';
@@ -15,7 +14,7 @@ let h: Harness;
 test.beforeEach(async () => { h = await startHarness(); });
 test.afterEach(async () => { await h?.close(); });
 
-const RAIL = 76;
+const RAIL = 84;
 const rigsOf = (state: FakeOpenRig['state']): FakeOpenRig => ({ state, graphs: {}, queues: {}, permissions: {}, snapshots: {}, routing: [], goals: [] });
 
 async function shot(page: Page, name: string, theme: string) {
@@ -52,7 +51,6 @@ for (const theme of ['dark', 'light'] as const) {
   test.describe(`on a tablet on its side, ${theme}`, () => {
     test('lists with nothing to choose join both panes (Q94 B)', async ({ page }) => {
       h.daemon.sessions = [];
-      h.daemon.forge = { state: forgeState({ prs: [] }), details: {}, logs: {} };
       h.daemon.openrig = rigsOf({ ...openrig(), rigs: [], daemon: { state: 'stopped' }, kernel: { state: 'stopped' } });
       await pair(page, theme);
 
@@ -60,11 +58,6 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.getByRole('heading', { name: copy.agents.empty })).toBeVisible();
       await joined(page);
       await shot(page, 'sessions-empty', theme);
-
-      await go(page, '#/prs');
-      await expect(page.getByRole('heading', { name: copy.prs.emptyTitle })).toBeVisible();
-      await joined(page);
-      await shot(page, 'prs-empty', theme);
 
       await go(page, '#/rigs');
       await expect(page.getByRole('heading', { name: copy.rigs.stopped.title })).toBeVisible();
@@ -96,7 +89,7 @@ for (const theme of ['dark', 'light'] as const) {
       expect.soft(Math.round(box.x + box.width)).toBeGreaterThan(1100);
       await expect(page.locator('.split-list .pane-head')).toContainText(/Dernier état connu · \d\d:\d\d/);
       // The Sessions list keeps its head, its title on one line; the request keeps no card of its own under the banner.
-      expect.soft(Math.round((await page.locator('.split-list .pane-head h1').boundingBox())!.height)).toBeLessThan(32);
+      expect.soft(Math.round((await page.locator('.split-list .pane-head h1').boundingBox())!.height)).toBeLessThan(40);
       await expect(page.getByText(copy.link.lostTitle)).toHaveCount(0);
       await expect(page.locator('.split-list main a[href^="#/thread/"]', { hasText: 'Otto' }).first()).toBeVisible();
       await shot(page, 'relay', theme);

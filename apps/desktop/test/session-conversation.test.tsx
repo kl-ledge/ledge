@@ -8,7 +8,7 @@ import { App } from '../src/App';
 import { loadIde } from '../src/ide/lazy';
 import { createDesktopFleet } from '../src/fleet/useFleet';
 import { loadWorkspace } from '../src/session/lazy';
-import { listSessions, PROJECTS, seedAtelier, type MockDaemon } from './helpers';
+import { layOutMessages, listSessions, PROJECTS, seedAtelier, type MockDaemon } from './helpers';
 
 const daemons: MockDaemon[] = [];
 // jsdom lays nothing out: a test sets the body's sizes, then says it was resized, as a browser's ResizeObserver would.
@@ -29,6 +29,9 @@ beforeEach(() => {
     observe(el: Element) { this.watched.add(el); } unobserve(el: Element) { this.watched.delete(el); } disconnect() { this.watched.clear(); }
   });
 });
+let laid: () => void;
+beforeEach(() => { laid = layOutMessages(); });
+afterEach(() => laid());
 afterEach(async () => {
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   vi.restoreAllMocks(); vi.unstubAllGlobals();
@@ -199,7 +202,7 @@ describe('the Conversation tab', () => {
       // A long body is clamped as on the card.
       const body = bubble('b:toolu_n2').querySelector('.message-body')!;
       expect(body).toHaveClass('clamped');
-      await user.click(within(bubble('b:toolu_n2')).getByRole('button', { name: 'Lire tout le message' }));
+      await user.click(within(bubble('b:toolu_n2')).getByRole('button', { name: 'Lire la suite' }));
       expect(body).not.toHaveClass('clamped');
     });
 
@@ -355,8 +358,8 @@ describe('the Conversation tab', () => {
         nova().map(i => (i.id === 'toolu_n1' ? { ...i, text: long } : i))
       );
       const target = bubble('a:recv-2-0');
-      // Its own link: « Lire tout le message » unfolds, lights nothing.
-      await user.click(within(target).getByRole('button', { name: 'Lire tout le message' }));
+      // Its own link: « Lire la suite » unfolds, lights nothing.
+      await user.click(within(target).getByRole('button', { name: 'Lire la suite' }));
       await pause(150);
       expect(document.querySelector('.session-thread .lit')).toBeNull();
       // Over a selection: the reader is copying, nothing lights.

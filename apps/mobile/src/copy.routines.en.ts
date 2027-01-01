@@ -5,7 +5,7 @@ export const routinesEn: RoutinesCopy = {
   entry: 'Routines',
   entrySub: (n: number, next: string) => `${n} ${n === 1 ? 'routine' : 'routines'} · next run ${next}`,
   title: 'Routines',
-  back: 'Back to sessions',
+  back: 'Back to agents',
   readonly: 'To create or edit a routine: on the PC, or ask Ledge.',
   groups: { recurring: 'Recurring', once: 'Once' },
   next: (when: string) => `Next run ${when}`,

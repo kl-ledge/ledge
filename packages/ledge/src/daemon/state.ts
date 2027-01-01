@@ -1,6 +1,7 @@
-import { asksUser, BACKGROUND_MAX, cleanTopic, offersAutoMode, DOING_LABEL_MAX, helperAtWork, RUNNING_MAX, type BackgroundCommand, pendingKey, parseRigPrompt, sessionTitle, type RunningCall, type Session, type SessionEvent, type Pending, type McpAsk, type Helper, type SessionState, type TopicSource } from '@ledge/protocol';
+import { questionPart, BACKGROUND_MAX, cleanTopic, offersAutoMode, DOING_LABEL_MAX, helperAtWork, RUNNING_MAX, type BackgroundCommand, pendingKey, parseRigPrompt, sessionTitle, type RunningCall, type Session, type SessionEvent, type Pending, type McpAsk, type Helper, type SessionState, type TopicSource } from '@ledge/protocol';
 
-import { crossSession, crossSessionNotices, ledgeNotice, ledgeTask } from './crossSession.js';
+import { crossSession, crossSessionNotices, ledgeNotice, ledgeTask, onlyPaste } from './crossSession.js';
+import { agentTopic, keptTopic, personTopic, withoutFrames } from './topicText.js';
 import { codexEditIs, mcpToolAsked, sameQuestion } from '../adapters/types.js';
 import { ledgeTitleRest } from '../names.js';
 
@@ -281,7 +282,7 @@ function withoutReply(s: Session): Session {
 }
 
 function withoutUserQuestion(s: Session): Session {
-  const { asks: _gone, ...rest } = s;
+  const { asks: _gone, question: _text, ...rest } = s;
   return rest;
 }
 
@@ -317,6 +318,13 @@ function withTopic(s: Session, text: string, source: TopicSource | undefined): S
   const { topic: _t, topicSource: _ts, ...rest } = s;
   const next: Session = topic ? { ...rest, topic, topicSource: source } : rest;
   return { ...next, title: sessionTitle(next) };
+}
+
+/** A session read from the journal, its topic without the tags an earlier version kept in it. The person's own stays as they wrote it. */
+export function withCleanTopic(s: Session): Session {
+  if (!s.topic || s.topicSource === 'user') return s;
+  const kept = keptTopic(s.topic);
+  return kept === s.topic ? s : withTopic(s, kept, withoutFrames(s.topic) ? s.topicSource : undefined);
 }
 
 /** A tool's label as one short line: its first non-empty line, spaces collapsed, cut to DOING_LABEL_MAX with « … ». */
@@ -546,7 +554,9 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
       const rest = ledgeTitleRest(t, s.name);
       // A bare Ledge name is no topic; one an earlier launch stored as such (`-n`) is dropped, so a prompt or a title sets one.
       if (rest === '') return s.topicSource === 'pane' && s.topic !== undefined && ledgeTitleRest(s.topic, s.name) === '' ? withTopic(s, '', undefined) : s;
-      return withTopic(s, rest ?? t, 'pane');
+      const title = rest ?? t, bare = withoutFrames(title);
+      // A title made of what Ledge typed says nothing of the session.
+      return bare || !title.trim() ? withTopic(s, bare, 'pane') : s;
     }
     case 'Renamed': return withTopic(s, ev.text ?? '', ev.text?.trim() ? 'user' : undefined);
     case 'PaneIdle': {
@@ -578,7 +588,8 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
       // The turn's last message rides on the hook; a Stop without one keeps what the last Stop said.
       const lastReply = ev.text ? { text: ev.text, at, ...(ev.kind === 'plan' ? { plan: true } : {}) } : s.lastReply;
       // Never taken back by a later Stop: an agent woken by another one has not had the user's answer.
-      const asks = !ev.helperId && ev.text && asksUser(ev.text) ? { asks: true as const } : {};
+      const question = !ev.helperId && ev.text ? questionPart(ev.text) : null;
+      const asks = question !== null ? { asks: true as const, question } : {};
       if (s.pending?.helperId) return underHelper(s, 'idle', at, { lastReply, ...asks });
       // Codex's questions wait past the turn (0.179 ends it right after asking): the user's answer is the next prompt.
       if (isAsyncAsk(s.pending)) return { ...s, state: 'waiting_input', lastReply, ...asks, lastHookAt: at, lastActivityAt: at };
@@ -658,8 +669,13 @@ function reduceEvent(s: Session, ev: SessionEvent): Session {
     case 'PermissionRequest':
     case 'Notification': {
       // The harness's cross-session notices are not the user's words: no topic, and the last reply still waits for the user.
-      const notice = ev.name === 'UserPromptSubmit' && !!ev.text && (!!crossSessionNotices(ev.text) || !!ledgeNotice(ev.text) || !!ledgeTask(ev.text));
-      if (ev.name === 'UserPromptSubmit' && ev.text && !s.topic && !notice && !crossSession(ev.text) && !parseRigPrompt(ev.text, at)) s = withTopic(s, ev.text, 'prompt'); // OpenRig's words are not the session's subject
+      const notice = ev.name === 'UserPromptSubmit' && !!ev.text && (!!crossSessionNotices(ev.text) || !!ledgeNotice(onlyPaste(ev.text)) || !!ledgeTask(onlyPaste(ev.text)));
+      // A topic without a source is a routine's or another session's words, kept until the person's own come.
+      if (ev.name === 'UserPromptSubmit' && ev.text && (!s.topic || !s.topicSource) && !notice && !crossSession(ev.text) && !parseRigPrompt(ev.text, at)) { // OpenRig's words are not the session's subject
+        const said = personTopic(ev.text);
+        if (said) s = withTopic(s, said, 'prompt');
+        else if (!s.topic) s = withTopic(s, agentTopic(ev.text), undefined);
+      }
       // OMP's dialog is closed by OMP's own word (a cancel) or by the answer: an action starting meanwhile (its `ask` call is
       // announced after its dialog) is not the end of the request.
       if (s.pending?.source === 'rpc' && ev.name === 'PreToolUse') return { ...s, lastHookAt: at, lastActivityAt: at };

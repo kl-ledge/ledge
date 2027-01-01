@@ -2,12 +2,11 @@ import { Fragment, memo, useCallback, useContext, useMemo, useRef, useState, use
 import { daemonStore, qualify, splitId, type DaemonClient } from '@ledge/fleet';
 import { OPENRIG_IDLE_POLL_MS, useOpenRig } from '@ledge/fleet/openrig';
 import { doneCount, latestTodos, type Helper, type HelperItem, type NoticeItem, type Pending, type ReceivedItem, type SentItem, type Session, type ShellItem, type ThreadItem, type ToolItem } from '@ledge/protocol';
-import type { BotState } from '@ledge/ui/bots/poseFor';
+import { readCards } from '@ledge/ui/thread/cards';
 import { ThreadMarkdown } from '@ledge/ui/documents/markdown';
 import type { DocumentReference } from '@ledge/ui/documents/references';
 import { describedTarget, elapsedMs, liveTool, target } from '@ledge/ui/thread/tools';
 import { helperThread } from '@ledge/ui/thread/turns';
-import { Badge } from '@ledge/ui/ui/Badge';
 import { Icon, ICONS } from '@ledge/ui/ui/icons';
 import { useI18n } from '../i18n/lang';
 import { Thumbs } from '../images/Thumbs';
@@ -19,7 +18,8 @@ import { StateBadge } from '../shell/SessionBot';
 import { ActionGroup, Spin } from './ActionGroup';
 import { MessageCard } from './MessageCard';
 import { MachineNames, machineNamed, remoteOf } from './remote';
-import { NoticeLine } from './NoticeLine';
+import { ChatCardRow } from './ChatCards';
+import { cardsOf, groupedJobs, receivedOf, type Shown } from './arrivals';
 import { foldable, packetRaw, PacketRawRow, rawOf, RigBubble, RigNoticeFold, RigNoticeLine, RigTaskCard, RigUnreadable, seatSession, type RigNotice } from './RigItems';
 import { changedFiles, nameOf, relativeTo } from './changedFiles';
 import { parseDiff } from './diff';
@@ -35,15 +35,9 @@ import { closeAside, useAsides, type HeldAside } from './asides';
 import { machineOf } from '../nav/agents';
 import { waitOf, type Wait } from './waiting';
 import { clock, displayIds, docRefs, fmtDur, helperOf, peerKey, planTitle, summarize, timeMark, verbOf, type Exchange, type Segment } from './exchanges';
-import { marksOf, tagLabel, taskOf, type Marked, type ObsTags, type TaskNotice } from './markers';
+import { marksOf, tagLabel, type Marked, type ObsTags } from './markers';
 import '../styles/thread-cowork.css';
 import { useDocumentsOpen } from '../native/documents';
-
-/** A task notification's tone: its node, its icon, its badge's colour. */
-const TASK: Record<TaskNotice['status'], { node: string; icon: readonly string[]; badge: BotState }> = {
-  killed: { node: 'warning', icon: SHELL_ICONS.stop, badge: 'question' }, completed: { node: 'success', icon: ICONS.check.d, badge: 'idle' },
-  failed: { node: 'danger', icon: ICONS.close.d, badge: 'error' }, other: { node: '', icon: SHELL_ICONS.mail, badge: 'done' }
-};
 
 /** The pinned request, as the thread's foot says it: what it is, and who asks. */
 export interface Waiting { kind: Pending['kind']; asker: string }
@@ -162,37 +156,6 @@ export function Tags({ tags }: { tags: ObsTags }): JSX.Element {
   );
 }
 
-/** A `<task-notification>` that opened the exchange (a background agent or command that stopped or ended): « Tâche », its
- *  state, what it was about, its exit code and output file, and the notification as it came, folded. */
-function TaskRow({ task, at }: { task: TaskNotice; at: string }): JSX.Element {
-  const { t } = useI18n();
-  const tk = t.session.thread.task;
-  const tone = TASK[task.status];
-  const { about } = task;
-  const code = about?.kind === 'command' ? about.code : undefined;
-  return (
-    <li className="r task-row prompt-block">
-      <span className={cls('n node', tone.node)} aria-hidden="true"><Icon d={tone.icon} size={12} /></span>
-      <div className="card task-card">
-        <div className="task-head"><span className="kicker mono">{tk.kicker}</span><Badge state={tone.badge} label={tk.statuses[task.status]} /></div>
-        <p className="task-text">
-          {about?.kind === 'agent' ? <>{tk.agent} <strong>{about.name}</strong> {tk.agentDid[task.status]}</>
-            : about?.kind === 'command' ? <>{tk.command} <code>{about.command}</code> {tk.commandDid[task.status]}</>
-            : task.summary}
-        </p>
-        {(code !== undefined || task.output !== undefined) && (
-          <div className="task-meta mono">{[code !== undefined ? tk.code(code) : null, task.output ?? null].filter(Boolean).join(' · ')}</div>
-        )}
-        <details className="raw">
-          <summary><Icon d={ICONS.chevronRight.d} size={12} />{tk.raw}</summary>
-          <pre className="pre">{task.raw}</pre>
-        </details>
-      </div>
-      <span className="tm">{at}</span>
-    </li>
-  );
-}
-
 /** An agent's text that noted another objective: « Objectif de la session  ~~Analyse~~ → Correction · noté par Mira ». */
 function ObjectiveRow({ mark, by, at }: { mark: Marked; by: string; at: string }): JSX.Element {
   const { t } = useI18n();
@@ -244,7 +207,7 @@ const lastAt = (x: Exchange): string => {
 
 interface TurnProps {
   client: DaemonClient;
-  session: Session; helper: Helper | null; items: readonly ThreadItem[]; x: Exchange;
+  session: Session; helper: Helper | null; items: readonly ThreadItem[]; x: Shown;
   /** Its time mark, and whether it is the last exchange (the frozen or ended row goes in it). */
   at: string; last: boolean;
   /** Its texts and actions folded under « Travail » (a past exchange, by the setting), unless what it holds must show. */
@@ -282,9 +245,10 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
   const name = helper?.kind ?? session.name;
   const tools = x.segments.flatMap(s => (s.kind === 'tools' ? s.tools : []));
   const sum = summarize(tools, now, !offline);
-  const task = x.prompt?.from === 'you' ? taskOf(x.prompt.text) : null;
   const promptMark = x.prompt ? marks.get(x.prompt.id) : undefined;
   const promptText = x.prompt ? promptMark?.text ?? x.prompt.text : '';
+  const cards = useMemo(() => cardsOf(x, promptText), [x, promptText]);
+  const onTask = (task: string) => dispatch({ type: 'tasks', task });
   // The answer: the last text of an exchange that is over. Folded, what came before it goes under « Travail ».
   const answerAt = busy ? -1 : x.segments.map(s => s.kind).lastIndexOf('say');
   const fold = canFold && answerAt > 0;
@@ -303,7 +267,9 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
     const address = item.kind === 'sent' ? item.rig?.to : item.kind === 'received' ? item.rig?.from : item.outgoing ? item.rig?.to : item.rig?.from ?? item.name;
     return seatSession(address, machine);
   };
-  const message = (item: SentItem | ReceivedItem): ReactNode => {
+  const sessionNamed = (name: string) => [...peers.values()].find(s => s.name === name)?.id;
+  /** `follow` false: a message typed beside something else, which its conversation does not hold. */
+  const message = (item: SentItem | ReceivedItem, follow = true): ReactNode => {
     if (item.rig) {
       const peer = rigPeer(item);
       const raw = rawOf(item as { rig: NonNullable<typeof item.rig> }, rigAll, { ...rigLabel, one: item.kind === 'sent' ? t.session.rig.command : rigLabel.one });
@@ -317,7 +283,7 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
     return <MessageCard item={item} self={session} peer={peer} header={conv[0] === item.id && conv.length > 1 ? { count: conv.length } : null}
       folded={folded2.has(key)} lit={flash === item.id} onFold={() => onFold(key)} time={clock(item.at)}
       onOpenPeer={() => peer && dispatch({ type: 'open', id: peer.id, ...(paired !== undefined && { item: paired }) })}
-      following={convOpen === key} onFollow={onConversation && (() => onConversation(key))} />;
+      following={convOpen === key} onFollow={follow && onConversation ? () => onConversation(key) : undefined} />;
   };
   const notice = (item: NoticeItem): ReactNode => {
     if (item.rig) {
@@ -349,16 +315,14 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
       );
     }
     const peer = item.peer !== undefined ? peers.get(item.peer) ?? null : null;
-    return (
-      <li className="r notice-row">
-        <span className="n node" aria-hidden="true"><Icon d={SHELL_ICONS.mail} size={12} /></span>
-        <NoticeLine item={item} peer={peer} onOpenPeer={() => peer && dispatch({ type: 'open', id: peer.id })} onOpenTask={task => dispatch({ type: 'tasks', task })} />
-        <span className="tm">{clock(item.at)}</span>
-      </li>
-    );
+    // The session it is about, under the name it has now; a task's card opens the task instead.
+    const read = readCards(peer && item.name !== undefined && !remoteOf(item.name) ? { ...item, name: peer.name } : item);
+    const link = peer && item.notice !== 'delivery' && !item.task
+      ? <button type="button" className="cc-link" onClick={() => dispatch({ type: 'open', id: peer.id })}>{t.session.notice.open(peer.name)}<Icon d={ICONS.chevronRight.d} size={12} /></button> : undefined;
+    return read?.map((card, i) => <ChatCardRow key={i} card={card} at={clock(item.at)} noticeId={item.id} link={link} client={client} session={session} onTask={onTask} />);
   };
   // The marker opens the exchange above its prompt, else above the first message received or notice that opens it.
-  const opener = x.prompt?.id ?? x.openers[0]?.id;
+  const opener = x.before?.id ?? x.prompt?.id ?? x.openers[0]?.id;
 
   /** An answer to a request, on the person's side: the decision card (docs/mockups/ledge-decision-mode.md §1), or, when
    *  Claude Code's auto mode refused the call (docs/mockups/ledge-claude-mcp-forms.html, 3), why, and that the turn goes on. */
@@ -438,7 +402,10 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
     <li className={cls('turn cw-turn', last && 'current')} aria-label={th.exchange(at)}>
       <ol className="turn-rows">
         {opener !== undefined && marker(opener)}
-        {task ? <TaskRow task={task} at={at} /> : x.prompt && (
+        {cards && promptMark && <li className="cw-you"><span className="cw-you-who"><Tags tags={promptMark.tags} /></span></li>}
+        {cards?.map((card, i) => card.type === 'message' ? <Fragment key={`card-${i}`}>{message(receivedOf(card, `${x.prompt!.id}-card-${i}`, x.at, 0, sessionNamed(card.from)), false)}</Fragment> : <ChatCardRow key={`card-${i}`} card={card} at={at} client={client} session={session} onTask={onTask} />)}
+        {cards && x.prompt?.images && <li className="cw-you"><Thumbs className="cw-images prompt-images" client={client} refs={x.prompt.images} route={{ id: session.id }} max={{ w: 420, h: 260 }} who={th.you} at={clock(x.at)} align="end" /></li>}
+        {!cards && x.prompt && (
           <li className={cls('cw-you prompt-row prompt-block', x.prompt.from === 'parent' && 'from-agent')}>
             {(x.prompt.from === 'parent' || promptMark) && (
               <span className="cw-you-who prompt-author">
@@ -589,11 +556,11 @@ function conversations(xs: readonly Exchange[]): ReadonlyMap<string, readonly st
 }
 
 /** The sessions of the thread's peers that Ledge knows, by `peer` (a raw daemon id, on this session's machine), and those of
- *  senders on other machines by `remoteKey` of their address, when Desktop knows the machine that address names (`machineNamed`)
+ *  senders known by their address alone, a session's name or one on another machine, by `remoteKey` of their address, when Desktop knows the machine that address names (`machineNamed`)
  *  and a session of that name runs there (#81). The same map while none of them changes, so the store's other changes leave the exchanges alone. */
 function usePeers(session: Session, xs: readonly Exchange[]): ReadonlyMap<string, Session> {
   const ids = useMemo(() => [...new Set([...xs.flatMap(messagesOf), ...xs.flatMap(x => x.notices)].flatMap(m => (m.peer !== undefined ? [m.peer] : [])))], [xs]);
-  const addresses = useMemo(() => [...new Set(xs.flatMap(messagesOf).flatMap(m => { const a = addressOf(m); return m.peer === undefined && a && remoteOf(a) ? [a] : []; }))], [xs]);
+  const addresses = useMemo(() => [...new Set(xs.flatMap(messagesOf).flatMap(m => { const a = addressOf(m); return m.peer === undefined && a && (remoteOf(a) || m.kind === 'received') ? [a] : []; }))], [xs]);
   const names = useContext(MachineNames);
   const machine = splitId(session.id)?.machine ?? 'local';
   const last = useRef<ReadonlyMap<string, Session>>(new Map());
@@ -602,9 +569,9 @@ function usePeers(session: Session, xs: readonly Exchange[]): ReadonlyMap<string
     const next = new Map<string, Session>();
     for (const p of ids) { const s = byId.get(qualify(machine, p)); if (s) next.set(p, s); }
     for (const a of addresses) {
-      const r = remoteOf(a)!;
-      const on = machineNamed(r.machine, machine, names);
-      const s = on === undefined ? undefined : sessions.find(x => x.name === r.name && (splitId(x.id)?.machine ?? 'local') === on);
+      const r = remoteOf(a), name = r?.name ?? a;
+      const on = r ? machineNamed(r.machine, machine, names) : machine;
+      const s = on === undefined ? undefined : sessions.find(x => x.name === name && (splitId(x.id)?.machine ?? 'local') === on);
       if (s) next.set(remoteKey(a), s);
     }
     const prev = last.current;
@@ -706,7 +673,8 @@ export const Thread = memo(function Thread({ client, session, helper, items, xs,
   // The folded conversations (peerKeys) and the past exchanges the reader unfolded (their keys).
   const [folded, onFold] = useKeys(session.id);
   const [unfolded, onUnfold] = useKeys(session.id);
-  const fresh = useMemo(() => (unread === null ? -1 : xs.findIndex(x => displayIds([x]).includes(unread))), [xs, unread]);
+  const shown = useMemo(() => groupedJobs(xs, unread), [xs, unread]);
+  const fresh = useMemo(() => (unread === null ? -1 : shown.findIndex(x => x.before?.id === unread || displayIds([x]).includes(unread))), [shown, unread]);
   // The open conversation reaches only the exchange holding its header (its first message).
   const convHead = convOpen === null ? undefined : convs.get(convOpen)?.[0];
   const state = (helper ?? session).state;
@@ -716,8 +684,8 @@ export const Thread = memo(function Thread({ client, session, helper, items, xs,
   return (
     <div className="cw">
       <ol className="cw-col">
-        {xs.map((x, i) => {
-          const last = i === xs.length - 1;
+        {shown.map((x, i) => {
+          const last = i === shown.length - 1;
           const lit = flash !== null && holds(x, flash);
           const busy = last && (working || waiting !== null);
           const open = last || (fresh >= 0 && i >= fresh) || lit || (planOpen !== null && holdsPlan(x, planOpen)) || pending(x, !offline);

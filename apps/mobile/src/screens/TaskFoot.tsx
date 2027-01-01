@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import type { PhoneSession, PhoneTask } from '@ledge/protocol';
+import type { PhoneTask } from '@ledge/protocol';
 import { copy } from '../copy';
 import { openDecisions } from '../model/tasks';
 import { href } from '../router';
@@ -28,8 +28,10 @@ export const askedBy = (tasks: Iterable<PhoneTask>, sessionId: string): PhoneTas
  * answer, sent with `task.answer` under the device's check; a proposal keeps its buttons (Ajouter · Modifier · Refuser). Without a
  * passkey, it says so and leads to Réglages; offline, nothing is sent nor queued; one handled elsewhere says so.
  */
-export function TaskFoot({ store, session, tasks, sent, onSent }: {
-  store: MobileStore; session: PhoneSession; tasks: readonly PhoneTask[];
+export function TaskFoot({ store, asker, tasks, sent, onSent }: {
+  store: MobileStore;
+  /** The session's name, for a PC that does not send it with the task. */ asker: string;
+  tasks: readonly PhoneTask[];
   /** The decision just answered: its receipt shows for SENT_MS, even once the decision left the list; the thread holds it. */
   sent: Sent | null; onSent: (sent: Sent | null) => void;
 }) {
@@ -50,7 +52,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
   const [error, setError] = useState<'stale' | 'failed' | 'cancelled' | 'expired' | null>(null);
   useEffect(() => { setText(''); setError(null); }, [task?.id]);
   if (!sent && !task) return null;
-  const name = task?.giverName ?? session.name;
+  const name = task?.giverName ?? asker;
   const head = (tag: string, words: string) => (
     <span className="flex flex-wrap items-center gap-1.5 text-body">
       <Tag tone="attention" label={tag} />
@@ -65,7 +67,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
   const keyless = !(state.device?.confirm === true && platform);
   const noKey = <>
     <Notice title={P.note.confirmRequired} tone="warning" role="alert" />
-    <a href={href({ name: 'connection' })} className={full()}>{D.openSettings}</a>
+    <a href={href({ name: 'connection', section: 'link' })} className={full()}>{D.openSettings}</a>
   </>;
   const offline = !state.fresh && <Notice title={D.offlineHint} tone="warning" role="status" />;
 
@@ -83,7 +85,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
     const role = task as PhoneTask & { role: NonNullable<PhoneTask['role']> };
     return frame(<>
       <RoleProposal key={task.id} task={role} store={store} fresh={state.fresh} keyless={keyless} count={tasks.length > 1 ? D.ofN(1, tasks.length) : null} onDone={receipt => setSent({ task: task.id, receipt })} />
-      {keyless && <><Notice title={P.role.confirmRequired} tone="warning" role="alert" /><a href={href({ name: 'connection' })} className={full()}>{D.openSettings}</a></>}
+      {keyless && <><Notice title={P.role.confirmRequired} tone="warning" role="alert" /><a href={href({ name: 'connection', section: 'link' })} className={full()}>{D.openSettings}</a></>}
       {offline || keyless || <p className="text-center text-meta text-muted">{copy.sessionEnd.check}</p>}
     </>, true);
   }
@@ -126,7 +128,7 @@ export function TaskFoot({ store, session, tasks, sent, onSent }: {
     {keyless ? noKey : error === 'stale' ? problem : <>
       <label htmlFor={id} className="sr-only">{P.answerLabel(task.title)}</label>
       <textarea id={id} rows={2} value={text} disabled={busy || !state.fresh} placeholder={copy.cards.answerPlaceholder} onChange={e => setText(e.target.value)}
-        className="w-full resize-none rounded-control border border-line bg-surface px-3 py-2.5 text-body text-fg" />
+        className="w-full resize-none rounded-control border border-input bg-surface px-3.5 py-3 text-base text-fg" />
       {problem}
       {offline}
       <button type="button" disabled={busy || !state.fresh || !text.trim()} onClick={() => { void send(); }} className={full('primary')}>{D.send}</button>

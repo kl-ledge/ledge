@@ -7,6 +7,7 @@ The workshop of one person who runs coding agents (Claude Code, Codex, Cursor Ag
 - **Organise.** Ledge Desktop's atelier is one board: a zone per project, its agents in it, a line between those who wrote to each other today. Press an agent and its chat opens beside it.
 - **Launch and steer.** Start a session from an instruction, pick the project, machine, model and effort; change the model later, archive a session and resume it on the same conversation, read its thread, diffs and terminal.
 - **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree and its Rigs and Tasks views, or the phone, end-to-end encrypted. Answers are typed into the right pane and checked.
+- **Away from the PC.** A web app for the phone and the tablet shows the agents by project, those who wait for you first. Read an agent's chat, answer it, open its mockups, see who works with whom in the Atelier, and follow OpenRig's missions.
 - **Let agents talk.** Sessions find each other with `ledge who` and write with `ledge send` or Claude Code's `SendMessage`, delivered at the receiver's next free moment.
 
 You hold the organisation: Ledge proposes, you decide. Personal project. Windows host + WSL2, with remote Linux machines over SSH.

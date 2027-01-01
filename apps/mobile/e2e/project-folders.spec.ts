@@ -51,7 +51,7 @@ for (const lang of ['fr', 'en'] as const) {
       test('« Nouveau projet »: its first folder; « Dossiers de … »: the last one stays', async ({ page }) => {
         const tag = `phone-${theme}-${lang}`;
         await pair(page, theme, lang);
-        await page.evaluate(() => { location.hash = '#/connection'; });
+        await page.evaluate(() => { location.hash = '#/connection/projects'; });
         await page.getByRole('button', { name: P.add }).click();
         const sheet = page.getByRole('dialog', { name: P.newTitle });
         await expect(sheet.getByText(P.newBody)).toBeVisible();

@@ -55,14 +55,15 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('main').getByRole('status').first()).toContainText('Claude Code · Opus atteinte');
     await shot(page, `usage-${theme}`);
     // 2 · Sessions: the list (m2-sessions.html §1).
-    await nav(page).getByRole('link', { name: copy.nav.sessions }).click();
+    await page.evaluate(() => { location.hash = '#/sessions'; });
     await expect(page.getByRole('link', { name: /Otto/ })).toBeVisible();
     await shot(page, `agents-${theme}`);
-    // 3 · The thread's foot: its model and its context (§3).
+    // 3 · « Plus d'actions » in the chat: the model and the context.
     await page.getByRole('link', { name: /Otto/ }).click();
-    const foot = page.getByRole('contentinfo', { name: copy.sessions.foot('Otto') });
-    await expect(foot).toContainText('Opus 5.5');
-    await expect(foot).toContainText('46 %');
+    await page.getByRole('button', { name: copy.sessions.moreOf('Otto') }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toContainText('Opus 5.5');
+    await expect(sheet).toContainText('46 %');
     await shot(page, `thread-${theme}`);
   });
 }

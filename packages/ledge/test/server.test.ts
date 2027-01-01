@@ -2804,6 +2804,11 @@ describe('a reply that ends with a question to the user', () => {
     hook({ name: 'Stop' });
     expect(asks()).toBe(true);
   });
+  it('stays when Ledge types a notice, a task or a message, wrapped as a paste or not', () => {
+    for (const frame of ['<ledge-notice to="Nova">Ledge n\'a pas pu remettre ton message</ledge-notice>', '<ledge-task id="t1" from="Otto">Ranger les recettes</ledge-task>', '<ledge-message from="Nova">Fini de mon côté.</ledge-message>']) {
+      for (const text of [frame, `<pasted_content id="p1">\n\n${frame}\n</pasted_content id="p1">`]) { hook({ name: 'UserPromptSubmit', text }); expect(asks(), text).toBe(true); }
+    }
+  });
   const NOTE = '<task-notification>\n<task-id>b1x</task-id>\n<status>completed</status>\n</task-notification>';
   it('stays when a background command ends', () => {
     hook({ name: 'UserPromptSubmit', text: `${NOTE}\n${NOTE}` });
@@ -2831,6 +2836,20 @@ describe('a reply that ends with a question to the user', () => {
     hook({ name: 'UserPromptSubmit', text: 'Oui, vas-y' });
     expect(asks()).toBeUndefined();
   });
+  it('keeps the question\'s own text while another agent writes, and loses it with the flag', () => {
+    expect(asked.get('a')!.question).toBe('**Tu approuves ce document ?**');
+    hook({ name: 'UserPromptSubmit', text: '<cross-session-message from="uds:/tmp/x.sock" name="Nova">\nFini de mon côté.\n</cross-session-message>' });
+    hook({ name: 'Stop', text: 'Bien reçu.' });
+    expect(asked.get('a')).toMatchObject({ asks: true, question: '**Tu approuves ce document ?**', lastReply: { text: 'Bien reçu.' } });
+    hook({ name: 'Stop', text: 'Tu préfères la version courte ?' });
+    expect(asked.get('a')!.question).toBe('Tu préfères la version courte ?');
+    hook({ name: 'UserPromptSubmit', text: 'Oui, vas-y' });
+    expect(asked.get('a')!.question).toBeUndefined();
+  });
+  it.each(['SessionEnd', 'PaneGone'] as const)('its text goes when the session exits (%s)', name => {
+    hook({ name });
+    expect(asked.get('a')!.question).toBeUndefined();
+  });
   it.each(['SessionEnd', 'PaneGone'] as const)('goes when the session exits (%s)', name => {
     hook({ name });
     expect(asked.get('a')).toMatchObject({ state: 'exited' });
@@ -2839,6 +2858,7 @@ describe('a reply that ends with a question to the user', () => {
   it('goes when /clear starts the conversation again', () => {
     hook({ name: 'SessionStart', cleared: true });
     expect(asks()).toBeUndefined();
+    expect(asked.get('a')!.question).toBeUndefined();
   });
   it('is not set by a subagent\'s stop', () => {
     hook({ name: 'UserPromptSubmit', text: 'Continue' });

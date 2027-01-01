@@ -283,16 +283,16 @@ button.cw-send.stop i { width: 10px; height: 10px; border-radius: 3px; backgroun
    As the owner chose on 2026-11-27 (#41, A; docs/mockups/ledge-thread-cowork-rows.md): no icon margin, the time under the
    card on its side, the cards unchanged. Under the skin's
    `.ide-pane .r` (0,3,0), hence the same prefix here. */
-:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .task-row, .objective-row) {
+:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .objective-row) {
   grid-template-columns: minmax(0, 1fr);
   column-gap: 0;
   row-gap: 4px;
   padding: 0;
 }
 /* The icon in the margin: the card already says what it is (its kicker, its border, its side). */
-:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .task-row, .objective-row) > .n { display: none; }
+:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .objective-row) > .n { display: none; }
 /* The time under the card, on the card's side: as the person's bubble (right) and the agent's text (left) carry theirs. */
-:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .task-row, .objective-row) > .tm {
+:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .objective-row) > .tm {
   grid-row: 2;
   justify-self: start;
   font: 11px/14px 'Geist Mono', monospace;
@@ -300,7 +300,7 @@ button.cw-send.stop i { width: 10px; height: 10px; border-radius: 3px; backgroun
   text-align: left;
 }
 :root[data-skin="atelier"] .ide-pane .cw-turn .message-row.sent > .tm { justify-self: end; }
-:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .task-row, .objective-row) > .tm:empty { display: none; }
+:root[data-skin="atelier"] .ide-pane .cw-turn :is(.message-row, .message-head-row, .notice-row, .rig-row, .objective-row) > .tm:empty { display: none; }
 /* A notice keeps its left rule: it now starts on the column's edge, as the steps' rows do. */
 :root[data-skin="atelier"] .ide-pane .cw-turn .notice-row > .notice-line { justify-self: stretch; }
 /* The pasted block in Desktop's bubble (docs/mockups/ledge-pasted-text.md §1): quieter than the typed words, mono, its own
@@ -451,3 +451,73 @@ button.cw-send.stop i { width: 10px; height: 10px; border-radius: 3px; backgroun
 /* A change of the agent's mode (issue #64 lot 3): the « Rattaché à Ledge » line, with the mode's sign. */
 .mode-line > span { display: inline-flex; align-items: center; gap: 6px; }
 .mode-line-mark { display: inline-flex; color: var(--foreground); }
+
+/* ---------- What arrives in a chat (docs/mockups/chat-cards): the bubble, the card, the line ---------- */
+.cw { --cc-card: color-mix(in srgb, var(--at-raise) 50%, var(--at-pane)); }
+.cc-ok { --c: var(--success); } .cc-info { --c: var(--info); } .cc-warn { --c: var(--warning); } .cc-bad { --c: var(--danger-text); }
+.cc-task { --c: var(--task); } .cc-accent { --c: var(--at-coral); } .cc-muted { --c: var(--at-ink2); }
+.cc-time { font-size: 12px; line-height: 18px; color: var(--at-ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The card: a decision, or some work handed over. All of it opens what it is about. */
+.cc-card { padding: 13px 15px; border: 1px solid var(--at-line); border-radius: 14px; background: var(--cc-card); color: var(--at-ink); font-size: 14px; line-height: 22px; }
+.cc-card.opens { cursor: pointer; }
+.cc-card.opens:hover { background: var(--at-raise); }
+.cw .cc-main { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.cw button.cc-main { cursor: pointer; }
+.cc-card:has(> button.cc-main:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.cw button.cc-main:focus-visible { outline: none; }
+.cc-icon { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.cc-what { min-width: 0; }
+.cc-head { display: block; font-size: 13px; line-height: 19px; color: var(--at-ink2); }
+.cc-head b { font-weight: 600; color: var(--c); }
+.cc-title { display: block; margin-top: 1px; font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.cc-right { display: flex; align-items: center; gap: 4px; height: 28px; color: var(--at-ink2); }
+.cc-rest { margin-left: 40px; }
+.cc-body { margin: 6px 0 0; overflow-wrap: anywhere; }
+.cc-body.quiet { color: var(--at-ink2); }
+.cc-body > :first-child { margin-top: 0; }
+.cc-body > :last-child { margin-bottom: 0; }
+.cc-hours { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.cc-hours li { padding: 1px 8px; border-radius: 7px; background: var(--at-raise); font-size: 13px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.cc-card.opens:hover .cc-hours li { background: color-mix(in srgb, var(--at-ink) 9%, var(--at-raise)); }
+.cw .cc-more { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--at-ink2); font: inherit; cursor: pointer; }
+.cw .cc-more:hover { color: var(--at-ink); }
+.cc-more svg, .cc-chev svg { transition: transform .15s; }
+.cc-more[aria-expanded="true"] svg, .cc-row[aria-expanded="true"] .cc-chev svg { transform: rotate(90deg); }
+
+/* The line: something that happened by itself, its detail folded under it. */
+.cc-line { color: var(--at-ink2); font-size: 13px; line-height: 20px; }
+.cw .cc-row { display: flex; align-items: flex-start; gap: 9px; width: calc(100% + 16px); margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: left; }
+.cw button.cc-row { cursor: pointer; }
+.cw button.cc-row:hover { background: var(--at-raise); }
+.cc-glyph { flex: none; display: grid; margin-top: 3px; color: var(--c); }
+.cc-chev { flex: none; display: grid; margin-top: 3px; }
+.cc-said { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cc-said b { font-weight: 500; color: var(--at-ink); }
+.cc-second { display: block; white-space: pre-wrap; }
+.cc-row .cc-time { padding-top: 1px; }
+.cc-detail { margin: 6px 0 4px 17px; padding-left: 15px; border-left: 2px solid var(--at-line2); overflow-wrap: anywhere; }
+.cc-detail p { margin: 0; white-space: pre-wrap; }
+.cc-detail code { display: block; font: 12px/20px 'Geist Mono', monospace; }
+.cc-detail > * + * { margin-top: 5px; }
+.cw .cc-link { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--at-ink); font: inherit; cursor: pointer; }
+.cw .cc-link:hover { text-decoration: underline; }
+.cw :is(.cc-row, .cc-more, .cc-link):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+/* A command typed by the person. */
+.cw-you.cc-cmd { flex-direction: row; justify-content: flex-end; align-items: center; gap: 9px; padding: 0; }
+.cc-cmd code { padding: 5px 12px; border-radius: 10px; background: color-mix(in srgb, var(--at-coral) 15%, var(--at-pane)); color: var(--at-ink); font: 13px/20px 'Geist Mono', monospace; overflow-wrap: anywhere; }
+
+/* The bubble of another agent: who talks above, their words on the raised surface. */
+.cw .message-card.received { max-width: 86%; padding: 0; border: 0; border-radius: 5px 16px 16px 16px; background: none; }
+.cw .message-card.received .message-route { align-items: center; gap: 4px; font-size: 13px; line-height: 20px; }
+.cw .message-card.received .message-route strong { font-weight: 600; color: var(--at-ink); }
+.message-logo { width: 22px; height: 22px; margin-right: 3px; border-radius: 7px; display: grid; place-items: center; background: var(--at-raise); color: var(--at-coral); font-style: normal; }
+.cw .message-card.received .message-body { padding: 9px 14px; border-radius: 5px 16px 16px 16px; background: var(--at-raise); line-height: 22px; }
+/* Its line breaks are its author's: Markdown alone would join them. */
+.cw .message-card.received .message-body p { white-space: pre-line; }
+
+/* A long message between agents: six lines, then « Lire la suite ». */
+.message-link[aria-expanded="true"] svg { transform: rotate(90deg); }
+.message-body.clamped > div { max-height: 6lh; overflow: hidden; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
+@media (prefers-reduced-motion: reduce) { .cc-more svg, .cc-chev svg { transition: none; } }

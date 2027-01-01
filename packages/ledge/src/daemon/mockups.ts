@@ -4,7 +4,7 @@ import { createReadStream, lstatSync } from 'node:fs';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { MOCKUP_SHOTS_MAX, MOCKUPS_MAX, MOCKUPS_RECENT, mockupKind, type Mockup, type MockupFile, type ThreadItem } from '@ledge/protocol';
+import { MOCKUP_GIVERS_MAX, MOCKUP_SHOTS_MAX, MOCKUPS_MAX, MOCKUPS_RECENT, mockupKind, type Mockup, type MockupFile, type ThreadItem } from '@ledge/protocol';
 import { hostAllowed } from '../auth.js';
 
 /**
@@ -51,7 +51,32 @@ const isLink = (p: string): boolean => { try { return lstatSync(p).isSymbolicLin
  *  a whole home folder served beside its page. */
 const isLinkedRoot = (root: string): boolean => isLink(root) || (isLibrary(root) && isLink(dirname(root)));
 
-interface Key { key: string; root: string; file: boolean; until: number }
+/** What may be read for a mockup: its `mockups` folder, or the file alone (`file`) when it has none or a linked one. */
+export interface ServedRoot { root: string; file: boolean }
+export function servedRoot(file: string): ServedRoot {
+  const folder = mockupsRoot(file);
+  return folder && !isLinkedRoot(folder) ? { root: folder, file: false } : { root: file, file: true };
+}
+
+/** A file below a served root, its links followed, or the status that refuses it: outside the root, of a type not served, too large. Every
+ *  read of a mockup goes through here, for a browser on this machine and for a phone alike. */
+export async function servedFile(at: ServedRoot, file: string): Promise<{ file: string; type: string; size: number } | 404 | 413> {
+  // The folder may have become a link since its key was given.
+  if (!mockupType(file) || (!at.file && isLinkedRoot(at.root))) return 404;
+  try {
+    const [real, realRoot] = await Promise.all([realpath(file), realpath(at.root)]);
+    if (at.file ? real !== realRoot : !real.startsWith(realRoot + sep)) return 404;
+    // A link's own name says nothing of what it leads to.
+    const type = mockupType(real);
+    if (!type) return 404;
+    const st = await stat(real);
+    if (!st.isFile()) return 404;
+    if (st.size > MOCKUP_FILE_MAX) return 413;
+    return { file: real, type, size: st.size };
+  } catch { return 404; }
+}
+
+interface Key extends ServedRoot { key: string; until: number }
 
 export interface MockupKeys {
   /** The URL of a file on disk (absolute): its `docs/mockups` folder's key, else (no such folder, or a linked one) a key for the file
@@ -73,8 +98,8 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     return k;
   };
   const urlOf = (file: string): string => {
-    const folder = mockupsRoot(file), root = folder && !isLinkedRoot(folder) ? folder : undefined, k = keyFor(root ?? file, !root);
-    const rel = root ? relative(root, file).split(sep) : [basename(file)];
+    const at = servedRoot(file), k = keyFor(at.root, at.file);
+    const rel = at.file ? [basename(file)] : relative(at.root, file).split(sep);
     return `http://127.0.0.1:${o.port()}${MOCKUP_ROUTE}${k.key}/${rel.map(encodeURIComponent).join('/')}`;
   };
 
@@ -97,20 +122,7 @@ export function createMockupKeys(o: { port: () => number; allowOrigin: (origin: 
     }
     if (!segs.length) return 404;
     if (k.file && (segs.length !== 1 || segs[0] !== basename(k.root))) return 404;
-    const file = k.file ? k.root : join(k.root, ...segs);
-    // The folder may have become a link since its key was given.
-    if (!mockupType(file) || (!k.file && isLinkedRoot(k.root))) return 404;
-    try {
-      const [real, realRoot] = await Promise.all([realpath(file), realpath(k.root)]);
-      if (k.file ? real !== realRoot : !real.startsWith(realRoot + sep)) return 404;
-      // A link's own name says nothing of what it leads to.
-      const type = mockupType(real);
-      if (!type) return 404;
-      const st = await stat(real);
-      if (!st.isFile()) return 404;
-      if (st.size > MOCKUP_FILE_MAX) return 413;
-      return { file: real, type, size: st.size };
-    } catch { return 404; }
+    return servedFile(k, k.file ? k.root : join(k.root, ...segs));
   };
   const serve = (req: IncomingMessage, res: ServerResponse): boolean => {
     const url = req.url ?? '/', q = url.indexOf('?'), raw = q < 0 ? url : url.slice(0, q);
@@ -424,7 +436,7 @@ export async function cardMockups(rows: readonly CardRow[], dirsOf: (seat: strin
     return { ...r, paths, bases: bases.map(expand), seats: [...dirsOf(r.seat), ...(r.by ? dirsOf(r.by) : [])] };
   });
   const b: Build = { keys: deps.keys, dates: deps.dates, folders: new Map(), local: deps.local ?? true, known: [...new Set(read.flatMap(r => r.seats))] };
-  const out: Mockup[] = [], met = new Set<string>();
+  const out: Mockup[] = [], met = new Map<string, Mockup>();
   /** The mockups shown, by their path below their `docs/mockups/`: a cited copy with the same bytes, in another worktree, is not listed again. */
   const shown = new Map<string, string[]>();
   const inProject = (p: string): string | undefined => { const root = mockupsRoot(p); return root && isLibrary(root) ? relative(root, p) : undefined; };
@@ -433,12 +445,24 @@ export async function cardMockups(rows: readonly CardRow[], dirsOf: (seat: strin
     return false;
   };
   let bytes = 0;
+  /** One more row gives a mockup already listed: two seats name the same file, and the question of each must lead to it. */
+  const also = (m: Mockup, { seat, ref }: { seat: string; ref?: string }): void => {
+    if (!ref || !m.seat || !m.ref) return;
+    const givers = m.givers ?? [{ seat: m.seat, ref: m.ref }];
+    if (givers.length >= MOCKUP_GIVERS_MAX || givers.some(g => g.seat === seat && g.ref === ref)) return;
+    const next = [...givers, { seat, ref }], sizeOf = (g: unknown) => Buffer.byteLength(JSON.stringify(g));
+    const more = m.givers ? sizeOf({ seat, ref }) + 1 : sizeOf({ givers: next });
+    if (bytes + more > CARD_MOCKUPS_BYTES) return;
+    bytes += more;
+    m.givers = next;
+  };
   /** Adds one mockup, once; false when the list is full. */
   const add = async (key: string, path: string, extra: { seat: string; ref?: string }, found: boolean): Promise<boolean> => {
-    if (met.has(key)) return true;
+    const same = met.get(key);
+    if (same) { also(same, extra); return true; }
     if (out.length >= CARD_MOCKUPS_MAX) return false;
-    met.add(key);
     const m = await mockupOf(b, path, { source: 'evidence', ...extra }, found);
+    met.set(key, m);
     bytes += Buffer.byteLength(JSON.stringify(m));
     if (bytes > CARD_MOCKUPS_BYTES) return false;
     out.push(m);

@@ -2,11 +2,20 @@ import { readFileSync, statSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { renameRetry } from '../fs-retry.js';
 import { join } from 'node:path';
-import { DESCRIPTION_MAX, parseRigPrompt, rigCommand, rigCommandResult, rigKey, type RigBlock, type RigCommand, type RigInfo } from '@ledge/protocol';
+import { DESCRIPTION_MAX, MESSAGE_MAX, parseRigPrompt, pastedParts, rigCommand, rigCommandResult, rigKey, type RigBlock, type RigCommand, type RigInfo } from '@ledge/protocol';
 import type { AttachmentRef, DecidedBy, NoticeItem, PeerHeld, ReceivedItem, SentItem, SessionEvent, ShellItem, Task, TaskTransmission, ThreadItem, Tool, ToolItem } from '@ledge/protocol';
 
 type PermissionItem = Extract<ThreadItem, { kind: 'permission' }>;
 /** A note as typed (one line: adapters flatten it) and as the harness reports the prompt. */
+/** What only the daemon knows of a prompt about to be submitted: who wrote it, or the role its session was launched with. */
+export type PromptMark = { typed: 'person' } | { brief: { role: string; label?: string; mission?: string } };
+const MARKS_MAX = 8;
+/** A prompt as it was sent: Claude Code may hand it back as one paste, and the hook cuts a very long one. */
+function sameWords(prompt: string, sent: string): boolean {
+  const parts = pastedParts(prompt), flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const got = flat(parts.length === 1 ? parts[0]!.text : prompt), want = flat(sent);
+  return got === want || (prompt.length >= MESSAGE_MAX && got.length > 0 && want.startsWith(got));
+}
 const sameNote = (prompt: string, note: string) => prompt.replace(/\s+/g, ' ').trim() === note.replace(/\s+/g, ' ').trim();
 import { paths } from '../paths.js';
 import { log } from '../log.js';
@@ -16,7 +25,7 @@ import type { ShellRun } from './shell.js';
 import { QUESTION_TOOLS } from './state.js';
 import { quote } from './tasks.js';
 import { modeLabel } from './mode.js';
-import { crossSession, crossSessionNotices, stripNote, ledgeBody, ledgeMessages, ledgeNotice, ledgeTask, mailId, type CrossSessionNotice } from './crossSession.js';
+import { crossSession, crossSessionNotices, stripNote, ledgeBody, ledgeMessages, ledgeNotice, ledgeTask, mailId, onlyPaste, type CrossSessionNotice } from './crossSession.js';
 export { crossSession } from './crossSession.js';
 
 /** Native tracking (spec 2026-10-13 §3–4): one thread per session, reduced from the events the store applies. */
@@ -96,6 +105,8 @@ export class History {
   /** A refusal whose note went as the agent's next prompt, by thread, until that prompt comes (only the first one can be it).
    *  In memory: after a restart the prompt is shown as any other. */
   private awaitingNote = new Map<string, string>();
+  /** What is known of the prompts sent and not submitted yet, by thread. In memory: after a restart such a prompt is as any other. */
+  private expected = new Map<string, { text: string; mark: PromptMark }[]>();
   /** What was submitted to each thread so far (every UserPromptSubmit, a helper's hand-back included, and a new shell turn;
    *  never a helper's own stop), so a refusal's note is tied to the submission right after it, not to where items sit. In
    *  memory: after a restart no note is linked and the prompt shows as any other. `asked`: the count when each request came;
@@ -243,7 +254,7 @@ export class History {
     this.threads.delete(id); this.turns.delete(id);
     this.parked.delete(id); this.unread.delete(id); this.unsaved.delete(id); clearTimeout(this.resting.get(id)); this.resting.delete(id);
     // A session found again under the same id (an OpenRig seat) starts its turns over: nothing of the old one may hold.
-    this.stopped.delete(id); this.awaitingNote.delete(id); this.submissions.delete(id); this.reconciledTurn.delete(id); this.reconciled.delete(id); this.marked.delete(id);
+    this.stopped.delete(id); this.awaitingNote.delete(id); this.expected.delete(id); this.submissions.delete(id); this.reconciledTurn.delete(id); this.reconciled.delete(id); this.marked.delete(id);
     this.writes = this.writes.then(() => rm(join(this.dir, `${id}.jsonl`), { force: true })).then(() => rm(join(this.dir, `${id}.turn.json`), { force: true }))
       .catch(e => log(`history not removed for ${id}: ${(e as Error).message}`));
   }
@@ -284,35 +295,38 @@ export class History {
         const images = (ev.attachments ?? []).flatMap(a => this.refOf(a) ?? []);
         if (!ev.text && images.length === 0) return undefined;
         const text = ev.text ?? '';
-        const back = handBack(text);
+        const mark = this.takeMark(id, text), person = mark && 'typed' in mark;
+        const back = person ? undefined : handBack(text);
         if (back) { // not a turn: the helper's report
           const helper = this.items(id).find(i => i.id === back.helperId);
           if (helper?.kind === 'helper' && helper.state !== 'exited') this.put(id, { ...helper, state: 'exited' });
           if (helper?.kind === 'helper') this.settle(id, i => i.helperId === back.helperId);
           return back.report ? this.put(id, { kind: 'reply', id: `report-${back.helperId}`, at: ev.at, turn: helper?.turn ?? turn, helperId: back.helperId, text: back.report }) : undefined;
         }
-        const messages = crossSession(text);
+        const messages = person ? undefined : crossSession(text);
         if (messages) { // another agent's messages: a turn of their own, a card each, no prompt
           this.turns.set(id, turn + 1);
           let last: ThreadItem | undefined;
           messages.forEach((m, i) => { const { sender, text } = stripNote(m.text); last = this.receive(id, { kind: 'received', id: `recv-${turn + 1}-${i}`, at: ev.at, turn: turn + 1, from: sender ?? m.name ?? m.from, text }, { ...m, ...(sender ? { sender } : {}) }); });
           return last;
         }
-        const ledge = ledgeMessages(text);
+        // Claude Code wraps as a paste what Ledge types at once when it is long: the frame is read without it.
+        const framed = person ? '' : onlyPaste(text);
+        const ledge = person ? undefined : ledgeMessages(framed);
         if (ledge) { // a Ledge session's message: the same, the sender known by its name alone
           this.turns.set(id, turn + 1);
           let last: ThreadItem | undefined;
           ledge.forEach((m, i) => { last = this.receive(id, { kind: 'received', id: `recv-${turn + 1}-${i}`, at: ev.at, turn: turn + 1, from: m.from, text: m.text }, m); });
           return last;
         }
-        const notices = crossSessionNotices(text);
+        const notices = person ? undefined : crossSessionNotices(text);
         if (notices) { // the harness's notices: the agent's turn on them, a system event each, no prompt
           this.turns.set(id, turn + 1);
           let last: ThreadItem | undefined;
           notices.forEach((n, i) => { last = this.put(id, this.noticeOf(n, { id: `notice-${turn + 1}-${i}`, at: ev.at, turn: turn + 1 })); });
           return last;
         }
-        const failed = ledgeNotice(text);
+        const failed = person ? undefined : ledgeNotice(framed);
         if (failed) { // Ledge telling this session one of its messages was not delivered: a system event, no prompt
           this.turns.set(id, turn + 1);
           const peer = this.peerOf(failed.to);
@@ -323,7 +337,7 @@ export class History {
           return this.put(id, { kind: 'notice', id: `notice-${turn + 1}-0`, at: ev.at, turn: turn + 1, notice: 'delivery', status: 'refused', count: 1, recipients: [failed.to],
             name: failed.to, ...(peer ? { peer } : {}), ...(failed.reason ? { reason: failed.reason } : {}), text: failed.text });
         }
-        const task = ledgeTask(text);
+        const task = person ? undefined : ledgeTask(framed);
         if (task) { // Ledge's pointer about a task: a system event, no prompt
           this.turns.set(id, turn + 1);
           const peer = task.from ? this.peerOf(task.from) : undefined;
@@ -339,7 +353,7 @@ export class History {
         this.turns.set(id, turn + 1);
         const noteOf = awaiting ? this.refusalOf(id, awaiting, text) : undefined;
         const prompts = this.subs(id).prompts; prompts.push({ itemId: `prompt-${turn + 1}`, n }); if (prompts.length > 4) prompts.shift();
-        return this.put(id, { kind: 'prompt', id: `prompt-${turn + 1}`, at: ev.at, turn: turn + 1, text: text, ...(images.length ? { images } : {}), ...(noteOf ? { noteOf } : {}) });
+        return this.put(id, { kind: 'prompt', id: `prompt-${turn + 1}`, at: ev.at, turn: turn + 1, text: text, ...(images.length ? { images } : {}), ...(noteOf ? { noteOf } : {}), ...mark });
       }
       case 'PreToolUse': {
         if (!ev.tool) return undefined;
@@ -738,6 +752,18 @@ export class History {
   }
   /** Counts one more submission to the thread; returns its number. */
   private submitted(id: string): number { return ++this.subs(id).count; }
+
+  /** Said before a text goes to an agent, as its hook may come first. Returns how to take it back, when it did not go. */
+  expect(id: string, text: string, mark: PromptMark): () => void {
+    const entry = { text, mark }, list = this.expected.get(id) ?? [];
+    list.push(entry); if (list.length > MARKS_MAX) list.shift();
+    this.expected.set(id, list);
+    return () => { const i = list.indexOf(entry); if (i >= 0) list.splice(i, 1); };
+  }
+  private takeMark(id: string, text: string): PromptMark | undefined {
+    const list = this.expected.get(id), i = text ? list?.findIndex(e => sameWords(text, e.text)) ?? -1 : -1;
+    return i < 0 ? undefined : list!.splice(i, 1)[0]!.mark;
+  }
 
   /** The refusal `permId` (awaitingNote) when this prompt, the next thing submitted after it, is its note's words. */
   private refusalOf(id: string, permId: string, text: string): string | undefined {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhoneServerMessage, PhoneTask } from '@ledge/protocol';
 import { copy } from '../../src/copy';
 import { getAssertion, platformAvailable } from '../../src/link/webauthn';
-import { Sessions } from '../../src/screens/Sessions';
+import { Home } from '../../src/agents/Home';
 import { SENT_MS } from '../../src/screens/TaskFoot';
 import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
@@ -80,7 +80,7 @@ describe('a decision put to Ledge, in its session\'s thread (#40 D2)', () => {
     render(<Thread store={t.store} sessionId="nova" />);
     const f = await screen.findByRole('contentinfo', { name: copy.cards.decision });
     expect(within(f).getByText(copy.cards.note.confirmRequired)).toBeInTheDocument();
-    expect(within(f).getByRole('link', { name: 'Ouvrir les Réglages' })).toHaveAttribute('href', '#/connection');
+    expect(within(f).getByRole('link', { name: 'Ouvrir les Réglages' })).toHaveAttribute('href', '#/connection/link');
     expect(within(f).queryByRole('textbox')).toBeNull();
   });
 
@@ -136,10 +136,12 @@ describe('a decision put to Ledge, in its session\'s thread (#40 D2)', () => {
     expect(screen.queryByRole('contentinfo', { name: copy.cards.decision })).toBeNull();
   });
 
-  it('marks the session\'s row in Sessions with an amber « Décision » while it waits', () => {
+  it('the session waits in Agents with its decision, and the banner counts it', () => {
     const t = open([decision('t1')]);
-    render(<Sessions store={t.store} />);
+    render(<Home store={t.store} />);
     const row = screen.getByRole('link', { name: /Nova/ });
-    expect(within(row).getByText('Décision')).toHaveAttribute('data-pill', 'ask');
+    expect(row).toHaveAttribute('data-standing', 'waiting');
+    expect(row).toHaveTextContent(decision('t1').title);
+    expect(screen.getByRole('link', { name: '1 agent t’attend' })).toHaveAttribute('href', row.getAttribute('href'));
   });
 });

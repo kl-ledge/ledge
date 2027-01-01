@@ -20,7 +20,7 @@ const CHIP: Record<ChipTone, string> = {
 /** A status in a chip with its dot, and nothing else (Q48: the reason is said apart). `flat`: without its dot (M5 « sans CI »). */
 export function Chip({ tone, children, flat = false }: { tone: ChipTone; children: string; flat?: boolean }) {
   return (
-    <span data-chip={tone} className={`inline-flex h-[22px] flex-none items-center gap-1.5 rounded-full border px-[9px] text-[12px] font-medium whitespace-nowrap ${CHIP[tone]}`}>
+    <span data-chip={tone} className={`inline-flex h-[22px] flex-none items-center gap-1.5 rounded-full border px-[9px] text-meta font-medium whitespace-nowrap ${CHIP[tone]}`}>
       {!flat && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}{children}
     </span>
   );
@@ -29,15 +29,15 @@ export function Chip({ tone, children, flat = false }: { tone: ChipTone; childre
 /** What waits on the person in a rig: a permission in red, a question in amber; `ok`, in green, what is ready (M5 « prête à fusionner »). */
 export function Att({ perm = false, ok = false, children }: { perm?: boolean; ok?: boolean; children: string }) {
   const tone = perm ? 'bg-approval/12 text-approval' : ok ? 'bg-ok/12 text-ok' : 'bg-attention/12 text-attention';
-  return <span data-att={perm ? 'perm' : ok ? 'ok' : 'ask'} className={`inline-flex h-[22px] items-center rounded-md px-2 text-[12px] whitespace-nowrap ${tone}`}>{children}</span>;
+  return <span data-att={perm ? 'perm' : ok ? 'ok' : 'ask'} className={`inline-flex h-[22px] items-center rounded-md px-2 text-meta whitespace-nowrap ${tone}`}>{children}</span>;
 }
 
 /** A section's label, in capitals, with an aside on its right. */
 export function Lbl({ children, aside, id }: { children: ReactNode; aside?: ReactNode; id?: string }) {
   return (
-    <h2 id={id} className="flex flex-none items-center gap-2 text-[11px] font-medium tracking-[.4px] text-muted uppercase">
+    <h2 id={id} className="flex flex-none items-center gap-2 text-meta font-medium tracking-[.4px] text-muted uppercase">
       <span>{children}</span>
-      {aside !== undefined && <span className="ml-auto text-[12px] font-normal tracking-normal normal-case">{aside}</span>}
+      {aside !== undefined && <span className="ml-auto text-meta font-normal tracking-normal normal-case">{aside}</span>}
     </h2>
   );
 }
@@ -45,7 +45,7 @@ export function Lbl({ children, aside, id }: { children: ReactNode; aside?: Reac
 /** A framed list, its border violet for the rigs (`tone="rigs"`). */
 export function Frame({ tone, label, children, className = '' }: { tone?: 'rigs'; label?: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={label} className={`flex-none overflow-hidden rounded-[10px] border bg-surface dark:bg-transparent ${tone === 'rigs' ? 'border-task/45' : 'border-line'} ${className}`}>
+    <section aria-label={label} className={`flex-none overflow-hidden rounded-card border bg-surface ${tone === 'rigs' ? 'border-task/45' : 'border-line'} ${className}`}>
       {children}
     </section>
   );
@@ -59,8 +59,8 @@ export function RRow({ lead, name, chip, sub, att, href, dim = false, selected =
     <>
       {lead}
       <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="flex min-w-0 items-center gap-2"><b className={`truncate text-[14.5px] font-semibold ${dim ? 'text-muted' : ''}`}>{name}</b>{chip}</span>
-        {sub && <small className="text-[12px] text-muted">{sub}</small>}
+        <span className="flex min-w-0 items-center gap-2"><b className={`truncate text-body font-semibold ${dim ? 'text-muted' : ''}`}>{name}</b>{chip}</span>
+        {sub && <small className="text-meta text-muted">{sub}</small>}
         {att && <span className="flex flex-wrap gap-1.5">{att}</span>}
       </span>
       {href && <Icon name="chevron" className="size-4 text-muted" />}
@@ -74,8 +74,8 @@ export function RRow({ lead, name, chip, sub, att, href, dim = false, selected =
 
 /** A tile of the rig's head: a label and a value; one that opens a sheet has its chevron. */
 export function Tile({ label, value, onOpen }: { label: string; value: string; onOpen?: () => void }) {
-  const inner = <><small className="text-[11.5px] text-muted">{label}</small><b className="truncate text-[17px] font-semibold">{value}</b></>;
-  const className = 'relative flex min-w-0 flex-col gap-px rounded-[10px] border border-line bg-surface px-2.5 py-2 text-left';
+  const inner = <><small className="text-meta text-muted">{label}</small><b className="truncate text-[17px] font-semibold">{value}</b></>;
+  const className = 'relative flex min-w-0 flex-col gap-px rounded-card border border-line bg-surface px-2.5 py-2 text-left';
   return onOpen
     ? <button type="button" onClick={onOpen} className={className}>{inner}<span aria-hidden="true" className="absolute top-[7px] right-[9px] text-muted">›</span></button>
     : <div className={className}>{inner}</div>;
@@ -84,7 +84,7 @@ export function Tile({ label, value, onOpen }: { label: string; value: string; o
 /** A band over the content: what waits, OpenRig not answering, a partial rig. `warn`: its border amber. */
 export function Strip({ lead, warn = false, danger = false, children, action, role, compact = false }: { lead: ReactNode; warn?: boolean; danger?: boolean; children: ReactNode; action?: ReactNode; role?: 'status' | 'alert'; compact?: boolean }) {
   return (
-    <div role={role} className={`strip flex flex-none gap-[9px] rounded-lg border text-[13px] leading-[18px] ${compact ? 'items-center px-2.5 py-2' : 'items-start px-3 py-2.5'} ${danger ? 'border-approval/45' : warn ? 'border-attention/40' : 'border-line'}`}>
+    <div role={role} className={`strip flex flex-none gap-[9px] rounded-lg border text-small ${compact ? 'items-center px-2.5 py-2' : 'items-start px-3 py-2.5'} ${danger ? 'border-approval/45' : warn ? 'border-attention/40' : 'border-line'}`}>
       {lead}
       <div className={`flex min-w-0 flex-1 flex-col ${compact ? '' : 'gap-2'}`}>{children}</div>
       {action}
@@ -97,11 +97,11 @@ export function Receipt({ mark, title, sub, children, onClose, closeLabel }: { m
   const glyph = { ok: '✓', bad: '✕', warn: '!', ask: '?' }[mark];
   const tone = { ok: 'text-ok', bad: 'text-approval', warn: 'text-attention', ask: 'text-attention' }[mark];
   return (
-    <div role={mark === 'ok' ? 'status' : 'alert'} data-receipt={mark} className={`flex min-h-12 items-center gap-2.5 rounded-lg border bg-surface px-3 py-2 text-[13px] leading-[18px] ${mark === 'bad' ? 'border-destructive/45' : 'border-line'}`}>
+    <div role={mark === 'ok' ? 'status' : 'alert'} data-receipt={mark} className={`flex min-h-12 items-center gap-2.5 rounded-lg border bg-surface px-3 py-2 text-small ${mark === 'bad' ? 'border-destructive/45' : 'border-line'}`}>
       <span aria-hidden="true" className={tone}>{glyph}</span>
       <div className="min-w-0 flex-1">
         <b className="font-semibold">{title}</b>
-        {sub !== undefined && <small className="block text-[12px] text-muted [overflow-wrap:anywhere]">{sub}</small>}
+        {sub !== undefined && <small className="block text-meta text-muted [overflow-wrap:anywhere]">{sub}</small>}
         {children}
       </div>
       {onClose && closeLabel && (
@@ -116,13 +116,13 @@ export function Receipt({ mark, title, sub, children, onClose, closeLabel }: { m
 /** The commands an action ran, as the PC shows them (without its paths). */
 export function Commands({ commands }: { commands: readonly string[] }) {
   if (!commands.length) return null;
-  return <code className="mt-1.5 block rounded-md bg-raised px-2 py-1.5 font-mono text-[12px] break-all whitespace-pre-wrap text-muted">{commands.join('\n')}</code>;
+  return <code className="mt-1.5 block rounded-md bg-raised px-2 py-1.5 font-mono text-meta break-all whitespace-pre-wrap text-muted">{commands.join('\n')}</code>;
 }
 
 /** What a stop costs, in red, before the button that does it. */
 export function Conseq({ title, body }: { title: string; body?: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-danger-bg/70 px-2.5 py-[9px] text-[13px] leading-[18px]">
+    <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-danger-bg/70 px-2.5 py-[9px] text-small">
       <Icon name="warning" className="mt-px size-4 text-approval" />
       <div className="min-w-0"><b className="block font-semibold">{title}</b>{body !== undefined && <span className="text-muted">{body}</span>}</div>
     </div>
@@ -136,7 +136,7 @@ export const Spinner = ({ className = 'text-info' }: { className?: string }) =>
 /** An action under way, in a band: the rig answers when it is done. */
 export function HoldBar({ children, bar = false }: { children: ReactNode; bar?: boolean }) {
   return (
-    <div role="status" className={`flex flex-none items-center gap-2.5 px-3 py-2.5 text-[12.5px] text-muted ${bar ? 'bleed border-t border-line bg-sidebar' : 'rounded-lg border border-line'}`}>
+    <div role="status" className={`flex flex-none items-center gap-2.5 px-3 py-2.5 text-meta text-muted ${bar ? 'bleed border-t border-line bg-sidebar' : 'rounded-lg border border-line'}`}>
       <Spinner /><span className="min-w-0 flex-1">{children}</span>
     </div>
   );
@@ -147,7 +147,7 @@ export function Seg<T extends string>({ label, options, value, onChange, disable
   return (
     <div role="group" aria-label={label} className="inline-flex flex-none self-start overflow-hidden rounded-lg border border-input">
       {options.map(o => (
-        <button key={o.value} type="button" disabled={disabled} aria-pressed={o.value === value} onClick={() => onChange(o.value)} className="h-9 px-3.5 text-[13px] font-medium text-muted aria-pressed:bg-raised aria-pressed:text-fg disabled:opacity-45">
+        <button key={o.value} type="button" disabled={disabled} aria-pressed={o.value === value} onClick={() => onChange(o.value)} className="h-9 px-3.5 text-small font-medium text-muted aria-pressed:bg-raised aria-pressed:text-fg disabled:opacity-45">
           {o.label}
         </button>
       ))}
@@ -158,9 +158,9 @@ export function Seg<T extends string>({ label, options, value, onChange, disable
 /** One option of a sheet: its name, what it means, pressed when chosen. */
 export function Opt({ pressed, title, sub, onClick, disabled = false }: { pressed: boolean; title: ReactNode; sub?: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick} className="flex flex-col gap-0.5 rounded-lg border border-input px-[11px] py-[9px] text-left text-[13.5px] font-medium aria-pressed:border-ring aria-pressed:bg-secondary aria-pressed:shadow-[inset_0_0_0_1px_var(--color-ring)] disabled:opacity-45">
+    <button type="button" aria-pressed={pressed} disabled={disabled} onClick={onClick} className="flex flex-col gap-0.5 rounded-lg border border-input px-[11px] py-[9px] text-left text-small font-medium aria-pressed:border-ring aria-pressed:bg-secondary aria-pressed:shadow-[inset_0_0_0_1px_var(--color-ring)] disabled:opacity-45">
       <span>{title}</span>
-      {sub && <small className="text-[11.5px] font-normal text-muted">{sub}</small>}
+      {sub && <small className="text-meta font-normal text-muted">{sub}</small>}
     </button>
   );
 }
@@ -168,9 +168,9 @@ export function Opt({ pressed, title, sub, onClick, disabled = false }: { presse
 /** A box ticked or not, in a row of a sheet. */
 export function CheckRow({ on, label, onChange, disabled = false }: { on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className={`flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 text-[13.5px] last:border-b-0 ${disabled ? 'opacity-45' : ''}`}>
+    <label className={`flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 text-small last:border-b-0 ${disabled ? 'opacity-45' : ''}`}>
       <input type="checkbox" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} className="peer sr-only" />
-      <span aria-hidden="true" className={`grid size-[18px] flex-none place-items-center rounded-[5px] border-[1.5px] text-[12px] peer-focus-visible:outline-2 peer-focus-visible:outline-info ${on ? 'border-primary bg-primary text-primary-fg' : 'border-input'}`}>{on ? '✓' : ''}</span>
+      <span aria-hidden="true" className={`grid size-[18px] flex-none place-items-center rounded-[5px] border-[1.5px] text-meta peer-focus-visible:outline-2 peer-focus-visible:outline-info ${on ? 'border-primary bg-primary text-primary-fg' : 'border-input'}`}>{on ? '✓' : ''}</span>
       <span className="min-w-0 flex-1">{label}</span>
     </label>
   );
@@ -180,8 +180,8 @@ export function CheckRow({ on, label, onChange, disabled = false }: { on: boolea
 export function ToggleRow({ on, label, hint, onChange, disabled = false }: { on: boolean; label: string; hint?: string; onChange: (v: boolean) => void; disabled?: boolean }) {
   const id = useId();
   return (
-    <div className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 text-[13.5px] last:border-b-0">
-      <div className="flex min-w-0 flex-1 flex-col"><span>{label}</span>{hint && <small id={id} className="text-[12px] text-muted">{hint}</small>}</div>
+    <div className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 text-small last:border-b-0">
+      <div className="flex min-w-0 flex-1 flex-col"><span>{label}</span>{hint && <small id={id} className="text-meta text-muted">{hint}</small>}</div>
       <Switch on={on} label={label} onChange={onChange} {...(disabled ? { disabled } : {})} {...(hint ? { describedBy: id } : {})} />
     </div>
   );
@@ -195,7 +195,7 @@ export function Stepper({ value, changed, min = 0, max = 9, fewer, more, onChang
   return (
     <span className={`inline-flex flex-none items-center overflow-hidden rounded-lg border ${changed ? 'border-ring' : 'border-input'}`}>
       <button type="button" aria-label={fewer} title={fewer} disabled={disabled || value <= min} onClick={() => onChange(value - 1)} className={btn}>−</button>
-      <span aria-live="polite" className="min-w-[30px] text-center font-mono text-[14px]">{value}</span>
+      <span aria-live="polite" className="min-w-[30px] text-center font-mono text-small">{value}</span>
       <button type="button" aria-label={more} title={more} disabled={disabled || value >= max} onClick={() => onChange(value + 1)} className={btn}>+</button>
     </span>
   );
@@ -217,7 +217,7 @@ export function RigSheet({ title, onClose, children, busy = false }: { title: st
 export function rigButtonClass({ tone = 'outline', size = 'md', className = '' }: { tone?: 'outline' | 'primary' | 'danger' | 'dangerfill'; size?: 'md' | 'sm' | 'xs'; className?: string } = {}): string {
   const base = kitButtonClass({ variant: tone === 'primary' ? 'primary' : 'outline', size, className });
   if (tone === 'danger') return `${base} !border-approval/50 !text-approval`;
-  if (tone === 'dangerfill') return `${base} !border-transparent !bg-destructive !text-primary-fg dark:!bg-primary`;
+  if (tone === 'dangerfill') return `${base} !border-transparent !bg-destructive !text-primary-fg`;
   return base;
 }
 
@@ -232,7 +232,7 @@ export function IconLabel({ icon, children, size = 'size-4' }: { icon: IconName;
  */
 export function ReadFail({ children, retry, retryLabel }: { children: string; retry?: (() => void) | undefined; retryLabel?: string }) {
   return (
-    <div role={retry ? 'alert' : undefined} className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-muted">
+    <div role={retry ? 'alert' : undefined} className="flex items-center gap-2.5 px-3 py-2.5 text-small text-muted">
       {retry && <Icon name="warning" className="size-4 flex-none text-attention" />}
       <span className="min-w-0 flex-1">{children}</span>
       {retry && retryLabel && <button type="button" onClick={retry} className={rigButtonClass({ size: 'xs' })}>{retryLabel}</button>}

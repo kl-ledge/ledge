@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { askImageName, withoutImagePaths, type HumanAnswer, type HumanAsk } from '@ledge/protocol';
 import { copy, locale } from '../../copy';
+import { isPermissionAsk, offerOf, withoutAction } from '../../missions/model';
+import { AskMockups } from '../../mockups/Tiles';
 import { answerLabel, answerText, pillOf, whoOf, type AskEnd } from '../../model/cards';
 import { href } from '../../router';
 import type { MobileStore } from '../../state/store';
@@ -34,6 +36,8 @@ export interface AskCardProps {
   /** This device can sign an answer (Q63); `enroll`: it could, once its accepts are protected (Q64). */
   canConfirm: boolean;
   enroll: boolean;
+  /** Its command is more than what is shown (`partialOf`). */
+  partial: boolean;
   onGone: () => void;
   /** The ask in full (§2): its whole text, its source and « Détails »; in the list, three lines and « Tout lire ». */
   full?: boolean;
@@ -43,9 +47,9 @@ export interface AskCardProps {
 /**
  * What a rig asks the person, as a card (m1-a-toi.html §2, m1-reponses-rig.html): who, the summary, the text, then the answer
  * (a button per option, the recommended first; « Répondre autrement… »; « Répondre… » on a row parked on the person; « Vu » on a
- * piece of news). Every answer but « Vu » is confirmed with the device (Q63): without that, the card says where to answer (Q64).
+ * piece of news). A permission keeps Desktop's rule: once or refuse, never for good, and nothing to allow unread. Every answer but « Vu » is confirmed with the device (Q63): without that, the card says where to answer (Q64).
  */
-export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onGone, full = false, selected = false }: AskCardProps) {
+export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, partial, onGone, full = false, selected = false }: AskCardProps) {
   const A = copy.asks;
   const R = copy.cards.receipt;
   const check = useDeviceCheck(store);
@@ -60,7 +64,9 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
   const [last, setLast] = useState<{ key: string; answer: HumanAnswer } | null>(null);
   const open = href({ name: 'ask', id: ask.id });
 
+  const may = (answer: HumanAnswer) => store.mayAnswer(ask.id, answer, () => partial);
   const go = async (key: string, answer: HumanAnswer) => {
+    if (!may(answer)) return;
     setTurning(key); setProblem(null); setLast({ key, answer });
     let assertion;
     if (answer.kind !== 'seen') {
@@ -71,7 +77,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
     const op = store.answerAsk(ask.id, answer, assertion ? { assertion } : {});
     // From here the op says where the answer stands (`end`): the card is free for the next question, or for « Réessayer ».
     setTurning(null);
-    if (op === null) { setProblem('notSent'); return; }
+    if (op === null) { if (store.mayAnswer(ask.id, answer)) setProblem('notSent'); return; }
     if (answer.kind === 'words' || answer.kind === 'resolve') setComposing(false);
   };
 
@@ -89,12 +95,14 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
     return <Leaving onGone={onGone}><Receipt tone="gone" title={A.already} body={R.what(who.name, ask.summary)} /></Leaving>;
   }
   const retry = (a: HumanAnswer) => { void go(last?.key ?? 'retry', a); };
-  if (end.kind === 'uncertain') {
+  // What did not go, or may have, is no longer offered: the card shows what is offered now.
+  const outdated = (end.kind === 'uncertain' || end.kind === 'failed') && !may(end.answer);
+  if (end.kind === 'uncertain' && !outdated) {
     // It may have arrived. An operation the PC never answered goes again as itself, so the PC replays its end; one the PC
     // answered « uncertain » (OpenRig's reply was lost) is answered again, which OpenRig records once and says so.
     return <Receipt tone="warn" title={copy.decide.uncertain} body={A.uncertain} action={{ label: A.retry, onClick: () => { if (!store.resendAsk(ask.id)) retry(end.answer); }, disabled: !fresh || turning !== null }} />;
   }
-  if (end.kind === 'failed') {
+  if (end.kind === 'failed' && !outdated) {
     const why = end.error === 'openrig_stopped' ? A.stopped : end.error === 'unreachable' ? A.unreachable : end.message ?? end.error;
     return <Receipt tone="fail" title={A.notSent(why)} body={what} action={{ label: A.retry, onClick: () => retry(end.answer), disabled: !fresh || turning !== null }} />;
   }
@@ -106,8 +114,11 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
   const answerable = live && (canConfirm || !needsCheck);
   const spin = (key: string) => (turning === key || (end.kind === 'sending' && last?.key === key) ? <Spin /> : null);
   const several = ask.questions.length > 1;
+  const permission = isPermissionAsk(ask) ? offerOf(ask, ask.questions.find(q => q.id === 'permission'), partial) : null;
+  const N = copy.missions.need;
+  const said = permission?.action ? withoutAction(ask.body) : ask.body;
+  const body = ask.bodyTruncated && ask.body === ask.summary ? '' : full ? withoutImagePaths(said, ask.images) : said;
   const answered = ask.questions.filter(q => answerLabel(ask, q.id) !== null || (end.kind === 'recorded' && end.answer.kind === 'choice' && end.answer.questionId === q.id)).length;
-  const body = ask.bodyTruncated && ask.body === ask.summary ? '' : full ? withoutImagePaths(ask.body, ask.images) : ask.body;
   const urgent = ask.priority === 'routine' ? null : A.priority[ask.priority];
   const hint = (t: string, err = false) => <p className={`text-small [overflow-wrap:anywhere] ${err ? 'text-destructive' : 'text-muted'}`} role={err ? 'alert' : undefined}>{t}</p>;
   const apple = isApple();
@@ -116,15 +127,15 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
   const options = (q: HumanAsk['questions'][number]) => {
     const chosen = answerLabel(ask, q.id) ?? (end.kind === 'recorded' && end.answer.kind === 'choice' && end.answer.questionId === q.id ? q.options.find(o => o.id === (end.answer as { optionId: string }).optionId)?.label ?? null : null);
     if (chosen !== null) return <span className="flex items-center gap-1.5 text-body"><Icon name="check" className="size-4 text-ok" />{chosen}</span>;
-    // The recommended option first (§2), drawn as the primary button.
-    const ordered = [...q.options].sort((a, b) => Number(b.recommended) - Number(a.recommended));
+    // The recommended option first (§2), drawn as the primary button; of a permission, what Desktop offers of it.
+    const ordered = [...offerOf(ask, q, partial).choices].sort((a, b) => Number(b.recommended) - Number(a.recommended));
     return (
       <div className="flex flex-col gap-2">
         {ordered.map(o => {
           const key = `${q.id}:${o.id}`;
           return (
-            <button key={o.id} type="button" disabled={!answerable || composing} onClick={() => { void go(key, { kind: 'choice', questionId: q.id, optionId: o.id }); }} className={optClass(o.recommended)}>
-              {spin(key)}<span className="min-w-0">{o.label}</span>
+            <button key={o.id} type="button" disabled={!answerable || composing} onClick={() => { void go(key, { kind: 'choice', questionId: q.id, optionId: o.id }); }} className={optClass(o.recommended || o.as === 'allow')}>
+              {spin(key)}<span className="min-w-0">{o.as === 'allow' ? N.allowOnce : o.as === 'refuse' ? N.refuse : o.label}</span>
               {o.recommended && <span className="ml-auto pl-2 text-xs whitespace-nowrap opacity-85">{A.recommended}</span>}
             </button>
           );
@@ -139,7 +150,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
       <textarea
         id={`ask-${ask.id}`} rows={2} value={text} onChange={e => setText(e.target.value)} disabled={sending}
         placeholder={ask.kind === 'parked' ? A.placeholderParked(who.name) : A.placeholder}
-        className="max-h-[140px] min-h-11 w-full resize-y rounded-[10px] border border-input bg-surface px-3 py-2.5 text-base leading-[22px] text-fg outline-none placeholder:text-muted focus:border-ring"
+        className="max-h-[140px] min-h-11 w-full resize-y rounded-card border border-input bg-surface px-3 py-2.5 text-base leading-[22px] text-fg outline-none placeholder:text-muted focus:border-ring"
       />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={!answerable || !text.trim()} onClick={() => { void go('words', ask.kind === 'parked' ? { kind: 'resolve', text: text.trim() } : { kind: 'words', text: text.trim() }); }} className={kitButtonClass({ variant: 'primary', className: 'min-w-0' })}>
@@ -153,7 +164,7 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
 
   const problemText = problem === 'cancelled' ? copy.confirm.cancelled : problem === 'prepareFailed' ? copy.confirm.prepareFailed : problem === 'failed' ? copy.confirm.failed : problem === 'notSent' ? copy.decide.failed
     : end.kind === 'refused' ? (end.reason === 'assertion_expired' ? copy.confirm.expired : end.reason === 'unavailable' ? A.notSent(A.unreachable) : copy.confirm.failed) : null;
-  const checkLine = !needsCheck || ask.questions.length === 0 && !composing && pill !== 'parked' && pill !== 'question' ? null
+  const checkLine = !needsCheck || (permission && !permission.choices.length) || ask.questions.length === 0 && !composing && pill !== 'parked' && pill !== 'question' ? null
     : !canConfirm
       ? <>
           {hint(A.needsDevice)}
@@ -177,8 +188,9 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
       {body && !composing && (full
         ? <p className="text-body whitespace-pre-wrap [overflow-wrap:anywhere] text-muted">{body}</p>
         : <a href={open} className="line-clamp-3 text-body [overflow-wrap:anywhere] text-muted">{body}</a>)}
-      {!full && !composing && (ask.bodyTruncated || body.length > 180 || body.split('\n').length > 3) && <a href={open} className="-mt-1 self-start text-[13px] font-medium underline-offset-2 hover:underline">{A.readAll}</a>}
+      {!full && !composing && (ask.bodyTruncated || body.length > 180 || body.split('\n').length > 3) && <a href={open} className="-mt-1 self-start text-small font-medium underline-offset-2 hover:underline">{A.readAll}</a>}
       {full && ask.images && <PhoneThumbs store={store} refs={ask.images} names={ask.images.map(askImageName)} limit={4} max={150} />}
+      {full && <AskMockups ask={ask} />}
       {full && (ask.evidenceRef || ask.detail) && (
         <dl className="grid grid-cols-[74px_minmax(0,1fr)] gap-x-3 gap-y-2 text-small">
           <dt className="text-muted">{copy.detail.asked}</dt><dd className="m-0">{timeOf(ask.createdAt)}</dd>
@@ -187,10 +199,13 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
       )}
       {full && ask.detail && (
         <>
-          <button type="button" aria-expanded={details} onClick={() => setDetails(d => !d)} className="self-start text-[13px] font-medium">{details ? '⌄' : '›'} {A.details}</button>
+          <button type="button" aria-expanded={details} onClick={() => setDetails(d => !d)} className="self-start text-small font-medium">{details ? '⌄' : '›'} {A.details}</button>
           {details && <p className="text-small whitespace-pre-wrap [overflow-wrap:anywhere] text-muted">{ask.detail}</p>}
         </>
       )}
+      {permission?.action && <pre tabIndex={0} className="m-0 max-h-[220px] overflow-auto rounded-control bg-well px-3 py-2.5 font-mono text-meta whitespace-pre-wrap [overflow-wrap:anywhere]">{permission.action}</pre>}
+      {outdated && end.kind === 'uncertain' && hint(copy.decide.uncertain, true)}
+      {permission?.note && hint(permission.note === 'written' ? N.written(who.name) : N[permission.note])}
       {pill === 'update' ? (
         <div className="flex">
           <button type="button" disabled={!live} onClick={() => { void go('seen', { kind: 'seen' }); }} className={kitButtonClass({ size: 'sm' })}>{spin('seen')}{A.seen}</button>
@@ -207,12 +222,12 @@ export function AskCard({ store, ask, end, fresh, ghost, canConfirm, enroll, onG
               </div>
             ))}
             <span className="text-small text-muted">{A.progress(answered, ask.questions.length)}</span>
-            {composing ? compose : <button type="button" disabled={!answerable} onClick={() => setComposing(true)} className="self-start text-[13px] font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{A.answerOther}</button>}
+            {composing ? compose : !permission && <button type="button" disabled={!answerable} onClick={() => setComposing(true)} className="self-start text-small font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{A.answerOther}</button>}
           </>
         ) : (
           <>
             {options(ask.questions[0]!)}
-            <button type="button" disabled={!answerable} onClick={() => setComposing(true)} className="self-start text-[13px] font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{A.answerOther}</button>
+            {!permission && <button type="button" disabled={!answerable} onClick={() => setComposing(true)} className="self-start text-small font-medium text-muted underline-offset-2 hover:underline disabled:opacity-45">{A.answerOther}</button>}
           </>
         )}
       {problemText && hint(problemText, true)}

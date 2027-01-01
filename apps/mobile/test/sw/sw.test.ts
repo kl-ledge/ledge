@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PushPayloadSchema } from '@ledge/protocol';
+import { MOCKUP_FRAME_CSP, PushPayloadSchema } from '@ledge/protocol';
 import { fingerprintOf } from '../../src/sw/fingerprint';
 
 const ORIGIN = 'https://relay.test';
@@ -117,6 +117,19 @@ async function update(o: Origin, script = 'sw v2') {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the pinned service worker', () => {
+  it('gives the mockup frame its sandbox itself, whatever headers the relay sent with the file it kept', async () => {
+    const o = origin(), app = { ...V1, '/mockup-frame.html': '<script>frame</script>' };
+    o.serve(app, 'sw v1');
+    const w = await worker(o, { app });
+    await w.dispatch('install');
+    const res = await (await w.request('/mockup-frame.html', 'navigate')).response!;
+    expect(await res.text()).toBe('<script>frame</script>');
+    expect(res.headers.get('content-security-policy')).toBe(MOCKUP_FRAME_CSP);
+    expect(res.headers.get('connection-allowlist')).toBe('()');
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect((await (await w.request('/index.html', 'navigate')).response!).headers.get('content-security-policy')).toBeNull();
+  });
+
   describe('installation', () => {
     it('caches every file of the manifest and sw.js, each one as served, in a cache named after its version and build id', async () => {
       const o = origin();

@@ -8,11 +8,16 @@ export function loadDraft(sessionId: string, storage?: Storage): string {
   try { return localStore(storage)?.getItem(key(sessionId)) ?? ''; } catch { return ''; }
 }
 
+const watching = new Set<(sessionId: string, text: string) => void>();
+/** Hears each draft written: a mockup's answer is typed over the chat, whose field holds the same words. */
+export const onDraft = (fn: (sessionId: string, text: string) => void): (() => void) => { watching.add(fn); return () => { watching.delete(fn); }; };
+
 export function saveDraft(sessionId: string, text: string, storage?: Storage): void {
   try {
     const s = localStore(storage);
     if (text === '') s?.removeItem(key(sessionId)); else s?.setItem(key(sessionId), text);
   } catch { /* storage full or blocked: the draft lives on in the field */ }
+  for (const fn of watching) fn(sessionId, text);
 }
 
 const CLEARED = 'ledge.mobile.draft.cleared';

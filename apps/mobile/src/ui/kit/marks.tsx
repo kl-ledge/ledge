@@ -28,7 +28,7 @@ export function Dot({ state, pulse = false, label }: { state: DotState; pulse?: 
 export const RUNTIME: Record<Tool, string> = { claude: 'CC', codex: 'CX', cursor: 'CU', agy: 'AG', omp: 'OM' };
 
 export function RuntimeTag({ tool }: { tool: Tool }) {
-  return <span data-runtime={tool} className="flex-none rounded-[5px] bg-secondary px-[5px] py-px font-mono text-[11px] leading-4 font-medium">{RUNTIME[tool]}</span>;
+  return <span data-runtime={tool} className="flex-none rounded-[5px] bg-secondary px-[5px] py-px font-mono text-meta font-medium">{RUNTIME[tool]}</span>;
 }
 
 /** A pill's tone: a permission or anything urgent in red, a question in amber, a run in blue, a success in green, OpenRig in violet, a high risk filled. */
@@ -47,5 +47,5 @@ const PILL: Record<PillTone, string> = {
 
 /** A state in words, outlined (Desktop's .atoi-pill). */
 export function Pill({ tone = 'plain', children }: { tone?: PillTone; children: string }) {
-  return <span data-pill={tone} className={`inline-flex h-5 flex-none items-center rounded-lg border px-[7px] text-[11.5px] whitespace-nowrap ${PILL[tone]}`}>{children}</span>;
+  return <span data-pill={tone} className={`inline-flex h-5 flex-none items-center rounded-lg border px-[7px] text-meta whitespace-nowrap ${PILL[tone]}`}>{children}</span>;
 }

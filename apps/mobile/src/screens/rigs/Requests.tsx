@@ -7,6 +7,7 @@ import { useMobile, type MobileState, type MobileStore } from '../../state/store
 import { Box, Line } from '../../ui/kit/Box';
 import { Dot, Pill } from '../../ui/kit/marks';
 import { useWide } from '../../ui/layout';
+import { partialOf, sessionOfAddress } from '../../missions/model';
 import { AskCard } from '../cards/AskCard';
 import { useSticky } from '../cards/Receipt';
 import { usePlatform } from '../device';
@@ -35,7 +36,7 @@ export function ChannelStrip({ state, machine }: { state: MobileState; machine: 
       : { title: C[ch.channel.state].title, body: C[ch.channel.state].body };
   if (!lines) return null;
   return (
-    <div role="status" data-channel={ch.channel.state} className="flex items-start gap-[9px] rounded-lg border border-line px-3 py-2.5 text-[13px] leading-[18px]">
+    <div role="status" data-channel={ch.channel.state} className="flex items-start gap-[9px] rounded-lg border border-line px-3 py-2.5 text-small">
       <span className="mt-[5px]"><Dot state="off" /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {lines.title && <span className="font-medium">{lines.title}</span>}
@@ -109,7 +110,7 @@ export function RigsRequests({ store }: { store: MobileStore }) {
         {cards.entries.map(e => (
           <AskCard
             key={e.id} store={store} ask={e.value} end={askEndOf(e.id, state.ops)} fresh={state.fresh} ghost={e.ghost}
-            canConfirm={canConfirm} enroll={enroll} onGone={() => cards.dismiss(e.id)}
+            canConfirm={canConfirm} enroll={enroll} partial={partialOf(sessionOfAddress(state.sessions.values(), e.value.from.seat))} onGone={() => cards.dismiss(e.id)}
           />
         ))}
       </>}

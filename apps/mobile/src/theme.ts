@@ -7,8 +7,8 @@ export type Theme = 'light' | 'dark';
 
 const KEY = 'ledge.theme';
 const CHOICES: readonly ThemeChoice[] = ['system', 'light', 'dark'];
-/** The status bar and the splash take the page's background: tokens.css's --background of each theme. */
-const BACKGROUND: Record<Theme, string> = { light: '#ffffff', dark: '#0a0a0a' };
+/** The status bar and the splash take the page's background: palette.css's --background of each theme. */
+const BACKGROUND: Record<Theme, string> = { light: '#fffdfa', dark: '#1d1b17' };
 
 const listeners = new Set<() => void>();
 const darkQuery = (): MediaQueryList | null => globalThis.matchMedia?.('(prefers-color-scheme: dark)') ?? null;

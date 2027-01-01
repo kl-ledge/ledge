@@ -23,7 +23,13 @@ const base = { id: z.string().min(1), at: z.string().datetime(), turn: z.number(
 export const ThreadItemSchema = z.discriminatedUnion('kind', [
   /** `noteOf`: the prompt is the note typed with a refusal from Ledge (the harness takes it as the next prompt), that
    *  permission item's id: a front that shows the note on the refusal need not show it twice (issue #64). */
-  z.object({ kind: z.literal('prompt'), ...base, text: z.string(), images: z.array(AttachmentRefSchema).optional(), noteOf: z.string().optional() }),
+  z.object({ kind: z.literal('prompt'), ...base, text: z.string(), images: z.array(AttachmentRefSchema).optional(), noteOf: z.string().optional(),
+    /** `person`: typed or pasted in one of Ledge's screens, so never read as anything but their words. Left out: not known. */
+    typed: z.string().optional(),
+    /** The first instruction of a session launched with a role: that role, and its name as the launch showed it. */
+    brief: z.object({ role: z.string(), label: z.string().optional(),
+      /** What the session was asked, when `text` also carries the role's own rules (Cursor Agent, which reads them there). */
+      mission: z.string().optional() }).optional() }),
   z.object({ kind: z.literal('message'), ...base, text: z.string() }),
   /** `id` is the harness's tool_use_id when it gives one, so the result updates the same row; `byClose`: a question
    *  dismissed by Ledge closing the session; `description`: what the harness says a command is for (Claude Code's Bash

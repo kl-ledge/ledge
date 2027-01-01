@@ -1,6 +1,7 @@
 import { act, within, fireEvent, render, screen } from '@testing-library/react';
 import { MESSAGE_MAX, type PhoneServerMessage } from '@ledge/protocol';
 import { describe, expect, it } from 'vitest';
+import { setLang } from '../../src/copy';
 import { Thread } from '../../src/screens/Thread';
 import { session } from '../model/fixtures';
 import { snapshot } from '../state/helpers';
@@ -42,6 +43,21 @@ describe('an instruction from the phone', () => {
     expect(t.of('session.reply')).toMatchObject([{ text: 'Lance les tests' }]);
   });
 
+  it.each([
+    ['fr', 'Consignes rapides', 'Envoyer à Kai', ['Montre le diff', 'Lance les tests', 'Explique les changements']],
+    ['en', 'Quick instructions', 'Send to Kai', ['Show the diff', 'Run the tests', 'Explain the changes']]
+  ] as const)('a quick reply is sent in the words it shows, in %s', (lang, group, send, words) => {
+    setLang(lang);
+    try {
+      const t = opened();
+      const replies = within(screen.getByRole('group', { name: group })).getAllByRole('button');
+      expect(replies.map(b => b.textContent)).toEqual(words);
+      fireEvent.click(replies[0]!);
+      fireEvent.click(screen.getByRole('button', { name: send }));
+      expect(t.of('session.reply')).toMatchObject([{ text: words[0] }]);
+    } finally { setLang('fr'); }
+  });
+
   it('takes Enter as send, never as a line break', () => {
     const t = opened();
     const field = screen.getByLabelText('Message pour Kai');
@@ -72,23 +88,12 @@ describe('an agent at work', () => {
   });
 });
 
-describe('the model chip in the quick row', () => {
-  it('no empty quick row when the composer is off and there is no chip', () => {
+describe('the quick row', () => {
+  it('no empty quick row when the composer is off', () => {
     const t = setup();
     t.deliver(snapshot([session('a', { name: 'Kai', state: 'starting', canSwitch: true })]));
     render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
     act(() => t.deliver({ type: 'session.thread', id: 'a', items: [], cut: [], more: false }));
     expect(screen.queryByRole('group', { name: 'Consignes rapides' })).toBeNull();
-  });
-
-  it('sits before the first quick reply', () => {
-    const t = setup();
-    const sn = snapshot([session('a', { name: 'Kai', model: 'opus', canSwitch: true })]) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
-    t.deliver({ ...sn, daemon: { ...sn.daemon!, models: true } });
-    render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
-    act(() => t.deliver({ type: 'session.thread', id: 'a', items: [], cut: [], more: false }));
-    const row = screen.getByRole('group', { name: 'Consignes rapides' });
-    expect(row.firstElementChild).toBe(within(row).getByRole('button', { name: /Modèle et effort :/ }));
-    expect(row.children.length).toBeGreaterThan(1);
   });
 });

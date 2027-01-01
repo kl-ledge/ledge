@@ -82,7 +82,7 @@ export function RunNote({ run, rigs, pc, bar = false }: { run: Run; rigs: RigsSt
       const text = d.added.length ? C.reseat.added(d.added.length, d.links) : C.reseat.removed(d.removed.length);
       return (
         <Receipt mark="ok" title={text} {...close}>
-          {d.linksUnsupported && <small className="block text-[12px] text-attention">{C.reseat.noLinks.title} {C.reseat.noLinks.body}</small>}
+          {d.linksUnsupported && <small className="block text-meta text-attention">{C.reseat.noLinks.title} {C.reseat.noLinks.body}</small>}
           <Commands commands={d.commands} />
         </Receipt>
       );

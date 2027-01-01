@@ -2,11 +2,11 @@
 // the other lots' sections stay untouched; copy.ts puts them under `routines`. English: copy.routines.en.ts. Tutoiement.
 
 export const routinesFr = {
-  /** The entry at the top of Sessions: how many routines, and the next run of any of them. */
+  /** The entry in Réglages: how many routines, and the next run of any of them. */
   entry: 'Routines',
   entrySub: (n: number, next: string) => `${n} ${n === 1 ? 'routine' : 'routines'} · prochain tir ${next}`,
   title: 'Routines',
-  back: 'Retour aux sessions',
+  back: 'Retour aux agents',
   readonly: 'Créer ou modifier une routine : sur le PC, ou en le demandant à Ledge.',
   groups: { recurring: 'Récurrentes', once: 'Uniques' },
   /** A weekly routine's next run (« Prochain tir aujourd’hui 13:30 »), and a dated one's (every other week, a one-shot). */

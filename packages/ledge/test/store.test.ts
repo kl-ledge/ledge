@@ -52,6 +52,12 @@ describe('Store', () => {
     const s2 = new Store(); await s2.load();
     expect(s2.get('a')?.asks).toBe(true);
   });
+  it('shows a topic saved with Ledge\'s tags without them', async () => {
+    writeFileSync(join(dir, 'sessions.json'), JSON.stringify({ sessions: [{ ...mk('a'), topic: '<ledge-routine name="menu-cantine" slot="2027-01-01T11:15" la…', topicSource: 'prompt' }] }));
+    const s = new Store(); await s.load();
+    expect(s.get('a')?.topic).toBe('menu-cantine');
+    expect(s.get('a')?.title).toMatch(/ · menu-cantine$/);
+  });
   it('debounces saves after changes', async () => {
     const s = new Store(); s.upsert(mk('a')); s.upsert(mk('b'));
     await sleep(350);

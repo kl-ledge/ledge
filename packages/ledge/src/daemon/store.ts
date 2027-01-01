@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { renameRetry } from '../fs-retry.js';
 import { dirname } from 'node:path';
 import { RecentSchema, SessionSchema, samePath, type Recent, type Session, type SessionEvent } from '@ledge/protocol';
-import { reduce } from './state.js';
+import { reduce, withCleanTopic } from './state.js';
 import { paths } from '../paths.js';
 import { log } from '../log.js';
 
@@ -54,7 +54,7 @@ export class Store {
     let dropped = 0;
     for (const item of list) {
       const r = SessionSchema.safeParse(item);
-      if (r.success) this.sessions.set(r.data.id, r.data);
+      if (r.success) this.sessions.set(r.data.id, withCleanTopic(r.data));
       else { dropped++; log(`journal entry dropped: ${r.error.issues[0]?.message ?? 'invalid'}`); }
     }
     // Journals from before the launch form have no recents: they simply start empty.
@@ -85,7 +85,7 @@ export class Store {
   }
 
   /** Facts no event carries (the session's repository): the changed fields only, nothing emitted when they are equal. */
-  patch(id: string, fields: Partial<Pick<Session, 'repo' | 'repoPath' | 'branch' | 'worktree' | 'repoId' | 'lastMessage' | 'asks' | 'workdir' | 'modelNext' | 'rig' | 'closedHow' | 'where' | 'adopting'>>): void {
+  patch(id: string, fields: Partial<Pick<Session, 'repo' | 'repoPath' | 'branch' | 'worktree' | 'repoId' | 'lastMessage' | 'asks' | 'question' | 'workdir' | 'modelNext' | 'rig' | 'closedHow' | 'where' | 'adopting'>>): void {
     const cur = this.sessions.get(id); if (!cur) return;
     if ((Object.keys(fields) as Array<keyof typeof fields>).every(k => JSON.stringify(cur[k]) === JSON.stringify(fields[k]))) return;
     this.upsert({ ...cur, ...fields });

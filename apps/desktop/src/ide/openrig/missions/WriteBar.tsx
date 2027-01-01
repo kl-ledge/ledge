@@ -3,7 +3,7 @@ import type { DaemonClient } from '@ledge/fleet';
 import { sendNote } from '@ledge/fleet/openrigBoard';
 import type { BoardCard } from '@ledge/protocol';
 import { useI18n } from '../../../i18n/lang';
-import { useErrorText } from './errorText';
+import { useFailure } from './errorText';
 import { newId, seatLabels, seatName } from './model';
 import { waits } from './Need';
 
@@ -20,7 +20,7 @@ export function WriteBar({ client, machine, cardId, recipients, perSeat, onSent 
 }): JSX.Element | null {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
-  const errorText = useErrorText();
+  const failure = useFailure();
   const [chosen, setChosen] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export function WriteBar({ client, machine, cardId, recipients, perSeat, onSent 
     const r = await sendNote(client, machine, { qitemId: cardId, mode: 'say_now', text: words, ...(perSeat ? { to } : {}) });
     flying.current = false;
     setBusy(false);
-    if (!r.ok) { setSaid({ ok: false, text: m.failed(errorText(r.error)) }); return; }
+    if (!r.ok) { setSaid({ ok: false, text: failure(r.error, 'sent') }); return; }
     setDrafts(was => { const now = new Map(was); now.delete(to); return now; });
     setSaid({ ok: true, text: m.toldTo(seatName(to)) });
     onSent();
@@ -78,7 +78,7 @@ const RETRY_MS = 10 * 60_000;
 export function RelaunchBar({ client, machine, card, onSent }: { client: DaemonClient; machine: string; card: Pick<BoardCard, 'id' | 'since'>; onSent(): void }): JSX.Element {
   const { t } = useI18n();
   const m = t.ide.openrigPage.missions;
-  const errorText = useErrorText();
+  const failure = useFailure();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -96,7 +96,7 @@ export function RelaunchBar({ client, machine, card, onSent }: { client: DaemonC
     if (r.ok || r.error === 'refused') unsure.delete(key);
     flying.current = false;
     setBusy(false);
-    setSaid(r.ok ? { ok: true, text: m.sent } : { ok: false, text: m.failed(errorText(r.error)) });
+    setSaid(r.ok ? { ok: true, text: m.sent } : { ok: false, text: failure(r.error, 'sent') });
     if (r.ok) { setText(''); onSent(); }
   };
   return (

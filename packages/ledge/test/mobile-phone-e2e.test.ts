@@ -1,6 +1,6 @@
 // The phone protocol end to end: the real relay, a fake device paired and linked, the real daemon over a fake tmux.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { PhoneServerMessageSchema, pendingKey, type PhoneServerMessage, type Ses
 import { fingerprint } from '@ledge/seal';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
+import type { BoardService } from '../src/daemon/openrigBoard.js';
 import type { Tmux } from '../src/tmux.js';
 import { createMobileService, type MobileService } from '../src/mobile/service.js';
 import { writeMobileConfig, writeRelaySession } from '../src/mobile/files.js';
@@ -288,5 +289,34 @@ describe('phone protocol end to end', () => {
     expect(wire).not.toContain(SUMMARY);
     expect(wire).not.toContain(ID);
     expect(phone.openFailures).toBe(0);
+  }, 20_000);
+
+  it('a mockup of a session, then of a card, opened by its key; an archived session has none; its name never crosses in clear', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'ledge-phone-mk-'));
+    mkdirSync(join(repo, 'docs', 'mockups'), { recursive: true });
+    const path = join(repo, 'docs', 'mockups', 'vitrine.html');
+    writeFileSync(path, '<title>Vitrine</title>');
+    const opened: unknown[] = [];
+    // Only the card's detail is read here.
+    const board = new Proxy({ async detail(id: string, o?: unknown) {
+      opened.push([id, o]);
+      return id === 'card1' ? { id, thread: [], proofs: [], history: [], mockups: [{ path, name: 'vitrine.html', kind: 'html', source: 'evidence', ref: 'docs/mockups/vitrine.html', seat: 'design@vitrine' }] } : { id, thread: [], proofs: [], history: [], error: 'unreachable' };
+    } } as object, { get: (t, k) => Reflect.get(t, k) ?? (() => undefined) }) as BoardService;
+    const { store, phone } = await linked({ server: { board } });
+    const session: Session = { id: 'a', name: 'Otto', tool: 'claude', cwd: repo, project: 'repo', title: 't', tmuxSession: 'ledge-a', state: 'idle', helpers: [], startedAt: T0, lastActivityAt: T0, source: 'launcher' };
+    store.upsert(session); store.upsert({ ...session, id: 'old', state: 'exited', archivedAt: T0 } as Session);
+    const answer = async (m: { rid: string } & Record<string, unknown>) => {
+      const find = () => parsed(phone).find(x => 'rid' in x && x.rid === m.rid) as Record<string, unknown> & { items: { key: string }[] } | undefined;
+      await phone.send(JSON.stringify(m)); await until(() => !!find(), `the answer to ${m.rid}`); return find()!;
+    };
+    const mine = await answer({ type: 'mockups.list', rid: '1', of: { session: 'a' } });
+    expect(mine.items).toMatchObject([{ name: 'vitrine.html', title: 'Vitrine', source: 'project' }]);
+    expect(await answer({ type: 'mockup.open', rid: '2', key: mine.items[0]!.key, as: 'page' })).toMatchObject({ type: 'mockup.head', mime: 'text/html', parts: 1 });
+    expect(await answer({ type: 'mockups.list', rid: '3', of: { card: 'card1' } })).toMatchObject({ items: [{ source: 'evidence', by: 'design@vitrine' }] });
+    expect(opened).toEqual([['card1', undefined]]);
+    expect(await answer({ type: 'mockups.list', rid: '4', of: { card: 'x' } })).toMatchObject({ items: [], error: 'read_failed' });
+    expect(await answer({ type: 'mockups.list', rid: '5', of: { session: 'old' } })).toMatchObject({ items: [], error: 'unknown' });
+    expect(phone.received.join()).not.toContain(repo);
+    expect(JSON.stringify(phone.frames)).not.toContain('vitrine');
   }, 20_000);
 });

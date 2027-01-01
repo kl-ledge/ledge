@@ -1,66 +1,51 @@
 import type { HumanAsk } from '@ledge/protocol';
-import type { InboxItem } from '../model/requests';
-import { href, type Route } from '../router';
+import { href, openedFrom, type Route } from '../router';
 
-/**
- * The app's tabs (#40 D6, docs/mockups/ledge-remove-chat-d1-d3-d6.html, cards 7 and 10): three on the phone, always shown, in this
- * order (« À toi » and Ledge's chat left them); the tablet's rail adds the Atelier after Rigs.
- */
-export type Tab = 'sessions' | 'prs' | 'rigs' | 'atelier';
-export const PHONE_TABS = ['sessions', 'prs', 'rigs'] as const satisfies readonly Tab[];
+/** The app's three tabs, in this order, on the phone's bar and the tablet's rail (rework of 2027-01-01). Réglages is apart. */
+export type Tab = 'sessions' | 'atelier' | 'rigs';
+export const TABS = ['sessions', 'atelier', 'rigs'] as const satisfies readonly Tab[];
 
-/** The tab a screen belongs to: a session's request, a thread, a terminal or « Nouvelle session » to Sessions, an OpenRig ask to
- *  Rigs; none for Réglages. */
+/** The tab a screen belongs to: a session's request, a thread, a terminal or « Nouvelle session » to Agents, an OpenRig ask to
+ *  OpenRig; none for Réglages and what opens from it. */
 export function tabOf(r: Route): Tab | null {
   switch (r.name) {
-    case 'sessions': case 'routines': case 'thread': case 'terminal': case 'launch': case 'request': return 'sessions';
-    case 'prs': case 'rigs': return r.name;
-    // An OpenRig ask is one of the Rigs tab's « Demandes » (#40 D1, card 3).
+    case 'sessions': case 'thread': case 'terminal': case 'launch': case 'request': return 'sessions';
+    case 'rigs': case 'teams': case 'mission': return 'rigs';
+    // An OpenRig ask is one of the tab's « Demandes » (#40 D1, card 3).
     case 'ask': return 'rigs';
-    // A rig, the kernel and Max belong to the Rigs tab, even opened from Sessions (m4-rigs.html, §11, Q48).
+    // A rig, the kernel and Max belong to OpenRig, even opened from Agents (m4-rigs.html, §11, Q48).
     case 'rig': case 'kernel': case 'max': return 'rigs';
-    // A request belongs to the MR/PR tab, even opened from a session's foot (Q60).
-    case 'pr': return 'prs';
     case 'atelier': return 'atelier';
-    case 'connection': return null;
+    case 'connection': case 'routines': return null;
   }
 }
 
+/** The tab of the screen shown: the one it was opened from (a mission's agent is under OpenRig, one of the map under Atelier), else its own. */
+export const tabOfScreen = (r: Route): Tab | null => tabOf(openedFrom() ?? r);
+
 export const rootOf = (t: Tab): Route => ({ name: t });
 
-/** The screen is its tab's first one, nothing opened over or beside it. */
-export const isRoot = (r: Route): boolean => tabOf(r) === r.name && !(r.name === 'atelier' && r.sessionId);
+/** The screen is its tab's first one, or « Équipes » beside « Missions »: nothing opened over or beside it. */
+export const isRoot = (r: Route): boolean => (tabOf(r) === r.name || r.name === 'teams') && !((r.name === 'atelier' || r.name === 'teams') && r.sessionId);
 
-/** Where each tab was left, since the page loaded: a tap on a tab goes back there. */
-const left = new Map<Tab, string>();
+/** Where each tab was left, since the page loaded, and what that screen was opened from: a tap on a tab goes back there. */
+const left = new Map<Tab, { at: string; up: string | undefined }>();
 
 /** The Atelier is not remembered: a session's panel opened over its floor closes once left, and the tab finds the floor. */
 export function remember(r: Route): void {
-  const t = tabOf(r);
-  if (t && t !== 'atelier') left.set(t, href(r));
+  const t = tabOfScreen(r), from = openedFrom();
+  if (t && t !== 'atelier') left.set(t, { at: href(r), up: from ? href(from) : undefined });
 }
 
 /** The address a tab's button leads to: the screen the tab was left on, or its root. */
-export const tabHref = (t: Tab): string => left.get(t) ?? href(rootOf(t));
+export const tabHref = (t: Tab): string => left.get(t)?.at ?? href(rootOf(t));
+export const tabUp = (t: Tab): string | undefined => left.get(t)?.up;
 
 /** For the tests: forgets where the tabs were left. */
 export const forgetTabs = (): void => left.clear();
 
-const count = (n: number): string => (n > 99 ? '99+' : String(n));
+/** A tab's badge: how many wait on the person there; nothing at zero, « 99+ » past 99. */
+export const badgeOf = (n: number): string | null => (n <= 0 ? null : n > 99 ? '99+' : String(n));
 
-/**
- * The Sessions tab's badge (#40 D7, docs/mockups/ledge-remove-chat-p2.html, card 6): the sessions' permissions in red; without one,
- * their questions and the decisions they put to Ledge (D2, answered in their thread) in amber; past 99, « 99+ ».
- */
-export function sessionsBadge(items: readonly InboxItem[], decisions = 0): { text: string; tone: 'red' | 'amber' } | null {
-  const perm = items.filter(i => i.filter === 'permission').length;
-  if (perm) return { text: count(perm), tone: 'red' };
-  const ask = items.length - perm + decisions;
-  return ask ? { text: count(ask), tone: 'amber' } : null;
-}
-
-/** The Rigs tab's badge (D7, card 6): what OpenRig asks the person and is still open (a piece of news is no ask), in amber. */
-export function rigsBadge(asks: readonly Pick<HumanAsk, 'kind'>[]): { text: string; tone: 'amber' } | null {
-  const n = asks.filter(a => a.kind !== 'update').length;
-  return n ? { text: count(n), tone: 'amber' } : null;
-}
+/** OpenRig's badge: what it asks the person and is still open (a piece of news is no ask). */
+export const rigsBadge = (asks: readonly Pick<HumanAsk, 'kind'>[]): string | null => badgeOf(asks.filter(a => a.kind !== 'update').length);

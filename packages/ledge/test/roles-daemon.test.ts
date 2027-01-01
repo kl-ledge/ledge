@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { ClientMessage, RoleTarget, Session, Tool } from '@ledge/protocol';
 import { Store } from '../src/daemon/store.js';
 import { startServer } from '../src/daemon/server.js';
+import { History } from '../src/daemon/history.js';
 import { createOmpHost } from '../src/daemon/omp/host.js';
 import { connect, type Client } from '../src/client.js';
 import { AGENT_BIN } from '../src/spawn.js';
@@ -18,7 +19,7 @@ import { standIn } from './platform.js';
 
 const FAKE_OMP = [process.execPath, fileURLToPath(new URL('./fake-omp.mjs', import.meta.url))];
 type Launched = { name: string; command: string[]; kept: string | undefined };
-let srv: Awaited<ReturnType<typeof startServer>>; let store: Store; let home: string; let work: string; let c: Client; let launched: Launched[]; let n = 0; let slow: Promise<void> | undefined;
+let srv: Awaited<ReturnType<typeof startServer>>; let store: Store; let home: string; let work: string; let c: Client; let launched: Launched[]; let n = 0; let slow: Promise<void> | undefined; let history: History;
 
 function fakeTmux(): Tmux {
   const panes = new Set<string>();
@@ -35,7 +36,8 @@ const install = (...tools: Tool[]) => { const bin = mkdtempSync(join(home, 'bin-
 async function start(tools: Tool[] = ['claude', 'codex', 'cursor', 'agy', 'omp']) {
   const bin = install(...tools);
   const env = async () => ({ ...process.env, PATH: bin });
-  srv = await startServer({ store, tmux: fakeTmux(), port: 0, home, close: { freeMs: 50, exitMs: 50 }, handoverBriefMs: 20, agentEnv: env, omp: createOmpHost({ store, env: async () => ({ ...process.env }), dir: join(home, 'omp'), command: FAKE_OMP }) });
+  history = new History({ dir: join(home, 'history') });
+  srv = await startServer({ store, history, tmux: fakeTmux(), port: 0, home, close: { freeMs: 50, exitMs: 50 }, handoverBriefMs: 20, agentEnv: env, omp: createOmpHost({ store, env: async () => ({ ...process.env }), dir: join(home, 'omp'), command: FAKE_OMP }) });
   c = await connect({ port: srv.port }); await c.next('snapshot');
 }
 beforeEach(() => {
@@ -156,6 +158,35 @@ describe('launching with a role', () => {
     c.send({ type: 'session.launch', tool: 'omp', cwd: work, role: 'relecteur', approval: 'always-ask' });
     const s = store.get((await c.next('session.launched', 5000)).id)!;
     expect(s.role).toBe('relecteur'); expect(s.approval).toBeUndefined(); expect(s.autonomy).toBeUndefined();
+  });
+});
+
+describe('what the thread is told of a prompt (chat cards)', () => {
+  const submit = (id: string, text: string) => store.apply(id, { name: 'UserPromptSubmit', at: new Date().toISOString(), source: 'hook', text });
+  it('the first instruction of a role, whatever the tool; Cursor’s holds the role’s rules, its mission apart', async () => {
+    put({ kind: 'role', role: 'relecteur' }, REVIEWER); await start();
+    const claude = (await ask({ role: 'relecteur', tool: 'claude', cwd: work, prompt: 'Relis feat/x' })).id!;
+    submit(claude, 'Relis feat/x'); submit(claude, 'Relis feat/x');
+    expect(history.items(claude)).toMatchObject([{ kind: 'prompt', text: 'Relis feat/x', brief: { role: 'relecteur', label: 'Relecteur' } }, { kind: 'prompt' }]);
+    expect(history.items(claude)[1]).not.toHaveProperty('brief');
+    const cursor = (await ask({ role: 'relecteur', tool: 'cursor', cwd: work, prompt: 'Relis feat/y' })).id!, sent = launched.at(-1)!.command.at(-1)!;
+    submit(cursor, sent);
+    expect(history.items(cursor)).toMatchObject([{ kind: 'prompt', text: sent.trim(), brief: { role: 'relecteur', mission: 'Relis feat/y' } }]);
+    const omp = (await ask({ role: 'relecteur', tool: 'omp', cwd: work, prompt: 'Relis feat/z' })).id!;
+    await until(() => history.items(omp).some(i => i.kind === 'prompt'));
+    expect(history.items(omp).find(i => i.kind === 'prompt')).toMatchObject({ text: 'Relis feat/z', brief: { role: 'relecteur' } });
+  });
+  it('without a role: nothing; what a screen of Ledge sends: the person’s', async () => {
+    await start();
+    c.send({ type: 'session.launch', tool: 'claude', cwd: work, prompt: 'Salut' });
+    const { id } = await c.next('session.launched', 5000);
+    submit(id, 'Salut');
+    expect(history.items(id).at(-1)).toEqual(expect.not.objectContaining({ brief: expect.anything() }));
+    store.upsert({ ...store.get(id)!, state: 'idle' });
+    const quoted = '<ledge-task id="t0000a1" from="Otto">Tâche de Otto : « Trier ». Lis-la : ledge task show t0000a1</ledge-task>';
+    c.send({ type: 'session.reply', id, text: quoted }); c.send({ type: 'ping', requestId: 'p' }); await c.next('pong', 5000);
+    submit(id, quoted);
+    expect(history.items(id).at(-1)).toMatchObject({ kind: 'prompt', text: quoted, typed: 'person' });
   });
 });
 

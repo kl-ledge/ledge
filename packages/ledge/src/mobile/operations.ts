@@ -43,7 +43,9 @@ export function fingerprint(m: PhoneOperation): string {
     // A launch is what it starts (never its assertion): the same id for another launch is another operation.
     ...(m.type === 'session.launch' ? [m.launch] : []),
     // A forge action is its request and action (never its assertion).
-    ...(m.type === 'forge.act' ? [m.prId, m.action] : [])]);
+    ...(m.type === 'forge.act' ? [m.prId, m.action] : []),
+    // Words about a card are the card, whom they go to and how.
+    ...(m.type === 'mission.note' ? [m.card, m.mode, m.to ?? null, m.noteId] : [])]);
 }
 
 /** The phone counts its window from its first send, the PC from the arrival, and a resend sent just in time still travels:

@@ -117,8 +117,11 @@ export const routineLive = (r: Pick<PhoneRoutine, 'state'>): boolean => r.state 
 /** Its last run did not leave. */
 export const routineFailed = (r: Pick<PhoneRoutine, 'lastRun'>): boolean => r.lastRun?.outcome === 'failed';
 
+/** It waits for the person: not activated yet, or a change proposed on one that runs or is paused. */
+const routineWaits = (r: PhoneRoutine): boolean => r.state === 'pending' || !!r.proposed;
+
 /** Waiting on the user first, then those whose last run failed, then by their next run, the paused ones last. */
-const rank = (r: PhoneRoutine) => (r.state === 'pending' ? 0 : routineFailed(r) ? 1 : r.state === 'paused' ? 3 : 2);
+const rank = (r: PhoneRoutine) => (routineWaits(r) ? 0 : routineFailed(r) ? 1 : r.state === 'paused' ? 3 : 2);
 const byOrder = (a: PhoneRoutine, b: PhoneRoutine) => rank(a) - rank(b) || (a.nextRun ?? '￿').localeCompare(b.nextRun ?? '￿') || a.name.localeCompare(b.name);
 
 /** The phone's two groups (card 25): recurring ones, then one-shots; no past one-shots. */
@@ -132,7 +135,13 @@ export function routinesEntry(routines: readonly PhoneRoutine[], now: number): {
   const live = routines.filter(routineLive);
   const next = live.filter(r => r.state === 'enabled' && r.nextRun).map(r => r.nextRun!).sort()[0];
   const nextText = next === undefined ? null : new Date(next).toDateString() === new Date(now).toDateString() ? timeOf(new Date(next)) : whenText(next, now);
-  return { count: live.length, next: nextText, flagged: live.filter(r => r.state === 'pending' || routineFailed(r)).length };
+  return { count: live.length, next: nextText, flagged: live.filter(r => routineWaits(r) || routineFailed(r)).length };
+}
+
+/** Why Réglages carries a dot for the routines: one waits for the person, else one whose last run failed; null: neither. */
+export function routineAlert(routines: readonly PhoneRoutine[] | null): 'waits' | 'failed' | null {
+  const live = (routines ?? []).filter(routineLive);
+  return live.some(routineWaits) ? 'waits' : live.some(routineFailed) ? 'failed' : null;
 }
 
 /** The live session a routine wakes, found by its name as the phone knows no folder; undefined when it is gone. */

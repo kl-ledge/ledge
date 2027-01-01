@@ -119,7 +119,7 @@ export function Recover({ state, login, reach, onRetry, onCode, onCancel, onSign
           <h1 className={H1}>{R.checking.title}</h1>
           <p className="max-w-[320px] text-muted">{R.checking.body(pc)}</p>
         </div>
-        <ol className="flex flex-col gap-2.5 rounded-[10px] border border-line px-4 py-3.5 text-body">
+        <ol className="flex flex-col gap-2.5 rounded-card bg-surface px-4 py-3.5 text-body">
           {steps.map(([text, st]) => (
             <li key={text} className={`flex items-center gap-2.5 ${st === 'on' ? 'font-medium text-fg' : 'text-muted'}`}>
               {st === 'done' ? <Icon name="check" className="size-[18px] text-ok" /> : st === 'on' ? <Spinner size="size-[18px]" /> : <span className="size-[18px]" aria-hidden="true" />}
@@ -181,7 +181,7 @@ export function Recover({ state, login, reach, onRetry, onCode, onCancel, onSign
       return (
         <Failed login={login} icon="shield" tone="bad" title={N.otherPc.title(pc)} body={N.otherPc.body}
           actions={[code(), <button key="out" type="button" onClick={onSignOut} className={OUTLINE}>{N.otherPc.signOut}</button>]}>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 rounded-control border border-line bg-surface p-4 text-body text-fg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 rounded-card bg-surface p-4 text-body text-fg">
             <dt className="text-muted">{N.otherPc.inPasskey}</dt>
             <dd className="font-mono">{mine} · {N.otherPc.expected}</dd>
             <dt className="text-muted">{N.otherPc.received}</dt>

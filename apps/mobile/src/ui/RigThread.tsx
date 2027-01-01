@@ -61,7 +61,7 @@ function Message({ e, storage }: { e: Extract<RigElement, { kind: 'rig-message' 
         className={`flex max-w-[92%] min-w-0 flex-col gap-1 px-3.5 py-2.5 ${out ? 'rounded-2xl rounded-br-[4px] bg-raised' : 'rounded-2xl rounded-bl-[4px] border border-line bg-surface'}`}
       >
         <Who lead={out ? R.to : R.from} who={e.who}>
-          {e.count && <span className="inline-flex h-[18px] items-center rounded-full bg-attention/12 px-1.5 text-[10.5px] text-attention">{R.twice(e.count)}</span>}
+          {e.count && <span className="inline-flex h-[18px] items-center rounded-full bg-attention/12 px-1.5 text-meta text-attention">{R.twice(e.count)}</span>}
           {out && delivery && <><span className="flex-1" /><span className={e.delivery === 'failed' ? 'text-attention' : ''}>{delivery}</span></>}
         </Who>
         <div className="text-body whitespace-pre-wrap [overflow-wrap:anywhere]">{e.text}</div>
@@ -128,7 +128,7 @@ function Task({ e, store }: { e: Extract<RigElement, { kind: 'rig-task' }>; stor
   return (
     <div className="flex flex-col gap-1">
       <section ref={card} aria-label={e.outgoing ? R.rowOut(e.who.name) : R.rowIn(e.who.name)}
-        className="flex w-full flex-col gap-1.5 rounded-[10px] border border-l-[3px] border-task/35 border-l-task bg-surface px-3.5 py-2.5">
+        className="flex w-full flex-col gap-1.5 rounded-card border border-l-[3px] border-task/35 border-l-task bg-surface px-3.5 py-2.5">
         <div className="flex items-center gap-1.5 text-small font-medium text-task">
           <Icon name="task" className="size-3.5" />
           <span className="min-w-0 truncate">{e.outgoing ? R.rowOut(e.who.name) : R.rowIn(e.who.name)}</span>
@@ -153,7 +153,7 @@ function NoticeLine({ e }: { e: Extract<RigElement, { kind: 'rig-notice' }> }) {
   return (
     <div role="note" className={`min-w-0 border-l-2 ${border} py-0.5 pl-2.5 text-small leading-5 text-muted`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`text-[10px] font-medium tracking-[.04em] uppercase ${e.tone === 'task' ? 'text-task' : ''}`}>{R.openrig}</span>
+        <span className={`text-meta font-medium tracking-[.04em] uppercase ${e.tone === 'task' ? 'text-task' : ''}`}>{R.openrig}</span>
         <span className={`min-w-0 font-medium [overflow-wrap:anywhere] ${e.tone === 'warn' ? 'text-attention' : 'text-fg'}`}>{e.title}</span>
         <span className="flex-1" />
         {toggle}

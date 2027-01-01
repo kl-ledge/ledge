@@ -531,6 +531,8 @@ export const HumanAskSchema = z.object({
   summary: z.string(), body: z.string(), bodyTruncated: z.boolean(), detail: z.string().nullable(),
   /** The detail was cut (on the phone, to fit its message): its end, which may decide, is not shown. */ detailTruncated: z.literal(true).optional(),
   evidenceRef: z.string().nullable(),
+  /** To a phone only: the digest of `evidenceRef`, equal to the `ref` of the mockup it names (`mockups.listing`). Absent from an older daemon. */
+  evidenceKey: z.string().max(64).optional().catch(undefined),
   questions: z.array(HumanQuestionSchema), createdAt: z.string(), updatedAt: z.string(),
   /** Max's proposal for this goal (the ask's `ledge-goal:<id>` tag), and the team it names when its block reads. */
   goalId: z.string().optional(), team: TeamProposalSchema.optional(),

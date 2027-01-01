@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { b64u, recoveryUserId } from '@ledge/seal';
 import { copy } from '../copy';
 import { createCredential } from '../link/webauthn';
 import { deviceLabel } from '../link/label';
 import { href } from '../router';
 import { useMobile, type ConfirmChallenge, type MobileStore } from '../state/store';
+import { SettingRow } from '../settings/kit';
+import { buttonClass } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { OUTLINE, PRIMARY, Spinner } from '../ui/Board';
 import { Icon } from '../ui/icons';
@@ -93,26 +95,16 @@ function Action({ e, className, label = E.go }: { e: Enroll; className: string; 
   );
 }
 
-/** The row of Connection: « Accords à impact élevé », protected by this device or the way to protect them. Nothing from a PC that does not check the device. */
+/** « Protéger les accords » of « Cet appareil »: done, or the way to do it. It is not a switch: nothing takes the protection off
+ *  from here. Nothing from a PC that does not check the device. */
 export function ProtectRow({ store }: { store: MobileStore }) {
   const e = useEnroll(store);
-  if (e.registered) return <ProtectedRow>{E.done}</ProtectedRow>;
-  if (!e.offered) return null;
+  const S = copy.settings;
+  if (!e.registered && !e.offered) return null;
   return (
-    <ProtectedRow>
-      <div className="flex flex-col items-end gap-2">
-        <Action e={e} className="inline-flex min-h-10 items-center justify-center rounded-control border border-line px-3 text-body font-medium disabled:opacity-45" />
-      </div>
-    </ProtectedRow>
-  );
-}
-
-function ProtectedRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
-      <dt className="flex-none text-muted">{E.row}</dt>
-      <dd className="min-w-0 text-right break-words">{children}</dd>
-    </div>
+    <SettingRow label={S.protect} hint={S.protectHint} below={e.registered ? undefined : <div className="flex flex-col items-start gap-2"><Action e={e} className={buttonClass({ size: 'sm' })} /></div>}>
+      {() => e.registered && <span className="text-small text-ok">{S.isProtected}</span>}
+    </SettingRow>
   );
 }
 
@@ -140,7 +132,7 @@ export function ProtectStep({ store, onDone, update = false }: {
   }
   return (
     <>
-      <section aria-labelledby="protect-title" className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4">
+      <section aria-labelledby="protect-title" className="flex flex-col gap-3 rounded-card bg-surface p-4">
         <h2 id="protect-title" className="text-title leading-[1.35] font-semibold">{update ? copy.passkeyUpdate.title : E.title}</h2>
         <p className="text-body leading-[1.6] text-muted">{update ? copy.passkeyUpdate.stepBody(modelOf()) : E.body}</p>
         <Action e={e} className={PRIMARY} label={update ? copy.passkeyUpdate.go : E.go} />
@@ -237,31 +229,19 @@ export function UpdateCard({ store, storage = globalThis.localStorage, enroll }:
 /** A failure that needs a new challenge: the button asks for one rather than waiting for it. */
 const renewable = (e: Enroll) => e.problem === 'failed' || e.problem === 'prepareFailed';
 
-/** The row of Connection: « Reconnexion sans code », « Prête » or the way to update the passkey (4 g, 4 h). Nothing before the accepts are protected. */
+/** « Reconnexion sans code » of « Cet appareil », « Prête » or the way to update the passkey (4 g, 4 h). Nothing before the accepts are protected. */
 export function UpdateRow({ store, enroll, quiet = false }: { store: MobileStore; enroll?: Enroll; /** The card above says the outcome. */ quiet?: boolean }) {
   const own = useEnroll(store, 'update', !enroll);
   const e = enroll ?? own;
   const device = useMobile(store).device;
   if (!device?.confirm) return null;
-  if (e.registered) {
-    return (
-      <div className="flex items-baseline justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
-        <dt className="flex-none text-muted">{U.row}</dt>
-        <dd className="text-right text-ok">{U.ready}</dd>
-      </div>
-    );
-  }
-  if (!e.offered) return null;
+  if (!e.registered && !e.offered) return null;
   return (
-    <div className="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0">
-      <div className="flex items-center justify-between gap-4">
-        <dt className="flex min-w-0 flex-col"><span>{U.row}</span><span className="text-small text-muted">{U.rowHint}</span></dt>
-        <dd className="flex-none">
-          <button type="button" disabled={e.asking || (!renewable(e) && !e.challenge)} onClick={renewable(e) ? e.retry : e.go}
-            className="inline-flex min-h-10 items-center justify-center rounded-control border border-line px-3 text-body font-medium disabled:opacity-45">{e.asking ? U.updating : U.update}</button>
-        </dd>
-      </div>
-      {e.problem && !quiet && <Notice title={e.problem === 'cancelled' ? U.cancelled : U.failed(store.pcName() ?? copy.yourPc)} tone="warning" role="alert" />}
-    </div>
+    <SettingRow label={U.row} hint={e.registered ? undefined : U.rowHint}
+      below={e.problem && !quiet && !e.registered && <Notice title={e.problem === 'cancelled' ? U.cancelled : U.failed(store.pcName() ?? copy.yourPc)} tone="warning" role="alert" />}>
+      {d => e.registered
+        ? <span className="text-small text-ok">{U.ready}</span>
+        : <button type="button" aria-describedby={d} disabled={e.asking || (!renewable(e) && !e.challenge)} onClick={renewable(e) ? e.retry : e.go} className={buttonClass({ size: 'sm' })}>{e.asking ? U.updating : U.update}</button>}
+    </SettingRow>
   );
 }

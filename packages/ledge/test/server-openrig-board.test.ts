@@ -27,7 +27,7 @@ const T0 = '2026-11-13T10:00:00.000Z';
 const WITH_COORD: OpenRigState = { ...RUNNING, receiver: COORD, rigs: [...RUNNING.rigs, rig('ledge', [node('coord.agent', COORD)])] };
 
 /** `rig` as a recorder: each argv, and what it answers (a created row echoes its `--id`, with a delivery for `--verify`). */
-function fakeRun(answer?: (args: string[]) => { code: number | null; stdout: string; stderr: string } | undefined) {
+function fakeRun(answer?: (args: string[]) => { code: number | null; stdout: string; stderr: string; timedOut?: true } | undefined) {
   const calls: string[][] = [];
   const run = async (args: string[]) => {
     calls.push(args);
@@ -218,6 +218,42 @@ describe('#162 requests: the argv each one runs, always as the person', () => {
         '--body', 'Reprends le correctif\n\nRelance de w1, par la personne via Ledge.', '--tags', 'ledge-request,relaunch-of:w1', '--json']
     ]);
     expect(calls.flat()).not.toContain(COORD);
+  });
+});
+
+describe('a gesture whose `rig` Ledge stopped waiting for', () => {
+  const late = (words: string) => (args: string[]) => (args[0] === words ? { code: 1, stdout: '', stderr: 'Command failed', timedOut: true as const } : undefined);
+  const rows: Row[] = [row('w1', COORD, BACK, 'in-progress', '10:00')];
+  const setup = (words: string) => createRequests({ state: async () => WITH_COORD, run: fakeRun(late(words)).run, http: fakeRig({ rows }).http });
+  it('is not judged on the person\'s words, nor logs them: a `rig` killed in silence leaves its whole command line as its error', async () => {
+    const text = 'the field is_required, ECONNREFUSED, not found', kept = () => (existsSync(paths().log) ? readFileSync(paths().log, 'utf8') : ''), before = kept().length;
+    for (const mode of ['say_now', 'relaunch'] as const) {
+      const svc = createRequests({ state: async () => WITH_COORD, http: fakeRig({ rows }).http,
+        run: fakeRun(args => (args[0] === 'send' || args[1] === 'create' ? { code: 1, stdout: '', stderr: `Command failed: rig ${args.join(' ')}`, timedOut: true } : undefined)).run });
+      expect(await svc.note({ type: 'openrig.note', requestId: 'n', qitemId: 'w1', mode, text }), mode).toMatchObject({ ok: false, error: 'uncertain' });
+    }
+    const logged = kept().slice(before);
+    expect(logged.trim().split('\n')).toHaveLength(2);
+    expect(logged).not.toContain('is_required');
+  });
+  it('may have gone: it is uncertain, never a plain refusal', async () => {
+    for (const mode of ['say_now', 'relaunch'] as const) {
+      expect(await setup(mode === 'say_now' ? 'send' : 'queue').note({ type: 'openrig.note', requestId: 'n', qitemId: 'w1', mode, text: 'x' }), mode).toMatchObject({ ok: false, error: 'uncertain' });
+    }
+    expect(await setup('send').unblock({ type: 'openrig.unblock', requestId: 'u', qitemId: 'w1', gesture: 'wake' })).toEqual({ ok: false, error: 'uncertain' });
+  });
+});
+
+describe('a note whose seats are limited', () => {
+  const rows: Row[] = [row('w1', COORD, BACK, 'in-progress', '10:00')];
+  const setup = () => { const r = fakeRun(), f = fakeRig({ rows }); return { ...r, svc: createRequests({ state: async () => WITH_COORD, run: r.run, http: f.http }) }; };
+  it('goes to its row\'s holder or to the seat named only when that one is allowed', async () => {
+    const say = { type: 'openrig.note', requestId: 'n', qitemId: 'w1', mode: 'say_now', text: 'x' } as const, again = { ...say, mode: 'relaunch' } as const;
+    const { svc, calls } = setup();
+    for (const m of [say, again, { ...say, to: LEAD }]) expect(await svc.note(m, ['qa@team'])).toEqual({ ok: false, error: 'not_found' });
+    expect(calls).toEqual([]);
+    expect(await svc.note(say, [BACK])).toMatchObject({ ok: true });
+    expect(calls).toHaveLength(1);
   });
 });
 

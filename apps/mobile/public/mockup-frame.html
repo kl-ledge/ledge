@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mockup</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // The page a mockup is shown in (docs/contracts/mobile-rework-contract.md §2). Its headers make it a sandbox with an opaque origin
+      // (packages/protocol/src/mockupFrame.ts). Served without them it draws nothing: the app then waits for a « ready » that never comes.
+      (() => {
+        if (self.origin !== 'null' || parent === self) return;
+        // An anchor of the page: in a `srcdoc` document it would resolve against this page's address, and leave the mockup.
+        const anchors = () => addEventListener('click', e => {
+          const a = e.target instanceof Element && e.target.closest('a[href]');
+          const href = a && a.getAttribute('href');
+          if (!href || href[0] !== '#' || e.defaultPrevented) return;
+          e.preventDefault();
+          // In place: a step of the browser's history would stand between the reader and « back ».
+          location.replace(`about:srcdoc${href}`);
+        });
+        addEventListener('message', e => {
+          // The app alone: the mockup below can post here too.
+          if (e.source !== parent || typeof e.data !== 'string') return;
+          const frame = document.createElement('iframe');
+          frame.setAttribute('sandbox', 'allow-scripts');
+          frame.title = 'Mockup';
+          frame.srcdoc = `${e.data}<script>(${anchors})()<\/script>`;
+          document.body.replaceChildren(frame);
+        });
+        parent.postMessage('ready', '*');
+      })();
+    </script>
+  </body>
+</html>
