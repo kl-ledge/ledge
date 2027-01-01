@@ -55,7 +55,6 @@ p.composer-missing{margin:0;white-space:normal;max-width:45%}
 /* #58 (mockup ledge-model-picker v2): one field naming the model, its effort's stepper beside it; the list floats (body portal). */
 .composer .composer-models{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0}
 .composer-models>legend{float:left;margin:0}
-.models-remembered{position:absolute;top:0;right:0;font-size:11px;color:var(--muted-foreground)}
 .model-row{clear:both;display:flex;gap:8px;min-width:0}
 .model-trigger,.model-chip{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid var(--input);border-radius:var(--radius-md);background:var(--background);color:var(--foreground);cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
 .model-trigger{flex:1;height:40px;padding:0 10px 0 12px}

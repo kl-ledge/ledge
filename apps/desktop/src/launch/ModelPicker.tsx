@@ -68,7 +68,6 @@ export function ModelPicker(p: { tool: Tool; state: ModelsState; pick: ModelPick
   return (
     <fieldset className="composer-models">
       <legend className="composer-label">{legend}</legend>
-      {p.remembered && <small className="models-remembered">{tl.remembered}</small>}
       <div className="model-row">
         <button ref={trigger} type="button" className={cls('model-trigger', open && 'open')} aria-haspopup="dialog" aria-expanded={open}
           aria-label={`${legend} : ${shown.label}`} onClick={() => setOpen(o => !o)}>
@@ -82,6 +81,7 @@ export function ModelPicker(p: { tool: Tool; state: ModelsState; pick: ModelPick
         {efforts.length > 0 ? <EffortStepper efforts={efforts} value={effective(models, p.pick).effort} onChange={e => p.onPick(withEffort(models, p.pick, e))} />
           : p.tool === 'cursor' && <span className="effort-none">{tl.cursorEffort}</span>}
       </div>
+      {p.remembered && <small className="models-note">{tl.remembered}</small>}
       {open && trigger.current && (
         <ModelMenu anchor={trigger.current} label={legend} models={rows} selected={selected} total={models.length >= 20 ? models.length : undefined}
           onPick={id => { p.onPick(withModel(models, p.pick, id)); setOpen(false); trigger.current?.focus(); }} onClose={() => setOpen(false)} />

@@ -382,7 +382,6 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 
 /* The New session window (LaunchModal; docs/mockups/roles/refonte.html, tab 3): the message, two buttons under it, « Lancer ».
    Its menus may be taller than it: the box does not clip, the message's own field scrolls. */
-.modal-backdrop:has(> .modal > .launch-modal) { align-items: flex-start; padding-top: min(90px, 8vh); }
 .modal:has(> .launch-modal) { width: min(680px, calc(100vw - 32px)); max-height: none; overflow: visible; border-radius: 14px; }
 .modal:has(> .launch-modal) > .modal-title { padding: 8px 12px 0 18px; border-bottom: 0; }
 .modal:has(> .launch-modal) > .modal-title h2 { font-size: 13px; line-height: 18px; font-weight: 600; }
@@ -455,6 +454,7 @@ button.ide-bar-mode[aria-busy=true]:hover { border-color: transparent; color: va
 /* The model picker's own legend repeats the menu's « Modèle »: kept for screen readers only. */
 .launch-modal-model .composer-models > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .launch-modal-model .composer-models { margin: 0; padding: 0; border: 0; min-width: 0; }
+.launch-modal-model .models-note { padding-top: 6px; }
 .launch-modal .model-row { flex-wrap: wrap; gap: 0; }
 .launch-modal .model-row h3 { width: 100%; padding: 10px 0 4px; }
 .launch-modal .model-trigger { flex: 1 1 100%; height: 32px; padding: 0 9px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); }
