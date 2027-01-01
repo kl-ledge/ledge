@@ -39,7 +39,7 @@ it('a folder that became a link, before the opening or around it, gives nothing'
   await expect(readServed(p, 100)).rejects.toThrow(MockupGone);
 });
 
-it.runIf(process.platform === 'linux')('the file opened is judged by itself, whatever its path leads to meanwhile', async () => {
+it.runIf(process.platform === 'linux')('the file opened is judged by itself, whatever its path leads to meanwhile (only Linux names an open file, in /proc)', async () => {
   const p = join(mockups, 'lot', 'a.html');
   writeFileSync(p, 'fine');
   const swap = () => { renameSync(join(mockups, 'lot'), join(mockups, 'old')); symlinkSync(join(dir, 'private'), join(mockups, 'lot')); };

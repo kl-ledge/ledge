@@ -111,6 +111,20 @@ describe('ledge bridge --peer', () => {
     b.input.end(); await b.done;
   });
 
+  it('carries the link\'s own frames and nothing else, either way', async () => {
+    const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 }); await once(wss, 'listening');
+    cleanup.push(() => new Promise<void>(r => wss.close(() => r())));
+    const got: string[] = [];
+    wss.on('connection', ws => {
+      for (const f of [{ type: 'snapshot', sessions: [] }, { type: 'peer.status', requestId: 'r' }, { type: 'peer.refused', reason: 'bad-hello' }]) ws.send(JSON.stringify(f));
+      ws.on('message', b => got.push((JSON.parse(String(b)) as { type: string }).type));
+    });
+    const b = await run((wss.address() as { port: number }).port, [{ type: 'daemon.stop' }, { type: 'peer.name.set', requestId: 'r', name: 'x' }, hello]);
+    await until(() => got.length > 0 && b.frames().length > 0);
+    expect(got).toEqual(['peer.hello']); expect(b.frames().map(f => f.type)).toEqual(['peer.refused']);
+    b.input.end(); await b.done;
+  });
+
   it('says daemon-old when the daemon refuses /peer, daemon-down when none listens', async () => {
     const wss = new WebSocketServer({ host: '127.0.0.1', port: 0, verifyClient: () => false }); await once(wss, 'listening');
     cleanup.push(() => new Promise<void>(r => wss.close(() => r())));

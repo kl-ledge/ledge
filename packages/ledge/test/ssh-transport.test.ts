@@ -65,35 +65,55 @@ describe('SSH application transport', () => {
     expect(bad).toEqual(['not json']); expect(seen).toEqual([{ a: 1 }]); expect(fails).toEqual([]);
     kept.write('x'.repeat(MAX_FRAME + 1)); expect(fails[0]?.message).toContain('too large');
   });
-  it('bridge answers an unknown or unreadable client frame with an error, forwards nothing, and keeps going', async () => {
-    const { wss, port } = await wsServer(), input = new PassThrough(), output = new PassThrough();
-    const got: unknown[] = [], logged: string[] = []; let text = ''; output.on('data', b => { text += String(b); });
-    wss.on('connection', ws => { ws.send(JSON.stringify({ type: 'snapshot', sessions: [] })); ws.on('message', b => got.push(JSON.parse(String(b)))); });
-    const done = bridge({ input, output, port, log: line => logged.push(line) });
+  it('bridge: what the daemon does not read is refused by name, a line that is no frame never reaches it, and the link keeps going', async () => {
+    const srv = await startServer({ store: new Store(), tmux: { setOption: async () => {} } as unknown as Tmux, port: 0 });
+    cleanup.push(() => srv.close());
+    const input = new PassThrough(), output = new PassThrough();
+    const logged: string[] = []; let text = ''; output.on('data', b => { text += String(b); });
+    const done = bridge({ input, output, port: srv.port, log: line => logged.push(line) });
     let settled = false; void done.then(() => { settled = true; }, () => { settled = true; });
-    await until(() => text.includes('snapshot'));
-    input.write('{"type":"future.thing","x":1}\n{"type":"future.thing"}\n{"type":"run-shell","command":"anything"}\nnot json\n{"type":"snapshot.request"}\n');
-    await until(() => got.length === 1); expect(got).toEqual([{ type: 'snapshot.request' }]);
-    const frames = text.trim().split('\n').map(l => JSON.parse(l) as { type: string; message?: string; request?: string; code?: string });
-    const errors = frames.filter(f => f.type === 'error');
-    expect(errors.map(e => e.request)).toEqual(['future.thing', 'future.thing', 'run-shell', undefined]);
-    expect(errors[0]).toMatchObject({ code: 'invalid' }); expect(errors[0]?.message).toMatch(/^future\.thing : inconnu de Ledge \S+ sur \S+/);
-    expect(errors[3]?.message).toMatch(/^\? : inconnu de Ledge/);
-    expect(logged.filter(l => l.includes('future.thing'))).toHaveLength(1); expect(logged.filter(l => l.includes('"?"'))).toHaveLength(1);
+    const frames = () => text.split('\n').slice(0, -1).map(l => JSON.parse(l) as { type: string; message?: string; request?: string; code?: string; id?: string });
+    const errors = () => frames().filter(f => f.type === 'error');
+    await until(() => frames().some(f => f.type === 'snapshot'));
+    input.write('{"type":"future.thing","x":1}\n{"type":"session.rename","id":"s1","title":7}\n{"type":"mobile.revoke","id":4}\n');
+    await until(() => errors().length === 3);
+    expect(errors().map(e => e.request)).toEqual(['future.thing', 'session.rename', 'mobile.revoke']);
+    expect(errors()[0]).toMatchObject({ code: 'invalid' }); expect(errors()[0]?.message).toMatch(/^future\.thing : inconnu de Ledge \S+ sur \S+/);
+    // A session's refusal names it, so that the front fails that very request.
+    expect(errors().map(e => e.id)).toEqual([undefined, 's1', undefined]);
+    input.write('not json\n2026\n{"x":1}\n');
+    await until(() => errors().length === 6);
+    for (const e of errors().slice(3)) { expect(e.message).toMatch(/^\? : inconnu de Ledge/); expect(e.request).toBeUndefined(); }
+    expect(logged).toHaveLength(1);
+    const before = frames().length;
+    input.write('{"type":"snapshot.request"}\n');
+    await until(() => frames().slice(before).some(f => f.type === 'snapshot'));
     expect(settled).toBe(false);
     input.end(); await done;
   });
-  it('bridge drops a daemon frame it does not know and keeps relaying, but stops on a malformed snapshot', async () => {
+  it('bridge drops a daemon frame that is none and keeps relaying, leaves an unknown type to the other machine, but stops on a malformed snapshot', async () => {
     const { wss, port } = await wsServer(), input = new PassThrough(), output = new PassThrough();
     const logged: string[] = []; let text = ''; output.on('data', b => { text += String(b); });
-    wss.on('connection', ws => { ws.send(JSON.stringify({ type: 'snapshot', sessions: [] })); ws.send(JSON.stringify({ type: 'future.event' })); ws.send('not json'); ws.send(JSON.stringify({ type: 'error', message: 'after' })); });
+    wss.on('connection', ws => { ws.send(JSON.stringify({ type: 'snapshot', sessions: [] })); ws.send(JSON.stringify({ type: 'future.event' })); ws.send('not json'); ws.send('[1]'); ws.send(JSON.stringify({ type: 'error', message: 'after' })); });
     const done = bridge({ input, output, port, log: line => logged.push(line) });
     await until(() => text.includes('after'));
-    expect(text).not.toContain('future.event'); expect(logged.some(l => l.includes('future.event'))).toBe(true);
+    expect(text.trim().split('\n').map(l => (JSON.parse(l) as { type: string }).type)).toEqual(['snapshot', 'future.event', 'error']);
+    expect(logged).toHaveLength(1);
     input.end(); await done;
     const bad = await wsServer(), out2 = new PassThrough(); out2.resume();
     bad.wss.on('connection', ws => ws.send(JSON.stringify({ type: 'snapshot', sessions: 'nope' })));
     await expect(bridge({ input: new PassThrough(), output: out2, port: bad.port, log: () => {} })).rejects.toThrow();
+  });
+  it('bridge: a front never stops this daemon nor sets its issue watches, even with a malformed message', async () => {
+    const { wss, port } = await wsServer(), input = new PassThrough(), output = new PassThrough();
+    const got: unknown[] = []; let text = ''; output.on('data', b => { text += String(b); });
+    wss.on('connection', ws => { ws.send(JSON.stringify({ type: 'snapshot', sessions: [] })); ws.on('message', b => got.push(JSON.parse(String(b)))); });
+    const done = bridge({ input, output, port, log: () => {} });
+    await until(() => text.includes('snapshot'));
+    input.write('{"type":"daemon.stop"}\n{"type":"daemon.stop","x":1}\n{"type":"machines.set"}\n{"type":"island.set","prefs":1}\n{"type":"issues.cmd"}\n{"type":"snapshot.request"}\n');
+    await until(() => got.length === 1); expect(got).toEqual([{ type: 'snapshot.request' }]);
+    await until(() => text.includes('issues.cmd'));
+    input.end(); await done;
   });
   it('relays the remote snapshot only, forwards commands, and kills its child when the front closes', async () => {
     const { wss, port } = await wsServer(); let child!: ChildProcessWithoutNullStreams;

@@ -87,11 +87,6 @@ async function main(argv: string[]): Promise<number> {
     case 'handover': { const { runHandover } = await import('./handover.js'); const r = await runHandover(rest); console.log(r.line); return r.code; }
     case 'adopt': { const { runAdopt } = await import('./adopt.js'); const r = await runAdopt(rest); console.log(r.line); return r.code; }
     case 'close': { const { runClose } = await import('./action.js'); const r = await runClose(rest); console.log(r.line); return r.code; }
-    case 'bridge': {
-      // `--peer`: another machine's daemon linking to this one (cross-machine sessions); without it, a front's link.
-      if (rest.includes('--peer')) { const { peerBridge } = await import('./bridge.js'); await peerBridge(); return 0; }
-      const { bridge } = await import('./bridge.js'); await bridge(); return 0;
-    }
     case 'claude': case 'codex': case 'cursor': case 'agy': { const { launch } = await import('./launch.js'); return launch(cmd, rest); }
     case 'shell': { const { shell } = await import('./shell.js'); return shell(rest); }
     case 'attach': { const { attach } = await import('./attach.js'); return attach(rest.find(a => !a.startsWith('--')) ?? '', { readOnly: rest.includes('--read-only') }); }

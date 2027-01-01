@@ -46,8 +46,6 @@ import { ForgeActReplySchema, ForgeActSchema, MergeEndSchema, ForgeDeskMessageSc
 import { ContextPrefsMessageSchema, ContextSetSchema, HandoverBriefSchema, HandoverResultSchema, HandoverShowSchema, SessionHandoverResultSchema, SessionHandoverSchema } from './handover.js';
 import { LinksMessageSchema } from './links.js';
 
-export const PROTOCOL_PORT = 47831;
-
 export { RefusalCodeSchema, type RefusalCode } from './refusal.js';
 
 export const SessionEventSchema = z.object({
