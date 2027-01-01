@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { renameRetry } from '../fs-retry.js';
 import { join } from 'node:path';
@@ -22,6 +22,8 @@ export { crossSession } from './crossSession.js';
 /** Native tracking (spec 2026-10-13 §3–4): one thread per session, reduced from the events the store applies. */
 export const MAX_ITEMS = 400;
 export const SYNC_MS = 1000;
+/** How long a thread at rest (an archived session's) stays in memory once read or written again. */
+export const REST_AFTER_MS = 30_000;
 /** `added`: the item is new to the thread, not one put again with a change. */
 type Listener = (id: string, item: ThreadItem, added: boolean) => void;
 
@@ -61,8 +63,31 @@ export function handBack(text: string): { helperId: string; report: string } | u
   return { helperId: m[1]!, report: lines.map(l => l.slice(Number.isFinite(indent) ? indent : 0)).join('\n').trim() };
 }
 
+/** A journal's items: one per line, the last line of an id wins and keeps the first one's place (a Map does: the thread order
+ *  survives), a partial or corrupt line is skipped. `lines`: how many it holds. */
+function parseJournal(text: string): { items: ThreadItem[]; lines: number } {
+  const byId = new Map<string, ThreadItem>(); let lines = 0;
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    lines++;
+    try { const it = JSON.parse(line) as ThreadItem; if (typeof it?.id === 'string') byId.set(it.id, it); } catch { /* skipped */ }
+  }
+  return { items: [...byId.values()].slice(-MAX_ITEMS), lines };
+}
+
 export class History {
+  /** The threads in memory. One at rest is on disk only (`parked`), until something asks for it. */
   private threads = new Map<string, ThreadItem[]>();
+  /** The threads left on disk: their items are read from the journal when asked for, then let go again. */
+  private readonly parked = new Set<string>();
+  /** The parked threads not read since this daemon started: their turn, markers and lost sends are known at their first read. */
+  private readonly unread = new Set<string>();
+  /** The timer that lets a thread at rest go, by thread. */
+  private readonly resting = new Map<string, NodeJS.Timeout>();
+  /** Each thread's last journal write still on its way: until it lands, the disk lacks what memory has. */
+  private readonly landing = new Map<string, Promise<void>>();
+  /** The threads a journal write failed for: memory alone is right about them, so they are never let go. */
+  private readonly unsaved = new Set<string>();
   private turns = new Map<string, number>();
   private synced = new Map<string, number>();
   /** The last turn whose Stop the daemon received, by thread: that turn's end needs no reconciling. Kept with the
@@ -94,54 +119,102 @@ export class History {
   private readonly peerOf: (target: string) => string | undefined;
   /** The stored image an attachment id is, when the store still holds it. */
   private readonly refOf: (id: string) => AttachmentRef | null;
-  constructor(opts: { dir?: string; peerOf?: (target: string) => string | undefined; refOf?: (id: string) => AttachmentRef | null } = {}) {
+  /** Whether a session is over and put away (archived): its thread need not stay in memory. */
+  private readonly atRest: (id: string) => boolean;
+  constructor(opts: { dir?: string; peerOf?: (target: string) => string | undefined; refOf?: (id: string) => AttachmentRef | null; atRest?: (id: string) => boolean } = {}) {
+    this.atRest = opts.atRest ?? (() => false);
     this.dir = opts.dir ?? paths().history; this.peerOf = opts.peerOf ?? (() => undefined); this.refOf = opts.refOf ?? (() => null);
   }
 
-  items(id: string): ThreadItem[] { return this.threads.get(id) ?? []; }
+  items(id: string): ThreadItem[] {
+    this.wake(id);
+    return this.threads.get(id) ?? [];
+  }
+  /** The threads that may hold something from `since` (ms) on: one left on disk is read only if its journal changed since. */
+  *since(since: number): Generator<[id: string, items: ThreadItem[]]> {
+    for (const id of this.ids()) if (this.threads.has(id) || this.changedAt(id) >= since) yield [id, this.items(id)];
+  }
+  /** The turn a thread is in; 0 before its first. */
+  private turnOf(id: string): number { this.wake(id); return this.turns.get(id) ?? 0; }
+  /** Brings a parked thread back to memory, for a while if its session is still at rest. Unreadable, it stays parked: the
+   *  next call tries again. */
+  private wake(id: string): void {
+    if (!this.parked.has(id)) return;
+    let text: string;
+    try { text = readFileSync(join(this.dir, `${id}.jsonl`), 'utf8'); }
+    catch (e) { log(`history not read for ${id}: ${(e as Error).message}`); return; }
+    this.parked.delete(id);
+    if (this.unread.delete(id)) {
+      let marks: string | undefined;
+      try { marks = readFileSync(join(this.dir, `${id}.turn.json`), 'utf8'); } catch { /* none */ }
+      this.take(id, text, marks);
+    } else this.threads.set(id, parseJournal(text).items);
+    this.rest(id);
+  }
+  private changedAt(id: string): number {
+    try { return statSync(join(this.dir, `${id}.jsonl`)).mtimeMs; } catch { return 0; }
+  }
+  /** Lets a thread go from memory in a while, if its session is at rest: its journal has it all. Called when a session is archived. */
+  rest(id: string): void {
+    if (!this.threads.has(id) || this.resting.has(id) || !this.atRest(id)) return;
+    this.resting.set(id, setTimeout(() => { this.resting.delete(id); void this.park(id); }, REST_AFTER_MS).unref());
+  }
+  private async park(id: string): Promise<void> {
+    // What is still being written is waited for, and what is added meanwhile too.
+    for (let w = this.landing.get(id); w; w = this.landing.get(id)) await w;
+    if (!this.threads.has(id) || this.unsaved.has(id) || !this.atRest(id)) return;
+    this.threads.delete(id); this.parked.add(id);
+  }
+  /** Queues a write of the thread's journal, and remembers it until it lands. */
+  private journal(id: string, write: () => Promise<void>, failed: string): void {
+    const w: Promise<void> = this.writes.then(write).catch(e => { this.unsaved.add(id); log(`${failed} for ${id}: ${(e as Error).message}`); })
+      .then(() => { if (this.landing.get(id) === w) this.landing.delete(id); });
+    this.landing.set(id, w); this.writes = w;
+  }
   onItem(l: Listener): () => void { this.listeners.add(l); return () => this.listeners.delete(l); }
   /** Waits for the journal writes issued so far (tests, shutdown). */
   flush(): Promise<void> { return this.writes; }
 
-  /** Reads every `<id>.jsonl`: one item per line, the last line of an id wins, a bad line is skipped. A file that cannot
-   *  be read is logged and left alone: the thread is a display, it must not keep the daemon from starting. A journal
-   *  holding more lines than items (updates, evicted items) is rewritten with the items kept, through the write chain.
-   *  The mailbox's queue did not survive the restart: its cards still sending failed. */
+  /** Reads every `<id>.jsonl`. A file that cannot be read is logged and left alone: the thread is a display, it must not
+   *  keep the daemon from starting. An archived session's thread is left on disk until something asks for it: the archive
+   *  is most of the history, and reading it all at the start is memory Node then keeps. */
   async load(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     for (const entry of await readdir(this.dir, { withFileTypes: true })) {
       const name = entry.name;
       if (!entry.isFile() || !name.endsWith('.jsonl')) continue;
       const id = name.slice(0, -'.jsonl'.length);
+      if (this.atRest(id)) { this.parked.add(id); this.unread.add(id); continue; }
       let text: string;
       try { text = await readFile(join(this.dir, name), 'utf8'); }
       catch (e) { log(`history not read for ${id}: ${(e as Error).message}`); continue; }
-      const byId = new Map<string, ThreadItem>(); let lines = 0;
-      for (const line of text.split('\n')) {
-        if (!line.trim()) continue;
-        lines++;
-        try { const it = JSON.parse(line) as ThreadItem; if (typeof it?.id === 'string') byId.set(it.id, it); /* a Map keeps the first position: the thread order survives */ } catch { /* a partial or corrupt line: skip it */ }
-      }
-      const items = [...byId.values()].slice(-MAX_ITEMS); let lost = false;
-      items.forEach((it, i) => {
-        if (it.kind !== 'sent' || it.via !== 'ledge') return;
-        this.mailed.add(it.id);
-        if (it.status === 'sending') { items[i] = { ...it, status: 'failed' }; lost = true; }
-      });
-      this.threads.set(id, items);
-      this.turns.set(id, items.reduce((n, it) => (typeof it.turn === 'number' ? Math.max(n, it.turn) : n), 0));
-      try {
-        const marks = JSON.parse(await readFile(join(this.dir, `${id}.turn.json`), 'utf8')) as { stopped?: unknown; reconciled?: unknown };
-        if (typeof marks.stopped === 'number') this.stopped.set(id, marks.stopped);
-        if (typeof marks.reconciled === 'number') this.reconciled.set(id, marks.reconciled);
-        this.marked.add(id);
-      } catch {
-        // No markers (a journal older than them, or unreadable): its last turn is taken as ended by its Stop, rather than
-        // risk making a reply of an intermediate message.
-        this.stopped.set(id, this.turns.get(id) ?? 0);
-      }
-      if (lines > items.length || lost) this.compact(id, items);
+      this.take(id, text, await readFile(join(this.dir, `${id}.turn.json`), 'utf8').catch(() => undefined));
     }
+  }
+
+  /** Takes in a thread as the last daemon left it: its items, its turn and its markers (`marks`, none for a journal older
+   *  than them). A journal holding more lines than items (updates, evicted items) is rewritten with the items kept,
+   *  through the write chain. The mailbox's queue did not survive the restart: its cards still sending failed. */
+  private take(id: string, text: string, marks: string | undefined): void {
+    const { items, lines } = parseJournal(text); let lost = false;
+    items.forEach((it, i) => {
+      if (it.kind !== 'sent' || it.via !== 'ledge') return;
+      this.mailed.add(it.id);
+      if (it.status === 'sending') { items[i] = { ...it, status: 'failed' }; lost = true; }
+    });
+    this.threads.set(id, items);
+    this.turns.set(id, items.reduce((n, it) => (typeof it.turn === 'number' ? Math.max(n, it.turn) : n), 0));
+    try {
+      const m = JSON.parse(marks ?? '') as { stopped?: unknown; reconciled?: unknown };
+      if (typeof m.stopped === 'number') this.stopped.set(id, m.stopped);
+      if (typeof m.reconciled === 'number') this.reconciled.set(id, m.reconciled);
+      this.marked.add(id);
+    } catch {
+      // No markers (a journal older than them, or unreadable): its last turn is taken as ended by its Stop, rather than
+      // risk making a reply of an intermediate message.
+      this.stopped.set(id, this.turns.get(id) ?? 0);
+    }
+    if (lines > items.length || lost) this.compact(id, items);
   }
 
   /** The ids of the images the journaled prompts refer to, read from every `<dir>/*.jsonl` once the pending writes landed. */
@@ -164,10 +237,11 @@ export class History {
   }
 
   /** The ids of the threads held, loaded or recorded. */
-  ids(): string[] { return [...this.threads.keys()]; }
+  ids(): string[] { return [...new Set([...this.threads.keys(), ...this.parked])]; }
 
   forget(id: string): void {
     this.threads.delete(id); this.turns.delete(id);
+    this.parked.delete(id); this.unread.delete(id); this.unsaved.delete(id); clearTimeout(this.resting.get(id)); this.resting.delete(id);
     // A session found again under the same id (an OpenRig seat) starts its turns over: nothing of the old one may hold.
     this.stopped.delete(id); this.awaitingNote.delete(id); this.submissions.delete(id); this.reconciledTurn.delete(id); this.reconciled.delete(id); this.marked.delete(id);
     this.writes = this.writes.then(() => rm(join(this.dir, `${id}.jsonl`), { force: true })).then(() => rm(join(this.dir, `${id}.turn.json`), { force: true }))
@@ -195,7 +269,7 @@ export class History {
   }
 
   record(id: string, ev: SessionEvent): ThreadItem | undefined {
-    const turn = this.turns.get(id) ?? 0;
+    const turn = this.turnOf(id);
     const common = { at: ev.at, turn, ...(ev.helperId ? { helperId: ev.helperId } : {}) };
     // Claude 2.1 starts a helper without its task; the hook reads it later, on the helper's own events.
     if (ev.helperId && ev.task) {
@@ -404,7 +478,7 @@ export class History {
     const since = opts.helperId ? items.find(i => i.id === opts.helperId)?.at : [...items].reverse().find(i => i.kind === 'prompt' || i.kind === 'received' || i.kind === 'shell' || (i.kind === 'notice' && !i.outgoing))?.at; // an outgoing task card is mid-turn: not an anchor
     if (!since) return []; // a daemon that joined mid-turn: the old tail would flood the thread
     const have = new Set(items.map(i => i.id));
-    const turn = this.turns.get(id) ?? 0;
+    const turn = this.turnOf(id);
     const added: ThreadItem[] = [];
     const messages = opts.tool === 'agy' ? agyMessages(path) : agentMessages(path, { sidechain: !!opts.helperId });
     for (const m of messages) {
@@ -442,7 +516,7 @@ export class History {
    * |13 | turn 0 (no prompt yet), or a reply not ours    | unchanged                        | no-op                    |
    */
   reconcile(id: string, path: string, opts: { final?: boolean; tool?: Tool } = {}): ThreadItem | undefined {
-    const turn = this.turns.get(id) ?? 0;
+    const turn = this.turnOf(id);
     if (turn === 0 || this.stopped.get(id) === turn) return undefined;
     // The pane at rest is reported on every poll: the transcript is read again only once it grew (its last words may be
     // written after the first report, or not yet at all).
@@ -506,7 +580,7 @@ export class History {
 
   /** A shell card's turn: the running one mid-turn, else a new one, which the agent's reply on it (Claude) then shares. */
   private nextShellTurn(id: string, midTurn: boolean): number {
-    const turn = this.turns.get(id) ?? 0;
+    const turn = this.turnOf(id);
     if (midTurn) return turn;
     this.awaitingNote.delete(id); this.submitted(id); // a command of the person's own, submitted: a refusal's note is no longer the next thing
     this.turns.set(id, turn + 1);
@@ -518,7 +592,7 @@ export class History {
     this.mailed.add(m.rid);
     const existing = this.items(senderId).find((i): i is SentItem => i.kind === 'sent' && i.id === m.rid);
     if (existing) return this.put(senderId, { ...existing, ...(m.peer ? { peer: m.peer } : {}), via: 'ledge' });
-    return this.put(senderId, { kind: 'sent', id: m.rid, at: m.at, turn: this.turns.get(senderId) ?? 0, to: m.to, ...(m.peer ? { peer: m.peer } : {}), ...(m.summary ? { summary: m.summary } : {}), text: m.text, status: 'sending', via: 'ledge' });
+    return this.put(senderId, { kind: 'sent', id: m.rid, at: m.at, turn: this.turnOf(senderId), to: m.to, ...(m.peer ? { peer: m.peer } : {}), ...(m.summary ? { summary: m.summary } : {}), text: m.text, status: 'sending', via: 'ledge' });
   }
 
   /**
@@ -529,20 +603,20 @@ export class History {
     const { task, tr } = n;
     const what = { give: 'confiée à', pass: 'passée à', done: 'rendue à', refuse: 'refusée, rendue à', cancel: 'annulée pour' }[tr.op];
     const said = tr.op === 'pass' ? tr.note : task.result;
-    return this.put(senderId, { kind: 'notice', id: `task-${task.id}-${tr.index}`, at: tr.at, turn: this.turns.get(senderId) ?? 0, notice: 'other',
+    return this.put(senderId, { kind: 'notice', id: `task-${task.id}-${tr.index}`, at: tr.at, turn: this.turnOf(senderId), notice: 'other',
       task: task.id, taskOp: tr.op, outgoing: true, name: tr.toName, ...(n.peer ? { peer: n.peer } : {}),
       summary: said ? `${task.title}\n${quote(said)}` : task.title, text: `Tâche « ${task.title} » ${what} ${tr.toName}${tr.op === 'done' ? ' (terminée)' : ''}` });
   }
 
   /** A change of the session's permission mode (issue #64 lot 3): one line of its thread; `by` left out, made in the terminal. */
   recordMode(id: string, to: string, by: DecidedBy | undefined, at: string): ThreadItem {
-    return this.put(id, { kind: 'notice', id: `mode-${at}`, at, turn: this.turns.get(id) ?? 0, notice: 'other', mode: { to, ...(by ? { by } : {}) },
+    return this.put(id, { kind: 'notice', id: `mode-${at}`, at, turn: this.turnOf(id), notice: 'other', mode: { to, ...(by ? { by } : {}) },
       text: `Mode passé à ${modeLabel(to)}` });
   }
 
   /** The moment a session was brought into Ledge (spec 2026-12-01 rattacher): one line of its thread, kept with it. */
   recordAdopted(id: string, path: 'pane' | 'resume', at: string): ThreadItem {
-    return this.put(id, { kind: 'notice', id: `adopted-${at}`, at, turn: this.turns.get(id) ?? 0, notice: 'other', adopted: path,
+    return this.put(id, { kind: 'notice', id: `adopted-${at}`, at, turn: this.turnOf(id), notice: 'other', adopted: path,
       text: path === 'pane' ? 'Rattachée à Ledge · dans son volet tmux' : 'Rattachée à Ledge · même conversation' });
   }
 
@@ -685,7 +759,7 @@ export class History {
   private compact(id: string, items: ThreadItem[]): void {
     const file = join(this.dir, `${id}.jsonl`); const tmp = `${file}.tmp`;
     const text = items.map(it => JSON.stringify(it) + '\n').join('');
-    this.writes = this.writes.then(() => writeFile(tmp, text)).then(() => renameRetry(tmp, file)).catch(e => log(`history not compacted for ${id}: ${(e as Error).message}`));
+    this.journal(id, () => writeFile(tmp, text).then(() => renameRetry(tmp, file)), 'history not compacted');
   }
 
   private put(id: string, item: ThreadItem): ThreadItem {
@@ -696,7 +770,8 @@ export class History {
     this.threads.set(id, items.length > MAX_ITEMS ? items.slice(items.length - MAX_ITEMS) : items);
     for (const l of this.listeners) { try { l(id, item, at < 0); } catch (e) { log(`history listener failed: ${(e as Error).message}`); } }
     const line = JSON.stringify(item) + '\n';
-    this.writes = this.writes.then(() => mkdir(this.dir, { recursive: true })).then(() => appendFile(join(this.dir, `${id}.jsonl`), line)).catch(e => log(`history not written for ${id}: ${(e as Error).message}`));
+    this.journal(id, () => mkdir(this.dir, { recursive: true }).then(() => appendFile(join(this.dir, `${id}.jsonl`), line)), 'history not written');
+    this.rest(id);
     return item;
   }
 }

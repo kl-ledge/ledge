@@ -900,7 +900,10 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
       }
       history.record(id, ev);
     }),
-    store.onChange(c => { if (c.type === 'removed') { history.forget(c.id); modeOrigins.forget(c.id); } })
+    store.onChange(c => {
+      if (c.type === 'removed') { history.forget(c.id); modeOrigins.forget(c.id); }
+      else if (c.type === 'updated') history.rest(c.session.id);
+    })
   ] : [];
   // The `!` commands, which no hook sees, read from the live sessions' transcripts (docs/mockups/ledge-shell-mode.md).
   const shells = history ? startShellWatch({ sessions: () => store.all(), get: id => store.get(id), sink: (id, run, how) => { history.recordShell(id, run, how); } }) : undefined;
