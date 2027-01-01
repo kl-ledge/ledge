@@ -50,6 +50,13 @@ describe('a request', () => {
     expect(screen.getByText('#38')).toBeTruthy();
   });
 
+  it('shows a ready request nobody has approved, where no approval is asked', () => {
+    const t = open(pr().id);
+    t.give(detail(pr(), { pr: { ...pr(), approvals: { given: 0 } }, reviewers: [] }));
+    expect(document.querySelector('[data-foot="why"]')!.textContent).toBe('Pipeline réussi');
+    expect((screen.getByRole('button', { name: C.merge }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('numbers GitLab stages, reads the failed job\'s log under the graph, and says what is missing in the footer', () => {
     const t = open(mr().id);
     t.give(detail(mr(), { mergeBlockers: ['pipeline'] }));
