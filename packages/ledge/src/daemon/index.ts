@@ -112,7 +112,8 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   // One store for the thread's image refs and the server's attachment requests.
   const attachments = new AttachmentStore(paths().attachments);
   await attachments.load().catch(e => log(`attachments not loaded: ${(e as Error).message}`));
-  const history = new History({ peerOf: t => ledgePeer(t, readPeers(), store.all())?.id ?? store.all().find(s => s.rig?.seat === t && !s.archivedAt)?.id, refOf: id => attachments.ref(id) });
+  const history = new History({ peerOf: t => ledgePeer(t, readPeers(), store.all())?.id ?? store.all().find(s => s.rig?.seat === t && !s.archivedAt)?.id, refOf: id => attachments.ref(id),
+    atRest: id => store.get(id)?.archivedAt !== undefined });
   try { await history.load(); } catch (e) { log(`history not loaded: ${(e as Error).message}`); }
   // Threads of sessions the store no longer holds (deleted, or past the archive cap) go now; only when the journal was
   // read whole: a session it lost is not a deleted one, and its thread must stay.
@@ -120,7 +121,7 @@ export async function startDaemon(opts: { port?: number; tmux?: Tmux; tmuxSocket
   else log(`history cleanup skipped: ${loaded.reason}`);
   // The day's messages between sessions: the histories only give its start, the first day.
   const dayLinks = new DayLinks({ file: paths().links });
-  await dayLinks.load(() => history.ids().map(id => [id, history.items(id)]));
+  await dayLinks.load(() => history.since(new Date().setHours(0, 0, 0, 0)));
   // Mobile access is optional: a failure here (the PC's key unreadable and not writable) leaves the rest of the daemon up.
   let mobile: MobileService | undefined;
   let mobileUnavailable: string | undefined;
