@@ -82,6 +82,9 @@ describe('a project\'s worktrees', () => {
     expect(names()).toEqual(['Atelier de fleurs', 'Sans projet']);
     expect(rows('Atelier de fleurs')).toEqual(['otto', 'pim', 'ida']);
     expect(rows('Sans projet')).toEqual(['bix', 'lu']);
+    // Each says its branch, by its last word; out of Git, nothing.
+    expect(screen.getByTitle('feat/panier-tests')).toHaveTextContent(/^panier-tests$/);
+    expect(screen.getByRole('link', { name: /Bix/ })).not.toHaveTextContent('Branche');
   });
 
   it('a PC that does not send its projects: by folder, as before', () => {
