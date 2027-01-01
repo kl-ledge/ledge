@@ -54,7 +54,7 @@ export function sessionGroups(sessions: readonly PhoneSession[], kept?: KeptOrde
     const [map, kind, name] = s.rig ? [rigs, 'rig' as const, s.rig.name] : [projects, 'project' as const, inNone ? copy.pairs.unassigned : projectName(s, known)];
     const key = s.rig ? name : inNone ? '' : s.projectId ?? name;
     let g = map.get(key);
-    if (!g) map.set(key, g = { id: `${kind}:${name}`, kind, name, sessions: [], ...(kind === 'project' ? { project: s.projectId ?? null } : {}) });
+    if (!g) map.set(key, g = { id: `${kind}:${key}`, kind, name, sessions: [], ...(kind === 'project' ? { project: s.projectId ?? null } : {}) });
     g.sessions.push(s);
   }
   const sorted = (g: SessionGroup): SessionGroup => ({ ...g, sessions: g.sessions.map((s, i) => [s, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s) });

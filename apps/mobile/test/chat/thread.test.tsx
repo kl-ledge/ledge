@@ -54,11 +54,55 @@ describe('the head', () => {
     expect(location.hash).toBe('#/terminal/a');
   });
 
-  it('a context past « Contexte max » stays in sight in the chat', () => {
-    const t = thread({ context: { used: 62_000, window: 100_000, at: ago(1) } });
-    expect(screen.queryByText(/^Contexte rempli/)).toBeNull();
+  it('the field says the model, the effort and what is left of the context; a context past « Contexte max » is said over it', () => {
+    const t = thread({ model: 'claude-opus-5-6', effort: 'high', canSwitch: true, context: { used: 62_000, window: 100_000, at: ago(1) } }, [], { models: true });
+    const foot = () => within(screen.getByLabelText('Message pour Kai').closest('footer')!);
+    expect(foot().getByText('Opus 5.6')).toBeInTheDocument();
+    expect(foot().getByRole('button', { name: /^Contexte restant : 38 %/ })).toHaveTextContent('38 %');
+    expect(foot().queryByText('Contexte presque plein.')).toBeNull();
+    fireEvent.click(foot().getByRole('button', { name: /^Modèle et effort : Opus 5\.6, élevé/ }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Modèle et effort');
     t.now({ context: { used: 95_000, window: 100_000, at: ago(0) } });
-    expect(screen.getByText('Contexte rempli à 95 %')).toBeInTheDocument();
+    expect(foot().getByText('Contexte presque plein.')).toBeInTheDocument();
+    expect(foot().getByRole('button', { name: /^Contexte restant : 5 %/ })).toHaveClass('text-attention');
+  });
+
+  it('a threshold chosen low is said as such, not as a context almost full', () => {
+    const t = setup();
+    const m = snapshot([session('a', { name: 'Kai', context: { used: 62_000, window: 100_000, at: ago(1) } })]) as Extract<PhoneServerMessage, { type: 'snapshot' }>;
+    t.deliver({ ...m, device: { confirm: true, push: 'on', ...m.device, contextNear: 0.5 } } as PhoneServerMessage);
+    render(<Thread store={t.store} sessionId="a" storage={t.storage} />);
+    expect(screen.getByText('Contexte au-delà du seuil que tu as choisi.')).toBeInTheDocument();
+    expect(screen.queryByText('Contexte presque plein.')).toBeNull();
+  });
+
+  it('the detail closes with a context no longer known, and does not open again by itself', () => {
+    const context = { used: 62_000, window: 100_000, at: ago(1) };
+    const t = thread({ context });
+    fireEvent.click(screen.getByRole('button', { name: /^Contexte restant/ }));
+    t.now({});
+    expect(screen.queryByRole('dialog')).toBeNull();
+    t.now({ context });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a tap on the context gives its detail; a session the phone cannot switch only names its model', () => {
+    thread({ model: 'claude-opus-5-6', branch: 'feat/panier', context: { used: 620_000, window: 1_000_000, at: ago(1) } });
+    expect(screen.queryByRole('button', { name: /^Modèle et effort/ })).toBeNull();
+    expect(screen.getByText('Opus 5.6')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Contexte restant/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Contexte' }));
+    expect(sheet.getByText('Utilisé').parentElement).toHaveTextContent('62 % · 620k / 1M');
+    expect(sheet.getByText('Branche').parentElement).toHaveTextContent('feat/panier');
+    fireEvent.click(sheet.getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('what is not known is not in the field; a change that waits is said', () => {
+    const t = thread({});
+    expect(document.querySelector('.mf-bar')).toBeEmptyDOMElement();
+    t.now({ state: 'working', model: 'claude-opus-5-6', modelNext: { model: 'claude-sonnet-5-6', effort: 'medium' } });
+    expect(screen.getByText('Sonnet 5.6, moyen dès que Kai a fini son tour.')).toBeInTheDocument();
   });
 });
 

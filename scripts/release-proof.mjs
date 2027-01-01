@@ -38,7 +38,7 @@ export function proof(api, { repository, workflow, commit }) {
   }
 }
 
-/** A GitHub REST path's JSON, asked with the `gh` command. */
+/** A GitHub REST path's JSON, asked with the `gh` command. Node's own limit is 1 MiB, which a large merge's commit goes over. */
 export function gh(path) {
-  return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+  return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }));
 }

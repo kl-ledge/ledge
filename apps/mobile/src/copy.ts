@@ -169,14 +169,14 @@ const fr = {
     kidsLabel: (n: number) => (n === 1 ? '1 sous-agent au travail' : `${n} sous-agents au travail`),
     seatOf: (role: string, rig: string) => `siège ${role} · ${rig}`,
     /** A session's screen (m2-sessions.html §3 to §5): its head, its folded tools, its foot and « Plus d'actions ». */
-    view: { label: 'Vue de la session', thread: 'Fil', terminal: 'Terminal' },
+    view: { thread: 'Fil' },
     more: 'Plus d’actions',
     moreOf: (bot: string) => `Plus d’actions pour ${bot}`,
     toolStatus: { running: 'en cours', success: 'fait', failed: 'en échec', unknown: 'état inconnu' },
     foot: (bot: string) => `État de ${bot}`,
     requestBelow: 'Demande en bas',
     keysHint: 'Entrée envoie, Maj+Entrée passe à la ligne',
-    contextLabel: (pct: number) => `Contexte utilisé : ${pct} %`,
+    contextLabel: (pct: number) => `Contexte restant : ${pct} %`,
     folder: (name: string) => `Dossier ${name}`,
     /** « Plus d'actions » (§5). */
     sheet: {
@@ -466,7 +466,7 @@ const fr = {
     composer: {
       label: (bot: string) => `Message pour ${bot}`, send: (bot: string) => `Envoyer à ${bot}`,
       // Each one is sent as it is written here.
-      quickLabel: 'Consignes rapides', quick: ['Montre le diff', 'Lance les tests', 'Explique les changements'],
+
       placeholder: { idle: (bot: string) => `Écrire à ${bot}…`, starting: 'L’agent travaille…', awaiting: 'Traite la demande ci-dessus', offline: 'Reconnecte-toi pour écrire', connecting: 'Connexion en cours…', ended: 'Session terminée', readOnly: 'Réponds dans le terminal' },
       status: { idle: 'Disponible pour ta consigne', starting: 'Au travail · consulte le terminal', working: 'Au travail · ton message sera lu à la suite', awaiting: 'En attente d’une décision', offline: 'Connexion perdue · dernier état connu', connecting: 'Connexion en cours…', sending: 'Envoi au PC…', taken: 'Consigne reçue · l’agent reprend', ended: 'Session terminée', readOnly: 'Session démarrée hors de Ledge' },
       reconnect: 'Reconnecter', tooLong: (max: number) => `Le message est trop long : ${max} caractères au plus.`,

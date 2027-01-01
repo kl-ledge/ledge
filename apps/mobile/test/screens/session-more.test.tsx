@@ -67,7 +67,7 @@ describe('the foot under a terminal (§4)', () => {
     const onModel = footOf(pim({ context: ctx(84) }));
     const foot = screen.getByRole('contentinfo', { name: 'État de Pim' });
     expect(foot).toHaveTextContent('Opus');
-    expect(within(foot).getByRole('img', { name: 'Contexte utilisé : 84 %' })).toHaveClass('text-attention');
+    expect(within(foot).getByRole('img', { name: 'Contexte restant : 16 %' })).toHaveClass('text-attention');
     expect(foot).toHaveTextContent('feat/ide-shell');
     fireEvent.click(within(foot).getByRole('button', { name: /Modèle et effort :/ }));
     expect(onModel).toHaveBeenCalledOnce();
@@ -78,7 +78,7 @@ describe('the foot under a terminal (§4)', () => {
     const foot = screen.getByRole('contentinfo', { name: 'État de Pim' });
     expect(within(foot).getByLabelText('Dossier ledge')).toBeInTheDocument();
     expect(within(foot).queryByRole('button')).toBeNull();
-    expect(within(foot).getByRole('img', { name: 'Contexte utilisé : 21 %' })).not.toHaveClass('text-attention');
+    expect(within(foot).getByRole('img', { name: 'Contexte restant : 79 %' })).not.toHaveClass('text-attention');
   });
 
   it('a tablet on its side adds the tokens, the project and the tool’s limit', () => {

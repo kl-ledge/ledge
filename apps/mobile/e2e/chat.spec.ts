@@ -193,3 +193,49 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+for (const [size, width, scale] of [['small', 320, 100], ['phone', 390, 100], ['large-text', 390, 200], ['upright', 820, 100]] as const) {
+  test.describe(`the message field, ${size}`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true });
+    test('says the model and what is left of the context; the send button stays on the right without them', async ({ page }) => {
+      await pair(page, size === 'phone' ? 'light' : 'dark');
+      await h.pc.send({ type: 'session.updated', session: at('cleo', 0, { name: 'Cleo', effort: 'high', model: 'claude-opus-5-5', context: { used: 620_000, window: 1_000_000, at: ago(1) } }) });
+      await page.evaluate(s => { document.documentElement.style.fontSize = `${s}%`; }, scale);
+      await open(page, 'cleo');
+      const box = page.locator('.mf-box'), send = box.locator('button').last(), context = box.locator('[data-context]');
+      const right = () => box.evaluate(b => Math.round(b.getBoundingClientRect().right - [...b.querySelectorAll('button')].at(-1)!.getBoundingClientRect().right));
+      await expect(context).toHaveText('38 %');
+      const edge = await right();
+      expect(edge).toBeLessThanOrEqual(8);
+      expect(await box.evaluate(b => b.scrollWidth <= b.clientWidth)).toBe(true);
+      // Neither covers the other, nor the send button.
+      const ends = await box.locator('.mf-bar > *').evaluateAll(all => all.map(e => e.getBoundingClientRect()).map(r => [r.left, r.right]));
+      expect(ends[0]![1]!).toBeLessThanOrEqual(ends[1]![0]!);
+      if (size !== 'large-text') expect(ends[1]![1]!).toBeLessThanOrEqual((await send.boundingBox())!.x);
+      expect(await box.locator('.mf-bar, .mf-bar > *').evaluateAll(all => all.every(e => e.scrollWidth <= e.clientWidth))).toBe(true);
+      await shot(page, `field-${size}`);
+      // The frame alone shows the focus, and an iPhone does not zoom in on a text of 16 px or more.
+      const field = box.locator('textarea');
+      await field.focus();
+      expect(await field.evaluate(e => [getComputedStyle(e).outlineStyle, parseFloat(getComputedStyle(e).fontSize) >= 16])).toEqual(['none', true]);
+      // A long name gives way to the context.
+      await h.pc.send({ type: 'session.updated', session: at('cleo', 0, { name: 'Cleo', tool: 'omp', effort: 'high', model: 'anthropic/claude-opus-5-5-preview', context: { used: 620_000, window: 1_000_000, at: ago(1) } }) });
+      await expect(box.locator('b')).toHaveText(/^anthropic/);
+      const long = await box.locator('.mf-bar > *').evaluateAll(all => all.map(e => e.getBoundingClientRect()).map(r => [r.left, r.right, r.top, r.bottom]));
+      expect(long[0]![1]! <= long[1]![0]! || long[0]![3]! <= long[1]![2]!).toBe(true);
+      expect(await right()).toBe(edge);
+      await shot(page, `field-long-${size}`);
+      await context.click();
+      await expect(page.getByRole('dialog')).toContainText('620k / 1M');
+      await shot(page, `field-context-${size}`);
+      await page.getByRole('dialog').getByRole('button', { name: copy.chat.bar.close }).click();
+      await h.pc.send({ type: 'session.updated', session: at('cleo', 0, { name: 'Cleo', effort: 'high', model: 'claude-opus-5-5', modelNext: { model: 'claude-sonnet-5-6', effort: 'medium' }, context: { used: 880_000, window: 1_000_000, at: ago(1) } }) });
+      await expect(page.getByText(copy.chat.bar.near)).toBeVisible();
+      await shot(page, `field-near-${size}`);
+      await h.pc.send({ type: 'session.updated', session: at('cleo', 0, { name: 'Cleo' }) });
+      await expect(context).toHaveCount(0);
+      expect(await right()).toBe(edge);
+      expect(await fits(page)).toBe(true);
+    });
+  });
+}

@@ -161,14 +161,14 @@ export const en: Copy = {
     kids: (n: number) => `+${n}`,
     kidsLabel: (n: number) => (n === 1 ? '1 sub-agent at work' : `${n} sub-agents at work`),
     seatOf: (role: string, rig: string) => `seat ${role} · ${rig}`,
-    view: { label: 'Session view', thread: 'Thread', terminal: 'Terminal' },
+    view: { thread: 'Thread' },
     more: 'More actions',
     moreOf: (bot: string) => `More actions for ${bot}`,
     toolStatus: { running: 'running', success: 'done', failed: 'failed', unknown: 'state unknown' },
     foot: (bot: string) => `${bot}'s state`,
     requestBelow: 'Request below',
     keysHint: 'Enter sends, Shift+Enter starts a new line',
-    contextLabel: (pct: number) => `Context used: ${pct} %`,
+    contextLabel: (pct: number) => `Context left: ${pct} %`,
     folder: (name: string) => `Folder ${name}`,
     sheet: {
       label: (bot: string) => `Actions for ${bot}`,
@@ -445,7 +445,7 @@ export const en: Copy = {
     },
     composer: {
       label: (bot: string) => `Message for ${bot}`, send: (bot: string) => `Send to ${bot}`,
-      quickLabel: 'Quick instructions', quick: ['Show the diff', 'Run the tests', 'Explain the changes'],
+
       placeholder: { idle: (bot: string) => `Write to ${bot}…`, starting: 'The agent is working…', awaiting: 'Handle the request above', offline: 'Reconnect to write', connecting: 'Connecting…', ended: 'Session ended', readOnly: 'Answer in the terminal' },
       status: { idle: 'Available for your instruction', starting: 'Working · see the terminal', working: 'Working · your message will be read next', awaiting: 'Waiting for a decision', offline: 'Connection lost · last known state', connecting: 'Connecting…', sending: 'Sending to the PC…', taken: 'Instruction received · the agent resumes', ended: 'Session ended', readOnly: 'Session started outside Ledge' },
       reconnect: 'Reconnect', tooLong: (max: number) => `The message is too long: ${max} characters at most.`,

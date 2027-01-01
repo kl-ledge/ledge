@@ -24,13 +24,12 @@ function opened(extra: Partial<ReturnType<typeof session>> = {}, listing: { tool
   return { t, s, view };
 }
 /** « Plus d'actions », then its first line: where the chat changes the model. */
-const row = () => { fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions pour Cleo' })); return screen.getByRole('button', { name: /^Modèle et effort/ }); };
+const row = () => { fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions pour Cleo' })); return within(screen.getByRole('dialog')).getByRole('button', { name: /^Modèle et effort/ }); };
 const openSheet = () => { fireEvent.click(row()); return within(screen.getByRole('dialog')); };
 
 describe('the model, from « Plus d’actions » in the chat', () => {
-  it('the row says what runs, and the quick row no more', () => {
+  it('the row says what runs', () => {
     opened();
-    expect(screen.queryByRole('button', { name: /Modèle et effort/ })).toBeNull();
     expect(row()).toHaveTextContent('Opus · Élevé');
   });
 

@@ -177,6 +177,8 @@ test.describe('text at 200 %', () => {
         await page.locator('[data-card="card-pay"]').click();
         const to = page.getByLabel(M.write.recipient);
         await expect(to).toBeAttached();
+        // A question waits: who the words go to is chosen once one writes.
+        await page.locator('.or-write textarea').focus();
         // The list has a line to itself under « Destinataire ».
         expect(await to.evaluate(e => e.clientWidth / e.closest('form')!.clientWidth)).toBeGreaterThan(0.9);
         await shot(page, `grand-mission-${name}`);

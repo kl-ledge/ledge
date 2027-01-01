@@ -323,6 +323,18 @@ it.each(['unpaired', 'pairing', 'signed_out'] as const)('another PC shows nothin
 });
 
 describe('a question shown alone', () => {
+  it('its reader leads back to the request, not to a mission', async () => {
+    location.hash = '#/ask/q';
+    try {
+      world({ card: [mock('basket.html', { title: 'Panier', source: 'evidence', by: 'design@shop', ref: 'r1' })] }, { body: <MissionMockups card="card" empty="rien" /> });
+      await click(await tile(/^Panier/));
+      await reader('Panier');
+      expect(screen.queryByRole('button', { name: C.toMission })).toBeNull();
+      await click(screen.getByRole('button', { name: C.toAsk }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally { location.hash = ''; }
+  });
+
   const ask: HumanAsk = { id: 'q', kind: 'decision', alert: false, priority: 'routine', from: { seat: 'design@shop', rig: 'shop', role: null }, summary: 'Laquelle ?', body: '', bodyTruncated: false, detail: null, evidenceRef: 'basket.html', evidenceKey: 'r1', createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', questions: [] };
   const missions = (asks: string[]) => {
     const state = { board: { cards: [{ id: 'card', asks }] } } as unknown as ReturnType<MissionsStore['getState']>, follow = vi.fn();

@@ -25,5 +25,5 @@ export const mockupsEn: MockupsCopy = {
   },
   reply: agent => `Reply to ${agent}`, write: agent => `Write to ${agent}`, send: 'Send',
   notSent: 'The message did not leave. It is still in the field.',
-  answerInChat: 'Answer in the chat', toChat: 'Back to the chat', toMission: 'Back to the mission'
+  answerInChat: 'Answer in the chat', toChat: 'Back to the chat', toMission: 'Back to the mission', toAsk: 'Back to the request'
 };

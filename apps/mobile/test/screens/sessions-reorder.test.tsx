@@ -99,6 +99,20 @@ describe('a project\'s worktrees', () => {
     expect(groupOf(s[1]!, s, PC)).toEqual({ name: 'Atelier de fleurs', ids: ['otto', 'pim', 'ida'] });
     expect(groupOf(s[3]!, s, PC)).toEqual({ name: 'Sans projet', ids: ['bix', 'lu'] });
   });
+
+  it('« Écrire au groupe » of a project leaves out OpenRig\'s seats at work in it', () => {
+    const s = (trees(PC) as unknown as { sessions: Parameters<typeof sessionGroups>[0] }).sessions;
+    const seat = { ...s[1]!, id: 'seat', rig: { name: 'atelier-x', role: 'dev' } };
+    expect(groupOf(s[1]!, [...s, seat], PC).ids).toEqual(['otto', 'pim', 'ida']);
+    expect(groupOf(seat, [...s, seat], PC).ids).toEqual(['seat']);
+  });
+
+  it('a project named « Sans projet » stays apart from what is in none', () => {
+    const s = (trees(PC) as unknown as { sessions: Parameters<typeof sessionGroups>[0] }).sessions;
+    const groups = sessionGroups(s, null, PC.map((p, i) => (i === 0 ? { ...p, name: 'Sans projet' } : p)));
+    expect(groups.filter(g => g.name === 'Sans projet')).toHaveLength(2);
+    expect(new Set(groups.map(g => g.id)).size).toBe(groups.length);
+  });
 });
 
 describe('Monter / Descendre (card 6)', () => {

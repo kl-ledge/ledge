@@ -25,13 +25,11 @@ function opened(extra: Parameters<typeof session>[1] = {}, commands = true) {
 }
 
 describe('the « / » list on the phone', () => {
-  it('asks at the first « / », replaces the quick instructions, filters, and a tap completes the draft', () => {
+  it('asks at the first « / », filters, and a tap completes the draft', () => {
     const t = opened();
-    expect(screen.getByRole('group', { name: 'Consignes rapides' })).toBeInTheDocument();
     t.type('/');
     expect(t.of('session.commands')).toEqual([{ type: 'session.commands', id: 'a' }]);
     expect(screen.getByText('Claude Code · lecture des commandes…')).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Consignes rapides' })).toBeNull();
     act(() => t.deliver({ type: 'session.commands.listing', id: 'a', commands: COMMANDS }));
     t.type('/co');
     const list = within(screen.getByRole('list', { name: 'Commandes de Claude Code' }));

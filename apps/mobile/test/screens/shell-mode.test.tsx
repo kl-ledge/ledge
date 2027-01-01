@@ -26,14 +26,12 @@ const out = () => card().querySelector<HTMLElement>('.sh-out')!;
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
 
 describe('the field in shell mode', () => {
-  it('from a leading « ! » on a free Claude Code: blue frame, the note, « Lancer la commande », no quick instructions, no image', () => {
+  it('from a leading « ! » on a free Claude Code: blue frame, the note, « Lancer la commande », no image', () => {
     opened();
-    expect(screen.getByRole('group', { name: 'Consignes rapides' })).toBeInTheDocument();
     fireEvent.change(field(), { target: { value: '!git log -5' } });
     expect(field().closest('.sh-field')).not.toBeNull();
     expect(document.querySelector('.sh-note')).toHaveTextContent('shellCommande shell : Rex la lance telle quelle, sans le modèle ; le résultat rejoint son contexte');
     expect(screen.getByRole('button', { name: 'Lancer la commande' })).toBeEnabled();
-    expect(screen.queryByRole('group', { name: 'Consignes rapides' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Joindre une image' })).toBeDisabled();
     fireEvent.change(field(), { target: { value: 'git log -5' } });
     expect(field().closest('.sh-field')).toBeNull();

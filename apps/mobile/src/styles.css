@@ -223,7 +223,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (prefers-reduced-motion: reduce) { .sh-spin { animation: none; } .sh-more svg { transition: none; } }
 .sh-meta { font-size: 12px; line-height: 16px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .sh-code { font-weight: 600; color: var(--color-danger-fg); }
-.sh-field textarea { border-color: color-mix(in srgb, var(--color-info) 70%, transparent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-info) 14%, transparent); font-family: var(--font-mono); font-size: 14.5px; }
+.sh-field .mf-box { border-color: color-mix(in srgb, var(--color-info) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-info) 14%, transparent); }
+.sh-field .mf-box textarea { font-family: var(--font-mono); font-size: 16px; }
 .sh-note { display: flex; align-items: flex-start; gap: 7px; padding-top: 7px; font-size: 12px; line-height: 17px; color: var(--color-muted); }
 .sh-note .sh-tag { margin-top: -1px; }
 

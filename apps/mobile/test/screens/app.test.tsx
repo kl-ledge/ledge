@@ -63,8 +63,8 @@ describe('the app', () => {
     expect(screen.getByRole('link', { name: /Autoriser une commande/ })).toHaveAttribute('href', '#/request/a/ka');
     act(() => { globalThis.location.hash = '#/terminal/a'; });
     hashChange();
-    // The terminal shares the session's head (m2-sessions.html §6): « Terminal » is the current view.
-    expect(screen.getByRole('link', { name: 'Terminal' })).toHaveAttribute('aria-current', 'page');
+    // The terminal has the chat's head, and « Fil » leads back to it.
+    expect(screen.getByRole('link', { name: 'Fil' })).toHaveAttribute('href', '#/thread/a');
     act(() => { globalThis.location.hash = '#/request/a/ka'; });
     hashChange();
     expect(screen.getByText('pnpm build', { selector: 'pre' })).toBeInTheDocument();

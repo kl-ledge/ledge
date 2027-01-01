@@ -19,7 +19,10 @@ export const chatFr = {
   answerTo: (name: string) => `Répondre à ${name}…`,
   facts: { label: 'À savoir', context: 'Contexte', branch: 'Branche', folder: 'Dossier', project: 'Projet', limit: (tool: string, window: string) => `Limite ${tool} ${window}` },
   percent: (n: number) => `${n} %`,
-  /** Past « Contexte max »: the one fact that stays in sight. */
-  full: (pct: number) => `Contexte rempli à ${pct} %`
+  /** What the message field says of its agent. */
+  bar: {
+    left: (pct: number) => `Contexte restant : ${pct} %. Voir le détail`, remaining: 'restant', used: 'Utilisé', close: 'Fermer',
+    near: 'Contexte presque plein.', over: 'Contexte au-delà du seuil que tu as choisi.', next: (what: string, name: string) => `${what} dès que ${name} a fini son tour.`
+  }
 };
 export type ChatCopy = typeof chatFr;

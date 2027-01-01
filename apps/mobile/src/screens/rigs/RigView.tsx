@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { HumanAsk, PhoneRigAction, PhoneOpenRigState, PhoneSession, RigGraph, RigGraphSeat } from '@ledge/protocol';
+import { CONTEXT_NEAR, type HumanAsk, type PhoneRigAction, type PhoneOpenRigState, type PhoneSession, type RigGraph, type RigGraphSeat } from '@ledge/protocol';
 import { copy } from '../../copy';
 import { ageLabel, requestsOf } from '../../model/requests';
 import {
@@ -63,10 +63,10 @@ export function Node({ seat, state, pod, tag, near, isNew, pulse, onOpen, onMore
     <>
       <span className="flex min-w-0 items-center gap-1.5">
         <Dot state={SEAT_DOT[state]} pulse={pulse} />
-        <b className={`truncate text-small font-semibold ${state === 'off' ? 'text-muted' : ''}`}>{name}</b>
-        {isNew ? <span className="ml-auto"><Pill tone="ok">{C.reseat.new}</Pill></span> : tag && tool && <span className="ml-auto"><RuntimeTag tool={tool} /></span>}
+        <b className={`min-w-0 text-small font-semibold [overflow-wrap:anywhere] ${state === 'off' ? 'text-muted' : ''}`}>{name}</b>
+        {isNew ? <span className="ml-auto"><Pill tone="ok">{C.reseat.new}</Pill></span> : tag && tool && <span className="ml-auto flex-none"><RuntimeTag tool={tool} /></span>}
       </span>
-      <small className={`truncate text-meta ${state === 'ask' ? 'text-attention' : 'text-muted'}`}>
+      <small className={`text-meta ${state === 'ask' ? 'text-attention' : 'text-muted'}`}>
         {words}{ctx !== null && <>{words ? ' · ' : ''}<span className={`font-mono ${ctx >= near ? 'text-attention' : ''}`}>{`${ctx} %`}</span></>}
       </small>
     </>
@@ -104,7 +104,7 @@ function Topology({ graph, rig, status, sessions, near, added, onSeat, wide = fa
   return (
     <div className="flex flex-col items-center">
       {top && <>{node(top, true)}<span aria-hidden="true" className="h-3 w-[1.5px] bg-input" /></>}
-      <div className={`grid w-full gap-2 ${pods.length >= 3 ? 'grid-cols-3' : pods.length === 1 && !top ? 'grid-cols-1' : 'grid-cols-2'}`}>
+      <div className={`grid w-full gap-2 ${pods.length === 1 ? 'grid-cols-1' : pods.length >= 3 ? 'grid-cols-2 tablet:grid-cols-3' : 'grid-cols-2'}`}>
         {pods.map(p => (
           <div key={p.id} className="flex min-w-0 flex-col gap-1.5 rounded-card border border-dashed border-input p-1.5">
             <small className="px-0.5 font-mono text-meta text-muted">{p.label}</small>
@@ -238,7 +238,7 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
   const snaps = r.snapshots[rig];
   const queue = r.queues[rig];
   const sessions = [...m.sessions.values()];
-  const near = m.device?.contextNear ?? 70;
+  const near = Math.round((m.device?.contextNear ?? CONTEXT_NEAR) * 100);
   const confirm = !!m.device?.confirm;
   const run = lastRun(r.runs, x => runRig(x.subject) === rig);
   const busy = isRunning(run);
@@ -266,9 +266,9 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
       </header>
     )
     : (
-      <header className="flex h-14 flex-none items-center gap-2 border-b border-line pr-1.5 pl-0.5">
+      <header className="flex min-h-14 flex-none items-center gap-2 border-b border-line pr-1.5 pl-0.5">
         <BackLink fallback={{ name: 'rigs' }} label={C.back} />
-        <h1 className="min-w-0 truncate text-base font-semibold">{rig}</h1>
+        <h1 className="line-clamp-2 min-w-0 text-base leading-5 font-semibold [overflow-wrap:anywhere]">{rig}</h1>
         {chip}
         <span className="flex-1" />
         {it && more}

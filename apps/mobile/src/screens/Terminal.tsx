@@ -93,7 +93,7 @@ function TerminalPreview({ store, sessionId, storage }: { store: MobileStore; se
 
   return (
     <>
-      <SessionHead store={store} session={session} current="terminal" />
+      <SessionHead store={store} session={session} />
       <main className="flex min-h-0 flex-1 flex-col">
         <div className="mt-2 mb-4 flex items-center justify-between gap-2">
           <span role="status" className="text-small text-muted">{status}</span>
