@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.98.1 - 2027-01-01
+
+### Corrections
+
+- **« Nouvelle session » s'ouvre au milieu de la fenêtre**, et non plus collée en haut.
+- **« Dernier choix pour ce projet retenu »** a sa propre ligne, sous l'effort. Avant, ce texte recouvrait « limite 5 h » dans le menu de l'agent.
+
 ## 0.98.0 - 2026-12-31
 
 ### Nouveautés
