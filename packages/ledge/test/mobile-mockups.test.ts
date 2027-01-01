@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PHONE_MOCKUP_PAGE_MAX, PHONE_MOCKUP_PART_BYTES, PHONE_MOCKUP_THUMB_MAX, PLAIN_MAX, PhoneServerMessageSchema, type Mockup, type PhoneMockup, type PhoneServerMessage } from '@ledge/protocol';
 import { createMockupDates, createMockupKeys, sessionMockups } from '../src/daemon/mockups.js';
@@ -88,7 +88,7 @@ describe('what is refused', () => {
     symlinkSync(join(outside, 'secret.html'), join(mockups, 'escape.html'));
     const swapped = write('swapped.html', 'fine');
     const moved = write('lot/page.html', 'fine');
-    const item = (path: string): Mockup => ({ path, name: path.split('/').at(-1)!, kind: 'html', source: 'session' });
+    const item = (path: string): Mockup => ({ path, name: basename(path), kind: 'html', source: 'session' });
     const p = phone({ items: () => [item(join(mockups, 'escape.html')), item(swapped), item(moved)] });
     const items = await p.list();
     expect(items.find(i => i.name === 'escape.html')).toMatchObject({ missing: true });

@@ -22,7 +22,8 @@ afterEach(() => { hook.before = hook.after = async () => {}; hook.resolved = () 
 it('a last name that became a link is not followed at all', async () => {
   const p = join(mockups, 'a.html');
   symlinkSync(join(dir, 'private', 'a.html'), p);
-  await expect(readServed(p, 100)).rejects.toMatchObject({ code: 'ELOOP' });
+  // Windows cannot be told not to follow a link: the file is refused once opened there.
+  await (process.platform === 'win32' ? expect(readServed(p, 100)).rejects.toThrow(MockupGone) : expect(readServed(p, 100)).rejects.toMatchObject({ code: 'ELOOP' }));
 });
 
 it('a folder that became a link, before the opening or around it, gives nothing', async () => {
