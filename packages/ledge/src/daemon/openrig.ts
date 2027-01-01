@@ -234,6 +234,7 @@ export interface OpenRigDeps {
   /** A GET on the OpenRig daemon's HTTP API (its node detail has no CLI); undefined when it does not answer. */ http?: (path: string) => Promise<unknown>;
   /** OpenRig's home (`$OPENRIG_HOME`, `~/.openrig`). */ openrigHome?: string;
   /** The parsed `daemon.json` of OpenRig's home (`{ pid, port, host, db, startedAt }`, not contractual), for tests; may throw or give anything. */ daemonRecord?: () => Promise<unknown>;
+  /** Whether a process runs, for tests. */ alive?: (pid: number) => boolean;
   /** Where a role duplicate and the spec of a check are built (the system's temp folder), for tests. */ tmpDir?: string;
   /** Waits between two reads of the coordinator's check row, for tests. */ sleep?: (ms: number) => Promise<void>;
   /** How OpenRig's daemon is started and stopped, outside Ledge's unit (#161). Default: its systemd unit, a scope or setsid;
@@ -282,9 +283,14 @@ const OPEN_ROW_STATES = ['pending', 'in-progress', 'blocked'];
 const safeRowId = (id: string): boolean => id.length > 0 && !id.startsWith('-') && !/\s/.test(id);
 /** Starts or stops OpenRig's daemon as `act` does, for who holds the lock (`OpenRig.exclusive`). */
 export type HeldAct = (action: Extract<OpenRigAction, { kind: 'daemon.start' | 'daemon.stop' }>) => Promise<ActResult>;
+/** Where OpenRig's daemon answers. */
+export type Reach = Pick<OpenRigState['daemon'], 'state' | 'port'>;
 export interface OpenRig {
   /** This machine's OpenRig, read again unless a read is under `STATE_TTL_MS` old (`fresh` forces it). */
   state(fresh?: boolean): Promise<OpenRigState>;
+  /** Whether OpenRig's daemon runs and on what port, for what is asked every few seconds: no `rig` is run while the daemon the last
+   *  read found running is still there (its process, its `daemon.json`); a full read otherwise. Optional only for older tests' doubles. */
+  reach?(): Promise<Reach>;
   /** The state last read, without reading: what the chat's rows are checked against. Optional only for older tests' doubles. */
   peek?(): OpenRigState | undefined;
   /** `noPaths`: the result's `commands` without the PC's paths (`showRigCommandWithoutPaths`), for a phone. */
@@ -465,6 +471,7 @@ export function createOpenRig(deps: OpenRigDeps = {}): OpenRig {
     return localGet(port, path, HTTP_MS);
   });
   const daemonRecord = deps.daemonRecord ?? (async () => parse(await readFile(join(openrigHome, 'daemon.json'), 'utf8')));
+  const alive = deps.alive ?? ((pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } });
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
   const daemon: DaemonControl = deps.daemon ?? (deps.run
     ? { start: flags => run(['daemon', 'start', ...flags], ACTION_MS.start!), stop: () => run(['daemon', 'stop'], ACTION_MS.stop!) }
@@ -600,6 +607,14 @@ export function createOpenRig(deps: OpenRigDeps = {}): OpenRig {
     if (!reading) return beginRead();
     if (!fresh && readingAt === changes) return reading;
     return next ??= reading.then(() => undefined, () => undefined).then(() => { next = undefined; return reading ?? beginRead(); });
+  }
+  async function reach(): Promise<Reach> {
+    const known = lastRunning;
+    if (known && !held && alive(known.pid)) {
+      const rec = obj(await daemonRecord().catch(() => undefined));
+      if (rec.pid === known.pid && rec.port === known.port && known === lastRunning) return { state: 'running', port: known.port };
+    }
+    return (await state()).daemon;
   }
   function beginRead(): Promise<OpenRigState> {
     const at = readingAt = changes;
@@ -1319,7 +1334,7 @@ export function createOpenRig(deps: OpenRigDeps = {}): OpenRig {
     if (!r.ok) log(`openrig: coordinator role not written (${r.error})`);
     return r;
   };
-  return { state, peek, act: (action, opts) => act(action, opts), exclusive, specs, launch, reseat, roles, role, roleFile, duplicateRole, writeRole, row, graph, snapshots, permissions, queue, closed, routing };
+  return { state, reach, peek, act: (action, opts) => act(action, opts), exclusive, specs, launch, reseat, roles, role, roleFile, duplicateRole, writeRole, row, graph, snapshots, permissions, queue, closed, routing };
 }
 
 /** A seat's permissions from `rig seat status <session> --json` (`permissions.effective.{effectiveMode, source, launchPosture}`,

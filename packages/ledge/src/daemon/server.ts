@@ -483,7 +483,7 @@ export async function startServer(opts: { store: Store; /** Tests: where `packs.
   /** Ledge's relay connector for the person `ledge` (#162): its outbox read every few seconds, and on each OpenRig event. Nothing is
    *  asked of OpenRig before the gate is set up. The envelopes are kept in its journal; the board shows them (Task 5). */
   const GATE_PULL_MS = 5_000;
-  const gate = opts.gate ?? createGate({ state: () => openrig.state(), run: execRun(agentEnv, platform), act: a => openrig.act(a), dir: join(paths().dir, 'openrig') });
+  const gate = opts.gate ?? createGate({ state: () => openrig.state(), ...(openrig.reach ? { reach: openrig.reach } : {}), run: execRun(agentEnv, platform), act: a => openrig.act(a), dir: join(paths().dir, 'openrig') });
   // New envelopes are new updates on the cards: the board is read again.
   const pullGate = () => { void gate.pull().then(n => { if (n.length) pushBoard(); }).catch(e => log(`openrig gate: ${(e as Error).message}`)); };
   const gateTimer = setInterval(pullGate, GATE_PULL_MS);

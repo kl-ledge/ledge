@@ -66,6 +66,18 @@ function setup(over: {
   return { gate, calls, acts, dir, bindings, removed };
 }
 
+describe('the pull', () => {
+  it('asks only where OpenRig answers, never its whole state', async () => {
+    const s = setup(); await s.gate.setup('connect');
+    const states = vi.fn(async () => RUNNING);
+    const made = (daemon: { state: 'running' | 'stopped'; port?: number }) => createGate({ state: states, reach: async () => daemon, run: async () => ({ code: 1, stdout: '', stderr: '' }), act: async () => ({ ok: true, commands: [] }),
+      http: async (m, p) => (m === 'GET' && p.startsWith('/api/gateway/relay/outbox') ? { status: 200, json: { deliveries: [DELIVERY('d1')] } } : { status: 200, json: {} }), dir: s.dir });
+    expect(await made({ state: 'stopped' }).pull()).toEqual([]);
+    expect((await made({ state: 'running', port: 7433 }).pull()).map(e => e.deliveryId)).toEqual(['d1']);
+    expect(states).not.toHaveBeenCalled();
+  });
+});
+
 const inboundToken = (dir: string): string => /OPENRIG_RELAY_INBOUND_TOKEN=(.+)/.exec(readFileSync(join(dir, 'relay.env'), 'utf8'))![1]!.trim();
 const mode = (p: string) => statSync(p).mode & 0o777;
 
