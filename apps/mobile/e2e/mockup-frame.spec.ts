@@ -88,7 +88,7 @@ const hostile = (app: string, other: string, udp: number) => `<!doctype html><ti
   document.getElementById('out').textContent = JSON.stringify(out);
 })();</script>`;
 
-test('through the service worker: the page\'s script runs, and it reads, fetches, navigates and opens nothing', async ({ page, context }) => {
+test('through the service worker: the page\'s script runs, and it reads, fetches, navigates and opens nothing', async ({ page, context, browserName }) => {
   await controlled(page);
   // Answered, not asked: Playwright tells of the requests a policy stops, too.
   const answered: string[] = [];
@@ -103,9 +103,12 @@ test('through the service worker: the page\'s script runs, and it reads, fetches
   await expect(mockup(page).locator('#out')).not.toHaveText('waiting', { timeout: 15_000 });
   const out = JSON.parse((await mockup(page).locator('#out').textContent())!) as Record<string, string>;
   const refused = expect.stringMatching(/^!/);
+  // The app has a cookie to read: Chromium refuses it to the mockup, WebKit says there is none.
+  expect(await page.evaluate(() => document.cookie)).toContain('secret=app-secret');
+  expect(out.cookie).toMatch(/^(!.*)?$/);
   expect(out).toMatchObject({
     origin: 'null', parentDom: refused, parentSecret: refused, parentStorage: refused, parentUrl: refused, topDom: refused, topSecret: refused, topStorage: refused, topUrl: refused,
-    storage: refused, session: refused, cookie: refused, idb: refused, open: 'null', openOther: 'null', topNav: refused, topReplace: refused, parentNav: refused,
+    storage: refused, session: refused, idb: refused, open: 'null', openOther: 'null', topNav: refused, topReplace: refused, parentNav: refused,
     xhr: refused, fetch: refused, fetchOther: refused, noCors: refused, import: refused
   });
   // The refresh of its <meta> and anything late.
@@ -123,7 +126,7 @@ test('through the service worker: the page\'s script runs, and it reads, fetches
   expect([s.ready, s.failed]).toEqual([1, 0]);
   await expect(page.frameLocator('#mockup').locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts');
   // Chromium's `Connection-Allowlist`: the accepted limit elsewhere is in the contract (docs/contracts/mobile-rework-contract.md §2).
-  expect(stun).toBe(0);
+  if (browserName === 'chromium') expect(stun).toBe(0);
 });
 
 test('a mockup cannot send its own frame anywhere, the relay included', async ({ page }) => {
