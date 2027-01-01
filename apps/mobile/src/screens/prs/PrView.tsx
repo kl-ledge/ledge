@@ -295,8 +295,9 @@ export function footWords(d: PrDetail, host: string): ReactNode {
   const missing = conds.find(c => !c.ok);
   if (missing) return <>{C.footApprovals(approvalsText(d.pr))} · <b className="font-medium text-fg">{inFoot(condText(missing, host), missing)}</b></>;
   const pipe = conds.find(c => c.key === 'pipeline' || c.key === 'noCi')!;
-  const appr = conds.find(c => c.key === 'approved')!;
-  return `${condText(pipe, host)} · ${inFoot(condText(appr, host), appr)}`;
+  // Where no approval is asked and nobody gave one, there is no such condition to quote.
+  const appr = conds.find(c => c.key === 'approved');
+  return appr ? `${condText(pipe, host)} · ${inFoot(condText(appr, host), appr)}` : condText(pipe, host);
 }
 
 /** The skeleton of the jobs while the detail comes, the pipeline's state already from the list. */
