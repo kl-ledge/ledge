@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.98.3 - 2027-01-01
+
+### Corrections
+
+- **Le téléphone ne devient plus noir en ouvrant une PR.** Cela arrivait avec une demande prête à fusionner que personne n'avait approuvée, quand aucune approbation n'était demandée.
+- **Ledge charge moins de choses au démarrage.** Le fil d'une session archivée reste sur le disque jusqu'à ce que tu l'ouvres.
+
 ## 0.98.2 - 2027-01-01
 
 ### Corrections
