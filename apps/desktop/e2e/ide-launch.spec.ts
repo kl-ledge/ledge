@@ -115,6 +115,27 @@ for (const theme of ['dark', 'light'] as const) test(`a group's + opens the comp
   await shot('launch-error');
 });
 
+test('the window opens in the middle; « last choice kept » has its own line under the effort', async ({ page }, info) => {
+  const models = { claude: [{ id: 'claude-opus-5-5', label: 'Opus 5.5', description: 'contexte 1 M', efforts: ['low', 'medium', 'high', 'max'], defaultEffort: 'high', isDefault: true }] };
+  await page.addInitScript(() => { try { localStorage.setItem('desktop.launch.models', JSON.stringify({ 'ledge|claude': { effort: 'medium' } })); } catch { /* ignore */ } });
+  await boot(page, { lang: 'fr', models });
+  await page.keyboard.press('n');
+  const dialog = page.getByRole('dialog', { name: 'Nouvelle session' });
+  await expect(dialog.locator('.launch-modal')).toBeVisible();
+  // The middle of what the backdrop covers: the window, less its title bar.
+  const back = await box(page.locator('.modal-backdrop')), b = await box(dialog);
+  expect(Math.abs(b.x + b.width / 2 - (back.x + back.width / 2))).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.y + b.height / 2 - (back.y + back.height / 2))).toBeLessThanOrEqual(1);
+  await dialog.getByRole('button', { name: /^Agent :/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Agent' });
+  const note = menu.getByText('Dernier choix pour ce projet retenu');
+  await expect(note).toBeVisible();
+  const n = await box(note), effort = await box(menu.locator('.effort-stepper')), m = await box(menu);
+  expect(n.y).toBeGreaterThanOrEqual(effort.y + effort.height);
+  expect(n.y + n.height).toBeLessThanOrEqual(m.y + m.height);
+  await page.screenshot({ path: info.outputPath('launch-middle.png'), animations: 'disabled' });
+});
+
 test('in a window 600 px high every menu stays inside, and scrolls to its last row', async ({ page }, info) => {
   const many: Projects = { rules: [], projects: Array.from({ length: 14 }, (_, i) => ({ id: `p${i}`, name: `Project ${i + 1}`, color: 'blue' as const, description: '', repos: [{ machine: 'local', path: `/w/p${i}` }] })) } as unknown as Projects;
   await boot(page, { projects: many });
