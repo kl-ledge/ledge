@@ -43,7 +43,7 @@ async function boot(page: Page, theme: Theme, lang: Lang, tasks: Task[], active 
   await page.evaluate(() => document.fonts.ready);
   return d;
 }
-const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png`, animations: 'disabled' });
 /** Nothing in it is wider than its box, but for the 4 px kept for the focus rings: a long word wraps, no button leaves the card. */
 const fits = async (el: Locator) => expect(await el.evaluate(root => [root, ...root.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 4 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis' && !e.closest('svg') && e.clientWidth > 1).map(e => e.className || e.tagName))).toEqual([]);
 
@@ -155,6 +155,29 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('region', { name: 'Déjà traitée ailleurs' })).toBeVisible();
     await expect(field).toHaveValue('Dans photos/phare.');
     await shot(page, `ailleurs-${theme}`);
+    // It can be read there, not sent; closing the card leaves it to the ordinary message.
+    await expect(page.getByRole('button', { name: 'Répondre', exact: true })).toBeDisabled();
+    await page.locator('.rq').getByRole('button', { name: 'Fermer', exact: true }).click();
+    await expect(page.locator('.rq')).toHaveCount(0);
+    await expect(field).toHaveValue('Dans photos/phare.');
+    await expect(field).toHaveAccessibleName('Répondre à l’agent');
+  });
+
+  test(`two requests: the one clicked opens, each with its own text (${theme})`, async ({ page }) => {
+    await boot(page, theme, 'fr', [QUESTION, FREE]);
+    const field = page.locator('.session-reply form textarea'), later = page.getByRole('button', { name: 'Plus tard' }), lines = page.locator('.rq-line');
+    await later.click();
+    await field.fill('Dans photos/phare.');
+    await lines.first().click();
+    await expect(page.getByRole('region', { name: 'Otto te pose une question' })).toBeVisible();
+    await expect(lines).toHaveCount(1);
+    await expect(field).toHaveValue('');
+    await shot(page, `deux-${theme}`);
+    await lines.first().click();
+    await expect(page.locator('.rq-card')).toHaveAttribute('data-request', FREE.id);
+    await expect(field).toHaveValue('Dans photos/phare.');
+    await expect(page.locator('form').getByRole('button', { name: 'Répondre', exact: true })).toBeEnabled();
+    await shot(page, `deux-autre-${theme}`);
   });
 
   test(`the Atelier's small chat has it too (${theme})`, async ({ page }) => {
