@@ -26,15 +26,16 @@ type HookEntry = { matcher?: string; hooks: Array<{ type: string; command: strin
 export const guardedHook = (bare: string, fallback: string): string => `${bare} 2>/dev/null || ${fallback}`;
 const GO_ON = 'true';
 
-/** Claude Code's two hooks that run for every tool call: the native hook takes them when this machine has it. */
+/** Claude Code's and Codex's two hooks that run for every tool call: the native hook takes them when this machine has it. */
 const NATIVE_EVENTS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse']);
 /**
- * The same hook without starting Node (crates/ledge-hook), by its path: through `ledge`, Node would start first. A binary that
- * is gone (npm reinstalling Ledge, another Node version) leaves stdin unread, and the shell runs the guarded `ledge hook`.
+ * The same hook without starting Node (crates/ledge-hook), by its path: through `ledge`, Node would start first. `args`
+ * is what follows `ledge hook`: `<Event>`, or `codex <Event>`. A binary that is gone (npm reinstalling Ledge, another Node
+ * version) leaves stdin unread, and the shell runs the guarded `ledge hook`.
  */
-export const nativeHookCommand = (bin: string, event: string): string => guardedHook(`${shQuote(bin)} ${event}`, guardedHook(`ledge hook ${event}`, GO_ON));
+export const nativeHookCommand = (bin: string, args: string): string => guardedHook(`${shQuote(bin)} ${args}`, guardedHook(`ledge hook ${args}`, GO_ON));
 /** A command `nativeHookCommand` wrote, whatever the path: an update or another Node version moves the package. */
-export const NATIVE_HOOK = /^'(?:[^']|'\\'')*\/ledge-hook' ([A-Za-z]+) 2>\/dev\/null \|\| ledge hook \1 2>\/dev\/null \|\| true$/;
+export const NATIVE_HOOK = /^'(?:[^']|'\\'')*\/ledge-hook' ((?:codex )?[A-Za-z]+) 2>\/dev\/null \|\| ledge hook \1 2>\/dev\/null \|\| true$/;
 
 /** The native hook shipped beside this CLI (`<package>/dist/cli/index.js`), when this machine can run it. */
 export async function findNativeHook(cli: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch): Promise<string | undefined> {
@@ -99,9 +100,10 @@ function mergeHooks(settings: unknown, events: readonly string[], command: strin
     if (hooks[ev] !== undefined && !Array.isArray(hooks[ev])) throw new Error(`${file} hooks.${ev} is not an array, not modified`);
     const bare = `${command} ${ev}`;
     const guarded = guard ? guardedHook(bare, GO_ON) : bare;
-    const wanted = native && NATIVE_EVENTS.has(ev) ? nativeHookCommand(native, ev) : guarded;
+    const args = bare.replace(/^ledge hook /, '');
+    const wanted = native && NATIVE_EVENTS.has(ev) ? nativeHookCommand(native, args) : guarded;
     // Unguarded (Windows): the command is kept where it is, or appended; its caller replaces the older ones.
-    const stale = (c: string) => guard && c !== wanted && (c === bare || c === guarded || NATIVE_HOOK.exec(c)?.[1] === ev);
+    const stale = (c: string) => guard && c !== wanted && (c === bare || c === guarded || NATIVE_HOOK.exec(c)?.[1] === args);
     // Inside a group: the group's other commands, its matcher and the timeout stay; a group left empty is dropped.
     const r = placeHook<HookEntry>(hooks[ev] ?? [], wanted, stale, {
       commands: e => (e.hooks ?? []).map(h => h.command),
@@ -121,8 +123,8 @@ export function mergeClaudeHooks(settings: unknown, command = 'ledge hook', opts
   return mergeHooks(settings, CLAUDE_EVENTS, command, 'settings.json', opts.guard ?? true, opts.native);
 }
 
-export function mergeCodexHooks(hooks: unknown, command = 'ledge hook codex', opts: { guard?: boolean } = {}): { settings: object; changed: boolean } {
-  return mergeHooks(hooks, CODEX_EVENTS, command, 'hooks.json', opts.guard ?? true);
+export function mergeCodexHooks(hooks: unknown, command = 'ledge hook codex', opts: { guard?: boolean; native?: string } = {}): { settings: object; changed: boolean } {
+  return mergeHooks(hooks, CODEX_EVENTS, command, 'hooks.json', opts.guard ?? true, opts.native);
 }
 
 /** Cursor Agent 2026.10 hooks Ledge listens to. subagentStart/subagentStop never fire there; approvals come from the pane. */
@@ -525,7 +527,7 @@ export async function runSetup(opts: { settingsPath?: string; codexDir?: string;
   else out.push('Claude Code hooks already present');
   const codexDir = opts.codexDir ?? process.env.CODEX_HOME ?? join(homedir(), '.codex');
   if (!(await isDir(codexDir))) out.push(`Codex not found (${codexDir} missing), Codex hooks skipped`);
-  else if (await mergeJsonFile(join(codexDir, 'hooks.json'), mergeCodexHooks, 'hooks.json')) {
+  else if (await mergeJsonFile(join(codexDir, 'hooks.json'), s => mergeCodexHooks(s, undefined, { native }), 'hooks.json')) {
     out.push(`Codex hooks added in ${join(codexDir, 'hooks.json')}; Codex asks to review them on its next start: trust them there or from Ledge`);
   } else out.push('Codex hooks already present');
   const cursorDir = opts.cursorDir ?? join(homedir(), '.cursor');

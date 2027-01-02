@@ -30,3 +30,16 @@ export const ENVS: Array<[string, Partial<Record<(typeof ENV_KEYS)[number], stri
   ['an OpenRig seat', { OPENRIG_SESSION_NAME: 'dev-back@ledge-dev' }],
   ['a seat Ledge launched', { LEDGE_SESSION: 'ledge-8', OPENRIG_SESSION_NAME: 'dev-front@ledge-dev' }]
 ];
+
+/** Codex's tool calls (the payload shapes Claude Code's share), for the full hook and the native one. */
+const codex = { session_id: '01a12b05-ecd8', turn_id: 'u1', cwd: '/w/repo', transcript_path: '/h/rollout.jsonl', permission_mode: 'default', model: 'm' };
+const PATCH = '*** Begin Patch\n*** Update File: /w/a b.ts \n@@\n-x\n+*** Add File: no\n*** Add File: /w/é.ts\r\n+y\n*** Delete File: /w/c.ts\n*** End Patch';
+export const CODEX_CASES: Array<[string, string, Record<string, unknown>]> = [
+  ['PreToolUse', 'a Bash about to run', { ...codex, tool_name: 'Bash', tool_use_id: 'c1', tool_input: { command: 'ls /w/ledge' } }],
+  ['PreToolUse', 'a patch, by its files', { ...codex, tool_name: 'apply_patch', tool_use_id: 'c2', tool_input: { command: PATCH } }],
+  ['PreToolUse', 'a patch naming no file', { ...codex, tool_name: 'apply_patch', tool_use_id: 'c3', tool_input: { command: '*** Update File: ' } }],
+  ['PreToolUse', 'inside a subagent', { ...codex, tool_name: 'mcp__x__y', tool_use_id: 'c4', agent_id: 'h1', tool_input: { q: 1.5 } }],
+  ['PostToolUse', 'a Bash that printed', { ...codex, tool_name: 'Bash', tool_use_id: 'c5', tool_input: { command: 'echo hi' }, tool_response: 'hi\n' }],
+  ['PostToolUse', 'a patch applied', { ...codex, tool_name: 'apply_patch', tool_use_id: 'c6', tool_input: { command: PATCH }, tool_response: '{"output":"Success"}' }],
+  ['PostToolUse', 'an image, which only Claude Code stores', { ...codex, tool_name: 'view_image', tool_use_id: 'c7', tool_response: [{ type: 'image', source: { data: 'AA' } }, { type: 'text', text: '[Image: source: /x.png]' }] }]
+];

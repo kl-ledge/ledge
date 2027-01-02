@@ -361,7 +361,7 @@ WSL side, under `~/.ledge` (or `$LEDGE_HOME`):
 
 `ledge setup` also edits `~/.claude/settings.json` to add one `ledge hook <Event>` command hook (5 s timeout) for each of: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop, SessionEnd, PostToolUse, PostToolUseFailure, StopFailure, SubagentStart, SubagentStop.
 
-On Linux x64 (WSL included), PreToolUse and PostToolUse, which run for every tool call, go through a small native program the npm package carries (`native/linux-x64/ledge-hook`, from `crates/ledge-hook`): starting Node for each one slowed the machine down with many agents at work. It hands anything unusual to `ledge hook`, which also takes over when the program is missing or cannot run. From a clone, `pnpm --filter @paradow/ledge build:native` builds it (`rustup target add x86_64-unknown-linux-musl` once), then `ledge setup` wires it.
+On Linux x64 (WSL included), PreToolUse and PostToolUse of Claude Code and Codex, which run for every tool call, go through a small native program the npm package carries (`native/linux-x64/ledge-hook`, from `crates/ledge-hook`): starting Node for each one slowed the machine down with many agents at work. It hands anything unusual to `ledge hook`, which also takes over when the program is missing or cannot run. From a clone, `pnpm --filter @paradow/ledge build:native` builds it (`rustup target add x86_64-unknown-linux-musl` once), then `ledge setup` wires it.
 
 When `~/.codex` exists, it appends one `ledge hook codex <Event>` hook to `~/.codex/hooks.json` for each of: SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, PostToolUse, Stop, SubagentStart, SubagentStop, Interrupt, SessionEnd. Other tools' entries keep their place, so Codex keeps trusting them; Codex asks to review the new ones on its next start ("Hooks need review"), and a session launched by Ledge shows that request in the overlay.
 
@@ -550,7 +550,7 @@ packages/protocol/   zod schemas, PROTOCOL_PORT, topic helpers, tasks and action
 packages/ledge/      src/cli, src/daemon, src/adapters, src/brain, test/ (fixtures/panes: captured dialogs)
 packages/ui/         shared React UI: mascots, i18n, accent, scale, motion, sounds
 packages/fleet/      shared multi-machine daemon client (fleet)
-crates/ledge-hook/   Claude Code's tool-call hooks without Node (Linux x64)
+crates/ledge-hook/   Claude Code's and Codex's tool-call hooks without Node (Linux x64)
 crates/ledge-native/ shared Rust: terminal focus/open, URL opening, autostart marker
 crates/ledge-voice/  local dictation: whisper.cpp engine, model download, microphone
 apps/overlay/        the island's web app: src/ (React), e2e/ (Playwright); its window is Ledge Desktop's

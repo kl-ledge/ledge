@@ -112,6 +112,17 @@ describe('mergeClaudeHooks', () => {
 describe('mergeCodexHooks', () => {
   // ~/.codex/hooks.json as another tool left it: its entries keep their place, so Codex keeps trusting them.
   const foreign = () => ({ hooks: { Stop: [{ hooks: [{ type: 'command', command: '/other/hook --agent codex Stop', timeout: 10 }] }] } });
+  it('gives the native hook the two tool-call events where they stand, and comes back without it', () => {
+    type Hooks = { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> };
+    const old = mergeCodexHooks(foreign()).settings;
+    const a = mergeCodexHooks(old, undefined, { native: '/v1/ledge-hook' });
+    const o = a.settings as Hooks;
+    expect(o.hooks.PreToolUse!.map(e => e.hooks[0]!.command)).toEqual(["'/v1/ledge-hook' codex PreToolUse 2>/dev/null || ledge hook codex PreToolUse 2>/dev/null || true"]);
+    for (const ev of CODEX_EVENTS.filter(e => e !== 'PreToolUse' && e !== 'PostToolUse')) expect(o.hooks[ev]).toEqual((old as Hooks).hooks[ev]);
+    expect(mergeCodexHooks(o, undefined, { native: '/v1/ledge-hook' }).changed).toBe(false);
+    expect((mergeCodexHooks(o, undefined, { native: '/v2/ledge-hook' }).settings as Hooks).hooks.PostToolUse!.map(e => e.hooks[0]!.command)).toEqual([nativeHookCommand('/v2/ledge-hook', 'codex PostToolUse')]);
+    expect(mergeCodexHooks(o)).toEqual({ settings: old, changed: true });
+  });
   it('appends `ledge hook codex <Event>` to every Codex event after the existing entries', () => {
     const { settings, changed } = mergeCodexHooks(foreign());
     expect(changed).toBe(true);
@@ -192,14 +203,18 @@ describe('runSetup', () => {
     for (const f of [cli, native]) mkdirSync(dirname(f), { recursive: true });
     writeFileSync(cli, '');
     writeFileSync(native, '#!/bin/sh\necho ledge-hook 1.2.3\n', { mode: 0o755 });
+    mkdirSync(join(d, 'codex'));
+    const codexWired = () => JSON.parse(readFileSync(join(d, 'codex', 'hooks.json'), 'utf8')).hooks.PreToolUse[0].hooks[0].command;
     const setup = () => runSetup({ settingsPath: p, service: false, platform: 'linux', cli, cursorDir: join(d, 'cursor'), codexDir: join(d, 'codex') });
     const wired = (ev: string) => JSON.parse(readFileSync(p, 'utf8')).hooks[ev].map((e: { hooks: Array<{ command: string }> }) => e.hooks[0]!.command);
     await setup();
     expect(wired('PreToolUse')).toEqual([nativeHookCommand(realpathSync(native), 'PreToolUse')]);
     expect(wired('Stop')).toEqual([G('ledge hook Stop')]);
+    expect(codexWired()).toBe(nativeHookCommand(realpathSync(native), 'codex PreToolUse'));
     writeFileSync(native, '#!/bin/sh\nexit 1\n');
     await setup();
     expect(wired('PreToolUse')).toEqual([G('ledge hook PreToolUse')]);
+    expect(codexWired()).toBe(G('ledge hook codex PreToolUse'));
   });
   it('upgrades a settings.json wired by the earlier version, then is idempotent', async () => {
     const d = tmp(); const p = join(d, 'settings.json');
