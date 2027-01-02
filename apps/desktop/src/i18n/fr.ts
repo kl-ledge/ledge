@@ -1155,6 +1155,7 @@ export const fr = {
     gone: {
       title: 'Déjà traitée ailleurs', answer: 'Ta réponse n’est pas partie. Ce que tu as écrit reste dans le champ.', note: 'Ton texte n’a pas été écrit dans la note :',
       quote: 'Ta réponse n’est pas partie. Tu avais écrit :', ended: 'Demande fermée',
+      arrived: { answer: 'Ta première réponse est bien arrivée. Ton texte modifié reste dans le champ.', quote: 'Ta première réponse est bien arrivée. Tu avais ensuite écrit :' },
       plain: 'Rien de plus n’a été envoyé.', close: 'Fermer'
     },
     /** The mark of a session that waits for an answer, in Projects and on its tab. */

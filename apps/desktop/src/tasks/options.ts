@@ -90,8 +90,9 @@ function lines(text: string): Decision | null {
     else if (line.trim()) run = null;
   }
   if (found) {
-    const written = found.numbers.filter(n => n !== null);
-    if (found.options.length > MAX || new Set(written).size < written.length) return null;
+    const written = found.numbers.filter(n => n !== null), kinds = new Set(written).size;
+    // « 1. 1. 1. » is a list as Markdown is often written; « 1. 2. 2. » is not clearly one.
+    if (found.options.length > MAX || (kinds > 1 && kinds < written.length)) return null;
     return read(all.slice(0, found.from).join('\n').replace(/(?:^|\n)\s*options?\s*:\s*$/i, ''), found.options, found.numbers, all.slice(found.to + 1).join('\n'));
   }
   const bare = all.map(l => l.trim()).filter(Boolean);

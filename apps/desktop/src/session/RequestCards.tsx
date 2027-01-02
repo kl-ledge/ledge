@@ -58,7 +58,7 @@ export function RequestCards({ session, requests: r, api, report, fieldless = fa
           <div className="rq-head"><strong role="status">{goneTitle}</strong></div>
           <div className="rq-body">
             <h2 tabIndex={-1}>{titleOf(gone.task, t)}</h2>
-            <p className="rq-aside">{!gone.text ? c.gone.plain : !isQuestion(gone.task) ? c.gone.note : fieldless ? c.gone.quote : c.gone.answer}</p>
+            <p className="rq-aside">{!gone.text ? c.gone.plain : !isQuestion(gone.task) ? c.gone.note : (gone.arrived ? c.gone.arrived : c.gone)[fieldless ? 'quote' : 'answer']}</p>
             {gone.text && (fieldless || !isQuestion(gone.task)) && <blockquote className="nd-quote">{gone.text}</blockquote>}
           </div>
           <div className="rq-acts"><Button variant="outline" size="sm" onClick={r.dismissGone}>{c.gone.close}</Button></div>

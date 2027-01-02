@@ -403,12 +403,28 @@ describe('a text, its images and its dictation keep their recipient', () => {
     expect(sent(env.d)).toEqual([]);
   });
 
+  it('words added to an answer that arrived: the card says that the first one did, archived too', async () => {
+    const { d, user } = await openOtto([free()]);
+    await user.type(field(), 'In photos');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(sent(d)).toHaveLength(1));
+    fireEvent.change(field(), { target: { value: 'In photos, and tell Nova' } });
+    d.push({ type: 'task.updated', task: free({ state: 'done', result: 'In photos', updatedAt: at(50) }) });
+    const box = within(await card(/^Request closed$/));
+    expect(box.getByText('Your first answer arrived. Your edited text stays in the field.')).toBeVisible();
+    expect(field()).toHaveValue('In photos, and tell Nova');
+    d.upsert(otto({ state: 'exited', archivedAt: at(51) }));
+    expect(await screen.findByText('Your first answer arrived. You had then written:')).toBeVisible();
+    expect(document.querySelector('.rq .nd-quote')).toHaveTextContent('In photos, and tell Nova');
+  });
+
   it('an answer not sent is read in the card where no field is left: the session archived', async () => {
     const { d, user } = await openOtto([free()]);
     await user.type(field(), 'In photos');
     d.push({ type: 'task.updated', task: free({ state: 'dropped', updatedAt: at(50) }) });
     d.upsert(otto({ state: 'exited', archivedAt: at(51) }));
     const box = within(await card(/^Request closed$/));
+    expect(box.getByText('Your answer was not sent. You had written:')).toBeVisible();
     expect(await box.findByText('In photos')).toBeVisible();
     await user.click(box.getByRole('button', { name: 'Close' }));
     expect(document.querySelector('.rq')).toBeNull();

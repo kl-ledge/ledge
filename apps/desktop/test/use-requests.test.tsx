@@ -159,7 +159,7 @@ describe('a question closes with an answer not sent', () => {
       const c = chat();
       c.type('Mine');
       c.tasks([end]);
-      expect([end.state, c.now().gone?.ended, c.field()]).toEqual([end.state, ended, 'Mine']);
+      expect([end.state, c.now().gone?.ended, c.now().gone?.arrived, c.field()]).toEqual([end.state, ended, false, 'Mine']);
       c.unmount();
     }
   });
@@ -223,7 +223,7 @@ describe('a question closes with an answer not sent', () => {
       if (how === 'away') c.rerender({ session: 'nova', tasks: [end], quiet: false });
       c.rerender({ session: 'otto', tasks: [end], quiet: off });
       if (how === 'late') await act(async () => say(undefined));
-      expect([how, c.now().gone, c.field()]).toMatchObject([how, { task: { id: 't1' }, text: 'Yes, and tell Nova', ended: true }, 'Yes, and tell Nova']);
+      expect([how, c.now().gone, c.field()]).toMatchObject([how, { task: { id: 't1' }, text: 'Yes, and tell Nova', ended: true, arrived: true }, 'Yes, and tell Nova']);
       act(() => c.now().dismissGone());
       expect([how, c.now().gone, c.to(), c.field()]).toEqual([how, null, null, 'Yes, and tell Nova']);
       c.unmount();

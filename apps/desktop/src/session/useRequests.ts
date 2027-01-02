@@ -72,8 +72,8 @@ export interface Requests {
   lines: readonly Task[];
   /** The one to answer now, its place among all of them. */
   shown: Task | null; index: number; total: number;
-  /** Closed with words of the user's that were not sent (`text`, empty for a choice). `ended`: nobody else answered it, its session ended or an answer sent from here had arrived. */
-  gone: { task: Task; text: string; ended: boolean } | null;
+  /** Closed with words of the user's that were not sent (`text`, empty for a choice). `arrived`: an answer sent from here did, before these words. `ended`: that, or its session ended; nobody else answered it. */
+  gone: { task: Task; text: string; ended: boolean; arrived: boolean } | null;
   pick: number | null; choose(i: number): void;
   sending: boolean; error: 'silent' | { reason: string } | null;
   send(text: string): void;
@@ -196,7 +196,7 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, help
   const keep = (id: string, text: string | null) => memory.set(answerKey(id), { draft: text ?? '' });
   return {
     lines: held ? [] : all.filter(t => put.has(t.id) || coming.includes(t.id)), shown, index: shown ? all.indexOf(shown) + 1 : 0, total: all.length,
-    gone: gone && { task: gone, text: draft, ended: gone.state === 'dropped' || isMine(gone) }, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
+    gone: gone && { task: gone, text: draft, ended: gone.state === 'dropped' || isMine(gone), arrived: isMine(gone) }, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
     choose: i => { if (!shown) return; const text = textOf(shown.id); if (text !== '') { stash.current = { id: shown.id, text }; keep(shown.id, null); } setPicked({ id: shown.id, i }); },
     kept: id => textOf(id) || undefined, keep,
     fold: id => { takeBack(); setPicked(null); foldRequest(id); },
