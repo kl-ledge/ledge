@@ -45,7 +45,15 @@ describe('readDecision', () => {
   });
   it('the number written counts, not the place in the list', () => {
     expect(readDecision('0. Rien\n1. Fusionner\n2. Attendre\nMa recommandation : 1')).toEqual({ before: '', options: ['Rien', 'Fusionner', 'Attendre'], recommended: 1, after: '' });
-    for (const list of ['- Oui\n- Non', '1. Oui\n1. Non', '3. Oui\n4. Non']) expect(readDecision(`${list}\nMa recommandation : 1`), list).toMatchObject({ options: ['Oui', 'Non'], recommended: null, after: 'Ma recommandation : 1' });
+    for (const list of ['- Oui\n- Non', '3. Oui\n4. Non']) expect(readDecision(`${list}\nMa recommandation : 1`), list).toMatchObject({ options: ['Oui', 'Non'], recommended: null, after: 'Ma recommandation : 1' });
+  });
+  it('a number written twice may not be a choice: the whole text and no button', () => {
+    for (const text of ['Options : 1) voir le point 2) du doc ; 2) passer', 'Options : 1) relire (partie 2) ; 2) passer. Je recommande 2.', 'Options : 1) voir 2) du doc. Ou bien 2) passer',
+      'Options :\n1) voir le point 2) du doc\n2) passer', 'Options : 1) voir le point 2) du doc ;\n2) passer', '1. Oui\n1. Non', '1. Oui\n2. Non\n\n1. Ici\n2. Là'])
+      expect(readDecision(text), text).toEqual({ before: text, options: [], recommended: null, after: '' });
+    // Another number in an option is its own words.
+    expect(readDecision('Options : 1) voir le point 4) du doc ; 2) passer').options).toEqual(['voir le point 4) du doc', 'passer']);
+    expect(readDecision('1. Voir le point 2) du doc\n2. Passer').options).toEqual(['Voir le point 2) du doc', 'Passer']);
   });
   it('« je recommande » advises too, and the last option ends with its sentence', () => {
     expect(readDecision('Options : 1) pousser ; 2) attendre. Je recommande 1.')).toEqual({ before: '', options: ['pousser', 'attendre'], recommended: 0, after: '' });
