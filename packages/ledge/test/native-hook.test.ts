@@ -10,12 +10,13 @@ import { fastMessage } from '../src/cli/hookFast.js';
 import { QUESTION_TOOL_NAMES } from '../src/cli/hookTool.js';
 import { findNativeHook, nativeHookCommand } from '../src/cli/setup.js';
 import { base, CASES, ENVS } from './hook-cases.js';
+import { isWindows, linuxOnlySuite } from './platform.js';
 
 // The native hook (crates/ledge-hook) as the npm package ships it, against hookFast.ts on the same calls. It needs the binary
 // scripts/build-native-hook.mjs builds: CI's job native-hook builds it and sets LEDGE_NATIVE_HOOK=required; elsewhere a
 // checkout without it skips these tests.
 const BIN = fileURLToPath(new URL('../native/linux-x64/ledge-hook', import.meta.url));
-const suite = describe.skipIf(!existsSync(BIN) && process.env.LEDGE_NATIVE_HOOK !== 'required');
+const suite = isWindows ? linuxOnlySuite('linux-flow') : describe.skipIf(!existsSync(BIN) && process.env.LEDGE_NATIVE_HOOK !== 'required');
 
 const TOKEN = 'ab'.repeat(32);
 const home = mkdtempSync(join(tmpdir(), 'ledge-native-hook-'));

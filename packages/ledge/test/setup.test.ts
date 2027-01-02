@@ -8,7 +8,7 @@ import { join, dirname } from 'node:path';
 const G = (bare: string): string => `${bare} 2>/dev/null || true`;
 const GC = (bare: string): string => `${bare} 2>/dev/null || echo '{}'`;
 import { guardedHook, nativeHookCommand, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, runSetup, CLAUDE_EVENTS, CODEX_EVENTS, CURSOR_EVENTS, systemdUnit, installService, SERVICE, writeBin, checkDesktopView, networkEnv, unitNetworkEnv, DESKTOP_VIEW_ARGS } from '../src/cli/setup.js';
-import { linuxOnlySuite } from './platform.js';
+import { linuxOnly, linuxOnlySuite } from './platform.js';
 
 describe('mergeClaudeHooks', () => {
   it('appends a ledge entry to every event, keeping foreign hooks', () => {
@@ -186,7 +186,7 @@ describe('runSetup', () => {
     await expect(runSetup({ settingsPath: p, service: false, platform: 'linux', cursorDir: join(d, 'cursor') , codexDir: join(d, 'codex') })).rejects.toThrow(`${msg}, not modified`);
     expect(readFileSync(p, 'utf8')).toBe(content);
   });
-  it.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wires the native hook shipped beside the CLI, and `ledge hook` again once it cannot run', async () => {
+  (process.arch === 'x64' ? linuxOnly('linux-flow') : it.skip)('wires the native hook shipped beside the CLI, and `ledge hook` again once it cannot run', async () => {
     const d = tmp(); const p = join(d, 'settings.json');
     const cli = join(d, 'dist', 'cli', 'index.js'), native = join(d, 'native', 'linux-x64', 'ledge-hook');
     for (const f of [cli, native]) mkdirSync(dirname(f), { recursive: true });

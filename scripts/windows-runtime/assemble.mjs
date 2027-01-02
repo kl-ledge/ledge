@@ -53,7 +53,8 @@ run('pnpm', ['--filter', '@paradow/ledge', 'build'], { cwd: repo, shell: true })
 const pkgDir = join(repo, 'packages', 'ledge');
 const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
 mkdirSync(L.ledge, { recursive: true });
-for (const f of pkg.files) cpSync(join(pkgDir, f), join(L.ledge, f), { recursive: true });
+// `native` holds Linux programs (crates/ledge-hook), which only the npm package carries.
+for (const f of pkg.files.filter(f => f !== 'native')) cpSync(join(pkgDir, f), join(L.ledge, f), { recursive: true });
 writeFileSync(join(L.ledge, 'package.json'), JSON.stringify(shippedPackage(pkg), null, 2) + '\n');
 const lock = JSON.parse(readFileSync(join(here, 'package-lock.json'), 'utf8'));
 writeFileSync(join(L.ledge, 'package-lock.json'), JSON.stringify(lockFor(lock, pkg.version), null, 2) + '\n');
