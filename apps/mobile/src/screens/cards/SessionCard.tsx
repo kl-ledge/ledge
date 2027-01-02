@@ -150,35 +150,39 @@ export function SessionCard(p: SessionCardProps) {
     const body = !recorded ? R.gone(bot, typed) : last.decision ? R.decidedAt(bot, last.decision, clock(last.at)) : R.answeredAt(bot, clock(last.at), typed);
     return <Leaving onGone={onGone}><Receipt tone="gone" title={where ? copy.gone.titleOn(where) : copy.gone.titleElsewhere} body={body} /></Leaving>;
   }
-  const failed = refused || outcome.kind === 'failed' || (outcome.kind === 'rejected' && !['not_taken', 'stale', 'confirm_required', 'assertion_expired', 'assertion_invalid', 'free_text', 'invalid', 'untypable', 'read_only', 'no_prompt', 'nothing_to_decide'].includes(outcome.reason));
-  if (failed && !ghost) {
-    const again = sent;
-    return <Receipt tone="fail" title={copy.decide.failed} body={R.what(bot, kindWord)}
-      action={again && fresh ? { label: R.retry, onClick: () => { setRefused(false); send(again); } } : { label: copy.cards.examine, href: open }} />;
-  }
-  if (ghost) { onGoneSoon(onGone); return null; }
-
   // ── The card ──
   const sending = outcome.kind === 'sending';
   const live = fresh && !changed && !sending && !checking;
   // The request this card shows, named in every answer: a newer one that took its place on the PC is never decided by this tap.
   const expect = { key: item.key, kind: item.kind, text: item.text };
   const send = (s: Sent) => {
+    // « Toujours » never goes without the device's check, sent again neither.
+    if (s.kind === 'decide' && s.decision === 'always') { void confirm('always'); return; }
     setSent(s); setProblem(null);
     const op = s.kind === 'decide' ? store.decide(item.sessionId, s.decision, { expect }) : store.reply(item.sessionId, s.text, { expect });
     setRefused(op === null);
   };
-  const confirmAccept = async () => {
-    if (!live) return;
+  const confirm = async (decision: 'accept' | 'always') => {
+    if (!fresh || changed || sending || checking) return;
+    setSent({ kind: 'decide', decision });
     setChecking(true); setProblem(null);
     const signed = await check({ purpose: 'decide', id: item.sessionId, expect });
     setChecking(false);
     if (typeof signed === 'string') { setProblem(signed); return; }
-    // The gesture took a while: only the request it was signed for may be accepted with it.
+    // The gesture took a while: only the request it was signed for may be decided with it.
     if (store.getState().sessions.get(item.sessionId)?.pending?.key !== item.key) return;
-    setSent({ kind: 'decide', decision: 'accept' });
-    setRefused(store.decide(item.sessionId, 'accept', { assertion: signed, expect }) === null);
+    setRefused(store.decide(item.sessionId, decision, { assertion: signed, expect }) === null);
   };
+  const problemText = problem === 'cancelled' ? copy.confirm.cancelled : problem === 'prepareFailed' ? copy.confirm.prepareFailed : problem === 'failed' ? copy.confirm.failed : null;
+  // Once `send` and `confirm` are there: « Réessayer » calls them.
+  const failed = refused || outcome.kind === 'failed' || (outcome.kind === 'rejected' && !['not_taken', 'stale', 'confirm_required', 'assertion_expired', 'assertion_invalid', 'free_text', 'invalid', 'untypable', 'read_only', 'no_prompt', 'nothing_to_decide'].includes(outcome.reason));
+  if (failed && !ghost) {
+    const again = sent;
+    return <Receipt tone="fail" title={copy.decide.failed} body={problemText ?? R.what(bot, kindWord)}
+      action={again && fresh ? { label: R.retry, onClick: () => { setRefused(false); send(again); } } : { label: copy.cards.examine, href: open }} />;
+  }
+  if (ghost) { onGoneSoon(onGone); return null; }
+
   shortcut.current = keyed && live ? k => {
     const key = k.toLowerCase();
     if (key === 'y') { send({ kind: 'decide', decision: 'accept' }); return true; }
@@ -230,7 +234,15 @@ export function SessionCard(p: SessionCardProps) {
     : <AskText href={open} text={text} long={long} className={`${inThread ? 'ask-text' : 'text-body'} ${item.kind === 'question' ? '' : 'font-semibold'}`} />;
 
   const hint = (t: string, err = false) => <p className={`text-small [overflow-wrap:anywhere] ${err ? 'text-destructive' : 'text-muted'}`} role={err ? 'alert' : undefined}>{t}</p>;
-  const problemText = problem === 'cancelled' ? copy.confirm.cancelled : problem === 'prepareFailed' ? copy.confirm.prepareFailed : problem === 'failed' ? copy.confirm.failed : null;
+
+  const protect = enroll && <a href={href({ name: 'connection', section: 'link' })} className="self-start text-small font-medium underline underline-offset-2">{copy.enroll.link}</a>;
+  // « Toujours » gives rights beyond this request: the device's check whatever its risk, as a high-impact accept.
+  const always = mode.kind === 'permission' && mode.always;
+  const turningAlways = (checking && sent?.kind === 'decide' && sent.decision === 'always') || turning({ kind: 'decide', decision: 'always' });
+  const alwaysButton = (className: string) => always && (
+    <button type="button" disabled={!live || !canConfirm} onClick={() => { void confirm('always'); }} className={className}>{turningAlways ? <Spin /> : <Icon name="face" className="size-[18px]" />}{alwaysLabel(alwaysScope(item))}</button>
+  );
+  const alwaysCheck = always && (canConfirm ? hint(checking ? copy.confirm.askingNote : copy.confirm.note) : <>{hint(copy.confirm.refused.confirm_required ?? '')}{protect}</>);
 
   const controls = (() => {
     switch (mode.kind) {
@@ -245,7 +257,8 @@ export function SessionCard(p: SessionCardProps) {
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'accept' })} className={btn('primary', 'min-w-[140px]')}>{turning({ kind: 'decide', decision: 'accept' }) && <Spin />}{copy.cards.allow}</button>
             <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'deny' })} className={btn('outline', 'min-w-[120px]')}>{turning({ kind: 'decide', decision: 'deny' }) && <Spin />}{copy.cards.deny}</button>
-            {mode.always && <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'always' })} className={kitButtonClass({ variant: 'ghost' })}>{turning({ kind: 'decide', decision: 'always' }) && <Spin />}{alwaysLabel(alwaysScope(item))}</button>}
+            {alwaysButton(kitButtonClass({ variant: 'ghost' }))}
+            {alwaysCheck && <div className="flex basis-full flex-col gap-1.5">{alwaysCheck}</div>}
           </div>
         ) : (
           <>
@@ -253,14 +266,15 @@ export function SessionCard(p: SessionCardProps) {
               <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'accept' })} className={btn('primary')}>{turning({ kind: 'decide', decision: 'accept' }) && <Spin />}{copy.cards.allow}</button>
               <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'deny' })} className={btn()}>{turning({ kind: 'decide', decision: 'deny' }) && <Spin />}{copy.cards.deny}</button>
             </div>
-            {mode.always && <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'always' })} className={kitButtonClass({ variant: 'ghost', className: '-mt-1 self-stretch' })}>{turning({ kind: 'decide', decision: 'always' }) && <Spin />}{alwaysLabel(alwaysScope(item))}</button>}
+            {alwaysButton(kitButtonClass({ variant: 'ghost', className: '-mt-1 self-stretch' }))}
+            {alwaysCheck}
           </>
         );
       case 'high':
         return canConfirm ? (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={!live} onClick={() => { void confirmAccept(); }} className={btn('primary')}>
+              <button type="button" disabled={!live} onClick={() => { void confirm('accept'); }} className={btn('primary')}>
                 {checking || turning({ kind: 'decide', decision: 'accept' }) ? <Spin /> : <Icon name="face" className="size-[18px]" />}
                 <span className="truncate">{checking ? copy.confirm.checking : isApple() ? copy.confirm.goApple : copy.confirm.go}</span>
               </button>
@@ -275,7 +289,7 @@ export function SessionCard(p: SessionCardProps) {
               <button type="button" disabled={!live} onClick={() => send({ kind: 'decide', decision: 'deny' })} className={btn()}>{turning({ kind: 'decide', decision: 'deny' }) && <Spin />}{copy.cards.deny}</button>
             </div>
             {hint(copy.decide.onPcHint)}
-            {enroll && <a href={href({ name: 'connection', section: 'link' })} className="self-start text-small font-medium underline underline-offset-2">{copy.enroll.link}</a>}
+            {protect}
           </>
         );
       case 'question': {

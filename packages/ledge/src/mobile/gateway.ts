@@ -409,9 +409,10 @@ export function createPhoneGateway(deps: {
   /** The operations that act on a tracked session: the registry's own, the credential's, the device's and the chat's are handled before it. */
   type SessionOperation = Exclude<PhoneOperation, { type: 'credential.register' | 'device.forget' | 'device.rename' | 'device.prefs' | 'context.set' | 'project.edit' | 'project.order' | 'session.order' | 'project.create' | 'project.delete' | 'project.folder.add' | 'project.folder.remove' | 'push.subscribe' | 'push.unsubscribe' | 'chat.relay' | 'chat.relay.cancel' | 'chat.launch' | 'session.launch' | 'chat.close' | 'chat.act' | 'chat.ignore' | 'chat.task' | 'task.seen' | 'task.answer' | 'daemon.update' | 'daemon.restart' | 'session.close' | 'session.resume' | 'session.broadcast' | 'term.open' | 'term.hold' | 'openrig.answer' | 'brain.answer' | 'role.answer' | 'rigs.act' | 'rigs.seats' | 'rigs.goal.send' | 'rigs.goal.reply' | 'forge.act' | 'point.act' | 'point.later' | 'operator.read' | 'routine.cmd' | 'mission.request' | 'mission.note' }>;
   /** Whether the operation needs the device's own check: an accept of a request that is not low, or a reply to an OMP (rpc) dialog, which is never low.
-   *  Switching to auto mode always does, whatever the request: Claude Code then decides every later one without asking. */
+   *  What gives rights beyond the request always does, whatever its risk: « always » (every later edit of a session, a rule of the project),
+   *  and switching to auto mode, where Claude Code decides every later one without asking. */
   const needsAssertion = (msg: SessionOperation, s: Session): boolean => {
-    if (msg.type === 'session.decide') return msg.decision !== 'deny' && (msg.toAuto === true || riskOf(s)?.risk !== 'low');
+    if (msg.type === 'session.decide') return msg.decision !== 'deny' && (msg.decision === 'always' || msg.toAuto === true || riskOf(s)?.risk !== 'low');
     if (msg.type === 'session.reply') return !!msg.expect && s.pending?.source === 'rpc' && riskOf(s)?.risk !== 'low';
     return false;
   };
@@ -457,6 +458,9 @@ export function createPhoneGateway(deps: {
         if (backendOf(s) === 'omp-rpc' || s.pending.mcp) return { status: 'rejected', reason: 'not_offered' };
         // An assertion no check will bind means the request is not the one the phone confirmed: refused, its challenge untouched.
         if (msg.assertion && !needsAssertion(msg, s)) return { status: 'rejected', reason: 'stale' };
+        // A phone from before « always » asked for the check, on a request it may still allow: `confirm_required` leaves its card silent, or
+        // says the request is high; this one it has words for, and « Allow » stays.
+        if (msg.decision === 'always' && !msg.assertion && riskOf(s)?.risk === 'low') return { status: 'rejected', reason: 'assertion_invalid' };
         if (needsAssertion(msg, s)) { const refused = assertionOutcome(deviceId, msg, s); if (refused) return refused; }
         // The note is typed into the terminal like a reply.
         return msg.note !== undefined && UNTYPABLE.test(msg.note) ? { status: 'rejected', reason: 'untypable' } : undefined;

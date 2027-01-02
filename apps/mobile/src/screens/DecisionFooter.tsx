@@ -12,7 +12,8 @@ import { OnPc, RiskConfirm, type ConfirmReason } from './RiskConfirm';
 import { buttonClass } from '../ui/Button';
 import { useShortcuts } from '../ui/keys';
 import { alwaysLabel, alwaysScope } from '../model/cards';
-import { AutoButton, AutoLine, AutoNotice, useAutoMode } from './AutoMode';
+import { AutoButton, AutoLine, SignedNotice, useSignedChoice } from './AutoMode';
+import { Icon } from '../ui/icons';
 
 const half = (variant?: 'primary') => buttonClass({ variant, className: 'flex-1' });
 const full = (variant?: 'primary' | 'ghost') => buttonClass({ variant, block: true });
@@ -29,7 +30,7 @@ export interface DecisionFooterProps {
   /** This very request (same key) still waits on the PC: only then may a decision be offered. */
   stillPending: boolean;
   onReread: () => void;
-  onDecide: (decision: 'accept' | 'deny' | 'always') => void;
+  onDecide: (decision: 'accept' | 'deny') => void;
   /** A question: whether it can be answered from here, the option chosen (none yet) and how to send it. */
   answerable?: boolean;
   choice?: number | null;
@@ -66,6 +67,9 @@ function reasonText(item: InboxItem, r: Extract<Outcome, { kind: 'rejected' | 'f
     case 'busy': return D.busy;
     case 'not_taken': return D.notTaken;
     case 'read_only': return D.readOnly;
+    // The check of « Toujours » or of auto mode, on a request that is allowed without one.
+    case 'assertion_expired': return copy.confirm.expired;
+    case 'assertion_invalid': return copy.confirm.failed;
     default: return D.failed;
   }
 }
@@ -105,7 +109,14 @@ export function DecisionFooter(p: DecisionFooterProps) {
   // « Autoriser et passer en mode auto » where Claude's dialog offers it, and only where this phone can sign for it: the PC wants
   // the device's check whatever the risk, and a choice it would refuse is never shown (design-ux, e65743a3).
   const autoOffered = plain && item.kind === 'permission' && item.autoMode === true && guard !== undefined;
-  const auto = useAutoMode(autoOffered ? guard : undefined, item, autoOffered && live && shown);
+  // « Toujours » gives rights beyond this request: the same check, and the PC's place when this phone cannot sign.
+  const wide = useSignedChoice(autoOffered || always ? guard : undefined, item, (autoOffered || always) && live && shown);
+  const signs = guard !== undefined;
+  const alwaysButton = (className: string) => always && (
+    <button type="button" disabled={!wide.ready} onClick={() => wide.go('always')} className={className}><Icon name="face" className="size-[18px]" />{alwaysLabel(scope)}</button>
+  );
+  const check = always && <p className="text-small text-muted phone-side:text-meta phone-side:leading-4">{signs ? copy.confirm.note : copy.confirm.refused.confirm_required}</p>;
+  const protect = always && !signs && platform && <a href={href({ name: 'connection', section: 'link' })} className="self-start text-small font-medium underline underline-offset-2">{copy.enroll.link}</a>;
 
   const thread = <a href={p.threadHref ?? href({ name: 'thread', sessionId: item.sessionId })} className={full('ghost')}>{copy.result.thread(item.botName)}</a>;
   // The board's order: what to do, then the way to the thread, then what a tap does. A phone on its side (under 500 px of height)
@@ -144,13 +155,13 @@ export function DecisionFooter(p: DecisionFooterProps) {
     <div className="flex flex-wrap items-center gap-2.5">
       <button type="button" disabled={!enabled} onClick={() => onDecide('accept')} className={buttonClass({ variant: 'primary', className: 'min-w-[150px]' })}>{D.allow}</button>
       <button type="button" disabled={!enabled} onClick={() => onDecide('deny')} className={buttonClass({ className: 'min-w-[120px]' })}>{D.deny}</button>
-      {always && <button type="button" disabled={!enabled} onClick={() => onDecide('always')} className={buttonClass({ variant: 'ghost' })}>{alwaysLabel(scope)}</button>}
-      {autoOffered && <AutoButton auto={auto} className={buttonClass({ variant: 'ghost' })} />}
+      {alwaysButton(buttonClass({ variant: 'ghost' }))}
+      {autoOffered && <AutoButton auto={wide} className={buttonClass({ variant: 'ghost' })} />}
       <span className="flex-1" />
       <span className="font-mono text-small text-muted">{copy.cards.keys}</span>
-      {grants && <div className="basis-full">{grants}</div>}
+      {always && <div className="flex basis-full flex-col gap-1.5">{grants}{check}{protect}</div>}
       {autoOffered && <div className="basis-full"><AutoLine bot={item.botName} /></div>}
-      {autoOffered && auto.problem && <div className="basis-full"><AutoNotice problem={auto.problem} /></div>}
+      {wide.problem && <div className="basis-full"><SignedNotice problem={wide.problem} /></div>}
     </div>
   ) : (
     <div className="flex flex-col gap-2.5">
@@ -161,12 +172,14 @@ export function DecisionFooter(p: DecisionFooterProps) {
             ? <OnPc />
             : <button type="button" disabled={!enabled} onClick={() => onDecide('accept')} className={half('primary')}>{D.allow}</button>}
         </div>
-        {always && <button type="button" disabled={!enabled} onClick={() => onDecide('always')} className={buttonClass({ variant: 'ghost', block: true, className: 'phone-side:w-auto phone-side:flex-1' })}>{alwaysLabel(scope)}</button>}
-        {autoOffered && <AutoButton auto={auto} className={buttonClass({ variant: 'ghost', block: true, className: 'phone-side:w-auto phone-side:flex-1' })} />}
+        {alwaysButton(buttonClass({ variant: 'ghost', block: true, className: 'phone-side:w-auto phone-side:flex-1' }))}
+        {autoOffered && <AutoButton auto={wide} className={buttonClass({ variant: 'ghost', block: true, className: 'phone-side:w-auto phone-side:flex-1' })} />}
       </div>
       {grants}
+      {check}
+      {protect}
       {autoOffered && <AutoLine bot={item.botName} />}
-      {autoOffered && <AutoNotice problem={auto.problem} />}
+      <SignedNotice problem={wide.problem} />
     </div>
   );
   const linkHint = !fresh ? D.offlineHint : optionReply ? (confirmable ? D.answerHint : D.onPcHint) : multi ? D.answerHint : onPc && !answerable && !confirmable ? D.onPcHint : answerable ? D.answerHint : D.hint;
