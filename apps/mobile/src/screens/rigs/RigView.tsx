@@ -369,7 +369,7 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
           {!stopped && status !== 'starting' && (
             <>
               <Lbl>{C.seatsByRole}</Lbl>
-              <Frame><div className="flex flex-col gap-2.5 px-3 py-1"><ReseatForm key={it.nodes.length} rig={it} confirm={confirm} live={can} onReseat={reseat} context={Object.fromEntries((graph?.data?.seats ?? []).map(s => [s.logicalId, s.context]))} /></div></Frame>
+              <Frame><div className="flex flex-col gap-2.5 px-3 py-1"><ReseatForm key={it.nodes.length} rig={it} sessions={sessions} confirm={confirm} live={can} onReseat={reseat} context={Object.fromEntries((graph?.data?.seats ?? []).map(s => [s.logicalId, s.context]))} /></div></Frame>
             </>
           )}
           {resumeOpts}
@@ -414,8 +414,8 @@ export function RigView({ rig, rigs, store }: { rig: string; rigs: RigsStore; st
           onPermissions={() => setSheet({ kind: 'permissions' })} onRefresh={() => { close(); rigs.retry(); rigs.openRig(rig); rigs.readSnapshots(rig); }}
         />
       )}
-      {(sheet?.kind === 'stop' || sheet?.kind === 'restart') && <StopSheet rig={it} pc={name} verb={sheet.kind} confirm={confirm} live={can} onAct={act} onClose={close} />}
-      {sheet?.kind === 'reseat' && <ReseatSheet rig={it} pc={name} confirm={confirm} live={can} onReseat={reseat} onClose={close} />}
+      {(sheet?.kind === 'stop' || sheet?.kind === 'restart') && <StopSheet rig={it} sessions={sessions} pc={name} verb={sheet.kind} confirm={confirm} live={can} onAct={act} onClose={close} />}
+      {sheet?.kind === 'reseat' && <ReseatSheet rig={it} sessions={sessions} pc={name} confirm={confirm} live={can} onReseat={reseat} onClose={close} />}
       {sheet?.kind === 'permissions' && <PermissionsSheet rig={it} read={perms} level={perm} confirm={confirm} live={can} onAct={act} onClose={close} />}
       {sheet?.kind === 'snapshots' && <SnapshotsSheet rig={rig} read={snaps} live={live} running={busy} onSnapshot={() => act({ kind: 'rig.snapshot', rig })} onRetry={() => rigs.readSnapshots(rig)} onClose={close} />}
       {sheet?.kind === 'seat' && seatSheet && graph?.data && (

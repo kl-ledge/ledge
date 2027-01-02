@@ -9,6 +9,7 @@ import { cardMode } from '../model/cards';
 import { outcomeFor } from '../model/requestOutcome';
 import type { InboxItem } from '../model/requests';
 import { useMockups, useSessionMockups } from '../mockups/context';
+import { ScriptsLine } from '../chat/Scripts';
 import { useHeadRoom } from '../chat/headRoom';
 import { MockupsButton, SessionMockupCards } from '../mockups/Tiles';
 import { MeText } from '../ui/PastedText';
@@ -334,7 +335,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
       {/* A decision still waits once the session ended: its foot stays, above « Session terminée » (design-ux, 19:43Z). */}
       {ending.kind !== 'open' && (asked.length > 0 || answered !== null) && <TaskFoot store={store} asker={session.name} tasks={asked} sent={answered} onSent={setAnswered} />}
       {/* The field says it itself; what takes its place would hide it. */}
-      {ending.kind === 'open' && (adoptFoot || asked.length > 0 || answered !== null) && <div className="flex-none px-5 text-center"><SessionBarNote session={session} threshold={threshold} /></div>}
+      {ending.kind === 'open' && (adoptFoot || asked.length > 0 || answered !== null) && <div className="flex-none px-5 text-center"><ScriptsLine session={session} /><SessionBarNote session={session} threshold={threshold} /></div>}
       {adoptFoot
         ? <AdoptFoot store={store} session={session} onResume={() => openSheet('resume')} />
         : ending.kind === 'open' && (asked.length > 0 || answered !== null)
@@ -344,7 +345,7 @@ export function Thread({ store, sessionId, storage, onReconnect, panel }: { stor
           {...(state.daemon?.commands && session.tool === 'claude' && !session.readOnly ? { slash: { tool: copy.tools[session.tool], listing: state.commands[sessionId], ask: () => store.requestCommands(sessionId) } } : {})}
           alert={endError && <EndErrorNotice error={endError} fresh={fresh} onRetry={() => openSheet('close')} onReconnect={onReconnect} />}
           bar={<SessionBar store={store} session={session} threshold={threshold} onModel={() => setModel(true)} />}
-          note={<><SessionBarNote session={session} threshold={threshold} /><SessionModelNote store={store} session={session} /></>} />
+          note={<><ScriptsLine session={session} /><SessionBarNote session={session} threshold={threshold} /><SessionModelNote store={store} session={session} /></>} />
         : <EndFooter key={ending.kind} ending={ending.kind === 'ended' && ending.error?.op === cleared ? { ...ending, error: null } : ending} name={session.name} canResume={closable} resumeHeld={resumeHeld(session, ops, boot, now)} readOnly={!!session.readOnly} fresh={fresh} focus={sent} onResume={() => openSheet('resume')} onReconnect={onReconnect} />}
       <AdoptToast store={store} />
       </>}

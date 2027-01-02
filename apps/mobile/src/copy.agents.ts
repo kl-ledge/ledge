@@ -5,6 +5,8 @@ export const agentsFr = {
   /** What a tab's badge says to a screen reader, after the tab's name. */
   badge: { agents: (n: string) => `${n} en attente de toi`, rigs: (n: string) => `${n} en attente de toi` },
   state: { waiting: 'T’attend', working: 'Au travail', free: 'Disponible', error: 'Erreur', ended: 'Terminé' },
+  /** An agent whose turn is over while a script it launched still runs. */
+  scripts: { running: 'Script en cours', map: (age: string) => `Script, ${age}`, title: 'Scripts en cours', others: (n: number) => (n === 1 ? ', et 1 autre' : `, et ${n} autres`) },
   permission: 'Autorisation demandée',
   permissionFor: (what: string) => `Autorisation demandée : ${what}`,
   question: 'Une question t’attend',

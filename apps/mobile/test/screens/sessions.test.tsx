@@ -84,6 +84,21 @@ describe('Sessions (m2-sessions.html §1)', () => {
     expect(document.querySelector('[data-banner]')).toBeNull();
   });
 
+  it('an agent whose turn is over but whose script still runs: « Script en cours », since when, and the script; never « Disponible » nor a second time', () => {
+    const t = setup(), ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    t.deliver(snapshot([
+      session('free', { name: 'Ada', project: 'shop', lastActivityAt: ago(1) }),
+      session('run', { name: 'Bo', project: 'shop', lastActivityAt: ago(3), background: [{ id: '1', label: 'Serveur de dev', since: ago(9) }, { id: '2', label: 'Suite complète des tests', since: ago(4) }] })
+    ]));
+    render(<Home store={t.store} />);
+    const [bo, ada] = rows('shop');
+    expect(bo).toHaveAttribute('data-standing', 'working');
+    expect(bo).toHaveTextContent(/^Bo, Script en cours · 4 minSuite complète des tests\+1, et 1 autre$/);
+    expect(ada).toHaveTextContent('Disponible');
+    act(() => t.deliver({ type: 'session.updated', session: session('run', { name: 'Bo', project: 'shop', lastActivityAt: ago(0) }) }));
+    expect(rows('shop').find(r => /Bo/.test(r.textContent!))).toHaveTextContent('Disponible');
+  });
+
   it('no session at all: the empty tab', () => {
     const t = setup();
     t.deliver(snapshot([]));

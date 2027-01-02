@@ -57,7 +57,7 @@ function Upkeep({ rig, rigs, store }: { rig: Rig; rigs: RigsStore; store: Mobile
         </>}
       </div>
       {run && <div className="mb-3"><RunNote run={run} rigs={rigs} pc={hostName(pc)} /></div>}
-      {(sheet === 'stop' || sheet === 'restart') && <StopSheet rig={rig} pc={hostName(pc)} verb={sheet} confirm={confirm} live={live && !busy} onAct={act} onClose={close} />}
+      {(sheet === 'stop' || sheet === 'restart') && <StopSheet rig={rig} sessions={[...state.sessions.values()]} pc={hostName(pc)} verb={sheet} confirm={confirm} live={live && !busy} onAct={act} onClose={close} />}
       {sheet === 'permissions' && <PermissionsSheet rig={rig} read={perms} level={level} confirm={confirm} live={live && !busy} onAct={act} onClose={close} />}
       {sheet === 'snapshots' && <SnapshotsSheet rig={rig.name} read={r.snapshots[rig.name]} live={live} running={busy} onSnapshot={() => act({ kind: 'rig.snapshot', rig: rig.name })} onRetry={() => rigs.readSnapshots(rig.name)} onClose={close} />}
     </>

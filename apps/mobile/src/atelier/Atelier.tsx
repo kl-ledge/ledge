@@ -158,7 +158,7 @@ export function Atelier({ store, pairs, sessionId, requestKey, storage, onReconn
               {Array.from({ length: columns }, (_, c) => (
                 <div key={c}>
                   {map.zones.filter((_, i) => i % columns === c).map(z => (
-                    <Zone key={z.group.id} zone={z} width={inner} unit={unit} offline={offline} selected={sessionId ?? null} closing={closing} onPress={(s: PhoneSession) => setPressed(s.id)} onLink={openPair} />
+                    <Zone key={z.group.id} zone={z} width={inner} unit={unit} now={now} offline={offline} selected={sessionId ?? null} closing={closing} onPress={(s: PhoneSession) => setPressed(s.id)} onLink={openPair} />
                   ))}
                 </div>
               ))}

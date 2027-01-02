@@ -1,0 +1,16 @@
+{
+  "version": "0.99.4",
+  "items": [
+    {
+      "id": "phone-scripts",
+      "title": "Les scripts en cours, sur ton téléphone",
+      "text": "Un agent qui a répondu mais dont un script tourne encore reste au travail. Vois lequel et depuis quand, et écris-lui sans attendre.",
+      "video": "phone-scripts.mp4",
+      "poster": "phone-scripts-poster.png",
+      "en": {
+        "title": "Running scripts, on your phone",
+        "text": "An agent that answered while a script still runs stays at work. See which one and since when, and write to it without waiting."
+      }
+    }
+  ]
+}

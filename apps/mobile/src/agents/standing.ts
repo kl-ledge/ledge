@@ -1,6 +1,7 @@
 import { lastQuestion, PHONE_ASKS_MAX, PHONE_TAIL_MAX, TOOL_TEXT_MAX, type PhoneSession, type PhoneTask } from '@ledge/protocol';
 import { copy } from '../copy';
 import { firstLine } from '../model/requests';
+import { restingScripts } from '../model/scripts';
 import { endedAtLabel } from '../model/sessionEnd';
 
 /*
@@ -19,7 +20,9 @@ export interface AgentView {
   text: string;
   /** At work: what it does now. */
   doing?: Doing;
-  /** Since when it stands so, as far as the PC says: its last activity, its end, or when it put its decision. */
+  /** At work by a script alone, its turn over: the newest one it left running, and how many others. It can be written to. */
+  script?: { label: string; others: number };
+  /** Since when it stands so, as far as the PC says: its last activity, its end, when it put its decision or launched its script. */
   since: string;
 }
 
@@ -151,9 +154,16 @@ export function viewOf(s: PhoneSession, now: number, decision?: PhoneTask): Agen
     case 'working': return { standing: 'working', text: last, doing: doingOf(s), since };
     case 'exited': return { standing: 'ended', text: s.exitedAt ? H.ended(endedAtLabel(s.exitedAt, now)) : H.endedPlain, since: s.exitedAt ?? since };
     case 'error': return { standing: 'error', text: H.state.error, since };
-    default: return { standing: 'free', text: last || H.state.free, since };
+    default: {
+      const [script, ...others] = restingScripts(s);
+      if (script) return { standing: 'working', text: last, script: { label: script.label, others: others.length }, since: script.since };
+      return { standing: 'free', text: last || H.state.free, since };
+    }
   }
 }
+
+/** Its state in a word or two. */
+export const stateOf = (v: Pick<AgentView, 'standing' | 'script'>): string => (v.script ? copy.home.scripts.running : copy.home.state[v.standing]);
 
 /** Whether the person is waited for. */
 export const waitsForYou = (s: PhoneSession, decision?: PhoneTask): boolean => waitOf(s, decision) !== null;

@@ -1,6 +1,6 @@
 // The Rigs tab (docs/mockups/ledge-mobile-refonte/m4-rigs.html): the list, a rig, the kernel and Max, on the whole app with a PC that
 // sends its rigs (`daemon.rigs`), and what each tap sends to it.
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PhoneServerMessage } from '@ledge/protocol';
 import { copy } from '../../src/copy';
@@ -39,6 +39,20 @@ describe('the Rigs list', () => {
     expect(screen.getByText(C.rigsHead(1))).toBeTruthy();
   });
 
+  it('a seat at rest whose script still runs keeps its rig at work, in the list and under the kernel', () => {
+    const quiet = { ...openrig(), rigs: openrig().rigs.map(r => ({ ...r, nodes: r.nodes.map(n => ({ ...n, activity: 'idle', work: 0 })) })) };
+    const front = (background?: { id: string; label: string; since: string }[]) => session('f', { name: 'dev-front', rig: { name: 'ledge-dev', role: 'dev.front' }, background });
+    const dot = () => screen.getAllByRole('link').find(l => l.getAttribute('href') === '#/rigs/ledge-dev')!.querySelector('[data-dot]')!.getAttribute('data-dot');
+    for (const hash of ['#/rigs', '#/kernel']) {
+      const t = open(hash, { sessions: [front()] });
+      act(() => t.deliver({ type: 'rigs.state', state: quiet }));
+      expect(dot(), hash).toBe('idle');
+      act(() => t.deliver({ type: 'session.updated', session: front([{ id: '1', label: 'Suite complète', since: '2026-11-11T09:58:00.000Z' }]) }));
+      expect(dot(), hash).toBe('work');
+      cleanup();
+    }
+  });
+
   it('reads OpenRig while it has not answered, and offers to start it once stopped', () => {
     const t = open('#/rigs', { state: false });
     expect(screen.getByText(C.loading)).toBeTruthy();
@@ -70,6 +84,33 @@ describe('a rig', () => {
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByText([C.seat.delegatesTo('pilot-lead'), C.seat.delegates('review-qa'), C.seat.collaborates('dev-back')].join(' · '))).toBeTruthy();
     expect(within(sheet).getByText(C.seat.noSession)).toBeTruthy();
+  });
+
+  it('a seat whose script still runs counts as at work before a stop, a restart, its removal and the daemon\'s stop', () => {
+    const quiet = { ...openrig(), rigs: openrig().rigs.map(r => ({ ...r, nodes: r.nodes.map(n => ({ ...n, activity: 'idle', work: 0 })) })) };
+    const front = (on: boolean) => [session('f', { name: 'dev-front', rig: { name: 'ledge-dev', role: 'dev.front' }, ...(on ? { background: [{ id: '1', label: 'Serveur', since: '2026-11-11T09:58:00.000Z' }] } : {}) })];
+    for (const on of [true, false]) {
+      for (const verb of [C.actions.stop, C.actions.restart]) {
+        const t = open('#/rigs/ledge-dev', { sessions: front(on) });
+        act(() => t.deliver({ type: 'rigs.state', state: quiet }));
+        fireEvent.click(screen.getByRole('button', { name: verb }));
+        const sheet = within(screen.getByRole('dialog'));
+        expect(!!sheet.queryByText(C.confirm.working(1)), `${verb} ${on}`).toBe(on);
+        expect(!!sheet.queryByText(C.confirm.noneWorking), `${verb} ${on}`).toBe(!on);
+        cleanup();
+      }
+      const t = open('#/kernel', { sessions: front(on) });
+      act(() => t.deliver({ type: 'rigs.state', state: quiet }));
+      fireEvent.click(screen.getAllByRole('button', { name: C.actions.stop }).at(-1)!);
+      expect(within(screen.getByRole('dialog')).getByText([C.confirm.daemonStops(1), on ? C.confirm.working(1) : ''].filter(Boolean).join(' '))).toBeTruthy();
+      cleanup();
+      const u = open('#/rigs/ledge-dev', { sessions: front(on) });
+      act(() => u.deliver({ type: 'rigs.state', state: quiet }));
+      fireEvent.click(screen.getByRole('button', { name: C.actions.seats }));
+      fireEvent.click(screen.getByRole('button', { name: C.reseat.fewer('dev.front') }));
+      expect(!!screen.queryByText(C.reseat.working(['dev.front'])), `reseat ${on}`).toBe(on);
+      cleanup();
+    }
   });
 
   it('asks the passkey to stop; without one, says to protect the agreements first and sends nothing', () => {

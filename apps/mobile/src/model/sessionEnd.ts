@@ -1,6 +1,7 @@
 import type { PhoneSession } from '@ledge/protocol';
 import { copy, locale } from '../copy';
 import { resendable, type Op } from '../state/operations';
+import { scriptsOf } from './scripts';
 
 const C = copy.sessionEnd;
 
@@ -169,7 +170,7 @@ export function endedAtLabel(iso: string, now: number = Date.now()): string {
 export const endedClock = (iso: string): string => hhmm(new Date(iso));
 
 /**
- * What the close would cut, line by line, in the sheet's order: none for a session at rest. A turn waiting on a request is a
+ * What the close would cut, line by line, in the sheet's order: none for a session at rest with no script running. A turn waiting on a request is a
  * turn under way too: the PC interrupts it as it would a working one.
  */
 export function closeCuts(session: PhoneSession): string[] {
@@ -182,5 +183,7 @@ export function closeCuts(session: PhoneSession): string[] {
   else if (session.state === 'waiting_input') cuts.push(C.question);
   const helpers = session.helpers.filter(h => h.state !== 'exited').length;
   if (helpers > 0) cuts.push(C.helpers(helpers));
+  const scripts = scriptsOf(session).length;
+  if (scripts > 0) cuts.push(C.scripts(scripts));
   return cuts;
 }

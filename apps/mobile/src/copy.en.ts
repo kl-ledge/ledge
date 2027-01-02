@@ -310,6 +310,7 @@ export const en: Copy = {
     turn: (bot: string) => `${bot}’s current turn will be interrupted. What is done stays done.`,
     request: 'The waiting request will be denied.', question: 'The waiting question will stay unanswered.',
     helpers: (n: number) => n === 1 ? '1 sub-agent stops with the session.' : `${n} sub-agents stop with the session.`,
+    scripts: (n: number) => n === 1 ? '1 running script stops with the session.' : `${n} running scripts stop with the session.`,
     force: 'If the agent does not respond, Ledge closes its terminal by force.',
     check: 'A check on your device will be asked for.',
     goClose: 'Close with my device', goCloseApple: 'Close with Face ID',

@@ -137,6 +137,9 @@ describe('what the close cuts', () => {
   });
   it('says the turn, the request and the helpers, in that order', () => {
     const helper = (id: string, state: 'working' | 'exited') => ({ id, kind: 'Explore', task: 't', state });
+    const script = (id: string) => ({ id, label: id, since: '2026-10-14T10:00:00.000Z' });
+    expect(closeCuts(nova({ background: [script('a')] }))).toEqual(['1 script en cours s’arrête avec la session.']);
+    expect(closeCuts(nova({ background: [script('a'), script('b')] }))).toEqual(['2 scripts en cours s’arrêtent avec la session.']);
     expect(closeCuts(nova({ state: 'working', helpers: [helper('h1', 'working'), helper('h2', 'working'), helper('h3', 'exited')] }))).toEqual([
       'Nova travaille : son tour en cours sera interrompu. Ce qui est déjà fait reste fait.',
       '2 sous-agents s’arrêtent avec la session.'

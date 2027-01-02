@@ -151,7 +151,7 @@ function Listing({ state, at, store, offline }: { state: PhoneOpenRigState; at: 
               const att = !offline && (a.perm || a.ask) ? <>{a.perm > 0 && <Att perm>{C.attention.permission(a.perm)}</Att>}{a.ask > 0 && <Att>{C.attention.question(a.ask)}</Att>}</> : undefined;
               return (
                 <RRow
-                  key={r.id} lead={<Dot state={rigDot(r, a)} pulse={s === 'starting' && !offline} />} name={r.name} dim={dim}
+                  key={r.id} lead={<Dot state={rigDot(r, a, sessions)} pulse={s === 'starting' && !offline} />} name={r.name} dim={dim}
                   chip={<Chip tone={STATUS_TONE[s]}>{C.status[s]}</Chip>} sub={sub} att={att} href={href({ name: 'rig', rig: r.name })}
                   selected={wide && route.name === 'rig' && route.rig === r.name}
                 />

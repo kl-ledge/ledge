@@ -222,7 +222,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
       <Frame>
         {listed.map(x => {
           const s = rigStatus(x);
-          const dot: DotState = rigDot(x, attentionOf(x.name, sessions, m.asks));
+          const dot: DotState = rigDot(x, attentionOf(x.name, sessions, m.asks), sessions);
           return (
             <a key={x.id} href={href({ name: 'rig', rig: x.name })} className="flex min-h-[46px] items-center gap-2.5 border-b border-line px-3 py-1.5 text-small last:border-b-0">
               <Dot state={dot} />
@@ -266,7 +266,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
     </>
   );
 
-  const working = listed.flatMap(x => workingSeats(x)).length;
+  const working = listed.flatMap(x => workingSeats(x, sessions)).length;
   const runningRigs = listed.filter(x => rigStatus(x) !== 'stopped').length;
   const daemonConseq = [(coord ? C.coordination.confirm : C.confirm).daemonStops(runningRigs), working ? C.confirm.working(working) : ''].filter(Boolean).join(' ');
   const close = () => setSheet(null);

@@ -324,6 +324,7 @@ const fr = {
     turn: (bot: string) => `Le tour en cours de ${bot} sera interrompu. Ce qui est déjà fait reste fait.`,
     request: 'La demande en attente sera refusée.', question: 'La question en attente restera sans réponse.',
     helpers: (n: number) => n > 1 ? `${n} sous-agents s’arrêtent avec la session.` : '1 sous-agent s’arrête avec la session.',
+    scripts: (n: number) => n > 1 ? `${n} scripts en cours s’arrêtent avec la session.` : '1 script en cours s’arrête avec la session.',
     force: 'Si l’agent ne répond pas, Ledge ferme son terminal de force.',
     check: 'Une vérification sur ton appareil sera demandée.',
     goClose: 'Fermer avec mon appareil', goCloseApple: 'Fermer avec Face ID',
