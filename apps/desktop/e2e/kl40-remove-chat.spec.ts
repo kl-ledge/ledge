@@ -1,4 +1,4 @@
-// #40 PR 4: Ledge's chat gone from Desktop. No right panel nor its toggle; Ctrl+/ shows the Tasks view; the empty group offers no
+// #40 PR 4: Ledge's chat gone from Desktop. No right panel nor its toggle; Ctrl+/ does nothing since the Tasks view left; the empty group offers no
 // « Ask Ledge ». French and English, dark and light. Captures in e2e/.results/kl40/ (or SHOTS=<dir>).
 import type { Page } from '@playwright/test';
 import type { Session } from '@ledge/protocol';
@@ -22,16 +22,16 @@ async function open(page: Page, theme: 'dark' | 'light', lang: 'fr' | 'en') {
 
 for (const lang of ['fr', 'en'] as const) for (const theme of ['dark', 'light'] as const) {
   const fr = lang === 'fr';
-  test(`no chat: no right panel nor toggle; Ctrl+/ shows Tasks; « / » does nothing, ${theme}, ${lang}`, async ({ page }) => {
+  test(`no chat: no right panel nor toggle; neither « / » nor Ctrl+/ does anything, ${theme}, ${lang}`, async ({ page }) => {
     await open(page, theme, lang);
     await expect(page.locator('.ide-right')).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Chat Ledge' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: fr ? 'Panneau de droite' : 'Right panel' })).toHaveCount(0);
     await page.screenshot({ path: `${OUT}/no-chat-${theme}-${lang}.png` });
     await page.keyboard.press('/');
-    await expect(page.getByRole('complementary', { name: fr ? 'Tâches' : 'Tasks' })).toHaveCount(0);
     await page.keyboard.press('Control+/');
-    await expect(page.getByRole('complementary', { name: fr ? 'Tâches' : 'Tasks' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: fr ? 'Tâches' : 'Tasks' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: fr ? /^Tâches/ : /^Tasks/ })).toHaveCount(0);
     await page.locator('.ide-titlebar').screenshot({ path: `${OUT}/titlebar-${theme}-${lang}.png` });
   });
 }

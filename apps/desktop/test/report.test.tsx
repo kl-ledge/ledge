@@ -1,4 +1,4 @@
-// Issue #9 (docs/mockups/ledge-report.html): « Signaler », its form, and an agent's report in « À toi ».
+// Issue #9 (docs/mockups/ledge-report.html): « Signaler », its form, and an agent's report.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { DaemonClient } from '@ledge/fleet';
@@ -116,7 +116,7 @@ describe('« Signaler »', () => {
   });
 });
 
-describe('an agent\'s report in « À toi »', () => {
+describe('an agent\'s report in its chat', () => {
   const task = { id: 't7', title: 'Le daemon répète la lecture des PR', giverName: 'Otto', owner: 'ledge', state: 'open',
     report: { kind: 'bug', title: 'Le daemon répète la lecture des PR', detail: 'Après un 502, il relit en boucle.', session: 'Otto', project: 'Ledge' } } as unknown as Task & { report: NonNullable<Task['report']> };
   const card = (client: DaemonClient) => {
@@ -124,11 +124,10 @@ describe('an agent\'s report in « À toi »', () => {
     render(<LangProvider lang="en"><ReportDecision task={task} client={client} desktop="0.60.1" {...p} /></LangProvider>);
     return p;
   };
-  it('says who reports and what, what is attached; « Create the issue » sends it as it is, with the task', async () => {
+  it('says what is reported and attached; « Create the issue » sends it as it is, with the task', async () => {
     const { client, sent } = fakeClient();
     const p = card(client);
-    expect(screen.getByText('Otto reports a bug')).toBeVisible();
-    expect(screen.getByText('session Otto · project Ledge')).toBeVisible();
+    expect(screen.getByText('Après un 502, il relit en boucle.')).toBeVisible();
     await waitFor(() => expect(screen.getByText('Claude Code 2.1 · Otto')).toBeVisible());
     fireEvent.click(screen.getByRole('button', { name: 'Create the issue' }));
     await waitFor(() => expect(p.onCreated).toHaveBeenCalledWith(14, expect.any(String)));

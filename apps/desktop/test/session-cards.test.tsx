@@ -71,19 +71,20 @@ describe('what arrives in a chat (docs/mockups/chat-cards)', () => {
     await waitFor(() => expect(document.querySelector('[role="tab"][aria-selected="true"]')).toHaveTextContent('menu-cantine'));
   });
 
-  it('a finished task: its start, the whole of it on demand, the task on a click', async () => {
+  it('a finished task: its start, the whole of it on demand, its owner\'s chat on a click', async () => {
     const { d, user, thread } = await openOtto([prompt(1, TEXT.taskDone)]);
     const card = thread.querySelector<HTMLElement>('.cc-card')!;
     expect(within(card).queryByRole('button', { name: 'Lire tout le résultat' })).toBeNull();
-    act(() => d.push({ type: 'task.updated', task: { id: 't0000a1', title: 'Ranger les recettes', giver: 'otto', giverName: 'Otto', owner: 'max', ownerName: 'Max', state: 'done', at: at(0), updatedAt: at(0), log: [], result: 'Tout, jusqu’à **la fin**.' } }));
+    act(() => d.push({ type: 'task.updated', task: { id: 't0000a1', title: 'Ranger les recettes', giver: 'otto', giverName: 'Otto', owner: 'nova', ownerName: 'Nova', state: 'done', at: at(0), updatedAt: at(0), log: [], result: 'Tout, jusqu’à **la fin**.' } }));
     const more = await within(card).findByRole('button', { name: 'Lire tout le résultat' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     await user.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(within(card).getByText('la fin')).toBeVisible();
-    expect(screen.queryByRole('complementary', { name: 'Tâches' })).toBeNull();
+    expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:otto');
+    expect(within(card).getByRole('button', { name: /Ouvrir le chat de Nova$/ })).toBeVisible();
     await user.click(within(card).getByText('la fin'));
-    expect(await screen.findByRole('complementary', { name: 'Tâches' })).toBeVisible();
+    await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:nova'));
   });
 
   it('a line unfolds by the keyboard; one without a detail is no button', async () => {

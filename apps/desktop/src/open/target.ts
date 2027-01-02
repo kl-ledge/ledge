@@ -8,7 +8,7 @@ export type LedgeTarget =
   | { kind: 'ask'; id: string }
   /** OpenRig's requests, none in particular: the Rigs view's « Demandes » (#40 D1). */
   | { kind: 'requests' }
-  /** A task, a decision put to the user among them: the Tasks view on its detail (#40 D3). */
+  /** A task, a decision put to the user among them: the chat of the session concerned (tasks/requests.ts, taskPlace). */
   | { kind: 'task'; id: string }
   /** A routine's page (routines mockup, card 15: the island's « Voir »), by its machine and its id. */
   | { kind: 'routine'; machine: string; id: string }
@@ -40,7 +40,7 @@ export function parseTarget(raw: string): LedgeTarget | null {
 
 /** Where a target takes Desktop: a session (its terminal and documents live on its page), a Settings section, the New
  *  session dialog. The island's gear opens « Settings in Ledge Desktop », its own section first. */
-export function targetAction(t: Exclude<LedgeTarget, { kind: 'ask' | 'routine' | 'requests' | 'card' | 'pr' }>): NavAction {
+export function targetAction(t: Exclude<LedgeTarget, { kind: 'ask' | 'task' | 'routine' | 'requests' | 'card' | 'pr' }>): NavAction {
   switch (t.kind) {
     case 'session': case 'terminal': return { type: 'open', id: t.id };
     case 'document': return { type: 'home' };
@@ -48,6 +48,5 @@ export function targetAction(t: Exclude<LedgeTarget, { kind: 'ask' | 'routine' |
     case 'machines': return { type: 'settings', section: 'machines' };
     case 'update': return { type: 'settings', section: 'about' };
     case 'launch': return { type: 'modal', modal: { kind: 'launch' } };
-    case 'task': return { type: 'tasks', task: t.id };
   }
 }

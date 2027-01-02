@@ -24,6 +24,7 @@ import type { SidebarPrefs } from './prefs';
 import { viewKeys } from './ProjectsHeader';
 import { RequestsPill } from './RequestsPill';
 import type { RemoteProjectActions } from '../../fleet/useRemoteProjectActions';
+import { asksUser, NO_ASKERS, type Askers } from '../../tasks/requests';
 import { SessionName } from '@ledge/ui/ui/SessionName';
 
 /** A branch in words: its name, and that it is a linked worktree's. */
@@ -124,8 +125,8 @@ function placeOf(groups: readonly ProjectGroup[], id: string): { session: Sessio
 
 /** The session itself waits for the person: an authorisation, an answer, or an error to look at. */
 const waits = (s: Session): boolean => !s.offline && (s.state === 'waiting_permission' || s.state === 'waiting_input' || s.state === 'error');
-/** A request is on this session's row, its own or a sub-agent's: what « ↓ 2 demandes » counts. */
-const asks = (s: Session): boolean => waits(s) || liveHelpers(s).some(h => helperNeeds(s, h));
+/** A request is on this session's row (`asked`: one it put to the user), its own or a sub-agent's: what « ↓ 2 demandes » counts. */
+const asks = (s: Session, asked: boolean): boolean => asked || waits(s) || liveHelpers(s).some(h => helperNeeds(s, h));
 
 const flip = (set: ReadonlySet<string>, put: (n: Set<string>) => void, k: string) => {
   const n = new Set(set);
@@ -161,18 +162,21 @@ interface RowApi {
 /** An agent's row (a principal, or one of its subagents with `helper`). Memo: a daemon push redraws only the rows whose session,
  *  place or state in the tree changed, where it redrew all of them (#126). `when` is its « 12 min », worked out by the tree
  *  on each of its renders, so the row is drawn again the moment its own label changes, as when the tree drew every row. */
-const AgentRow = memo(function AgentRow({ s, helper, level, treeKey, selected, picked, editing, open, tabIndex, canDrag, lifted, mark, branch, near, clockTip, when, api }: {
+const AgentRow = memo(function AgentRow({ s, helper, level, treeKey, selected, picked, editing, open, tabIndex, canDrag, lifted, mark, branch, near, clockTip, when, asked, api }: {
   s: Session; helper: Helper | undefined; level: number; treeKey: string; selected: boolean; picked: boolean;
   editing: { session: Session; outdated: string | null } | null; open: boolean; tabIndex: number; canDrag: boolean; lifted: boolean;
   mark: 'before' | 'after' | null;
   /** Its branch, when it is written after its name: no heading says it, and it is not the repository's usual one. */
-  branch: string | null; near: number | undefined; clockTip: string | undefined; when: string; api: RowApi;
+  branch: string | null; near: number | undefined; clockTip: string | undefined; when: string;
+  /** It put a request to the user, answered in its chat. */
+  asked: boolean; api: RowApi;
 }): JSX.Element {
   const { t } = useI18n();
   const subs = helper ? [] : liveHelpers(s);
   const name = helper ? helper.kind : s.name;
   const task = helper ? helper.task : taskOf(s);
-  const waiting = helper ? helperNeeds(s, helper) : waits(s);
+  const own = !helper && waits(s);
+  const waiting = helper ? helperNeeds(s, helper) : own || asked;
   // Issue #1: an available session with work in the background (its ring, its tip), the subagents at work, its newest command.
   const bg = helper ? undefined : restingWithWork(s);
   const atWork = helper ? 0 : kidsAtWork(s);
@@ -180,13 +184,13 @@ const AgentRow = memo(function AgentRow({ s, helper, level, treeKey, selected, p
   const bgTip = !bg ? undefined : bg.subagents > 0 ? t.side.bgTip.kids(bg.subagents) : bg.commands.length ? t.side.bgTip.command(bg.commands.at(-1)!.label) : undefined;
   const timeClass = s.offline ? undefined : helper
     ? (helper.state === 'waiting_permission' ? 't-approval' : helper.state === 'waiting_input' ? 't-question' : helper.state === 'error' ? 't-error' : undefined)
-    : (s.state === 'waiting_permission' ? 't-approval' : s.state === 'waiting_input' ? 't-question' : s.state === 'error' ? 't-error' : undefined);
+    : (s.state === 'waiting_permission' ? 't-approval' : s.state === 'waiting_input' ? 't-question' : s.state === 'error' ? 't-error' : asked ? 't-question' : undefined);
   const clock = clockTip ? { tip: clockTip, onClick: () => api.clock(s) } : null;
   const working = !s.offline && !waiting && (helper ?? s).state === 'working';
   const tip = [branch && branchTip(t, branch, !!s.worktree), bgTip].filter(Boolean).join(' · ') || undefined;
   return (
       <div role="treeitem" aria-level={level} aria-expanded={subs.length > 0 ? open : undefined}
-        aria-selected={selected} aria-current={selected ? 'true' : undefined} data-waits={!helper && asks(s) ? 1 : undefined}
+        aria-selected={selected} aria-current={selected ? 'true' : undefined} data-waits={!helper && asks(s, asked) ? 1 : undefined}
         className={cls('st-row st-agent', (selected || !!editing) && 'sel', !helper && picked && 'picked', !helper && isEnded(s) && 'done', s.offline && 'off', !!helper && 'helper',
           !helper && canDrag && 'st-grab', lifted && 'st-lifted', mark && `st-mark-${mark}`)}
         {...(!helper && canDrag && !editing ? {
@@ -215,7 +219,7 @@ const AgentRow = memo(function AgentRow({ s, helper, level, treeKey, selected, p
               {subs.length}<Turn open={open} size={9} />
             </button>
           )}
-          <span className={cls('st-time', waiting && timeClass)}>{waiting && !helper ? <span className="at-tag">{t.side.waitTag[s.state === 'waiting_permission' ? 'approval' : s.state === 'waiting_input' ? 'question' : 'error']}</span>
+          <span className={cls('st-time', waiting && timeClass)}>{waiting && !helper ? <span className={own ? 'at-tag' : 'st-asks'}>{!own ? t.decision.waits : t.side.waitTag[s.state === 'waiting_permission' ? 'approval' : s.state === 'waiting_input' ? 'question' : 'error']}</span>
             : working ? <i className="st-ring" role="img" aria-label={t.side.tallyWork} title={t.side.tallyWork} /> : s.offline ? t.side.offline : when}</span>
         </span>
         <span className="st-acts">
@@ -264,6 +268,8 @@ export function Tree(p: {
   groups: ProjectGroup[];
   /** « Contexte max »: past it a row says its context, compactly (docs/mockups/ledge-harness-usage.html, « ◔ 88 % »). */
   near?: number;
+  /** The sessions that put a request to the user, answered in their chat. */
+  askers?: Askers;
   /** What is folded (projects and branches, by `projectKey`): held by the sidebar, so its menus fold too. */
   closed: ReadonlySet<string>;
   onClosed: Dispatch<SetStateAction<Set<string>>>;
@@ -397,6 +403,7 @@ export function Tree(p: {
   }, [p.hideDone]);
 
   // The tree's only tab stop: the open session, the folded heading that holds it, or the first project when none is open.
+  const askers = p.askers ?? NO_ASKERS;
   const place = p.current ? placeOf(p.groups, p.current) : null;
   const itemsOf = (g: ProjectGroup) => treeItems(g.sessions.filter(s => shownIn(s, g.id)), p.byBranch && g.id !== null);
   const tabKey = !place ? (p.groups[0] ? projectKey(p.groups[0].id) : '')
@@ -458,7 +465,7 @@ export function Tree(p: {
     const selected = !helper && p.current === s.id;
     const editing = !helper && p.renaming?.session.id === s.id ? p.renaming : null;
     const row = (
-      <AgentRow key={treeKey} s={s} helper={helper} level={level} treeKey={treeKey} selected={selected} picked={!helper && p.picked.has(s.id)}
+      <AgentRow key={treeKey} s={s} asked={!helper && asksUser(s, askers)} helper={helper} level={level} treeKey={treeKey} selected={selected} picked={!helper && p.picked.has(s.id)}
         editing={editing} open={open} tabIndex={tabOf(treeKey)} canDrag={canDrag} lifted={ro.dragged?.kind === 'session' && ro.dragged.id === s.id}
         mark={mark} branch={branch} near={p.near} clockTip={helper ? undefined : p.clock?.(s)?.tip} when={shortWhen(s.lastActivityAt, t.list.when.units, t.list.when.now)} api={api} />
     );
@@ -476,7 +483,7 @@ export function Tree(p: {
     const first = list[0]!, last = list.at(-1)!;
     const within = ro.dragged?.kind === 'session' && list.some(s => s.id === ro.dragged!.id);
     const mark = within ? null : markOf(first.id);
-    const waiting = open ? 0 : list.filter(asks).length;
+    const waiting = open ? 0 : list.filter(s => asks(s, asksUser(s, askers))).length;
     nav.current.set(bkey, { toggle, open, parent: pkey });
     return [
       <div key={bkey} role="treeitem" aria-level={2} aria-expanded={open} data-waits={waiting || undefined}
@@ -523,7 +530,7 @@ export function Tree(p: {
     for (const s of g.sessions) {
       if (s.offline) off++;
       else if (isEnded(s)) done++;
-      else if (waits(s)) need++;
+      else if (waits(s) || asksUser(s, askers)) need++;
       else if (s.state === 'working') work++;
       else if (restingWithWork(s)) bg++;
       if (s.offline) continue;
@@ -605,7 +612,7 @@ export function Tree(p: {
         else if (draggedSession) { if (!ownSession && p.filing.canFile(draggedSession, gid)) { e.preventDefault(); p.filing.file(draggedSession, gid); } ro.setDragged(null); ro.setFileOver(null); }
       }
     } : {};
-    const waiting = open ? 0 : sessions.filter(asks).length;
+    const waiting = open ? 0 : sessions.filter(s => asks(s, asksUser(s, askers))).length;
     const counts = tally(g);
     rows.push(
       <div key={pkey} role="treeitem" aria-level={1} aria-expanded={has ? open : undefined} data-project={gid ?? undefined} data-waits={waiting || undefined}

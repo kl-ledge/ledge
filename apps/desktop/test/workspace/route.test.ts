@@ -33,7 +33,7 @@ describe('routeNav', () => {
   it('open: a session tab, the action kept', () => {
     const a: NavAction = { type: 'open', id: 's1', focus: 'reply' };
     const { r, tab } = applied(a);
-    expect(r.nav).toBe(a); expect(tab).toEqual({ kind: 'session', ref: 's1' }); expect(r.layout).toBeUndefined();
+    expect(r.nav).toBe(a); expect(tab).toEqual({ kind: 'session', ref: 's1' });
   });
   it('open: a seat tab for a seat', () => {
     expect(applied({ type: 'open', id: 'rig/dev' }, ctx({ seat: true })).tab).toEqual({ kind: 'seat', ref: 'rig/dev' });
@@ -46,10 +46,6 @@ describe('routeNav', () => {
     expect(applied({ type: 'home', project: 'p1' })).toMatchObject({ r: { nav: { type: 'filter', project: 'p1' } }, tab: ATELIER_TAB });
     const n = applied({ type: 'home' });
     expect(n.r.nav).toBeUndefined(); expect(n.tab).toEqual(ATELIER_TAB);
-  });
-  it('tasks (« Voir dans Tâches »): the Tasks view shown, never toggled off, on the task named, else its list (#40 D3)', () => {
-    expect(routeNav({ type: 'tasks', task: 't-12' }, ctx())).toEqual({ layout: { type: 'showView', view: 'tasks' }, tasks: { task: 't-12' } });
-    expect(routeNav({ type: 'tasks' }, ctx())).toEqual({ layout: { type: 'showView', view: 'tasks' }, tasks: { task: null } });
   });
   it('settings', () => {
     const a: NavAction = { type: 'settings', section: 'sounds' };

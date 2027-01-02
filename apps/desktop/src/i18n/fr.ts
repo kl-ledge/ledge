@@ -1031,9 +1031,8 @@ export const fr = {
     titleEmpty: 'Donnez un titre au signalement.',
     logStale: 'L’extrait du journal a été mis à jour : relisez-le, puis créez l’issue.',
     failed: (why: string) => `Le signalement n’est pas parti : ${why}`, silent: 'le daemon n’a pas répondu.', stale: 'ce signalement n’est plus ouvert.', invalid: 'le daemon l’a refusé.',
-    agentBug: (n: string) => `${n} signale un bug`, agentIdea: (n: string) => `${n} propose une idée`, from: 'session', proj: 'projet',
-    approve: 'Créer l’issue', edit: 'Modifier avant', ignore: 'Ignorer', pill: 'signalement',
-    agentWhy: 'Rien ne part sur GitHub sans votre clic. « Modifier avant » ouvre le formulaire prérempli.'
+    approve: 'Créer l’issue', edit: 'Modifier avant', ignore: 'Ignorer',
+    agentWhy: 'Rien ne part sur GitHub sans ton clic. « Modifier avant » ouvre le formulaire prérempli.'
   },
   broadcast: {
     project: 'Écrire à tout le projet…', selection: (n: number) => `Écrire aux ${n} sessions…`, title: (label: string) => `Écrire à ${label}`,
@@ -1051,7 +1050,7 @@ export const fr = {
     outro: 'Ctrl / ⌘ K ouvre la recherche depuis n’importe quelle vue. Y et N n’agissent que sur la demande épinglée de la session ouverte, jamais pendant la saisie.',
     rows: [['Ctrl / ⌘ K','Rechercher et ouvrir une session'],['Ctrl ,','Ouvrir les réglages'],['Alt 1…9','Accès direct aux sessions principales'],['Alt ← / →','Session précédente / suivante'],['J / K ou ↓ / ↑','Parcourir les sessions (Atelier)'],['Entrée','Ouvrir la session sélectionnée'],['← / →','Plier / déplier un projet (barre latérale)'],['Alt ↑ / ↓','Monter / descendre la session ou le projet (barre latérale)'],['Alt Début','En haut du projet, ou de la liste (barre latérale)'],['E','Archiver la session sélectionnée'],['H','Masquer ce qui est fini, ou tout afficher (barre latérale)'],['Ctrl ⇧ E','Aller à la barre latérale'],['Ctrl N ou N','Nouvelle session'],['+ / −','Zoomer / dézoomer l’Atelier'],['0','Ajuster l’Atelier à l’écran'],['Ctrl + molette / pincer','Zoomer sous le pointeur ou les doigts'],['Espace + glisser','Déplacer la vue'],['R','Écrire une réponse à l’agent'],['Y / N','Autoriser / refuser la demande en attente'],['1…9','Choisir une réponse proposée'],['J / K','Fichier suivant / précédent (onglet Modifications)'],['Ctrl `','Basculer entre le fil et l’écran de l’agent, le clavier suit'],['Maj + glisser, puis Ctrl C','Copier depuis un terminal'],['Échap','Fermer le menu ou la fenêtre, ou revenir en arrière (détail d’une tâche, filtre de l’Atelier)'],['?','Afficher ces raccourcis']] as ReadonlyArray<readonly [string, string]>,
     /** Interface IDE only: the tab keys (VS Code's), after the others. */
-    ide: { title: 'Onglets et groupes', rows: [['Ctrl W','Fermer l’onglet, ou le groupe vide'],['Ctrl ⇧ T','Rouvrir le dernier onglet fermé'],['Ctrl Tab / Ctrl ⇧ Tab','Onglet suivant / précédent du groupe'],['Ctrl Pg↓ / Pg↑','Onglet suivant / précédent du groupe'],['Ctrl 1…9','Aller au groupe N, depuis un terminal aussi'],['Ctrl ⇧ `','Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'],['Ctrl Alt ← / →','Déplacer l’onglet vers le groupe de gauche / de droite'],['Ctrl Alt ↑ / ↓','Déplacer l’onglet vers le groupe du haut / du bas'],['Ctrl \\','Diviser à droite'],['Ctrl B','Afficher / masquer la barre latérale'],['Ctrl J','Afficher / masquer le panneau du bas (terminaux)'],['Ctrl /','Ouvrir ou fermer Tâches']] as ReadonlyArray<readonly [string, string]> }
+    ide: { title: 'Onglets et groupes', rows: [['Ctrl W','Fermer l’onglet, ou le groupe vide'],['Ctrl ⇧ T','Rouvrir le dernier onglet fermé'],['Ctrl Tab / Ctrl ⇧ Tab','Onglet suivant / précédent du groupe'],['Ctrl Pg↓ / Pg↑','Onglet suivant / précédent du groupe'],['Ctrl 1…9','Aller au groupe N, depuis un terminal aussi'],['Ctrl ⇧ `','Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'],['Ctrl Alt ← / →','Déplacer l’onglet vers le groupe de gauche / de droite'],['Ctrl Alt ↑ / ↓','Déplacer l’onglet vers le groupe du haut / du bas'],['Ctrl \\','Diviser à droite'],['Ctrl B','Afficher / masquer la barre latérale'],['Ctrl J','Afficher / masquer le panneau du bas (terminaux)']] as ReadonlyArray<readonly [string, string]> }
   },
   tray: { open: 'Ouvrir Ledge Desktop', newSession: 'Nouvelle session', dnd: 'Ne pas déranger', dndOff: 'Réactiver les alertes', quit: 'Quitter Ledge Desktop' },
   notify: {
@@ -1141,46 +1140,28 @@ export const fr = {
     invalid: (name: string) => `Impossible de ranger ${name} : Ledge ne peut pas mémoriser ce dossier.`,
     unconfirmed: (name: string) => `${name} n'a pas été rangé : Ledge n'a pas confirmé. Réessayez.`
   },
-  /** A decision a session put to the user (`ledge task give ledge …`), answered from the Tasks view (task.answer). */
+  /** A decision a session put to the user (`ledge task give ledge …`), answered in its chat (task.answer). */
+  /** A request a session puts to the user, in its chat (docs/mockups/requests-in-chat). */
   decision: {
-    asks: (giver: string) => `${giver} attend votre décision`, answer: 'Répondre',
-    form: (title: string) => `Réponse à « ${title} »`, field: 'Votre réponse', placeholder: 'Écrivez votre réponse, ou choisissez une option…', options: 'Options proposées',
-    send: 'Envoyer la réponse', cancel: 'Annuler',
-    review: (giver: string) => `Votre réponse à ${giver}, telle qu’elle partira. Une réponse ne se reprend pas.`, confirm: 'Confirmer l’envoi', edit: 'Modifier', sending: 'Envoi…',
+    head: { question: 'te pose une question', free: 'te demande quelque chose', note: 'propose une note', flag: 'signale une note à revoir', report: 'signale un problème de Ledge' },
+    answer: 'Répondre', later: 'Plus tard', of: (n: number, total: number) => `${n} sur ${total}`,
+    options: 'Choix proposés', recommended: 'conseillé', send: 'Envoyer ce choix', sending: 'Envoi…',
+    field: (n: string) => `Ta réponse à ${n}`, placeholder: (n: string) => `Écris ta réponse à ${n}…`, other: (n: string) => `Ou écris une autre réponse à ${n}…`,
+    noImages: 'Une réponse part sans image : retire-la, ou choisis « Plus tard » pour l’envoyer dans un message.',
     failed: (reason: string) => `Réponse refusée : ${reason}`,
-    silent: 'Ledge n’a pas confirmé la réponse. Regardez la tâche avant de réessayer.',
+    silent: 'Ledge n’a pas confirmé la réponse. Regarde le fil avant de réessayer.',
+    gone: {
+      title: 'Déjà traitée ailleurs', answer: 'Ta réponse n’est pas partie. Ce que tu as écrit reste dans le champ.', note: 'Ton texte n’a pas été écrit dans la note :',
+      plain: 'Rien de plus n’a été envoyé.', close: 'Fermer'
+    },
+    /** The mark of a session that waits for an answer, in Projects and on its tab. */
+    waits: 't’attend', waitsTab: 'attend ta réponse',
     note: {
-      add: (giver: string, note: string) => `${giver} propose d’ajouter à la note ${note}`, create: (giver: string, note: string) => `${giver} propose une nouvelle note ${note}`,
-      flag: (giver: string, note: string) => `${giver} signale la note ${note} comme fausse ou périmée`, source: (s: string) => `Source : ${s}`,
+      heading: { add: (note: string) => `Ajouter à ta note « ${note} »`, create: (note: string) => `Créer la note « ${note} »`, flag: (note: string) => `Ta note « ${note} » serait fausse ou périmée` },
+      source: (s: string) => `Source : ${s.replace(/\.$/, '')}.`, why: 'Rien n’est écrit sans ton accord.',
       yes: 'Ajouter', edit: 'Modifier', no: 'Refuser', mark: 'Marquer à revoir', ignore: 'Ignorer', createYes: 'Créer la note', editYes: 'Ajouter ce texte', cancel: 'Annuler',
       field: 'Le texte ajouté sous « Ajouts »', titleField: 'Titre', whenField: 'Quand la lire', sending: 'Envoi…', failed: (reason: string) => `Refusé : ${reason}`
     }
-  },
-  /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
-  tasks: {
-    filters: 'États affichés', stage: { open: 'En attente', taken: 'En cours', closed: 'Terminées' }, giver: 'Donneur', anyGiver: 'Tous', ledge: 'Ledge', sessions: 'Les sessions', decisions: 'Décisions',
-    none: 'Aucune tâche.', result: 'Résultat', reason: 'Raison', log: 'Historique', from: (giver: string, owner: string) => `de ${giver} à ${owner}`, close: 'Fermer',
-    // Le panneau de droite de l'IDE (lot 12, docs/mockups/ledge-ide-tasks-history.html) : le retour du détail, les listes filtrée et en attente.
-    back: 'Tâches', noneFiltered: 'Aucune tâche avec ces filtres.', resetFilters: 'Revenir à la vue par défaut', allHidden: 'Tous les états sont masqués.',
-    noneLive: 'Rien en attente ni en cours.', seeClosed: (n: number) => `Voir les terminées (${n})`,
-    closedHidden: (n: number) => plural(n, `${n} tâche terminée masquée`, `${n} tâches terminées masquées`), showClosed: 'Afficher',
-    /** A question to the user: who it goes to, and its state. */
-    you: 'toi', seeRole: 'Voir le changement', yourAnswer: 'attend ta réponse',
-    connecting: 'Connexion au daemon local…', offline: 'Daemon local hors ligne : la liste est celle du dernier relevé.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
-    state: { open: 'en attente', taken: 'en cours', done: 'finie', refused: 'refusée', dropped: 'abandonnée' },
-    /** A task given to another machine (#81), on the giver's copy: no news while that machine's link is down, its result
-     *  probably lost past the 90 days the owner keeps a closed task, and when its state was last told. */
-    noNews: (m: string, since: string) => `sans nouvelles de ${m} depuis ${since}`,
-    lost: 'résultat probablement perdu',
-    seenAt: (when: string) => `état vu à ${when}`,
-    // « depuis le 1er sept. » already ends the sentence: no second full stop.
-    noNewsWell: (m: string, since: string) => `Sans nouvelles de ${m} depuis ${since.replace(/\.?$/, '.')} La tâche avance peut-être là-bas : son état se met à jour quand ${m} répond.`,
-    lostWell: (m: string, since: string) => `Sans nouvelles de ${m} depuis ${since.replace(/\.?$/, '.')} ${m} ne garde une tâche close que 90 jours : son résultat est probablement perdu. Le prochain lien le dira.`,
-    expiredLog: (m: string) => `expirée sur ${m} avant que son résultat te parvienne`,
-    /** A day before today: « 1er sept. » in a date, « le 1er sept. » after « depuis ». */
-    day: (d: Date) => `${d.getDate() === 1 ? '1er' : d.getDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][d.getMonth()]}`,
-    since: (day: string) => `le ${day}`
   },
   handover: {
     nearShort: (name: string, pct: number) => `${name} · contexte ${pct} %`, nearHint: 'limite proche', failedShort: (name: string) => `Relève de ${name} échouée`, retry: 'Réessayer',
@@ -1753,7 +1734,7 @@ export const fr = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · donnée par ${giver} · ${state}`,
-      state: { open: 'à prendre', taken: 'prise' }, seeTasks: 'Voir les tâches', pinned: 'Tâche en cours'
+      state: { open: 'à prendre', taken: 'prise' }, open: 'Ouvrir la tâche', chat: (n: string) => `Ouvrir le chat de ${n}`, pinned: 'Tâche en cours'
     },
     notice: {
       task: 'TÂCHE',
@@ -2011,8 +1992,6 @@ export const fr = {
     settingHint: 'Groupes d’onglets, panneaux et barre d’activité, à la manière de VS Code. L’ancienne interface reste disponible tant que l’aperçu dure.',
     settingOff: 'Interface IDE (aperçu) désactivée',
     /** The Rigs view (IDE lot 7b): the machine menu, its rows and their actions. */
-    // #40 D3 (docs/mockups/ledge-remove-chat-d1-d3-d6.html, card 5): the Tasks view of the activity bar.
-    tasksView: 'Tâches (Ctrl+/)', tasksOpen: (n: number) => plural(n, `${n} ouverte`, `${n} ouvertes`),
     rigsView: {
       seatBgTip: (n: number) => `Disponible · ${n} ${plural(n, 'sous-agent', 'sous-agents')} au travail`,
       launch: 'Lancer', launchTitle: 'Lancer un rig…', machine: (label: string) => `Machine : ${label}`, machines: 'Machines',

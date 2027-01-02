@@ -48,13 +48,20 @@ import { marksOf } from './markers';
 import { TodoBar } from './TodoBar';
 import { isNative } from '../term/mode';
 import type { TasksApi } from '../tasks/useTasksApi';
+import type { ReportHandlers } from '../report/ReportDecision';
+import { readDecision } from '../tasks/options';
+import { OpenCardContext } from './ChatCards';
+import { RequestCards } from './RequestCards';
+import { ANSWERED, useAnswered, useRequests } from './useRequests';
 import { useConversations } from './useConversations';
 import { atEnd, displayIds, exchanges, helperOf, pendingPlan, unreadFrom, type PlanDoc, type Segment } from './exchanges';
 import { DocumentsOpen, documentsOpenFor } from '../native/documents';
 
 export interface SessionPageProps {
-  /** Ledge's tasks (atelier rooms spec §3.5): the task pinned above the reply. */
+  /** Ledge's tasks (atelier rooms spec §3.5): the task pinned above the reply, and what this session put to the user. */
   tasksApi?: TasksApi;
+  /** What an agent's report needs to be answered from its chat. */
+  report?: ReportHandlers;
   /** The parent on a subagent's page. */
   session: Session;
   helper: Helper | null;
@@ -127,7 +134,8 @@ const RELIEF_ALERT = ['M12 3 2 20h20z', 'M12 10v4', 'M12 17h.01'];
 export function SessionPage(p: SessionPageProps): JSX.Element {
   const pack = usePack();
   const backdrop = useMemo(() => backdropOf(pack, p.session.tool, p.session.id) as CSSProperties | undefined, [pack, p.session.tool, p.session.id]);
-  const { session, helper, items, memory, compact = false } = p;
+  const { session, helper, memory, compact = false } = p;
+  const items = useAnswered(p.items, session, p.tasksApi?.tasks);
   const ide = p.ide || compact;
   const { t, lang } = useI18n();
   const th = t.session.thread;
@@ -141,7 +149,7 @@ export function SessionPage(p: SessionPageProps): JSX.Element {
   // What the last visit left, read once.
   const [memo] = useState(() => memory.get(key));
   const xs = useMemo(() => (items ? exchanges(items, helper?.id) : []), [items, helper?.id]);
-  const ids = useMemo(() => displayIds(xs), [xs]);
+  const ids = useMemo(() => displayIds(xs).filter(id => !id.startsWith(ANSWERED)), [xs]);
   // « Nouveau depuis votre dernière visite » : decided when the thread is first there, then frozen for the life of the page.
   const unread = useRef<string | null | undefined>(undefined);
   if (unread.current === undefined && items !== undefined) unread.current = unreadFrom(ids, memo.seen);
@@ -541,6 +549,12 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const machine = machineOf(session);
   // The session's current task (§3.5): the one it holds, taken first, the latest.
   const held = helper === null ? (p.tasksApi?.tasks ?? []).filter(x => x.owner === session.id && !taskClosed(x)).sort((a, b) => Number(b.state === 'taken') - Number(a.state === 'taken') || b.updatedAt.localeCompare(a.updatedAt))[0] : undefined;
+  const openCard = useContext(OpenCardContext);
+  const openHeld = held ? openCard({ kind: 'task', id: held.id }, session) : null;
+  // What the session put to the user. The agent's own tool waiting for a yes or a no goes first; offline, nothing can be answered.
+  const requests = useRequests({ session: session.id, tasksApi: p.tasksApi, memory, memoKey: key, off: helper !== null || archived || offline, held: shown !== undefined });
+  const requestCards = p.tasksApi ? <RequestCards session={session} requests={requests} api={p.tasksApi} report={p.report} /> : null;
+  const answering = requests.answering(requests.shown !== null && readDecision(requests.shown.text).options.length > 0);
   const since = whenOf(session, undefined, now, t.list.when).text;
   const waitedFor = whenOf(session, p.waits.get(session.id)?.since, now, t.list.when).text;
   const place = p.nav.place;
@@ -657,10 +671,12 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
             <div className="pinned-task" role="note" aria-label={t.session.heldTask.pinned} data-task={held.id}>
               <span className="kicker mono">{t.session.notice.task}</span>
               <span className="pinned-text">{t.session.heldTask.task(held.id, held.title, held.giverName, t.session.heldTask.state[held.state === 'taken' ? 'taken' : 'open'])}</span>
-              <button type="button" className="message-link" onClick={() => p.dispatch({ type: 'tasks', task: held.id })}>{t.session.heldTask.seeTasks}</button>
+              {openHeld && <button type="button" className="message-link" onClick={openHeld.run}>{openHeld.label ?? t.session.heldTask.open}</button>}
             </div>
           )}
-          {view === 'thread' && !archived && seat === null && <Reply session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
+          {/* An OMP seat has no field: what it put to the user (a report) is answered by its buttons all the same. */}
+          {view === 'thread' && !archived && seat !== null && requestCards && <div className="session-reply ide-reply">{requestCards}</div>}
+          {view === 'thread' && !archived && seat === null && <Reply request={requestCards} answering={answering} session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
             notify={p.notify} dispatch={p.dispatch} focusOnArrival={compact ? shown === undefined : place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!ide} ide={ide} compact={compact}
             bar={barInField ? sessionBar(true) : undefined}
             dock={!showDock && !showCommands ? undefined : compact

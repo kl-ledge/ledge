@@ -79,28 +79,18 @@ for (const lang of ['fr', 'en'] as const) for (const theme of ['dark', 'light'] 
       await expect(rigsIcon.locator('.ide-badge.amber')).toHaveText('1');
     });
 
-    test('D3, D5, D7: the Tasks view by Ctrl+/, its badge, a decision and a report; / does nothing', async ({ page }) => {
+    test('D5, D7: a decision and a report wait in their chats; the rows and Projects\' badge say so; no Tasks view', async ({ page }) => {
       await open(page, theme, lang);
-      const icon = bar(page).getByRole('button', { name: fr ? 'Tâches (Ctrl+/)' : 'Tasks (Ctrl+/)' });
-      await expect(icon.locator('.ide-badge.amber')).toHaveText('2');
-      await page.keyboard.press('/');
-      await expect(page.getByRole('complementary', { name: fr ? 'Tâches' : 'Tasks' })).toHaveCount(0);
-      await page.keyboard.press('Control+/');
-      const view = page.getByRole('complementary', { name: fr ? 'Tâches' : 'Tasks' });
-      await expect(view).toBeVisible();
-      await expect(view.locator('[data-task="r-4"]')).toContainText(fr ? 'signalement' : 'report');
-      await page.screenshot({ path: `${OUT}/tasks-${theme}-${lang}.png` });
-      await view.locator('[data-task="r-4"]').click();
-      await expect(view.getByRole('button', { name: fr ? 'Créer l’issue' : 'Create the issue' })).toBeVisible();
-      await view.screenshot({ path: `${OUT}/tasks-report-${theme}-${lang}.png` });
-      await page.keyboard.press('Escape');
-      await view.locator('[data-task="t-13"]').click();
-      await expect(view.getByRole('button', { name: fr ? 'Répondre' : 'Answer' })).toBeVisible();
-      await expect(view).toContainText(fr ? 'Nova attend votre décision' : 'Nova');
-      await view.screenshot({ path: `${OUT}/tasks-decision-${theme}-${lang}.png` });
-      // Ctrl+/ again: back to the view shown before.
-      await page.keyboard.press('Control+/');
-      await expect(view).toHaveCount(0);
+      const row = (name: RegExp) => page.locator('.st-row').filter({ has: page.getByRole('button', { name }) });
+      await expect(bar(page).getByRole('button', { name: fr ? /^Tâches/ : /^Tasks/ })).toHaveCount(0);
+      await expect(bar(page).getByRole('button', { name: fr ? 'Projets' : 'Projects', exact: true }).locator('.ide-badge.amber')).toHaveText('2');
+      for (const name of [/^Otto/, /^Nova/]) await expect(row(name)).toContainText(fr ? 't’attend' : 'waits for you');
+      await row(/^Otto/).getByRole('button', { name: /^Otto/ }).click();
+      await expect(page.locator('.rq').getByRole('button', { name: fr ? 'Créer l’issue' : 'Create the issue' })).toBeVisible();
+      await page.screenshot({ path: `${OUT}/chat-report-${theme}-${lang}.png` });
+      await row(/^Nova/).getByRole('button', { name: /^Nova/ }).click();
+      await expect(page.getByRole('region', { name: fr ? 'Nova te demande quelque chose' : 'Nova asks you for something' })).toContainText('captures/ ou docs/shots/ ? Les deux existent.');
+      await page.screenshot({ path: `${OUT}/chat-decision-${theme}-${lang}.png` });
     });
 
     test('D10: a failed handover on the tree row and the session page, « Réessayer »', async ({ page }) => {

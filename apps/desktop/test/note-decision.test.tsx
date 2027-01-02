@@ -16,12 +16,11 @@ const show = (t: ReturnType<typeof task>, reason?: string) => {
   return answerNote;
 };
 
-describe('NoteDecision (docs/mockups/ledge-brain-notes.html, part 1)', () => {
+describe('NoteDecision (docs/mockups/requests-in-chat)', () => {
   it('shows the fact and its source; « Ajouter » writes it as proposed, « Refuser » writes nothing', async () => {
     const answer = show(task({ kind: 'add', note: 'machines', fact: 'Le Pi a 906 Mo de RAM', source: 'free -h' }));
-    expect(screen.getByText('Nova propose d’ajouter à la note machines')).toBeVisible();
     expect(screen.getByText('Le Pi a 906 Mo de RAM')).toBeVisible();
-    expect(screen.getByText('Source : free -h')).toBeVisible();
+    expect(screen.getByText('Source : free -h. Rien n’est écrit sans ton accord.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(answer).toHaveBeenCalledWith('t000001', { yes: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Refuser' }));
@@ -42,7 +41,6 @@ describe('NoteDecision (docs/mockups/ledge-brain-notes.html, part 1)', () => {
     await waitFor(() => expect(answer).toHaveBeenCalledWith('t000001', { yes: true, title: 'Les bots de la tablette', when: 'un bot' }));
     cleanup();
     show(task({ kind: 'flag', note: 'reseau', fact: 'la box a changé' }), 'la tâche t000001 est déjà close (done)');
-    expect(screen.getByText('Nova signale la note reseau comme fausse ou périmée')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Marquer à revoir' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Refusé : la tâche t000001 est déjà close (done)');
     expect(screen.getByRole('button', { name: 'Ignorer' })).toBeVisible();

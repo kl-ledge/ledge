@@ -18,6 +18,10 @@ describe('loadLayout', () => {
     localStorage.setItem(KEY, 'not json');
     expect(loadLayout()).toEqual(base);
   });
+  it('a layout saved on the Tasks view, which is gone, opens on Projects', () => {
+    localStorage.setItem('ledge.ide.layout', JSON.stringify({ sideOpen: true, sideWidth: 300, sideView: 'tasks' }));
+    expect(loadLayout()).toMatchObject({ sideOpen: true, sideWidth: 300, sideView: 'projects' });
+  });
   it('round-trips through saveLayout', () => {
     const l: IdeLayout = { sideOpen: false, sideWidth: 300, sideView: 'rigs', bottom: true, bottomHeight: 320, right: false };
     saveLayout(l);
@@ -30,7 +34,6 @@ describe('layoutReducer', () => {
     expect(layoutReducer(base, { type: 'view', view: 'projects' }).sideOpen).toBe(false);
     const r = layoutReducer({ ...base, sideOpen: false }, { type: 'view', view: 'rigs' });
     expect(r).toMatchObject({ sideView: 'rigs', sideOpen: true });
-    expect(layoutReducer(base, { type: 'view', view: 'tasks' })).toMatchObject({ sideView: 'tasks', sideOpen: true });
   });
   it('drag clamps', () => {
     expect(layoutReducer(base, { type: 'drag', width: 90 }).sideWidth).toBe(120);

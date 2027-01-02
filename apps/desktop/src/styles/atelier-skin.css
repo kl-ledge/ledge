@@ -110,10 +110,6 @@
 :root[data-skin="atelier"] .r.action-row:not(:has(+ .action-row)) { margin-bottom: 4px; }
 
 /* The chat: rounder suggestions, the field as a pill, its send button round. */
-:root[data-skin="atelier"] .ledge-chat-panel .ledge-recent { border-radius: 14px !important; }
-:root[data-skin="atelier"] .ledge-chat-panel .ledge-field { height: 38px !important; padding-inline: 15px !important; border-radius: 19px !important; }
-:root[data-skin="atelier"] .ledge-chat-panel .ledge-field + .ledge-btn { width: 38px !important; height: 38px !important; border-radius: 50% !important; }
-:root[data-skin="atelier"] .ledge-chat-panel [data-question] { border-radius: 16px 16px 5px 16px !important; background: color-mix(in srgb, var(--at-coral) 15%, var(--at-side)) !important; }
 
 /* Every item of the status bar is a soft pill. */
 :root[data-skin="atelier"] .ide-status .footer-status > *, :root[data-skin="atelier"] .ide-status .ugroup, :root[data-skin="atelier"] .ide-status > button:not(.ide-status-wait) { height: 20px; padding: 0 9px; border-radius: 10px; background: var(--at-line); }
@@ -151,7 +147,7 @@
 :root[data-skin="atelier"] .model-badge, :root[data-skin="atelier"] .rtn-vars button, :root[data-skin="atelier"] .pe-branch, :root[data-skin="atelier"] .st-wt { border-radius: 7px; }
 :root[data-skin="atelier"] select.set-input, :root[data-skin="atelier"] .rtn-row { border-radius: 8px; }
 :root[data-skin="atelier"] .ide-bar-pill .tab-count { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; }
-/* Buttons and fields of the pages (MR et PR, Rig, OpenRig, Routines, the Tasks view, New session): one radius. */
+/* Buttons and fields of the pages (MR et PR, Rig, OpenRig, Routines, New session): one radius. */
 :root[data-skin="atelier"] .fg-btn, :root[data-skin="atelier"] .ide-rig-btn, :root[data-skin="atelier"] .rt-btn,
 :root[data-skin="atelier"] .ide-rigs-go button, :root[data-skin="atelier"] .ide-orp-launch, :root[data-skin="atelier"] .ide-abar-btn { border-radius: 8px !important; }
 :root[data-skin="atelier"] select.set-input { border: 1px solid var(--at-line2); }

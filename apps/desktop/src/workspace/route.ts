@@ -1,13 +1,11 @@
 import type { NavAction, NavState, RoleSpot, SectionId } from '../nav/state';
-import type { LayoutAction } from './layout';
 import type { OpenSession } from './openPrefs';
 import type { Tab, Workspace } from './model';
 import { openAs, type Intent } from './intent';
 import { ATELIER_TAB, SETTINGS_TAB, openrigTab } from './store';
 
-/** What an existing screen's NavAction means in the IDE: a nav change, a tab change, a panel change, and the Tasks view's task
- *  (#40 D3: `task` a task's detail, null its list). */
-export interface Routed { nav?: NavAction; ws?: (w: Workspace) => Workspace; layout?: LayoutAction; tasks?: { task: string | null } }
+/** What an existing screen's NavAction means in the IDE: a nav change, or a tab change. */
+export interface Routed { nav?: NavAction; ws?: (w: Workspace) => Workspace }
 
 /** `lastSettings`: the section the Settings tab was last left on; a `settings` action without a section (Ctrl+,, the gear) brings
  *  the tab back there, as the activity bar does, rather than on General. */
@@ -23,8 +21,6 @@ export function routeNav(a: NavAction, ctx: { isSeat(id: string): boolean; modal
       return { nav: a, ws: w => openAs(w, { kind: ctx.isSeat(a.id) ? 'seat' : 'session', ref: a.id, ...(view ? { view } : {}) }, a.where ?? ctx.openSession, how) };
     }
     case 'home': return { ...(a.project !== undefined ? { nav: { type: 'filter', project: a.project } as NavAction } : {}), ws: w => openAs(w, ATELIER_TAB, 'active', how) };
-    // « Tâches » is a view of the activity bar (#40 D3): shown, never toggled off, on the task named.
-    case 'tasks': return { layout: { type: 'showView', view: 'tasks' }, tasks: { task: a.task ?? null } };
     case 'settings': return { nav: a.section === undefined && ctx.lastSettings ? { ...a, section: ctx.lastSettings, ...(ctx.lastRole && { role: ctx.lastRole }) } : a, ws: w => openAs(w, SETTINGS_TAB, 'active', how) };
     case 'openrig': return { nav: a, ws: w => openAs(w, openrigTab(a.machine), 'active', how) };
     case 'escape': return ctx.modalOpen ? { nav: { type: 'modal', modal: null } } : {};

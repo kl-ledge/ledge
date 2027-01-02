@@ -109,7 +109,9 @@ import { LeaveRole } from './roles/LeaveRole';
 import { ATELIER_TAB, PRS_TAB, SETTINGS_TAB, createWorkspaceStore, loadWorkspace as loadIdeWorkspace, openrigTab, rigTab, useWorkspace } from './workspace/store';
 import { bootWorkspace, capture, loadBoot, loadDispositions, plan, saveCurrent, saveDispositions, signature, upsert, useCurrentDisposition, useDispositions } from './workspace/dispositions';
 import { layoutFor, loadLayout, saveLayout, type LayoutAction, type SideView } from './workspace/layout';
-import { DEFAULT_FILTERS, TasksView, tasksBadge, type ReportHandlers } from './tasks/TasksView';
+import { askersOf, taskPlace } from './tasks/requests';
+import { revealRequest } from './session/useRequests';
+import type { ReportHandlers } from './report/ReportDecision';
 import { agentTerminalTab, beside, changesBeside, close as dropTab, closeGroup, cycleTab, detachGroup, emptyProposals, find as findTab, focusGroup, focusNth, focused, keyOf, MAIN, move as moveTab, moveActive, moveActiveVertical, moveTo as moveTabTo, moveToWindow, open as openTab, pageMoves, pages, parseRigRef, pin, rigTabRef, sessionOf, reconcile as reconcileTabs, setView, split as splitGroup, windowOf, type Tab } from './workspace/model';
 import { hasTerminal, projectLabel, providerOf, tabAlert, tabView } from './workspace/sessionTab';
 import { ChangesTabLabel, SessionTabLabel, tabProjectColour } from './ide/SessionTabLabel';
@@ -152,6 +154,8 @@ const rootTermTheme = () => termTheme(getComputedStyle(document.documentElement)
 /** One log of the `rig` commands this Desktop ran per client, made once and disposed on unmount (the bottom panel's Output reads it). */
 /** How long applying a disposition waits for a machine's OpenRig to say which rigs it still has. */
 const RIG_READ_MS = 3_000;
+/** How long a link to a task not listed yet waits for the daemon's list. */
+const TASK_WAIT_MS = 4_000;
 
 function useRigOutputLog(client: DaemonClient) {
   const [log] = useState(() => createRigOutput(client));
@@ -258,6 +262,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const fleetProj = useMemo(() => fleetProjects(projects, remoteProjects), [projects, remoteProjects]);
   const treeProjects = fleetProj.view;
   const tasksApi = useTasksApi(fleetClient);
+  const tasksNow = useRef(tasksApi.tasks);
+  tasksNow.current = tasksApi.tasks;
+  // Who put a request to the user, answered in that session's chat (docs/mockups/requests-in-chat).
+  const askers = useMemo(() => askersOf(tasksApi.tasks), [tasksApi.tasks]);
   // Issue #9: the Desktop's version goes with a report (the daemon does not know it).
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
   useEffect(() => { void appVersion().then(setDesktopVersion, () => {}); }, []);
@@ -271,7 +279,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const asksKey = machines.filter(m => m.daemon?.openrigAsks).map(m => m.id).join('\n');
   const asksMachines = useMemo(() => (asksKey ? asksKey.split('\n') : []), [asksKey]);
   const asks = useOpenRigAsksAll(fleetClient, asksMachines);
-  // The local daemon's links to other machines (#81): whether a task given to one of them has news, in « Tâches ».
   const peer = usePeer(fleetClient, localMachine?.daemon?.peer === true);
   // The machines a sender's address may name, so its « voir son fil » finds the session there (#81).
   const namesKey = JSON.stringify([peer?.name, peer?.machines.map(p => [p.direction, p.address]), machines.map(m => [m.id, m.label])]);
@@ -314,9 +321,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const [openSession] = useOpenSession();
   const ideNow = useRef({ nav, openSession });
   ideNow.current = { nav, openSession };
-  // The Tasks view (#40 D3): the task whose detail replaces the list, and the list's filters, for this run only.
-  const [shownTask, setShownTask] = useState<string | null>(null);
-  const [taskFilters, setTaskFilters] = useState(DEFAULT_FILTERS);
   // What every child dispatches: the action routed (routeNav) to the navigation, the tabs and the panels. Stable, as the
   // reducer's own dispatch.
   // The section the Settings tab was last left on (set below, as the place changes): where Ctrl+, and the tab bring it back.
@@ -338,11 +342,31 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       how: clickIntent() });
     if (r.nav) navDispatch(r.nav);
     if (r.ws) wsStore.update(r.ws);
-    // A « Voir dans Tâches » that shows the Tasks view remembers the view it replaces, so Ctrl / goes back there (review-qa2, 2a).
-    if (r.layout?.type === 'showView' && r.layout.view === 'tasks') { const l = layoutNow.current; if (!(l.sideOpen && l.sideView === 'tasks')) beforeTasks.current = l.sideOpen ? l.sideView : null; }
-    if (r.layout) onLayout(r.layout);
-    if (r.tasks) setShownTask(r.tasks.task);
-  }, [wsStore, onLayout]);
+  }, [wsStore]);
+  // A link to a task: the chat of the session it concerns, a request of its unfolded there; the page that answers a role's or a
+  // routine's; the Atelier when no session here has to do with it.
+  const goTask = useCallback((id: string, from?: string) => {
+    const place = taskPlace(tasksNow.current.find(x => x.id === id), knownNow.current, from);
+    if (!place) return;
+    if (place.kind === 'role') dispatch({ type: 'settings', section: 'roles', role: place.task.role!.target });
+    else if (place.kind === 'routine') setLayout(l => (l.sideOpen && l.sideView === 'routines' ? l : layoutFor(l, { type: 'view', view: 'routines' }, window.innerWidth)));
+    else if (place.kind === 'atelier') dispatch({ type: 'home' });
+    else {
+      if (place.request) revealRequest(tasksNow.current, place.request.id);
+      dispatch({ type: 'open', id: place.session.id });
+      if (place.request) wsStore.update(w => setView(w, keyOf(sessionTab(place.session)), 'thread'));
+    }
+  }, [dispatch, wsStore]);
+  // A task the island names before the daemon has listed the tasks: its chat opens once they are there, else the Atelier.
+  const [awaitedTask, setAwaitedTask] = useState<string | null>(null);
+  const awaitedHere = awaitedTask !== null && tasksApi.tasks.some(x => x.id === awaitedTask);
+  useEffect(() => {
+    if (awaitedTask === null) return;
+    const go = () => { setAwaitedTask(null); goTask(awaitedTask); };
+    if (awaitedHere) { go(); return; }
+    const late = setTimeout(go, TASK_WAIT_MS);
+    return () => clearTimeout(late);
+  }, [awaitedTask, awaitedHere, goTask]);
   // The bottom panel: its terminals and its tab, for this run only (R15).
   const [panelStore] = useState(() => createPanelStore());
   const panel = usePanel(panelStore);
@@ -421,6 +445,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   useEffect(() => onOpenTarget(raw => asPreview(() => {
     const target = parseTarget(raw);
     if (target?.kind === 'terminal') showTerminal(target.id);
+    else if (target?.kind === 'task') { if (tasksNow.current.some(x => x.id === target.id)) goTask(target.id); else setAwaitedTask(target.id); }
     else if (target?.kind === 'ask' || target?.kind === 'requests') {
       // A rig's question from the island: the sidebar's OpenRig menu, and the Missions board, whose « À toi » holds the requests
       // (#194), on the ask's machine (the local one for « requests »).
@@ -440,7 +465,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       wsStore.update(w => openAs(w, { kind: 'routine', ref: `${target.machine}:${target.id}` }));
     }
     else if (target) dispatch(targetAction(target));
-  })), [showTerminal, wsStore]);
+  })), [showTerminal, wsStore, goTask]);
   // The Atelier in its own window (#21): what it opens shows here, this window brought forward; its closing gives it back.
   // The tray speaks the app's language and names the way back from do not disturb.
   const [dnd] = useDnd();
@@ -507,7 +532,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const front: Tab | undefined = focused(ws).tabs[focused(ws).active];
   // Issue #9: the session in front, on this machine, whose tool a report attaches.
   const reportSession = (() => { if (front?.kind !== 'session' && front?.kind !== 'seat') return undefined; const o = splitId(front.ref); return o?.machine === 'local' ? o.id : undefined; })();
-  const reportCreated = (n: number, url: string | undefined) => notify(t.report.created(n), url ? { label: t.report.open, run: () => openUrl(url), tone: 'ok', undo: false } : undefined);
   const frontKey = front ? keyOf(front) : null;
   const lastOpenRig = useRef(new Map<string, { section?: OpenRigSection; role?: string; seat?: string }>());
   if (place.kind === 'settings') { lastSettings.current = place.section; lastRole.current = place.role; }
@@ -546,6 +570,10 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // Putting an agent away: drag and drop or « Ranger dans… » write a folder rule; the toast says how it went.
   const { notice, action: noticeAction, mark: noticeMark, notify, act: toastAct, undo } = useToast();
   // The mockup gestures' toast and workspace (ouvrir les maquettes), for the session's tab, the preview and the mission card.
+  const reportCreated = useCallback((n: number, url: string | undefined) => notify(t.report.created(n), url ? { label: t.report.open, run: () => openUrl(url), tone: 'ok', undo: false } : undefined), [notify, t]);
+  // An agent's report (issue #9), answered from its chat.
+  const reportHandlers = useMemo((): ReportHandlers => ({ client: fleetClient, desktop: desktopVersion, onEdit: task => dispatch({ type: 'modal', modal: { kind: 'report', task } }), onCreated: reportCreated, onOpenUrl: url => { void openUrl(url); } }),
+    [fleetClient, desktopVersion, dispatch, reportCreated]);
   const mockupsEnv = useMemo(() => ({ notify, store: wsStore }), [notify, wsStore]);
   // Windows without WSL: the daemon Desktop runs on this PC, its notice above the editor and « Ledge a redémarré » when it is back.
   const nativeDaemon = useNativeDaemon(() => notify(t.native.restarted, undefined, 'ok'));
@@ -683,7 +711,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   const memory = useRef(createSessionMemory()).current;
   const session = place.kind === 'session' ? known.find(s => s.id === place.id) ?? null : null;
   // The popup's page: what it takes from the app, the same object while nothing in it changes.
-  const chatPage = useMemo(() => ({ client: fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, prefs: sessionPrefs, setPrefs: setSessionPrefs }), [fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, sessionPrefs, setSessionPrefs]);
+  const chatPage = useMemo(() => ({ client: fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, report: reportHandlers, prefs: sessionPrefs, setPrefs: setSessionPrefs }), [fleetClient, dispatch, decisions, waits, memory, notify, tasksApi, reportHandlers, sessionPrefs, setSessionPrefs]);
   /** What the Atelier's popup shows, while the Atelier is the tab in front. */
   const popupChat = useRef<PopupChatNow | null>(null);
   /** The detached windows open now. */
@@ -800,8 +828,6 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   shellsNow.current = { rows: shellRows, avail, notify };
   const opening = useRef(0);
   const layoutNow = useRef(layout);
-  /** The sidebar's view before Ctrl / showed Tasks, null when it was closed (#40 D3). */
-  const beforeTasks = useRef<SideView | null>(null);
   layoutNow.current = layout;
   const focusShell = useRef<string | null>(null);
   const claimFocus = useCallback((id: string) => { if (focusShell.current !== id) return false; focusShell.current = null; return true; }, []);
@@ -870,14 +896,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   }, [termStore, wsStore, panelStore, t]);
   // The pairing dialog, like a confirmation, owns the keyboard while it shows (it takes Escape itself, before this listener).
   // The tab keys (VS Code's): Ctrl W closes the focused group's active tab (remembered for Ctrl Shift T), or the group when empty.
-  // Ctrl+B and Ctrl+J toggle the sidebar and the bottom panel; Ctrl+/ shows the Tasks view (#40 D3).
-  const ideKeys = useMemo((): IdeKeys => ({ tasks: () => {
-    // Ctrl / (#40 D3): the Tasks view; on it, back to the view shown before (the sidebar closed again if it was).
-    const l = layoutNow.current;
-    if (l.sideOpen && l.sideView === 'tasks') { const back = beforeTasks.current; onLayout(back ? { type: 'showView', view: back } : { type: 'show', panel: 'side', on: false }); return; }
-    beforeTasks.current = l.sideOpen ? l.sideView : null;
-    onLayout({ type: 'showView', view: 'tasks' });
-  }, toggle: (panel: 'side' | 'bottom') => { onLayout({ type: 'toggle', panel }); }, split: () => wsStore.update(w => splitGroup(w, w.focus)), newSessionAnywhere: true as const,
+  // Ctrl+B and Ctrl+J toggle the sidebar and the bottom panel.
+  const ideKeys = useMemo((): IdeKeys => ({ toggle: (panel: 'side' | 'bottom') => { onLayout({ type: 'toggle', panel }); }, split: () => wsStore.update(w => splitGroup(w, w.focus)), newSessionAnywhere: true as const,
     closeTab: () => { const g = focused(wsStore.get()); const tab = g.tabs[g.active]; if (tab) wsStore.close(keyOf(tab)); else wsStore.update(w => closeGroup(w, g.id)); },
     reopenTab: () => wsStore.reopen(t => keepTabNow.current(t)),
     cycleTab: step => wsStore.update(w => cycleTab(w, w.focus, step)),
@@ -1014,17 +1034,22 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   // `routine`), the session each wakes, and what its page tells the app (unsaved changes, the close question).
   const routines = useRoutines(fleet);
   const routineProposals = useMemo(() => proposalsOf(tasksApi.tasks), [tasksApi.tasks]);
-  // An agent's report (issue #9), answered from the Tasks view (#40 D5).
-  const reportHandlers: ReportHandlers = { client: fleetClient, desktop: desktopVersion, onEdit: task => dispatch({ type: 'modal', modal: { kind: 'report', task } }), onCreated: reportCreated, onOpenUrl: url => { void openUrl(url); } };
   const homeOf = (m: string) => machines.find(x => x.id === m)?.daemon?.home;
   const routineSession = (r: FleetRoutine) => sessionOfRoutine(r, known, homeOf(r.machineId));
   const routineTab = (ref: string): Tab => ({ kind: 'routine', ref });
   const openRoutineRef = (ref: string, where?: 'right') => wsStore.update(w => openAs(w, routineTab(ref), where));
   // What a card of a thread opens: a routine's page, a request's.
   const openCard = useCallback<OpenCard>((target, session) => {
+    if (target.kind === 'task') {
+      // The tasks listed are this PC's: the same id on another machine is another task.
+      const task = (session.machineId ?? 'local') === 'local' ? tasksApi.tasks.find(x => x.id === target.id) : undefined;
+      const place = task ? taskPlace(task, knownNow.current, session.id) : null;
+      if (!place) return null;
+      return { run: () => goTask(target.id, session.id), label: place.kind === 'atelier' ? t.ide.palette.commands.atelier : place.kind === 'chat' ? t.session.heldTask.chat(place.session.name) : t.session.heldTask.open };
+    }
     const tab = cardTab(target, session, routines, forge.listed);
-    return tab && (() => wsStore.update(w => openAs(w, tab)));
-  }, [routines, forge.listed, wsStore]);
+    return tab && { run: () => wsStore.update(w => openAs(w, tab)) };
+  }, [routines, forge.listed, wsStore, tasksApi.tasks, goTask, t]);
   const showRoutinesView = () => { if (!(layout.sideOpen && layout.sideView === 'routines')) onLayout({ type: 'view', view: 'routines' }); };
   const routineActions = useRoutineActions(fleet, t.routines, notify, ref => { showRoutinesView(); openRoutineRef(ref); }, routines, (r, path) => homeLabel(path, homeOf(r.machineId)));
   const runRoutine = (r: FleetRoutine) => { const s = routineSession(r); routineActions.run(r, r.target.name, !!s && !s.offline && s.state !== 'exited'); };
@@ -1132,19 +1157,19 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
   };
   // The IDE shell: the pieces, in tabs and panels.
   const ideShell = (() => {
-    const waiting = waitingSessions(sessions, waits);
-    // Projects' badge (#40 D7): the sessions waiting, red for an approval, else amber for a question; the routines have their own.
-    const badge = { perm: waiting.filter(s => dotOf(s) === 'approval').length, ask: waiting.filter(s => dotOf(s) === 'question').length };
+    const waiting = waitingSessions(sessions, waits, askers);
+    // Projects' badge (#40 D7): the sessions waiting, red for an approval, else amber for a question or a request; the routines have their own.
+    const badge = { perm: waiting.filter(s => dotOf(s) === 'approval').length, ask: waiting.filter(s => dotOf(s) !== 'approval').length };
     const label = (tab: Tab): ReactNode => (tab.kind === 'session' || tab.kind === 'seat'
       ? <SessionTabLabel session={known.find(s => s.id === tab.ref)} tab={tab} title={title(tab)} client={fleetClient}
-        colour={tabProjectColour(known.find(s => s.id === tab.ref), projects, tabColour)}
+        asked={askers.has(tab.ref)} colour={tabProjectColour(known.find(s => s.id === tab.ref), projects, tabColour)}
         helper={nav.place.kind === 'session' && nav.place.id === tab.ref && nav.place.helper ? { id: nav.place.helper } : null} />
       : tab.kind === 'changes' || (tab.kind === 'terminal' && sessionOf(tab) !== null) ? <ChangesTabLabel session={known.find(s => s.id === sessionOf(tab))} title={title(tab)} />
       : tab.kind === 'pr' ? <IdePrTabLabel pr={prOf(tab.ref)} title={title(tab)} />
       : tab.kind === 'routine' ? <RoutineTabLabel title={title(tab)} dirty={dirtyRoutines.has(keyOf(tab))} />
       // The title in `.tab-name`, as every other label: what a preview's italic applies to.
       : <span className="tab-name" {...(shellTip(tab) ? { title: shellTip(tab) } : {})}>{title(tab)}</span>);
-    const alert = (tab: Tab) => (tab.kind === 'session' || tab.kind === 'seat' ? tabAlert(known.find(s => s.id === tab.ref)) : null);
+    const alert = (tab: Tab) => (tab.kind === 'session' || tab.kind === 'seat' ? tabAlert(known.find(s => s.id === tab.ref), askers.has(tab.ref)) : null);
     // From a session's page, in its tab or in the Atelier's popup: its shell in the bottom panel, its changes beside the tab it was asked from.
     const shellOf: NonNullable<ComponentProps<typeof SessionPlace>['onShell']> = (s, intro) => { const at = sessionShell(s, machines); panelShell(at.kind, false, { dir: at.dir, intro: intro(at) }); };
     const changesFrom = (tab: Tab, s: Session, path?: string) => {
@@ -1157,7 +1182,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
         const s = known.find(x => x.id === tab.ref);
         if (!s) return null;
         const tp = prefsOfTab(tab, s);
-        return <SessionPlace client={fleetClient} session={s} nav={tnav} dispatch={dispatch} decisions={decisions} waits={waits} memory={memory} notify={notify} actions={actions} tasksApi={tasksApi} onRename={sessionMenu.rename}
+        return <SessionPlace client={fleetClient} session={s} nav={tnav} dispatch={dispatch} decisions={decisions} waits={waits} memory={memory} notify={notify} actions={actions} tasksApi={tasksApi} report={reportHandlers} onRename={sessionMenu.rename}
           prefs={tp.prefs} setPrefs={tp.set} onRevealCurrent={() => setRevealCurrent(n => n + 1)} ide onShell={shellOf}
           project={projectLabel(s, projectName)} besideLink={changesBeside(ws, keyOf(tab))}
           mockupsLink={changesBeside(ws, keyOf(tab), 'mockups')}
@@ -1304,11 +1329,8 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
           onManage: () => dispatch({ type: 'settings', section: 'workspace' }), saveAsk }}
         notice={isNative() ? (needsNoWslBuild() ? <NoWslNotice /> : <NativeNotice state={nativeDaemon} />) : tokenAbsence && <DaemonNotFound absence={tokenAbsence} />}
         prsFailing={prsFailing(forge.prs)} prsStatus={<IdePrsStatus prs={forge.prs} onShow={() => onTab(PRS_TAB)} />}
-        routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)} tasksBadge={tasksBadge(tasksApi.tasks)}
-        explorer={layout.sideView === 'tasks'
-          ? <TasksView api={tasksApi} task={shownTask} filters={taskFilters} onFilters={setTaskFilters} state={fleet.localSnapshot() === null ? 'connecting' : localDown ? 'offline' : 'ready'}
-              onShow={setShownTask} onRole={role => dispatch({ type: 'settings', section: 'roles', role })} report={reportHandlers} peer={peer} />
-          : layout.sideView === 'routines'
+        routinesBadge={routinesBadge(routines)} requestsBadge={openRequests(asks)}
+        explorer={layout.sideView === 'routines'
           ? <IdeRoutines routines={routines} proposals={routineProposals} sessionOf={routineSession} machines={routineMachines} dirLabel={(r, path) => homeLabel(path, homeOf(r.machineId))} current={front?.kind === 'routine' ? front.ref : null} lit={routinesLit}
               running={routineActions.running} connecting={routinesConnecting} offline={localDown}
               onOpen={r => { setRoutinesLit(new Set()); onTab(routineTab(routineRef(r))); }} onNew={() => openNewRoutine()}
@@ -1322,7 +1344,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
             actions={actions} decisions={decisions} waits={waits} menu={sessionMenu} notify={notify} {...(orderWriter ? { orderWriter } : {})} remote={sideRemote}
             broadcast={canBroadcast(machines)} broadcastSent={broadcastSent}
             onTerminal={sessionMenu.terminal} revealCurrent={revealCurrent}
-            tasksApi={tasksApi}
+            tasksApi={tasksApi} askers={askers}
             clock={routineClock} />
         }
         bottom={
@@ -1377,7 +1399,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
       {nav.modal?.kind === 'search' && (() => {
         // The IDE palette (lot 10, mockup `palItems`): the sessions and seats (`@`), the commands (`>`).
         const p = t.ide.palette.commands;
-        const waitingIds = new Set(waitingSessions(sessions, waits).map(s => s.id));
+        const waitingIds = new Set(waitingSessions(sessions, waits, askers).map(s => s.id));
         const rows = known.map((s): PaletteSession => ({ kind: 'session', id: s.id, label: labelledName(s), waiting: waitingIds.has(s.id), run: () => dispatch({ type: 'open', id: s.id }),
           hint: s.rig ? s.rig.name : fleetView.archived.includes(s) ? t.ide.palette.archived(projectName(s)) : projectName(s) }));
         const cmd = (id: string, label: string, run: () => void, hint?: string): PaletteCommand => ({ kind: 'command', id, label, run, ...(hint ? { hint } : {}) });

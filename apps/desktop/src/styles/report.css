@@ -1,4 +1,4 @@
-/* Issue #9 (docs/mockups/ledge-report.html): « Signaler », its form, and an agent's report in the Tasks view (#40 D5). */
+/* Issue #9 (docs/mockups/ledge-report.html): « Signaler », its form, and what an agent's report attaches, in its chat. */
 .report-modal { width: min(640px, calc(100vw - 32px)); }
 .report-modal .modal-title h2 { display: flex; align-items: center; gap: 10px; }
 .rp { display: flex; flex-direction: column; min-height: 0; }
@@ -48,14 +48,3 @@
 .rp-fallback, .rp-foot .rp-error { flex-basis: 100%; margin: 0; font-size: 12.5px; }
 .rp-fallback { color: var(--warning); }
 .rp-foot .ledge-btn svg { margin-right: 4px; }
-
-/* An agent's report to approve (card 5). */
-.rd { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--destructive) 40%, var(--border)); border-radius: var(--radius-lg); }
-.rd-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-.rd-h b { font-weight: 600; }
-.rd-h small { color: var(--muted-foreground); font-size: 12px; }
-.rd-pill { margin-left: auto; padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--destructive) 50%, transparent); color: var(--danger-text); font-size: 11.5px; }
-.rd-title { font-size: 14px; font-weight: 600; }
-.rd-detail { margin: 0; font-size: 13px; color: var(--muted-foreground); white-space: pre-wrap; }
-.rd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rd-why { margin: 0; font-size: 12px; color: var(--muted-foreground); }

@@ -230,8 +230,6 @@ body.ide-resizing-y { cursor: row-resize; user-select: none; }
 .ide-free-shell > .terminal-screen { flex: 1; min-height: 0; }
 .ide-term > .ide-free-shell { flex: 1; height: auto; }
 
-/* The right panel (mockup `rightPanel()`): the docked chat, 300 px, no × (Ctrl+/ hides it). */
-
 /* A session tab (mockup `.tab`, `tabLabel()`): logo, name, >_, rig, state dot; the alert is a 2 px line under it. */
 /* Its content fills the tab's height and centres on it (mockup `.tab`: align-items center): dockview's part is a block. */
 .ide-dock .dv-tab > .dv-react-part { height: 100%; display: flex; align-items: center; }

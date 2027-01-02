@@ -40,10 +40,13 @@ export function hasTerminal(tab: Tab, s: Session | undefined): boolean {
   return (tab.kind === 'session' || tab.kind === 'seat') && !!s && tabView({ ...tab, view: 'terminal' }, s) === 'terminal';
 }
 
-/** The alert a tab carries: the state dot's approval or question; an offline session raises none. */
-export function tabAlert(s: Session | undefined): 'perm' | 'ask' | null {
+/** A tab's state dot: amber too when the session put a request to the user (`asked`), unless its own approval comes first. */
+export const tabDot = (s: Session, asked = false): ReturnType<typeof dotOf> => { const dot = dotOf(s); return asked && !s.offline && dot !== 'approval' ? 'question' : dot; };
+
+/** The alert a tab carries: its dot's approval or question; an offline session raises none. */
+export function tabAlert(s: Session | undefined, asked = false): 'perm' | 'ask' | null {
   if (!s) return null;
-  const dot = dotOf(s);
+  const dot = tabDot(s, asked);
   return dot === 'approval' ? 'perm' : dot === 'question' ? 'ask' : null;
 }
 

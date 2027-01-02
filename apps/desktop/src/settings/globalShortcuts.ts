@@ -73,8 +73,7 @@ const DESKTOP_KEYS: readonly [list: 'rows' | 'ide', index: number, combos: reado
   ['ide', 7, ['Ctrl Alt ArrowUp', 'Ctrl Alt ArrowDown']],
   ['ide', 8, ['Ctrl \\']],
   ['ide', 9, ['Ctrl B']],
-  ['ide', 10, ['Ctrl J']],
-  ['ide', 11, ['Ctrl /']]
+  ['ide', 10, ['Ctrl J']]
 ];
 
 /** The label of the row that already uses `combo` in Ledge (a fixed global shortcut, or a key of Ledge Desktop), as « Raccourcis

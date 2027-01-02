@@ -28,6 +28,7 @@ import { DictationTail } from '../voice/DictationTail';
 import { useDictation } from '../voice/useDictation';
 import { openMicPrivacy } from '../tauri/bridge';
 import { askAside, useAsking, useTakesAsides } from './asides';
+import type { Answering } from './useRequests';
 import { AdoptNote, useAdoptNoteShown } from './AdoptNote';
 
 export interface ReplyProps {
@@ -60,6 +61,10 @@ export interface ReplyProps {
   bar?: ReactNode;
   /** Active subagents tray docked above the reply field (docs/mockups/ledge-subagents-dock.html, Variant A). */
   dock?: ReactNode;
+  /** What the session put to the user (RequestCards), just above the field; null when there is nothing. */
+  request?: ReactNode;
+  /** The question the field answers: its text goes there as it is, never to the agent as a message. */
+  answering?: Answering | null;
 }
 
 /** What an interrupt gave back, once a field took it: a session open in a tab and in a popup has two, and one draft. */
@@ -69,7 +74,7 @@ const askedBack = new Map<string, object>();
 
 /** The reply area under the thread (session.tsx `replyArea`): the active subagents dock, the pinned request, then the field, or a note saying why
  *  there is none (offline, read only, a subagent's page). The draft lives in the shell's memory, written at each keystroke. */
-export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock }: ReplyProps): JSX.Element {
+export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock, request, answering: asked = null }: ReplyProps): JSX.Element {
   const { t } = useI18n();
   const tp = t.session.pending;
   const tr = t.session.reply;
@@ -83,6 +88,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const sort = pending ? sortOf(pending) : null;
   const canAct = !offline && !readOnly && !helper;
   const busy = decisions.busy(session.id);
+  const answering = canAct && !pending ? asked : null;
 
   // Read from the memory itself: the same session may have another field open (a tab and the Atelier's popup).
   const draft = useSyncExternalStore(useCallback(fn => memory.subscribe(key, fn), [memory, key]), () => memory.get(key).draft);
@@ -116,14 +122,14 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const text = draft.trim();
   // « /btw … » (#41): an aside, on a Claude Code session whose daemon takes them, with no request open (the field is then a note).
   const takesAsides = useTakesAsides(client, session);
-  const btw = ide && takesAsides && canAct && !pending && /^\/btw(\s|$)/.test(text);
+  const btw = ide && takesAsides && canAct && !pending && !answering && /^\/btw(\s|$)/.test(text);
   // « !… » (docs/mockups/ledge-shell-mode.html): the harness's own shell mode, on Claude Code and Codex, with no request open.
   // The text goes as typed; the harness runs it without the model and keeps its output in the agent's context.
-  const shell = ide && (session.tool === 'claude' || session.tool === 'codex') && canAct && !pending && draft.startsWith('!');
+  const shell = ide && (session.tool === 'claude' || session.tool === 'codex') && canAct && !pending && !answering && draft.startsWith('!');
   // While an aside of the session is answered, its daemon takes no other text: send waits (stopping does not).
   const asking = useAsking(session.id);
   // The « / » list (lot 1: Claude Code), only where the field sends an instruction: no request waiting, the session drivable.
-  const slashTool = session.tool === 'claude' && canAct && !pending;
+  const slashTool = session.tool === 'claude' && canAct && !pending && !answering;
   const query = slashTool ? slashQuery(draft) : null;
   const [dismissed, setDismissed] = useState<string | null>(null);
   // Two fields may show one draft (a tab and the Atelier's popup): the list opens where the keyboard is.
@@ -159,7 +165,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   // OMP is driven over its protocol: what is typed while it works is queued for the turn's end, or redirects the turn now, and
   // « Interrompre » is its own command (spec 2026-10-20 §3.2).
   const native = isNative(session) && !offline;
-  const working = native && session.state === 'working' && !pending;
+  const working = native && session.state === 'working' && !pending && !answering;
   const stoppable = native && (session.state === 'working' || session.state === 'waiting_input' || session.state === 'waiting_permission');
   // Any other harness at work is interrupted from the round button (in an IDE tab), as the session bar did it.
   const interruptible = !native && !offline && !readOnly && !isArchived(session) && session.state === 'working';
@@ -200,6 +206,8 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
     sendReply(true);
   };
   const submit = () => {
+    // An answer goes to Ledge, not to the agent: it does not wait for an aside. Images would be left behind, so it waits for them.
+    if (answering) { if (text && !withImages && !answering.sending) answering.send(text); return; }
     if (asking) return;
     if (btw) {
       const question = asideQuestion(text);
@@ -300,14 +308,14 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
 
   const name = session.name;
   // #44 (docs/mockups/ledge-closed-reply.html, A): a shut field invites nothing; the hint under it says why, alone.
-  const placeholder = shut ? '' : working ? tr.placeholder.queued(name) : sort === 'plan' ? tr.placeholder.plan : sort === 'approval' ? tr.placeholder.approval : sort === 'question' ? tr.placeholder.question(name)
+  const placeholder = answering ? (answering.options ? t.decision.other : t.decision.placeholder)(answering.asker) : shut ? '' : working ? tr.placeholder.queued(name) : sort === 'plan' ? tr.placeholder.plan : sort === 'approval' ? tr.placeholder.approval : sort === 'question' ? tr.placeholder.question(name)
     : session.state === 'exited' || (session.state === 'idle' && !isBusy(session)) ? tr.placeholder.done(name)
     : ide ? (session.rig ? t.ide.replyPlaceholderSeat(name) : t.ide.replyPlaceholder(name)) : tr.placeholder.idle(name);
   // In the IDE only the hints that give a reason (why the field is shut, why Enter will not send, what is under way) or say
   // what Enter does when it does not plainly send: a refusal's note, a plan's revision, a queued turn, a slash command.
-  const reason = asking || (!btw && !!(stopping || (chosen && !pending) || bare || (withImages && pending) || askCard || optionsOnly || noteless || tooLong
+  const reason = answering ? withImages || stopping : asking || (!btw && !!(stopping || (chosen && !pending) || bare || (withImages && pending) || askCard || optionsOnly || noteless || tooLong
     || (isNote && text) || (working && text)));
-  const hint = asking && !stopping ? tr.asideWait(name) : stopping ? tr.stopping
+  const hint = answering && withImages ? t.decision.noImages : asking && !answering && !stopping ? tr.asideWait(name) : stopping ? tr.stopping
     : chosen?.blocked && !pending ? <span className="slash-warn">{t.session.slash.blocked[chosen.blocked]}</span>
     : bare ? <span className="slash-warn">{t.session.slash.bare(chosen!.name)}</span>
     : chosen && !pending ? <><Kbd>↵</Kbd> {t.session.slash.sends(name)}</>
@@ -321,6 +329,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
     <div className={cls('reply-area session-reply', ide && 'ide-reply')}>
       {dock}
       {pending && <PendingCard pending={pending} asker={asker} since={since} actions={actions} relay={helper ? session.name : null} onReadPlan={onReadPlan} onTerminal={onTerminal} />}
+      {request}
       {offline ? (
         <div className="reply-note offline">
           <Icon d={SHELL_ICONS.offline} size={15} />
@@ -357,8 +366,8 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
           onDrop={client && !shut ? e => { if (e.dataTransfer.files.length === 0) return; e.preventDefault(); images.add([...e.dataTransfer.files]); } : undefined}>
           {slashOpen && <SlashMenu id={listId} state={slash} query={query!} matches={matches} selected={selected} tool={toolName(session.tool)} name={name} onPick={pick} onHover={setSelected} />}
           {withImages && <div className="reply-chips"><AttachmentChips items={images.items} onRemove={images.remove} size={{ w: 72, h: 54 }} removeLabel={t.images.remove} lang={t.time.locale.startsWith('fr') ? 'fr' : 'en'} /></div>}
-          <textarea ref={input} rows={1} data-keep-scroll className={tail ? 'cw-dictating' : undefined} aria-label={tr.label} placeholder={placeholder} value={draft} disabled={shut}
-            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => setInField(true)} onBlur={() => setInField(false)}
+          <textarea ref={input} rows={1} data-keep-scroll className={tail ? 'cw-dictating' : undefined} aria-label={answering ? t.decision.field(answering.asker) : tr.label} placeholder={placeholder} value={draft} disabled={shut}
+            maxLength={isNote ? NOTE_MAX : undefined} onChange={e => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => { setInField(true); answering?.takeBack(); }} onBlur={() => setInField(false)}
             {...(slashTool ? { 'aria-autocomplete': 'list' as const, 'aria-expanded': listShown, ...(listShown ? { 'aria-controls': listId } : {}), ...(listShown && selected >= 0 ? { 'aria-activedescendant': slashOptionId(listId, selected) } : {}) } : {})} />
           {tail && <DictationTail field={input} value={draft} start={tail.start} end={tail.end} />}
           {ghost && !withImages && <div className="slash-ghost" aria-hidden="true"><span className="slash-ghost-typed">{draft}</span><span className="slash-ghost-hint">{ghost}</span></div>}
@@ -373,16 +382,18 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
                 : shell ? <span className="cw-btw-note cw-shell-note"><b>{t.session.thread.shell.tag}</b>{tr.shellNote(name)}</span>
                 : <span className="cw-bar-slot">{bar}</span>}
               <MicButton dictation={dictation} onOpenSettings={openDictationSettings} disabled={shut} />
+              {answering && <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" className="cw-answer" disabled={!text || withImages || answering.sending}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>}
               {/* One round button: it sends what is typed; with nothing typed it stops the agent at work (OMP: its own stop, which
                   gives its queue back, also while it waits). */}
               {!text && !withImages && client && ((stoppable && !askCard) || interruptible)
                 ? <button type="button" className="cw-send stop" disabled={stopping} onClick={stoppable ? stop : () => client.send({ type: 'session.interrupt', id: session.id })}
                     aria-label={stoppable ? (stopping ? tr.stopping : tr.stop(name)) : tr.interruptName(name)} title={stoppable ? tr.stopTitle : tr.interruptName(name)}>
                     {stopping ? <span className="reply-stop-spin" aria-hidden="true" /> : <i aria-hidden="true" />}</button>
-                : <button type="submit" className="cw-send" disabled={asking || (btw ? !asideQuestion(text) : (!text && !withImages) || shut || tooLong || busy || !imagesOk)}
+                : answering ? null : <button type="submit" className="cw-send" disabled={asking || (btw ? !asideQuestion(text) : (!text && !withImages) || shut || tooLong || busy || !imagesOk)}
                     aria-label={btw ? tr.askAside : shell ? tr.runShell : sort === 'approval' ? tr.denyWith : working ? tr.queue : tr.send} title={asking ? tr.asideWait(name) : btw ? tr.askAside : shell ? tr.runShell : undefined}><Icon d={ICONS.send.d} size={15} /></button>}
             </div>
-          ) : stoppable && client && !text && !askCard
+          ) : answering ? <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" disabled={!text || withImages || answering.sending}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>
+            : stoppable && client && !text && !askCard
             ? <Button variant="primary" size="icon" type="button" className="reply-stop" onClick={stop} disabled={stopping} aria-label={stopping ? tr.stopping : tr.stop(session.name)} title={tr.stopTitle}
                 style={{ width: 32, height: 32 }}>{stopping ? <span className="reply-stop-spin" aria-hidden="true" /> : <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor" /></svg>}</Button>
             : <Button variant="primary" size="icon" type="submit" aria-label={sort === 'approval' ? tr.denyWith : working ? tr.queue : tr.send}

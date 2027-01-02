@@ -12,7 +12,7 @@ import type { RenderChat, RenderPair } from './constellation/types';
 export interface PopupChatNow { session: Session; helper?: string; view: SessionView; onView(v: SessionView): void }
 
 /** What the session's page takes from the app, the same as in its tab. */
-export interface ChatPage extends Pick<WorkspaceProps, 'client' | 'dispatch' | 'decisions' | 'waits' | 'memory' | 'notify' | 'tasksApi'> {
+export interface ChatPage extends Pick<WorkspaceProps, 'client' | 'dispatch' | 'decisions' | 'waits' | 'memory' | 'notify' | 'tasksApi' | 'report'> {
   prefs: SessionPrefs; setPrefs(fn: (p: SessionPrefs) => SessionPrefs): void;
 }
 
