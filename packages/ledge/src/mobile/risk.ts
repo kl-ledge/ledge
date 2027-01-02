@@ -1,14 +1,14 @@
 import { homedir } from 'node:os';
 import { resolve, sep, join } from 'node:path';
-import type { Pending, Risk, RiskReason, Session } from '@ledge/protocol';
+import type { Pending, Risk, RiskNote, RiskReason, Session } from '@ledge/protocol';
 
-export interface RiskInput { kind: Pending['kind']; tool?: string; command?: string; text: string; cwd: string; source: Pending['source'] }
-export interface RiskVerdict { risk: Risk; reason: RiskReason }
+export interface RiskInput { kind: Pending['kind']; tool?: string; command?: string; text: string; cwd: string; source: Pending['source']; patch?: Pending['patch'] }
+export interface RiskVerdict { risk: Risk; reason: RiskReason; note?: RiskNote }
 
 /** Tools whose request text is a shell command. Codex's shell tool joins them only once a real capture is in `test/fixtures`. */
 export const SHELL_TOOLS: ReadonlySet<string> = new Set(['Bash']);
 
-const high = (reason: RiskReason): RiskVerdict => ({ risk: 'high', reason });
+const high = (reason: RiskReason, note?: RiskNote): RiskVerdict => ({ risk: 'high', reason, ...(note ? { note } : {}) });
 const low = (reason: RiskReason): RiskVerdict => ({ risk: 'low', reason });
 
 const inside = (cwd: string, p: string): boolean => {
@@ -19,12 +19,19 @@ const inside = (cwd: string, p: string): boolean => {
 
 function isSensitive(cwd: string, p: string): boolean {
   if (p.includes('~')) return true;
-  const full = resolve(cwd, p);
+  // Whatever the case: on a disk that ignores it, `.GIT` is `.git`.
+  const full = resolve(cwd, p).toLowerCase();
   const segs = full.split(sep);
   if (segs.includes('.git') || segs.some(s => s.startsWith('.env'))) return true;
-  const home = homedir();
+  const home = homedir().toLowerCase();
   return [join(home, '.ssh'), join(home, '.ledge')].some(d => full === d || full.startsWith(d + sep));
 }
+
+/** A worktree an agent keeps under its own folder: a project like another, whose path names that folder all the same. */
+const AGENT_WORKTREE = /\/\.(claude|codex|cursor)\/worktrees\/[^/]+(?=\/)/g;
+/** What decides what an agent, its hooks, its MCP servers or the CI may run: changing it gives rights away, in any folder. */
+const SETTINGS = /\/(\.(claude|codex|cursor|gemini|agents|omp|husky|githooks|lefthook|github\/(workflows|actions))\/|\.(mcp|claude)\.json$|\.vscode\/tasks\.json$|\.gitlab-ci\.yml$|\.pre-commit-config\.ya?ml$|\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)$)/i;
+const isSettings = (cwd: string, p: string): boolean => SETTINGS.test(resolve(cwd, p).split(sep).join('/').replace(AGENT_WORKTREE, ''));
 
 const PUSH = /\bgit\s+push\b/;
 const DESTROYS = [/\brm\s+-\w*[rRf]/, /\bgit\s+reset\s+--hard\b/, /\bgit\s+clean\b/, /\bgit\s+branch\s+-D\b/, /\bgit\s+checkout\s+--\s/];
@@ -86,6 +93,13 @@ export function classify(input: RiskInput): RiskVerdict {
     if (paths.length === 0 || paths.some(p => /[,\n\r]/.test(p))) return high('unknown');
     if (paths.some(p => isSensitive(cwd, p))) return high('sensitive_path');
     if (paths.some(p => !inside(cwd, p))) return high('writes_outside_folder');
+    if (paths.some(p => isSettings(cwd, p))) return high('sensitive_path', 'settings');
+    if (tool === 'apply_patch') {
+      // Low only on the word of a hook that read the patch whole: none (an older hook, a request kept from before) is not that word.
+      if (input.patch === 'moves') return high('destroys', 'moves');
+      if (input.patch === 'deletes') return high('destroys');
+      if (input.patch !== 'edits') return high('unknown', 'unread');
+    }
     return low('edit_inside_folder');
   }
   if (kind !== 'permission') return high('unknown');
@@ -119,5 +133,5 @@ export function riskOf(s: Session): RiskVerdict | undefined {
   const p = s.pending;
   if (!p) return undefined;
   const command = commandOf(p);
-  return classify({ kind: p.kind, ...(p.tool ? { tool: p.tool } : {}), ...(command !== undefined ? { command } : {}), text: p.text, cwd: s.workdir ?? s.cwd, source: p.source });
+  return classify({ kind: p.kind, ...(p.tool ? { tool: p.tool } : {}), ...(command !== undefined ? { command } : {}), text: p.text, cwd: s.workdir ?? s.cwd, source: p.source, ...(p.patch ? { patch: p.patch } : {}) });
 }

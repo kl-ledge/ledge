@@ -876,6 +876,41 @@ describe('phone gateway: a high-impact accept carries a device assertion', () =>
     expect(g.dispatched.map(d => d.type === 'session.decide' && [d.id, d.decision])).toEqual([['a', 'deny'], ['b', 'accept']]);
   });
 
+  it.each([
+    ['a Claude Code command', 'claude', LS],
+    ['a Claude Code edit', 'claude', { kind: 'diff', tool: 'Edit', text: 'src/a.ts', source: 'hook' }],
+    ['a Codex command', 'codex', LS],
+    ['a Codex patch', 'codex', { kind: 'diff', tool: 'apply_patch', patch: 'edits', text: 'src/a.ts', source: 'hook' }],
+    ['an Antigravity command', 'agy', LS]
+  ] as [string, Session['tool'], Pending][])('« always » needs the device check even on a low request, which accept and deny do without: %s', async (_what, tool, p) => {
+    const { g, auth } = await enrolled();
+    for (const id of ['x', 'y', 'z']) g.sessions.set(id, mk(id, { tool, state: 'waiting_permission', pending: { ...p } }));
+    // A phone from before this check sends it bare: the reason is one it has words for, and « Allow » stays offered there.
+    const bare = decide('x', 'always', p);
+    g.send('dev1', bare);
+    await flush();
+    expect(last(g)).toEqual({ type: 'operation.result', op: bare.op, status: 'rejected', reason: 'assertion_invalid' });
+    expect(g.dispatched).toEqual([]);
+    const signed = decide('x', 'always', p);
+    const challenge = await challengeFor(g, 'x', p);
+    g.send('dev1', withAssertion(signed, auth.get(rp, challenge, { counter: 1 })));
+    await flush();
+    expect(last(g)).toEqual({ type: 'operation.result', op: signed.op, status: 'applied' });
+    g.send('dev1', decide('y', 'accept', p));
+    g.send('dev1', decide('z', 'deny', p));
+    await flush();
+    expect(g.dispatched.map(d => d.type === 'session.decide' && [d.id, d.decision])).toEqual([['x', 'always'], ['y', 'accept'], ['z', 'deny']]);
+  });
+
+  it('« always » from a device with no passkey is refused', async () => {
+    const g = setup();
+    const m = decide('b', 'always', LS);
+    g.send('dev1', m);
+    await flush();
+    expect(last(g)).toMatchObject({ op: m.op, status: 'rejected', reason: 'assertion_invalid' });
+    expect(g.dispatched).toEqual([]);
+  });
+
   it('auto mode always needs the device check, even on a low request; with it, the marker reaches the daemon', async () => {
     const { g, auth } = await enrolled();
     const low = { ...decide('b', 'accept', LS), toAuto: true };

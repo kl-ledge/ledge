@@ -54,10 +54,10 @@ describe('the decision footer of a wide screen (m1-a-toi.html §12)', () => {
 
   it('one row: Autoriser, Refuser, Toujours dans ce projet, then the keys', () => {
     opened();
-    expect(footer()).toEqual(['Autoriser', 'Refuser', 'Toujours dans ce projet', 'Y / N au clavier', 'Claude Code enregistre la règle dans les réglages du projet : elle vaut aussi pour ses prochaines sessions dans ce projet.', 'La décision sera transmise immédiatement au PC.']);
+    expect(footer()).toEqual(['Autoriser', 'Refuser', 'Toujours dans ce projet', 'Y / N au clavier', 'Claude Code enregistre la règle dans les réglages du projet : elle vaut aussi pour ses prochaines sessions dans ce projet.', 'La confirmation avec l’appareil est requise.', 'La décision sera transmise immédiatement au PC.']);
   });
 
-  it('Y allows, N refuses, « Toujours » sends `always`', () => {
+  it('Y allows, N refuses; « Toujours », which wants the device\'s check, sends nothing without one', () => {
     let t = opened();
     key('y');
     expect(t.of('session.decide')).toEqual([expect.objectContaining({ id: 'a', decision: 'accept' })]);
@@ -68,7 +68,7 @@ describe('the decision footer of a wide screen (m1-a-toi.html §12)', () => {
     document.body.innerHTML = '';
     t = opened();
     fireEvent.click(screen.getByRole('button', { name: 'Toujours dans ce projet' }));
-    expect(t.of('session.decide')).toEqual([expect.objectContaining({ decision: 'always' })]);
+    expect(t.of('session.decide')).toEqual([]);
   });
 
   it('never takes a letter typed in a field, nor one with a modifier, nor one while the decision goes', () => {

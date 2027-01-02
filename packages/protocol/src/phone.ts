@@ -90,6 +90,11 @@ export type Risk = z.infer<typeof RiskSchema>;
 export const RiskReasonSchema = z.enum(['question', 'read_only_command', 'edit_inside_folder', 'pushes', 'destroys', 'deploys', 'publishes', 'pipes_to_shell', 'network', 'writes_outside_folder', 'sensitive_path', 'unsafe_flag', 'shell_syntax', 'script', 'plan', 'unknown']);
 export type RiskReason = z.infer<typeof RiskReasonSchema>;
 
+/** What a reason leaves out, for the phone to say it: the settings of an agent or of the CI (`sensitive_path`), a file moved (`destroys`), a
+ *  patch not read whole (`unknown`). Apart from the reason, which an older phone refuses when it does not know it. */
+export const RiskNoteSchema = z.enum(['settings', 'moves', 'unread']);
+export type RiskNote = z.infer<typeof RiskNoteSchema>;
+
 /** A phone-made operation is named by a uuid it generates, so a retry after a lost connection is recognised. */
 export const OperationIdSchema = z.string().uuid();
 export type OperationId = z.infer<typeof OperationIdSchema>;
@@ -137,7 +142,7 @@ const sameTools: Same<keyof CapabilitiesByTool, Tool> = true;
 void sameTools;
 
 /** A request as the phone sees it: `key` covers its whole content (the phone sends it back as `expect`); `cut` says `body` was shortened. */
-export const PhonePendingSchema = PendingSchema.extend({ key: z.string().max(64), risk: RiskSchema, riskReason: RiskReasonSchema, cut: z.literal(true).optional() });
+export const PhonePendingSchema = PendingSchema.extend({ key: z.string().max(64), risk: RiskSchema, riskReason: RiskReasonSchema, riskNote: RiskNoteSchema.optional().catch(undefined), cut: z.literal(true).optional() });
 export type PhonePending = z.infer<typeof PhonePendingSchema>;
 
 /** What the phone's session carries of a model change (#58) that no session has: the daemon can switch it from a phone. */

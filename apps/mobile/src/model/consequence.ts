@@ -62,6 +62,10 @@ export function consequenceFor(item: InboxItem): Consequence | null {
       ? { title: c.forceTitle, body: c.forceBody(t.remote ? destination : undefined), destination }
       : { title: c.pushTitle, body: c.pushBody, destination };
   }
+  if (item.riskNote) {
+    const [title, body] = c.note[item.riskNote];
+    return { title, body };
+  }
   switch (reason) {
     case 'destroys': case 'deploys': case 'publishes': case 'pipes_to_shell': case 'network':
     case 'writes_outside_folder': case 'sensitive_path': case 'script': case 'plan': {

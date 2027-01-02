@@ -539,7 +539,12 @@ export const en: Copy = {
     sensitive_path: ['Touches a sensitive file', 'This file may hold secrets or sensitive configuration.'],
     script: ['Runs a script from the repository', 'It runs with this session\'s permissions and can change files or reach the network.'],
     plan: ['Approves a plan: the agent will move on to carrying it out', 'After your approval, the agent carries out the plan without asking again at each step.'],
-    unknown: ['Command Ledge cannot analyse', 'Ledge cannot tell what this command will do. Read it carefully before confirming.']
+    unknown: ['Command Ledge cannot analyse', 'Ledge cannot tell what this command will do. Read it carefully before confirming.'],
+    note: {
+      settings: ['Changes the settings of an agent or of the CI', 'They decide what the agents, their hooks, their MCP servers or the CI can run.'],
+      moves: ['Moves a file', 'It leaves its place and may replace a file that already has its new name.'],
+      unread: ['Change Ledge could not read in full', 'It may touch other files than those shown. Read it on the PC before confirming.']
+    }
   },
   risk: {
     badge: 'High impact'

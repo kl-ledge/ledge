@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { PhoneClientMessageSchema, PhoneServerMessageSchema, PhoneSessionSchema, UNTYPABLE, PHONE_PROTOCOL, OperationReasonSchema, SessionSchema, PAD_TIERS, PLAIN_MAX, padPlain, PushPayloadSchema, b64Max, ATTACHMENT_MAX, PREVIEW_MAX, TERM_INPUT_MAX, PhoneProjectSchema } from '../src/index.js';
+import { PhoneClientMessageSchema, PhoneServerMessageSchema, PhoneSessionSchema, UNTYPABLE, PHONE_PROTOCOL, OperationReasonSchema, SessionSchema, PAD_TIERS, PLAIN_MAX, padPlain, PushPayloadSchema, b64Max, ATTACHMENT_MAX, PREVIEW_MAX, TERM_INPUT_MAX, PhoneProjectSchema, PhonePendingSchema } from '../src/index.js';
 
 const OP = '123e4567-e89b-42d3-a456-426614174000';
 const expectKey = { kind: 'permission', text: 'Run ls', key: 'k1' };
@@ -74,6 +74,11 @@ describe('phone server messages', () => {
     expect(() => PhoneServerMessageSchema.parse({ type: 'session.pending', id: 's1', pending: { kind: 'plan', text: 'x', source: 'hook', key: 'k', risk: 'high', riskReason: 'plan', cut: true } })).not.toThrow();
     expect(() => PhoneServerMessageSchema.parse({ type: 'session.thread', id: 's1', items: [], cut: [], more: false })).not.toThrow();
     expect(() => PhoneServerMessageSchema.parse({ type: 'operation.result', op: OP, status: 'rejected', reason: 'confirm_required' })).not.toThrow();
+  });
+  it('a note on a risk that a newer PC sends and this phone does not know is left out, never the request', () => {
+    const p = { kind: 'diff', text: 'a.ts', source: 'hook', key: 'k', risk: 'high', riskReason: 'destroys' };
+    expect(PhonePendingSchema.parse({ ...p, riskNote: 'moves' }).riskNote).toBe('moves');
+    expect(PhonePendingSchema.parse({ ...p, riskNote: 'later' })).toMatchObject({ risk: 'high', riskNote: undefined });
   });
   it('keeps errors free of text', () => {
     expect(() => PhoneServerMessageSchema.parse({ type: 'error', code: 'invalid', request: 'x'.repeat(41) })).toThrow();

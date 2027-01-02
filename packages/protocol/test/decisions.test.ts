@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { alwaysScope, decisionScope, offers } from '../src/decisions.js';
+import { alwaysScope, decisionScope, offers, pendingKey } from '../src/decisions.js';
 import { ThreadItemSchema } from '../src/thread.js';
 import { SessionEventSchema } from '../src/messages.js';
 
@@ -62,5 +62,16 @@ describe('the decision card (issue #64)', () => {
     expect(terminal).toMatchObject({ terminal: true }); expect(terminal).not.toHaveProperty('decision');
     expect(SessionEventSchema.parse({ name: 'Decided', at, source: 'daemon', decision: 'deny', note: 'Keep dist' })).toMatchObject({ note: 'Keep dist' });
     expect(() => ThreadItemSchema.parse({ ...item, note: 'x'.repeat(4001) })).toThrow();
+  });
+});
+
+describe('pendingKey: what a Codex patch does', () => {
+  const patch = { kind: 'diff' as const, text: 'src/a.ts, src/b.ts', tool: 'apply_patch', source: 'hook' as const };
+  it('two patches on the same files that do not do the same have not the same key', () => {
+    expect(new Set([undefined, 'deletes', 'moves', 'unread'].map(m => pendingKey({ ...patch, ...(m ? { patch: m as 'moves' } : {}) }))).size).toBe(4);
+  });
+  it('a patch that only adds or changes, and any request without a mark, keep the key an older front computes', () => {
+    expect(pendingKey({ ...patch, patch: 'edits' })).toBe(pendingKey(patch));
+    expect(pendingKey(patch)).toBe('05cb172472a55e0d8f0d5386caf6');
   });
 });

@@ -32,7 +32,7 @@ import { agentWhere } from './where.js';
 import { routineLive, routinesOf, scheduleText, targetNames } from '../routine-text.js';
 import { liveConfigured } from '../daemon/browser/enable.js';
 
-import { cap, describeTool, INPUT_MAX, mappedOf, REPLY_MAX, str, toolCallEvent, trimInput, type MappedHook, type Payload } from './hookTool.js';
+import { cap, describeTool, INPUT_MAX, mappedOf, readPatch, REPLY_MAX, str, toolCallEvent, trimInput, type MappedHook, type Payload } from './hookTool.js';
 
 export { INPUT_MAX, REPLY_MAX, toolOutput, trimInput, type MappedHook } from './hookTool.js';
 
@@ -223,7 +223,10 @@ function mapEvent(eventName: string, p: Payload, at: string, launched: boolean):
       if (launched) return null;
       if (NON_TERMINAL_END_REASONS.has(str(p.reason) ?? '')) return null;
       return { name: 'SessionEnd', ...base, exitCode: null };
-    case 'PermissionRequest': return { name: 'PermissionRequest', ...base, tool, text: describeTool(tool, p.tool_input), ...call, ...transcript };
+    case 'PermissionRequest': {
+      const patch = tool === 'apply_patch' ? readPatch(str((p.tool_input as Payload | undefined)?.command) ?? '').patch : undefined;
+      return { name: 'PermissionRequest', ...base, tool, text: describeTool(tool, p.tool_input), ...(patch ? { patch } : {}), ...call, ...transcript };
+    }
     case 'PreToolUse': {
       // Codex's questions are always a form: their answers go as one message, a digit answers none of them.
       if (tool === ASYNC_ASK_TOOL) {

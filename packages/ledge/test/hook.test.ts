@@ -253,7 +253,7 @@ describe('mapHook codex', () => {
   it('maps an apply_patch PermissionRequest to the files it touches', () => {
     const command = '*** Begin Patch\n*** Update File: /home/dev/demo/README.md\n@@\n # demo\n+bye\n*** Add File: /home/dev/demo/b.txt\n+b\n*** End Patch';
     const m = mapHook('codex', 'PermissionRequest', codex({ tool_name: 'apply_patch', tool_input: { command } }), at);
-    expect(m?.event).toEqual({ name: 'PermissionRequest', at, source: 'hook', agentSessionId: '01a12b05-ecd8', permissionMode: 'default', tool: 'apply_patch', text: '/home/dev/demo/README.md, /home/dev/demo/b.txt', toolInput: { command } });
+    expect(m?.event).toEqual({ name: 'PermissionRequest', at, source: 'hook', agentSessionId: '01a12b05-ecd8', permissionMode: 'default', tool: 'apply_patch', text: '/home/dev/demo/README.md, /home/dev/demo/b.txt', patch: 'edits', toolInput: { command } });
   });
   it('maps request_user_input to a question with its options and their descriptions', () => {
     const tool_input = { questions: [{ header: 'Banner color', id: 'banner_color', question: 'Which color should the banner be?', options: [{ label: 'Blue (Recommended)', description: 'calm' }, { label: 'Red', description: 'bold' }] }] };

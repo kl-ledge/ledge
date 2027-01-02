@@ -499,8 +499,8 @@ describe('reduce: post-tool events', () => {
   it('#302 Codex: the phone judges an edit inside the folder as before the fix (low, no passkey)', () => {
     const codex = session('working', { tool: 'codex' });
     // Before #302 the hook alone made this request.
-    const before = { ...codex, state: 'waiting_permission' as const, pending: { kind: 'diff' as const, text: '/w/harness-assistant/README.md', tool: 'apply_patch', source: 'hook' as const } };
-    const now = reduce(reduce(codex, ev('PermissionRequest', { tool: 'apply_patch', text: '/w/harness-assistant/README.md' })), editDialog(later(5500)));
+    const before = { ...codex, state: 'waiting_permission' as const, pending: { kind: 'diff' as const, text: '/w/harness-assistant/README.md', tool: 'apply_patch', patch: 'edits' as const, source: 'hook' as const } };
+    const now = reduce(reduce(codex, ev('PermissionRequest', { tool: 'apply_patch', patch: 'edits', text: '/w/harness-assistant/README.md' })), editDialog(later(5500)));
     expect(riskOf(now)).toEqual(riskOf(before));
     expect(riskOf(now)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
   });

@@ -7,24 +7,27 @@ import { Notice } from '../ui/Notice';
 import { Icon } from '../ui/icons';
 
 /** Why the last tap sent nothing: the words are the device check's own (copy.confirm). */
-export type AutoProblem = 'cancelled' | 'expired' | 'failed';
+export type SignedProblem = 'cancelled' | 'expired' | 'failed';
 
-export interface AutoMode {
+/** A choice that gives rights beyond the request: « Toujours », or allowing it and switching the session to auto mode. */
+export type WideChoice = 'always' | 'auto';
+
+export interface SignedChoice {
   /** The challenge is ready and nothing is under way: a tap opens the device's prompt at once. */
   ready: boolean;
-  problem: AutoProblem | null;
-  go(): void;
+  problem: SignedProblem | null;
+  go(what: WideChoice): void;
 }
 
 /**
- * « Autoriser et passer en mode auto » on the phone (docs/mockups/ledge-claude-auto-mode.md §2.3, design-ux e65743a3): the PC
- * wants the device's check for it whatever the request's risk, so the tap opens the device's prompt directly, with a challenge
- * prepared as soon as the choice is offered (a prompt opened after a round trip would lose the tap). `store` is undefined where
- * the choice is not offered; nothing is asked of the PC then.
+ * « Toujours », and « Autoriser et passer en mode auto » (docs/mockups/ledge-claude-auto-mode.md §2.3, design-ux e65743a3), on the
+ * phone: the PC wants the device's check for them whatever the request's risk, so the tap opens the device's prompt directly, with a
+ * challenge prepared as soon as one is offered (a prompt opened after a round trip would lose the tap). One challenge serves both, as
+ * the PC keeps one at a time. `store` is undefined where neither is offered; nothing is asked of the PC then.
  */
-export function useAutoMode(store: MobileStore | undefined, item: InboxItem, enabled: boolean): AutoMode {
+export function useSignedChoice(store: MobileStore | undefined, item: InboxItem, enabled: boolean): SignedChoice {
   const [challenge, setChallenge] = useState<ConfirmChallenge | null>(null);
-  const [problem, setProblem] = useState<AutoProblem | null>(null);
+  const [problem, setProblem] = useState<SignedProblem | null>(null);
   const [asking, setAsking] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // The request the live challenge was prepared for.
@@ -53,7 +56,7 @@ export function useAutoMode(store: MobileStore | undefined, item: InboxItem, ena
     return () => { on = false; clearTimeout(timer); };
   }, [store, item.sessionId, item.key, enabled, attempt]);
 
-  const go = () => {
+  const go = (what: WideChoice) => {
     if (!store || !enabled || asking || !challenge) return;
     const asked = prepared.current;
     if (!challenge.credentialId || !asked) { setProblem('failed'); setAttempt(a => a + 1); return; }
@@ -67,7 +70,7 @@ export function useAutoMode(store: MobileStore | undefined, item: InboxItem, ena
       setAttempt(a => a + 1);
       // The request changed during the gesture: the footer says so, and nothing goes.
       if (signed === 'failed' || store.getState().sessions.get(item.sessionId)?.pending?.key !== asked.key) { if (signed === 'failed') setProblem('failed'); return; }
-      if (store.decide(item.sessionId, 'accept', { assertion: signed, expect: asked, toAuto: true }) === null) setProblem('failed');
+      if (store.decide(item.sessionId, what === 'always' ? 'always' : 'accept', { assertion: signed, expect: asked, ...(what === 'auto' ? { toAuto: true as const } : {}) }) === null) setProblem('failed');
     });
   };
   return { ready: enabled && challenge !== null && !asking, problem, go };
@@ -76,8 +79,8 @@ export function useAutoMode(store: MobileStore | undefined, item: InboxItem, ena
 /** The gauge the choice and its lines carry, in the approval's colour. */
 const Gauge = ({ className }: { className: string }) => <Icon name="gauge" className={`${className} text-danger-fg`} stroke={1.8} />;
 
-export function AutoButton({ auto, className }: { auto: AutoMode; className: string }) {
-  return <button type="button" disabled={!auto.ready} onClick={auto.go} className={className}><Gauge className="size-[15px]" />{copy.autoMode.button}</button>;
+export function AutoButton({ auto, className }: { auto: SignedChoice; className: string }) {
+  return <button type="button" disabled={!auto.ready} onClick={() => auto.go('auto')} className={className}><Gauge className="size-[15px]" />{copy.autoMode.button}</button>;
 }
 
 /** What the choice does to the whole session, always under the buttons (a phone has no hover). */
@@ -85,7 +88,7 @@ export const AutoLine = ({ bot }: { bot: string }) => (
   <p className="flex items-start gap-1.5 text-small text-muted phone-side:text-meta phone-side:leading-4"><Gauge className="mt-0.5 size-[13px]" />{copy.autoMode.line(bot)}</p>
 );
 
-export const AutoNotice = ({ problem }: { problem: AutoProblem | null }) => (problem ? <Notice title={copy.confirm[problem]} tone="warning" role="alert" /> : null);
+export const SignedNotice = ({ problem }: { problem: SignedProblem | null }) => (problem ? <Notice title={copy.confirm[problem]} tone="warning" role="alert" /> : null);
 
 /** The result screen's line once the session went to auto mode. */
 export const AutoResult = ({ bot }: { bot: string }) => (

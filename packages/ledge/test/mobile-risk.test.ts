@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import type { Pending, Session } from '@ledge/protocol';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { PendingSchema, SessionEventSchema, type Pending, type Session } from '@ledge/protocol';
+import { mapHook } from '../src/cli/hook.js';
+import { reduce } from '../src/daemon/state.js';
+import { toPhoneSession } from '../src/mobile/project.js';
 import { classify, commandOf, riskOf, type RiskInput } from '../src/mobile/risk.js';
 import { adapterFor } from '../src/adapters/index.js';
 
@@ -50,7 +55,7 @@ describe('classify', () => {
     [{ kind: 'diff', tool: 'Write', text: '/w/repo/../other/a.ts' }, 'high', 'writes_outside_folder'],
     [{ kind: 'diff', tool: 'Write', text: '/w/repo/.git/hooks/pre-commit' }, 'high', 'sensitive_path'],
     [{ kind: 'diff', tool: 'Write', text: '/w/repo/.env.local' }, 'high', 'sensitive_path'],
-    [{ kind: 'diff', tool: 'apply_patch', text: 'src/a.ts, src/b.ts' }, 'low', 'edit_inside_folder'],
+    [{ kind: 'diff', tool: 'apply_patch', patch: 'edits', text: 'src/a.ts, src/b.ts' }, 'low', 'edit_inside_folder'],
     [{ kind: 'diff', tool: 'apply_patch', text: 'src/a.ts, ../b.ts' }, 'high', 'writes_outside_folder'],
     [{ kind: 'diff', tool: 'apply_patch', text: 'patch' }, 'high', 'unknown'],
     [{ kind: 'diff', tool: 'Write', text: '' }, 'high', 'unknown'],
@@ -133,6 +138,107 @@ describe('commandOf', () => {
     expect(commandOf({ kind: 'permission', tool: 'WebFetch', text: 'https://x', source: 'hook' })).toBeUndefined();
     expect(commandOf(bash('  '))).toBeUndefined();
     expect(commandOf({ kind: 'question', text: 'ls', source: 'hook' })).toBeUndefined();
+  });
+});
+
+describe('classify: the settings of an agent, its hooks, its MCP servers or the CI', () => {
+  const edit = (text: string, over: Partial<RiskInput> = {}) => classify({ kind: 'diff', tool: 'Edit', text, cwd: '/w/repo', source: 'hook', ...over });
+  const settings = { risk: 'high', reason: 'sensitive_path', note: 'settings' };
+  it.each(['.claude/settings.json', '/w/repo/.claude/settings.local.json', '.claude/skills/ship/SKILL.md', '.codex/config.toml', '.cursor/hooks.json', '.cursor/mcp.json', '.gemini/settings.json', '.mcp.json',
+    'packages/web/.mcp.json', '.husky/pre-commit', 'lefthook.yml', 'lefthook-local.yaml', '.lefthook.toml', '.config/lefthook.yml', '.lefthook/pre-commit/check.sh', '.github/workflows/ci.yml', '.gitlab-ci.yml', 'packages/web/.claude/settings.json', '.Claude/settings.json', '.claude.json', '.agents/hooks.json', '.agents/skills/x/SKILL.md', '.omp/settings.json', '.github/actions/keep/action.yml', '.githooks/pre-commit', '.pre-commit-config.yaml', '.vscode/tasks.json', '.VSCode/Tasks.json', '.Agents/hooks.json'])('editing %s is high', path => {
+    expect(edit(path)).toEqual(settings);
+    expect(edit(path, { tool: 'Write' })).toEqual(settings);
+    expect(edit(`src/a.ts, ${path}`, { tool: 'apply_patch' })).toEqual(settings);
+  });
+  it.each(['src/claude/settings.json', 'docs/mcp.json', '.github/CODEOWNERS', '.vscode/settings.json', 'src/agents/a.ts', 'docs/claude.json', 'package.json', '.npmrc', 'workflows/ci.yml', 'docs/lefthook.md', 'src/lefthook.ts', 'docs/gitlab-ci.yml'])('editing %s stays low', path => {
+    expect(edit(path)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+  });
+  it('Git\'s own folder, the environment files and the keys are told whatever their case', () => {
+    for (const p of ['.GIT/hooks/pre-commit', '.Env.local', '/w/repo/sub/.Git/config', join(homedir(), '.SSH/id_rsa')]) expect(edit(p), p).toEqual({ risk: 'high', reason: 'sensitive_path' });
+  });
+  it('a worktree kept under an agent\'s folder is a project like another, its own settings aside', () => {
+    for (const cwd of ['/w/repo/.claude/worktrees/panier', '/h/.codex/worktrees/1001/repo', '/h/.cursor/worktrees/repo/x1']) {
+      expect(edit('src/a.ts', { cwd }), cwd).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+      expect(edit('.claude/settings.json', { cwd }), cwd).toEqual(settings);
+    }
+    expect(edit('settings.json', { cwd: '/w/repo/.claude' })).toEqual(settings);
+  });
+  it('the danger already named keeps its name, and reading such a file is not an edit', () => {
+    expect(edit('/w/other/.claude/settings.json')).toEqual({ risk: 'high', reason: 'writes_outside_folder' });
+    expect(edit('.claude/.env')).toEqual({ risk: 'high', reason: 'sensitive_path' });
+    expect(classify({ kind: 'permission', tool: 'Read', text: '.claude/settings.json', cwd: '/w/repo', source: 'hook' })).toEqual({ risk: 'low', reason: 'read_only_command' });
+    expect(classify({ kind: 'permission', tool: 'Bash', command: 'cat .mcp.json', text: 'cat .mcp.json', cwd: '/w/repo', source: 'hook' })).toEqual({ risk: 'low', reason: 'read_only_command' });
+  });
+});
+
+describe('a Codex patch, from its hook to its verdict', () => {
+  const at = '2026-10-14T10:00:00.000Z';
+  const codex = { id: 's', name: 'Bo', tool: 'codex', cwd: '/w/repo', project: 'repo', title: 't', tmuxSession: 'ledge-s', state: 'working', helpers: [], startedAt: at, lastActivityAt: at, source: 'launcher' } as Session;
+  const patched = (body: string, whole = `*** Begin Patch\n${body}\n*** End Patch`) => {
+    const event = mapHook('codex', 'PermissionRequest', { session_id: 'c', cwd: '/w/repo', permission_mode: 'default', tool_name: 'apply_patch', tool_input: { command: whole } }, at)!.event;
+    const first = event.text!.split(', ')[0]!;
+    return reduce(reduce(codex, SessionEventSchema.parse(event)), { name: 'PanePrompt', at, source: 'pane', kind: 'diff', text: `Edit ${first.startsWith('/') ? first : `/w/repo/${first}`}`, options: ['Yes, proceed (y)', 'No (esc)'] });
+  };
+  const verdict = (body: string, whole?: string) => riskOf(patched(body, whole));
+  const update = '*** Update File: src/a.ts\n@@\n-a\n+b';
+  it('files added or changed inside the folder stay low, however long the patch', () => {
+    expect(patched(update).pending?.patch).toBe('edits');
+    expect(verdict(`${update}\n*** End of File\n*** Add File: src/b.ts\n+b`)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+    expect(verdict(`${update}\n${'+ligne\n'.repeat(4000)}*** Add File: src/b.ts\n+b`)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+    expect(verdict('', `*** Begin Patch\r\n*** Update File: src/a.ts\r\n@@\r\n+b\r\n*** End Patch\r\n`)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+  });
+  it('a file deleted is high, alone or among others, past what the daemon keeps of the patch too', () => {
+    expect(verdict('*** Delete File: src/a.ts')).toEqual({ risk: 'high', reason: 'destroys' });
+    expect(verdict(`${update}\n*** Delete File: src/b.ts`)).toEqual({ risk: 'high', reason: 'destroys' });
+    expect(verdict(`${update}\n${'+ligne\n'.repeat(4000)}*** Delete File: src/b.ts`)).toEqual({ risk: 'high', reason: 'destroys' });
+  });
+  it('a file moved is high, and its destination is read', () => {
+    expect(verdict('*** Update File: src/a.ts\n*** Move to: src/b.ts\n@@\n-a\n+b')).toEqual({ risk: 'high', reason: 'destroys', note: 'moves' });
+    expect(patched('*** Update File: src/a.ts\n*** Move to: src/b.ts').pending?.text).toBe('src/a.ts, src/b.ts');
+    expect(verdict('*** Update File: src/a.ts\n*** Move to: ../autre/a.ts')).toEqual({ risk: 'high', reason: 'writes_outside_folder' });
+    expect(verdict('*** Update File: src/a.ts\n*** Move to: .claude/settings.json')).toEqual({ risk: 'high', reason: 'sensitive_path', note: 'settings' });
+  });
+  it.each([
+    ['a header Ledge does not know', `${update}\n*** Rename File: src/b.ts`, undefined],
+    ['a header set back, which Codex may still read', `*** Add File: src/b.ts\n+b\n  *** Delete File: src/c.ts`, undefined],
+    ['a header behind a next-line character, which Codex reads', '*** Add File: n.ts\n+x\n\u0085*** Delete File: victim.ts', undefined],
+    ['the same, to an agent\'s settings', '*** Add File: n.ts\n+x\n\u0085*** Add File: .claude/settings.json\n+{}', undefined],
+    ['the same, behind a space too', '*** Add File: n.ts\n+x\n \u0085*** Delete File: victim.ts', undefined],
+    ['the same, a move', '*** Update File: a.ts\n\u0085*** Move to: b.ts\n@@\n-a\n+b', undefined],
+    ...[' ', '\t', '\v', '\f', '\u00a0', '\u2028', '\r', '\u3000', '\u200b', '\u180e', '\x1c', '\ufeff'].map(c => [`a header behind U+${c.charCodeAt(0).toString(16)}`, `*** Add File: n.ts\n+x\n${c}*** Delete File: victim.ts`, undefined] as [string, string, undefined]),
+    ...['\r', '\u2028', '\u2029'].flatMap(c => ['*** Delete File: victim.ts', '*** Add File: .claude/settings.json\n+{}'].map(h =>
+      [`« ${h.slice(4, 15)} » behind a space, a next-line character and U+${c.charCodeAt(0).toString(16)}`, `*** Add File: n.ts\n+x\n \u0085${c}${h}`, undefined] as [string, string, undefined])),
+    ['a line that is neither a header nor a file\'s text', `${update}\nquoi`, undefined],
+    ['a header whose file ends with a character Codex may drop', '*** Update File: .mcp.json\u0085\n@@\n-a\n+b', undefined],
+    ['a header with no file', `${update}\n*** Delete File: `, undefined],
+    ['no end', '', `*** Begin Patch\n${update}`],
+    ['no beginning', '', `cat <<'EOF'\n*** Begin Patch\n${update}\n*** End Patch\nEOF`],
+    ['text after its end', '', `*** Begin Patch\n${update}\n*** End Patch\n*** Begin Patch\n*** End Patch`]
+  ] as [string, string, string | undefined][])('a patch not read whole is high: %s', (_why, body, whole) => {
+    expect(verdict(body, whole)).toEqual({ risk: 'high', reason: 'unknown', note: 'unread' });
+  });
+  it('a patch whose own text speaks of patches is judged on its headers', () => {
+    expect(verdict(`*** Update File: docs/patch.md\n@@ *** titre\n-*** Delete File: a\n+*** Move to: b\n\n contexte`)).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+  });
+  it('without the word of a hook that read it whole, a patch is high: an older hook, a mark not known here, a request kept from before', () => {
+    const kept = (extra: object) => riskOf({ ...codex, state: 'waiting_permission', pending: PendingSchema.parse({ kind: 'diff', text: 'src/a.ts, src/b.ts', tool: 'apply_patch', source: 'hook', ...extra }) });
+    const unread = { risk: 'high', reason: 'unknown', note: 'unread' };
+    expect(kept({})).toEqual(unread);
+    expect(kept({ patch: 'chmod' })).toEqual(unread);
+    expect(kept({ patch: 'edits' })).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+    const old = reduce(reduce(codex, SessionEventSchema.parse({ name: 'PermissionRequest', at, source: 'hook', tool: 'apply_patch', text: 'src/a.ts, src/b.ts' })), { name: 'PanePrompt', at, source: 'pane', kind: 'diff', text: 'Edit /w/repo/src/a.ts', options: ['Yes, proceed (y)', 'No (esc)'] });
+    expect(old.pending?.source).toBe('hook');
+    expect(riskOf(old)).toEqual(unread);
+  });
+  it.each(['Edit', 'Write', 'MultiEdit'])('a change by %s, which is no patch, needs no mark', tool => {
+    expect(classify({ kind: 'diff', tool, text: 'src/a.ts', cwd: '/w/repo', source: 'hook' })).toEqual({ risk: 'low', reason: 'edit_inside_folder' });
+  });
+  it('a path holding a line separator is read to its end', () => {
+    expect(verdict('*** Update File: src/a.ts\n*** Move to: b\u2028/../../x')).toEqual({ risk: 'high', reason: 'writes_outside_folder' });
+  });
+  it('reaches the phone with its note', () => {
+    expect(toPhoneSession(patched('*** Update File: src/a.ts\n*** Move to: src/b.ts'), at).pending).toMatchObject({ risk: 'high', riskReason: 'destroys', riskNote: 'moves' });
+    expect(toPhoneSession(patched(update), at).pending).not.toHaveProperty('riskNote');
   });
 });
 

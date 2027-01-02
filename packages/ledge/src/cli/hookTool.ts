@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 // Types only: this module must never load `@ledge/protocol` at run time (its schemas cost most of a hook's start, see hookFast.ts).
-import type { SessionEvent, Tool } from '@ledge/protocol';
+import type { PatchMark, SessionEvent, Tool } from '@ledge/protocol';
 
 /**
  * What a hook says of a tool call, shared by the full hook (hook.ts) and its short path (hookFast.ts), so both send the same event.
@@ -14,17 +14,43 @@ export const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 /** The tools whose PreToolUse is a question to the user (daemon/state.ts QUESTION_TOOLS, which a test keeps equal). */
 export const QUESTION_TOOL_NAMES: ReadonlySet<string> = new Set(['AskUserQuestion', 'request_user_input', 'request_user_input_async']);
 
+/** A file's name Codex may read otherwise than Ledge: a character it may drop, or that does not show. */
+const ODD_NAME = /(?! )[\p{Cc}\p{Cf}\p{Z}]/u;
+/** A file's own text in a patch: a line added, removed, kept, a place in the file, nothing. */
+const TEXT_LINE = /^([-+ ]|@@|$)/;
+/** Codex takes some of its headers set back by spaces, where they can also be a file's own text: that is not settled here.
+ *  `s`: the characters before the header may be line ends to a regular expression, not to Codex. */
+const SET_BACK = /^\s+(\*\*\*|.*\*\*\*\s*((Add|Update|Delete) File|Move to))/s;
+
+/**
+ * What a Codex patch touches, read whole here: the daemon only gets it cut (INPUT_MAX). Its files are named on `*** Update File: <path>`
+ * (Add, Delete) lines, and where one goes on `*** Move to: <path>`. `patch` is what it does to them; `unread` as soon as one line is not
+ * known here, whatever Codex makes of it, so that `files` may miss some.
+ */
+export function readPatch(text: string): { files: string[]; patch: PatchMark } {
+  const lines = text.trim().split('\n').map(l => l.replace(/[ \t\r]+$/, ''));
+  const files: string[] = [];
+  const begun = lines[0] === '*** Begin Patch', ended = lines.at(-1) === '*** End Patch';
+  let deletes = false, moves = false, unread = !begun || !ended;
+  for (const line of lines.slice(begun ? 1 : 0, ended ? -1 : undefined)) {
+    const named = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/s.exec(line);
+    if (named) {
+      files.push(named[2]!.trim());
+      if (ODD_NAME.test(named[2]!)) unread = true;
+      if (named[1] === 'Delete File') deletes = true;
+      if (named[1] === 'Move to') moves = true;
+    } else if (line !== '*** End of File' && (!TEXT_LINE.test(line) || SET_BACK.test(line))) unread = true;
+  }
+  return { files, patch: unread ? 'unread' : deletes ? 'deletes' : moves ? 'moves' : 'edits' };
+}
+
 export function describeTool(tool: string | undefined, input: unknown): string {
   const i = (input && typeof input === 'object' ? input : {}) as Payload;
   if (tool === 'Bash') return str(i.command) ?? '';
   if (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit' || tool === 'Read') return str(i.file_path) ?? '';
   if (tool === 'SendMessage') return str(i.summary) || `→ ${str(i.to) ?? ''}`;
   if (tool === 'ExitPlanMode') return str(i.plan)?.split('\n')[0] ?? 'plan';
-  // Codex: the patch names its files on `*** Update File: <path>` (Add, Delete) lines.
-  if (tool === 'apply_patch') {
-    const files = [...(str(i.command) ?? '').matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(m => m[1]!.trim());
-    return files.length ? files.join(', ') : 'patch';
-  }
+  if (tool === 'apply_patch') return readPatch(str(i.command) ?? '').files.join(', ') || 'patch';
   return str(i.description) ?? JSON.stringify(i).slice(0, 200);
 }
 
