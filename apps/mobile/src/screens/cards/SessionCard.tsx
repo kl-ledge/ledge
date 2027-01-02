@@ -156,8 +156,8 @@ export function SessionCard(p: SessionCardProps) {
   // The request this card shows, named in every answer: a newer one that took its place on the PC is never decided by this tap.
   const expect = { key: item.key, kind: item.kind, text: item.text };
   const send = (s: Sent) => {
-    // « Toujours » never goes without the device's check, sent again neither.
-    if (s.kind === 'decide' && s.decision === 'always') { void confirm('always'); return; }
+    // « Toujours » and a high-impact accept never go without the device's check, sent again neither.
+    if (s.kind === 'decide' && (s.decision === 'always' || (s.decision === 'accept' && mode.kind === 'high'))) { void confirm(s.decision); return; }
     setSent(s); setProblem(null);
     const op = s.kind === 'decide' ? store.decide(item.sessionId, s.decision, { expect }) : store.reply(item.sessionId, s.text, { expect });
     setRefused(op === null);

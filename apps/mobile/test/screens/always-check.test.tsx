@@ -96,6 +96,21 @@ it.each([['Toujours dans ce projet', 'always', 2], ['Autoriser', 'accept', 0]] a
   await waitFor(() => expect(t.of('session.decide')).toHaveLength(2));
   expect(t.of('session.decide')[1]).toMatchObject({ decision, ...(checks ? { assertion } : {}) });
 });
+it('« Réessayer » after a high-impact accept failed: signed again', async () => {
+  const t = opened('thread', pending({ kind: 'permission', text: 'rm -rf dist', tool: 'Bash', risk: 'high' }));
+  const accept = await screen.findByRole('button', { name: /^Confirmer|^Autoriser/ });
+  await waitFor(() => expect(accept).toBeEnabled());
+  fireEvent.click(accept);
+  await waitFor(() => expect(t.of('confirm.prepare')).toHaveLength(1));
+  act(() => t.deliver(challenge));
+  await waitFor(() => expect(t.of('session.decide')).toHaveLength(1));
+  act(() => t.deliver({ type: 'operation.result', op: t.of('session.decide')[0]!.op, status: 'failed', reason: 'not_typed' as never }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
+  await waitFor(() => expect(t.of('confirm.prepare')).toHaveLength(2));
+  act(() => t.deliver(challenge));
+  await waitFor(() => expect(t.of('session.decide')).toHaveLength(2));
+  for (const d of t.of('session.decide')) expect(d).toMatchObject({ decision: 'accept', assertion });
+});
 it('a change inside the folder, in its full request: the same check', async () => {
   const t = opened('detail', pending({ kind: 'diff', text: 'src/a.ts', tool: 'Edit' }));
   await tap(t, 'detail');
