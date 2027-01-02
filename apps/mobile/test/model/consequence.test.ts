@@ -50,6 +50,14 @@ describe('consequenceFor', () => {
     expect(c?.title).toBe('Exécute un script du dépôt');
     expect(c?.body).toBe('Il s’exécute avec les permissions de cette session et peut modifier des fichiers ou accéder au réseau.');
   });
+  it.each([
+    ['settings', 'sensitive_path', 'Modifie les réglages d’un agent ou de la CI', 'Ils décident de ce que les agents, leurs hooks, leurs serveurs MCP ou la CI peuvent lancer.'],
+    ['moves', 'destroys', 'Déplace un fichier', 'Il quitte son emplacement et peut remplacer un fichier qui porte déjà son nouveau nom.'],
+    ['unread', 'unknown', 'Modification que Ledge n’a pas pu lire en entier', 'Elle peut toucher d’autres fichiers que ceux affichés. Lis-la sur le PC avant de confirmer.']
+  ] as const)('the note %s says the exact reason, in place of the general one', (riskNote, riskReason, title, body) => {
+    expect(consequenceFor(item({ kind: 'diff', riskReason, riskNote }))).toEqual({ title, body });
+  });
+  it('a file deleted by a patch says so', () => expect(consequenceFor(item({ kind: 'diff', riskReason: 'destroys' }))?.title).toBe('Supprime des fichiers ou des modifications'));
   it('a high request whose reason names no danger is unassessed', () => {
     expect(consequenceFor(item({ riskReason: 'read_only_command' }))?.title).toBe('Commande que Ledge ne sait pas analyser');
   });

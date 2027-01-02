@@ -561,7 +561,13 @@ const fr = {
     sensitive_path: ['Touche un fichier sensible', 'Ce fichier peut contenir des secrets ou une configuration sensible.'],
     script: ['Exécute un script du dépôt', 'Il s’exécute avec les permissions de cette session et peut modifier des fichiers ou accéder au réseau.'],
     plan: ['Valide un plan : l’agent passera à l’exécution', 'Après ton accord, l’agent exécute le plan sans redemander chaque étape.'],
-    unknown: ['Commande que Ledge ne sait pas analyser', 'Ledge ne peut pas dire ce que cette commande fera. Lis-la attentivement avant de confirmer.']
+    unknown: ['Commande que Ledge ne sait pas analyser', 'Ledge ne peut pas dire ce que cette commande fera. Lis-la attentivement avant de confirmer.'],
+    /** Said in place of the reason's own words, when the PC knows more. */
+    note: {
+      settings: ['Modifie les réglages d’un agent ou de la CI', 'Ils décident de ce que les agents, leurs hooks, leurs serveurs MCP ou la CI peuvent lancer.'],
+      moves: ['Déplace un fichier', 'Il quitte son emplacement et peut remplacer un fichier qui porte déjà son nouveau nom.'],
+      unread: ['Modification que Ledge n’a pas pu lire en entier', 'Elle peut toucher d’autres fichiers que ceux affichés. Lis-la sur le PC avant de confirmer.']
+    }
   },
   risk: {
     badge: 'Impact élevé'

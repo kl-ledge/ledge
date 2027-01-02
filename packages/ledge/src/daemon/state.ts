@@ -114,7 +114,7 @@ const wholeCommand = (ev: SessionEvent): boolean => ev.tool === 'Bash' && !!ev.t
 function pendingFor(ev: SessionEvent): Pending | undefined {
   if (ev.name === 'PermissionRequest') {
     const diff = !!ev.tool && DIFF_TOOLS.has(ev.tool);
-    return { kind: diff ? 'diff' : 'permission', text: ev.text ?? '', ...(wholeCommand(ev) ? { whole: true as const } : {}), tool: ev.tool, source: 'hook' };
+    return { kind: diff ? 'diff' : 'permission', text: ev.text ?? '', ...(wholeCommand(ev) ? { whole: true as const } : {}), tool: ev.tool, source: 'hook', ...(ev.patch ? { patch: ev.patch } : {}) };
   }
   if (ev.name === 'PreToolUse' && ev.tool && QUESTION_TOOLS.has(ev.tool)) {
     // The tool is kept only when it is not Claude's, so its PostToolUse can still be matched (see pendingTool).

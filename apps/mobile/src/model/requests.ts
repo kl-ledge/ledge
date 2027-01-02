@@ -1,5 +1,5 @@
 import { copy } from '../copy';
-import type { AskQuestion, McpAsk, PhonePending, PhoneSession, RiskReason, Tool } from '@ledge/protocol';
+import type { AskQuestion, McpAsk, PhonePending, PhoneSession, RiskNote, RiskReason, Tool } from '@ledge/protocol';
 
 /** One request waiting on the PC, as the inbox and the detail show it. */
 export interface InboxItem {
@@ -40,6 +40,7 @@ export interface InboxItem {
   /** `high` needs a device check before it can be accepted. */
   risk: 'low' | 'high';
   riskReason: RiskReason;
+  riskNote?: RiskNote;
 }
 
 export type Filter = 'all' | 'permission' | 'question';
@@ -64,7 +65,7 @@ export function requestsOf(sessions: PhoneSession[]): InboxItem[] {
       ...(p.body !== undefined ? { body: p.body } : {}), ...(p.cut ? { cut: true as const } : {}),
       ...(p.options ? { options: p.options } : {}), ...(p.optionDetails ? { optionDetails: p.optionDetails } : {}),
       source: p.source, ...(p.questions ? { questions: p.questions } : {}), ...(p.requestId ? { requestId: p.requestId } : {}), ...(p.mcp ? { mcp: p.mcp } : {}),
-      risk: p.risk, riskReason: p.riskReason
+      risk: p.risk, riskReason: p.riskReason, ...(p.riskNote ? { riskNote: p.riskNote } : {})
     });
   }
   return items.sort((a, b) => Date.parse(a.since) - Date.parse(b.since));

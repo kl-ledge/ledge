@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AskQuestionSchema, PendingSchema, SessionSchema, ToolSchema, OmpApprovalSchema, AgentWhereSchema, AdoptPathSchema } from './session.js';
+import { AskQuestionSchema, PatchMarkSchema, PendingSchema, SessionSchema, ToolSchema, OmpApprovalSchema, AgentWhereSchema, AdoptPathSchema } from './session.js';
 import { ChatActionSchema } from './chat.js';
 import { BROADCAST_LABEL_MAX, BROADCAST_SESSIONS_MAX } from './broadcast.js';
 import { ExternalNameSchema } from './external.js';
@@ -57,6 +57,8 @@ export const SessionEventSchema = z.object({
   source: z.enum(['hook', 'pane', 'daemon']),
   tool: z.string().optional(),
   text: z.string().optional(),
+  /** PermissionRequest of a Codex patch (Pending `patch`). */
+  patch: PatchMarkSchema.optional().catch(undefined),
   options: z.array(z.string()).optional(),
   /** Each option's description, by index ('' when it has none); left out when no option has one. */
   optionDetails: z.array(z.string()).optional(),

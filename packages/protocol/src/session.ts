@@ -50,6 +50,10 @@ export const McpAskSchema = z.object({
 });
 export type McpAsk = z.infer<typeof McpAskSchema>;
 
+/** What a Codex patch does that its list of files does not say: it deletes a file, moves one, or Ledge could not read it whole. */
+export const PatchMarkSchema = z.enum(['deletes', 'moves', 'unread']);
+export type PatchMark = z.infer<typeof PatchMarkSchema>;
+
 export const PendingSchema = z.object({
   kind: z.enum(['question', 'permission', 'plan', 'diff']),
   text: z.string(),
@@ -59,6 +63,8 @@ export const PendingSchema = z.object({
    *  a path, a description, a cut text, or an older daemon; a front away from the terminal then does not offer to allow it (#217). */
   whole: z.literal(true).optional(),
   tool: z.string().optional(),
+  /** A Codex patch (`text` its files, where it moves them included): what else it does. */
+  patch: PatchMarkSchema.optional().catch(undefined),
   options: z.array(z.string()).optional(),
   /** Each option's description, by index ('' when it has none); left out when no option has one. */
   optionDetails: z.array(z.string()).optional(),

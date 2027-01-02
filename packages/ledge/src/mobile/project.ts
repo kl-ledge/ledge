@@ -8,7 +8,7 @@ import { adoptPlan, PHONE_PROJECTS_MAX, PHONE_RIG_NAME_MAX, projectOf, type Phon
 import { PHONE_ROUTINE_CWD_MAX, type PhoneRoutine, type PhoneRoutineDetail, type Routine } from '@ledge/protocol';
 import { adapterFor } from '../adapters/index.js';
 import { routineKey } from '../routineKey.js';
-import { riskOf } from './risk.js';
+import { riskOf, type RiskVerdict } from './risk.js';
 import { withoutPlaces } from './places.js';
 import { lastQuestion, PHONE_ASKS_MAX, PHONE_TAIL_MAX } from '@ledge/protocol';
 
@@ -38,7 +38,7 @@ export function clipEnd(s: string, max: number): { text: string; cut: boolean } 
   return { text: s.slice(start), cut: true };
 }
 
-function toPhonePending(p: Pending, key: string, risk: PhonePending['risk'], riskReason: PhonePending['riskReason'], bodyMax: number): PhonePending {
+function toPhonePending(p: Pending, key: string, { risk, reason, note }: RiskVerdict, bodyMax: number): PhonePending {
   const body = p.body === undefined ? undefined : clip(p.body, bodyMax);
   return {
     kind: p.kind, text: p.text, source: p.source,
@@ -50,7 +50,7 @@ function toPhonePending(p: Pending, key: string, risk: PhonePending['risk'], ris
     ...(p.questions ? { questions: p.questions.map(q => ({ ...q, options: q.options.map(o => ({ ...o })) })) } : {}),
     ...pickSet(p, ['requestId']),
     ...(p.mcp ? { mcp: { ...p.mcp, ...(p.mcp.fields ? { fields: p.mcp.fields.map(f => ({ ...f })) } : {}) } } : {}),
-    key, risk, riskReason,
+    key, risk, riskReason: reason, ...(note ? { riskNote: note } : {}),
     ...(body?.cut ? { cut: true as const } : {})
   };
 }
@@ -61,8 +61,8 @@ function toPhonePending(p: Pending, key: string, risk: PhonePending['risk'], ris
  */
 export function toPhoneRequest(s: Session, bodyMax: number): PhonePending | undefined {
   if (!s.pending) return undefined;
-  const verdict = riskOf(s) ?? { risk: 'high' as const, reason: 'unknown' as const };
-  return toPhonePending(s.pending, pendingKey(s.pending), verdict.risk, verdict.reason, bodyMax);
+  const verdict: RiskVerdict = riskOf(s) ?? { risk: 'high', reason: 'unknown' };
+  return toPhonePending(s.pending, pendingKey(s.pending), verdict, bodyMax);
 }
 
 /** The request with its whole body (up to `PENDING_BODY_MAX`), for `session.pending`. */

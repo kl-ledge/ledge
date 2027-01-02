@@ -12,6 +12,7 @@ describe('requestsOf', () => {
       s('b', { lastActivityAt: '2026-10-14T09:01:00.000Z', pending: pend({ key: 'b', risk: 'high', riskReason: 'pushes' }) })
     ]);
     expect(a).toMatchObject({ risk: 'low', riskReason: 'read_only_command' });
+    expect(requestsOf([s('c', { pending: pend({ key: 'c', risk: 'high', riskReason: 'destroys', riskNote: 'moves' }) })])[0]).toMatchObject({ riskNote: 'moves' });
     expect(b).toMatchObject({ risk: 'high', riskReason: 'pushes' });
   });
 
