@@ -29,8 +29,8 @@ const WIDEST = 200, WIDEST_FAR = 222;
 
 /** Every agent's label at this scale (`labelScale`) and detail, by its session's id. */
 export function labelsOf(agents: readonly Labelled[], k: number, detail: Detail): Map<string, Label> {
-  return new Map(agents.map(({ agent: { session, state, helpers, scripts }, at, line, pet }): [string, Label] => {
-    const r = radiusOf(state), top = at.y + r + UNDER, tagged = badgeOf({ state, session }) !== null || state === 'error';
+  return new Map(agents.map(({ agent: { session, state, asked, helpers, scripts }, at, line, pet }): [string, Label] => {
+    const r = radiusOf(state), top = at.y + r + UNDER, tagged = badgeOf({ state, session, asked }) !== null || state === 'error';
     const { half: wide, top: head } = r === radiusOf('free') ? PET_SMALL : PET;
     const said = detail === 'all' ? line : null;
     const width = Math.max((session.label ? `${session.label} (${session.name})` : session.name).length * NAME_LETTER, (said?.length ?? 0) * LINE_LETTER);

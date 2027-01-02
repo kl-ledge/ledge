@@ -1093,6 +1093,8 @@ export const fr = {
   /** The Atelier's constellation: agents in circles, grouped by project, joined by the day's exchanges. */
   board: {
     state: { work: 'Au travail', approval: 'Votre accord', question: 'Une question', free: 'Disponible', starting: 'Démarrage', error: 'Erreur', offline: 'Hors ligne' },
+    /** In place of « question », for a request put to the user (session/RequestCards). */
+    asked: 'T’attend',
     /** How long a free agent has been so, in whole minutes; short, so that the time is not cut under a small circle. */
     free: (min: number) => (min < 1 ? 'Disponible' : `Disponible, ${lasted(min)}`),
     /** A script its turn left running, since how many whole minutes. */

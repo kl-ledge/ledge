@@ -14,6 +14,7 @@ import { LangProvider } from '../src/i18n/lang';
 import { mainOrder } from '../src/nav/agents';
 import { BOARDS, PROJECTS as BOARD_PROJECTS, projectIdOf as boardProjectOf } from './constellation-boards';
 import { Board, type BoardProps } from '../src/atelier/constellation/Board';
+import type { Askers } from '../src/tasks/requests';
 import { LinkLayer, type LinkEnd } from '../src/atelier/constellation/LinkLayer';
 import type { BoardLink } from '../src/atelier/constellation/links';
 
@@ -83,6 +84,18 @@ describe('the constellation', () => {
     expect(zone('Docs')).toHaveTextContent('quiet');
     expect(within(zone('No project')).getByRole('button', { name: /^Dot,/ })).toBeVisible();
     expect(agent('Ada')).toHaveAccessibleName("Ada, Working");
+  });
+
+  it('a request put to the user: « t’attend » in place of « Disponible », then free again', () => {
+    const view = (askers: Askers) => <LangProvider lang="fr">{board([session('Ben'), session('Ada', { state: 'working' })], { askers })}</LangProvider>;
+    const { rerender } = render(view(new Map([['ben', soon()], ['ada', soon()]])));
+    expect(node('Ben')).toHaveClass('is-question');
+    expect(within(agent('Ben')).getByText('T’attend')).toHaveClass('board-badge');
+    expect(agent('Ben')).toHaveAccessibleName('Ben, T’attend');
+    expect(agent('Ada')).toHaveAccessibleName('Ada, Au travail, T’attend');
+    rerender(view(new Map()));
+    expect(node('Ben')).toHaveClass('is-free');
+    expect(screen.queryByText('T’attend')).toBeNull();
   });
 
   it('each state says its word', () => {

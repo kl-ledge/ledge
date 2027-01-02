@@ -1022,6 +1022,7 @@ export const en: Messages = {
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
+    asked: 'Waits for you',
     free: min => (min < 1 ? 'Available' : `Available, ${lasted(min)}`),
     script: min => `Script, ${lasted(min)}`,
     working: n => `${n} working`, calm: 'quiet',

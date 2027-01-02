@@ -28,11 +28,13 @@ Agents give each other tasks; the owner follows them in the Atelier. The Tasks v
 - An approval the agent's own tool is waiting for (`PendingCard`) goes first; the request shows after it. Keys y/n keep acting on the approval only.
 - A saved layout on the Tasks view falls back to Projects.
 - The daemon already drops a request when its session ends. A request whose asker has no chat here (program, other machine), if the daemon accepts one, must still be answerable: check, and report the case rather than invent a screen.
+- The card's buttons are always whole in view; what is above them scrolls, in a small chat, a narrow pane or a low window. A choice reached by the keyboard comes into view above the buttons.
+- In the Atelier (added with the owner's agreement, 2 January 2027), a session with an open request shows « T'attend » in place of « Disponible », and « vous attend » counts it once. It reads the same source as the mark in Projects and follows the board's existing rule for a question an agent asked: at work, it stays at work, wears the mark and is in both counters; an approval, an error, a start or a lost machine goes first.
 - Dead code, styles, texts (fr and en) and tests of the view are removed; what others import from those files is moved, not duplicated. User-facing docs and `ledge brain @ledge` text that mention the view are corrected.
 
 ## Out of scope
 
-Phone, TUI, Atelier, daemon task rules, release and version number.
+Phone, TUI, daemon task rules, release and version number.
 
 ## Done when
 

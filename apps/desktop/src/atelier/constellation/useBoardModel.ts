@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Projects, Session, SessionLink, Task } from '@ledge/protocol';
+import type { Askers } from '../../tasks/requests';
 import type { AtelierScene } from '../layout';
 import { boardLinks, type BoardLink } from './links';
 import { boardOf, drawnOf, seatsOf, type BoardAgent, type BoardZone } from './model';
@@ -24,9 +25,11 @@ function useNow(news: readonly unknown[]): number {
  * The board, from what the daemons push: its zones, everyone's place, the lines. A message changes the lines and never a place:
  * the seats and the plans of the board before are kept, and `planZone` moves nobody while there are as many agents.
  */
-export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, held, byRig, kept, whole, carrying }: {
+export function useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers, links, tasks, askers, held, byRig, kept, whole, carrying }: {
   scene: AtelierScene; sessions: readonly Session[]; archived: readonly Session[]; projects: Projects | null; projectIdOf(s: Session): string | null;
   helpers: boolean; links: readonly SessionLink[] | null; tasks: readonly Task[];
+  /** The sessions that put a request to the user. */
+  askers: Askers;
   /** The session read in the popup: it keeps its place once the scene dropped it. */
   held: Session | null; byRig: boolean;
   /** The zones moved by hand. */
@@ -47,8 +50,8 @@ export function useBoardModel({ scene, sessions, archived, projects, projectIdOf
   // Only one the scene dropped: opening the popup lays nothing again.
   const extra = useMemo(() => (held && ![...scene.rooms.flatMap(r => r.tables.flatMap(t => t.mains)), ...scene.unassigned].some(s => s.id === held.id) ? held : null), [scene, held]);
   const zones = useMemo(
-    () => boardOf(scene, { sessions: [...sessions, ...archived], projectIdOf, helpers, held: extra, byRig, projects, seats: seats.current }),
-    [scene, sessions, archived, projectIdOf, helpers, extra, byRig, projects]);
+    () => boardOf(scene, { sessions: [...sessions, ...archived], projectIdOf, helpers, held: extra, byRig, projects, seats: seats.current, askers }),
+    [scene, sessions, archived, projectIdOf, helpers, extra, byRig, projects, askers]);
   const now = useNow([links, sessions, tasks]);
   const lines = useMemo(() => boardLinks({ links, sessions, tasks, drawn: drawnOf(zones), now }), [links, sessions, tasks, zones, now]);
 

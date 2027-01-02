@@ -4,16 +4,17 @@ import type { Helper, Projects, Session, Task } from '@ledge/protocol';
 import { sceneOf } from '../src/atelier/layout';
 import { boardLinks } from '../src/atelier/constellation/links';
 import { badgeOf, boardOf, drawnOf, seatsOf, tallyOf, type BoardZone } from '../src/atelier/constellation/model';
+import { askersOf, type Askers } from '../src/tasks/requests';
 import { planZone } from '../src/atelier/constellation/place';
 
 const PROJECTS: Projects = { projects: ['ledge', 'pay'].map(id => ({ id, name: id, color: 'blue' as const, description: '', repos: [] })), rules: [] };
 const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 9, min)).toISOString();
 const session = (id: string, extra: Partial<Session> = {}) => fakeSession(id, { name: id, cwd: '/w/ledge', state: 'idle', ...extra });
 const projectIdOf = (s: Session) => PROJECTS.projects.find(p => s.cwd === `/w/${p.id}`)?.id ?? null;
-interface Given { sessions?: readonly Session[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
+interface Given { askers?: Askers; sessions?: readonly Session[]; helpers?: boolean; held?: Session; byRig?: boolean; seats?: ReadonlyMap<string, string> }
 const board = (order: readonly Session[], o: Given = {}): BoardZone[] =>
   boardOf(sceneOf(order, PROJECTS, projectIdOf, 'all', o.byRig ?? true), {
-    sessions: o.sessions ?? order, projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
+    ...(o.askers ? { askers: o.askers } : {}), sessions: o.sessions ?? order, projectIdOf, helpers: o.helpers ?? false, projects: PROJECTS, ...(o.held ? { held: o.held } : {}), ...(o.seats ? { seats: o.seats } : {})
   });
 const only = (s: Session, o: Given = {}) => board([s], o)[0]!.agents[0]!;
 const seen = (zones: readonly BoardZone[]) => zones.map(z => `${z.key}:${z.agents.map(a => a.session.id).join(',')}`);
@@ -31,6 +32,32 @@ describe('the counts of the bar', () => {
 
   it('back at work with its question unanswered, an agent is counted at work, as in its zone, and still waits', () => {
     expect(tallyOf(board([session('a', { state: 'working', asks: true })]))).toEqual({ work: 1, wait: 1, free: 0 });
+  });
+});
+
+describe('a request put to the user', () => {
+  const ask = (id: string, giver: string) => task(id, { giver, giverName: giver, owner: 'ledge', ownerName: 'Ledge' });
+  const counts = (s: Partial<Session>, tasks = [ask('t', 'a')]) => tallyOf(board([session('a', s)], { askers: askersOf(tasks) }));
+  const seenAs = (s: Partial<Session>) => { const a = only(session('a', s), { askers: askersOf([ask('t', 'a')]) }); return [a.state, badgeOf(a)]; };
+
+  it('a free agent waits for the user instead, and is free again once answered', () => {
+    expect(seenAs({})).toEqual(['question', 'question']);
+    expect(counts({})).toEqual({ work: 0, wait: 1, free: 0 });
+    expect(counts({}, [{ ...ask('t', 'a'), state: 'done' }])).toEqual({ work: 0, wait: 0, free: 1 });
+  });
+
+  it('counted once, with several requests, an approval or a question of its own beside', () => {
+    expect(counts({}, [ask('t', 'a'), ask('u', 'a')]).wait).toBe(1);
+    expect(counts({ asks: true }).wait).toBe(1);
+    expect(counts({ state: 'waiting_permission' }).wait).toBe(1);
+    expect(seenAs({ state: 'waiting_permission' })).toEqual(['approval', 'approval']);
+  });
+
+  it('follows the rule of a question asked: at work it stays at work and waits too; an error or a lost machine says itself', () => {
+    expect(seenAs({ state: 'working' })).toEqual(['work', 'question']);
+    expect(counts({ state: 'working' })).toEqual({ work: 1, wait: 1, free: 0 });
+    expect(seenAs({ state: 'error' })).toEqual(['error', null]);
+    expect(seenAs({ offline: true })).toEqual(['offline', null]);
   });
 });
 

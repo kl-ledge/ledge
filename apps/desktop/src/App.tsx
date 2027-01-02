@@ -1221,7 +1221,7 @@ function Shell({ client, setLang }: { client?: DaemonClient; setLang(l: Lang): P
             <AtelierTab client={fleetClient} counters={countersAt} page={chatPage} reading={popupChat} archived={fleetView.archived} machines={machines} nav={tnav} dispatch={dispatch} sessions={sessions} projects={treeProjects} order={order} projectIdOf={projectIdOf} filing={filing} actions={actions} menu={sessionMenu}
               onRename={sessionMenu.rename} onRevealCurrent={() => setRevealCurrent(n => n + 1)} onShell={shellOf} onChanges={(s, path) => changesFrom(tab, s, path)} canShowScreen={canShowScreen}
               onOpenTab={({ session: s, helper, view, where }) => { dispatch({ type: 'open', id: s.id, ...(helper !== undefined && { helper }), ...(where && { where }) }); wsStore.update(w => setView(w, keyOf(sessionTab(s)), view)); }}
-              tasks={tasksApi.tasks} broadcast={canBroadcast(machines)} />
+              tasks={tasksApi.tasks} askers={askers} broadcast={canBroadcast(machines)} />
           </div>
         );
       }
