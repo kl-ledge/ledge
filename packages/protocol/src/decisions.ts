@@ -85,6 +85,8 @@ function cyrb53(str: string, seed: number): string {
 /** A request's fingerprint over everything a decision answers (what is asked, the plan's body, the options, who asks):
  *  the same on the front that showed it and in the daemon about to type, so a request changed under its label is told apart. */
 export function pendingKey(p: Pending): string {
-  const s = JSON.stringify([p.kind, p.text, p.body ?? null, p.tool ?? null, p.options ?? null, p.optionDetails ?? null, p.helperId ?? null]);
+  const s = JSON.stringify([p.kind, p.text, p.body ?? null, p.tool ?? null, p.options ?? null, p.optionDetails ?? null, p.helperId ?? null,
+    // Two patches on the same files may not do the same. One that only changes them keeps the key an older front computes.
+    ...(p.patch && p.patch !== 'edits' ? [p.patch] : [])]);
   return cyrb53(s, 0) + cyrb53(s, 1);
 }

@@ -19,17 +19,18 @@ const inside = (cwd: string, p: string): boolean => {
 
 function isSensitive(cwd: string, p: string): boolean {
   if (p.includes('~')) return true;
-  const full = resolve(cwd, p);
+  // Whatever the case: on a disk that ignores it, `.GIT` is `.git`.
+  const full = resolve(cwd, p).toLowerCase();
   const segs = full.split(sep);
   if (segs.includes('.git') || segs.some(s => s.startsWith('.env'))) return true;
-  const home = homedir();
+  const home = homedir().toLowerCase();
   return [join(home, '.ssh'), join(home, '.ledge')].some(d => full === d || full.startsWith(d + sep));
 }
 
 /** A worktree an agent keeps under its own folder: a project like another, whose path names that folder all the same. */
 const AGENT_WORKTREE = /\/\.(claude|codex|cursor)\/worktrees\/[^/]+(?=\/)/g;
 /** What decides what an agent, its hooks, its MCP servers or the CI may run: changing it gives rights away, in any folder. */
-const SETTINGS = /\/(\.(claude|codex|cursor|gemini|husky|lefthook|github\/workflows)\/|\.mcp\.json$|\.gitlab-ci\.yml$|\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)$)/i;
+const SETTINGS = /\/(\.(claude|codex|cursor|gemini|agents|omp|husky|githooks|lefthook|github\/(workflows|actions))\/|\.(mcp|claude)\.json$|\.vscode\/tasks\.json$|\.gitlab-ci\.yml$|\.pre-commit-config\.ya?ml$|\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)$)/i;
 const isSettings = (cwd: string, p: string): boolean => SETTINGS.test(resolve(cwd, p).split(sep).join('/').replace(AGENT_WORKTREE, ''));
 
 const PUSH = /\bgit\s+push\b/;
@@ -93,8 +94,12 @@ export function classify(input: RiskInput): RiskVerdict {
     if (paths.some(p => isSensitive(cwd, p))) return high('sensitive_path');
     if (paths.some(p => !inside(cwd, p))) return high('writes_outside_folder');
     if (paths.some(p => isSettings(cwd, p))) return high('sensitive_path', 'settings');
-    if (input.patch === 'unread') return high('unknown', 'unread');
-    if (input.patch) return input.patch === 'moves' ? high('destroys', 'moves') : high('destroys');
+    if (tool === 'apply_patch') {
+      // Low only on the word of a hook that read the patch whole: none (an older hook, a request kept from before) is not that word.
+      if (input.patch === 'moves') return high('destroys', 'moves');
+      if (input.patch === 'deletes') return high('destroys');
+      if (input.patch !== 'edits') return high('unknown', 'unread');
+    }
     return low('edit_inside_folder');
   }
   if (kind !== 'permission') return high('unknown');

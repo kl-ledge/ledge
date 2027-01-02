@@ -14,13 +14,20 @@ export const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 /** The tools whose PreToolUse is a question to the user (daemon/state.ts QUESTION_TOOLS, which a test keeps equal). */
 export const QUESTION_TOOL_NAMES: ReadonlySet<string> = new Set(['AskUserQuestion', 'request_user_input', 'request_user_input_async']);
 
+/** A file's name Codex may read otherwise than Ledge: a character it may drop, or that does not show. */
+const ODD_NAME = /(?! )[\p{Cc}\p{Cf}\p{Z}]/u;
+/** A file's own text in a patch: a line added, removed, kept, a place in the file, nothing. */
+const TEXT_LINE = /^([-+ ]|@@|$)/;
+/** Codex takes some of its headers set back by spaces, where they can also be a file's own text: that is not settled here. */
+const SET_BACK = /^\s+(\*\*\*|.*\*\*\*\s*((Add|Update|Delete) File|Move to))/;
+
 /**
  * What a Codex patch touches, read whole here: the daemon only gets it cut (INPUT_MAX). Its files are named on `*** Update File: <path>`
- * (Add, Delete) lines, and where one goes on `*** Move to: <path>`. `patch` is what its files do not say: it deletes one, moves one, or
- * holds a line of its own that is not understood here, so that `files` may miss some.
+ * (Add, Delete) lines, and where one goes on `*** Move to: <path>`. `patch` is what it does to them; `unread` as soon as one line is not
+ * known here, whatever Codex makes of it, so that `files` may miss some.
  */
-export function readPatch(text: string): { files: string[]; patch?: PatchMark } {
-  const lines = text.trim().split('\n').map(l => l.trimEnd());
+export function readPatch(text: string): { files: string[]; patch: PatchMark } {
+  const lines = text.trim().split('\n').map(l => l.replace(/[ \t\r]+$/, ''));
   const files: string[] = [];
   const begun = lines[0] === '*** Begin Patch', ended = lines.at(-1) === '*** End Patch';
   let deletes = false, moves = false, unread = !begun || !ended;
@@ -28,13 +35,12 @@ export function readPatch(text: string): { files: string[]; patch?: PatchMark } 
     const named = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/s.exec(line);
     if (named) {
       files.push(named[2]!.trim());
+      if (ODD_NAME.test(named[2]!)) unread = true;
       if (named[1] === 'Delete File') deletes = true;
       if (named[1] === 'Move to') moves = true;
-    // Codex takes some of its headers set back by spaces, where they can also be a file's own text: that is not settled here.
-    } else if (/^\s*\*\*\* /.test(line) && line !== '*** End of File') unread = true;
+    } else if (line !== '*** End of File' && (!TEXT_LINE.test(line) || SET_BACK.test(line))) unread = true;
   }
-  const patch = unread ? 'unread' : deletes ? 'deletes' : moves ? 'moves' : undefined;
-  return { files, ...(patch ? { patch } : {}) };
+  return { files, patch: unread ? 'unread' : deletes ? 'deletes' : moves ? 'moves' : 'edits' };
 }
 
 export function describeTool(tool: string | undefined, input: unknown): string {
