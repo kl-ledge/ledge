@@ -1072,6 +1072,7 @@ export const en: Messages = {
     gone: {
       title: 'Already handled elsewhere', answer: 'Your answer was not sent. What you wrote is still in the field.', note: 'Your text was not written in the note:',
       quote: 'Your answer was not sent. You had written:', ended: 'Request closed',
+      arrived: { answer: 'Your first answer arrived. Your edited text stays in the field.', quote: 'Your first answer arrived. You had then written:' },
       plain: 'Nothing more was sent.', close: 'Close'
     },
     waits: 'waits for you', waitsTab: 'waits for your answer',

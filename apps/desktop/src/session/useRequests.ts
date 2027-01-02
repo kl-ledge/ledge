@@ -46,6 +46,12 @@ function isMine(t: Task): boolean {
   return mine !== '' && (mine === result || (result.length > 1 && result.endsWith('…') && mine.startsWith(result.slice(0, -1))));
 }
 
+/** Whether a text still in its field left with the answer: it is that answer, or what an option sent instead had set aside. */
+function wasSent(id: string, text: string): boolean {
+  const was = sent.get(id);
+  return was !== undefined && (text.trim() === was.text || text === was.aside);
+}
+
 /** What a request needs from the message field while it answers it. */
 export interface Answering {
   asker: string; title: string;
@@ -66,8 +72,8 @@ export interface Requests {
   lines: readonly Task[];
   /** The one to answer now, its place among all of them. */
   shown: Task | null; index: number; total: number;
-  /** Closed with an answer of the user's that was not sent (`text`, empty for a choice). */
-  gone: { task: Task; text: string } | null;
+  /** Closed with words of the user's that were not sent (`text`, empty for a choice). `arrived`: an answer sent from here did, before these words. `ended`: that, or its session ended; nobody else answered it. */
+  gone: { task: Task; text: string; ended: boolean; arrived: boolean } | null;
   pick: number | null; choose(i: number): void;
   sending: boolean; error: 'silent' | { reason: string } | null;
   send(text: string): void;
@@ -101,7 +107,7 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, help
   // An answer never sent is found again, whatever happened meanwhile: its card folded, its chat closed, its asker ended.
   const left = useSyncExternalStore(
     useCallback(fn => { const offs = closed.map(t => memory.subscribe(answerKey(t.id), fn)); return () => { for (const stop of offs) stop(); }; }, [closed, memory]),
-    () => closed.find(t => textOf(t.id).trim() !== '' && !isMine(t)));
+    () => closed.find(t => textOf(t.id).trim() !== '' && !(isMine(t) && wasSent(t.id, textOf(t.id)))));
   const [closing, setClosing] = useState<Task | null>(null);
 
   // A question never takes the field from a message being written: it comes folded, without showing first. One already in front of
@@ -137,8 +143,7 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, help
   useEffect(() => () => { takeBack(); }, [takeBack, question?.id]);
   /** An answer that arrived leaves its field; anything written since stays. */
   const settle = useCallback((id: string) => {
-    const was = sent.get(id), now = textOf(id);
-    if (was && (now.trim() === was.text || now === was.aside)) memory.set(answerKey(id), { draft: '' });
+    if (wasSent(id, textOf(id))) memory.set(answerKey(id), { draft: '' });
     if (stash.current?.id === id) stash.current = null;
     setPicked(p => (p?.id === id ? null : p));
   }, [memory, textOf]);
@@ -160,12 +165,13 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, help
     const now = (tasks ?? []).find(t => t.id === was.id);
     // Still open: put away, or the pane went to another session.
     if ((now && !taskClosed(now)) || off) return;
-    if (now && isMine(now)) { settle(was.id); return; }
+    // What was added after the sending has not left: it stays too.
+    if (now && isMine(now)) { settle(was.id); if (textOf(was.id).trim() !== '') close(now); return; }
     // Closed with another answer than the one sent from here: someone was faster, and this one stays in its field.
     sent.delete(was.id);
     takeBack();
     const text = textOf(was.id).trim();
-    if (text !== '' || (picked?.id === was.id && now?.state !== 'dropped')) close(was);
+    if (text !== '' || (picked?.id === was.id && now?.state !== 'dropped')) close(now ?? was);
   }, [shown, tasks, off, picked, settle, takeBack, close, textOf]);
   const comes = coming.join('\n');
   useLayoutEffect(() => {
@@ -190,7 +196,7 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, help
   const keep = (id: string, text: string | null) => memory.set(answerKey(id), { draft: text ?? '' });
   return {
     lines: held ? [] : all.filter(t => put.has(t.id) || coming.includes(t.id)), shown, index: shown ? all.indexOf(shown) + 1 : 0, total: all.length,
-    gone: gone && { task: gone, text: draft }, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
+    gone: gone && { task: gone, text: draft, ended: gone.state === 'dropped' || isMine(gone), arrived: isMine(gone) }, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
     choose: i => { if (!shown) return; const text = textOf(shown.id); if (text !== '') { stash.current = { id: shown.id, text }; keep(shown.id, null); } setPicked({ id: shown.id, i }); },
     kept: id => textOf(id) || undefined, keep,
     fold: id => { takeBack(); setPicked(null); foldRequest(id); },

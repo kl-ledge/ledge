@@ -62,6 +62,8 @@ function sentence(text: string): Decision | null {
     starts.push({ at: last.from + m.index, from: last.from + m.index + m[0].length });
   }
   if (starts.length < 2 || starts.length > MAX) return null;
+  // A number written twice (« voir le point 2) du doc ; 2) passer ») may not start a choice where it was read.
+  if (starts.some((_, i) => list.slice(0, end).split(new RegExp(`(?<!\\d)${i + 1}\\)`)).length > 2)) return plain(text);
   const options = starts.map((s, i) => list.slice(s.from, starts[i + 1]?.at ?? end).trim());
   // A new line, or the end of its sentence, ends the last option: what follows is the agent's text again.
   const last = options.at(-1)!, line = last.split('\n', 1)[0]!, stop = STOP.exec(line);
@@ -88,7 +90,9 @@ function lines(text: string): Decision | null {
     else if (line.trim()) run = null;
   }
   if (found) {
-    if (found.options.length > MAX) return null;
+    const written = found.numbers.filter(n => n !== null), kinds = new Set(written).size;
+    // « 1. 1. 1. » is a list as Markdown is often written; « 1. 2. 2. » is not clearly one.
+    if (found.options.length > MAX || (kinds > 1 && kinds < written.length)) return null;
     return read(all.slice(0, found.from).join('\n').replace(/(?:^|\n)\s*options?\s*:\s*$/i, ''), found.options, found.numbers, all.slice(found.to + 1).join('\n'));
   }
   const bare = all.map(l => l.trim()).filter(Boolean);

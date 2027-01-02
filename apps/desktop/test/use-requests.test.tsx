@@ -142,6 +142,39 @@ describe('a question closes with an answer not sent', () => {
     expect([c.now().gone, c.to(), c.field()]).toEqual([null, null, 'Mine']);
   });
 
+  it('what was added to an answer that arrived shows at once, another request waiting', async () => {
+    const c = chat([ask(1), ask(2)], vi.fn(async (): Promise<string | undefined> => ANSWER_SILENT));
+    c.type('Yes');
+    await act(async () => c.now().answering(false)!.send('Yes'));
+    c.type('Yes, and tell Nova');
+    c.tasks([ask(1, { state: 'done', result: 'Yes' }), ask(2)]);
+    expect([c.now().gone?.task.id, c.field()]).toEqual(['t1', 'Yes, and tell Nova']);
+    act(() => c.now().dismissGone());
+    expect([c.now().gone, c.memory.get('otto').draft]).toEqual([null, 'Yes, and tell Nova']);
+  });
+
+  it('what an option sent instead had set aside is no answer left behind: « Later », then closed with that option, shows no card', async () => {
+    const c = chat([ask(1)], vi.fn(async (): Promise<string | undefined> => ANSWER_SILENT));
+    c.type('Neither');
+    act(() => c.now().choose(0));
+    await act(async () => c.now().send('Yes'));
+    expect(c.now().error).toBe('silent');
+    act(() => c.now().fold('t1'));
+    c.tasks([ask(1, { state: 'done', result: 'Yes' })]);
+    expect([c.now().gone, c.to(), c.field()]).toEqual([null, null, '']);
+  });
+
+  it('the card open when it closes says whether someone else answered', () => {
+    for (const [end, ended] of [[closed(), false], [ask(1, { state: 'dropped' }), true]] as const) {
+      resetRequestsForTests();
+      const c = chat();
+      c.type('Mine');
+      c.tasks([end]);
+      expect([end.state, c.now().gone?.ended, c.now().gone?.arrived, c.field()]).toEqual([end.state, ended, false, 'Mine']);
+      c.unmount();
+    }
+  });
+
   it('« Close » keeps the message set aside, before it', () => {
     const c = chat();
     act(() => c.now().fold('t1')); c.type('Hello'); act(() => c.now().unfold('t1')); c.type('Mine');
@@ -184,5 +217,27 @@ describe('a question closes with an answer not sent', () => {
     expect(await sentThen('Yes', {}, ANSWER_SILENT)).toBe('Yes');
     expect(await sentThen('Yes,\nbut wait', { result: 'Yes, but wait' })).toBeNull();
     expect(await sentThen('Yes, but wait', { result: 'Yes, b…' })).toBeNull();
+  });
+
+  it('what was added to an answer that did arrive, Ledge saying nothing, is found again', async () => {
+    for (const how of ['open', 'cut short', 'folded', 'away', 'archived', 'late'] as const) {
+      resetRequestsForTests();
+      let say = (_: string | undefined) => {};
+      const c = chat([ask(1)], vi.fn(() => new Promise<string | undefined>(done => { say = done; })));
+      c.type('Yes');
+      act(() => c.now().answering(false)!.send('Yes'));
+      if (how !== 'late') await act(async () => say(ANSWER_SILENT));
+      c.type('Yes, and tell Nova');
+      const end = ask(1, { state: 'done', result: how === 'cut short' ? 'Ye…' : 'Yes' }), off = how === 'archived';
+      if (how === 'folded') act(() => c.now().fold('t1'));
+      if (how === 'away') c.rerender({ session: 'nova', tasks: [ask(1)], quiet: false });
+      if (how === 'away') c.rerender({ session: 'nova', tasks: [end], quiet: false });
+      c.rerender({ session: 'otto', tasks: [end], quiet: off });
+      if (how === 'late') await act(async () => say(undefined));
+      expect([how, c.now().gone, c.field()]).toMatchObject([how, { task: { id: 't1' }, text: 'Yes, and tell Nova', ended: true, arrived: true }, 'Yes, and tell Nova']);
+      act(() => c.now().dismissGone());
+      expect([how, c.now().gone, c.to(), c.field()]).toEqual([how, null, null, 'Yes, and tell Nova']);
+      c.unmount();
+    }
   });
 });
