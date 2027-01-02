@@ -19,6 +19,9 @@ const FREE = ask('t0000f1', -200, { title: 'Dans quel dossier ranger les photos 
 const NOTE = ask('t0000n1', -150, { title: 'note', brain: { kind: 'add', note: 'atelier', fact: 'La balise garde ses relevés 30 jours, puis les efface.', source: 'lu dans sa notice' } } as Partial<Task>);
 const REPORT = ask('t0000r1', -100, { title: 'rapport', report: { kind: 'bug', title: 'La liste des balises remonte toute seule', detail: 'Après une mise à jour, la liste revient en haut alors qu’on lisait le bas.' } } as Partial<Task>);
 const LONG = ask('t0000l1', -90, { title: 'Un très long choix ?', text: Array.from({ length: 8 }, (_, i) => `- ${i + 1} ${'Une longue option qui explique ce qu’elle change, ce qu’elle coûte et pourquoi. '.repeat(3)}/un/chemin/sans/aucune/espace/${'x'.repeat(80)}`).join('\n') });
+const WORDS = 'Une phrase qui explique longuement ce qui a été vu, où et comment. '.repeat(14);
+const LONG_NOTE = ask('t0000n2', -90, { title: 'note', brain: { kind: 'add', note: 'atelier', fact: WORDS.slice(0, 480), source: 'lu dans sa notice' } } as Partial<Task>);
+const LONG_REPORT = ask('t0000r2', -90, { title: 'rapport', report: { kind: 'bug', title: 'La liste des balises remonte toute seule', detail: WORDS } } as Partial<Task>);
 const THREAD: ThreadItem[] = [
   { kind: 'prompt', id: 'p1', at: at(-600), turn: 1, text: 'Remets l’horloge des marées d’aplomb.' },
   { kind: 'reply', id: 'r1', at: at(-310), turn: 1, text: 'L’horloge est réparée. Il me faut ton accord avant de continuer.' }
@@ -41,8 +44,27 @@ async function boot(page: Page, theme: Theme, lang: Lang, tasks: Task[], active 
   return d;
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
-/** Nothing in it is wider than its box: a long word wraps, no button leaves the card. */
-const fits = async (el: Locator) => expect(await el.evaluate(root => [root, ...root.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis' && !e.closest('svg') && e.clientWidth > 1).map(e => e.className || e.tagName))).toEqual([]);
+/** Nothing in it is wider than its box, but for the 4 px kept for the focus rings: a long word wraps, no button leaves the card. */
+const fits = async (el: Locator) => expect(await el.evaluate(root => [root, ...root.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 4 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis' && !e.closest('svg') && e.clientWidth > 1).map(e => e.className || e.tagName))).toEqual([]);
+
+/** Every button of the card whole in its chat, on top, without scrolling; the field too; the last choice focused shows above the buttons. */
+async function reachable(page: Page, chat: Locator) {
+  const whole = (el: Locator) => el.evaluate(b => {
+    const r = b.getBoundingClientRect(), on = (x: number, y: number) => b.contains(document.elementFromPoint(x, y)) || b.contains(document.elementFromPoint(x, y)?.closest('label') ?? null);
+    return on(r.x + r.width / 2, r.y + 2) && on(r.x + r.width / 2, r.bottom - 2);
+  });
+  for (const b of await chat.locator('.rq-acts button').all()) expect(await whole(b)).toBe(true);
+  await expect(chat.locator('.session-reply form textarea')).toBeInViewport({ ratio: 1 });
+  const last = chat.locator('.rq-option input').last();
+  if (await last.count() === 0) return;
+  await last.blur();
+  await last.focus();
+  const [option, acts, card] = await Promise.all([last.locator('..').boundingBox(), chat.locator('.rq-acts').boundingBox(), chat.locator('.rq-card').boundingBox()]);
+  const dot = (await last.boundingBox())!;
+  expect(dot.y + dot.height).toBeLessThanOrEqual(acts!.y);
+  expect(dot.y).toBeGreaterThan(card!.y);
+  if (option!.height < acts!.y - card!.y - 60) expect(option!.y + option!.height).toBeLessThanOrEqual(acts!.y);
+}
 
 for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] as const) {
   const fr = lang === 'fr';
@@ -136,12 +158,31 @@ for (const theme of ['dark', 'light'] as const) {
   });
 
   test(`the Atelier's small chat has it too (${theme})`, async ({ page }) => {
-    await boot(page, theme, 'fr', [QUESTION], 0);
-    await page.locator('.ide-atelier button[data-agent="local:otto"]').first().click();
+    const d = await boot(page, theme, 'fr', [QUESTION, { ...FREE, at: at(-60) }], 0);
+    const otto = page.locator('.ide-atelier button[data-agent="local:otto"]').first(), waits = page.locator('.board-count.is-wait');
+    await expect(otto).toHaveAccessibleName('Otto, T’attend');
+    await expect(waits).toHaveAccessibleName('1 vous attend');
+    await shot(page, `atelier-tableau-${theme}`);
+    await otto.click();
     const popup = page.locator('.board-popup');
-    await expect(popup).toBeVisible();
     await expect(popup.locator('.rq-card')).toBeVisible();
     await fits(popup.locator('.rq-card'));
+    await reachable(page, popup);
     await shot(page, `atelier-${theme}`);
+    for (const t of [QUESTION, FREE]) d.push({ type: 'task.updated', task: { ...t, state: 'done', result: 'oui', updatedAt: at(0) } });
+    await expect(waits).toHaveAccessibleName('0 vous attend');
+    await expect(otto).toHaveAccessibleName(/^Otto, Disponible/);
   });
+
+  for (const [name, task] of [['question', LONG], ['note', LONG_NOTE], ['rapport', LONG_REPORT]] as const) {
+    test(`the buttons stay in view, whatever the height: the words above them scroll (${name}, ${theme})`, async ({ page }) => {
+      await boot(page, theme, 'fr', [task, { ...QUESTION, id: 't0000z1', at: at(-80) }]);
+      for (const [width, height] of [[1280, 560], [620, 560], [1280, 440]] as const) {
+        await page.setViewportSize({ width, height });
+        await expect(page.locator('.rq-card')).toBeVisible();
+        await reachable(page, page.locator('.session-main'));
+        await shot(page, `boutons-${name}-${width}x${height}-${theme}`);
+      }
+    });
+  }
 }

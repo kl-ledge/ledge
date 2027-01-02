@@ -40,19 +40,23 @@ export function RequestCards({ session, requests: r, api, report }: {
   }, [at, r.gone]);
   if (r.lines.length === 0 && !r.shown && !r.gone) return null;
   const { shown, gone } = r;
+  // Each kind of request puts it first in what scrolls, over its buttons, which stay in view.
+  const lead = shown && <h2 tabIndex={-1}>{titleOf(shown, t)}</h2>;
   return (
     <div className="rq" ref={box} onFocus={() => { inside.current = true; }} onBlur={e => { if (e.relatedTarget) inside.current = box.current?.contains(e.relatedTarget as Node) ?? false; }}>
-      {r.lines.map(x => (
+      {r.lines.length > 0 && <div className="rq-lines">{r.lines.map(x => (
         <button key={x.id} type="button" className="rq-line" data-request={x.id} onClick={() => { aim.current = x.id; r.unfold(x.id); }}>
           <i className="rq-dot" aria-hidden="true" /><b>{titleOf(x, t)}</b><u>{c.answer}</u>
         </button>
-      ))}
+      ))}</div>}
       {gone ? (
         <section className="rq-card" aria-label={c.gone.title}>
           <div className="rq-head"><strong role="status">{c.gone.title}</strong></div>
-          <h2 tabIndex={-1}>{titleOf(gone.task, t)}</h2>
-          <p className="rq-aside">{gone.text ? c.gone.note : isQuestionText(gone.task) ? c.gone.answer : c.gone.plain}</p>
-          {gone.text && <blockquote className="nd-quote">{gone.text}</blockquote>}
+          <div className="rq-body">
+            <h2 tabIndex={-1}>{titleOf(gone.task, t)}</h2>
+            <p className="rq-aside">{gone.text ? c.gone.note : isQuestionText(gone.task) ? c.gone.answer : c.gone.plain}</p>
+            {gone.text && <blockquote className="nd-quote">{gone.text}</blockquote>}
+          </div>
           <div className="rq-acts"><Button variant="outline" size="sm" onClick={r.dismissGone}>{c.gone.close}</Button></div>
         </section>
       ) : shown && (
@@ -65,10 +69,9 @@ export function RequestCards({ session, requests: r, api, report }: {
               <button type="button" className="rq-later" disabled={r.sending} onClick={() => { aim.current = shown.id; r.fold(shown.id); }}>{c.later}</button>
             </span>
           </div>
-          <h2 tabIndex={-1}>{titleOf(shown, t)}</h2>
-          {shown.report ? report && <ReportDecision task={{ ...shown, report: shown.report }} {...report} onStale={() => r.stale(shown)} />
-            : shown.brain ? <NoteDecision task={{ ...shown, brain: shown.brain }} api={api} kept={keptText(shown.id)} onKeep={text => keepText(shown.id, text)} refused={(reason, text) => r.refused(shown, reason, text)} />
-            : <Question task={shown} requests={r} />}
+          {shown.report ? report && <ReportDecision task={{ ...shown, report: shown.report }} {...report} lead={lead} onStale={() => r.stale(shown)} />
+            : shown.brain ? <NoteDecision task={{ ...shown, brain: shown.brain }} api={api} lead={lead} kept={keptText(shown.id)} onKeep={text => keepText(shown.id, text)} refused={(reason, text) => r.refused(shown, reason, text)} />
+            : <Question task={shown} requests={r} lead={lead} />}
         </section>
       )}
     </div>
@@ -91,8 +94,9 @@ const titleOf = (x: Task, t: Words): string => {
   return x.brain.kind === 'flag' ? w.flag(x.brain.note) : x.brain.create ? w.create(x.brain.note) : w.add(x.brain.note);
 };
 
-/** A question: its text, its choices when it offers some; without any, the message field is the answer. */
-function Question({ task, requests: r }: { task: Task; requests: Requests }): JSX.Element {
+/** A question: its text, its choices when it offers some; without any, the message field is the answer. A choice reached by the
+ *  keyboard comes into view whole: the browser alone brings its small round. */
+function Question({ task, requests: r, lead }: { task: Task; requests: Requests; lead: ReactNode }): JSX.Element {
   const { t } = useI18n();
   const c = t.decision;
   const d = useMemo(() => readDecision(task.text), [task.text]);
@@ -100,20 +104,24 @@ function Question({ task, requests: r }: { task: Task; requests: Requests }): JS
   const send = () => { if (r.pick !== null) r.send(d.options[r.pick]!); };
   const text = (s: string): ReactNode => s && <p className="rq-aside">{s}</p>;
   return <>
-    {text(d.before)}
-    {text(d.after)}
-    {d.options.length > 0 && (
-      <div className="rq-options" role="radiogroup" aria-label={c.options}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
-        {d.options.map((o, i) => (
-          <label key={i} className={cls('rq-option', r.pick === i && 'on')}>
-            <input type="radio" name={name} checked={r.pick === i} disabled={r.sending} onChange={() => r.choose(i)} />
-            <span>{o.charAt(0).toUpperCase() + o.slice(1)}</span>
-            {d.recommended === i && <small>{c.recommended}</small>}
-          </label>
-        ))}
-      </div>
-    )}
+    <div className="rq-body">
+      {lead}
+      {text(d.before)}
+      {text(d.after)}
+      {d.options.length > 0 && (
+        <div className="rq-options" role="radiogroup" aria-label={c.options}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
+          {d.options.map((o, i) => (
+            <label key={i} className={cls('rq-option', r.pick === i && 'on')}>
+              <input type="radio" name={name} checked={r.pick === i} disabled={r.sending} onChange={() => r.choose(i)}
+                onFocus={e => e.currentTarget.closest('label')?.scrollIntoView?.({ block: 'nearest' })} />
+              <span>{o.charAt(0).toUpperCase() + o.slice(1)}</span>
+              {d.recommended === i && <small>{c.recommended}</small>}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
     {r.error && <p className="decision-error" role="alert">{r.error === 'silent' ? c.silent : c.failed(r.error.reason)}</p>}
     {d.options.length > 0 && <div className="rq-acts"><Button variant="primary" size="sm" disabled={r.pick === null || r.sending} onClick={send}>{r.sending ? c.sending : c.send}</Button></div>}
   </>;

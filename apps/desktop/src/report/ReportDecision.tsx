@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import type { ReportItem, Task } from '@ledge/protocol';
 import { Button } from '@ledge/ui/ui/Button';
@@ -16,8 +16,8 @@ export interface ReportHandlers { client: DaemonClient; desktop: string | null; 
  * « Créer l'issue » sends it as it is, « Modifier avant » opens the form prefilled, « Ignorer » puts it away. The agent is told
  * what came of it. Nothing reaches GitHub without the click. `onStale`: it was handled elsewhere, which the chat then says.
  */
-export function ReportDecision({ task, client, desktop, onEdit, onCreated, onOpenUrl, onStale }: ReportHandlers & {
-  task: Task & { report: NonNullable<Task['report']> }; onStale?(): void;
+export function ReportDecision({ task, client, desktop, onEdit, onCreated, onOpenUrl, lead, onStale }: ReportHandlers & {
+  task: Task & { report: NonNullable<Task['report']> }; /** Its title, over the words that scroll. */ lead?: ReactNode; onStale?(): void;
 }): JSX.Element {
   const { t } = useI18n();
   const c = t.report;
@@ -50,9 +50,12 @@ export function ReportDecision({ task, client, desktop, onEdit, onCreated, onOpe
   const shown = items.filter(it => it.key !== 'session' && it.key !== 'project');
   return (
     <div className="rd" data-report={task.id}>
-      <p className="rq-text">{r.detail}</p>
-      {shown.length > 0 && <div className="rp-chips">{shown.map(it => <span key={it.key} className="rp-chip" data-item={it.key}><span className="k">{c.items[it.key]}</span> <span className="v">{it.value}</span></span>)}</div>}
-      <p className="rq-aside">{c.agentWhy}</p>
+      <div className="rq-body">
+        {lead}
+        <p className="rq-text">{r.detail}</p>
+        {shown.length > 0 && <div className="rp-chips">{shown.map(it => <span key={it.key} className="rp-chip" data-item={it.key}><span className="k">{c.items[it.key]}</span> <span className="v">{it.value}</span></span>)}</div>}
+        <p className="rq-aside">{c.agentWhy}</p>
+      </div>
       {error && <p className="decision-error" role="alert">{error}</p>}
       <div className="rq-acts">
         <Button variant="primary" size="sm" disabled={busy} onClick={() => { void create(); }}><Icon d={SHELL_ICONS.github} size={14} />{busy ? c.creating : c.approve}</Button>
