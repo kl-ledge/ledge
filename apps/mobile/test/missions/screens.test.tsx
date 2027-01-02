@@ -372,6 +372,17 @@ describe('the teams, and the home', () => {
     expect(screen.getByRole('region', { name: 'boutique' })).toHaveTextContent('Ana');
   });
 
+  it('a seat whose script still runs is counted before its rig is stopped from here', () => {
+    const quiet = { ...openrig(), rigs: openrig().rigs.map(r => ({ ...r, nodes: r.nodes.map(n => ({ ...n, activity: 'idle', work: 0 })) })) };
+    const front = { ...WORK_SESSIONS[2]!, state: 'idle', rig: { name: 'ledge-dev', role: 'dev.front' }, background: [{ id: '1', label: 'Serveur', since: '2026-11-11T09:58:00.000Z' }] } as PhoneSession;
+    const t = open('#/teams', { rigs: true, sessions: [front] });
+    act(() => t.deliver({ type: 'rigs.state', state: quiet } as PhoneServerMessage));
+    const rig = screen.getByRole('region', { name: 'ledge-dev' });
+    fireEvent.click(within(rig).getByRole('button', { name: /Entretien du rig ledge-dev/ }));
+    fireEvent.click(within(rig).getByRole('button', { name: M.teams.stop }));
+    expect(within(screen.getByRole('dialog')).getByText(copy.rigs.confirm.working(1))).toBeInTheDocument();
+  });
+
   it('takes the seats off the home, but one that waits on the person', () => {
     const t = open('#/sessions', { sessions: [seated('w1', 'dev.front', { asks: undefined }), seated('w2', 'dev.review'), WORK_SESSIONS[2]!] });
     expect(screen.queryByRole('link', { name: /Ana/ })).toBeNull();
