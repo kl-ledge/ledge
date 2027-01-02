@@ -98,6 +98,8 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, held
     memory.set(key, { draft: was }); setPicked(null);
     return true;
   }, [memory, key]);
+  // A chat that closes, or goes to another session, leaves that text in the field it came from.
+  useEffect(() => () => { takeBack(); }, [takeBack]);
   /** An answer that arrived leaves the field; anything written since stays. */
   const settle = useCallback((id: string) => {
     if (memory.get(key).draft.trim() === sent.get(id)) memory.set(key, { draft: '' });
@@ -117,7 +119,8 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, held
     before.current = shown;
     if (!was || was.id === shown?.id) return;
     const now = (tasks ?? []).find(t => t.id === was.id);
-    if (all.some(t => t.id === was.id) || off) return;
+    // Still open: put away, or the pane went to another session.
+    if ((now && !taskClosed(now)) || off) return;
     const text = keptText(was.id); keepText(was.id, null);
     // Closed with another answer than the one sent from here: someone was faster, and this one goes back to its field.
     const mine = sent.get(was.id);
@@ -125,7 +128,7 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, held
     sent.delete(was.id);
     if (now?.state === 'dropped') return;
     if (picked?.id === was.id || text || (isQuestion(was) && memory.get(key).draft.trim() !== '')) close(was, text);
-  }, [shown, all, tasks, off, picked, settle, close, memory, key]);
+  }, [shown, tasks, off, picked, settle, close, memory, key]);
   // A question never turns a message being written into its answer: it comes folded. One the field already answered stays.
   useLayoutEffect(() => {
     if (!question || fields.get(key) === question.id) return;
