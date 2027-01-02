@@ -122,14 +122,11 @@ describe('the IDE shell', () => {
 });
 
 describe('the IDE keyboard', () => {
-  // #40: Ctrl+/ is the Tasks view's; the chat and its right panel are gone (PR 4).
-  it('Ctrl+/ opens the Tasks view; again, back to the view before; no chat anywhere', async () => {
+  it('Ctrl+/ does nothing any more: the Tasks view is gone, and there is no chat of Ledge\'s', async () => {
     const { user } = await mount();
     await user.keyboard('{Control>}/{/Control}');
-    expect(await screen.findByRole('complementary', { name: 'Tâches' })).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: 'Tâches' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Chat Ledge' })).toBeNull();
-    await user.keyboard('{Control>}/{/Control}');
-    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Tâches' })).toBeNull());
   });
 
   it('/ does nothing (#40); Alt+1 opens the first agent\'s tab and ? the shortcuts', async () => {

@@ -9,7 +9,7 @@ import { useI18n } from '../i18n/lang';
 export type AttachmentMode = { put: { id: string } };
 
 /** An image waiting under a field: the chip, plus what the send needs (its stored id). */
-export interface Attachment { item: ChipItem; id?: string }
+export interface Attachment { item: ChipItem; id?: string; /** What the field was writing to when it came. */ to: string }
 
 export interface Attachments {
   items: ChipItem[];
@@ -24,22 +24,26 @@ export interface Attachments {
   clear(): Attachment[];
   putBack(taken: Attachment[]): void;
   /** Brings back images the daemon returned by id (an OMP queue taken back); `dropped`: some could not be returned. */
-  restore(ids: string[], dropped?: boolean): void;
+  restore(ids: string[], dropped?: boolean, to?: string): void;
+  /** Images wait, or are on their way, for that one. */
+  holds(to: string): boolean;
   error: string | null;
 }
 
 let counter = 0;
 const dataUrl = (i: { mime: string; data: string }) => `data:${i.mime};base64,${i.data}`;
 
-export function useAttachments(client: DaemonClient | undefined, mode: AttachmentMode): Attachments {
+/** `to`: what the field writes to now (an ordinary message, or one question). Each has its own images: the others' wait, unseen. */
+export function useAttachments(client: DaemonClient | undefined, mode: AttachmentMode, to = ''): Attachments {
   const { t } = useI18n();
   const copy = t.images;
   const [entries, setEntries] = useState<Attachment[]>([]);
-  const [encoding, setEncoding] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [encoding, setEncoding] = useState<Readonly<Record<string, number>>>({});
+  const [failed, setFailed] = useState<{ to: string; text: string } | null>(null);
+  const setError = (text: string | null, of = to) => setFailed(text === null ? null : { to: of, text });
   // Synchronous mirrors: a paste of several files, or two pastes in a row, count against the limit before React renders.
   const held = useRef<Attachment[]>([]);
-  const encodingNow = useRef(0);
+  const encodingNow = useRef<Readonly<Record<string, number>>>({});
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const latest = useRef({ client, mode, copy });
@@ -50,7 +54,8 @@ export function useAttachments(client: DaemonClient | undefined, mode: Attachmen
     if (!alive.current) return;
     commit(held.current.map(a => a.item.key === key ? { ...a, ...over, item: { ...a.item, ...over.item } } : a));
   };
-  const encodingBy = (n: number) => { encodingNow.current += n; setEncoding(encodingNow.current); };
+  const encodingBy = (n: number, of: string) => { encodingNow.current = { ...encodingNow.current, [of]: (encodingNow.current[of] ?? 0) + n }; setEncoding(encodingNow.current); };
+  const full = (of: string) => held.current.filter(a => a.to === of).length + (encodingNow.current[of] ?? 0) >= ATTACHMENTS_MAX;
 
   const reasonOf = (e: unknown): string => {
     const c = latest.current.copy;
@@ -61,20 +66,20 @@ export function useAttachments(client: DaemonClient | undefined, mode: Attachmen
   const take = async (file: File): Promise<void> => {
     const { client: c, mode: m, copy: words } = latest.current;
     const r = await encodeImage(file);
-    encodingBy(-1);
+    encodingBy(-1, to);
     if (!alive.current) return;
-    if (!r.ok) { setError(r.reason === 'tooLarge' ? words.tooLarge : words.notImage); return; }
+    if (!r.ok) { setError(r.reason === 'tooLarge' ? words.tooLarge : words.notImage, to); return; }
     const { image, width, height, bytes } = r.value;
     const key = `att-${counter++}`;
     const item: ChipItem = { key, url: dataUrl(image.preview ?? image), width, height, bytes, state: 'uploading' };
-    commit([...held.current, { item }]);
+    commit([...held.current, { item, to }]);
     try {
       const ref = await putImage(c!, image, m.put);
       patch(key, { id: ref.id, item: { state: 'ready' } });
     } catch (e) {
       const reason = reasonOf(e);
       patch(key, { item: { state: 'refused', reason } });
-      if (alive.current) setError(reason);
+      if (alive.current) setError(reason, to);
     }
   };
 
@@ -82,8 +87,8 @@ export function useAttachments(client: DaemonClient | undefined, mode: Attachmen
     if (files.length === 0 || !client) return;
     setError(null);
     for (const file of files) {
-      if (held.current.length + encodingNow.current >= ATTACHMENTS_MAX) { setError(copy.max); return; }
-      encodingBy(1);
+      if (full(to)) { setError(copy.max); return; }
+      encodingBy(1, to);
       void take(file);
     }
   };
@@ -95,28 +100,32 @@ export function useAttachments(client: DaemonClient | undefined, mode: Attachmen
   };
 
   // Restored images only know their id: their dimensions are 0×0 and only the bytes are shown.
-  const restore = (ids: string[], dropped = false) => {
-    setError(dropped ? copy.lost : null);
+  const restore = (ids: string[], dropped = false, of = to) => {
+    setError(dropped ? copy.lost : null, of);
     const route = mode.put;
     for (const id of ids) {
-      if (!client || held.current.length + encodingNow.current >= ATTACHMENTS_MAX || held.current.some(a => a.id === id)) continue;
+      if (!client || full(of) || held.current.some(a => a.id === id)) continue;
       const key = `att-${counter++}`;
-      commit([...held.current, { id, item: { key, url: '', width: 0, height: 0, bytes: 0, state: 'uploading' } }]);
+      commit([...held.current, { id, to: of, item: { key, url: '', width: 0, height: 0, bytes: 0, state: 'uploading' } }]);
       // The preview when there is one, else the image itself.
       getImage(client, id, route, true).catch(() => getImage(client, id, route)).then(
         img => patch(key, { item: { url: dataUrl(img), bytes: Math.floor(img.data.length * 3 / 4), state: 'ready' } }),
-        () => { if (!alive.current) return; commit(held.current.filter(a => a.item.key !== key)); setError(latest.current.copy.lost); }
+        () => { if (!alive.current) return; commit(held.current.filter(a => a.item.key !== key)); setError(latest.current.copy.lost, of); }
       );
     }
   };
 
-  const clear = () => { const taken = held.current; commit([]); setError(null); return taken; };
-  const putBack = (taken: Attachment[]) => { if (alive.current) commit([...taken, ...held.current].slice(0, ATTACHMENTS_MAX)); };
+  const clear = () => { const taken = held.current.filter(a => a.to === to); commit(held.current.filter(a => a.to !== to)); setError(null); return taken; };
+  const putBack = (taken: Attachment[]) => {
+    const of = taken[0]?.to;
+    if (alive.current && of !== undefined) commit([...[...taken, ...held.current.filter(a => a.to === of)].slice(0, ATTACHMENTS_MAX), ...held.current.filter(a => a.to !== of)]);
+  };
 
-  const items = entries.map(a => a.item);
+  const items = entries.filter(a => a.to === to).map(a => a.item);
   return {
-    items, add, remove, restore, clear, putBack, error,
-    ready: encoding === 0 && items.every(i => i.state === 'ready'),
-    ids: () => held.current.filter(a => a.item.state === 'ready' && a.id).map(a => a.id!)
+    items, add, remove, restore, clear, putBack, error: failed?.to === to ? failed.text : null,
+    holds: of => !!encoding[of] || entries.some(a => a.to === of),
+    ready: !encoding[to] && items.every(i => i.state === 'ready'),
+    ids: () => held.current.filter(a => a.to === to && a.item.state === 'ready' && a.id).map(a => a.id!)
   };
 }

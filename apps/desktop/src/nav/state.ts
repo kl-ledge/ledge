@@ -53,9 +53,6 @@ export interface NavState { place: Place; modal: Modal; helpers: boolean; paused
 export type NavAction =
   /** The atelier (the overview), on a project filter. */
   | { type: 'home'; project?: ProjectFilter }
-  /** Ledge, in the IDE's right panel, on a tab (a task's detail on « Tâches »): routed by workspace/route.ts, never reduced. */
-  /** The Tasks view (#40 D3), on a task's detail when one is named (« Voir dans Tâches »). */
-  | { type: 'tasks'; task?: string }
   /** Sets the current place's project filter without going anywhere (a session page stays open; in Settings, the place behind). */
   | { type: 'filter'; project: ProjectFilter }
   | { type: 'open'; id: string; helper?: string; focus?: 'reply'; item?: string; /** A file to open in its side pane on arrival (a request's source). */ doc?: string; /** IDE only: where the tab opens, over the setting « Ouvrir une session »; the reducer ignores it. */ where?: 'active' | 'right' }
@@ -83,8 +80,6 @@ export function navReducer(s: NavState, a: NavAction): NavState {
   switch (a.type) {
     case 'home':
       return { ...s, place: { kind: 'overview', view: 'atelier', project: a.project ?? 'all' } };
-    // A view of the activity bar: workspace/route.ts shows it.
-    case 'tasks': return s;
     case 'filter': {
       if (baseOf(place).project === a.project) return s;
       return { ...s, place: place.kind === 'settings' ? { ...place, back: { ...place.back, project: a.project } } : { ...place, project: a.project } };

@@ -35,6 +35,8 @@ export interface AgentNodeProps {
   state: BoardState;
   /** What waits for the user, whatever the agent does meanwhile. */
   badge: 'approval' | 'question' | null;
+  /** It put a request to the user. */
+  asked: boolean;
   /** What it does, or since when it is free. */
   line: string | null;
   /** At work only through a script its turn left running. */
@@ -60,8 +62,9 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
   const tag = badge ?? (state === 'error' ? 'error' : null);
   // As it is read on the board: the name shown, the state, what else is asked, what it does.
   const shown = p.label ? `${p.label} (${p.name})` : p.name;
-  const word = (state === 'free' || p.script) && p.line ? p.line : t.board.state[state];
-  const spoken = [shown, word, badge !== null && badge !== state ? t.board.state[badge] : null, p.line === word ? null : p.line].filter(Boolean).join(', ');
+  const said = (s: BoardState) => (s === 'question' && p.asked ? t.board.asked : t.board.state[s]);
+  const word = (state === 'free' || p.script) && p.line ? p.line : said(state);
+  const spoken = [shown, word, badge !== null && badge !== state ? said(badge) : null, p.line === word ? null : p.line].filter(Boolean).join(', ');
   return (
     <div className={cls('board-agent', `is-${state}`, p.script && 'is-script', p.selected && 'sel', p.dim && 'dim', p.carried && 'carried')} data-seat={p.seat} style={{ left: p.x, top: p.y - r }}>
       <button type="button" data-agent={id} aria-label={spoken} aria-haspopup="dialog" aria-expanded={p.selected}
@@ -75,7 +78,7 @@ export const AgentNode = memo(function AgentNode(p: AgentNodeProps): JSX.Element
         <span className="board-label">
           <b><SessionName session={{ name: p.name, label: p.label }} /></b>
           {p.line && <span className="board-line">{p.line}</span>}
-          {tag && <span className={`board-badge is-${tag}`}>{t.board.state[tag]}</span>}
+          {tag && <span className={`board-badge is-${tag}`}>{said(tag)}</span>}
         </span>
       </button>
       {p.helpers.length > 0 && <Moons parent={id} parentName={p.name} tool={p.tool} helpers={p.helpers} r={r} api={api} />}

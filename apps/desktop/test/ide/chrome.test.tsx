@@ -45,8 +45,7 @@ describe('the IDE chrome', () => {
     expect(screen.queryByRole('button', { name: 'OpenRig (onglet)' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Réglages (onglet)' }));
     expect(keyOf(onTab.mock.calls[1]![0])).toBe('settings:main');
-    fireEvent.click(screen.getByRole('button', { name: /^Tâches/ }));
-    expect(onLayout).toHaveBeenLastCalledWith({ type: 'view', view: 'tasks' });
+    expect(screen.queryByRole('button', { name: /Tâches/ })).toBeNull();   // answered in the chats (requests-in-chat)
     expect(screen.queryByRole('button', { name: /À toi/ })).toBeNull();   // #40 PR 3
   });
 
@@ -78,7 +77,7 @@ describe('the IDE chrome', () => {
     activity();
     const nav = screen.getByRole('navigation');
     const names = Array.from(nav.children).map(e => e.classList.contains('grow') ? 'grow' : e.getAttribute('aria-label'));
-    expect(names).toEqual(['Projets', 'Rigs OpenRig', 'MR et PR', 'Routines', 'Tâches (Ctrl+/)', 'Atelier (onglet)', 'grow', 'Réglages (onglet)']);
+    expect(names).toEqual(['Projets', 'Rigs OpenRig', 'MR et PR', 'Routines', 'Atelier (onglet)', 'grow', 'Réglages (onglet)']);
   });
 
   it('no « ! » on Rigs (the user, 2026-11-09)', () => {

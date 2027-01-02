@@ -57,17 +57,15 @@ describe('global shortcuts', () => {
     field.remove();
   });
 
-  it('#40: / does nothing; Ctrl / opens the Tasks view, and again goes back to the view before it', async () => {
+  it('#40: / does nothing, nor Ctrl / since the Tasks view left', async () => {
     const { user } = await boot({ projects: TWO_PROJECTS });
     await screen.findByRole('region', { name: 'Projects' });
     await user.keyboard('/');
     expect(screen.queryByRole('complementary', { name: 'Tasks' })).toBeNull();
     await user.keyboard('{Control>}/{/Control}');
-    expect(await screen.findByRole('complementary', { name: 'Tasks' })).toBeVisible();
     // No chat, no right panel any more (#40 PR 4).
     expect(screen.queryByRole('complementary', { name: 'Chat Ledge' })).toBeNull();
-    await user.keyboard('{Control>}/{/Control}');
-    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Tasks' })).toBeNull());
+    expect(screen.queryByRole('complementary', { name: 'Tasks' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Projects' })).toBeVisible();
   });
 
@@ -334,19 +332,18 @@ describe('the terminal and the keyboard', () => {
 });
 
 describe('IDE shortcuts (the ide option)', () => {
-  function Probe(p: { ide?: { toggle(panel: 'side' | 'bottom'): void; tasks?(): void; split?(): void }; dispatch?: (a: unknown) => void; modal?: boolean }) {
+  function Probe(p: { ide?: { toggle(panel: 'side' | 'bottom'): void; split?(): void }; dispatch?: (a: unknown) => void; modal?: boolean }) {
     const base = initialNav({ helpers: [], paused: false } as never);
     useKeys((p.dispatch ?? (() => {})) as never, { state: p.modal ? { ...base, modal: { kind: 'search' } } : base, order: [], screen: { current: null }, undo: () => false, ...(p.ide ? { ide: p.ide } : {}) } as never);
     return <div><textarea aria-label="champ" /><div data-terminal><button>term</button></div></div>;
   }
   const press = (key: string, el: Element | Window = window) => fireEvent.keyDown(el, { key, ctrlKey: true });
 
-  it('Ctrl+B and Ctrl+J toggle the panels, Ctrl+/ shows the Tasks view (#40 D3)', () => {
-    const toggle = vi.fn(), tasks = vi.fn(), dispatch = vi.fn();
-    render(<Probe ide={{ toggle, tasks }} dispatch={dispatch} />);
+  it('Ctrl+B and Ctrl+J toggle the panels, Ctrl+/ is nobody\'s', () => {
+    const toggle = vi.fn(), dispatch = vi.fn();
+    render(<Probe ide={{ toggle }} dispatch={dispatch} />);
     press('b'); press('J'); press('/');
     expect(toggle.mock.calls).toEqual([['side'], ['bottom']]);
-    expect(tasks).toHaveBeenCalledTimes(1);
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -414,7 +411,7 @@ describe('IDE shortcuts (the ide option)', () => {
 
 describe('the shortcuts help names the tab keys (lot 3 follow-up)', () => {
   const FR = [['Ctrl W', 'Fermer l’onglet, ou le groupe vide'], ['Ctrl ⇧ T', 'Rouvrir le dernier onglet fermé'], ['Ctrl Tab / Ctrl ⇧ Tab', 'Onglet suivant / précédent du groupe'],
-    ['Ctrl Pg↓ / Pg↑', 'Onglet suivant / précédent du groupe'], ['Ctrl 1…9', 'Aller au groupe N, depuis un terminal aussi'], ['Ctrl ⇧ `', 'Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'], ['Ctrl Alt ← / →', 'Déplacer l’onglet vers le groupe de gauche / de droite'], ['Ctrl Alt ↑ / ↓', 'Déplacer l’onglet vers le groupe du haut / du bas'], ['Ctrl \\', 'Diviser à droite'], ['Ctrl B', 'Afficher / masquer la barre latérale'], ['Ctrl J', 'Afficher / masquer le panneau du bas (terminaux)'], ['Ctrl /', 'Ouvrir ou fermer Tâches']];
+    ['Ctrl Pg↓ / Pg↑', 'Onglet suivant / précédent du groupe'], ['Ctrl 1…9', 'Aller au groupe N, depuis un terminal aussi'], ['Ctrl ⇧ `', 'Sortir du terminal vers son onglet (← / → parcourent les onglets), ou y revenir'], ['Ctrl Alt ← / →', 'Déplacer l’onglet vers le groupe de gauche / de droite'], ['Ctrl Alt ↑ / ↓', 'Déplacer l’onglet vers le groupe du haut / du bas'], ['Ctrl \\', 'Diviser à droite'], ['Ctrl B', 'Afficher / masquer la barre latérale'], ['Ctrl J', 'Afficher / masquer le panneau du bas (terminaux)']];
   it('? : an « Onglets et groupes » block after the others', () => {
     render(<LangProvider lang="fr"><ShortcutsHelp onClose={() => {}} /></LangProvider>);
     const head = screen.getByRole('heading', { name: 'Onglets et groupes' });
@@ -427,7 +424,7 @@ describe('the shortcuts help names the tab keys (lot 3 follow-up)', () => {
     render(<LangProvider lang="en"><Shortcuts ctx={ctx} /></LangProvider>);
     const rows = [...screen.getByRole('region', { name: 'Tabs and groups' }).querySelectorAll('.set-row')].map(r => [r.querySelector('kbd')!.textContent, r.querySelector('.set-label')!.textContent]);
     expect(rows).toEqual([['Ctrl W', 'Close the tab, or the empty group'], ['Ctrl ⇧ T', 'Reopen the last closed tab'], ['Ctrl Tab / Ctrl ⇧ Tab', 'Next / previous tab of the group'],
-      ['Ctrl PgDn / PgUp', 'Next / previous tab of the group'], ['Ctrl 1…9', 'Go to group N, from a terminal too'], ['Ctrl ⇧ `', 'Leave the terminal for its tab (← / → walk the tabs), or go back into it'], ['Ctrl Alt ← / →', 'Move the tab to the group on the left / right'], ['Ctrl Alt ↑ / ↓', 'Move the tab to the group above / below'], ['Ctrl \\', 'Split right'], ['Ctrl B', 'Show / hide the sidebar'], ['Ctrl J', 'Show / hide the bottom panel (terminals)'], ['Ctrl /', 'Open or close Tasks']]);
+      ['Ctrl PgDn / PgUp', 'Next / previous tab of the group'], ['Ctrl 1…9', 'Go to group N, from a terminal too'], ['Ctrl ⇧ `', 'Leave the terminal for its tab (← / → walk the tabs), or go back into it'], ['Ctrl Alt ← / →', 'Move the tab to the group on the left / right'], ['Ctrl Alt ↑ / ↓', 'Move the tab to the group above / below'], ['Ctrl \\', 'Split right'], ['Ctrl B', 'Show / hide the sidebar'], ['Ctrl J', 'Show / hide the bottom panel (terminals)']]);
   });
 });
 

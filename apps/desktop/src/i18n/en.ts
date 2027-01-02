@@ -966,8 +966,7 @@ export const en: Messages = {
     titleEmpty: 'Give the report a title.',
     logStale: 'The log excerpt was refreshed: read it again, then create the issue.',
     failed: why => `The report was not sent: ${why}`, silent: 'the daemon did not answer.', stale: 'this report is no longer open.', invalid: 'the daemon refused it.',
-    agentBug: n => `${n} reports a bug`, agentIdea: n => `${n} suggests an idea`, from: 'session', proj: 'project',
-    approve: 'Create the issue', edit: 'Edit first', ignore: 'Ignore', pill: 'report',
+    approve: 'Create the issue', edit: 'Edit first', ignore: 'Ignore',
     agentWhy: 'Nothing goes to GitHub without your click. “Edit first” opens the form prefilled.'
   },
   broadcast: {
@@ -985,7 +984,7 @@ export const en: Messages = {
     intro: 'Active while the window has focus. Navigation keys stay available for typing and the terminal when they have focus.',
     outro: 'Ctrl / ⌘ K opens the search from any view. Y and N only act on the pinned request of the open session, never while typing.',
     rows: [['Ctrl / ⌘ K','Search and open a session'],['Ctrl ,','Open the settings'],['Alt 1…9','Jump to the main sessions'],['Alt ← / →','Previous / next session'],['J / K or ↓ / ↑','Walk through the sessions (atelier)'],['Enter','Open the selected session'],['← / →','Fold / unfold a project (sidebar)'],['Alt ↑ / ↓','Move the session or the project up / down (sidebar)'],['Alt Home','To the top of the project, or of the list (sidebar)'],['E','Archive the selected session'],['H','Hide what is finished, or show it all (sidebar)'],['Ctrl ⇧ E','Focus the sidebar'],['Ctrl N or N','New session'],['+ / −','Zoom the atelier in / out'],['0','Fit the atelier to the screen'],['Ctrl + wheel / pinch','Zoom under the pointer or the fingers'],['Space + drag','Pan the view'],['R','Write a reply to the agent'],['Y / N','Allow / deny the pending request'],['1…9','Pick a suggested answer'],['J / K','Next / previous file (Changes tab)'],['Ctrl `','Switch between the thread and the agent’s screen, the keyboard follows'],['Shift + drag, then Ctrl C','Copy from a terminal'],['Esc','Close the menu or dialog, or step back (task detail, atelier filter)'],['?','Show these shortcuts']],
-    ide: { title: 'Tabs and groups', rows: [['Ctrl W','Close the tab, or the empty group'],['Ctrl ⇧ T','Reopen the last closed tab'],['Ctrl Tab / Ctrl ⇧ Tab','Next / previous tab of the group'],['Ctrl PgDn / PgUp','Next / previous tab of the group'],['Ctrl 1…9','Go to group N, from a terminal too'],['Ctrl ⇧ `','Leave the terminal for its tab (← / → walk the tabs), or go back into it'],['Ctrl Alt ← / →','Move the tab to the group on the left / right'],['Ctrl Alt ↑ / ↓','Move the tab to the group above / below'],['Ctrl \\','Split right'],['Ctrl B','Show / hide the sidebar'],['Ctrl J','Show / hide the bottom panel (terminals)'],['Ctrl /','Open or close Tasks']] }
+    ide: { title: 'Tabs and groups', rows: [['Ctrl W','Close the tab, or the empty group'],['Ctrl ⇧ T','Reopen the last closed tab'],['Ctrl Tab / Ctrl ⇧ Tab','Next / previous tab of the group'],['Ctrl PgDn / PgUp','Next / previous tab of the group'],['Ctrl 1…9','Go to group N, from a terminal too'],['Ctrl ⇧ `','Leave the terminal for its tab (← / → walk the tabs), or go back into it'],['Ctrl Alt ← / →','Move the tab to the group on the left / right'],['Ctrl Alt ↑ / ↓','Move the tab to the group above / below'],['Ctrl \\','Split right'],['Ctrl B','Show / hide the sidebar'],['Ctrl J','Show / hide the bottom panel (terminals)']] }
   },
   tray: { open: 'Open Ledge Desktop', newSession: 'New session', dnd: 'Do not disturb', dndOff: 'Resume alerts', quit: 'Quit Ledge Desktop' },
   notify: {
@@ -1023,6 +1022,7 @@ export const en: Messages = {
   },
   board: {
     state: { work: 'Working', approval: 'Your approval', question: 'A question', free: 'Available', starting: 'Starting', error: 'Error', offline: 'Offline' },
+    asked: 'Waits for you',
     free: min => (min < 1 ? 'Available' : `Available, ${lasted(min)}`),
     script: min => `Script, ${lasted(min)}`,
     working: n => `${n} working`, calm: 'quiet',
@@ -1062,39 +1062,25 @@ export const en: Messages = {
     unconfirmed: (name) => `${name} was not moved: Ledge did not confirm. Try again.`
   },
   decision: {
-    asks: (giver: string) => `${giver} needs your decision`, answer: 'Answer',
-    form: (title: string) => `Answer to “${title}”`, field: 'Your answer', placeholder: 'Write your answer, or pick an option…', options: 'Options offered',
-    send: 'Send the answer', cancel: 'Cancel',
-    review: (giver: string) => `Your answer to ${giver}, as it will go. An answer cannot be taken back.`, confirm: 'Confirm and send', edit: 'Edit', sending: 'Sending…',
+    head: { question: 'asks you a question', free: 'asks you for something', note: 'suggests a note', flag: 'flags a note to check', report: 'reports a problem in Ledge' },
+    answer: 'Answer', later: 'Later', of: (n: number, total: number) => `${n} of ${total}`,
+    options: 'Choices offered', recommended: 'recommended', send: 'Send this choice', sending: 'Sending…',
+    field: (n: string) => `Your answer to ${n}`, placeholder: (n: string) => `Write your answer to ${n}…`, other: (n: string) => `Or write another answer to ${n}…`,
+    noImages: 'An answer goes without images: remove it to answer.',
     failed: (reason: string) => `Answer refused: ${reason}`,
-    silent: 'Ledge did not confirm the answer. Check the task before trying again.',
+    silent: 'Ledge did not confirm the answer. Check the thread before trying again.',
+    gone: {
+      title: 'Already handled elsewhere', answer: 'Your answer was not sent. What you wrote is still in the field.', note: 'Your text was not written in the note:',
+      quote: 'Your answer was not sent. You had written:', ended: 'Request closed',
+      plain: 'Nothing more was sent.', close: 'Close'
+    },
+    waits: 'waits for you', waitsTab: 'waits for your answer',
     note: {
-      add: (giver: string, note: string) => `${giver} suggests adding to the note ${note}`, create: (giver: string, note: string) => `${giver} suggests a new note ${note}`,
-      flag: (giver: string, note: string) => `${giver} flags the note ${note} as wrong or out of date`, source: (s: string) => `Source: ${s}`,
+      heading: { add: (note: string) => `Add to your note “${note}”`, create: (note: string) => `Create the note “${note}”`, flag: (note: string) => `Your note “${note}” may be wrong or out of date` },
+      source: (s: string) => `Source: ${s.replace(/\.$/, '')}.`, why: 'Nothing is written without your consent.',
       yes: 'Add', edit: 'Edit', no: 'Refuse', mark: 'Mark to check', ignore: 'Ignore', createYes: 'Create the note', editYes: 'Add this text', cancel: 'Cancel',
       field: 'The text added under “Ajouts”', titleField: 'Title', whenField: 'When to read it', sending: 'Sending…', failed: (reason: string) => `Refused: ${reason}`
     }
-  },
-  /** The Tasks view (#40 D3): the former right panel's « Tâches » texts, and a task's state. */
-  tasks: {
-    filters: 'States shown', stage: { open: 'Waiting', taken: 'Running', closed: 'Finished' }, giver: 'Giver', anyGiver: 'Anyone', ledge: 'Ledge', sessions: 'The sessions', decisions: 'Decisions',
-    none: 'No task.', result: 'Result', reason: 'Reason', log: 'History', from: (giver: string, owner: string) => `from ${giver} to ${owner}`, close: 'Close',
-    // The IDE's right panel (lot 12, docs/mockups/ledge-ide-tasks-history.html): the detail's way back, the filtered and the waiting lists.
-    back: 'Tasks', noneFiltered: 'No task matches these filters.', resetFilters: 'Back to the default view', allHidden: 'Every state is hidden.',
-    noneLive: 'Nothing waiting or running.', seeClosed: (n: number) => `See the finished ones (${n})`,
-    closedHidden: (n: number) => pluralEn(n, `${n} finished task hidden`, `${n} finished tasks hidden`), showClosed: 'Show',
-    you: 'you', seeRole: 'See the change', yourAnswer: 'waits for your answer',
-    connecting: 'Connecting to the local daemon…', offline: 'Local daemon offline: this is the last list received.',
-    // A task's state (the chat's « task.state » of before), in the Tasks view (a session's pinned task has its own words).
-    state: { open: 'waiting', taken: 'running', done: 'done', refused: 'refused', dropped: 'dropped' },
-    noNews: (m: string, since: string) => `no news from ${m} since ${since}`,
-    lost: 'result probably lost',
-    seenAt: (when: string) => `state seen at ${when}`,
-    noNewsWell: (m: string, since: string) => `No news from ${m} since ${since}. The task may be moving there: its state updates when ${m} answers.`,
-    lostWell: (m: string, since: string) => `No news from ${m} since ${since}. ${m} keeps a closed task for 90 days only: its result is probably lost. The next link will tell.`,
-    expiredLog: (m: string) => `expired on ${m} before its result reached you`,
-    day: (d: Date) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getDate()}`,
-    since: (day: string) => day
   },
   handover: {
     nearShort: (name: string, pct: number) => `${name} · context ${pct} %`, nearHint: 'near its limit', failedShort: (name: string) => `Relief of ${name} failed`, retry: 'Retry',
@@ -1623,7 +1609,7 @@ export const en: Messages = {
     /** Claude Code's automated cross-session notices (NoticeLine): system events, never the user's words. */
     heldTask: {
       task: (id: string, title: string, giver: string, state: string) => `${id} · ${title} · given by ${giver} · ${state}`,
-      state: { open: 'to take', taken: 'taken' }, seeTasks: 'See the tasks', pinned: 'Current task'
+      state: { open: 'to take', taken: 'taken' }, open: 'Open the task', chat: (n: string) => `Open ${n}’s chat`, pinned: 'Current task'
     },
     notice: {
       task: 'TASK',
@@ -1865,7 +1851,6 @@ export const en: Messages = {
     settingHint: 'Tab groups, panels and an activity bar, the VS Code way. The current interface stays available while the preview lasts.',
     settingOff: 'IDE interface (preview) off',
     /** The old Rigs view's words (IDE lot 7b) the OpenRig menu, window and confirmations still use. */
-    tasksView: 'Tasks (Ctrl+/)', tasksOpen: (n) => `${n} open`,
     rigsView: {
       seatBgTip: (n) => `Available · ${n} ${pluralEn(n, 'subagent', 'subagents')} working`,
       launch: 'Launch', launchTitle: 'Launch a rig…', machine: (label) => `Machine: ${label}`, machines: 'Machines',

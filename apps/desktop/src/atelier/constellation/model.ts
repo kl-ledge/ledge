@@ -1,6 +1,7 @@
 import { doingOf, heirsOf, liveHelpers, type BackgroundCommand, type Helper, type Project, type Projects, type Session } from '@ledge/protocol';
 import { botState } from '@ledge/ui/bots/poseFor';
 import { restingWithWork } from '../../session/background';
+import { asksUser, NO_ASKERS, type Askers } from '../../tasks/requests';
 import { sceneOf, sheetState, type AtelierScene, type RigRoomInfo } from '../layout';
 
 /** What the constellation shows, from the Atelier's scene: pure, its places are `place.ts`'s. */
@@ -15,6 +16,8 @@ export interface BoardAgent {
   /** Its zone's key. */
   zone: string;
   state: BoardState;
+  /** It put a request to the user (tasks/requests), which waits as a question it asked does. */
+  asked: boolean;
   /** What it is running now, one line. */
   doing: string | null;
   /** Its turn is over and these still run, oldest first: it counts at work. */
@@ -29,12 +32,12 @@ export const NO_PROJECT = 'none';
 
 const NO_SCRIPTS: readonly BackgroundCommand[] = [];
 /** The commands still running once an agent's turn is over, unless what it asked comes first. Only what its tool reports (Claude Code). */
-export const scriptsOf = (s: Session): readonly BackgroundCommand[] => (s.asks ? NO_SCRIPTS : restingWithWork(s)?.commands ?? NO_SCRIPTS);
+export const scriptsOf = (s: Session, asked = false): readonly BackgroundCommand[] => (s.asks || asked ? NO_SCRIPTS : restingWithWork(s)?.commands ?? NO_SCRIPTS);
 
-export function stateOf(s: Session): BoardState {
+export function stateOf(s: Session, asked = false): BoardState {
   // Even while its helpers still work: what it asked waits on the user.
-  if (!s.offline && s.state === 'idle' && s.asks) return 'question';
-  if (scriptsOf(s).length > 0) return 'work';
+  if (!s.offline && s.state === 'idle' && (s.asks || asked)) return 'question';
+  if (scriptsOf(s, asked).length > 0) return 'work';
   const state = sheetState(botState(s), s.offline);
   return state === 'working' ? 'work' : state === 'done' ? 'free' : state;
 }
@@ -43,16 +46,16 @@ export function stateOf(s: Session): BoardState {
 export const minutesSince = (at: string, now: number): number => Math.max(0, Math.floor((now - (Date.parse(at) || now)) / 60_000));
 
 /** What the user is waited for, whatever the agent does meanwhile: one back at work keeps the question it asked. */
-export function badgeOf(agent: Pick<BoardAgent, 'state' | 'session'>): 'approval' | 'question' | null {
+export function badgeOf(agent: Pick<BoardAgent, 'state' | 'session' | 'asked'>): 'approval' | 'question' | null {
   if (agent.state === 'approval' || agent.state === 'question') return agent.state;
-  return agent.state === 'work' && agent.session.asks ? 'question' : null;
+  return agent.state === 'work' && (agent.session.asks || agent.asked) ? 'question' : null;
 }
 
 /** The bar's counters: at work, waiting for the user, free. */
 export const COUNTS = ['work', 'wait', 'free'] as const;
 export type Count = typeof COUNTS[number];
 /** Whether a counter counts this agent. One back at work with its question unanswered is in two; an error, a start or a lost machine in none. */
-export const countedIn = (agent: Pick<BoardAgent, 'state' | 'session'>, count: Count): boolean => (count === 'wait' ? badgeOf(agent) !== null : agent.state === count);
+export const countedIn = (agent: Pick<BoardAgent, 'state' | 'session' | 'asked'>, count: Count): boolean => (count === 'wait' ? badgeOf(agent) !== null : agent.state === count);
 /** The agents shown, by counter; their helpers are not counted. */
 export function tallyOf(zones: readonly Pick<BoardZone, 'agents'>[]): Record<Count, number> {
   const agents = zones.flatMap(z => z.agents), of = (count: Count) => agents.filter(a => countedIn(a, count)).length;
@@ -137,11 +140,11 @@ const roomsOf = (scene: AtelierScene): Room[] => [
  * `sessions`: every session known, the archived ones included, since a relay is followed through those that ended. `held`: the
  * session read in the popup, kept in its zone once the scene dropped it. `projects`: names the zone of a `held` that was alone in
  * its project; without it that session goes to « Sans projet ». `seats`: the previous board's (`seatsOf`), so that a seat outlives
- * the deletion of the session that gave it its id.
+ * the deletion of the session that gave it its id. `askers`: the sessions that put a request to the user, as Projects marks them.
  */
 export function boardOf(scene: AtelierScene, o: {
   sessions: readonly Session[]; projectIdOf(s: Session): string | null; helpers: boolean;
-  held?: Session | null; /** The rigs have zones of their own (default), for `held`'s. */ byRig?: boolean; projects?: Projects | null; seats?: ReadonlyMap<string, string>;
+  held?: Session | null; /** The rigs have zones of their own (default), for `held`'s. */ byRig?: boolean; projects?: Projects | null; seats?: ReadonlyMap<string, string>; askers?: Askers;
 }): BoardZone[] {
   const rooms = roomsOf(scene);
   const { held } = o;
@@ -159,10 +162,10 @@ export function boardOf(scene: AtelierScene, o: {
   const chainIds = new Map(chains.map(c => [c.shown.id, c.members.map(s => s.id)]));
 
   const agentOf = (session: Session, seat: string, zone: string): BoardAgent => {
-    const doing = doingOf(session);
+    const doing = doingOf(session), asked = asksUser(session, o.askers ?? NO_ASKERS);
     return {
-      session, seat, chain: chainIds.get(session.id)!, zone, state: stateOf(session),
-      doing: doing ? doing.label || doing.tool : null, scripts: scriptsOf(session),
+      session, seat, chain: chainIds.get(session.id)!, zone, state: stateOf(session, asked), asked,
+      doing: doing ? doing.label || doing.tool : null, scripts: scriptsOf(session, asked),
       helpers: o.helpers ? liveHelpers(session) : []
     };
   };

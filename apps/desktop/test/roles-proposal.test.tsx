@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { formatRole, type RoleFile, type RoleProposal, type RoleResult, type Task } from '@ledge/protocol';
 import { LangProvider } from '../src/i18n/lang';
 import { ProposalCard } from '../src/roles/ProposalCard';
 import { changesOf, headWords } from '../src/roles/proposal';
 import { fr } from '../src/i18n/fr';
-import { DEFAULT_FILTERS, TasksPane } from '../src/tasks/TasksView';
 import type { TasksApi } from '../src/tasks/useTasksApi';
 import { boot, closeDaemons, TWO_PROJECTS } from './helpers';
 import { COMPLEMENT, RELECTEUR, ROLE_FILES, roleFile } from './roles-fixture';
@@ -164,26 +163,6 @@ describe('nothing accepted is left unsaid', () => {
 });
 
 describe('where it is met', () => {
-  it('the row in Tasks opens the role’s page; a closed one its detail', () => {
-    const onRole = vi.fn(), onShow = vi.fn();
-    const pane = (tasks: Task[]) => <LangProvider lang="fr"><TasksPane api={{ tasks } as unknown as TasksApi} task={null} filters={{ ...DEFAULT_FILTERS, closed: true }} onFilters={() => {}} state="ready" onShow={onShow} onRole={onRole} /></LangProvider>;
-    const { rerender } = render(pane([taskOf(propose())]));
-    fireEvent.click(screen.getByRole('button', { name: /Changer le rôle/ }));
-    expect(onRole).toHaveBeenCalledWith(RELECTEUR.target);
-    expect(onShow).not.toHaveBeenCalled();
-    rerender(pane([{ ...taskOf(propose()), state: 'done' }]));
-    fireEvent.click(screen.getByRole('button', { name: /Changer le rôle/ }));
-    expect(onShow).toHaveBeenCalledWith('t000001');
-  });
-
-  it('an open one shown by a link offers its page, not a line to type', () => {
-    const onRole = vi.fn();
-    render(<LangProvider lang="fr"><TasksPane api={{ tasks: [taskOf(propose())] } as unknown as TasksApi} task="t000001" filters={DEFAULT_FILTERS} onFilters={() => {}} state="ready" onShow={() => {}} onRole={onRole} /></LangProvider>);
-    expect(screen.queryByRole('button', { name: 'Répondre' })).toBeNull();
-    fireEvent.click(button('Voir le changement'));
-    expect(onRole).toHaveBeenCalledWith(RELECTEUR.target);
-  });
-
   async function app(tasks: Task[], o: { lost?: boolean } = {}) {
     let lost = false;
     const env = await boot({ projects: TWO_PROJECTS, daemon: { version: '0.97.0', install: 'npm', systemd: false, roles: true } });

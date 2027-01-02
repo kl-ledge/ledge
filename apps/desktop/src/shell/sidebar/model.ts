@@ -1,3 +1,4 @@
+import { asksUser, NO_ASKERS, type Askers } from '../../tasks/requests';
 import { isArchived, type Helper, type Projects, type Session } from '@ledge/protocol';
 import { fold, taskOf } from '../../nav/agents';
 
@@ -96,12 +97,13 @@ export function quickDecide(s: Pick<Session, 'offline' | 'source' | 'pending'>):
 
 export function attentionOf(
   sessions: readonly Session[],
-  waits: ReadonlyMap<string, { since: string }>
+  waits: ReadonlyMap<string, { since: string }>,
+  askers: Askers = NO_ASKERS
 ): AttnItem[] {
   const items: AttnItem[] = [];
   for (const session of sessions) {
     if (session.offline) continue;
-    const kind = attnKind(session.state);
+    const kind = attnKind(session.state) ?? (asksUser(session, askers) ? 'question' : null);
     if (!kind) continue;
     const helperId = session.pending?.helperId;
     const helper = helperId ? session.helpers?.find(h => h.id === helperId) : undefined;
@@ -109,7 +111,7 @@ export function attentionOf(
       session,
       ...(helper !== undefined ? { helper } : {}),
       kind,
-      since: waits.get(session.id)?.since ?? session.lastActivityAt
+      since: waits.get(session.id)?.since ?? askers.get(session.id) ?? session.lastActivityAt
     });
   }
   return items.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0));

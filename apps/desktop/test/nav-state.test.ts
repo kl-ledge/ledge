@@ -21,10 +21,6 @@ describe('nav state', () => {
     expect(s0).toEqual({ place: { kind: 'overview', view: 'atelier', project: 'all' }, modal: null, helpers: true, paused: false });
     expect(initialNav({ ...o, view: 'list' as 'atelier' }).place).toEqual({ kind: 'overview', view: 'atelier', project: 'all' });
   });
-  it('« tasks » is the Tasks view\'s (workspace/route.ts): the reducer leaves the state as it is', () => {
-    const inSession = navReducer(s0, { type: 'open', id: 'local:otto' });
-    expect(navReducer(inSession, { type: 'tasks', task: 't-1' })).toBe(inSession);
-  });
 
   it('opens a session from a filtered overview and comes back to it', () => {
     let s = navReducer(s0, { type: 'home', project: 'ledge' });

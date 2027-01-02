@@ -6,7 +6,7 @@ import { at, fleet } from './thread';
 
 /* Captures of #81 lot 3, to hold against docs/mockups/cross-machine/shots/: a thread with senders on other machines (threadVm)
    and Settings › Machines › « Cette machine » (name, nameEmpty, nameBad, nameSaved) and an identity change (identity, identityOne,
-   identityNone, identityDone), and « Tâches » with tasks given to another machine (tasks, taskNoNews, taskLost, taskExpired, tasksVm). Not a check: it runs only with CM_SHOTS=<folder>. */
+   identityNone, identityDone). Not a check: it runs only with CM_SHOTS=<folder>. */
 const out = process.env.CM_SHOTS;
 test.skip(!out, 'captures only: CM_SHOTS=<folder>');
 test.setTimeout(60_000);
@@ -120,66 +120,6 @@ for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] 
       await page.screenshot({ path: `${out}/identityDone-${theme}-${lang}.png` });
     });
   }
-}
-
-/* « Tâches » on the PC (scenarios 5-8): the copies Nova gave to another machine, VM and NAS down; and on the VM (scenario 9). */
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
-const SEPT_1 = new Date(new Date().getFullYear(), 8, 1, 9, 12).toISOString();
-const given = (id: string, title: string, machine: string, owner: string, extra: Partial<Task> = {}): Task => ({
-  id, title, giver: 'nova', giverName: 'Nova', owner: `${machine.toLowerCase()}:${owner.toLowerCase()}`, ownerName: `${machine}:${owner}`, state: 'taken',
-  at: minutesAgo(120), updatedAt: minutesAgo(50), seenAt: minutesAgo(50), ownerMachine: { link: `out:${machine.toLowerCase()}`, name: machine },
-  log: [{ at: minutesAgo(120), by: 'Nova', what: `donnée à ${owner}` }, { at: minutesAgo(110), by: owner, what: 'prise' }], ...extra
-});
-const COPIES: Task[] = [
-  given('t-38', 'Mettre à jour Node sur la VM', 'VM', 'VM-test', { at: minutesAgo(300), state: 'dropped', log: [{ at: minutesAgo(300), by: 'Nova', what: 'donnée à VM-test' }, { at: minutesAgo(200), by: 'Ledge', what: 'expirée sur VM avant que son résultat te parvienne', op: 'drop' }] }),
-  given('t-41', 'Vérifier les migrations de la base de test', 'VM', 'VM-test', { at: minutesAgo(200), state: 'done', result: '105 tests passent.' }),
-  { id: 't-42', title: 'Relire la spec du relais', giver: 'nova', giverName: 'Nova', owner: 'iris', ownerName: 'Iris', state: 'done', at: minutesAgo(150), updatedAt: minutesAgo(90), log: [{ at: minutesAgo(150), by: 'Nova', what: 'donnée à Iris' }] },
-  given('t-43', 'Réindexer la recherche', 'NAS', 'Rex', { seenAt: SEPT_1, at: minutesAgo(130), updatedAt: SEPT_1 }),
-  given('t-44', 'Purger les anciens journaux', 'VM', 'VM-test')
-];
-const down = (address: string): PeerStatus => ({ address, label: address, direction: 'out', state: 'unreachable', rows: [] });
-const ON_VM: Task[] = [{ id: 't-41', title: 'Vérifier les migrations de la base de test', giver: 'pc:nova', giverName: 'PC:Nova', owner: 'otto', ownerName: 'VM-test', state: 'taken',
-  at: minutesAgo(60), updatedAt: minutesAgo(55), giverMachine: { daemonId: '7be2040a3f9c1d5e8b6a4c2e0f1d3b5a', name: 'PC', task: 't-41' }, log: [{ at: minutesAgo(60), by: 'PC:Nova', what: 'donnée à VM-test' }, { at: minutesAgo(55), by: 'VM-test', what: 'prise' }] }];
-
-async function tasksOn(page: Page, theme: string, lang: string, tasks: Task[], peer: { name: string; hostname: string; machines?: PeerStatus[] }) {
-  await page.setViewportSize({ width: 1180, height: 760 });
-  await page.addInitScript(([t, l]) => { try { localStorage.setItem('desktop.lang', l!); localStorage.setItem('desktop.theme', t!); } catch { /* ignore */ } }, [theme, lang]);
-  await fakeDaemon(page, sessions, { projects: twoProjects, tasks, daemon: { version: '0.73.0', install: 'npm', systemd: true, peer: true }, peer });
-  await page.goto('/'); await booted(page);
-  await page.locator('body').click({ position: { x: 900, y: 500 } });
-  await page.keyboard.press('Control+/');
-  const pane = page.getByRole('complementary', { name: lang === 'fr' ? 'Tâches' : 'Tasks' });
-  await expect(pane.locator('.rt-trow').first()).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  return pane;
-}
-
-for (const theme of ['dark', 'light'] as const) for (const lang of ['fr', 'en'] as const) {
-  test(`« Tâches » with copies on machines that are down, ${theme} ${lang}`, async ({ page }) => {
-    const pane = await tasksOn(page, theme, lang, COPIES, { name: 'PC', hostname: 'GCH-LAPTOP', machines: [down('VM'), down('NAS')] });
-    await expect(pane.locator('.rt-news').first()).toBeVisible();
-    // An expired copy is a closed one: left out until asked for.
-    await pane.getByRole('button', { name: lang === 'fr' ? /^Terminées/ : /^Finished/ }).click();
-    // Nothing on a row's line is cut: who it went to, its machine and its state wrap within the pane.
-    for (const line of await pane.locator('.rt-tline').all()) {
-      expect(await line.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
-      const [whole, state] = [await line.boundingBox(), await line.locator('.rt-tstate').boundingBox()];
-      expect(state!.x + state!.width).toBeLessThanOrEqual(whole!.x + whole!.width + 0.5);
-    }
-    await pane.screenshot({ path: `${out}/tasks-${theme}-${lang}.png` });
-    for (const [name, id] of [['taskNoNews', 't-44'], ['taskLost', 't-43'], ['taskExpired', 't-38']] as const) {
-      await pane.locator(`.rt-trow[data-task="${id}"]`).click();
-      await expect(pane.locator('.rt-detail')).toContainText(id);
-      await pane.screenshot({ path: `${out}/${name}-${theme}-${lang}.png` });
-      await pane.getByRole('button', { name: lang === 'fr' ? 'Tâches' : 'Tasks', exact: false }).first().click();
-      await expect(pane.locator('.rt-trow').first()).toBeVisible();
-    }
-  });
-
-  test(`« Tâches » on the VM, ${theme} ${lang}`, async ({ page }) => {
-    const pane = await tasksOn(page, theme, lang, ON_VM, { name: 'VM', hostname: 'vm-test' });
-    await pane.screenshot({ path: `${out}/tasksVm-${theme}-${lang}.png` });
-  });
 }
 
 /* The page of Nova on the PC (scenario 2): its message to VM-test delivered, the task coming back, a send waiting, the four notices. */

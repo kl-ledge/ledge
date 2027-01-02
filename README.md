@@ -6,7 +6,7 @@ The workshop of one person who runs coding agents (Claude Code, Codex, Cursor Ag
 
 - **Organise.** Ledge Desktop's atelier is one board: a zone per project, its agents in it, a line between those who wrote to each other today. Press an agent and its chat opens beside it.
 - **Launch and steer.** Start a session from an instruction, pick the project, machine, model and effort; change the model later, archive a session and resume it on the same conversation, read its thread, diffs and terminal.
-- **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree and its Rigs and Tasks views, or the phone, end-to-end encrypted. Answers are typed into the right pane and checked.
+- **Decide.** Requests that wait for you reach you where you are: the island on the top edge of the screen, Desktop's tree, the chat of the session that asks and the Rigs view, or the phone, end-to-end encrypted. Answers are typed into the right pane and checked.
 - **Away from the PC.** A web app for the phone and the tablet shows the agents by project, those who wait for you first. Read an agent's chat, answer it, open its mockups, see who works with whom in the Atelier, and follow OpenRig's missions.
 - **Let agents talk.** Sessions find each other with `ledge who` and write with `ledge send` or Claude Code's `SendMessage`, delivered at the receiver's next free moment.
 
@@ -42,7 +42,7 @@ You hold the organisation: Ledge proposes, you decide. Personal project. Windows
 2. The agent's own hooks (installed once by `ledge setup`) call `ledge hook <Event>` (Codex: `ledge hook codex <Event>`, Cursor Agent: `ledge hook cursor <event>`, Antigravity CLI: `ledge hook agy <Event>`) on every lifecycle event. Each call forwards one message to the daemon and exits in a few milliseconds.
 3. The daemon keeps the state of every session, polls each tmux pane once a second to detect prompts the hooks do not report and to build a terminal preview, and pushes every change over a local WebSocket.
 4. When a session waits for you, the island comes out of the top edge of the screen with its request, and sends your decision back. The daemon types it into the right pane and checks that the prompt went away.
-5. What waits for you is answered where it shows (#40, there is no chat with Ledge any more): a session's request in its tree row and page, OpenRig's asks in the Rigs view's « Demandes » block, a decision a session puts to you (`ledge task give ledge`) in the Tasks view on Desktop, the session's thread on the phone or `ledge decide`, a routine waiting for approval on its page and in the Routines screens.
+5. What waits for you is answered where it shows (#40, there is no chat with Ledge any more): a session's request in its tree row and page, OpenRig's asks in the Rigs view's « Demandes » block, a decision a session puts to you (`ledge task give ledge`) in that session's chat on Desktop and on the phone, or with `ledge decide`, a routine waiting for approval on its page and in the Routines screens.
 
 ## Architecture
 

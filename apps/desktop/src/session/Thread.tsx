@@ -248,7 +248,6 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
   const promptMark = x.prompt ? marks.get(x.prompt.id) : undefined;
   const promptText = x.prompt ? promptMark?.text ?? x.prompt.text : '';
   const cards = useMemo(() => cardsOf(x, promptText), [x, promptText]);
-  const onTask = (task: string) => dispatch({ type: 'tasks', task });
   // The answer: the last text of an exchange that is over. Folded, what came before it goes under « Travail ».
   const answerAt = busy ? -1 : x.segments.map(s => s.kind).lastIndexOf('say');
   const fold = canFold && answerAt > 0;
@@ -319,7 +318,7 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
     const read = readCards(peer && item.name !== undefined && !remoteOf(item.name) ? { ...item, name: peer.name } : item);
     const link = peer && item.notice !== 'delivery' && !item.task
       ? <button type="button" className="cc-link" onClick={() => dispatch({ type: 'open', id: peer.id })}>{t.session.notice.open(peer.name)}<Icon d={ICONS.chevronRight.d} size={12} /></button> : undefined;
-    return read?.map((card, i) => <ChatCardRow key={i} card={card} at={clock(item.at)} noticeId={item.id} link={link} client={client} session={session} onTask={onTask} />);
+    return read?.map((card, i) => <ChatCardRow key={i} card={card} at={clock(item.at)} noticeId={item.id} link={link} client={client} session={session} />);
   };
   // The marker opens the exchange above its prompt, else above the first message received or notice that opens it.
   const opener = x.before?.id ?? x.prompt?.id ?? x.openers[0]?.id;
@@ -403,7 +402,7 @@ const Turn = memo(function Turn({ client, session, helper, items, x, at, last, f
       <ol className="turn-rows">
         {opener !== undefined && marker(opener)}
         {cards && promptMark && <li className="cw-you"><span className="cw-you-who"><Tags tags={promptMark.tags} /></span></li>}
-        {cards?.map((card, i) => card.type === 'message' ? <Fragment key={`card-${i}`}>{message(receivedOf(card, `${x.prompt!.id}-card-${i}`, x.at, 0, sessionNamed(card.from)), false)}</Fragment> : <ChatCardRow key={`card-${i}`} card={card} at={at} client={client} session={session} onTask={onTask} />)}
+        {cards?.map((card, i) => card.type === 'message' ? <Fragment key={`card-${i}`}>{message(receivedOf(card, `${x.prompt!.id}-card-${i}`, x.at, 0, sessionNamed(card.from)), false)}</Fragment> : <ChatCardRow key={`card-${i}`} card={card} at={at} client={client} session={session} />)}
         {cards && x.prompt?.images && <li className="cw-you"><Thumbs className="cw-images prompt-images" client={client} refs={x.prompt.images} route={{ id: session.id }} max={{ w: 420, h: 260 }} who={th.you} at={clock(x.at)} align="end" /></li>}
         {!cards && x.prompt && (
           <li className={cls('cw-you prompt-row prompt-block', x.prompt.from === 'parent' && 'from-agent')}>

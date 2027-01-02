@@ -1,0 +1,62 @@
+/* What a session put to the user, above the message field of its chat (session/RequestCards; docs/mockups/requests-in-chat).
+   Amber says « it waits for you », as on the session's row and its tab. */
+.rq { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+/* A long request scrolls in its card; the field under it stays in view, in a small chat as well. */
+.session-main > .session-reply:has(> .rq) { max-height: 85%; min-height: 0; }
+.session-main > .session-reply:has(> .rq) > :not(.rq) { flex-shrink: 0; }
+/* A narrow window lets a chat grow past its pane, which then scrolls (session.css): a long request would push the field out of sight. */
+.conversation-workspace > .conversation:has(.rq) { min-height: 0; flex-shrink: 1; }
+.rq-lines { display: flex; flex-direction: column; gap: 6px; flex: 0 4 auto; min-height: 40px; overflow-y: auto; }
+.rq-lines > * { flex-shrink: 0; }
+.rq-card { display: flex; flex-direction: column; gap: 11px; min-height: 0; max-height: 58vh; padding: 15px 17px 16px; border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--at-raise) 50%, var(--at-pane)); color: var(--at-ink); font-size: 14px; line-height: 21px; }
+.rq-card > * { flex-shrink: 0; }
+/* What is read scrolls; who asks stays over it and the buttons under it. Its padding keeps the focus ring of a choice whole. */
+.rq-card > :is(.rq-body, .note-decision, .rd) { flex: 0 1 auto; min-height: 0; }
+.rq-body { display: flex; flex-direction: column; gap: 11px; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: -4px; padding: 4px; scrollbar-width: thin;
+  /* Words out of sight fade at that edge, as a folded message does; with nothing to scroll there is no timeline, hence no fade. */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--rq-over) calc(100% - var(--rq-under)), transparent); mask-image: linear-gradient(transparent, #000 var(--rq-over) calc(100% - var(--rq-under)), transparent);
+}
+/* It follows the scroll and moves nothing by itself: « reduce motion » keeps it (constellation.css stops what moves on the board). */
+.rq .rq-body { animation: rq-over linear both, rq-under linear both !important; animation-timeline: scroll(self) !important; animation-range: 0 26px, calc(100% - 26px) 100% !important; }
+@property --rq-over { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --rq-under { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes rq-over { from { --rq-over: 0px; } to { --rq-over: 26px; } }
+@keyframes rq-under { from { --rq-under: 26px; } to { --rq-under: 0px; } }
+.rq-body > * { flex-shrink: 0; }
+.rq-option { scroll-margin: 26px 4px; }
+.rq-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 19px; color: var(--at-ink2); }
+.rq-head strong { font-weight: 600; color: var(--warning); }
+.rq-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.rq-of { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rq-later { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rq-later:hover { color: var(--at-ink); }
+.rq-card h2 { margin: 0; font-size: 16px; line-height: 23px; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+.rq-card h2:focus { outline: none; }
+.rq-text, .rq-aside { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.rq-aside { color: var(--at-ink2); }
+.rq-options { display: flex; flex-direction: column; gap: 6px; }
+.rq-option { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--at-line2); border-radius: 10px; line-height: 20px; cursor: pointer; }
+.rq-option:hover { border-color: var(--at-ink2); }
+.rq-option.on { border-color: var(--at-coral); background: color-mix(in srgb, var(--at-coral) 10%, transparent); }
+.rq-option:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 1px; }
+.rq-option input { appearance: none; width: 16px; height: 16px; margin: 2px 0 0; border: 1.5px solid var(--at-ink2); border-radius: 50%; cursor: inherit; }
+.rq-option input:focus-visible { outline: none; }
+.rq-option input:checked { border: 5px solid var(--at-coral); }
+.rq-option span { overflow-wrap: anywhere; }
+.rq-option small { font-size: 12px; color: var(--success); }
+.rq-acts { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+
+.rq .rq-line { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); border-radius: 11px; background: none; color: var(--at-ink); font-size: 13px; line-height: 19px; text-align: left; cursor: pointer; }
+.rq .rq-line:hover { background: color-mix(in srgb, var(--at-raise) 50%, var(--at-pane)); }
+.rq-line b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rq-line u { text-underline-offset: 3px; }
+.rq-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.ide-reply .cw-answer { flex: none; }
+
+/* A proposal about the notes (tasks/NoteDecision) and an agent's report (report/ReportDecision), in that card. */
+.note-decision, .rd { display: flex; flex-direction: column; gap: 11px; }
+.nd-quote { margin: 0; padding: 11px 14px; border-radius: 10px; background: var(--well); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nd-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 19px; color: var(--at-ink2); }
+.nd-field input, .nd-field textarea { box-sizing: border-box; width: 100%; padding: 9px 12px; border: 1px solid var(--at-line2); border-radius: 10px; background: var(--well); color: var(--at-ink); font: inherit; font-size: 14px; line-height: 21px; resize: vertical; }
+.decision-error { margin: 0; flex-shrink: 0; max-height: 63px; overflow-y: auto; color: var(--danger-text); }
+.rq-logo { display: inline-flex; flex: none; }

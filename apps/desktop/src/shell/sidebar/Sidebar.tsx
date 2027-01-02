@@ -19,6 +19,7 @@ import { projectKey, Tree } from './Tree';
 import { SidebarMenuHost } from './SidebarMenus';
 import type { OrderWriter } from './useReorder';
 import type { TasksApi } from '../../tasks/useTasksApi';
+import type { Askers } from '../../tasks/requests';
 import type { RemoteProjectActions } from '../../fleet/useRemoteProjectActions';
 
 /** Projects of other machines (#160 follow-up, option A): their actions, how many this PC hides, and each machine whose projects
@@ -51,6 +52,8 @@ export function Sidebar(p: {
   revealCurrent: number;
   /** Ledge's tasks: the context threshold the tree's gauge reads. */
   tasksApi?: TasksApi;
+  /** The sessions that put a request to the user: « t'attend » on their row. */
+  askers?: Askers;
   /** The small clock on a session a routine wakes (card 12): its tooltip and what a click does; null for none. */
   clock?(s: Session): { tip: string; onClick(): void } | null;
   /** Issue #16: writes the order of projects and sessions the tree is put in; none, nothing moves. */
@@ -84,7 +87,7 @@ export function Sidebar(p: {
   const quietProjects = useMemo(() => eyeGroups(groups, true, { dragging: false }).hidden, [groups]);
   const toggle = (key: keyof SidebarPrefs) => setPrefs(v => ({ ...v, [key]: !v[key] }));
   const launch = (project?: string) => p.dispatch({ type: 'modal', modal: { kind: 'launch', ...(project !== undefined ? { project } : {}) } });
-  const attn = useMemo(() => attentionOf(p.sessions, p.waits), [p.sessions, p.waits]);
+  const attn = useMemo(() => attentionOf(p.sessions, p.waits, p.askers), [p.sessions, p.waits, p.askers]);
   const root = useRef<HTMLElement>(null);
   const keys = useRef({ attn, current, dispatch: p.dispatch, quiet: false });
   keys.current = { attn, current, dispatch: p.dispatch, quiet: p.nav.modal !== null || p.actions.pending !== null || p.menu.menu !== null };
@@ -141,7 +144,7 @@ export function Sidebar(p: {
           onFoldAll={() => setClosed(new Set(groups.map(g => projectKey(g.id))))} onUnfoldAll={() => setClosed(new Set())}
           onManage={() => p.dispatch({ type: 'settings', section: 'projects' })} onLaunch={() => launch()} />
         <Tree reorder={{ ...(p.orderWriter ? { write: p.orderWriter } : {}), all: project => p.order.filter(s => p.projectIdOf(s) === project), notify: p.notify }}
-            remote={p.remote?.actions} remoteReady={p.remote?.ready ?? false} fresh={p.remote?.fresh ?? null} near={p.tasksApi?.near} groups={shownGroups} closed={closed} onClosed={setClosed} sessions={p.sessions} projects={p.projects} current={current} filter={base.project}
+            remote={p.remote?.actions} remoteReady={p.remote?.ready ?? false} fresh={p.remote?.fresh ?? null} near={p.tasksApi?.near} askers={p.askers} groups={shownGroups} closed={closed} onClosed={setClosed} sessions={p.sessions} projects={p.projects} current={current} filter={base.project}
             hideDone={prefs.hideDone} anySession={groups.some(g => g.sessions.length > 0)} dense={prefs.dense} byBranch={prefs.byBranch} filing={p.filing} revealCurrent={p.revealCurrent}
             onOpen={(id, helper) => p.dispatch({ type: 'open', id, ...(helper !== undefined ? { helper } : {}) })}
             onLaunch={launch} onToggle={toggle}

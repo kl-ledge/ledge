@@ -78,11 +78,6 @@ body:has(.titlebar) .modal-backdrop { top: var(--titlebar-h); }
 .overlay-state.off i { background: none; border: 1px solid var(--muted-foreground); box-sizing: border-box; }
 
 /* launch.css: the chat panel (lot 9); the composer's rules are in launch.css. */
-.ledge-chat-panel { width: 400px; flex-shrink: 0; position: relative; display: flex; flex-direction: column; border-left: 1px solid var(--sidebar-border); background: var(--sidebar); }
-.ledge-chat-panel .chat-drawer-content { position: relative; flex: 1; min-height: 0; }
-.ledge-chat-panel a[href^="ledge://session/"] { color: var(--sidebar-primary); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-@media (max-width: 1250px) { .ledge-chat-panel { width: 340px; } }
-@media (max-width: 900px) { .ledge-chat-panel { position: fixed; inset: 0 0 0 auto; width: min(400px, 100vw); z-index: 4; box-shadow: var(--shadow-overlay); } }
 /* A name hovered in the chat lights its agent at its table. */
 .chat-hover { background: color-mix(in srgb, var(--sidebar-primary) 14%, transparent) !important; outline: 2px solid var(--sidebar-primary); outline-offset: 2px; border-radius: var(--radius-md); }
 .chat-hover .ledge-bot, .chat-hover svg { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sidebar-primary) 60%, transparent)); }
@@ -144,41 +139,6 @@ body:has(.titlebar) .modal-backdrop { top: var(--titlebar-h); }
 .approval-badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;border:1px solid var(--border);color:var(--muted-foreground);margin-right:6px}
 .approval-badge.yolo{border-color:transparent;background:color-mix(in srgb,var(--destructive) 16%,transparent);color:var(--destructive)}
 .auto-mark{display:inline-flex;vertical-align:-1px;margin-left:5px;color:var(--destructive)}
-
-/* « Le point » takes half the zone at most and scrolls inside (lot 1 À toi, design-ux): its head and the asks' section titles stay up,
-   a 16 px fade says there is more below; the conversation keeps the rest, its field always in view. */
-.le-point { --lp-head: 34px; position: relative; max-height: 50cqh; overflow-y: auto; padding: 0 16px 12px; font-size: 12.5px; }
-
-.le-point.lp-more::after { content: ''; position: sticky; bottom: -12px; display: block; height: 16px; margin: -16px -16px -12px; background: linear-gradient(transparent, var(--sidebar)); pointer-events: none; }
-
-.lp-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 2px 0; border: 0; background: none; color: inherit; text-align: left; font-size: 12.5px; }
-button.lp-row { cursor: pointer; border-radius: var(--radius-sm); }
-button.lp-row:hover, .lp-row.sel { background: var(--sidebar-accent); }
-.lp-row .lp-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lp-row small { color: var(--muted-foreground); white-space: nowrap; }
-.lp-mark.lp-done { color: var(--success, #16a34a); }
-.lp-mark.lp-refused, .lp-mark.lp-dropped { color: var(--warning, #d97706); }
-.lp-mark.lp-near-mark { color: var(--warning, #d97706); }
-.lp-mark.lp-asked { color: var(--sidebar-primary); font-weight: 700; }
-
-/* « Répondre » to a decision (tasks/DecisionAnswer), in « Le point » and the Tasks view. */
-.decision-answer { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; }
-.decision-options { display: flex; flex-wrap: wrap; gap: 4px; }
-.decision-options .st-qa { height: auto; min-height: 22px; max-width: 100%; white-space: normal; text-align: left; }
-.decision-answer textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 5px 8px; border: 1px solid var(--input); border-radius: var(--radius-sm); background: var(--well); color: inherit; font: inherit; font-size: 12.5px; }
-.decision-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.decision-review { margin: 0; color: var(--muted-foreground); font-size: 12px; }
-.decision-text { margin: 0; padding: 6px 10px; border-left: 3px solid var(--sidebar-primary); background: var(--well); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
-.decision-error { margin: 0; color: var(--destructive, #dc2626); font-size: 12px; }
-
-/* A proposal about the notes in the Tasks view (docs/mockups/ledge-brain-notes.html, part 1). */
-.note-decision { display: flex; flex-direction: column; gap: 6px; }
-.note-decision .nd-flag { color: var(--warning, #d97706); font-weight: 700; }
-.note-decision .nd-quote { margin: 0 0 0 14px; padding: 6px 9px; border-radius: var(--radius-sm); background: var(--well); font-size: 12.5px; line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.note-decision .nd-source { margin-left: 14px; font-size: 11.5px; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.note-decision .nd-field { display: flex; flex-direction: column; gap: 3px; margin-left: 14px; font-size: 11.5px; color: var(--muted-foreground); }
-.note-decision .nd-field input, .note-decision .nd-field textarea { box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid var(--input); border-radius: var(--radius-sm); background: var(--well); color: var(--foreground); font: inherit; font-size: 12.5px; resize: vertical; }
-.note-decision .decision-actions { margin-left: 14px; }
 
 /* The harnesses' limits on the footer's right (docs/mockups/ledge-harness-usage.html, v2 variant B). */
 :root { --u-gauge: color-mix(in srgb, var(--foreground) 42%, transparent); --u-track: color-mix(in srgb, var(--foreground) 9%, transparent); }

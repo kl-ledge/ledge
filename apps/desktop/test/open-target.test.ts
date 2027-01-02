@@ -28,6 +28,5 @@ describe('« Open in Ledge » targets from the island', () => {
     expect(targetAction({ kind: 'update' })).toEqual({ type: 'settings', section: 'about' });
     expect(targetAction({ kind: 'launch' })).toEqual({ type: 'modal', modal: { kind: 'launch' } });
     expect(targetAction({ kind: 'document', path: '/w/plan.md' })).toEqual({ type: 'home' });
-    expect(targetAction({ kind: 'task', id: 't-1' })).toEqual({ type: 'tasks', task: 't-1' });
   });
 });

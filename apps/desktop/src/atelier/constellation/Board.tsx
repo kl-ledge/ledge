@@ -15,6 +15,7 @@ import { openClick, type NavAction, type NavState } from '../../nav/state';
 import { useGrouping } from '../../openrig/grouping';
 import { ProjectSwatch } from '../../projects/ProjectSwatch';
 import type { SessionView } from '../../session/prefs';
+import { asksUser, NO_ASKERS, type Askers } from '../../tasks/requests';
 import { cls } from '../../shell/cls';
 import { useTheme } from '../../shell/theme';
 import { isRecord, readJson, writeJson } from '../../state/storage';
@@ -57,6 +58,8 @@ export interface BoardProps {
   tools?: ReactNode;
   /** The tasks the daemon knows. */
   tasks?: readonly Task[];
+  /** The sessions that put a request to the user, as Projects marks them. */
+  askers?: Askers;
   /** The local daemon takes a broadcast: each zone's menu offers to write to its project. */
   broadcast?: boolean;
   /** Where the bar over the board shows its counters; null while there is none. */
@@ -106,7 +109,7 @@ function lineOf({ state, doing, scripts, session }: BoardAgent, now: number, t: 
  * agents in circles around the one who talks most, the day's exchanges between them. The camera moves the whole world by its
  * transform; what is chosen, hovered or carried is the only state here.
  */
-export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, broadcast = false, counters = null, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
+export function Board({ nav, dispatch, sessions, archived = NONE, projects, order, projectIdOf, filing, actions, menu, tools, tasks = NO_TASKS, askers = NO_ASKERS, broadcast = false, counters = null, links, renderChat, renderPair, onOpenTab, canShowScreen, machines }: BoardProps): JSX.Element {
   const { t } = useI18n();
   const { reduced } = useMotionPreferences();
   const filter = nav.place.kind === 'settings' ? nav.place.back.project : nav.place.project;
@@ -118,7 +121,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
 
   const [kept, setKept] = useState(loadZones);
   const [carrying, setCarrying] = useState(false);
-  const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, held, byRig: grouping === 'rigs', kept, whole: filter === 'all', carrying });
+  const { zones, lines, world, now } = useBoardModel({ scene, sessions, archived, projects, projectIdOf, helpers: nav.helpers, links, tasks, askers, held, byRig: grouping === 'rigs', kept, whole: filter === 'all', carrying });
   const cam = useCamera(world);
 
   const [hoveredId, setHovered] = useState<string | null>(null);
@@ -382,7 +385,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
             isolated={filter === zone.key} broadcast={broadcast} actions={actions} dispatch={dispatch} onGrip={e => moveZone(zone.key, box, e)}>
             {agents.map(({ agent, slot }) => {
               const { id, name, label, tool } = agent.session;
-              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} script={agent.scripts.length > 0} badge={badgeOf(agent)} line={lineOf(agent, now, t)} helpers={agent.helpers}
+              return <AgentNode key={agent.seat} id={id} seat={agent.seat} name={name} label={label} tool={tool} state={agent.state} script={agent.scripts.length > 0} badge={badgeOf(agent)} asked={agent.asked} line={lineOf(agent, now, t)} helpers={agent.helpers}
                 x={slot.x} y={slot.y} selected={selected === id || pair?.a === id || pair?.b === id} dim={dimmed(agent)} carried={carried?.id === id} menuOpen={menuId === id} api={api} />;
             })}
           </Zone>
@@ -393,7 +396,7 @@ export function Board({ nav, dispatch, sessions, archived = NONE, projects, orde
       </div>
       {/* Before the bubbles, which keep off it. */}
       {target?.kind === 'agent' && reading && selected !== null && ends.has(selected) && (
-        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
+        <ChatPopup key={`${reading.id}\n${target.helper ?? ''}`} session={reading} asks={asksUser(reading, askers)} {...(target.helper !== undefined && { helper: target.helper })} heir={heir} screen={canShowScreen(reading)} renderChat={renderChat} keys={popup.pageKeys}
           {...popup.placed([selected], ends, lines)} onClose={popup.close} onHeir={() => { if (heir) chat(heir.id); }}
           onTab={(view, e) => { const { where } = openClick(reading.id, e) as { where?: 'right' }; popup.close(); onOpenTab({ session: reading, view, ...(target.helper !== undefined && { helper: target.helper }), ...(where && { where }) }); }} />
       )}

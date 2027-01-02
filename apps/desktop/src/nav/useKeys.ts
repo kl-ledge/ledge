@@ -20,7 +20,6 @@ const dialogOn = (...pages: Document[]): boolean => pages.some(p => p.querySelec
 /** The IDE shell's keys (flag on). */
 export interface IdeKeys {
   toggle(panel: 'side' | 'bottom'): void;
-  /** Ctrl /: the Tasks view, or back to the view before it when it is already shown (#40 D3). */ tasks?(): void;
   /** Ctrl \: an empty group right of the focused one. */ split?(): void;
   /** N opens the launch dialog from any tab, not only the overview (the screen's keys run first: on an approval N denies). */ newSessionAnywhere?: true;
   /** Ctrl W: the focused group's active tab closes; an empty group, the group. */ closeTab?(): void;
@@ -60,7 +59,7 @@ export function useKeys(dispatch: (a: NavAction) => void, ctx: { state: NavState
       // Ctrl N, in a field too. Under a dialog it does nothing.
       if (isNew(e)) { if (!state.modal && !under) dispatch({ type: 'modal', modal: { kind: 'launch' } }); return; }
       // The IDE's panels, VS Code's keys: they act inside a field too (the terminal returned above).
-      if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j' || e.key === '/')) { e.preventDefault(); if (e.key === '/') ide.tasks?.(); else ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
+      if (ide && !state.modal && mod && !e.altKey && (key === 'b' || key === 'j')) { e.preventDefault(); ide.toggle(key === 'b' ? 'side' : 'bottom'); return; }
       // Ctrl \ splits the focused group, as VS Code, in a field too. The key, not its place: AltGr (\ on AZERTY) reports Ctrl + Alt
       // on Windows, so Alt is allowed only as AltGr; a QWERTY Ctrl + Alt + \ is another chord.
       if (ide?.split && !state.modal && mod && e.key === '\\' && (!e.altKey || e.getModifierState('AltGraph'))) { e.preventDefault(); ide.split(); return; }

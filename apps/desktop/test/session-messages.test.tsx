@@ -208,7 +208,7 @@ describe('messages between agents in the thread', () => {
   it('a send given up before it reached another machine: one warning notice per cause (#81)', async () => {
     const drop = (id: string, s: number, code: 'expired' | 'identity' | 'removed', days?: number): ThreadItem =>
       ({ kind: 'notice', id, at: at(s), turn: 1, notice: 'other', status: 'dropped', name: 'VM:VM-test', text: '<ledge-notice>…</ledge-notice>', reason: 'jeté', dropped: { code, address: 'VM:VM-test', machine: 'VM', ...(days ? { days } : {}) } });
-    await openOtto([prompt('p1', 0, 1, 'Préviens'), drop('n1', 1, 'expired', 7), drop('n2', 2, 'identity'), drop('n3', 3, 'removed'), drop('n5', 5, 'expired', 30),
+    const { d } = await openOtto([prompt('p1', 0, 1, 'Préviens'), drop('n1', 1, 'expired', 7), drop('n2', 2, 'identity'), drop('n3', 3, 'removed'), drop('n5', 5, 'expired', 30),
       { kind: 'notice', id: 'n4', at: at(4), turn: 1, notice: 'other', task: 't-38', name: 'Ledge', summary: 'abandonnée : expirée sur VM avant que son résultat te parvienne', text: '<ledge-task id="t-38" from="Ledge">…</ledge-task>',
         dropped: { code: 'task_expired', address: 'VM:VM-test', machine: 'VM' } }]);
     await waitFor(() => expect(document.querySelector('[data-notice="n4"]')).not.toBeNull());
@@ -220,7 +220,9 @@ describe('messages between agents in the thread', () => {
     expect(line('n3')).toHaveTextContent('Message à VM-test (VM) jeté : VM a été retirée de tes machines');
     expect(line('n4')).toHaveTextContent('Résultat perdu : la tâche confiée à VM-test (VM) a expiré sur VM');
     for (const id of ['n1', 'n2', 'n3', 'n4']) { expect(line(id).querySelector('.cc-line')).toHaveClass('cc-warn'); expect(line(id)).not.toHaveTextContent('jeté.'); }
-    expect(within(line('n4')).getByText('Ouvrir la tâche').closest('.cc-detail')).toHaveAttribute('hidden');
+    // Its session is on another machine: no chat here, the link is the Atelier's.
+    act(() => d.push({ type: 'task.updated', task: { id: 't-38', title: 'Mettre Node à jour', giver: 'otto', giverName: 'Otto', owner: 'vm:vm-test', ownerName: 'VM:VM-test', state: 'dropped', at: at(0), updatedAt: at(4), log: [] } }));
+    expect((await within(line('n4')).findByText('Ouvrir l’Atelier')).closest('.cc-detail')).toHaveAttribute('hidden');
   });
 
   it('an expired send from an older daemon, which did not say how long it waited, says its reason, never a made-up number (#81)', async () => {
@@ -333,16 +335,18 @@ describe('messages between agents in the thread', () => {
     await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:nova'));
   });
 
-  it('a task card, either side, says who handed it to whom and opens the task (#92)', async () => {
-    const { user } = await openOtto([
+  it('a task card, either side, says who handed it to whom and opens the other side\'s chat (#92)', async () => {
+    const { user, d } = await openOtto([
       { kind: 'notice', id: 'task-t1-0', at: at(0), turn: 1, notice: 'other', task: 't1', taskOp: 'give', outgoing: true, name: 'nova', peer: 'nova', summary: 'Relire le reducer', text: 'Tâche « Relire le reducer » confiée à nova' },
       { kind: 'notice', id: 'notice-2-0', at: at(1), turn: 1, notice: 'other', task: 't2', name: 'Max', summary: 'Lance les tests', text: 'Tâche de Max : « Lance les tests ». Lis-la : ledge task show t2 ; prends-la : ledge task take t2 ; à la fin : ledge task done t2 "résultat" (ou ledge task refuse t2 "raison").' }
     ]);
     const out = (await thread().findByText('Relire le reducer')).closest<HTMLElement>('[data-notice="task-t1-0"]')!;
     expect(out).toHaveTextContent('Tâche confiée à Nova');
     expect(document.querySelector('[data-notice="notice-2-0"]')).toHaveTextContent(/Tâche confiée par Max\s*Lance les tests/);
-    await user.click(within(out).getByRole('button', { name: 'Tâche confiée à Nova Relire le reducer. Ouvrir la tâche' }));
-    // #40 D3: the Tasks view, on that task's detail.
-    expect(await screen.findByRole('complementary', { name: 'Tâches' })).toBeVisible();
+    // Not listed by the daemon: nothing is known of it, nothing opens.
+    expect(within(out).queryByRole('button')).toBeNull();
+    act(() => d.push({ type: 'task.updated', task: { id: 't1', title: 'Relire le reducer', giver: 'otto', giverName: 'Otto', owner: 'nova', ownerName: 'Nova', state: 'taken', at: at(0), updatedAt: at(0), log: [] } }));
+    await user.click(await within(out).findByRole('button', { name: 'Tâche confiée à Nova Relire le reducer. Ouvrir le chat de Nova' }));
+    await waitFor(() => expect(document.querySelector('.session-page')).toHaveAttribute('data-session', 'local:nova'));
   });
 });

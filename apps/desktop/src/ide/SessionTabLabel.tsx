@@ -2,10 +2,9 @@ import type { JSX } from 'react';
 import type { DaemonClient } from '@ledge/fleet';
 import { labelledName, PROJECT_COLORS, projectOf, type Projects, type Session } from '@ledge/protocol';
 import { useI18n } from '../i18n/lang';
-import { dotOf } from '../nav/agents';
 import { keyOf, type Tab } from '../workspace/model';
 import { terminalViewTitle, useAgent, useAgentStatus, useHasBackend } from '../session/AgentView';
-import { providerOf, tabView } from '../workspace/sessionTab';
+import { providerOf, tabDot, tabView } from '../workspace/sessionTab';
 import { ProviderLogo } from './ProviderLogo';
 import { SessionName } from '@ledge/ui/ui/SessionName';
 
@@ -23,7 +22,7 @@ export function tabProjectColour(session: Session | undefined, projects: Project
  *  With `client`, the `>_`'s title also says what the agent screen's footer said outside the IDE: its state and its tmux pane;
  *  `helper`, the subagent whose page the tab shows (its parent's screen, read only). `colour`: the project's line on top of the
  *  tab (tabProjectColour), drawn across the whole tab by ide.css. */
-export function SessionTabLabel({ session, tab, title, client, helper = null, colour = null }: { session: Session | undefined; tab: Tab; title: string; client?: DaemonClient; helper?: { id: string } | null; colour?: string | null }): JSX.Element {
+export function SessionTabLabel({ session, tab, title, client, helper = null, colour = null, asked = false }: { session: Session | undefined; tab: Tab; title: string; client?: DaemonClient; helper?: { id: string } | null; colour?: string | null; /** It put a request to the user. */ asked?: boolean }): JSX.Element {
   const { t } = useI18n();
   if (!session) return <span className="tab-name">{title}</span>;
   return (
@@ -36,7 +35,7 @@ export function SessionTabLabel({ session, tab, title, client, helper = null, co
         ? <TermMark client={client} session={session} helper={helper} viewer={keyOf(tab)} />
         : <span aria-hidden="true" className="tab-term" title={t.ide.tabTerminalView}>&gt;_</span>)}
       {session.rig && <span aria-hidden="true" className="tab-rig">{session.rig.name}</span>}
-      <span aria-hidden="true" className={`tab-dot d-${dotOf(session)}`} />
+      <span aria-hidden="true" className={`tab-dot d-${tabDot(session, asked)}`} {...(asked && !session.offline ? { title: t.decision.waitsTab } : {})} />
     </>
   );
 }

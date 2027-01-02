@@ -11,12 +11,12 @@ import '../styles/ide.css';
 import { isNative } from '../native/state';
 
 /** The IDE's activity bar (mockup `activity()`): the sidebar views, each badged with what waits in it (#40 D7: Projects the
- *  sessions, red for an approval, else amber for a question; Rigs OpenRig's open requests; « Routines », those to activate or whose last run failed; « Tâches » the decisions waiting), then the
+ *  sessions, red for an approval, else amber for a question or a request put to the user; Rigs OpenRig's open requests; « Routines », those to activate or whose last run failed), then the
  *  tabs that open in the workspace. « MR et PR », among the views, opens a tab too: its table needs the width; badged with the open
  *  requests whose pipeline failed. */
-export function ActivityBar({ layout, onLayout, onTab, activeTab, badge, prsFailing = 0, routinesBadge = 0, requestsBadge = 0, tasksBadge = 0 }: {
+export function ActivityBar({ layout, onLayout, onTab, activeTab, badge, prsFailing = 0, routinesBadge = 0, requestsBadge = 0 }: {
   layout: IdeLayout; onLayout(a: LayoutAction): void; onTab(t: Tab): void; activeTab: Tab | null; badge: { perm: number; ask: number }; prsFailing?: number; routinesBadge?: number;
-  requestsBadge?: number; tasksBadge?: number;
+  requestsBadge?: number;
 }) {
   const { t } = useI18n();
   const view = (v: SideView, d: readonly string[] | React.ReactNode, label: string, extra?: React.ReactNode) => (
@@ -39,7 +39,6 @@ export function ActivityBar({ layout, onLayout, onTab, activeTab, badge, prsFail
       {/* Windows without WSL: no PRs view yet (it needs `gh` as Linux finds it; docs/mockups/ledge-windows-native.md §7). */}
       {!isNative() && tab(PRS_TAB, <PrIcon />, t.forge.view, prsFailing > 0 ? <span className="ide-badge">{prsFailing}</span> : null)}
       {view('routines', <AlarmIcon size={18} />, t.routines.view, routinesBadge > 0 ? <span className="ide-badge">{routinesBadge}</span> : null)}
-      {view('tasks', SHELL_ICONS.tasks, t.ide.tasksView, tasksBadge > 0 ? <span className="ide-badge amber">{tasksBadge}</span> : null)}
       {tab(ATELIER_TAB, SHELL_ICONS.grid, t.ide.atelierTab)}
       <span className="grow" />
       {tab(SETTINGS_TAB, SHELL_ICONS.gear, t.ide.settingsTab)}
