@@ -153,6 +153,17 @@ describe('a question closes with an answer not sent', () => {
     expect([c.now().gone, c.memory.get('otto').draft]).toEqual([null, 'Yes, and tell Nova']);
   });
 
+  it('what an option sent instead had set aside is no answer left behind: « Later », then closed with that option, shows no card', async () => {
+    const c = chat([ask(1)], vi.fn(async (): Promise<string | undefined> => ANSWER_SILENT));
+    c.type('Neither');
+    act(() => c.now().choose(0));
+    await act(async () => c.now().send('Yes'));
+    expect(c.now().error).toBe('silent');
+    act(() => c.now().fold('t1'));
+    c.tasks([ask(1, { state: 'done', result: 'Yes' })]);
+    expect([c.now().gone, c.to(), c.field()]).toEqual([null, null, '']);
+  });
+
   it('the card open when it closes says whether someone else answered', () => {
     for (const [end, ended] of [[closed(), false], [ask(1, { state: 'dropped' }), true]] as const) {
       resetRequestsForTests();
