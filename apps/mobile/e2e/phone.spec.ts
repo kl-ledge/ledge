@@ -35,6 +35,8 @@ test('a phone signs in, pairs, decides, survives a relay restart and a session r
   let expected: 'signed_out' | 'relay_down' | null = 'signed_out';
   const expectedLine = (m: ConsoleMessage): boolean => {
     const text = m.text();
+    // Safari logs as an error the one viewport key it does not know, and ignores it: that key is for Android's keyboard (index.html).
+    if (text === 'Viewport argument key "interactive-widget" not recognized and ignored.') return true;
     const ws = /^WebSocket connection to 'ws:\/\/localhost:\d+\/ws' failed: /.test(text);
     const me = text.startsWith('Failed to load resource: ') && m.location().url.endsWith('/auth/me');
     // Chromium says the socket's 401 is an authentication failure; WebKit only that the handshake was refused.
