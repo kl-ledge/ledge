@@ -1,6 +1,6 @@
 # Refonte IDE de Ledge Desktop — plan d'implémentation
 
-> Note (#40) : le chat de Ledge, « le point » et « À toi » ont été retirés depuis ce plan. Le panneau de droite n'existe plus ; « Tâches » est une vue de la barre d'activité, les demandes d'OpenRig un bloc « Demandes » en tête de la vue Rigs. Ce document reste tel quel pour l'historique ; l'état actuel est dans `docs/ide-workspace/ide-workspace.md` et `docs/guides/ledge-guide.md`.
+> Note (#40) : le chat de Ledge, « le point » et « À toi » ont été retirés depuis ce plan. Le panneau de droite n'existe plus ; ce qu'une session demande se répond dans son chat, les demandes d'OpenRig un bloc « Demandes » en tête de la vue Rigs. Ce document reste tel quel pour l'historique ; l'état actuel est dans `docs/ide-workspace/ide-workspace.md` et `docs/guides/ledge-guide.md`.
 
 Plan rédigé le 2026-11-06 (v2, sur la maquette qui a évolué), à valider par l'utilisateur avant toute tâche d'implémentation.
 

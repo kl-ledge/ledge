@@ -172,7 +172,7 @@ export function useLedgeNotices(o: {
     const m = findMerge(item.id);
     if (m) { mergeSeen(m); openInLedge({ kind: 'pr', id: m.end.prId }); return; }
     const n = find(item.id); if (!n) return;
-    // #40: a rig's question opens Desktop's Rigs view on it, a decision its Tasks view on that task.
+    // #40: a rig's question opens Desktop's Rigs view on it, a decision the chat of the session that asks.
     if (n.notice.kind === 'rig.ask') { openInLedge(n.notice.qitem ? { kind: 'ask', id: n.notice.qitem } : { kind: 'requests' }); return; }
     const { routine } = routineOf(n);
     const task = n.notice.kind === 'decision' && n.notice.id.startsWith('decision:') ? n.notice.id.slice('decision:'.length) : null;

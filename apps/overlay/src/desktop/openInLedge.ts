@@ -13,7 +13,7 @@ export type LedgeTarget =
   | { kind: 'ask'; id: string }
   /** OpenRig's requests, none in particular: Desktop's Rigs view (#40 D1). */
   | { kind: 'requests' }
-  /** A decision put to the user, by its task: Desktop's Tasks view on it (#40 D3). */
+  /** A decision put to the user, by its task: Desktop opens the chat of the session that asks, on that request. */
   | { kind: 'task'; id: string }
   /** A routine's page (routines mockup, card 15: « Voir »), by the machine that holds it and its id. */
   | { kind: 'routine'; machine: string; id: string }

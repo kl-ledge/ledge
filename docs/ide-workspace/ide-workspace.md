@@ -20,8 +20,8 @@ Ledge n'édite pas de code. « Ouvrir dans… » envoie le worktree d'une sessio
 ## Hors périmètre
 
 - **Le mur d'agents.** Il sera retravaillé plus tard et n'est pas au premier plan.
-- **Pas d'onglet Brain** dans l'IDE. Les tâches sont une vue de la barre d'activité (#40), pas un onglet de la zone d'édition.
-- **L'Accueil** de Ledge a disparu, comme ensuite le chat de Ledge, son panneau de droite et « À toi » (#40) : ce qui attend l'utilisateur s'affiche là où il y répond (voir « Tâches et demandes »).
+- **Pas d'onglet Brain** dans l'IDE. Les tâches n'ont pas de vue à elles : ce qu'une session demande se répond dans son chat.
+- **L'Accueil** de Ledge a disparu, comme ensuite le chat de Ledge, son panneau de droite et « À toi » (#40) : ce qui attend l'utilisateur s'affiche là où il y répond (voir « Demandes »).
 - **Le TUI**, qui reprendra le modèle après le Desktop.
 
 ## La fenêtre
@@ -29,8 +29,8 @@ Ledge n'édite pas de code. « Ouvrir dans… » envoie le worktree d'une sessio
 | Zone | Contenu |
 |---|---|
 | Barre de titre | Le champ de recherche qui ouvre la palette (`Ctrl+K`), et les boutons pour afficher ou masquer la barre latérale et le panneau du bas. |
-| Barre d'activité (à gauche) | **Projets** (badge rouge pour une autorisation, ambre pour une question), **Rigs** (badge ambre : les demandes d'OpenRig), **MR et PR** (badge : pipelines échoués), **Routines**, **Tâches** (badge ambre : les décisions), **Atelier** (onglet), **Réglages** (onglet). Un second clic sur la vue active replie la barre latérale. |
-| Barre latérale | Selon la vue : **Projets** (sessions par projet, puis **Archives**), **Rigs** (en tête le bloc **Demandes** d'OpenRig, puis le kernel, les rigs et leurs sièges, OpenRig en bas ; voir « OpenRig »), **MR et PR**, **Routines**, **Tâches**. Elle se redimensionne en glissant son bord : sous 150 px elle se replie, un double-clic lui rend sa largeur par défaut. `Ctrl+B` ou le bouton de la barre de titre la replie (plus de « Réduire » en bas, décision de l'utilisateur du 2026-11-09). |
+| Barre d'activité (à gauche) | **Projets** (badge rouge pour une autorisation, ambre pour une question ou une demande), **Rigs** (badge ambre : les demandes d'OpenRig), **MR et PR** (badge : pipelines échoués), **Routines**, **Atelier** (onglet), **Réglages** (onglet). Un second clic sur la vue active replie la barre latérale. |
+| Barre latérale | Selon la vue : **Projets** (sessions par projet, puis **Archives**), **Rigs** (en tête le bloc **Demandes** d'OpenRig, puis le kernel, les rigs et leurs sièges, OpenRig en bas ; voir « OpenRig »), **MR et PR**, **Routines**. Elle se redimensionne en glissant son bord : sous 150 px elle se replie, un double-clic lui rend sa largeur par défaut. `Ctrl+B` ou le bouton de la barre de titre la replie (plus de « Réduire » en bas, décision de l'utilisateur du 2026-11-09). |
 | Zone d'édition | Des groupes d'onglets côte à côte. Voir « Onglets et groupes ». |
 | Panneau du bas (`Ctrl+J`) | Deux onglets en icônes : les terminaux (avec leur nombre) et la sortie (les commandes `rig` lancées par Ledge, avec leur nombre). |
 | Barre d'état | Le daemon, OpenRig (rigs en marche), les demandes en attente (un clic mène à la suivante), les MR et PR (nombre, pipelines échoués, en cours), les **limites d'usage** et la **disposition** en cours (menu : appliquer, enregistrer, gérer). |
@@ -43,7 +43,7 @@ Types d'onglets : **session**, **siège OpenRig**, **modifications** d'une sessi
 
 - **Ouvrir.** Un clic dans l'explorateur ouvre selon le réglage « Ouvrir une session » : dans le groupe actif, ou à droite. `Ctrl`+clic ouvre à droite. Le clic droit propose : ouvrir, ouvrir à droite, son terminal (ou sa capture pour un siège), envoyer un message et redémarrer le siège (pour un siège), ouvrir dans l'éditeur. Un onglet déjà ouvert est mis au premier plan, jamais dupliqué.
 - **Aperçu : un clic regarde, un double clic garde** (spec `docs/superpowers/specs/2026-11-26-preview-tabs-design.md`, maquette `docs/mockups/ledge-preview-tabs.html`, validées par l'utilisateur le 2026-11-26).
-  - **Un simple clic** (ou `Entrée`) ouvre un onglet d'**aperçu**, son titre en italique. Le prochain simple clic le **remplace à sa place**. Ce clic est fait dans l'explorateur (Projets, Archives, Rigs, MR et PR, Routines, Tâches), sur un agent de l'atelier, sur « Atelier » et « Réglages » de la barre d'activité, sur la prochaine demande de la barre d'état, ou sur « Voir » dans l'île. Un groupe a au plus un aperçu ; chaque groupe a le sien.
+  - **Un simple clic** (ou `Entrée`) ouvre un onglet d'**aperçu**, son titre en italique. Le prochain simple clic le **remplace à sa place**. Ce clic est fait dans l'explorateur (Projets, Archives, Rigs, MR et PR, Routines), sur un agent de l'atelier, sur « Atelier » et « Réglages » de la barre d'activité, sur la prochaine demande de la barre d'état, ou sur « Voir » dans l'île. Un groupe a au plus un aperçu ; chaque groupe a le sien.
   - **`Ctrl`+clic** met l'aperçu dans le groupe de droite, à la place de son aperçu. Un groupe n'est créé que s'il n'y en a pas à droite.
   - **Un double clic** sur la ligne ou sur l'onglet **garde** l'onglet : son titre redevient droit, et le prochain clic ouvre un aperçu à côté.
   - **Ouvrent un onglet gardé :** « Ouvrir » et « Ouvrir à droite » du clic droit (« Ouvrir à droite » crée toujours un groupe), une session qui vient d'être lancée, « Nouvelle routine », la palette (`Ctrl+K`), `Ctrl+Maj+T`, une disposition appliquée, et l'espace de travail relu au démarrage.
@@ -121,12 +121,12 @@ Elle s'ouvre dans une **fenêtre modale**, jamais en page ni en onglet. On l'ouv
 
 Les champs : projet, où travailler (nouvelle branche dans un worktree, ou `main` dans le dossier du projet), agent (Claude Code, Codex, Cursor Agent, omp, chacun avec la limite 5 h de son compte), modèle, permissions, premier message, où ouvrir la session (groupe actif, à droite). Le texte d'aide en haut reprend l'endroit choisi. `Ctrl+Entrée` lance, Échap ferme. Une fois lancée, la session s'ouvre à l'endroit choisi et se met au travail.
 
-## Tâches et demandes
+## Demandes
 
 Il n'y a plus de chat avec Ledge ni de page « À toi » (#40, maquettes `docs/mockups/ledge-remove-chat-d1-d3-d6.html` et `ledge-remove-chat-p2.html`). Chaque chose s'affiche là où on y répond :
 - les **autorisations et questions des sessions** : leur ligne dans la vue Projets et leur onglet (badge de Projets) ;
 - les **demandes d'OpenRig** (rigs, Max, l'opérateur du kernel) : le bloc **Demandes** en tête de la vue Rigs, les plus urgentes d'abord (badge de Rigs) ;
-- les **décisions** qu'une session pose à l'utilisateur (`ledge task give ledge`), les **propositions de notes** et les **signalements** (`ledge report`) : la vue **Tâches** (`Ctrl+/`, badge ambre), avec « Répondre » ;
+- les **décisions** qu'une session pose à l'utilisateur (`ledge task give ledge`), les **propositions de notes** et les **signalements** (`ledge report`) : une carte au-dessus du champ du message, dans le **chat de la session** (maquette `docs/mockups/requests-in-chat/`) ; sa ligne dit « t'attend » et son onglet porte un point ambre ;
 - une **routine** à activer : sa page et la vue Routines ;
 - une **relève** qui a échoué : le ◔ de sa ligne passe en rouge (la raison au survol) et une bande avec « Réessayer » sur sa page.
 
@@ -246,7 +246,6 @@ Les réglages s'ouvrent en onglet (`Ctrl+,`). Les sections d'avant ne changent p
 | `Ctrl+\` | Diviser le groupe à droite. |
 | `Ctrl+B` | Replier ou déplier la barre latérale. |
 | `Ctrl+J` | Afficher ou masquer le panneau du bas. |
-| `Ctrl+/` | Ouvrir la vue Tâches ; la deuxième fois, revenir à la vue d'avant. `/` ne fait rien. |
 | `Alt+1…9` | Ouvrir la Nième session de la liste. |
 | `Alt+←` / `→` | Session précédente ou suivante. |
 | `Ctrl+W` / `Ctrl+Maj+T` | Fermer l'onglet ; rouvrir le dernier fermé. |
