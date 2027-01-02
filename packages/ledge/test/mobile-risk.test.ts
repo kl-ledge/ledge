@@ -206,6 +206,8 @@ describe('a Codex patch, from its hook to its verdict', () => {
     ['the same, behind a space too', '*** Add File: n.ts\n+x\n \u0085*** Delete File: victim.ts', undefined],
     ['the same, a move', '*** Update File: a.ts\n\u0085*** Move to: b.ts\n@@\n-a\n+b', undefined],
     ...[' ', '\t', '\v', '\f', '\u00a0', '\u2028', '\r', '\u3000', '\u200b', '\u180e', '\x1c', '\ufeff'].map(c => [`a header behind U+${c.charCodeAt(0).toString(16)}`, `*** Add File: n.ts\n+x\n${c}*** Delete File: victim.ts`, undefined] as [string, string, undefined]),
+    ...['\r', '\u2028', '\u2029'].flatMap(c => ['*** Delete File: victim.ts', '*** Add File: .claude/settings.json\n+{}'].map(h =>
+      [`« ${h.slice(4, 15)} » behind a space, a next-line character and U+${c.charCodeAt(0).toString(16)}`, `*** Add File: n.ts\n+x\n \u0085${c}${h}`, undefined] as [string, string, undefined])),
     ['a line that is neither a header nor a file\'s text', `${update}\nquoi`, undefined],
     ['a header whose file ends with a character Codex may drop', '*** Update File: .mcp.json\u0085\n@@\n-a\n+b', undefined],
     ['a header with no file', `${update}\n*** Delete File: `, undefined],

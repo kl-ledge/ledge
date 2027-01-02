@@ -18,8 +18,9 @@ export const QUESTION_TOOL_NAMES: ReadonlySet<string> = new Set(['AskUserQuestio
 const ODD_NAME = /(?! )[\p{Cc}\p{Cf}\p{Z}]/u;
 /** A file's own text in a patch: a line added, removed, kept, a place in the file, nothing. */
 const TEXT_LINE = /^([-+ ]|@@|$)/;
-/** Codex takes some of its headers set back by spaces, where they can also be a file's own text: that is not settled here. */
-const SET_BACK = /^\s+(\*\*\*|.*\*\*\*\s*((Add|Update|Delete) File|Move to))/;
+/** Codex takes some of its headers set back by spaces, where they can also be a file's own text: that is not settled here.
+ *  `s`: the characters before the header may be line ends to a regular expression, not to Codex. */
+const SET_BACK = /^\s+(\*\*\*|.*\*\*\*\s*((Add|Update|Delete) File|Move to))/s;
 
 /**
  * What a Codex patch touches, read whole here: the daemon only gets it cut (INPUT_MAX). Its files are named on `*** Update File: <path>`
