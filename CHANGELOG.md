@@ -4,6 +4,16 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.99.3 - 2027-01-02
+
+### Nouveautés
+
+- **Réponds aux demandes d'un agent dans son chat, sur l'ordinateur.** Une question, une note à valider ou un compte rendu s'affiche au-dessus du champ du message. « Plus tard » replie la demande sur une ligne. Dans Projets comme dans l'Atelier, « t'attend » montre quelle session attend ta réponse. La vue Tâches, devenue inutile, est retirée.
+
+### Corrections
+
+- **Sur un téléphone Android, le clavier ne cache plus le bas du champ du message.** Le bouton d'envoi, le modèle et le contexte restent visibles, et l'en-tête ne sort plus de l'écran.
+
 ## 0.99.2 - 2027-01-01
 
 ### Nouveautés
