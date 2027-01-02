@@ -98,7 +98,7 @@ const titleOf = (x: Task, t: Words): string => {
 };
 
 /** A question: its text, its choices when it offers some; without any, the message field is the answer. A choice reached by the
- *  keyboard comes into view whole: the browser alone brings its small round. */
+ *  keyboard comes into view whole (the browser alone brings its small round); nothing else moves the words, read from their first line. */
 function Question({ task, requests: r, lead }: { task: Task; requests: Requests; lead: ReactNode }): JSX.Element {
   const { t } = useI18n();
   const c = t.decision;
@@ -117,7 +117,7 @@ function Question({ task, requests: r, lead }: { task: Task; requests: Requests;
           {d.options.map((o, i) => (
             <label key={i} className={cls('rq-option', r.pick === i && 'on')}>
               <input type="radio" name={name} checked={r.pick === i} disabled={r.sending} onChange={() => r.choose(i)}
-                onFocus={e => e.currentTarget.closest('label')?.scrollIntoView?.({ block: 'nearest' })} />
+                onKeyUp={e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) e.currentTarget.closest('label')?.scrollIntoView?.({ block: 'nearest' }); }} />
               <span>{o.charAt(0).toUpperCase() + o.slice(1)}</span>
               {d.recommended === i && <small>{c.recommended}</small>}
             </label>

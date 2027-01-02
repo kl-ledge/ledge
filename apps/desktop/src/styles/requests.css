@@ -12,9 +12,18 @@
 .rq-card > * { flex-shrink: 0; }
 /* What is read scrolls; who asks stays over it and the buttons under it. Its padding keeps the focus ring of a choice whole. */
 .rq-card > :is(.rq-body, .note-decision, .rd) { flex: 0 1 auto; min-height: 0; }
-.rq-body { display: flex; flex-direction: column; gap: 11px; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: -4px; padding: 4px; scrollbar-width: thin; }
+.rq-body { display: flex; flex-direction: column; gap: 11px; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: -4px; padding: 4px; scrollbar-width: thin;
+  /* Words out of sight fade at that edge, as a folded message does; with nothing to scroll there is no timeline, hence no fade. */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--rq-over) calc(100% - var(--rq-under)), transparent); mask-image: linear-gradient(transparent, #000 var(--rq-over) calc(100% - var(--rq-under)), transparent);
+}
+/* It follows the scroll and moves nothing by itself: « reduce motion » keeps it (constellation.css stops what moves on the board). */
+.rq .rq-body { animation: rq-over linear both, rq-under linear both !important; animation-timeline: scroll(self) !important; animation-range: 0 26px, calc(100% - 26px) 100% !important; }
+@property --rq-over { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --rq-under { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes rq-over { from { --rq-over: 0px; } to { --rq-over: 26px; } }
+@keyframes rq-under { from { --rq-under: 26px; } to { --rq-under: 0px; } }
 .rq-body > * { flex-shrink: 0; }
-.rq-option { scroll-margin: 4px; }
+.rq-option { scroll-margin: 26px 4px; }
 .rq-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 19px; color: var(--at-ink2); }
 .rq-head strong { font-weight: 600; color: var(--warning); }
 .rq-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }

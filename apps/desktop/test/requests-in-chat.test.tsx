@@ -304,6 +304,23 @@ describe('where a request shows, and where it does not', () => {
   });
 });
 
+describe('the words of a request', () => {
+  it('move only for a choice reached by the keyboard, not for a focus nor a click', async () => {
+    const moved = vi.fn(), was = Element.prototype.scrollIntoView;
+    const { user } = await openOtto([ask()]);
+    const [first, second] = within(await card(/asks you a question/)).getAllByRole('radio');
+    Element.prototype.scrollIntoView = function () { if (this.matches('.rq-option')) moved(this); };
+    try {
+      act(() => first!.focus());
+      await user.click(second!);
+      expect(moved).not.toHaveBeenCalled();
+      await user.keyboard('{ArrowUp}');
+      expect(first).toHaveFocus();
+      expect(moved).toHaveBeenLastCalledWith(first!.closest('label'));
+    } finally { Element.prototype.scrollIntoView = was; }
+  });
+});
+
 describe('a text, its images and its dictation keep their recipient', () => {
   const heard = (event: string, payload: object) => act(() => { voice.on.get(event)?.forEach(fn => fn({ session: voice.session, ...payload })); });
   const see = (id: string) => act(() => island.open!(JSON.stringify({ kind: 'task', id })));

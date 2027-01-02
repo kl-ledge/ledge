@@ -43,7 +43,12 @@ async function boot(page: Page, theme: Theme, lang: Lang, tasks: Task[], active 
   await page.evaluate(() => document.fonts.ready);
   return d;
 }
-const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png`, animations: 'disabled' });
+const shot = (page: Page, name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+/** The card's words from their first line, and whether they fade where some are out of sight, above and under. */
+const words = (chat: Locator) => chat.locator('.rq-body').evaluate(b => {
+  const s = getComputedStyle(b), h = b.querySelector('h2')!.getBoundingClientRect(), top = b.getBoundingClientRect().top;
+  return { start: b.scrollTop === 0 && h.top >= top, more: b.scrollHeight > b.clientHeight + 1, over: parseFloat(s.getPropertyValue('--rq-over')) > 0, under: parseFloat(s.getPropertyValue('--rq-under')) > 0, mask: s.maskImage !== 'none' };
+});
 /** Nothing in it is wider than its box, but for the 4 px kept for the focus rings: a long word wraps, no button leaves the card. */
 const fits = async (el: Locator) => expect(await el.evaluate(root => [root, ...root.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 4 && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis' && !e.closest('svg') && e.clientWidth > 1).map(e => e.className || e.tagName))).toEqual([]);
 
@@ -53,12 +58,13 @@ async function reachable(page: Page, chat: Locator) {
     const r = b.getBoundingClientRect(), on = (x: number, y: number) => b.contains(document.elementFromPoint(x, y)) || b.contains(document.elementFromPoint(x, y)?.closest('label') ?? null);
     return on(r.x + r.width / 2, r.y + 2) && on(r.x + r.width / 2, r.bottom - 2);
   });
-  for (const b of await chat.locator('.rq-acts button').all()) expect(await whole(b)).toBe(true);
+  for (const b of await chat.locator('.rq-acts button').all()) await expect.poll(() => whole(b)).toBe(true);
   await expect(chat.locator('.session-reply form textarea')).toBeInViewport({ ratio: 1 });
   const last = chat.locator('.rq-option input').last();
   if (await last.count() === 0) return;
-  await last.blur();
-  await last.focus();
+  await chat.locator('.rq-option input').first().focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(last).toBeFocused();
   const [option, acts, card] = await Promise.all([last.locator('..').boundingBox(), chat.locator('.rq-acts').boundingBox(), chat.locator('.rq-card').boundingBox()]);
   const dot = (await last.boundingBox())!;
   expect(dot.y + dot.height).toBeLessThanOrEqual(acts!.y);
@@ -190,8 +196,25 @@ for (const theme of ['dark', 'light'] as const) {
     const popup = page.locator('.board-popup');
     await expect(popup.locator('.rq-card')).toBeVisible();
     await fits(popup.locator('.rq-card'));
-    await reachable(page, popup);
+    expect(await words(popup)).toEqual({ start: true, more: true, over: false, under: true, mask: true });
     await shot(page, `atelier-${theme}`);
+    await reachable(page, popup);
+    expect(await words(popup)).toMatchObject({ start: false, over: true, under: false });
+    // Another question, then this one again: each from its first line, wherever the other was scrolled to.
+    await popup.getByRole('button', { name: 'Plus tard' }).click();
+    await expect(popup.getByRole('heading', { name: FREE.title })).toBeInViewport({ ratio: 1 });
+    await popup.locator('.rq-line').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(popup.getByRole('heading', { name: QUESTION.title })).toBeInViewport({ ratio: 1 });
+    expect(await words(popup)).toMatchObject({ start: true, under: true });
+    // A focus that is not the keyboard's, and a click on a choice half in view, leave the words where they are.
+    await popup.locator('.rq-option input').first().evaluate(el => el.focus());
+    expect(await words(popup)).toMatchObject({ start: true });
+    const cut = await popup.locator('.rq-body').evaluate(b => { const end = b.getBoundingClientRect().bottom, o = [...b.querySelectorAll('.rq-option')].find(e => e.getBoundingClientRect().bottom > end)?.getBoundingClientRect(); return o && o.top < end - 4 ? { x: o.x + o.width / 2, y: (o.top + end) / 2 } : null; });
+    expect(cut).not.toBeNull();
+    await page.mouse.click(cut!.x, cut!.y);
+    await expect(popup.locator('.rq-option.on')).toHaveCount(1);
+    expect(await words(popup)).toMatchObject({ start: true });
     for (const t of [QUESTION, FREE]) d.push({ type: 'task.updated', task: { ...t, state: 'done', result: 'oui', updatedAt: at(0) } });
     await expect(waits).toHaveAccessibleName('0 vous attend');
     await expect(otto).toHaveAccessibleName(/^Otto, Disponible/);
@@ -203,6 +226,8 @@ for (const theme of ['dark', 'light'] as const) {
       for (const [width, height] of [[1280, 560], [620, 560], [1280, 440]] as const) {
         await page.setViewportSize({ width, height });
         await expect(page.locator('.rq-card')).toBeVisible();
+        const seen = await words(page.locator('.session-main'));
+        expect(seen.more).toBe(seen.over || seen.under);
         await reachable(page, page.locator('.session-main'));
         await shot(page, `boutons-${name}-${width}x${height}-${theme}`);
       }
