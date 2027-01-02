@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ModelIdSchema, rigActNeedsCheck, seatPlan, type PhoneRigAction, type PhoneOpenRigState, type PhoneSession, type RigGraph, type RigGraphSeat, type RigSnapshot } from '@ledge/protocol';
 import { copy, locale } from '../../copy';
 import {
-  PERM_LEVELS, SEAT_DOT, daysAgo, isWorking, newestFirst, parseRigTime, roleCounts, seatLinks, seatName, seatState, specLevel, toolOf,
+  PERM_LEVELS, SEAT_DOT, daysAgo, newestFirst, parseRigTime, roleCounts, seatBusy, seatLinks, seatName, seatState, specLevel, toolOf, workingSeats,
   type PermLevel, type RigStatus, type SeatState
 } from '../../model/rigs';
 import { href } from '../../router';
@@ -110,12 +110,12 @@ export function KernelMenuSheet({ live, up, coordination = false, onRefresh, onR
 }
 
 /** §4: stop or restart the rig. What stops (the seats at work), the stop's two options, then the device's check. */
-export function StopSheet({ rig, pc, verb, confirm, live, onAct, onClose }: {
-  rig: Rig; pc: string; verb: 'stop' | 'restart'; confirm: boolean; live: boolean; onAct: (a: PhoneRigAction) => void; onClose: () => void;
+export function StopSheet({ rig, sessions, pc, verb, confirm, live, onAct, onClose }: {
+  rig: Rig; sessions: readonly PhoneSession[]; pc: string; verb: 'stop' | 'restart'; confirm: boolean; live: boolean; onAct: (a: PhoneRigAction) => void; onClose: () => void;
 }) {
   const [snapshot, setSnapshot] = useState(true);
   const [force, setForce] = useState(false);
-  const working = rig.nodes.filter(n => !n.stopped && isWorking(n)).map(n => seatName(n.logicalId, n.session));
+  const working = workingSeats(rig, sessions);
   const stop = verb === 'stop';
   const conseq = working.length ? C.confirm.working(working.length) : C.confirm.noneWorking;
   const act: PhoneRigAction = stop
@@ -140,8 +140,8 @@ export function StopSheet({ rig, pc, verb, confirm, live, onAct, onClose }: {
  * §6: the seats per role of a running rig, each from 0 to 9; adding asks nothing, removing asks the device's check. In a sheet on a
  * phone; inline on a wide screen (§10, « Sièges par rôle »), where each role shows its seats' context.
  */
-export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
-  rig: Rig; confirm: boolean; live: boolean; onReseat: (seats: Record<string, number>, delegation: 'pairs' | 'all' | undefined) => void; onDone?: () => void;
+export function ReseatForm({ rig, sessions, confirm, live, onReseat, onDone, context }: {
+  rig: Rig; sessions: readonly PhoneSession[]; confirm: boolean; live: boolean; onReseat: (seats: Record<string, number>, delegation: 'pairs' | 'all' | undefined) => void; onDone?: () => void;
   /** Wide: each seat's context (%), by logical id. */
   context?: Record<string, number | undefined>;
 }) {
@@ -151,7 +151,7 @@ export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
   const changed = Object.fromEntries(Object.entries(want).filter(([role, n]) => roles.find(r => r.role === role)?.count !== n));
   const plan = seatPlan(rig.nodes, changed);
   const add = plan.add.length, remove = plan.remove.length;
-  const leaving = rig.nodes.filter(n => plan.remove.includes(n.logicalId) && isWorking(n)).map(n => n.logicalId);
+  const leaving = rig.nodes.filter(n => plan.remove.includes(n.logicalId) && seatBusy(rig.name, n, sessions)).map(n => n.logicalId);
   const label = add && remove ? C.reseat.change(add, remove) : add ? C.reseat.add(add) : remove ? C.reseat.remove(remove) : C.reseat.noChange;
   const send = () => { onDone?.(); setWant({}); onReseat(changed, add ? delegation : undefined); };
   const inline = context !== undefined;
@@ -196,13 +196,13 @@ export function ReseatForm({ rig, confirm, live, onReseat, onDone, context }: {
   );
 }
 
-export function ReseatSheet({ rig, pc, confirm, live, onReseat, onClose }: {
-  rig: Rig; pc: string; confirm: boolean; live: boolean; onReseat: (seats: Record<string, number>, delegation: 'pairs' | 'all' | undefined) => void; onClose: () => void;
+export function ReseatSheet({ rig, sessions, pc, confirm, live, onReseat, onClose }: {
+  rig: Rig; sessions: readonly PhoneSession[]; pc: string; confirm: boolean; live: boolean; onReseat: (seats: Record<string, number>, delegation: 'pairs' | 'all' | undefined) => void; onClose: () => void;
 }) {
   return (
     <RigSheet title={C.reseat.title(rig.name, pc)} onClose={onClose}>
       <p className="text-meta text-muted">{C.reseat.today(roleCounts(rig).map(r => C.reseat.part(r.count, r.role)).join(', '))}</p>
-      <ReseatForm rig={rig} confirm={confirm} live={live} onReseat={onReseat} onDone={onClose} />
+      <ReseatForm rig={rig} sessions={sessions} confirm={confirm} live={live} onReseat={onReseat} onDone={onClose} />
       <Cancel onClose={onClose} />
     </RigSheet>
   );

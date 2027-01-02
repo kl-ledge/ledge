@@ -86,6 +86,33 @@ describe('a rig', () => {
     expect(within(sheet).getByText(C.seat.noSession)).toBeTruthy();
   });
 
+  it('a seat whose script still runs counts as at work before a stop, a restart, its removal and the daemon\'s stop', () => {
+    const quiet = { ...openrig(), rigs: openrig().rigs.map(r => ({ ...r, nodes: r.nodes.map(n => ({ ...n, activity: 'idle', work: 0 })) })) };
+    const front = (on: boolean) => [session('f', { name: 'dev-front', rig: { name: 'ledge-dev', role: 'dev.front' }, ...(on ? { background: [{ id: '1', label: 'Serveur', since: '2026-11-11T09:58:00.000Z' }] } : {}) })];
+    for (const on of [true, false]) {
+      for (const verb of [C.actions.stop, C.actions.restart]) {
+        const t = open('#/rigs/ledge-dev', { sessions: front(on) });
+        act(() => t.deliver({ type: 'rigs.state', state: quiet }));
+        fireEvent.click(screen.getByRole('button', { name: verb }));
+        const sheet = within(screen.getByRole('dialog'));
+        expect(!!sheet.queryByText(C.confirm.working(1)), `${verb} ${on}`).toBe(on);
+        expect(!!sheet.queryByText(C.confirm.noneWorking), `${verb} ${on}`).toBe(!on);
+        cleanup();
+      }
+      const t = open('#/kernel', { sessions: front(on) });
+      act(() => t.deliver({ type: 'rigs.state', state: quiet }));
+      fireEvent.click(screen.getAllByRole('button', { name: C.actions.stop }).at(-1)!);
+      expect(within(screen.getByRole('dialog')).getByText([C.confirm.daemonStops(1), on ? C.confirm.working(1) : ''].filter(Boolean).join(' '))).toBeTruthy();
+      cleanup();
+      const u = open('#/rigs/ledge-dev', { sessions: front(on) });
+      act(() => u.deliver({ type: 'rigs.state', state: quiet }));
+      fireEvent.click(screen.getByRole('button', { name: C.actions.seats }));
+      fireEvent.click(screen.getByRole('button', { name: C.reseat.fewer('dev.front') }));
+      expect(!!screen.queryByText(C.reseat.working(['dev.front'])), `reseat ${on}`).toBe(on);
+      cleanup();
+    }
+  });
+
   it('asks the passkey to stop; without one, says to protect the agreements first and sends nothing', () => {
     const t = open('#/rigs/ledge-dev');
     fireEvent.click(screen.getByRole('button', { name: C.actions.stop }));

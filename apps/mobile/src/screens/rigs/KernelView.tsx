@@ -266,7 +266,7 @@ export function KernelView({ rigs, store }: { rigs: RigsStore; store: MobileStor
     </>
   );
 
-  const working = listed.flatMap(x => workingSeats(x)).length;
+  const working = listed.flatMap(x => workingSeats(x, sessions)).length;
   const runningRigs = listed.filter(x => rigStatus(x) !== 'stopped').length;
   const daemonConseq = [(coord ? C.coordination.confirm : C.confirm).daemonStops(runningRigs), working ? C.confirm.working(working) : ''].filter(Boolean).join(' ');
   const close = () => setSheet(null);

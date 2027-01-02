@@ -5,7 +5,7 @@ import {
   type HumanAsk, type PhoneOpenRigState, type PhoneSession, type RigGraphSeat, type RigSeat, type RigSeatPermission
 } from '@ledge/protocol';
 import type { DotState } from '../ui/kit/marks';
-import { restingScripts } from './scripts';
+import { restingScripts, scriptsOf } from './scripts';
 
 type Rig = PhoneOpenRigState['rigs'][number];
 
@@ -249,5 +249,13 @@ export function seatLinks(id: string, links: readonly { from: string; to: string
   return out;
 }
 
+/** Whether stopping this seat cuts something: its work for OpenRig, or a script its session left running, which OpenRig does not know of. */
+export const seatBusy = (rig: string, n: RigSeat, sessions: Iterable<PhoneSession> = []): boolean => {
+  if (n.stopped) return false;
+  const s = sessionOfSeat(sessions, rig, n.logicalId);
+  return isWorking(n) || (!!s && scriptsOf(s).length > 0);
+};
+
 /** The rig's working seats, by name (what a stop costs). */
-export const workingSeats = (r: Pick<Rig, 'nodes'>): string[] => r.nodes.filter(n => !n.stopped && isWorking(n)).map(n => seatName(n.logicalId, n.session));
+export const workingSeats = (r: Pick<Rig, 'name' | 'nodes'>, sessions: Iterable<PhoneSession> = []): string[] =>
+  r.nodes.filter(n => seatBusy(r.name, n, sessions)).map(n => seatName(n.logicalId, n.session));

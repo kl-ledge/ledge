@@ -86,6 +86,11 @@ describe('rigs model', () => {
   it('counts the seats per role and the working ones', () => {
     expect(roleCounts(ledgeDev()).map(r => [r.role, r.count])).toContainEqual(['dev.front', 1]);
     expect(workingSeats(ledgeDev())).toEqual(['dev-front']);
+    // A script left running is work that a stop cuts: once per seat, whatever OpenRig says, never for a stopped seat or another rig.
+    const ran = (role: string, rig = 'ledge-dev') => session({ rig: { name: rig, role }, state: 'idle', background: [{ id: 'b', label: 'Serveur', since: '2026-10-14T10:00:00.000Z' }] });
+    expect(workingSeats(ledgeDev(), [ran('dev.back'), ran('dev.front'), ran('design.ux', 'autre')])).toEqual(['dev-front', 'dev-back']);
+    expect(workingSeats(ledgeDev({ nodes: [seat('dev.back', { stopped: true })] }), [ran('dev.back')])).toEqual([]);
+    expect(workingSeats(ledgeDev({ nodes: [seat('dev.back')] }), [session({ rig: { name: 'ledge-dev', role: 'dev.back' }, state: 'idle' })])).toEqual([]);
   });
 
   it('tones a queue row: one parked on the person is « à toi »', () => {
