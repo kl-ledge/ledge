@@ -4,6 +4,13 @@ Newest first. `pnpm version:set <x.y.z>` adds a section from the Conventional Co
 
 Releases up to 0.80.0: see https://github.com/kl-ledge/ledge/releases.
 
+## 0.99.4 - 2027-01-02
+
+### Corrections
+
+- **Claude et Codex ralentissent beaucoup moins l'ordinateur quand de nombreux agents travaillent en même temps** (Linux et WSL, processeur x64). À chaque outil utilisé, l'agent prévient Ledge avec un petit programme bien plus rapide. `ledge setup`, que la mise à jour lance, le met en place.
+- **À faire une fois si tu utilises Codex :** à son prochain démarrage, il te demande d'approuver les hooks de Ledge, qui ont changé. D'ici là, Ledge ne voit plus en direct les outils qu'il utilise.
+
 ## 0.99.3 - 2027-01-02
 
 ### Nouveautés

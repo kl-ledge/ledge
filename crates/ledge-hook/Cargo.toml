@@ -1,6 +1,6 @@
 [package]
 name = "ledge-hook"
-version = "0.99.3"
+version = "0.99.4"
 edition = "2021"
 license = "Apache-2.0"
 description = "Claude Code's tool-call hooks for Ledge, without starting Node"
