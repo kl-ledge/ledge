@@ -6,42 +6,53 @@ import type { SessionMemory } from './memory';
 
 /* What the chats of this window share: one session may show in a tab and in the Atelier's popup. Kept until Ledge closes. */
 let folded: ReadonlySet<string> = new Set();
-/** The answers sent from here, by request: a request that closes with one was not handled elsewhere. */
-const sent = new Map<string, string>();
-/** The question each message field was last meant for, by memo key: what it holds may be that question's answer. */
-const fields = new Map<string, string>();
+/** The last request the user opened, by its line or a notice: nothing stands in front of it. */
+let asked: { readonly id: string } | null = null;
+/** The answers sent from here, by request (`aside`: what an option sent instead had set aside): one that closes with it was not handled elsewhere. */
+const sent = new Map<string, { text: string; aside?: string }>();
 /** The requests a chat showed while open: once closed, the thread says so until the agent's own notice does (useAnswered). */
 const witnessed = new Set<string>();
-/** The requests the user opened themselves: the field answers them, whatever it held. */
+/** The requests already in front of the user: a message being written does not fold them. */
 const opened = new Set<string>();
-/** The text being written in a request's own card (a note's), by request: folding the card does not lose it. */
-const texts = new Map<string, string>();
-export const keptText = (id: string): string | undefined => texts.get(id);
-export const keepText = (id: string, text: string | null): void => { if (text === null) texts.delete(id); else texts.set(id, text); };
+/** Where the answer being written to a request is kept, in the shell's memory beside the sessions' ordinary messages: each text has
+ *  its own recipient, and showing another one's field never hands it over. */
+const answerKey = (id: string): string => `request:${id}`;
 const readers = new Set<() => void>();
 const put = (next: ReadonlySet<string>) => { folded = next; for (const fn of [...readers]) fn(); };
 const subscribe = (fn: () => void) => { readers.add(fn); return () => { readers.delete(fn); }; };
 /** « Plus tard »: the request takes one line, and the message field is the ordinary one again. */
 export const foldRequest = (id: string): void => { opened.delete(id); put(new Set(folded).add(id)); };
-export const unfoldRequest = (id: string): void => { opened.add(id); put(new Set([...folded].filter(x => x !== id))); };
-/** Opens a session's chat on that request: unfolded, the older ones a line each, since one is answered at a time. */
+/** Opens one of a session's requests (`ids`, oldest first): the one that was open and the older ones take a line each, since one is answered at a time. */
+function openRequest(ids: readonly string[], id: string): void {
+  const was = ids.find(x => !folded.has(x));
+  opened.add(id); asked = { id };
+  put(new Set([...folded, ...(was === undefined ? [] : [was]), ...ids.slice(0, ids.indexOf(id))].filter(x => x !== id)));
+}
+/** Opens a session's chat on that request. */
 export function revealRequest(tasks: readonly Task[], id: string): void {
   const own = chatRequests(tasks), giver = own.find(t => t.id === id)?.giver;
-  if (giver === undefined) return;
-  const ids = own.filter(t => t.giver === giver).map(t => t.id);
-  opened.add(id);
-  put(new Set([...folded, ...ids.slice(0, ids.indexOf(id))].filter(x => x !== id)));
+  if (giver !== undefined) openRequest(own.filter(t => t.giver === giver).map(t => t.id), id);
 }
-export function resetRequestsForTests(): void { sent.clear(); fields.clear(); witnessed.clear(); opened.clear(); texts.clear(); put(new Set()); }
+export function resetRequestsForTests(): void { sent.clear(); witnessed.clear(); opened.clear(); asked = null; put(new Set()); }
 
 /** A text on one line, as the daemon quotes it. */
 const flat = (s: string | undefined): string => (s ?? '').trim().replace(/\s+/g, ' ');
 /** The daemon's word for a request no longer open, in an action's refusal as in a note's. */
 const handled = (reason: string): boolean => /is closed|déjà close/i.test(reason);
 
+/** Whether a closed request closed with the answer sent from here, whole or cut short with « … »: nothing else is that answer. */
+function isMine(t: Task): boolean {
+  const mine = flat(sent.get(t.id)?.text), result = flat(t.result);
+  return mine !== '' && (mine === result || (result.length > 1 && result.endsWith('…') && mine.startsWith(result.slice(0, -1))));
+}
+
 /** What a request needs from the message field while it answers it. */
 export interface Answering {
   asker: string; title: string;
+  /** Where the field keeps its text, its own to this question. */
+  field: string;
+  /** The question closed before the text was sent: it stays there to be read, and goes nowhere. */
+  closed: boolean;
   /** Options are offered: the field is the other way to answer. */
   options: boolean;
   sending: boolean;
@@ -55,11 +66,14 @@ export interface Requests {
   lines: readonly Task[];
   /** The one to answer now, its place among all of them. */
   shown: Task | null; index: number; total: number;
-  /** Closed elsewhere while the user was answering it; `text`: what they had written in its card. */
-  gone: { task: Task; text?: string } | null;
+  /** Closed with an answer of the user's that was not sent (`text`, empty for a choice). */
+  gone: { task: Task; text: string } | null;
   pick: number | null; choose(i: number): void;
   sending: boolean; error: 'silent' | { reason: string } | null;
   send(text: string): void;
+  /** The text being written in a request's own card (a note's): folding the card does not lose it. */
+  kept(id: string): string | undefined; keep(id: string, text: string | null): void;
+  /** `dismissGone`: an answer not sent is left in the ordinary message, after what that one holds. */
   fold(id: string): void; unfold(id: string): void; dismissGone(): void;
   /** It was answered elsewhere, as a report's buttons found. */
   stale(task: Task): void;
@@ -71,46 +85,71 @@ export interface Requests {
 
 /**
  * The requests a session put to the user, as its chat shows them (docs/mockups/requests-in-chat): the folded ones, then the oldest
- * of the others. A question is answered by an option or in the message field, one undoing the other. `held`: the agent's own tool
- * waits for a yes or a no, which goes first. `holdsImages`: the field has images, a message being written even without a word.
+ * of the others. A question is answered by an option or in the message field, one undoing the other. `off`: none can be answered
+ * here now; `helper`: a subagent's page, which has none. `held`: the agent's own tool waits for a yes or a no, which goes first.
+ * `writing`: the field is in use without a word in it yet (an image, a dictation).
  */
-export function useRequests({ session, tasksApi, memory, memoKey: key, off, held, holdsImages }: {
-  session: string; tasksApi: TasksApi | undefined; memory: SessionMemory; memoKey: string; off: boolean; held: boolean; holdsImages?: { current: boolean };
+export function useRequests({ session, tasksApi, memory, memoKey: key, off, helper = false, held, writing }: {
+  session: string; tasksApi: TasksApi | undefined; memory: SessionMemory; memoKey: string; off: boolean; helper?: boolean; held: boolean; writing?: { current: boolean };
 }): Requests {
   const tasks = tasksApi?.tasks;
-  const all = useMemo(() => (off ? [] : chatRequests(tasks ?? []).filter(t => t.giver === session)), [tasks, session, off]);
+  const all = useMemo(() => (off || helper ? [] : chatRequests(tasks ?? []).filter(t => t.giver === session)), [tasks, session, off, helper]);
+  const closed = useMemo(() => (helper ? [] : (tasks ?? []).filter(t => t.owner === LEDGE_GIVER && t.giver === session && taskClosed(t))), [tasks, session, helper]);
+  const textOf = useCallback((id: string) => memory.get(answerKey(id)).draft, [memory]);
   const put = useSyncExternalStore(subscribe, () => folded);
-  const [gone, setGone] = useState<Requests['gone']>(null);
-  const shown = held || gone ? null : all.find(t => !put.has(t.id)) ?? null;
+  const over = useSyncExternalStore(subscribe, () => asked);
+  // An answer never sent is found again, whatever happened meanwhile: its card folded, its chat closed, its asker ended.
+  const left = useSyncExternalStore(
+    useCallback(fn => { const offs = closed.map(t => memory.subscribe(answerKey(t.id), fn)); return () => { for (const stop of offs) stop(); }; }, [closed, memory]),
+    () => closed.find(t => textOf(t.id).trim() !== '' && !isMine(t)));
+  const [closing, setClosing] = useState<Task | null>(null);
+
+  // A question never takes the field from a message being written: it comes folded, without showing first. One already in front of
+  // the user stays.
+  const coming: string[] = [];
+  let first: Task | null = null;
+  for (const t of all) {
+    if (put.has(t.id)) continue;
+    if (held || !isQuestion(t) || opened.has(t.id) || (memory.get(key).draft.trim() === '' && !writing?.current)) { first = t; break; }
+    coming.push(t.id);
+  }
+  const unsent = closing?.giver === session ? closing : first ? null : left ?? null;
+  const gone = unsent && !held && !helper && !(first && over?.id === first.id) ? unsent : null;
+  const shown = held || gone ? null : first;
   const question = shown && isQuestion(shown) ? shown : null;
-  const draft = useSyncExternalStore(useCallback(fn => memory.subscribe(key, fn), [memory, key]), () => memory.get(key).draft);
+  const at = question ?? gone;
+  const draft = useSyncExternalStore(useCallback(fn => (at ? memory.subscribe(answerKey(at.id), fn) : () => {}), [memory, at?.id]), () => (at ? textOf(at.id) : '')); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [picked, setPicked] = useState<{ id: string; i: number } | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; error: 'silent' | { reason: string } } | null>(null);
-  const stash = useRef('');
+  const stash = useRef<{ id: string; text: string } | null>(null);
   const pick = picked && picked.id === shown?.id ? picked.i : null;
 
-  /** What picking took out of the field goes back there, unless something was written since. */
+  /** What picking took out of a question's field goes back there, unless something was written since. */
   const takeBack = useCallback(() => {
-    const was = stash.current; stash.current = '';
-    if (was === '' || memory.get(key).draft !== '') return false;
-    memory.set(key, { draft: was }); setPicked(null);
+    const was = stash.current; stash.current = null;
+    if (!was || textOf(was.id) !== '') return false;
+    memory.set(answerKey(was.id), { draft: was.text }); setPicked(null);
     return true;
-  }, [memory, key]);
-  // A chat that closes, or goes to another session, leaves that text in the field it came from.
-  useEffect(() => () => { takeBack(); }, [takeBack]);
-  /** An answer that arrived leaves the field; anything written since stays. */
+  }, [memory, textOf]);
+  // A chat that closes, or shows another question, leaves that text in the field it came from.
+  useEffect(() => () => { takeBack(); }, [takeBack, question?.id]);
+  /** An answer that arrived leaves its field; anything written since stays. */
   const settle = useCallback((id: string) => {
-    if (memory.get(key).draft.trim() === sent.get(id)) memory.set(key, { draft: '' });
-    stash.current = ''; setPicked(null);
-  }, [memory, key]);
-  const close = useCallback((task: Task, text?: string) => { takeBack(); setPicked(null); setFailed(null); setGone({ task, ...(text ? { text } : {}) }); }, [takeBack]);
+    const was = sent.get(id), now = textOf(id);
+    if (was && (now.trim() === was.text || now === was.aside)) memory.set(answerKey(id), { draft: '' });
+    if (stash.current?.id === id) stash.current = null;
+    setPicked(p => (p?.id === id ? null : p));
+  }, [memory, textOf]);
+  const close = useCallback((task: Task) => { takeBack(); setPicked(null); setFailed(null); setClosing(task); }, [takeBack]);
 
   // Writing in the field undoes the choice.
-  useEffect(() => { if (draft.trim() !== '' && pick !== null) { stash.current = ''; setPicked(null); } }, [draft, pick]);
+  useEffect(() => { if (draft.trim() !== '' && pick !== null) { stash.current = null; setPicked(null); } }, [draft, pick]);
 
   useEffect(() => { for (const t of all) witnessed.add(t.id); }, [all]);
+  // Opening a request puts away a card that only said another one was handled elsewhere; one that holds a text comes back after.
+  useEffect(() => { if (over) setClosing(t => (t && textOf(t.id).trim() === '' ? null : t)); }, [over, textOf]);
 
   // The request shown closes: by an answer from here, or elsewhere while one was being written.
   const before = useRef<Task | null>(null);
@@ -121,44 +160,54 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, held
     const now = (tasks ?? []).find(t => t.id === was.id);
     // Still open: put away, or the pane went to another session.
     if ((now && !taskClosed(now)) || off) return;
-    const text = keptText(was.id); keepText(was.id, null);
-    // Closed with another answer than the one sent from here: someone was faster, and this one goes back to its field.
-    const mine = sent.get(was.id);
-    if (mine !== undefined && flat(mine).startsWith(flat(now?.result).replace(/…$/, ''))) { settle(was.id); return; }
+    if (now && isMine(now)) { settle(was.id); return; }
+    // Closed with another answer than the one sent from here: someone was faster, and this one stays in its field.
     sent.delete(was.id);
-    if (now?.state === 'dropped') return;
-    if (picked?.id === was.id || text || (isQuestion(was) && memory.get(key).draft.trim() !== '')) close(was, text);
-  }, [shown, tasks, off, picked, settle, close, memory, key]);
-  // A question never turns a message being written into its answer: it comes folded. One the field already answered stays.
+    takeBack();
+    const text = textOf(was.id).trim();
+    if (text !== '' || (picked?.id === was.id && now?.state !== 'dropped')) close(was);
+  }, [shown, tasks, off, picked, settle, takeBack, close, textOf]);
+  const comes = coming.join('\n');
   useLayoutEffect(() => {
-    if (!question || fields.get(key) === question.id) return;
-    if (!opened.has(question.id) && (memory.get(key).draft.trim() !== '' || holdsImages?.current)) foldRequest(question.id); else fields.set(key, question.id);
-  }, [question, memory, key, holdsImages]);
+    if (question) opened.add(question.id);
+    if (comes) for (const id of comes.split('\n')) foldRequest(id);
+  }, [question, comes]);
 
   const answer = tasksApi?.answer;
   const send = (text: string) => {
     if (!question || !answer || sending !== null) return;
     const { id } = question;
-    sent.set(id, text); setSending(id); setFailed(null);
+    sent.set(id, { text, ...(stash.current?.id === id ? { aside: stash.current.text } : {}) }); setSending(id); setFailed(null);
     void answer(id, text).then(reason => {
       setSending(null);
       if (reason === undefined) { settle(id); return; }
-      // No word from the daemon: it may have arrived, so the request closing later is still this answer's doing.
+      // No word from the daemon: it may have arrived, so the request closing later may still be this answer's doing.
       if (reason === ANSWER_SILENT) { setFailed({ id, error: 'silent' }); return; }
       sent.delete(id);
       if (handled(reason)) close(question); else setFailed({ id, error: { reason } });
     });
   };
+  const keep = (id: string, text: string | null) => memory.set(answerKey(id), { draft: text ?? '' });
   return {
-    lines: held ? [] : all.filter(t => put.has(t.id)), shown, index: shown ? all.indexOf(shown) + 1 : 0, total: all.length,
-    gone: held ? null : gone, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
-    choose: i => { if (!shown) return; const text = memory.get(key).draft; if (text !== '') { stash.current = text; memory.set(key, { draft: '' }); } setPicked({ id: shown.id, i }); },
+    lines: held ? [] : all.filter(t => put.has(t.id) || coming.includes(t.id)), shown, index: shown ? all.indexOf(shown) + 1 : 0, total: all.length,
+    gone: gone && { task: gone, text: draft }, pick, sending: sending !== null && sending === shown?.id, error: failed && failed.id === shown?.id ? failed.error : null, send,
+    choose: i => { if (!shown) return; const text = textOf(shown.id); if (text !== '') { stash.current = { id: shown.id, text }; keep(shown.id, null); } setPicked({ id: shown.id, i }); },
+    kept: id => textOf(id) || undefined, keep,
     fold: id => { takeBack(); setPicked(null); foldRequest(id); },
-    unfold: id => { setGone(null); unfoldRequest(id); },
-    dismissGone: () => setGone(null),
+    unfold: id => { takeBack(); setPicked(null); openRequest(all.map(t => t.id), id); },
+    dismissGone: () => {
+      if (!gone) return;
+      const text = textOf(gone.id);
+      keep(gone.id, null); setClosing(null);
+      if (isQuestion(gone) && text.trim() !== '') { const was = memory.get(key).draft; memory.set(key, { draft: was.trim() === '' ? text : `${was}\n\n${text}` }); }
+    },
     stale: task => close(task),
-    refused: (task, reason, text) => { const is = handled(reason); if (is) close(task, text); return is; },
-    answering: options => (question ? { asker: question.giverName, title: question.title, options, sending: sending === question.id, send, takeBack } : null)
+    refused: (task, reason, text) => { const is = handled(reason); if (is) { if (text !== undefined) keep(task.id, text); close(task); } return is; },
+    answering: options => {
+      if (question) return { asker: question.giverName, title: question.title, field: answerKey(question.id), closed: false, options, sending: sending === question.id, send, takeBack };
+      // Until the card is closed, the text stays where it was typed.
+      return gone && isQuestion(gone) && draft.trim() !== '' ? { asker: gone.giverName, title: gone.title, field: answerKey(gone.id), closed: true, options: false, sending: false, send: () => {}, takeBack: () => false } : null;
+    }
   };
 }
 

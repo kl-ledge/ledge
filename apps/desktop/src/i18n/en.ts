@@ -1066,11 +1066,12 @@ export const en: Messages = {
     answer: 'Answer', later: 'Later', of: (n: number, total: number) => `${n} of ${total}`,
     options: 'Choices offered', recommended: 'recommended', send: 'Send this choice', sending: 'Sending…',
     field: (n: string) => `Your answer to ${n}`, placeholder: (n: string) => `Write your answer to ${n}…`, other: (n: string) => `Or write another answer to ${n}…`,
-    noImages: 'An answer goes without images: remove it, or pick “Later” to send it in a message.',
+    noImages: 'An answer goes without images: remove it to answer.',
     failed: (reason: string) => `Answer refused: ${reason}`,
     silent: 'Ledge did not confirm the answer. Check the thread before trying again.',
     gone: {
       title: 'Already handled elsewhere', answer: 'Your answer was not sent. What you wrote is still in the field.', note: 'Your text was not written in the note:',
+      quote: 'Your answer was not sent. You had written:', ended: 'Request closed',
       plain: 'Nothing more was sent.', close: 'Close'
     },
     waits: 'waits for you', waitsTab: 'waits for your answer',

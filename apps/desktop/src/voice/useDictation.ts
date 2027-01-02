@@ -27,6 +27,8 @@ export interface Dictation {
    * is empty), never the partial with its revisable tail. False when the field is not dictating: the caller sends at once.
    */
   submit(): boolean;
+  /** Ends the dictation where it stands: its final text still goes in the field. Nothing when the field is not dictating. */
+  finish(): void;
   /** The latest partial result, split as the field shows it: confirmed words, then the still-revisable tail. */
   stable: string;
   tail: string;
@@ -405,7 +407,7 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>, opts:
     ends,
     elapsedMs,
     level: session ? voice.level : 0,
-    onKeyDown, micClick, micDown, micUp, submit,
+    onKeyDown, micClick, micDown, micUp, submit, finish: end,
     stable: partial.stable,
     tail: partial.tail,
     ...(tailAt ? { tailAt } : {}),

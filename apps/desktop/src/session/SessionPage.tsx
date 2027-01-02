@@ -552,9 +552,9 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
   const openCard = useContext(OpenCardContext);
   const openHeld = held ? openCard({ kind: 'task', id: held.id }, session) : null;
   // What the session put to the user. The agent's own tool waiting for a yes or a no goes first; offline, nothing can be answered.
-  const holdsImages = useRef(false);
-  const requests = useRequests({ holdsImages, session: session.id, tasksApi: p.tasksApi, memory, memoKey: key, off: helper !== null || archived || offline, held: shown !== undefined });
-  const requestCards = p.tasksApi ? <RequestCards session={session} requests={requests} api={p.tasksApi} report={p.report} /> : null;
+  const writing = useRef(false);
+  const requests = useRequests({ writing, session: session.id, tasksApi: p.tasksApi, memory, memoKey: key, helper: helper !== null, off: archived || offline, held: shown !== undefined });
+  const requestCards = p.tasksApi ? <RequestCards session={session} requests={requests} api={p.tasksApi} report={p.report} fieldless={archived || offline} /> : null;
   const answering = requests.answering(requests.shown !== null && readDecision(requests.shown.text).options.length > 0);
   const since = whenOf(session, undefined, now, t.list.when).text;
   const waitedFor = whenOf(session, p.waits.get(session.id)?.since, now, t.list.when).text;
@@ -676,8 +676,9 @@ const openConversation = useCallback((peer: string) => openTab({ kind: 'conv', p
             </div>
           )}
           {/* An OMP seat has no field: what it put to the user (a report) is answered by its buttons all the same. */}
-          {view === 'thread' && !archived && seat !== null && requestCards && <div className="session-reply ide-reply">{requestCards}</div>}
-          {view === 'thread' && !archived && seat === null && <Reply request={requestCards} answering={answering} holdsImages={holdsImages} session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
+          {/* Nor has an archived session: what was written to it and never sent is still there to read. */}
+          {view === 'thread' && (archived ? requests.gone !== null : seat !== null) && requestCards && <div className="session-reply ide-reply">{requestCards}</div>}
+          {view === 'thread' && !archived && seat === null && <Reply request={requestCards} answering={answering} writing={writing} session={session} helper={helper} asker={asker} since={waitedFor} decisions={p.decisions} memory={memory} memoKey={key}
             notify={p.notify} dispatch={p.dispatch} focusOnArrival={compact ? shown === undefined : place.kind === 'session' && place.focus === 'reply'} keys={replyKeys} onReadPlan={readPlan} onTerminal={onAsideTerminal} client={p.client} modelChip={!ide} ide={ide} compact={compact}
             bar={barInField ? sessionBar(true) : undefined}
             dock={!showDock && !showCommands ? undefined : compact

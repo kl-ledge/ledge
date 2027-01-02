@@ -10,12 +10,15 @@ import { cls } from '../shell/cls';
 import { ProviderLogo } from '../ide/ProviderLogo';
 import { NoteDecision } from '../tasks/NoteDecision';
 import { readDecision } from '../tasks/options';
+import { isQuestion } from '../tasks/requests';
 import type { TasksApi } from '../tasks/useTasksApi';
 import { ReportDecision, type ReportHandlers } from '../report/ReportDecision';
-import { keepText, keptText, type Requests } from './useRequests';
+import type { Requests } from './useRequests';
 
-export function RequestCards({ session, requests: r, api, report }: {
+export function RequestCards({ session, requests: r, api, report, fieldless = false }: {
   session: Session; requests: Requests; api: TasksApi; report: ReportHandlers | undefined;
+  /** No message field under the cards: an answer that was not sent is read in its card. */
+  fieldless?: boolean;
 }): JSX.Element | null {
   const { t } = useI18n();
   const c = t.decision;
@@ -40,6 +43,7 @@ export function RequestCards({ session, requests: r, api, report }: {
   }, [at, r.gone]);
   if (r.lines.length === 0 && !r.shown && !r.gone) return null;
   const { shown, gone } = r;
+  const goneTitle = gone?.task.state === 'dropped' ? c.gone.ended : c.gone.title;
   // Each kind of request puts it first in what scrolls, over its buttons, which stay in view.
   const lead = shown && <h2 tabIndex={-1}>{titleOf(shown, t)}</h2>;
   return (
@@ -50,12 +54,12 @@ export function RequestCards({ session, requests: r, api, report }: {
         </button>
       ))}</div>}
       {gone ? (
-        <section className="rq-card" aria-label={c.gone.title}>
-          <div className="rq-head"><strong role="status">{c.gone.title}</strong></div>
+        <section className="rq-card" aria-label={goneTitle}>
+          <div className="rq-head"><strong role="status">{goneTitle}</strong></div>
           <div className="rq-body">
             <h2 tabIndex={-1}>{titleOf(gone.task, t)}</h2>
-            <p className="rq-aside">{gone.text ? c.gone.note : isQuestionText(gone.task) ? c.gone.answer : c.gone.plain}</p>
-            {gone.text && <blockquote className="nd-quote">{gone.text}</blockquote>}
+            <p className="rq-aside">{!gone.text ? c.gone.plain : !isQuestion(gone.task) ? c.gone.note : fieldless ? c.gone.quote : c.gone.answer}</p>
+            {gone.text && (fieldless || !isQuestion(gone.task)) && <blockquote className="nd-quote">{gone.text}</blockquote>}
           </div>
           <div className="rq-acts"><Button variant="outline" size="sm" onClick={r.dismissGone}>{c.gone.close}</Button></div>
         </section>
@@ -70,7 +74,7 @@ export function RequestCards({ session, requests: r, api, report }: {
             </span>
           </div>
           {shown.report ? report && <ReportDecision task={{ ...shown, report: shown.report }} {...report} lead={lead} onStale={() => r.stale(shown)} />
-            : shown.brain ? <NoteDecision task={{ ...shown, brain: shown.brain }} api={api} lead={lead} kept={keptText(shown.id)} onKeep={text => keepText(shown.id, text)} refused={(reason, text) => r.refused(shown, reason, text)} />
+            : shown.brain ? <NoteDecision task={{ ...shown, brain: shown.brain }} api={api} lead={lead} kept={r.kept(shown.id)} onKeep={text => r.keep(shown.id, text)} refused={(reason, text) => r.refused(shown, reason, text)} />
             : <Question task={shown} requests={r} lead={lead} />}
         </section>
       )}
@@ -79,7 +83,6 @@ export function RequestCards({ session, requests: r, api, report }: {
 }
 
 type Words = ReturnType<typeof useI18n>['t'];
-const isQuestionText = (x: Task): boolean => !x.brain && !x.report;
 const wordsOf = (x: Task, t: Words): string => {
   const w = t.decision.head;
   if (x.report) return w.report;

@@ -65,8 +65,8 @@ export interface ReplyProps {
   request?: ReactNode;
   /** The question the field answers: its text goes there as it is, never to the agent as a message. */
   answering?: Answering | null;
-  /** Told whether the field holds images, its own alone to know: a question that comes then leaves it to the message being written. */
-  holdsImages?: { current: boolean };
+  /** Told whether the field is in use without a word in it (images, a dictation), its own alone to know: a question that comes then leaves it alone. */
+  writing?: { current: boolean };
 }
 
 /** What an interrupt gave back, once a field took it: a session open in a tab and in a popup has two, and one draft. */
@@ -76,7 +76,7 @@ const askedBack = new Map<string, object>();
 
 /** The reply area under the thread (session.tsx `replyArea`): the active subagents dock, the pinned request, then the field, or a note saying why
  *  there is none (offline, read only, a subagent's page). The draft lives in the shell's memory, written at each keystroke. */
-export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock, request, answering: asked = null, holdsImages }: ReplyProps): JSX.Element {
+export function Reply({ session, helper, asker, since, decisions, memory, memoKey, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock, request, answering: wanted = null, writing }: ReplyProps): JSX.Element {
   const { t } = useI18n();
   const tp = t.session.pending;
   const tr = t.session.reply;
@@ -90,7 +90,14 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const sort = pending ? sortOf(pending) : null;
   const canAct = !offline && !readOnly && !helper;
   const busy = decisions.busy(session.id);
-  const answering = canAct && !pending ? asked : null;
+  // A dictation stays with the text it began in: when the field is asked for something else, it ends first (below).
+  const [dictating, setDictating] = useState(false);
+  const last = useRef(wanted);
+  if (!dictating) last.current = wanted;
+  const asked = last.current;
+  const answering = canAct && (!pending || dictating) ? asked : null;
+  /** Where this field's text is kept: the question's it answers, else the session's ordinary message. */
+  const key = answering?.field ?? memoKey;
 
   // Read from the memory itself: the same session may have another field open (a tab and the Atelier's popup).
   const draft = useSyncExternalStore(useCallback(fn => memory.subscribe(key, fn), [memory, key]), () => memory.get(key).draft);
@@ -98,9 +105,8 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   const me = useRef({}).current;
   const input = useRef<HTMLTextAreaElement>(null);
   // Images pasted or dropped on the field: stored on the daemon as they come, sent by id with the reply.
-  const images = useAttachments(client, { put: { id: session.id } });
+  const images = useAttachments(client, { put: { id: session.id } }, key);
   const withImages = images.items.length > 0;
-  useLayoutEffect(() => { if (!holdsImages) return; holdsImages.current = withImages; return () => { holdsImages.current = false; }; }, [holdsImages, withImages]);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (askedBack.get(session.id) === me) askedBack.delete(session.id); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Once, on arrival; the cursor at the end of the draft (a reply prefixed from another thread goes on under its prefix).
@@ -116,11 +122,11 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
     // The images come back as chips, to be sent again with the text.
     const entries = m.entries ?? m.texts.map(text => ({ text, attachments: undefined }));
     const ids = entries.flatMap(e => e.attachments ?? []);
-    if (ids.length || m.imagesDropped) images.restore(ids, m.imagesDropped);
+    if (ids.length || m.imagesDropped) images.restore(ids, m.imagesDropped, memoKey);
     const back = m.texts.join('\n\n'); if (!back) return;
-    const cur = memory.get(key).draft;
-    setDraft(cur ? `${cur}\n\n${back}` : back);
-  }), [client, session.id, key]);
+    const cur = memory.get(memoKey).draft;
+    memory.set(memoKey, { draft: cur ? `${cur}\n\n${back}` : back });
+  }), [client, session.id, memoKey]);
 
   const text = draft.trim();
   // « /btw … » (#41): an aside, on a Claude Code session whose daemon takes them, with no request open (the field is then a note).
@@ -210,7 +216,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   };
   const submit = () => {
     // An answer goes to Ledge, not to the agent: it does not wait for an aside. Images would be left behind, so it waits for them.
-    if (answering) { if (text && !withImages && !answering.sending) answering.send(text); return; }
+    if (answering) { if (text && !withImages && !answering.sending && !answering.closed) answering.send(text); return; }
     if (asking) return;
     if (btw) {
       const question = asideQuestion(text);
@@ -232,6 +238,12 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   // the partial's tail is never sent, and the field is not emptied under a dictation that goes on.
   const send = () => { if (!voice.submit()) submit(); };
   const listening = voice.state === 'listening';
+  // After the dictation's own effects, so that the text it sends at its end still goes to the field it was said in.
+  useEffect(() => { setDictating(listening); }, [listening]);
+  const moved = dictating && wanted?.field !== asked?.field;
+  useEffect(() => { if (moved) voice.finish(); }, [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inUse = images.holds(memoKey) || (listening && !answering);
+  useLayoutEffect(() => { if (!writing) return; writing.current = inUse; return () => { writing.current = false; }; }, [writing, inUse]);
   const tail = listening ? voice.tailAt : undefined;
   const openDictationSettings = () => dispatch({ type: 'settings', section: 'dictation' });
   // Acting on the notice puts it away; the next dictation of this field also does.
@@ -385,7 +397,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
                 : shell ? <span className="cw-btw-note cw-shell-note"><b>{t.session.thread.shell.tag}</b>{tr.shellNote(name)}</span>
                 : <span className="cw-bar-slot">{bar}</span>}
               <MicButton dictation={dictation} onOpenSettings={openDictationSettings} disabled={shut} />
-              {answering && <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" className="cw-answer" disabled={!text || withImages || answering.sending}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>}
+              {answering && <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" className="cw-answer" disabled={!text || withImages || answering.sending || answering.closed}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>}
               {/* One round button: it sends what is typed; with nothing typed it stops the agent at work (OMP: its own stop, which
                   gives its queue back, also while it waits). */}
               {!text && !withImages && client && ((stoppable && !askCard) || interruptible)
@@ -395,7 +407,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
                 : answering ? null : <button type="submit" className="cw-send" disabled={asking || (btw ? !asideQuestion(text) : (!text && !withImages) || shut || tooLong || busy || !imagesOk)}
                     aria-label={btw ? tr.askAside : shell ? tr.runShell : sort === 'approval' ? tr.denyWith : working ? tr.queue : tr.send} title={asking ? tr.asideWait(name) : btw ? tr.askAside : shell ? tr.runShell : undefined}><Icon d={ICONS.send.d} size={15} /></button>}
             </div>
-          ) : answering ? <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" disabled={!text || withImages || answering.sending}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>
+          ) : answering ? <Button variant={text ? 'primary' : 'outline'} size="sm" type="submit" disabled={!text || withImages || answering.sending || answering.closed}>{answering.sending ? t.decision.sending : t.decision.answer}</Button>
             : stoppable && client && !text && !askCard
             ? <Button variant="primary" size="icon" type="button" className="reply-stop" onClick={stop} disabled={stopping} aria-label={stopping ? tr.stopping : tr.stop(session.name)} title={tr.stopTitle}
                 style={{ width: 32, height: 32 }}>{stopping ? <span className="reply-stop-spin" aria-hidden="true" /> : <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor" /></svg>}</Button>

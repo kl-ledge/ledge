@@ -1149,11 +1149,12 @@ export const fr = {
     answer: 'Répondre', later: 'Plus tard', of: (n: number, total: number) => `${n} sur ${total}`,
     options: 'Choix proposés', recommended: 'conseillé', send: 'Envoyer ce choix', sending: 'Envoi…',
     field: (n: string) => `Ta réponse à ${n}`, placeholder: (n: string) => `Écris ta réponse à ${n}…`, other: (n: string) => `Ou écris une autre réponse à ${n}…`,
-    noImages: 'Une réponse part sans image : retire-la, ou choisis « Plus tard » pour l’envoyer dans un message.',
+    noImages: 'Une réponse part sans image : retire-la pour répondre.',
     failed: (reason: string) => `Réponse refusée : ${reason}`,
     silent: 'Ledge n’a pas confirmé la réponse. Regarde le fil avant de réessayer.',
     gone: {
       title: 'Déjà traitée ailleurs', answer: 'Ta réponse n’est pas partie. Ce que tu as écrit reste dans le champ.', note: 'Ton texte n’a pas été écrit dans la note :',
+      quote: 'Ta réponse n’est pas partie. Tu avais écrit :', ended: 'Demande fermée',
       plain: 'Rien de plus n’a été envoyé.', close: 'Fermer'
     },
     /** The mark of a session that waits for an answer, in Projects and on its tab. */

@@ -6,12 +6,19 @@ import type { ClientMessage, Session, Task, ThreadItem } from '@ledge/protocol';
 import { setCodecForTests } from '@ledge/ui/images';
 import { boot, closeDaemons, PROJECTS } from './helpers';
 import { resetRequestsForTests } from '../src/session/useRequests';
+import { resetDictationPrefsForTests, setDictationPrefs } from '../src/voice/prefs';
+import { resetVoiceStoreForTests } from '../src/voice/store';
 import { askersOf, asksUser, taskPlace } from '../src/tasks/requests';
 
 /** The island asking Desktop to open something. */
 const island = vi.hoisted(() => ({ open: null as ((raw: string) => void) | null }));
+/** The shell's dictation: what it is asked, and its events, which the test emits. */
+const voice = vi.hoisted(() => ({ on: new Map<string, Set<(p: unknown) => void>>(), stop: vi.fn(), cancel: vi.fn(), session: 0 }));
 vi.mock('../src/tauri/bridge', async orig => ({
   ...(await orig<typeof import('../src/tauri/bridge')>()),
+  voiceStatus: async () => ({ available: true, models: { turbo: true, small: false }, loaded: 'turbo', accel: 'gpu', accelReason: null, download: null }),
+  voiceStart: async () => ++voice.session, voiceStop: voice.stop, voiceCancel: voice.cancel,
+  onVoice: (event: string, fn: (p: unknown) => void) => { const all = voice.on.get(event) ?? new Set(); voice.on.set(event, all.add(fn)); return () => { all.delete(fn); }; },
   onOpenTarget: (fn: (raw: string) => void) => { island.open = fn; return () => { island.open = null; }; }
 }));
 
@@ -294,6 +301,100 @@ describe('where a request shows, and where it does not', () => {
     d.threadItem('otto', { kind: 'notice', id: 'n1', at: at(55), turn: 1, notice: 'other', name: 'Ledge', task: 't00000a', text: 'Tâche « Fix the flaky test? » terminée par Ledge : run it again (ledge task show t00000a)' });
     await waitFor(() => expect(document.querySelector('[data-notice="n1"]')).not.toBeNull());
     expect(document.querySelectorAll('.cw .cc-card')).toHaveLength(1);
+  });
+});
+
+describe('a text, its images and its dictation keep their recipient', () => {
+  const heard = (event: string, payload: object) => act(() => { voice.on.get(event)?.forEach(fn => fn({ session: voice.session, ...payload })); });
+  const see = (id: string) => act(() => island.open!(JSON.stringify({ kind: 'task', id })));
+  const later = async (name: RegExp) => within(await card(name)).getByRole('button', { name: 'Later' });
+  const chips = () => document.querySelectorAll('.session-reply [data-chip]').length;
+  const paste = () => fireEvent.paste(composer(), { clipboardData: { files: [new File([new Uint8Array(8)], 'shot.png', { type: 'image/png' })], items: [], types: ['Files'], getData: () => '' } });
+  beforeEach(() => { voice.on.clear(); voice.stop.mockReset(); voice.cancel.mockReset(); resetVoiceStoreForTests(); });
+  afterEach(() => { resetDictationPrefsForTests(); setCodecForTests(null); });
+  const dictate = async (env: Env) => {
+    act(() => setDictationPrefs({ enabled: true }));
+    await env.user.click(await screen.findByRole('button', { name: 'Dictate' }));
+    await screen.findByRole('button', { name: 'Stop dictation' });
+  };
+
+  it('« Answer » opens the request clicked, each with its own text, and Enter sends it there', async () => {
+    const { d, user } = await openOtto([ask(), free()]);
+    answers(d);
+    await user.click(await later(/asks you a question/));
+    await user.type(field(), 'In photos');
+    await user.click(screen.getByRole('button', { name: 'Fix the flaky test? Answer' }));
+    await card(/asks you a question/);
+    expect(field()).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Which folder? Answer' }));
+    await card(/asks you for/);
+    expect(field()).toHaveValue('In photos');
+    await user.click(field());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(sent(d).map(m => m.args)).toEqual([{ task: 't00000b', answer: 'In photos' }]));
+  });
+
+  it('the images of the message wait with it', async () => {
+    setCodecForTests({ async decode() { return { width: 8, height: 6, async draw() { return { async encode(mime: 'image/webp' | 'image/jpeg') { return new Blob([new Uint8Array(10)], { type: mime }); } }; } }; } });
+    const { user } = await openOtto([free()]);
+    await user.click(await later(/asks you for/));
+    paste();
+    await waitFor(() => expect(chips()).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'Which folder? Answer' }));
+    await card(/asks you for/);
+    expect(chips()).toBe(0);
+    await user.click(await later(/asks you for/));
+    expect(chips()).toBe(1);
+  });
+
+  it('a question that comes while the user dictates, before the first word, leaves them the field', async () => {
+    const env = await openOtto([]);
+    await dictate(env);
+    env.d.push({ type: 'task.updated', task: free() });
+    expect(await screen.findByRole('button', { name: 'Which folder? Answer' })).toBeVisible();
+    expect(voice.stop).not.toHaveBeenCalled();
+    heard('final', { text: 'run the suite' });
+    expect(composer()).toHaveAccessibleName('Reply to the agent');
+    expect(composer()).toHaveValue('run the suite');
+  });
+
+  it('the island’s notice ends a dictation, whose words go where they were meant to', async () => {
+    const env = await openOtto([free()]);
+    await env.user.click(await later(/asks you for/));
+    await dictate(env);
+    see('t00000b');
+    await card(/asks you for/);
+    await waitFor(() => expect(voice.stop).toHaveBeenCalledTimes(1));
+    // Until its last words are in, the field is still the message's, and says so.
+    expect(composer()).toHaveAccessibleName('Reply to the agent');
+    heard('final', { text: 'run the suite' });
+    await waitFor(() => expect(composer()).toHaveAccessibleName('Your answer to Otto'));
+    expect(composer()).toHaveValue('');
+    await env.user.click(await later(/asks you for/));
+    expect(composer()).toHaveValue('run the suite');
+  });
+
+  it('« send on release »: the dictation ended by a notice is sent to the agent, not as the answer', async () => {
+    const env = await openOtto([free()]);
+    await env.user.click(await later(/asks you for/));
+    act(() => setDictationPrefs({ sendOnRelease: true }));
+    await dictate(env);
+    see('t00000b');
+    await waitFor(() => expect(voice.stop).toHaveBeenCalled());
+    heard('final', { text: 'run the suite' });
+    await waitFor(() => expect(replies(env.d)).toHaveLength(1));
+    expect(sent(env.d)).toEqual([]);
+  });
+
+  it('an answer not sent is read in the card where no field is left: the session archived', async () => {
+    const { d, user } = await openOtto([free()]);
+    await user.type(field(), 'In photos');
+    d.push({ type: 'task.updated', task: free({ state: 'dropped', updatedAt: at(50) }) });
+    d.upsert(otto({ state: 'exited', archivedAt: at(51) }));
+    const box = within(await card(/^Request closed$/));
+    expect(await box.findByText('In photos')).toBeVisible();
+    await user.click(box.getByRole('button', { name: 'Close' }));
+    expect(document.querySelector('.rq')).toBeNull();
   });
 });
 
