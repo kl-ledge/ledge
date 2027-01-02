@@ -122,6 +122,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @paradow/ledge build
+      # The native hook the daemon's package carries (crates/ledge-hook), with the Rust that rust-toolchain.toml pins.
+      - run: rustup toolchain install && rustup target add x86_64-unknown-linux-musl
+      - run: pnpm --filter @paradow/ledge build:native
       # The phone app is built here, on Linux: the Windows checkout's autocrlf would change the bytes, hence the fingerprint.
       # Only its build.json travels on, to the release.
       - run: pnpm --filter @ledge/mobile build
@@ -152,6 +155,8 @@ jobs:
           (cd packages/ledge && npm pack --pack-destination "$RUNNER_TEMP/npm")
           (cd apps/relay && npm pack --pack-destination "$RUNNER_TEMP/npm")
           ls -l "$RUNNER_TEMP/npm"
+          # Without it, or not executable, `ledge setup` would quietly wire the slower hook.
+          tar -tvzf "$RUNNER_TEMP"/npm/paradow-ledge-[0-9]*.tgz | grep -E '^-rwxr-xr-x .* package/native/linux-x64/ledge-hook$'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: npm-packages

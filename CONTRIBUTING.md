@@ -137,7 +137,7 @@ the release pull request is run again. A tag with a `-` makes a pre-release (bel
   runs on `main` just after a release merge (`gh workflow run release.yml --ref main`). It signs with the real key,
   checks, shows the update manifests, keeps the signed installers 7 days, and publishes nothing. Only with the owner's go.
 - `pnpm version:set` writes one version into everything that ships: the daemon and the relay on npm, Desktop and the
-  island, the three crates and `Cargo.lock`, and the site.
+  island, the four crates and `Cargo.lock`, and the site.
 - The internal packages stay at `0.1.0`: `@ledge/protocol`, `@ledge/fleet`, `@ledge/ui`, `@ledge/seal` and
   `@ledge/mobile`. Each is private, is never published, and ships only inside a released artifact, which carries the
   version. The phone app's `build.json`, for example, takes the daemon's version. Stamping them would change five files

@@ -8,6 +8,7 @@
   },
   "files": [
     "dist",
+    "native",
     "assets/openrig",
     "LICENSE",
     "NOTICE"
@@ -29,6 +30,7 @@
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "build": "tsup",
+    "build:native": "node ../../scripts/build-native-hook.mjs",
     "prepublishOnly": "pnpm build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

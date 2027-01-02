@@ -1,0 +1,9 @@
+[package]
+name = "ledge-hook"
+version = "0.99.3"
+edition = "2021"
+license = "Apache-2.0"
+description = "Claude Code's tool-call hooks for Ledge, without starting Node"
+
+# No dependency on purpose: it starts twice per tool call of every agent, and hands anything unusual to `ledge hook`.
+[dependencies]
