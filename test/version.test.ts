@@ -11,7 +11,7 @@ const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const FILES = [
   'apps/overlay/package.json',
   'apps/desktop/package.json', 'apps/desktop/src-tauri/tauri.conf.json', 'apps/desktop/src-tauri/Cargo.toml',
-  'crates/ledge-native/Cargo.toml', 'crates/ledge-voice/Cargo.toml', 'Cargo.lock', 'packages/ledge/package.json', 'apps/relay/package.json',
+  'crates/ledge-hook/Cargo.toml', 'crates/ledge-native/Cargo.toml', 'crates/ledge-voice/Cargo.toml', 'Cargo.lock', 'packages/ledge/package.json', 'apps/relay/package.json',
   'apps/site/package.json'
 ];
 
@@ -35,11 +35,12 @@ describe('version', () => {
     expect(JSON.parse(read('apps/site/package.json')).version).toBe(pkg);
     expect(read('apps/site/src/config.ts')).not.toMatch(/version: '\d+\.\d+\.\d+'/);
   });
-  it('is the same in the three crates and their lock entries', () => {
+  it('is the same in the four crates and their lock entries', () => {
     expect(crate('apps/desktop/src-tauri/Cargo.toml', 'ledge-desktop')).toBe(true);
+    expect(crate('crates/ledge-hook/Cargo.toml', 'ledge-hook')).toBe(true);
     expect(crate('crates/ledge-native/Cargo.toml', 'ledge-native')).toBe(true);
     expect(crate('crates/ledge-voice/Cargo.toml', 'ledge-voice')).toBe(true);
-    for (const name of ['ledge-desktop', 'ledge-native', 'ledge-voice']) {
+    for (const name of ['ledge-desktop', 'ledge-hook', 'ledge-native', 'ledge-voice']) {
       expect(lock(name), name).toBe(true);
       expect(read('Cargo.lock').match(new RegExp(`^name = "${name}"\\r?$`, 'gm'))?.length, name).toBe(1);
     }
@@ -55,7 +56,7 @@ describe('version', () => {
   const run = (dir: string, v: string) =>
     spawnSync('node', [join(ROOT, 'scripts/set-version.mjs'), v], { cwd: dir, env: { ...process.env, LEDGE_VERSION_ROOT: dir }, encoding: 'utf8' });
 
-  it('stamps all twelve targets, once each', () => {
+  it('stamps all fourteen targets, once each', () => {
     const dir = copyTree();
     const r = run(dir, 'v9.9.9');
     expect(r.status).toBe(0);

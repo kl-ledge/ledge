@@ -2149,6 +2149,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ledge-hook"
+version = "0.99.3"
+
+[[package]]
 name = "ledge-native"
 version = "0.99.3"
 dependencies = [

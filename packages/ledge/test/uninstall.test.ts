@@ -32,6 +32,14 @@ describe('removeClaudeHooks', () => {
     const { settings } = removeClaudeHooks(wired);
     expect(settings).toEqual(foreign);
   });
+  it('takes the native hook out too, whatever its path, and leaves a look-alike', () => {
+    const foreign = { model: 'opus', hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '/other PreToolUse' }] }] } };
+    const wired = mergeClaudeHooks(JSON.parse(JSON.stringify(foreign)), undefined, { native: "/v/it's/ledge-hook" }).settings;
+    expect(JSON.stringify(wired)).toContain('/ledge-hook');
+    expect(removeClaudeHooks(wired).settings).toEqual(foreign);
+    const other = { hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: "'/x/ledge-hook' PreToolUse" }] }] } };
+    expect(removeClaudeHooks(other)).toEqual({ settings: other, removed: 0 });
+  });
   it('keeps the other commands of a group shared with Ledge', () => {
     const shared = { hooks: { Stop: [{ hooks: [{ type: 'command', command: '/other Stop' }, { type: 'command', command: 'ledge hook Stop' }] }] } };
     const { settings, removed } = removeClaudeHooks(shared);

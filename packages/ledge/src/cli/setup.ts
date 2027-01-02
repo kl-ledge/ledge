@@ -25,39 +25,58 @@ type HookEntry = { matcher?: string; hooks: Array<{ type: string; command: strin
  */
 export const guardedHook = (bare: string, fallback: string): string => `${bare} 2>/dev/null || ${fallback}`;
 const GO_ON = 'true';
+
+/** Claude Code's two hooks that run for every tool call: the native hook takes them when this machine has it. */
+const NATIVE_EVENTS: ReadonlySet<string> = new Set(['PreToolUse', 'PostToolUse']);
+/**
+ * The same hook without starting Node (crates/ledge-hook), by its path: through `ledge`, Node would start first. A binary that
+ * is gone (npm reinstalling Ledge, another Node version) leaves stdin unread, and the shell runs the guarded `ledge hook`.
+ */
+export const nativeHookCommand = (bin: string, event: string): string => guardedHook(`${shQuote(bin)} ${event}`, guardedHook(`ledge hook ${event}`, GO_ON));
+/** A command `nativeHookCommand` wrote, whatever the path: an update or another Node version moves the package. */
+export const NATIVE_HOOK = /^'(?:[^']|'\\'')*\/ledge-hook' ([A-Za-z]+) 2>\/dev\/null \|\| ledge hook \1 2>\/dev\/null \|\| true$/;
+
+/** The native hook shipped beside this CLI (`<package>/dist/cli/index.js`), when this machine can run it. */
+export async function findNativeHook(cli: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch): Promise<string | undefined> {
+  if (platform !== 'linux' || arch !== 'x64') return undefined;
+  const script = await realpath(cli).catch(() => null);
+  if (!script) return undefined;
+  const bin = join(dirname(script), '..', '..', 'native', 'linux-x64', 'ledge-hook');
+  return new Promise(resolve => {
+    execFile(bin, ['--version'], { timeout: 2000 }, (err, stdout) => resolve(!err && String(stdout).startsWith('ledge-hook ') ? bin : undefined));
+  });
+}
 /** Cursor Agent reads a JSON answer on stdout; `{}` lets the agent go on. */
 const CURSOR_GO_ON = "echo '{}'";
 
 /**
- * Where Ledge's command stands in an event's list: the guarded form is kept; the bare form an earlier `ledge setup`
- * wrote is replaced where it is (Codex trusts a hook by its place in the file), or dropped when the guarded one is
- * already there; otherwise the guarded command is appended after any existing entry.
+ * Where Ledge's command stands in an event's list: the wanted form is kept; a form an earlier `ledge setup` wrote (`stale`)
+ * is replaced where it is (Codex trusts a hook by its place in the file), or dropped when the wanted one is already there;
+ * otherwise the wanted command is appended after any existing entry.
  */
 interface HookShape<E> {
   /** The commands an entry holds. */
   commands(e: E): string[];
-  /** The entry without the bare command; null when nothing would be left of it. */
+  /** The entry without the stale commands; null when nothing would be left of it. */
   drop(e: E): E | null;
-  /** The entry with the bare command turned into the guarded one. */
+  /** The entry with its stale command turned into the wanted one. */
   upgrade(e: E): E;
-  /** A new entry running the guarded command. */
+  /** A new entry running the wanted command. */
   make(): E;
 }
 
-function placeHook<E>(list: E[], bare: string, guarded: string, shape: HookShape<E>): { list: E[]; changed: boolean } {
-  const holds = (e: E, c: string) => shape.commands(e).includes(c);
-  // Unguarded (Windows): the command is kept where it is, or appended.
-  if (bare === guarded) return list.some(e => holds(e, bare)) ? { list, changed: false } : { list: [...list, shape.make()], changed: true };
-  const hasBare = list.some(e => holds(e, bare));
-  if (list.some(e => holds(e, guarded))) {
-    if (!hasBare) return { list, changed: false };
-    return { list: list.map(e => (holds(e, bare) ? shape.drop(e) : e)).filter((e): e is E => e !== null), changed: true };
+function placeHook<E>(list: E[], wanted: string, stale: (command: string) => boolean, shape: HookShape<E>): { list: E[]; changed: boolean } {
+  const isStale = (e: E) => shape.commands(e).some(stale);
+  const hasStale = list.some(isStale);
+  if (list.some(e => shape.commands(e).includes(wanted))) {
+    if (!hasStale) return { list, changed: false };
+    return { list: list.map(e => (isStale(e) ? shape.drop(e) : e)).filter((e): e is E => e !== null), changed: true };
   }
-  if (!hasBare) return { list: [...list, shape.make()], changed: true };
-  // The first bare entry becomes the guarded one where it stands; any other is dropped.
+  if (!hasStale) return { list: [...list, shape.make()], changed: true };
+  // The first stale entry becomes the wanted one where it stands; any other is dropped.
   let upgraded = false;
   const out = list.map(e => {
-    if (!holds(e, bare)) return e;
+    if (!isStale(e)) return e;
     if (upgraded) return shape.drop(e);
     upgraded = true;
     return shape.upgrade(e);
@@ -66,10 +85,10 @@ function placeHook<E>(list: E[], bare: string, guarded: string, shape: HookShape
 }
 
 /**
- * Wires `<command> <Event>`, guarded, in each event; other tools' hooks are kept where they are. `file` names the
- * file in errors.
+ * Wires `<command> <Event>`, guarded, in each event (the native hook `native` in the events it takes); other tools' hooks
+ * are kept where they are. `file` names the file in errors.
  */
-function mergeHooks(settings: unknown, events: readonly string[], command: string, file: string, guard = true): { settings: object; changed: boolean } {
+function mergeHooks(settings: unknown, events: readonly string[], command: string, file: string, guard = true, native?: string): { settings: object; changed: boolean } {
   if (settings === undefined) settings = {};
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error(`${file} root is not an object, not modified`);
   const base = settings as Record<string, unknown>;
@@ -80,12 +99,15 @@ function mergeHooks(settings: unknown, events: readonly string[], command: strin
     if (hooks[ev] !== undefined && !Array.isArray(hooks[ev])) throw new Error(`${file} hooks.${ev} is not an array, not modified`);
     const bare = `${command} ${ev}`;
     const guarded = guard ? guardedHook(bare, GO_ON) : bare;
+    const wanted = native && NATIVE_EVENTS.has(ev) ? nativeHookCommand(native, ev) : guarded;
+    // Unguarded (Windows): the command is kept where it is, or appended; its caller replaces the older ones.
+    const stale = (c: string) => guard && c !== wanted && (c === bare || c === guarded || NATIVE_HOOK.exec(c)?.[1] === ev);
     // Inside a group: the group's other commands, its matcher and the timeout stay; a group left empty is dropped.
-    const r = placeHook<HookEntry>(hooks[ev] ?? [], bare, guarded, {
+    const r = placeHook<HookEntry>(hooks[ev] ?? [], wanted, stale, {
       commands: e => (e.hooks ?? []).map(h => h.command),
-      drop: e => { const rest = (e.hooks ?? []).filter(h => h.command !== bare); return rest.length ? { ...e, hooks: rest } : null; },
-      upgrade: e => ({ ...e, hooks: e.hooks.map(h => (h.command === bare ? { ...h, command: guarded } : h)) }),
-      make: () => ({ hooks: [{ type: 'command', command: guarded, timeout: 5 }] })
+      drop: e => { const rest = (e.hooks ?? []).filter(h => !stale(h.command)); return rest.length ? { ...e, hooks: rest } : null; },
+      upgrade: e => ({ ...e, hooks: e.hooks.map(h => (stale(h.command) ? { ...h, command: wanted } : h)) }),
+      make: () => ({ hooks: [{ type: 'command', command: wanted, timeout: 5 }] })
     });
     changed ||= r.changed;
     hooks[ev] = r.list;
@@ -93,9 +115,10 @@ function mergeHooks(settings: unknown, events: readonly string[], command: strin
   return { settings: { ...base, hooks }, changed };
 }
 
-/** `guard: false` writes the bare command (native Windows, where the guard's shell syntax is not the hook's shell). */
-export function mergeClaudeHooks(settings: unknown, command = 'ledge hook', opts: { guard?: boolean } = {}): { settings: object; changed: boolean } {
-  return mergeHooks(settings, CLAUDE_EVENTS, command, 'settings.json', opts.guard ?? true);
+/** `guard: false` writes the bare command (native Windows, where the guard's shell syntax is not the hook's shell); `native` is
+ *  the native hook's path, when this machine has one (`findNativeHook`). */
+export function mergeClaudeHooks(settings: unknown, command = 'ledge hook', opts: { guard?: boolean; native?: string } = {}): { settings: object; changed: boolean } {
+  return mergeHooks(settings, CLAUDE_EVENTS, command, 'settings.json', opts.guard ?? true, opts.native);
 }
 
 export function mergeCodexHooks(hooks: unknown, command = 'ledge hook codex', opts: { guard?: boolean } = {}): { settings: object; changed: boolean } {
@@ -121,7 +144,7 @@ export function mergeCursorHooks(config: unknown, command = 'ledge hook cursor')
     if (hooks[ev] !== undefined && !Array.isArray(hooks[ev])) throw new Error(`hooks.json hooks.${ev} is not an array, not modified`);
     const bare = `${command} ${ev}`;
     const guarded = guardedHook(bare, CURSOR_GO_ON);
-    const r = placeHook<CursorHookEntry>(hooks[ev] ?? [], bare, guarded, {
+    const r = placeHook<CursorHookEntry>(hooks[ev] ?? [], guarded, c => c === bare, {
       commands: e => (typeof e?.command === 'string' ? [e.command] : []),
       drop: () => null,
       upgrade: e => ({ ...e, command: guarded }),
@@ -495,7 +518,10 @@ export async function runSetup(opts: { settingsPath?: string; codexDir?: string;
   await ensureLedgeDir();
   out.push('~/.ledge ready (tmux.conf written if missing)');
   const settingsPath = opts.settingsPath ?? join(homedir(), '.claude', 'settings.json');
-  if (await mergeJsonFile(settingsPath, mergeClaudeHooks, 'settings.json')) out.push(`Claude Code hooks added in ${settingsPath}`);
+  // Setup run from the sources (tsx) wires `ledge hook` only, as it skips the service: it is no installed Ledge.
+  const cliRun = opts.cli ?? process.argv[1] ?? '';
+  const native = cliRun && !cliRun.endsWith('.ts') ? await findNativeHook(cliRun) : undefined;
+  if (await mergeJsonFile(settingsPath, s => mergeClaudeHooks(s, undefined, { native }), 'settings.json')) out.push(`Claude Code hooks added in ${settingsPath}`);
   else out.push('Claude Code hooks already present');
   const codexDir = opts.codexDir ?? process.env.CODEX_HOME ?? join(homedir(), '.codex');
   if (!(await isDir(codexDir))) out.push(`Codex not found (${codexDir} missing), Codex hooks skipped`);

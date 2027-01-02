@@ -1,3 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["apps/desktop/src-tauri", "crates/ledge-native", "crates/ledge-voice"]
+members = ["apps/desktop/src-tauri", "crates/ledge-hook", "crates/ledge-native", "crates/ledge-voice"]
+
+# ledge-hook alone: small and quick to start, without changing how Ledge Desktop is built.
+[profile.hook]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

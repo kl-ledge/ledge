@@ -21,3 +21,6 @@ apps/relay/web/
 # The Windows runtime the release assembles for the installer (scripts/windows-runtime/assemble.mjs) and its downloads
 apps/desktop/src-tauri/runtime/
 apps/desktop/src-tauri/.runtime-cache/
+
+# The native hook the npm package carries (scripts/build-native-hook.mjs)
+packages/ledge/native/

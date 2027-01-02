@@ -1,14 +1,14 @@
 import { afterAll, describe, it, expect, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, symlinkSync, readlinkSync, chmodSync, lstatSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, symlinkSync, readlinkSync, chmodSync, lstatSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 
 /** What setup writes: Claude Code's and Codex's commands answer nothing when ledge cannot run, Cursor's answer {}. */
 const G = (bare: string): string => `${bare} 2>/dev/null || true`;
 const GC = (bare: string): string => `${bare} 2>/dev/null || echo '{}'`;
-import { guardedHook, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, runSetup, CLAUDE_EVENTS, CODEX_EVENTS, CURSOR_EVENTS, systemdUnit, installService, SERVICE, writeBin, checkDesktopView, networkEnv, unitNetworkEnv, DESKTOP_VIEW_ARGS } from '../src/cli/setup.js';
-import { linuxOnlySuite } from './platform.js';
+import { guardedHook, nativeHookCommand, mergeClaudeHooks, mergeCodexHooks, mergeCursorHooks, runSetup, CLAUDE_EVENTS, CODEX_EVENTS, CURSOR_EVENTS, systemdUnit, installService, SERVICE, writeBin, checkDesktopView, networkEnv, unitNetworkEnv, DESKTOP_VIEW_ARGS } from '../src/cli/setup.js';
+import { linuxOnly, linuxOnlySuite } from './platform.js';
 
 describe('mergeClaudeHooks', () => {
   it('appends a ledge entry to every event, keeping foreign hooks', () => {
@@ -20,6 +20,25 @@ describe('mergeClaudeHooks', () => {
     expect(o.hooks.PreToolUse![0]!.hooks[0]!.command).toBe('/other/tool PreToolUse');
     expect(o.hooks.PreToolUse![1]!.hooks[0]!.command).toBe(G('ledge hook PreToolUse'));
     for (const ev of CLAUDE_EVENTS) expect(o.hooks[ev]!.some(e => e.hooks.some(h => h.command === G(`ledge hook ${ev}`)))).toBe(true);
+  });
+  it('gives the native hook the two tool-call events, in place, follows it when it moves, and comes back without it', () => {
+    type Hooks = { hooks: Record<string, Array<{ matcher?: string; hooks: Array<{ command: string; timeout?: number }> }>> };
+    const foreign = { matcher: 'Bash', hooks: [{ type: 'command', command: '/other PreToolUse' }, { type: 'command', command: G('ledge hook PreToolUse'), timeout: 9 }] };
+    const old = mergeClaudeHooks({ hooks: { PreToolUse: [foreign, { hooks: [{ type: 'command', command: '/last' }] }] } }).settings;
+    const a = mergeClaudeHooks(old, undefined, { native: "/v1/it's/ledge-hook" });
+    expect(a.changed).toBe(true);
+    const o = a.settings as Hooks;
+    const at = (bin: string) => nativeHookCommand(bin, 'PreToolUse');
+    expect(at('/v1/ledge-hook')).toBe("'/v1/ledge-hook' PreToolUse 2>/dev/null || ledge hook PreToolUse 2>/dev/null || true");
+    expect(o.hooks.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [foreign.hooks[0], { type: 'command', command: at("/v1/it's/ledge-hook"), timeout: 9 }] }, { hooks: [{ type: 'command', command: '/last' }] }]);
+    expect(o.hooks.PostToolUse!.map(e => e.hooks[0]!.command)).toEqual([nativeHookCommand("/v1/it's/ledge-hook", 'PostToolUse')]);
+    for (const ev of CLAUDE_EVENTS.filter(e => e !== 'PreToolUse' && e !== 'PostToolUse')) expect(o.hooks[ev]!.map(e => e.hooks[0]!.command)).toEqual([G(`ledge hook ${ev}`)]);
+    expect(mergeClaudeHooks(a.settings, undefined, { native: "/v1/it's/ledge-hook" }).changed).toBe(false);
+    const moved = mergeClaudeHooks(a.settings, undefined, { native: '/v2/ledge-hook' }).settings as Hooks;
+    expect(moved.hooks.PreToolUse![0]!.hooks.map(h => h.command)).toEqual(['/other PreToolUse', at('/v2/ledge-hook')]);
+    expect(mergeClaudeHooks(moved)).toEqual({ settings: old, changed: true });
+    // From nothing, the native form is the one added.
+    expect((mergeClaudeHooks({}, undefined, { native: '/v2/ledge-hook' }).settings as Hooks).hooks.PreToolUse).toEqual([{ hooks: [{ type: 'command', command: at('/v2/ledge-hook'), timeout: 5 }] }]);
   });
   it('is idempotent', () => {
     const once = mergeClaudeHooks({}).settings;
@@ -166,6 +185,21 @@ describe('runSetup', () => {
     writeFileSync(p, content);
     await expect(runSetup({ settingsPath: p, service: false, platform: 'linux', cursorDir: join(d, 'cursor') , codexDir: join(d, 'codex') })).rejects.toThrow(`${msg}, not modified`);
     expect(readFileSync(p, 'utf8')).toBe(content);
+  });
+  (process.arch === 'x64' ? linuxOnly('linux-flow') : it.skip)('wires the native hook shipped beside the CLI, and `ledge hook` again once it cannot run', async () => {
+    const d = tmp(); const p = join(d, 'settings.json');
+    const cli = join(d, 'dist', 'cli', 'index.js'), native = join(d, 'native', 'linux-x64', 'ledge-hook');
+    for (const f of [cli, native]) mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(cli, '');
+    writeFileSync(native, '#!/bin/sh\necho ledge-hook 1.2.3\n', { mode: 0o755 });
+    const setup = () => runSetup({ settingsPath: p, service: false, platform: 'linux', cli, cursorDir: join(d, 'cursor'), codexDir: join(d, 'codex') });
+    const wired = (ev: string) => JSON.parse(readFileSync(p, 'utf8')).hooks[ev].map((e: { hooks: Array<{ command: string }> }) => e.hooks[0]!.command);
+    await setup();
+    expect(wired('PreToolUse')).toEqual([nativeHookCommand(realpathSync(native), 'PreToolUse')]);
+    expect(wired('Stop')).toEqual([G('ledge hook Stop')]);
+    writeFileSync(native, '#!/bin/sh\nexit 1\n');
+    await setup();
+    expect(wired('PreToolUse')).toEqual([G('ledge hook PreToolUse')]);
   });
   it('upgrades a settings.json wired by the earlier version, then is idempotent', async () => {
     const d = tmp(); const p = join(d, 'settings.json');

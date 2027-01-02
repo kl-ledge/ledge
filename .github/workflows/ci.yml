@@ -110,7 +110,7 @@ jobs:
           TERM: xterm
       - run: pnpm exec vitest run --config vitest.scripts.config.ts
 
-  # The two crates keep rustfmt's default style (#96): checked with the rustfmt of the pinned Rust, so a newer stable's
+  # The crates keep rustfmt's default style (#96): checked with the rustfmt of the pinned Rust, so a newer stable's
   # rustfmt never reformats under our feet. Linux is enough for a format check; Clippy would need Windows.
   rust-format:
     needs: tested
@@ -130,6 +130,36 @@ jobs:
           toolchain: ${{ steps.rust.outputs.toolchain }}
           components: rustfmt
       - run: cargo +${{ steps.rust.outputs.toolchain }} fmt --all --check
+
+  # The hook Claude Code runs for every tool call, without Node (crates/ledge-hook): its own tests, the same calls through it
+  # and through hookFast.ts, then the npm package as release.yml packs it, installed, with a binary that still runs.
+  native-hook:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # rustup installs the Rust that rust-toolchain.toml pins, then its static Linux target.
+      - run: rustup toolchain install && rustup target add x86_64-unknown-linux-musl
+      - run: cargo test --locked -p ledge-hook
+      - run: pnpm --filter @paradow/ledge build:native
+      - run: pnpm --filter @paradow/ledge exec vitest run test/native-hook.test.ts
+        env:
+          LEDGE_NATIVE_HOOK: required
+      - run: pnpm --filter @paradow/ledge build
+      - name: Install the packed package and run its hook
+        run: |
+          set -euo pipefail
+          (cd packages/ledge && npm pack --pack-destination "$RUNNER_TEMP")
+          npm install --global --prefix "$RUNNER_TEMP/installed" "$RUNNER_TEMP"/paradow-ledge-*.tgz
+          "$RUNNER_TEMP/installed/lib/node_modules/@paradow/ledge/native/linux-x64/ledge-hook" --version
 
   # The CLI declares Node 22.13 or later: its bundle must load and answer there. The tests themselves need Node 24.
   cli-oldest-node:
@@ -177,7 +207,7 @@ jobs:
   # Every other job passed on this pull request, a skipped one included: keep the tree it tested, which main then need not
   # test again (scripts/release-proof.mjs).
   tested-tree:
-    needs: [typecheck, lint, test-desktop, test, rust-format, cli-oldest-node, relay-node-22]
+    needs: [typecheck, lint, test-desktop, test, rust-format, native-hook, cli-oldest-node, relay-node-22]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
