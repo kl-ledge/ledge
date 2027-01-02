@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeSession } from '@ledge/fleet/test/mockDaemon';
 import type { ClientMessage, Session, Task, ThreadItem } from '@ledge/protocol';
+import { setCodecForTests } from '@ledge/ui/images';
 import { boot, closeDaemons, PROJECTS } from './helpers';
 import { resetRequestsForTests } from '../src/session/useRequests';
 import { askersOf, asksUser, taskPlace } from '../src/tasks/requests';
@@ -193,6 +194,19 @@ describe('« Later » and several requests', () => {
     await user.type(composer(), '{Enter}');
     await waitFor(() => expect(d.received.some(m => 'text' in m && m.text === 'Carry on')).toBe(true));
     expect(sent(d)).toEqual([]);
+  });
+
+  it('the same with an image alone in the field: it goes with a message, never with an answer', async () => {
+    setCodecForTests({ async decode() { return { width: 8, height: 6, async draw() { return { async encode(mime: 'image/webp' | 'image/jpeg') { return new Blob([new Uint8Array(10)], { type: mime }); } }; } }; } });
+    try {
+      const { d } = await openOtto([]);
+      fireEvent.paste(composer(), { clipboardData: { files: [new File([new Uint8Array(8)], 'shot.png', { type: 'image/png' })], items: [], types: ['Files'], getData: () => '' } });
+      await waitFor(() => expect(document.querySelector('[data-chip]')).not.toBeNull());
+      d.push({ type: 'task.updated', task: free() });
+      expect(await screen.findByRole('button', { name: 'Which folder? Answer' })).toBeVisible();
+      expect(composer()).toHaveAccessibleName('Reply to the agent');
+      expect(document.querySelector('[data-chip]')).not.toBeNull();
+    } finally { setCodecForTests(null); }
   });
 });
 

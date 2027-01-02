@@ -72,10 +72,10 @@ export interface Requests {
 /**
  * The requests a session put to the user, as its chat shows them (docs/mockups/requests-in-chat): the folded ones, then the oldest
  * of the others. A question is answered by an option or in the message field, one undoing the other. `held`: the agent's own tool
- * waits for a yes or a no, which goes first.
+ * waits for a yes or a no, which goes first. `holdsImages`: the field has images, a message being written even without a word.
  */
-export function useRequests({ session, tasksApi, memory, memoKey: key, off, held }: {
-  session: string; tasksApi: TasksApi | undefined; memory: SessionMemory; memoKey: string; off: boolean; held: boolean;
+export function useRequests({ session, tasksApi, memory, memoKey: key, off, held, holdsImages }: {
+  session: string; tasksApi: TasksApi | undefined; memory: SessionMemory; memoKey: string; off: boolean; held: boolean; holdsImages?: { current: boolean };
 }): Requests {
   const tasks = tasksApi?.tasks;
   const all = useMemo(() => (off ? [] : chatRequests(tasks ?? []).filter(t => t.giver === session)), [tasks, session, off]);
@@ -132,8 +132,8 @@ export function useRequests({ session, tasksApi, memory, memoKey: key, off, held
   // A question never turns a message being written into its answer: it comes folded. One the field already answered stays.
   useLayoutEffect(() => {
     if (!question || fields.get(key) === question.id) return;
-    if (!opened.has(question.id) && memory.get(key).draft.trim() !== '') foldRequest(question.id); else fields.set(key, question.id);
-  }, [question, memory, key]);
+    if (!opened.has(question.id) && (memory.get(key).draft.trim() !== '' || holdsImages?.current)) foldRequest(question.id); else fields.set(key, question.id);
+  }, [question, memory, key, holdsImages]);
 
   const answer = tasksApi?.answer;
   const send = (text: string) => {

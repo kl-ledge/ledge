@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type JSX, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type JSX, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
 import { isBusy, type DaemonClient } from '@ledge/fleet';
 import { ModeFailed } from './ModeChip';
 import { useSlashCommands } from '@ledge/fleet/slashCommands';
@@ -65,6 +65,8 @@ export interface ReplyProps {
   request?: ReactNode;
   /** The question the field answers: its text goes there as it is, never to the agent as a message. */
   answering?: Answering | null;
+  /** Told whether the field holds images, its own alone to know: a question that comes then leaves it to the message being written. */
+  holdsImages?: { current: boolean };
 }
 
 /** What an interrupt gave back, once a field took it: a session open in a tab and in a popup has two, and one draft. */
@@ -74,7 +76,7 @@ const askedBack = new Map<string, object>();
 
 /** The reply area under the thread (session.tsx `replyArea`): the active subagents dock, the pinned request, then the field, or a note saying why
  *  there is none (offline, read only, a subagent's page). The draft lives in the shell's memory, written at each keystroke. */
-export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock, request, answering: asked = null }: ReplyProps): JSX.Element {
+export function Reply({ session, helper, asker, since, decisions, memory, memoKey: key, notify, dispatch, focusOnArrival, keys, onReadPlan, onTerminal, client, modelChip = true, ide = false, compact = false, bar, dock, request, answering: asked = null, holdsImages }: ReplyProps): JSX.Element {
   const { t } = useI18n();
   const tp = t.session.pending;
   const tr = t.session.reply;
@@ -98,6 +100,7 @@ export function Reply({ session, helper, asker, since, decisions, memory, memoKe
   // Images pasted or dropped on the field: stored on the daemon as they come, sent by id with the reply.
   const images = useAttachments(client, { put: { id: session.id } });
   const withImages = images.items.length > 0;
+  useLayoutEffect(() => { if (!holdsImages) return; holdsImages.current = withImages; return () => { holdsImages.current = false; }; }, [holdsImages, withImages]);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (askedBack.get(session.id) === me) askedBack.delete(session.id); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Once, on arrival; the cursor at the end of the draft (a reply prefixed from another thread goes on under its prefix).
