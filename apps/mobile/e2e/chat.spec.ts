@@ -239,3 +239,19 @@ for (const [size, width, scale] of [['small', 320, 100], ['phone', 390, 100], ['
     });
   });
 }
+
+test.describe('a phone whose keyboard is open', () => {
+  test.use({ viewport: { width: 369, height: 800 }, hasTouch: true });
+  test('the head stays, and the whole message field with its send button is above the keyboard', async ({ page }) => {
+    await pair(page, 'dark');
+    await open(page, 'cleo');
+    const field = page.getByPlaceholder(copy.thread.composer.placeholder.idle('Cleo'));
+    await field.focus();
+    // What `interactive-widget=resizes-content` (index.html) makes of a keyboard on Android: a shorter page.
+    await page.setViewportSize({ width: 369, height: 449 });
+    await expect(page.locator('header').first()).toBeInViewport({ ratio: 1 });
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.composer')).toBeInViewport({ ratio: 1 });
+    await shot(page, 'keyboard-phone-dark');
+  });
+});

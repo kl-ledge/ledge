@@ -35,4 +35,8 @@ describe('manifest', () => {
     expect(html).toMatch(/<link[^>]*rel="apple-touch-icon"[^>]*sizes="180x180"[^>]*href="\/icon-180\.png"/);
     for (const f of ['favicon.svg', 'favicon-32.png', 'icon-180.png']) expect(existsSync(resolve(root, 'public', f)), f).toBe(true);
   });
+
+  it('lets the keyboard shrink the page: on Android it would else cover the foot of the message field', () => {
+    expect(html).toMatch(/<meta name="viewport" content="[^"]*interactive-widget=resizes-content[^"]*"/);
+  });
 });
