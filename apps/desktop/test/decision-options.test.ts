@@ -43,6 +43,23 @@ describe('readDecision', () => {
     const many = Array.from({ length: 9 }, (_, i) => `- choix ${i}`).join('\n');
     expect(readDecision(many)).toMatchObject({ before: many, options: [] });
   });
+  it('the number written counts, not the place in the list', () => {
+    expect(readDecision('0. Rien\n1. Fusionner\n2. Attendre\nMa recommandation : 1')).toEqual({ before: '', options: ['Rien', 'Fusionner', 'Attendre'], recommended: 1, after: '' });
+    for (const list of ['- Oui\n- Non', '1. Oui\n1. Non', '3. Oui\n4. Non']) expect(readDecision(`${list}\nMa recommandation : 1`), list).toMatchObject({ options: ['Oui', 'Non'], recommended: null, after: 'Ma recommandation : 1' });
+  });
+  it('« je recommande » advises too, and the last option ends with its sentence', () => {
+    expect(readDecision('Options : 1) pousser ; 2) attendre. Je recommande 1.')).toEqual({ before: '', options: ['pousser', 'attendre'], recommended: 0, after: '' });
+    expect(readDecision('Options: 1) push; 2) wait. I recommend 2, it is safer.')).toEqual({ before: '', options: ['push', 'wait'], recommended: 1, after: 'It is safer.' });
+    expect(readDecision('Options : 1) pousser ; 2) attendre. On perd un jour. Je conseille l’option 1.')).toEqual({ before: '', options: ['pousser', 'attendre'], recommended: 0, after: 'On perd un jour.' });
+    expect(readDecision('Options : 1) pousser ; 2) attendre. Rien ne presse.')).toEqual({ before: '', options: ['pousser', 'attendre'], recommended: null, after: 'Rien ne presse.' });
+  });
+  it('words that only look like advice are text', () => {
+    for (const said of ['Je ne recommande pas 1.', 'Je recommande 2 jours de pause.', 'Je recommande d’attendre.', 'Je recommande 1 ou 2.', 'Je recommande 1. Ma recommandation : 2.'])
+      expect(readDecision(`Options : 1) pousser ; 2) attendre. ${said}`), said).toEqual({ before: '', options: ['pousser', 'attendre'], recommended: null, after: said });
+  });
+  it('in doubt about where the last option ends, the whole text and no button', () => {
+    for (const text of ['Options : 1) pousser ; 2) demander à M. Martin.', 'Options : 1) pousser ; 2) relire (doc, tests, etc. Voir la PR).']) expect(readDecision(text)).toEqual({ before: text, options: [], recommended: null, after: '' });
+  });
   it('loses no word', () => {
     const texts = [
       'Avant. Options : 1) un ; 2) deux\nEncore une ligne.\nMa recommandation : 1. Parce que.\nFin.',
