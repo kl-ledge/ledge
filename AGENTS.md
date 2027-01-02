@@ -18,7 +18,7 @@ Talk to the owner in French. Code, comments, commit messages and these files sta
 | `apps/mobile` | `@ledge/mobile` | Phone/tablet PWA |
 | `apps/relay` | `@paradow/ledge-relay` | Relay. Docker image from the repo root. Node ≥22 |
 | `apps/site` | `@ledge/site` | Marketing site (Astro), English at `/`, French at `/fr/` |
-| `crates/ledge-hook` | `ledge-hook` | Claude Code's tool-call hooks without Node, shipped in the npm package (Linux x64). Mirrors `hookFast.ts`: change both |
+| `crates/ledge-hook` | `ledge-hook` | Claude Code's and Codex's tool-call hooks without Node, shipped in the npm package (Linux x64). Mirrors `hookFast.ts` and `hookTool.ts`: change both |
 | `crates/ledge-native` | `ledge-native` | Win32 helpers shared by Desktop and the island |
 | `crates/ledge-voice` | `ledge-voice` | Local dictation: whisper.cpp behind the `engine` feature, model download, microphone |
 | `apps/desktop/src-tauri` | `ledge-desktop` | The Tauri shell. Member of the Cargo workspace |

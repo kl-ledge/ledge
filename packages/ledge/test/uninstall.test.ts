@@ -37,6 +37,7 @@ describe('removeClaudeHooks', () => {
     const wired = mergeClaudeHooks(JSON.parse(JSON.stringify(foreign)), undefined, { native: "/v/it's/ledge-hook" }).settings;
     expect(JSON.stringify(wired)).toContain('/ledge-hook');
     expect(removeClaudeHooks(wired).settings).toEqual(foreign);
+    expect(removeClaudeHooks(mergeCodexHooks(JSON.parse(JSON.stringify(foreign)), undefined, { native: '/v/ledge-hook' }).settings).settings).toEqual(foreign);
     const other = { hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: "'/x/ledge-hook' PreToolUse" }] }] } };
     expect(removeClaudeHooks(other)).toEqual({ settings: other, removed: 0 });
   });

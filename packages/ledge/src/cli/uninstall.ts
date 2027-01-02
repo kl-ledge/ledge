@@ -7,7 +7,7 @@ import { removeTuiLeftovers } from './tuiLeftovers.js';
 import { AGY_GROUP, BIN_MARK, NATIVE_HOOK, SERVICE, execRunner, stopDetachedDaemon, type Runner } from './setup.js';
 
 /** Every command `ledge setup` ever wired, whatever the event: `ledge hook <Event>`, `ledge hook codex|cursor <event>`, bare
- *  (before 0.54.2) or guarded (`… 2>/dev/null || true`, Cursor's `… || echo '{}'`) or Claude's native hook
+ *  (before 0.54.2) or guarded (`… 2>/dev/null || true`, Cursor's `… || echo '{}'`) or the native hook
  *  (`nativeHookCommand`); and on native Windows the absolute
  *  forms, Claude's `"<node>" "<…/cli/index.js>" hook …` and Codex's `& '<node>' '<…/cli/index.js>' hook codex …`. Only a
  *  CLI path naming Ledge (`…ledge…/cli/index.js`: the npm package, a clone, Desktop's copy) counts: another tool's

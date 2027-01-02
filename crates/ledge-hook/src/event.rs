@@ -1,4 +1,5 @@
-//! The message `ledge hook` sends for a tool call: hookFast.ts and hookTool.ts (packages/ledge/src/cli), line for line.
+//! The message `ledge hook` sends for a tool call: hookFast.ts and hookTool.ts (packages/ledge/src/cli), line for line, and
+//! for Codex what hook.ts makes of the same mapper.
 //! packages/ledge/test/native-hook.test.ts runs both on the same calls and compares what the daemon gets.
 
 use crate::json::{parse, Value};
@@ -12,6 +13,12 @@ const QUESTION_TOOLS: [&str; 3] = [
     "request_user_input",
     "request_user_input_async",
 ];
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Agent {
+    Claude,
+    Codex,
+}
 
 /// Who the call belongs to, from the hook's environment.
 pub struct Session {
@@ -64,6 +71,37 @@ fn string(s: &str) -> Value {
     Value::Str(s.to_owned())
 }
 
+/// The files an apply_patch names on its `*** Update File: <path>` (Add, Delete) lines; lines end as JavaScript's `^` and `$` do.
+fn patched_files(patch: &str) -> String {
+    let files: Vec<&str> = patch
+        .split(['\n', '\r', '\u{2028}', '\u{2029}'])
+        .filter_map(|l| {
+            let l = l.strip_prefix("*** ")?;
+            ["Add", "Update", "Delete"]
+                .iter()
+                .find_map(|verb| l.strip_prefix(verb))?
+                .strip_prefix(" File: ")
+        })
+        .filter(|f| !f.is_empty())
+        .map(str::trim)
+        .collect();
+    if files.is_empty() {
+        "patch".to_owned()
+    } else {
+        files.join(", ")
+    }
+}
+
+/// Whether a Codex command may be a lone `ledge …`, which `ledge hook` runs itself (parseLedgeCommand in send.ts).
+fn may_be_ledge(command: &str) -> bool {
+    let bare: String = command
+        .chars()
+        .filter(|c| !matches!(c, '"' | '\'' | '\\'))
+        .take(64)
+        .collect();
+    bare.trim_start().starts_with("ledge")
+}
+
 /// What the call is about to do; `None` for a tool only `ledge hook` describes.
 fn describe(tool: Option<&str>, input: Option<&Value>) -> Option<String> {
     let none = Value::Obj(Vec::new());
@@ -77,7 +115,8 @@ fn describe(tool: Option<&str>, input: Option<&Value>) -> Option<String> {
             i.text("file_path").unwrap_or("").to_owned()
         }
         Some("ExitPlanMode") => i.text("plan").map_or("plan", first_line).to_owned(),
-        Some("apply_patch" | "SendMessage") => return None,
+        Some("apply_patch") => patched_files(i.text("command").unwrap_or("")),
+        Some("SendMessage") => return None,
         _ => match i.text("description") {
             Some(d) => d.to_owned(),
             None => cut(&i.stringify(), 200).to_owned(),
@@ -159,7 +198,13 @@ fn helper_task(transcript: Option<&str>, agent: &str) -> Option<Option<String>> 
 }
 
 /// The `session.event` for this call, or `None` when `ledge hook` must handle it.
-pub fn message(event: &str, stdin: &str, session: &Session, at: &str) -> Option<String> {
+pub fn message(
+    agent: Agent,
+    event: &str,
+    stdin: &str,
+    session: &Session,
+    at: &str,
+) -> Option<String> {
     let before = match event {
         "PreToolUse" => true,
         "PostToolUse" => false,
@@ -174,8 +219,14 @@ pub fn message(event: &str, stdin: &str, session: &Session, at: &str) -> Option<
     if before && tool.is_some_and(|t| t == "SendMessage" || QUESTION_TOOLS.contains(&t)) {
         return None;
     }
-    if !before && may_hold_images(response) {
+    if agent == Agent::Claude && !before && may_hold_images(response) {
         return None;
+    }
+    if agent == Agent::Codex && before && tool == Some("Bash") {
+        let command = p.get("tool_input").and_then(|i| i.text("command"));
+        if command.is_some_and(may_be_ledge) {
+            return None;
+        }
     }
     let conversation = p.text("session_id");
     let id = some(session.launched.as_deref().or(conversation))?;
@@ -226,10 +277,11 @@ pub fn message(event: &str, stdin: &str, session: &Session, at: &str) -> Option<
         );
     }
     match helper {
-        Some(agent) => put(
+        Some(helper) if agent == Agent::Claude => put(
             "task",
-            helper_task(p.text("transcript_path"), agent)?.map(Value::Str),
+            helper_task(p.text("transcript_path"), helper)?.map(Value::Str),
         ),
+        Some(_) => {}
         None => {
             put("agentSessionId", some(conversation).map(string));
             let mode = p.text("permission_mode").map(|m| cut(m, 40));
@@ -241,7 +293,13 @@ pub fn message(event: &str, stdin: &str, session: &Session, at: &str) -> Option<
         ("type".to_owned(), string("session.event")),
         ("id".to_owned(), string(id)),
         ("event".to_owned(), Value::Obj(ev)),
-        ("agent".to_owned(), string("claude")),
+        (
+            "agent".to_owned(),
+            string(match agent {
+                Agent::Claude => "claude",
+                Agent::Codex => "codex",
+            }),
+        ),
     ];
     if let Some(cwd) = some(p.text("cwd")) {
         msg.push(("cwd".to_owned(), string(cwd)));
@@ -262,6 +320,23 @@ mod tests {
         assert_eq!(cut("é😀x", 3), "é😀");
         assert_eq!(cut("é😀x", 2), "é");
         assert_eq!(cut("ééé", 4), "ééé");
+    }
+
+    #[test]
+    fn a_command_that_may_be_ledges_own_is_left_to_it() {
+        for c in [
+            "ledge who",
+            "  ledge send A b",
+            "\"ledge\" who",
+            "le'dge' who",
+            "ledger",
+            "ledge",
+        ] {
+            assert!(may_be_ledge(c), "{c}");
+        }
+        for c in ["ls /w/ledge", "cd ledge && ls", "git status", ""] {
+            assert!(!may_be_ledge(c), "{c}");
+        }
     }
 
     #[test]

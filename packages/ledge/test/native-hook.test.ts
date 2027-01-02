@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocketServer } from 'ws';
 import { PROTOCOL_PORT } from '@ledge/protocol';
+import { mapHook, runHook } from '../src/cli/hook.js';
 import { fastMessage } from '../src/cli/hookFast.js';
 import { QUESTION_TOOL_NAMES } from '../src/cli/hookTool.js';
 import { findNativeHook, nativeHookCommand } from '../src/cli/setup.js';
-import { base, CASES, ENVS } from './hook-cases.js';
+import { base, CASES, CODEX_CASES, ENVS } from './hook-cases.js';
 import { isWindows, linuxOnlySuite } from './platform.js';
 
-// The native hook (crates/ledge-hook) as the npm package ships it, against hookFast.ts on the same calls. It needs the binary
+// The native hook (crates/ledge-hook) as the npm package ships it, against hookFast.ts (and hook.ts for Codex) on the same calls. It needs the binary
 // scripts/build-native-hook.mjs builds: CI's job native-hook builds it and sets LEDGE_NATIVE_HOOK=required; elsewhere a
 // checkout without it skips these tests.
 const BIN = fileURLToPath(new URL('../native/linux-x64/ledge-hook', import.meta.url));
@@ -56,7 +57,8 @@ function exec(cmd: string, args: string[], stdin: string | Buffer, env: Env): Pr
     c.stdin.end(stdin);
   });
 }
-const hook = (event: string, stdin: string | Buffer, env: Env) => exec(BIN, [event], stdin, env);
+/** `event` as `ledge hook` takes it: `codex PreToolUse` names its agent first. */
+const hook = (event: string, stdin: string | Buffer, env: Env) => exec(BIN, event.split(' '), stdin, env);
 
 /** What the daemon got, its time set apart. */
 async function sent(): Promise<{ message: unknown; at: string }> {
@@ -69,7 +71,44 @@ async function sent(): Promise<{ message: unknown; at: string }> {
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v)) as unknown;
 const LAUNCHED = { LEDGE_SESSION: 'ledge-7' };
 
+const CODEX = { LEDGE_CODEX_HOOK_SESSION: 'codex-7' };
+/** Runs `f` with Codex's session in this process's environment, where hook.ts reads it. */
+function asCodex<T>(f: () => T, env: Env = CODEX): T {
+  const keys = ['LEDGE_SESSION', 'LEDGE_CODEX_SESSION', 'LEDGE_CODEX_HOOK_SESSION', 'OPENRIG_SESSION_NAME'];
+  const saved = keys.map(k => process.env[k]);
+  const set = (k: string, v: string | undefined) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+  keys.forEach(k => { set(k, env[k]); });
+  const back = () => { keys.forEach((k, i) => { set(k, saved[i]); }); };
+  let r: T;
+  try { r = f(); } catch (e) { back(); throw e; }
+  if (r instanceof Promise) return r.finally(back) as T;
+  back();
+  return r;
+}
+/** What the full hook sends for a Codex call that asks nothing of it. */
+function fullCodex(event: string, payload: unknown): unknown {
+  const m = asCodex(() => mapHook('codex', event, payload, 'now'));
+  return m && { type: 'session.event', ...m };
+}
+
 suite('the native hook sends what `ledge hook` sends', () => {
+  for (const [envName, env] of [
+    ['a session of its own thread', CODEX],
+    ['a launch outside the shared daemon', { LEDGE_CODEX_SESSION: 'codex-8', LEDGE_SESSION: 'other' }],
+    ['an OpenRig seat', { OPENRIG_SESSION_NAME: 'review-qa@ledge-dev' }]
+  ] as Array<[string, Env]>) {
+    for (const [event, what, payload] of CODEX_CASES) {
+      it(`codex ${event}, ${what}, ${envName}`, async () => {
+        const stdin = JSON.stringify(payload);
+        await asCodex(() => runHook(event, stdin, { port, tool: 'codex' }), env);
+        const full = (await sent()).message;
+        expect(full).toMatchObject({ type: 'session.event', agent: 'codex' });
+        expect(await hook(`codex ${event}`, stdin, env)).toEqual({ code: 0, stdout: '', stderr: '' });
+        expect((await sent()).message).toEqual(full);
+      });
+    }
+  }
+
   for (const [envName, env] of ENVS) {
     for (const [event, what, payload] of CASES) {
       it(`${event}, ${what}, ${envName}`, async () => {
@@ -84,8 +123,8 @@ suite('the native hook sends what `ledge hook` sends', () => {
     }
   }
 
-  // Payloads made at random (a fixed seed): each one is sent exactly as hookFast.ts would, or handed over whole.
-  it('on 300 payloads of any shape', async () => {
+  // Payloads made at random (a fixed seed): each one is sent exactly as `ledge hook` would, or handed over whole.
+  it.each(['claude', 'codex'] as const)('on 300 payloads of any shape, %s', async agent => {
     let seed = 20270102;
     const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
     const pick = <T>(of: readonly T[]): T => of[rnd(of.length)]!;
@@ -104,15 +143,16 @@ suite('the native hook sends what `ledge hook` sends', () => {
     const KEYS = ['session_id', 'cwd', 'transcript_path', 'permission_mode', 'tool_use_id', 'agent_id', 'duration_ms', 'tool_input', 'tool_response'];
     let straight = 0;
     for (let i = 0; i < 300; i++) {
-      const payload: Record<string, unknown> = { tool_name: pick(['Bash', 'Edit', 'Read', 'ExitPlanMode', 'mcp__x__y', 'Task', undefined]) };
+      const payload: Record<string, unknown> = { tool_name: pick(['Bash', 'Edit', 'Read', 'ExitPlanMode', 'apply_patch', 'mcp__x__y', 'Task', undefined]) };
       for (const k of KEYS) if (rnd(3)) payload[k] = any(k.startsWith('tool_') && k !== 'tool_use_id' ? 1 : 3);
       const event = pick(['PreToolUse', 'PostToolUse']);
       const stdin = JSON.stringify(payload);
-      const want = fastMessage(event, stdin, LAUNCHED, 'now');
-      const r = await hook(event, stdin, LAUNCHED);
+      const want = agent === 'codex' ? fullCodex(event, payload) : fastMessage(event, stdin, LAUNCHED, 'now');
+      const called = agent === 'codex' ? `codex ${event}` : event;
+      const r = await hook(called, stdin, agent === 'codex' ? CODEX : LAUNCHED);
       expect(r, stdin.slice(0, 300)).toMatchObject({ code: 0, stderr: '' });
       // Handing over is always right; sending is right only when hookFast.ts would send, and then the same message.
-      if (r.stdout) { expect(r.stdout).toBe(`hook ${event}|${stdin}`); continue; }
+      if (r.stdout) { expect(r.stdout).toBe(`hook ${called}|${stdin}`); continue; }
       straight++;
       expect((await sent()).message, stdin.slice(0, 300)).toEqual(plain(want));
     }
@@ -133,6 +173,22 @@ suite('what the native hook leaves to `ledge hook`, with its stdin whole', () =>
     await handed('PostToolUse', call('Read', { tool_response: [{ type: 'image', source: { data: 'A'.repeat(500_000) } }] }));
     await handed('PostToolUse', call('Read', { tool_response: [{ type: 'text', text: '[Image: source: /x.png]' }] }));
     await handed('Stop', call('Bash'));
+  });
+  it('Codex: a question, a `ledge` command its hook runs, another event, no session', async () => {
+    for (const tool of QUESTION_TOOL_NAMES) await handed('codex PreToolUse', call(tool), CODEX);
+    for (const command of ['ledge who', "ledge send Otto 'Salut'", '"ledge" task list']) await handed('codex PreToolUse', call('Bash', { tool_input: { command } }), CODEX);
+    await handed('codex Stop', call('Bash'), CODEX);
+    // LEDGE_SESSION never names a Codex session: it may be the one Codex was started from.
+    await handed('codex PostToolUse', call('Bash'), { LEDGE_SESSION: 'other' });
+  });
+  it('Codex under its shared app-server: the environment there is another session\'s', async () => {
+    const fake = join(home, 'app-server-parent.sh');
+    writeFileSync(fake, '"$1" codex PostToolUse\nexit 0\n');
+    const env = { LEDGE_CODEX_SESSION: 'codex-8' };
+    expect(await exec('/bin/sh', [fake, BIN, 'app-server'], call('Bash'), env)).toEqual({ code: 0, stdout: `hook codex PostToolUse|${call('Bash')}`, stderr: '' });
+    expect(got).toEqual([]);
+    expect(await exec('/bin/sh', [fake, BIN, 'tui'], call('Bash'), env)).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect((await sent()).message).toMatchObject({ id: 'codex-8', agent: 'codex' });
   });
   it('a payload it cannot read as JavaScript would', async () => {
     for (const bad of ['', '{{{', '"text"', 'null', '[]', '{"tool_name":"Bash","tool_input":{"command":"\\ud83d"}}', '{"tool_response":{"2":1,"1":2}}', '{"cwd":"a","cwd":"b"}']) await handed('PostToolUse', bad);
