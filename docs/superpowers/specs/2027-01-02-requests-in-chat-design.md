@@ -1,0 +1,39 @@
+# Requests in the chat, no Tasks view (Desktop)
+
+Approved by the owner on 2027-01-02, from the mockup (`docs/mockups/requests-in-chat/index.html`, a copy with invented data).
+
+## Why
+
+Agents give each other tasks; the owner follows them in the Atelier. The Tasks view of the sidebar is not useful to them. But on Desktop it is the only place to answer a question, a note proposal or a report an agent puts to the user, so these move to the asking agent's chat, as on the phone (`apps/mobile/src/screens/TaskFoot.tsx`).
+
+## What the owner sees
+
+1. No « Tâches » in the activity bar, no badge, no Ctrl+/ shortcut.
+2. A session with an open request: « t'attend » beside its name in Projects, an amber dot on its tab. Reuse the existing waiting marks where they fit.
+3. In its chat, just above the composer, one card: who asks and what for, the title, the text, then
+   - question with options: one choice, the recommended one marked « conseillé », « Envoyer ce choix ». Writing in the composer answers instead (button « Répondre »), and clears the choice;
+   - question without options: the composer answers (« Écris ta réponse à X… », « Répondre »);
+   - note proposal: Ajouter / Modifier / Refuser, and the flag and new-note variants that exist today;
+   - report: Créer l'issue / Modifier avant / Ignorer, as today.
+4. « Plus tard » folds the card to one line with « Répondre ». While folded, the composer sends an ordinary message. Notes and reports never take over the composer.
+5. Once answered, a card « Tu as répondu » stays in the thread, in the v0.99 card style. Errors and « already handled elsewhere » are said in the card; a typed answer is never lost.
+6. Several requests: the oldest first, « 1 sur 2 ».
+7. No request: the chat is exactly as today.
+
+## Decisions
+
+- Role proposals stay in Réglages › Rôles, routines in Routines: unchanged.
+- A notice or alert about a request opens the asking session's chat with the card unfolded. Any other link to a task opens the chat of the session concerned, or the Atelier when there is none here. The island's `{kind:'task'}` target stays valid on the wire.
+- `decisionOptions` also reads options written in one sentence: « Options : 1) … ; 2) … . Ma recommandation : 1. ». At least two options, otherwise plain text. Lists on separate lines keep working. Text that is not understood is shown whole: nothing the agent wrote may disappear.
+- An approval the agent's own tool is waiting for (`PendingCard`) goes first; the request shows after it. Keys y/n keep acting on the approval only.
+- A saved layout on the Tasks view falls back to Projects.
+- The daemon already drops a request when its session ends. A request whose asker has no chat here (program, other machine), if the daemon accepts one, must still be answerable: check, and report the case rather than invent a screen.
+- Dead code, styles, texts (fr and en) and tests of the view are removed; what others import from those files is moved, not duplicated. User-facing docs and `ledge brain @ledge` text that mention the view are corrected.
+
+## Out of scope
+
+Phone, TUI, Atelier, daemon task rules, release and version number.
+
+## Done when
+
+Typecheck, lint, unit tests, and the touched Desktop e2e pass; new tests cover each case above, in French and English, dark and light captures; narrow chat panes do not overflow; keyboard and screen reader can answer.
