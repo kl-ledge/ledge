@@ -43,7 +43,7 @@ export function RequestCards({ session, requests: r, api, report, fieldless = fa
   }, [at, r.gone]);
   if (r.lines.length === 0 && !r.shown && !r.gone) return null;
   const { shown, gone } = r;
-  const goneTitle = gone?.task.state === 'dropped' ? c.gone.ended : c.gone.title;
+  const goneTitle = gone?.ended ? c.gone.ended : c.gone.title;
   // Each kind of request puts it first in what scrolls, over its buttons, which stay in view.
   const lead = shown && <h2 tabIndex={-1}>{titleOf(shown, t)}</h2>;
   return (
