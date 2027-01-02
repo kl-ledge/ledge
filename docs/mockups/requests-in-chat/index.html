@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledge · Les demandes dans le chat</title>
+<style>
+:root{color-scheme:dark;--bench:#12100c;--pane:#221f1b;--side:#1e1b17;--well:#191612;--raise:#38342f;--ink:#f3eee6;--ink2:#aaa39b;--line:#f3eee617;--line2:#f3eee62e;--coral:#f27a63;--on:#250e0a;--info:#60a5fa;--warn:#fbbf24;--ok:#34d399;--bad:#f87171;--eye:#1b1512;--codex:#d9d4cc;--agy:#7aa2f7;--mono:'Geist Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light;--bench:#e9e4dc;--pane:#fbf9f5;--side:#f5f1ea;--well:#fff;--raise:#e3dbcf;--ink:#241f1a;--ink2:#6b635a;--line:#241f1a1a;--line2:#241f1a33;--coral:#b93a24;--on:#fff;--info:#2563eb;--warn:#a15c07;--ok:#047857;--bad:#c02626;--eye:#fff;--codex:#4a443d;--agy:#3b62c4}
+:root{--me:#3d2822;--card:#272420}:root[data-theme=light]{--me:#f8e2dc;--card:#f6f2ec}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bench);color:var(--ink);font:13px/19px Geist,'Segoe UI',system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:left}p,h1,h2{margin:0}
+:focus-visible{outline:2px solid var(--coral);outline-offset:1px}svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* Commandes de la maquette, hors de Ledge */
+.demo{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:9px 14px;background:#fff;color:#1b1b1b}
+.demo div{display:flex;align-items:center;gap:4px}.demo b{font-weight:600;margin-right:4px}
+.demo button{height:30px;padding:0 11px;border:1px solid #c9c9c9;border-radius:7px;white-space:nowrap}
+.demo button:hover{background:#f0f0f0}.demo button[aria-pressed=true]{background:#1b1b1b;color:#fff;border-color:#1b1b1b}
+.demo p{flex-basis:100%;color:#555}
+/* Fenêtre */
+.win{flex:1;min-height:0;display:grid;grid-template:38px 1fr 8px/50px 1fr}.tb{grid-column:1/3;display:flex;align-items:center;padding:0 16px;font-weight:600}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:4px;color:var(--ink2)}.act span{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}.act .on{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral)}
+.work{display:flex;gap:6px;min-height:0;padding-right:6px}.box{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.side{width:280px;flex:none;background:var(--side);padding-bottom:10px;overflow:auto}.side h1{font-size:13px;font-weight:600;padding:12px 14px 6px}.side h2{font-size:12.5px;font-weight:600;padding:12px 14px 5px}
+.ses{display:flex;align-items:center;gap:9px;width:calc(100% - 12px);margin:0 6px;height:34px;padding:0 9px;border-radius:8px}.ses:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ses[aria-current=true]{background:var(--raise)}.ses span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ses em{font-style:normal;font-size:12px;color:var(--warn);font-weight:500}
+.logo{flex:none;display:block}.logo svg{width:100%;height:100%;stroke:none}
+.main{flex:1;background:var(--pane)}.tabs{height:38px;flex:none;display:flex;align-items:center;gap:4px;padding:0 6px;border-bottom:1px solid var(--line);font-size:12.5px}.tabs>span{height:28px;padding:0 12px;border-radius:7px;display:flex;align-items:center;gap:7px;color:var(--ink2)}.tabs .on{background:var(--raise);color:var(--ink);font-weight:500}.pt{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.thr{flex:1;overflow:auto;scrollbar-width:thin;font-size:14px;line-height:22px}.col{width:min(760px,100% - 40px);margin:0 auto}.thr .col{padding:26px 0 22px;display:flex;flex-direction:column;gap:16px}
+.t{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}.me{align-self:flex-end;max-width:84%;padding:9px 14px;border-radius:16px 16px 5px 16px;background:var(--me)}
+/* Cartes du fil, comme dans la v0.99 */
+.k{--c:var(--ink2);border:1px solid var(--line);border-radius:14px;background:var(--card);padding:13px 15px;display:grid;grid-template-columns:28px 1fr auto;gap:0 12px}.k>i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}.k .h{font-size:13px;line-height:19px;color:var(--ink2)}.k .h b{color:var(--c);font-weight:600}.k .ti{font-size:15px;font-weight:600;margin-top:1px}.k .b{margin-top:5px;color:var(--ink2);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* La demande, au-dessus du champ */
+.foot{flex:none;padding-bottom:16px}.ask{border:1px solid color-mix(in srgb,var(--warn) 55%,transparent);border-radius:14px;background:var(--card);padding:15px 17px 16px;margin-bottom:8px;display:flex;flex-direction:column;gap:11px;max-height:58vh;overflow:auto}
+.ah{display:flex;align-items:center;gap:8px;color:var(--ink2)}.ah b{font-weight:600;color:var(--warn)}.ah .r{margin-left:auto;display:flex;gap:14px}.ah button:hover{color:var(--ink)}.ah button{text-decoration:underline;text-underline-offset:3px}
+.ask h2{font-size:16px;line-height:23px;font-weight:600;text-wrap:balance}.ask p{font-size:14px;line-height:21px;color:var(--ink2);text-wrap:pretty;overflow-wrap:anywhere}.ask p.q{color:var(--ink)}
+.opts{display:flex;flex-direction:column;gap:6px}.opt{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:14px;line-height:20px}.opt:hover{border-color:var(--ink2)}.opt::before{content:'';width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid var(--ink2)}.opt[aria-checked=true]{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 10%,transparent)}.opt[aria-checked=true]::before{border:5px solid var(--coral)}.opt small{font-size:12px;color:var(--ok);font-weight:500}
+.fact{padding:11px 14px;border-radius:10px;background:var(--well);font-size:14px;line-height:21px}textarea.fact{width:100%;border:1px solid var(--line2);resize:vertical}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.btn{height:32px;padding:0 14px;border:1px solid var(--line2);border-radius:9px}.btn:hover{background:var(--raise)}.btn.p{background:var(--coral);border-color:transparent;color:var(--on);font-weight:500}.btn.p:hover{filter:brightness(1.07)}.btn:disabled{opacity:.45;cursor:default;filter:none}
+.fold{display:flex;align-items:center;gap:9px;width:100%;padding:9px 14px;margin-bottom:8px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:11px}.fold b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fold:hover{background:var(--card)}.fold u{text-underline-offset:3px}
+.cmp{display:flex;align-items:flex-end;gap:8px;padding:9px 9px 9px 15px;border:1px solid var(--line2);border-radius:14px;background:var(--well)}.cmp:focus-within{border-color:var(--ink2)}.cmp textarea{flex:1;border:0;outline:0;background:none;resize:none;height:32px;padding:5px 0;font-size:14px;line-height:22px}.cmp textarea::placeholder{color:var(--ink2);opacity:1}
+@media(max-width:760px){.side{display:none}}
+</style>
+</head>
+<body>
+<div class="demo" role="group" aria-label="Commandes de la maquette">
+<div><b>Demande</b><button data-c="q">Question à choix</button><button data-c="l">Question libre</button><button data-c="n">Note</button><button data-c="r">Rapport</button><button data-c="z">Aucune</button></div>
+<div><b>Thème</b><button data-t="dark">Sombre</button><button data-t="light">Clair</button></div>
+<p id="note"></p>
+</div>
+<div class="win"><div class="tb">Ledge</div>
+<div class="act" aria-hidden="true"><span class="on"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h6l2 2h8v11H4z"/></svg></span><span><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 2.500 20.500 7.250v9.500L12 21.500l-8.500-4.750v-9.500z"/><circle cx="12" cy="12" r="3.500"/></svg></span><span><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div>
+<div class="work"><aside class="box side" id="side" aria-label="Projets"></aside><main class="box main" id="main"></main></div></div>
+<script>
+// Every session, task and text here is invented.
+{
+const t=(h,m)=>new Date(2027,0,2,h,m).getTime();
+window.REEL={
+ sessions:{otto:{n:'Otto',tool:'claude'},nova:{n:'Nova',tool:'codex'},iris:{n:'Iris',tool:'claude'},bix:{n:'Bix',tool:'cursor'},lu:{n:'Lu',tool:'agy'}},
+ tasks:[
+  {id:'a1',t:'Remettre l’horloge des marées d’aplomb',q:'Elle avance de quatre minutes depuis le changement d’heure.',g:'nova',gn:'Nova',o:'otto',at:t(9,5)},
+  {id:'a2',t:'Ranger les photos du phare',q:'Une page par saison, les plus récentes en premier.',g:'otto',gn:'Otto',o:'iris',at:t(9,20)},
+  {id:'q1',t:'Le test des marées échoue une fois sur dix : que faire ?',q:'Il compare l’heure du PC avec celle du port, et se trompe quand la minute change. Options : 1) relancer le test quand il échoue ; 2) figer l’heure dans le test ; 3) retirer le test. Ma recommandation : 2. Relancer cacherait un vrai défaut le jour où il y en aura un.',g:'otto',gn:'Otto',o:'ledge',at:t(10,12)},
+  {id:'l1',t:'Dans quel dossier ranger les photos du phare ?',q:'Je n’ai trouvé aucune règle dans le projet. Les photos attendent dans un dossier provisoire.',g:'iris',gn:'Iris',o:'ledge',at:t(10,40)}
+ ]};
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s),R=window.REEL||{tasks:[],sessions:{}},MARK=`<svg viewBox="0 0 16 16"><rect width="16" height="16" rx="3.5" fill="#0A0A0A"/><rect x="3" y="3" width="3" height="10" rx=".5" fill="#FAFAFA"/><rect x="7" y="10" width="6" height="3" rx=".5" fill="#FAFAFA"/><circle cx="10" cy="6" r="2" fill="#FF6467"/></svg>`;
+const MK={"anthropic": "M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z", "openai": "M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z", "cursor": "M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z", "google": "M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"};
+// Les logos sont ceux de Ledge (packages/ui/src/logos/providers.ts)
+const PR={claude:['anthropic','#D97757'],codex:['openai','currentColor'],cursor:['cursor','currentColor'],agy:['google','#3186FF']};
+const logo=(i,z=18)=>{const v=R.sessions[i];return `<span class="logo" style="width:${z}px;height:${z}px" aria-hidden="true">${v?`<svg viewBox="0 0 24 24"><path fill="${PR[v.tool][1]}" fill-rule="${v.tool=='codex'||v.tool=='cursor'?'evenodd':'nonzero'}" d="${MK[PR[v.tool][0]]}"/></svg>`:MARK}</span>`};
+const esc=v=>(v||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),hm=v=>new Date(v).toLocaleTimeString('fr',{hour:'2-digit',minute:'2-digit'});
+const task=i=>R.tasks.find(x=>x.id==i),sid=n=>Object.keys(R.sessions).filter(i=>R.sessions[i].n==n).at(-1);
+// Les choix écrits dans une phrase, « Options : 1) … ; 2) … », deviennent des boutons
+function parse(x){const v=x.q||'',i=v.indexOf('Options :');if(i<0)return{p:[v],o:[]};const rest=v.slice(i+9),e=rest.search(/\.\s+Ma recommandation/),o=rest.slice(0,e<0?undefined:e).split(/\s*;\s*(?=\d\))/).map(s=>s.replace(/^\s*\d\)\s*/,'')),m=rest.match(/Ma recommandation : (\d)\.?\s*(.*)/);return{p:[v.slice(0,i).trim(),m?.[2]].filter(Boolean),o,rec:m?m[1]-1:-1}}
+const A=task('q1'),B=task('l1'),DD=A.g,VE=B.g;
+const CASES={q:{s:DD,x:A},l:{s:VE,x:B},n:{s:DD,x:{t:'Ajouter à ta note « atelier »',fact:'La balise garde ses relevés 30 jours, puis les efface.',src:'lu dans sa notice'}},r:{s:DD,x:{t:'La liste des balises remonte toute seule',q:'Après une mise à jour, la liste revient en haut alors qu’on lisait le bas.'}},z:{s:DD}};
+const NOTE={q:'Un agent pose une question à choix. Choisis ou écris ta réponse. « Plus tard » la réduit à une ligne.',l:'Une demande sans choix proposé : tu réponds dans le champ habituel.',n:'Un agent propose d’écrire dans tes notes.',r:'Un agent signale un problème de Ledge.',z:'Sans demande, le chat est exactement comme aujourd’hui.'};
+const st={c:'q',pick:null,fold:0,done:null,edit:0,txt:''};
+const IC={task:'M9 4h6v3H9zM15 5h3v16H6V5h3M9 13l2 2 4-4',ok:'m5 12.500 4.500 4.500L19 7.500',x:'M6 6l12 12M18 6 6 18'},ic=(n,c,h,t,b,at)=>`<div class="k" style="--c:var(--${c})"><i><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg></i><div><div class="h">${h}</div><div class="ti">${t}</div>${b?`<div class="b">${b}</div>`:''}</div><span class="t">${at}</span></div>`;
+function ask(){const C=CASES[st.c],x=C.x;if(!x||st.done)return'';const n=esc(R.sessions[C.s]?.n),k=st.c;
+ const W={q:'te pose une question',l:'te demande quelque chose',n:'propose une note',r:'signale un problème de Ledge'}[k];
+ if(st.fold)return `<button class="fold" data-do="open"><span class="pt"></span><b>${esc(x.t)}</b><u>Répondre</u></button>`;
+ const head=`<div class="ah">${logo(C.s,16)}<span><b>${n}</b> ${W}</span><span class="r"><button data-do="later">Plus tard</button></span></div>`;let b='';
+ if(k=='q'||k=='l'){const p=parse(x);b=`<h2>${esc(x.t)}</h2>${p.p.map(v=>`<p>${esc(v)}</p>`).join('')}${p.o.length?`<div class="opts" role="radiogroup" aria-label="Choix proposés">${p.o.map((o,i)=>`<button class="opt" role="radio" data-opt="${i}" aria-checked="${st.pick===i}"><span>${esc(o[0].toUpperCase()+o.slice(1))}</span>${i==p.rec?'<small>conseillé</small>':''}</button>`).join('')}</div><div class="acts"><button class="btn p" data-do="send" ${st.pick===null?'disabled':''}>Envoyer ce choix</button></div>`:''}`}
+ if(k=='n')b=`<h2>${x.t}</h2>${st.edit?`<textarea class="fact" id="ft" rows="2" aria-label="Le texte de la note">${esc(x.fact)}</textarea>`:`<div class="fact">${x.fact}</div>`}<p>Source : ${x.src}. Rien n’est écrit sans ton accord.</p><div class="acts"><button class="btn p" data-ans="Ajoutée à ta note « atelier »">${st.edit?'Ajouter ce texte':'Ajouter'}</button>${st.edit?'':'<button class="btn" data-do="edit">Modifier</button>'}<button class="btn" data-no="Note refusée">Refuser</button></div>`;
+ if(k=='r')b=`<h2>${x.t}</h2><p class="q">${x.q}</p><p>Rien ne part sur GitHub sans ton clic.</p><div class="acts"><button class="btn p" data-ans="Issue créée sur GitHub">Créer l’issue</button><button class="btn" data-do="form">Modifier avant</button><button class="btn" data-no="Rapport ignoré">Ignorer</button></div>`;
+ return `<section class="ask" aria-label="${n} ${W}">${head}${b}</section>`}
+function draw(){const C=CASES[st.c],s=C.s,v=R.sessions[s];
+ document.querySelectorAll('.demo [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==st.c));document.querySelectorAll('.demo [data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==document.documentElement.dataset.theme));$('#note').textContent=NOTE[st.c];
+  const wait=C.x&&!st.done,n=esc(v.n),free=wait&&!st.fold&&(st.c=='q'||st.c=='l');
+ const G={Phare:['Otto','Nova','Iris'],Balise:['Bix','Lu']};
+ $('#side').innerHTML='<h1>Projets</h1>'+Object.entries(G).map(([g,l])=>`<h2>${g}</h2>${l.map(m=>{const i=m==v.n?s:sid(m);return i?`<button class="ses" aria-current="${m==v.n}">${logo(i,15)}<span>${m}</span>${m==v.n&&wait?'<em>t’attend</em>':''}</button>`:''}).join('')}`).join('');
+ const T0=C.x?.at||A.at,prev=R.tasks.filter(x=>x.o==s&&x.at<=T0).sort((a,b)=>a.at-b.at).slice(-2);
+ const thr=prev.map(x=>ic('task','info',`<b>${esc(x.gn)}</b> lui a confié une tâche`,esc(x.t),esc(x.q),hm(x.at))).join('')+(C.x?`<p>${st.c=='n'?'J’ai trouvé une information utile pour tes notes.':st.c=='r'?'J’ai rencontré un problème dans Ledge, je te le signale.':st.c=='l'?'Je n’ai pas pu finir ce passage, je te préviens.':'Il me faut ton accord avant de continuer.'}</p>`:'')+(st.done?ic(st.done.no?'x':'ok',st.done.no?'bad':'ok',st.done.h,esc(C.x.t),esc(st.done.t),hm(T0+24e4))+(st.c=='q'||st.c=='l'?`<p>Bien reçu, je reprends.</p>`:''):'');
+ $('#main').innerHTML=`<div class="tabs"><span>Atelier</span><span class="on">${logo(s,14)}${n}${wait?'<i class="pt" title="attend ta réponse"></i>':''}</span></div><div class="thr" id="thr"><div class="col">${thr}</div></div><div class="foot"><div class="col">${ask()}<div class="cmp"><textarea id="f" rows="1" aria-label="Message" placeholder="${free?(st.c=='q'?'Ou écris une autre réponse à ':'Écris ta réponse à ')+n+'…':'Écrire à '+n+'…'}">${esc(st.txt)}</textarea><button class="btn ${free&&st.txt.trim()?'p':''}" data-do="txt" id="snd" ${st.txt.trim()?'':'disabled'}>${free?'Répondre':'Envoyer'}</button></div></div></div>`;
+ $('#thr').scrollTop=1e5}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,C=CASES[st.c];let f;
+ if(d.c)Object.assign(st,{c:d.c,pick:null,fold:0,done:null,edit:0,txt:''});else if(d.t)document.documentElement.dataset.theme=d.t;
+ else if(d.opt){st.pick=+d.opt;st.txt='';f=`[data-opt="${d.opt}"]`}
+ else if(d.do=='send'){st.done={h:'Tu as <b>répondu</b>',t:parse(C.x).o[st.pick].replace(/^./,c=>c.toUpperCase())};f='#f'}
+ else if(d.do=='txt'){if(C.x&&!st.done&&!st.fold&&(st.c=='q'||st.c=='l'))st.done={h:'Tu as <b>répondu</b>',t:st.txt};st.txt='';f='#f'}
+ else if(d.do=='later'){st.fold=1;f='.fold'}else if(d.do=='open'){st.fold=0;f='.ask button'}else if(d.do=='edit'){st.edit=1;f='#ft'}
+ else if(d.ans){st.done={h:`<b>${d.ans}</b>`,t:''};f='#f'}else if(d.no){st.done={h:`<b>${d.no}</b>`,t:'',no:1};f='#f'}else return;
+ draw();f&&$(f)?.focus({preventScroll:true})});
+document.addEventListener('input',e=>{if(e.target.id=='f'){st.txt=e.target.value;$('#snd').disabled=!st.txt.trim();const C=CASES[st.c];$('#snd').classList.toggle('p',!!(C.x&&!st.done&&!st.fold&&(st.c=='q'||st.c=='l')&&st.txt.trim()));if(st.txt.trim()&&st.pick!==null){st.pick=null;document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-checked',false));$('[data-do=send]').disabled=true;}}});
+draw();
+}
+</script>
+</body>
+</html>
