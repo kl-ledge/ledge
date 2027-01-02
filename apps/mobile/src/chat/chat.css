@@ -101,6 +101,9 @@ button.event-head, a.event-head { min-height: 44px; padding-block: 10px; margin-
 .live em { font-style: normal; font-weight: 600; color: var(--info); }
 @keyframes live-pulse { 50% { opacity: .3; } }
 
+/* Over the field, the script its agent left running: as high as a finger, without pushing the field away. */
+.scripts-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-block: -8px 0; font-size: .875rem; line-height: 1.25rem; text-align: left; color: var(--muted-foreground); }
+
 /* A small control a finger still finds: 44 px around its middle, whatever its drawing. */
 .tap { position: relative; }
 .tap.absolute { position: absolute; }

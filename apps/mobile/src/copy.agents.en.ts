@@ -5,6 +5,7 @@ export const agentsEn: AgentsCopy = {
   waiting: n => (n === 1 ? '1 agent is waiting for you' : `${n} agents are waiting for you`),
   badge: { agents: n => `${n} waiting for you`, rigs: n => `${n} waiting for you` },
   state: { waiting: 'Waiting for you', working: 'At work', free: 'Available', error: 'Error', ended: 'Ended' },
+  scripts: { running: 'Script running', map: age => `Script, ${age}`, title: 'Running scripts', others: n => (n === 1 ? ', and 1 other' : `, and ${n} others`) },
   permission: 'Permission requested',
   permissionFor: what => `Permission requested: ${what}`,
   question: 'A question is waiting for you',

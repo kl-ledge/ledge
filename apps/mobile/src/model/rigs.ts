@@ -5,6 +5,7 @@ import {
   type HumanAsk, type PhoneOpenRigState, type PhoneSession, type RigGraphSeat, type RigSeat, type RigSeatPermission
 } from '@ledge/protocol';
 import type { DotState } from '../ui/kit/marks';
+import { restingScripts } from './scripts';
 
 type Rig = PhoneOpenRigState['rigs'][number];
 
@@ -63,13 +64,14 @@ export function attentionOf(rig: string, sessions: Iterable<PhoneSession>, asks:
 
 export const isWorking = (n: Pick<RigSeat, 'activity' | 'work'>): boolean => n.activity === 'running' || n.work > 0;
 
-/** The rig's dot: its most urgent (permission > question > at work > free > stopped), Q48. */
-export function rigDot(r: Rig, a: Attention): DotState {
+/** The rig's dot: its most urgent (permission > question > at work > free > stopped), Q48. OpenRig does not know of a script a seat left
+ *  running: its session (`sessions`) says so. */
+export function rigDot(r: Rig, a: Attention, sessions: Iterable<PhoneSession> = []): DotState {
   if (a.perm) return 'perm';
   if (a.ask) return 'ask';
   const s = rigStatus(r);
   if (s === 'stopped') return 'off';
-  return s === 'starting' || r.nodes.some(isWorking) ? 'work' : 'idle';
+  return s === 'starting' || r.nodes.some(isWorking) || [...sessions].some(x => x.rig?.name === r.name && restingScripts(x).length > 0) ? 'work' : 'idle';
 }
 
 /** A seat's state, as a node of the topology says it in words: its session's when Ledge follows it, else OpenRig's. */
@@ -82,7 +84,7 @@ export function seatState(o: { session?: PhoneSession | undefined; node?: RigSea
     if ((session.pending && session.pending.kind !== 'question') || session.state === 'waiting_permission' || session.state === 'error') return 'perm';
     if (session.pending || session.state === 'waiting_input') return 'ask';
     if (session.state === 'starting') return 'starting';
-    if (session.state === 'working') return 'work';
+    if (session.state === 'working' || restingScripts(session).length > 0) return 'work';
     return 'idle';
   }
   if (node?.stopped || graph?.status === 'exited' || graph?.status === 'stopped') return o.rigStatus === 'starting' ? 'waiting' : 'off';

@@ -5,6 +5,7 @@ import { ageLabel } from '../model/requests';
 import { AgentAvatar } from '../ui/AgentAvatar';
 import { Icon } from '../ui/icons';
 import { AgentTitle } from '../ui/NameCut';
+import { Others } from '../chat/Scripts';
 import type { AgentView } from './standing';
 
 /** « 3 min », « 2 h »; under a minute, « à l'instant ». */
@@ -42,7 +43,7 @@ export function AgentRow({ session: s, view, now, href, selected = false, presse
   /** A passing state said instead of its words (« Fermeture… »). */ note?: string | undefined;
   marks?: ReactNode; press?: DOMAttributes<HTMLAnchorElement> & { style?: CSSProperties; 'data-reorder-row'?: string };
 }) {
-  const { standing, tone, text, doing } = view;
+  const { standing, tone, text, doing, script } = view;
   const colour = standing === 'error' ? 'text-danger-fg' : tone === 'permission' ? 'text-primary' : tone === 'ask' ? 'text-attention' : 'text-muted';
   return (
     <a href={href} aria-current={selected ? 'page' : undefined} data-standing={standing} className={`agent-row ${stale ? 'opacity-60' : ''} ${pressed ? 'shadow-[inset_0_0_0_2px_var(--color-ring)]' : ''}`} {...press}>
@@ -52,14 +53,19 @@ export function AgentRow({ session: s, view, now, href, selected = false, presse
           <b className="min-w-0 truncate text-lead font-semibold"><AgentTitle session={s} /></b>
           {marks}
           {/* A row whose words already say its state does not say it twice. */}
-          <span className="sr-only">, {!text.startsWith(copy.home.state[standing]) && `${copy.home.state[standing]}, `}</span>
-          <span className="ml-auto flex-none text-small whitespace-nowrap text-muted">{since(view.since, now)}</span>
+          <span className="sr-only">, {!script && !text.startsWith(copy.home.state[standing]) && `${copy.home.state[standing]}, `}</span>
+          {/* A script's own line says since when. */}
+          {(!script || note) && <span className="ml-auto flex-none text-small whitespace-nowrap text-muted">{since(view.since, now)}</span>}
         </span>
         {note
           ? <span className="text-body text-attention">{note}</span>
           : <>
               {text && <span className={`text-body [overflow-wrap:anywhere] ${standing === 'waiting' ? 'line-clamp-3' : 'line-clamp-2'} ${colour}`}>{text}</span>}
               {doing && <span className="truncate text-small text-muted"><em className="font-semibold text-info not-italic">{doing.verb}</em>{doing.detail && <span className="ml-1.5"> {doing.detail}</span>}</span>}
+              {script && <>
+                <span className="text-small text-muted"><em className="font-semibold text-info not-italic">{copy.home.scripts.running}</em> · {since(view.since, now)}</span>
+                <span className="flex min-w-0 gap-1.5 text-small text-muted"><span className="truncate">{script.label}</span><Others n={script.others} /></span>
+              </>}
             </>}
         {/* In one project, what tells two agents apart. A seat's rig says where it works. */}
         {s.branch && !s.rig && <span className="flex min-w-0 items-center gap-1 text-small text-muted"><Icon name="branch" className="size-3.5 flex-none" /><span className="sr-only">{copy.detail.branch} </span><span className="truncate" title={s.branch}>{shortBranch(s.branch)}</span></span>}

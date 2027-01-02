@@ -31,6 +31,23 @@ describe('what an agent\'s row says', () => {
     expect(asks('Couleur', { questions: [{ id: '1', question: 'Quelle couleur ?', options: [] }, { id: '2', question: 'Quelle taille ?', options: [] }] })).toBe('Quelle couleur ?');
   });
 
+  const ran = (label: string, min: number) => ({ id: label, label, since: new Date(NOW - min * 60_000).toISOString() });
+  it('at rest with a script still running: at work, the newest one named, since it was launched', () => {
+    const background = [ran('Suite complète', 12), ran('Serveur de dev', 4)];
+    expect(view({ background, lastReply: { text: 'Je lance la suite.', at: T } })).toEqual({ standing: 'working', text: 'Je lance la suite.', script: { label: 'Serveur de dev', others: 1 }, since: background[1]!.since });
+    expect(view({ background: [background[0]!] })).toMatchObject({ text: '', script: { label: 'Suite complète', others: 0 } });
+    expect(view({ background: [] })).toMatchObject({ standing: 'free', text: 'Disponible' });
+  });
+  it('a script never hides what waits on the person, what the agent does, its error nor its end', () => {
+    const background = [ran('Suite complète', 12)];
+    expect(view({ background, state: 'waiting_permission', pending: pending() }).standing).toBe('waiting');
+    expect(view({ background, asks: { text: 'Je publie ?' } })).toMatchObject({ standing: 'waiting', text: 'Je publie ?' });
+    expect(view({ background }, decision('a'))).toMatchObject({ standing: 'waiting' });
+    for (const state of ['working', 'error', 'exited', 'starting', 'waiting_permission'] as const) expect(view({ background, state }), state).not.toHaveProperty('script');
+    expect(view({ background, state: 'working' }).standing).toBe('working');
+    expect(view({ background, state: 'exited' }).standing).toBe('ended');
+  });
+
   it('the daemon\'s question is shown as it comes', () => {
     expect(view({ asks: { text: '…la suite. Je pousse `main` ?' } }).text).toBe('…la suite. Je pousse `main` ?');
   });

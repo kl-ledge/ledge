@@ -1,7 +1,9 @@
 import { useMemo, type CSSProperties } from 'react';
 import type { PhonePairLink, PhoneSession } from '@ledge/protocol';
 import type { HomeRow } from '../agents/groups';
+import { stateOf } from '../agents/standing';
 import { copy } from '../copy';
+import { ageLabel } from '../model/requests';
 import { activeHelpers } from '../model/sessions';
 import { href, type Route } from '../router';
 import { useLongPress } from '../screens/longPress';
@@ -23,15 +25,16 @@ export const forgetPlaces = (): void => places.clear();
 export const chatRoute = (sessionId: string, wide: boolean): Route => (wide ? { name: 'atelier', sessionId } : { name: 'thread', sessionId });
 
 /** An agent on the map: its round, its name, and how it stands; the whole of it leads to its chat. */
-function Node({ row, spot, unit, offline, selected, closing, onPress }: {
-  row: HomeRow; spot: Spot; unit: number; offline: boolean; selected: boolean; closing: boolean; onPress: (s: PhoneSession) => void;
+function Node({ row, spot, unit, now: clock, offline, selected, closing, onPress }: {
+  row: HomeRow; spot: Spot; unit: number; now: number; offline: boolean; selected: boolean; closing: boolean; onPress: (s: PhoneSession) => void;
 }) {
-  const { session: s, view } = row, { standing, tone, doing } = view;
+  const { session: s, view } = row, { standing, tone, doing, script } = view;
   const press = useLongPress(() => onPress(s)), wide = useWide();
-  const kids = activeHelpers(s), lines = twoLines(s.name), state = copy.home.state[standing];
-  const now = closing ? copy.sessions.closing : standing === 'working' && doing ? doing.detail || doing.verb : state;
+  const kids = activeHelpers(s), lines = twoLines(s.name), state = stateOf(view);
+  const age = clock - Date.parse(view.since) < 60_000 ? copy.home.now : ageLabel(view.since, clock);
+  const now = closing ? copy.sessions.closing : script ? copy.home.scripts.map(age) : standing === 'working' && doing ? doing.detail || doing.verb : state;
   // What it waits for, or does, is read after its state; a free agent's last words are not.
-  const more = closing ? copy.sessions.closing : standing === 'waiting' ? view.text : standing === 'working' && doing ? [doing.verb, doing.detail].filter(Boolean).join(' ') : '';
+  const more = closing ? copy.sessions.closing : standing === 'waiting' ? view.text : script ? `${age}, ${script.label}` : standing === 'working' && doing ? [doing.verb, doing.detail].filter(Boolean).join(' ') : '';
   return (
     <li className="map-node" style={{ left: spot.x * unit, top: spot.y * unit }}>
       <a href={href(chatRoute(s.id, wide))} data-agent={s.id} data-standing={standing} data-tone={tone} aria-current={selected ? 'true' : undefined}
@@ -59,8 +62,8 @@ export function Counts({ link }: { link: Pick<PhonePairLink, 'n' | 'open'> }) {
 }
 
 /** A project: its name, how many of its agents work, then its agents and the links between them. */
-export function Zone({ zone: { group: g, ids, links }, width, offline, selected, closing, onPress, onLink, unit = 1 }: {
-  zone: MapZone; width: number; /** How many pixels the map's unit takes: more than one with larger text. */ unit?: number; offline: boolean; selected: string | null; closing: ReadonlySet<string>; onPress: (s: PhoneSession) => void; onLink: (l: PhonePairLink) => void;
+export function Zone({ zone: { group: g, ids, links }, width, now, offline, selected, closing, onPress, onLink, unit = 1 }: {
+  zone: MapZone; width: number; /** How many pixels the map's unit takes: more than one with larger text. */ unit?: number; now: number; offline: boolean; selected: string | null; closing: ReadonlySet<string>; onPress: (s: PhoneSession) => void; onLink: (l: PhonePairLink) => void;
 }) {
   const title = g.kind === 'rig' ? copy.sessions.rigGroup(g.name) : g.name || copy.pairs.unassigned;
   const key = `${g.id}@${width}`, who = ids.join('\n'), what = links.map(l => `${l.a} ${l.b} ${chipWidth(l)}`).join('\n');
@@ -83,7 +86,7 @@ export function Zone({ zone: { group: g, ids, links }, width, offline, selected,
         <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} style={{ width: width * unit, height: height * unit }}>{lines.map(l => <path key={`${l.a} ${l.b}`} d={`M${l.from.x} ${l.from.y}Q${l.mid.x} ${l.mid.y} ${l.to.x} ${l.to.y}`} />)}</svg>
         <ul aria-label={copy.pairs.agents(title)}>
           {g.rows.map(row => (
-            <Node key={row.session.id} row={row} spot={plan.at[row.session.id]!} unit={unit} offline={offline} selected={selected === row.session.id} closing={closing.has(row.session.id)} onPress={onPress} />
+            <Node key={row.session.id} row={row} spot={plan.at[row.session.id]!} unit={unit} now={now} offline={offline} selected={selected === row.session.id} closing={closing.has(row.session.id)} onPress={onPress} />
           ))}
         </ul>
         {lines.length > 0 && (

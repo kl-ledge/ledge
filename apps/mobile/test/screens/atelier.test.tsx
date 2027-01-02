@@ -52,6 +52,17 @@ describe('the Atelier route', () => {
   });
 });
 
+describe('an agent at rest whose script still runs', () => {
+  it('stays at work on the map, with how long the script has run, and is counted so', () => {
+    const since = new Date(Date.now() - 4 * 60_000).toISOString();
+    open({ list: [session('ada', { name: 'Ada', projectId: 'ledge', background: [{ id: 'b', label: 'Suite complète', since }] }), session('bo', { name: 'Bo', projectId: 'ledge' })] });
+    const ada = screen.getByRole('link', { name: 'Ada, Script en cours, 4 min, Suite complète' });
+    expect(ada).toHaveAttribute('data-standing', 'working');
+    expect(ada.querySelector('.map-state')).toHaveTextContent(/^Script, 4 min$/);
+    expect(screen.getByTestId('atelier-counts')).toHaveTextContent('1 au travail 0 t’attend 1 disponible');
+  });
+});
+
 describe('the store and the PC’s projects', () => {
   it('keeps the projects of the snapshot, then each `projects` list whole; an older PC has none', () => {
     const t = setup();

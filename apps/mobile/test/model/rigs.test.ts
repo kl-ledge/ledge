@@ -8,7 +8,7 @@ import { kernel, ledgeDev, ledgeGraph, openrig, seat, skyline } from './openrig-
 
 const session = (extra: Partial<PhoneSession>): PhoneSession => ({
   id: 's1', name: 'dev-front', tool: 'claude', state: 'working', cwd: '~', startedAt: '2026-11-11T09:00:00.000Z', lastEventAt: '2026-11-11T09:00:00.000Z',
-  rig: { name: 'ledge-dev', role: 'dev.front' }, ...extra
+  helpers: [], rig: { name: 'ledge-dev', role: 'dev.front' }, ...extra
 } as PhoneSession);
 
 describe('rigs model', () => {
@@ -36,11 +36,19 @@ describe('rigs model', () => {
     expect(rigDot(ledgeDev(), a)).toBe('perm');
     expect(rigDot(ledgeDev(), { perm: 0, ask: 0 })).toBe('work');
     expect(rigDot(skyline(), { perm: 0, ask: 0 })).toBe('off');
+    // Its seats are all at rest for OpenRig, but one left a script running.
+    const resting = ledgeDev({ nodes: [seat('dev.front')] }), script = { background: [{ id: 'b', label: 'Suite complète', since: '2026-10-14T10:00:00.000Z' }], state: 'idle' as const };
+    expect(rigDot(resting, { perm: 0, ask: 0 }, [session({ ...script, rig: { name: resting.name, role: 'dev.front' } })])).toBe('work');
+    expect(rigDot(resting, { perm: 0, ask: 0 }, [session({ ...script, rig: { name: 'another', role: 'dev.front' } })])).toBe('idle');
   });
 
   it('reads a seat from its session first, then from OpenRig', () => {
     expect(seatState({ session: session({ state: 'waiting_permission' }), rigStatus: 'running' })).toBe('perm');
     expect(seatState({ session: session({ state: 'waiting_input' }), rigStatus: 'running' })).toBe('ask');
+    const background = [{ id: 'b', label: 'Suite complète', since: '2026-10-14T10:00:00.000Z' }];
+    expect(seatState({ session: session({ background, state: 'idle' }), rigStatus: 'running' })).toBe('work');
+    expect(seatState({ session: session({ background, state: 'waiting_input' }), rigStatus: 'running' })).toBe('ask');
+    expect(seatState({ session: session({ background, state: 'idle' }), rigStatus: 'stopped' })).toBe('off');
     expect(seatState({ node: seat('dev.front', { work: 2 }), rigStatus: 'running' })).toBe('work');
     expect(seatState({ node: seat('dev.front', { stopped: true }), rigStatus: 'starting' })).toBe('waiting');
     expect(seatState({ node: seat('dev.front'), rigStatus: 'stopped' })).toBe('off');
